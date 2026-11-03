@@ -7,7 +7,7 @@ import { NAV } from "@/lib/nav";
 import { PAGES } from "@/lib/content";
 import { LogoMark } from "./LogoMark";
 import { GhostPill } from "./Pills";
-import { MenuSheet } from "./MenuSheet";
+import { MENU_ID, MenuSheet } from "./MenuSheet";
 
 function SwapLabel({ children }: { children: string }) {
   return (
@@ -20,7 +20,7 @@ function SwapLabel({ children }: { children: string }) {
   );
 }
 
-function Nav({ onMenu }: { onMenu: () => void }) {
+function Nav({ menu, onMenu }: { menu: boolean; onMenu: () => void }) {
   return (
     <header className="nav">
       <a
@@ -48,7 +48,15 @@ function Nav({ onMenu }: { onMenu: () => void }) {
           </GhostPill>
         </span>
       </nav>
-      <button type="button" className="nav-menu mono intro intro-drop" style={{ "--d": "440ms" } as CSSProperties} onClick={onMenu} aria-haspopup="dialog">
+      <button
+        type="button"
+        className="nav-menu mono intro intro-drop"
+        style={{ "--d": "440ms" } as CSSProperties}
+        onClick={onMenu}
+        aria-haspopup="dialog"
+        aria-expanded={menu}
+        aria-controls={MENU_ID}
+      >
         Menu
       </button>
     </header>
@@ -83,7 +91,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
                   jumpToS(jumpS(c));
                 }}
               >
-                <span className="mono">{c.num}</span> {c.label}
+                <span className="mono" aria-hidden>{c.num}</span> {c.label}
               </a>
             ))}
           </div>
@@ -98,7 +106,7 @@ export function Chrome() {
   const closeMenu = useCallback(() => setMenu(false), []);
   return (
     <>
-      <Nav onMenu={() => setMenu(true)} />
+      <Nav menu={menu} onMenu={() => setMenu(true)} />
       <MobileMenu open={menu} onClose={closeMenu} />
       <div className="grain" aria-hidden />
     </>

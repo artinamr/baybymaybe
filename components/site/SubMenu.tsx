@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { MenuSheet } from "@/components/chrome/MenuSheet";
+import { MENU_ID, MenuSheet } from "@/components/chrome/MenuSheet";
 import { NAV, type Here } from "@/lib/nav";
 
 /** The sub-pages' Menu button (phones) and its sheet: every page, and the free audit. */
@@ -14,7 +14,7 @@ export function SubMenu({ here, audit }: { here?: Here; audit: string }) {
   ];
   return (
     <>
-      <button type="button" className="sp-menu mono" onClick={() => setOpen(true)} aria-haspopup="dialog">
+      <button type="button" className="sp-menu mono" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open} aria-controls={MENU_ID}>
         Menu
       </button>
       <MenuSheet open={open} onClose={close} links={links} />

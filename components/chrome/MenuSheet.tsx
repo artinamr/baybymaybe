@@ -4,11 +4,16 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
 export type MenuLink = { label: string; mark: string; href: string; current?: boolean; onClick?: () => void };
 
+/** The sheet's id: the Menu button that opens it names it in `aria-controls`. */
+export const MENU_ID = "site-menu";
+
 /**
  * The phone's menu: a sheet over the page. Closed it is inert (out of the tab
  * order and the accessibility tree); open it takes focus, keeps Tab inside,
  * Escape closes it, and focus goes back to the Menu button. A link with an
  * `onClick` acts in place (a jump on the home page) and closes the sheet.
+ * The numbers and arrows beside the links are decoration: a screen reader
+ * hears "Services", not "zero one Services".
  */
 export function MenuSheet({
   open,
@@ -46,7 +51,7 @@ export function MenuSheet({
     };
   }, [open, onClose]);
   return (
-    <div className="menu-sheet" ref={sheet} data-open={open || undefined} inert={!open} role="dialog" aria-modal="true" aria-label="Menu">
+    <div id={MENU_ID} className="menu-sheet" ref={sheet} data-open={open || undefined} inert={!open} role="dialog" aria-modal="true" aria-label="Menu">
       <button type="button" className="menu-close mono" onClick={onClose} ref={close}>
         Close
       </button>
@@ -67,7 +72,7 @@ export function MenuSheet({
                 : undefined
             }
           >
-            <span className="mono">{l.mark}</span> {l.label}
+            <span className="mono" aria-hidden>{l.mark}</span> {l.label}
           </a>
         ))}
       </nav>
