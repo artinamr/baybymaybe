@@ -159,9 +159,14 @@
   border-bottom: 1px solid var(--hair);
   margin: 0 0 calc(var(--vh) * 6);
 }
+/* Each link's target reaches 8 px above and below its line (37 px tall, was
+   21) without moving anything: the padding is taken back by the margin. On a
+   phone the two rows' targets meet in the 16 px gap between them. */
 .cs-guide a {
   display: flex;
   gap: 12px;
+  padding-block: 8px;
+  margin-block: -8px;
   font-size: 14px;
   line-height: 1.5;
 }
