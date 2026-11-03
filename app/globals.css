@@ -2223,6 +2223,19 @@ html[data-render] .stone-cursor {
 .crumbs [aria-current] {
   color: var(--ink);
 }
+/* Where you are is the title right below: on a narrow screen it keeps to
+   the trail's line and ends in an ellipsis, instead of wrapping in full under
+   a lone slash. */
+.crumbs li:last-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.crumbs li:last-child [aria-current] {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 .split {
   display: grid;
