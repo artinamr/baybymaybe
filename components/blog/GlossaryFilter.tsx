@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { searchable } from "@/lib/search";
+import { matchesAll, queryWords } from "@/lib/search";
 
 /**
  * Find a term: every definition is in the page's HTML, and typing writes one
- * CSS rule that hides the terms (and the topics) that don't match. "/" puts
- * the cursor in the field from anywhere on the page.
+ * CSS rule that hides the terms (and the topics) that don't match. It matches
+ * the way the blog's search does (lib/search.ts), and a word it can't find can
+ * be sent to us (`ask`). "/" puts the cursor in the field from anywhere on the
+ * page.
  */
-export function GlossaryFilter({ terms }: { terms: { id: string; text: string }[] }) {
+export function GlossaryFilter({ terms, ask }: { terms: { id: string; text: string }[]; ask?: string }) {
   const [q, setQ] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const words = searchable(q).split(" ").filter(Boolean);
-  const hits = words.length ? terms.filter((t) => words.every((w) => t.text.includes(w))).map((t) => t.id) : null;
+  const words = queryWords(q);
+  const hits = words.length ? terms.filter((t) => matchesAll(t.text, words)).map((t) => t.id) : null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,7 +58,23 @@ export function GlossaryFilter({ terms }: { terms: { id: string; text: string }[
         <kbd aria-hidden>/</kbd>
       </div>
       <p className="gl-find-n" aria-live="polite">
-        {hits ? (hits.length ? `${hits.length} of ${terms.length} terms` : `No term matches “${q.trim()}”.`) : `${terms.length} terms`}
+        {hits ? (
+          hits.length ? (
+            `${hits.length} of ${terms.length} terms`
+          ) : (
+            <>
+              {`No term matches “${q.trim()}”.`}
+              {ask ? (
+                <>
+                  {" "}
+                  <a href={ask}>Ask us to add it</a>
+                </>
+              ) : null}
+            </>
+          )
+        ) : (
+          `${terms.length} terms`
+        )}
       </p>
     </div>
   );

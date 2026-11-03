@@ -337,7 +337,7 @@ export default function Body() {
       <p>
         For a straightforward site and an owner with time to spend on it, a site builder can be a good choice. Our{" "}
         <a href={PAGES.service("websites")}>website work</a> suits businesses that need a more considered design,
-        connected systems or someone to carry the build. Send us your current site or your plans for the free audit.
+        connected systems or someone to carry the build. Send us your current site or your plans for the <a href="#contact">free audit</a>.
         We’ll explain which path we would take and why.
       </p>
     </>

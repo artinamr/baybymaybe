@@ -398,7 +398,7 @@ export default function Body() {
       <p>
         Our <a href={PAGES.service("ai-automation")}>AI automation work</a> starts with approved information, tests and a
         clear route to a person. Our <a href={PAGES.project("enquiry-desk")}>Pellow demonstration</a> shows human
-        approval at work: every drafted reply waits for a person. For the free audit, tell us which questions your team
+        approval at work: every drafted reply waits for a person. For the <a href="#contact">free audit</a>, tell us which questions your team
         answers again and again. We’ll look at your pages first and say whether an assistant is worth trying, or a
         better page would do.
       </p>

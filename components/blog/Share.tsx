@@ -34,7 +34,9 @@ export function Share({ url, title }: { url: string; title: string }) {
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M6.5 9.5v8M6.5 6.5v.01M10.5 17.5v-8M10.5 13a3 3 0 016 0v4.5" />
           </svg>
-          <span>LinkedIn</span>
+          <span>
+            LinkedIn<span className="sr-only"> (opens in a new tab)</span>
+          </span>
         </a>
         <a className="ar-share-b" href={`mailto:?subject=${encodeURIComponent(title)}&body=${u}`}>
           <svg viewBox="0 0 24 24" aria-hidden>

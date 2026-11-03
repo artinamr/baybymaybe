@@ -363,7 +363,7 @@ export default function Body() {
       <p>
         We hand over the project’s code and content with access to the accounts and notes on how they work. Ongoing
         care is set out in our <a href={PAGES.service("websites")}>website service</a>. If you’re unsure who controls your
-        current site, bring the records you have to the free audit. We’ll help identify the gaps and what to ask
+        current site, bring the records you have to the <a href="#contact">free audit</a>. We’ll help identify the gaps and what to ask
         your provider for.
       </p>
     </>

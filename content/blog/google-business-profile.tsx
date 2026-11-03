@@ -410,7 +410,7 @@ export default function Body() {
       <H2 id="yours">How we’d look at yours</H2>
       <p>
         Your profile and your website should agree on the name, hours, services and contact details. Send us your web
-        address for the free audit and we’ll check the two together, including the page the profile’s website button
+        address for the <a href="#contact">free audit</a> and we’ll check the two together, including the page the profile’s website button
         opens and whether it makes the next step easy. If that page needs work, it falls within our{" "}
         <a href={PAGES.service("websites")}>websites service</a>.
       </p>

@@ -334,7 +334,7 @@ export default function Body() {
       <H2 id="yours">How we’d look at yours</H2>
       <p>
         Joining a website to the systems behind it is the everyday work of our{" "}
-        <a href={PAGES.service("platforms")}>platforms service</a>. For the free audit, tell us which tools you use and
+        <a href={PAGES.service("platforms")}>platforms service</a>. For the <a href="#contact">free audit</a>, tell us which tools you use and
         where your team copies information between them. We’ll suggest the first connection to investigate and what it
         needs to handle.
       </p>

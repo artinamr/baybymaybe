@@ -1,16 +1,22 @@
 import type { ReactNode } from "react";
-import { Page, Crumbs, Closing, Kicker } from "@/components/site/Page";
+import { Page, Crumbs, Closing } from "@/components/site/Page";
 import { ArticleLd, QaLd } from "@/components/site/JsonLd";
 import { Photo, BANNER_SIZES } from "@/components/site/Photo";
 import { CONTACT, PAGES, abs } from "@/lib/content";
 import { service } from "@/content/services";
 import { KIND_LABEL, project } from "@/content/work";
 import { LICENCE_URL } from "@/content/images";
-import { article as findArticle, checkedOn, longDate, topicLabel, type ArticleMeta } from "@/content/blog";
+import { article as findArticle, checkedOn, longDate, topicLabel, type ArticleMeta, type Source } from "@/content/blog";
 import type { TocItem } from "@/content/blog/bodies";
 import { ArticleCard } from "./ArticleCard";
 import { Toc } from "./Toc";
 import { Share } from "./Share";
+
+/** Said to screen readers inside a link that opens a new tab (the sources and the photograph's credit). */
+export const NewTab = () => <span className="sr-only"> (opens in a new tab)</span>;
+
+/** What follows a source's linked title: "Title. Publisher. Checked 20 October 2026." (no second full stop after a "?"). */
+export const sourceTail = (s: Source) => `${/[.?!]$/.test(s.title) ? "" : "."} ${s.publisher}. Checked ${longDate(s.accessed)}.`;
 
 /**
  * AN ARTICLE: the trail, the topic, the title, who wrote it, when, and when
@@ -129,10 +135,10 @@ export function Article({ a, toc, children }: { a: ArticleMeta; toc: TocItem[]; 
                   <li key={s.url} id={`source-${i + 1}`}>
                     <a href={s.url} rel="noopener noreferrer" target="_blank">
                       {s.title}
+                      <NewTab />
                     </a>
                     <span>
-                      {" "}
-                      ({s.publisher}). Checked {longDate(s.accessed)}.
+                      {sourceTail(s)}
                     </span>
                   </li>
                 ))}
@@ -141,14 +147,17 @@ export function Article({ a, toc, children }: { a: ArticleMeta; toc: TocItem[]; 
                 <span className="ar-credit-h">Photograph</span> “{c.title}” by{" "}
                 <a href={c.authorUrl} rel="noopener noreferrer" target="_blank">
                   {c.author}
+                  <NewTab />
                 </a>
                 , from{" "}
                 <a href={c.page} rel="noopener noreferrer" target="_blank">
                   {c.source}
+                  <NewTab />
                 </a>
                 {c.via ? ` (${c.via})` : ""}. Public domain (
                 <a href={LICENCE_URL[c.licence]} rel="noopener noreferrer" target="_blank">
                   {c.licence}
+                  <NewTab />
                 </a>
                 ); cropped and colour-graded by us.
               </p>
@@ -172,13 +181,14 @@ export function Article({ a, toc, children }: { a: ArticleMeta; toc: TocItem[]; 
       </article>
 
       <section className="sp-block ar-rel" aria-labelledby="ar-rel-h">
-        <Kicker>
-          <span id="ar-rel-h">Keep reading</span>
-        </Kicker>
+        {/* The kicker's look, as the section's heading: the cards under it are h3s, not sections of the article. */}
+        <h2 id="ar-rel-h" className="sp-kicker" data-rv>
+          <span className="sp-rule" aria-hidden /> Keep reading
+        </h2>
         {next.length ? (
           <div className="bl-grid bl-grid-2">
             {next.map((x, i) => (
-              <ArticleCard key={x.slug} a={x} level="h2" delay={i * 90} sizes="(min-width: 900px) 42vw, 92vw" />
+              <ArticleCard key={x.slug} a={x} level="h3" delay={i * 90} sizes="(min-width: 900px) 42vw, 92vw" />
             ))}
           </div>
         ) : null}

@@ -277,6 +277,7 @@
   stroke-linejoin: round;
 }
 .ar-table-wrap {
+  container: ar-table / inline-size;
   margin: 30px 0 36px;
   overflow-x: auto;
   border: 1px solid var(--hair);
@@ -319,6 +320,58 @@
 }
 .ar-table tbody tr:last-child > * {
   border-bottom: 0;
+}
+/* Narrower than the table (a phone): each row is a card, its name and then its
+   cells, each under its column's name. The header row stays for screen readers. */
+@container ar-table (max-width: 559px) {
+  .ar-table,
+  .ar-table caption,
+  .ar-table tbody,
+  .ar-table tr,
+  .ar-table th,
+  .ar-table td {
+    display: block;
+  }
+  .ar-table {
+    min-width: 0;
+  }
+  .ar-table caption {
+    padding: 16px 18px 4px;
+  }
+  .ar-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ar-table tbody tr {
+    display: grid;
+    gap: 10px;
+    padding: 14px 18px 16px;
+    border-bottom: 1px solid var(--hair-soft);
+  }
+  .ar-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .ar-table tbody th,
+  .ar-table tbody td {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .ar-table tbody th {
+    font-size: 16px;
+  }
+  .ar-table [data-label]::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    display: block;
+    margin-bottom: 2px;
+    font-size: 12px;
+    font-weight: 500;
+    color: color-mix(in oklab, var(--ink) 62%, transparent);
+  }
 }
 /* A workflow's four parts (the AI article). */
 .ar-parts {
@@ -692,82 +745,9 @@ ol.dg {
 }
 
 /* ---- The index ------------------------------------------------------------ */
-.bl-feature {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  column-gap: 52px;
-  align-items: center;
-  padding-bottom: calc(var(--vh) * 10);
-}
-.bl-feature-img {
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 16 / 10;
-  border: 1px solid var(--hair-soft);
-  border-radius: 22px;
-  background: #eeede9;
-}
-.bl-feature-img img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 62% 50%;
-  transition: transform 1400ms var(--ease-expo);
-}
-.bl-feature:hover .bl-feature-img img {
-  transform: scale(1.03);
-}
-.bl-feature-title {
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: min(3.4vw, 50px);
-  line-height: 1.06;
-  letter-spacing: -0.025em;
-  margin: 16px 0 18px;
-  text-wrap: balance;
-}
-.bl-feature-title a:hover,
-.bl-title a:hover {
-  color: var(--indigo);
-}
-.bl-desc {
-  font-size: 16px;
-  line-height: 1.6;
-  color: color-mix(in oklab, var(--ink) 70%, transparent);
-  margin: 0;
-  max-width: 60ch;
-}
-.bl-feature-go {
-  margin: 22px 0 0;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--indigo);
-}
-.bl-feature-go span {
-  display: inline-block;
-  transition: transform 450ms var(--ease-expo);
-}
-.bl-feature:hover .bl-feature-go span {
-  transform: translateX(5px);
-}
-.bl-more {
-  padding: calc(var(--vh) * 4) 0 calc(var(--vh) * 10);
-  border-top: 1px solid var(--hair-soft);
-}
-.bl-more .bl-filter {
-  margin-top: calc(var(--vh) * 6);
-}
 .bl-none {
   padding: 30px 0;
   color: color-mix(in oklab, var(--ink) 62%, transparent);
-}
-.bl-feed {
-  padding-top: 0;
-}
-.bl-feed-line {
-  font-size: 15px;
-  color: color-mix(in oklab, var(--ink) 64%, transparent);
 }
 
 @media (max-width: 900px) {
@@ -806,13 +786,6 @@ ol.dg {
   }
   .ar-parts {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .bl-feature {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 24px;
-  }
-  .bl-feature-title {
-    font-size: 8.4vw;
   }
 }
 
@@ -2045,6 +2018,17 @@ ol.dg {
   margin: 0;
   font-size: 12px;
   color: color-mix(in oklab, var(--ink) 62%, transparent);
+}
+/* "Ask us to add it", when no term matches: a link as in the articles. */
+.gl-find-n a {
+  color: var(--indigo);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--indigo) 38%, transparent);
+}
+.gl-find-n a:hover {
+  text-decoration-color: currentColor;
 }
 .gl-topics {
   display: grid;

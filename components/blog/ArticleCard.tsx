@@ -5,7 +5,8 @@ import { longDate, topicLabel, type ArticleMeta } from "@/content/blog";
 /**
  * An article as a card: its photograph, the topic, date and reading time, the
  * title and the one-line description. The whole card is the link; the title
- * is a real heading (h2 on the blog's index, h3 where a page lists a few).
+ * is a real heading, one level under the heading of the section it sits in
+ * (h3 everywhere the site lists articles today).
  * `data-slug` is what the index's search and topic filter hide or show.
  */
 export function ArticleCard({

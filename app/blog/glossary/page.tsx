@@ -1,6 +1,7 @@
 import { Page, Crumbs, Closing } from "@/components/site/Page";
 import { GlossaryLd } from "@/components/site/JsonLd";
 import { GlossaryFilter } from "@/components/blog/GlossaryFilter";
+import { NewTab, sourceTail } from "@/components/blog/Article";
 import { CONTACT, PAGES, ogCard } from "@/lib/content";
 import { pageMeta } from "@/lib/meta";
 import { searchable } from "@/lib/search";
@@ -43,6 +44,7 @@ export default function Glossary() {
   const sources = glossarySources();
   const n = (key: string) => sources.findIndex((s) => s.key === key) + 1;
   const checked = sources.reduce((d, s) => (s.accessed > d ? s.accessed : d), "");
+  const askWord = `mailto:${CONTACT.email}?subject=${encodeURIComponent("A word for the glossary")}`;
   return (
     <Page here="blog" crumbs={crumbs}>
       <GlossaryLd name="Web, platform and AI terms in plain English" description={DESCRIPTION} terms={[...TERMS]} />
@@ -62,7 +64,7 @@ export default function Glossary() {
 
       <div className="doc gl">
         <aside className="doc-toc gl-side" aria-label="Find a term">
-          <GlossaryFilter terms={TERMS.map((t) => ({ id: t.id, text: searchable(`${t.term} ${t.also ?? ""} ${t.def}`) }))} />
+          <GlossaryFilter terms={TERMS.map((t) => ({ id: t.id, text: searchable(`${t.term} ${t.also ?? ""} ${t.def}`) }))} ask={askWord} />
           <nav className="gl-topics" aria-label="Topics">
             <p className="doc-toc-h">Topics</p>
             {TERM_GROUPS.map((g) => (
@@ -130,16 +132,14 @@ export default function Glossary() {
                 <li key={s.url} id={`source-${i + 1}`}>
                   <a href={s.url} rel="noopener noreferrer" target="_blank">
                     {s.title}
+                    <NewTab />
                   </a>
-                  <span>
-                    {" "}
-                    ({s.publisher}). Checked {longDate(s.accessed)}.
-                  </span>
+                  <span>{sourceTail(s)}</span>
                 </li>
               ))}
             </ol>
             <p className="gl-missing">
-              Missing a word you’ve been asked about? <a href={`mailto:${CONTACT.email}?subject=${encodeURIComponent("A word for the glossary")}`}>Tell us</a>{" "}
+              Missing a word you’ve been asked about? <a href={askWord}>Tell us</a>{" "}
               and we’ll add it.
             </p>
           </section>

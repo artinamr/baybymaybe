@@ -421,7 +421,7 @@ export default function Body() {
 
       <H2 id="yours">How we’d look at yours</H2>
       <p>
-        For the free audit, send us your site and the three services you most want found. We’ll work through the four
+        For the <a href="#contact">free audit</a>, send us your site and the three services you most want found. We’ll work through the four
         questions (with read access to Search Console, if you can give it) and tell you which jobs to do first, for you
         or whoever runs your site. If the pages need rebuilding, our{" "}
         <a href={PAGES.service("websites")}>websites service</a> starts from that list.
