@@ -231,8 +231,11 @@ export function SiteStudy({ p, crumbs }: { p: Project; crumbs: Crumb[] }) {
                   <li key={x}>{x}</li>
                 ))}
               </ul>
+              {/* No space between the two spans: a lone space after the screen-reader note
+                  became an empty item in the link's row and doubled the gap before the arrow. */}
               <a className="text-link" href={live(f.path)} target="_blank" rel="noopener">
-                Try it on the site<span className="sr-only">: {f.title}, opens in a new tab</span> <span aria-hidden>↗</span>
+                Try it on the site<span className="sr-only">: {f.title}, opens in a new tab</span>
+                <span aria-hidden>↗</span>
               </a>
             </div>
           </article>
