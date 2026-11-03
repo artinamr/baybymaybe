@@ -650,6 +650,13 @@
   .wk-group h2 {
     font-size: 7vw;
   }
+  /* The study's title keeps its place above the lede and the section titles:
+     without this, the desktop size above (5.2vw) wins here too (this sheet
+     loads after the global phone rule) and the title shrinks to 20 px. */
+  .ss-hero .sp-h1 {
+    font-size: min(9vw, 64px);
+    line-height: 1.04;
+  }
   .ss-hero-row {
     grid-template-columns: minmax(0, 1fr);
   }
