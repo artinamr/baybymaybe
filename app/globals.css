@@ -1046,6 +1046,12 @@ html[data-reading] .nav::after {
   top: 22px;
   right: var(--g);
 }
+/* A thumb-sized target round the word; the word stays where it is. */
+.menu-close::after {
+  content: "";
+  position: absolute;
+  inset: -14px -12px;
+}
 .menu-sheet nav {
   display: flex;
   flex-direction: column;
@@ -2531,6 +2537,7 @@ html[data-render] .stone-cursor {
 
 /* The sub-pages' Menu (phones), and the home menu's "on this page". */
 .sp-menu {
+  position: relative;
   display: none;
   align-items: center;
   height: 38px;
@@ -2540,6 +2547,12 @@ html[data-render] .stone-cursor {
   font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+/* The pill is drawn 38 px tall; a thumb gets 44. */
+.sp-menu::after {
+  content: "";
+  position: absolute;
+  inset: -4px -1px;
 }
 
 @media (max-width: 900px) {
