@@ -1,7 +1,6 @@
 "use client";
 
-import { Canvas, useThree } from "@react-three/fiber";
-import { PerformanceMonitor } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useState } from "react";
 import * as THREE from "three";
 import { intro, perf, ready } from "@/lib/stores";
@@ -12,6 +11,48 @@ import { compileFor } from "./compile";
 // The canvas carries only the 3D (the type is DOM and stays crisp at any DPR);
 // glass at 1.3× is indistinguishable from 1.5× and a third cheaper.
 const DPR_TIERS = [1.3, 1.15, 1.0, 0.9];
+
+/** What the frame-rate judge samples: ten averages of at least 250 ms each. */
+const ITERATIONS = 10;
+
+/**
+ * drei's <PerformanceMonitor> as StageCanvas used it (bounds [50, 58] fps,
+ * four flip-flops, threshold 0.75): the same sampling and the same rules, so
+ * the tier moves exactly as it did, without the drei import.
+ */
+function PerformanceMonitor({ onIncline, onDecline }: { onIncline: () => void; onDecline: () => void }) {
+  const [api] = useState(() => ({ fps: 0, index: 0, flipped: 0, refreshrate: 0, fallback: false, frames: [] as number[], averages: [] as number[] }));
+  useFrame(() => {
+    const { frames, averages } = api;
+    // (Past the fourth flip-flop the tier stays where it is.)
+    if (api.fallback) return;
+    if (averages.length < ITERATIONS) {
+      frames.push(performance.now());
+      const msPassed = frames[frames.length - 1] - frames[0];
+      if (msPassed >= 250) {
+        api.fps = Math.round((frames.length / msPassed) * 1000);
+        api.refreshrate = Math.max(api.refreshrate, api.fps);
+        averages[api.index++ % ITERATIONS] = api.fps;
+        if (averages.length === ITERATIONS) {
+          const upper = averages.filter((v) => v >= 58);
+          const lower = averages.filter((v) => v < 50);
+          if (upper.length > ITERATIONS * 0.75) {
+            api.flipped++;
+            onIncline();
+          }
+          if (lower.length > ITERATIONS * 0.75) {
+            api.flipped++;
+            onDecline();
+          }
+          if (api.flipped > 4 && !api.fallback) api.fallback = true;
+          api.averages = [];
+        }
+        api.frames = [];
+      }
+    }
+  });
+  return null;
+}
 
 /**
  * The first programs — the scene as it first draws, the stone in its LITE
@@ -91,8 +132,6 @@ export default function StageCanvas() {
     >
       {judge && (
         <PerformanceMonitor
-          bounds={() => [50, 58]}
-          flipflops={4}
           onDecline={() => {
             const t = Math.min(3, perf.tier + 1);
             perf.tier = t;
