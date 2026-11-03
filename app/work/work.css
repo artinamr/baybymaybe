@@ -179,6 +179,16 @@
     gap: 16px 20px;
   }
 }
+/* A heading reached by an in-page link ("In this study", "How it was built")
+   is in place at once instead of rising: the browser lines it up under the
+   nav while it still sits 30 px low, and the rise then lifted it under the
+   nav (9 to 14 px of the heading hidden). */
+[data-rv]:target {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: none;
+}
 
 .ss-hero .sp-h1 {
   font-size: min(5.2vw, 80px);
