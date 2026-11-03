@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div className="sp nf">
-      <SubHeader audit={`${PAGES.home}#contact`} />
+      <SubHeader audit={PAGES.audit} />
       <main id="main" className="sp-main nf-main">
         <LogoMark className="nf-mark" />
         <p className="sp-kicker">
@@ -37,7 +37,7 @@ export default function NotFound() {
           <a className="text-link" href={PAGES.faq}>
             Questions
           </a>
-          <a className="text-link" href={`${PAGES.home}#contact`}>
+          <a className="text-link" href={PAGES.audit}>
             Free audit
           </a>
         </nav>
