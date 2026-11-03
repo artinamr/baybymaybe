@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, type CSSProperties } from "react";
 import { Section, Marker } from "./Section";
 import { onScrollFrame } from "@/lib/scroll";
 import { filmS } from "@/lib/chapters";
-import { DISCIPLINE_S } from "@/lib/choreo";
+import { DISCIPLINE_S } from "@/lib/beats";
 import { DELIVERABLES, PAGES } from "@/lib/content";
 
 const DISCIPLINES = [

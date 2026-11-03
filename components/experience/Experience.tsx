@@ -2,7 +2,6 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
-import { advance } from "@react-three/fiber";
 import { getLenis, initScroll, updateScroll } from "@/lib/scroll";
 import { bus, intro, ready, scroll } from "@/lib/stores";
 import { atToS, dev } from "@/lib/dev";
@@ -10,8 +9,12 @@ import { LogoMark, MARK_MASK } from "@/components/chrome/LogoMark";
 import { CHAPTERS, type ChapterId } from "@/lib/chapters";
 import { jumpToAudit, scrollToChapter } from "@/lib/scroll";
 import { PAGES } from "@/lib/content";
+import { frame } from "./frame";
 
-const StageCanvas = dynamic(() => import("@/components/stage/StageCanvas"), { ssr: false });
+// The stage and R3F's frame driver arrive together, in a lazy chunk group of
+// their own (with three.js): the page hydrates without waiting for them, and
+// the loop advances R3F from the moment they are there (./stage.tsx).
+const StageCanvas = dynamic(() => import("./stage"), { ssr: false });
 // Without WebGL the stage stays empty — through a client-only component all
 // the same, so the server's markup (a client-render boundary) is what the
 // browser hydrates in either case (a bare null here was a hydration error).
@@ -161,7 +164,7 @@ export function Experience({ children }: { children: ReactNode }) {
           if (reduced || dev.freeze || intro.ms >= INTRO_DONE_MS || (skipAt >= 0 && t - skipAt > 320)) finish();
         }
       }
-      if (webgl) advance(t / 1000);
+      if (webgl) frame.advance?.(t / 1000);
     };
     raf = requestAnimationFrame(loop);
 

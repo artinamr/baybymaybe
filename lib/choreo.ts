@@ -6,6 +6,7 @@ import { DEG, easeInOutSine, lerp, range } from "./ease";
 import { STONE } from "./geo/types";
 import { devNum } from "./dev";
 import { aiCore, COL_C, COL_HOME, COL_K, FLAT_Y, LIFT_Y, STEPS, TOWER_C, TOWER_K, TOWER_TOP_Y, stairStepY } from "./formations";
+import { DISCIPLINE_S, WHY_S } from "./beats";
 
 /**
  * THE FILM — every scroll-driven value of the home page's 3D, as a pure
@@ -123,10 +124,8 @@ function frontAt(S: number): number {
   return lerp(-1.6, STEPS + 3.3, easeInOutSine(range(S, BUILD[0], BUILD[1])));
 }
 
-/** The three disciplines' windows in S (the text beats follow them). */
-export const DISCIPLINE_S = [2.95, 3.95, 4.97, 6.0];
-/** The three WHY claims' windows in S. */
-export const WHY_S = [7.05, 7.85, 8.45, 9.3];
+/** The disciplines' and the WHY claims' windows in S: in lib/beats.ts (three-free, for the page's chapters). */
+export { DISCIPLINE_S, WHY_S };
 
 export const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
