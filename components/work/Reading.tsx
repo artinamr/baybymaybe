@@ -36,7 +36,8 @@ export function Reading({ articles }: { articles: ArticleMeta[] }) {
           </a>
         </p>
       </header>
-      <div className="bl-grid bl-grid-3">
+      {/* Two articles fill two columns rather than leave a third of the row empty. */}
+      <div className={`bl-grid ${articles.length === 2 ? "bl-grid-2" : "bl-grid-3"}`}>
         {articles.map((a, i) => (
           <ArticleCard key={a.slug} a={a} level="h3" delay={i * 90} />
         ))}
