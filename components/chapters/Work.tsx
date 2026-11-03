@@ -1,5 +1,3 @@
-"use client";
-
 import type { CSSProperties } from "react";
 import { PageSection, PageMarker } from "./Section";
 import { PAGES } from "@/lib/content";
@@ -13,6 +11,8 @@ import { coverSrcSet } from "@/lib/covers";
  * (HOME_WORK, content/work.ts): a big cover, the discipline and kind, the
  * name, what it is, one line. Covers catch a white glint on hover — the
  * glass's own light (CLAUDE.md "glints"). Each opens its case study.
+ * A server component: nothing here runs in the browser, so the work
+ * registry (content/work.ts, content/sites.ts) stays out of the page's JS.
  */
 export function Work() {
   return (
