@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Shot } from "@/content/work";
 
 /**
@@ -13,6 +13,13 @@ import type { Shot } from "@/content/work";
  */
 export function LiveSite({ live, domain, name, poster, phone }: { live: string; domain: string; name: string; poster: Shot; phone: Shot }) {
   const [on, setOn] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+  // The button is gone once the site is in: focus moves to the site itself
+  // (the next Tab is inside it, and a screen reader reads its title) rather
+  // than falling back to the top of the page.
+  useEffect(() => {
+    if (on) frame.current?.focus({ preventScroll: true });
+  }, [on]);
   return (
     <div className="dev-browser ss-browser" role="group" aria-label={`${name}, the concept website`}>
       <div className="dev-bar" aria-hidden>
@@ -25,7 +32,7 @@ export function LiveSite({ live, domain, name, poster, phone }: { live: string; 
       </div>
       <div className="ss-screen" data-on={on ? "" : undefined}>
         {on ? (
-          <iframe src={live} title={`The ${name} website, running live`} className="ss-frame" />
+          <iframe ref={frame} src={live} title={`The ${name} website, running live`} className="ss-frame" />
         ) : (
           <>
             <picture>
