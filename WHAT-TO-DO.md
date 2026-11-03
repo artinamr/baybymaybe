@@ -42,6 +42,15 @@ the direction recommended (62% ink), so axe is clean on every sub-page. The
 section 9 line "images are film stills" is replaced by: outside CC0
 photographs on the site's own pages, film stills only in the film.
 
+**Progress 2026-11-04 (round 30, ten lanes overnight):** the home page loads
+2.1 s sooner on a phone with no visible change (three.js and R3F out of the
+first bundle, the stage preloaded at low priority after the page's own
+scripts, the Work sheet server-only and its covers deferred, the stage chunk
+158 → 88 KB gzipped; 42/42 home stills identical), and the sub-pages got
+small, measured fixes (the phone menu, the form, services, work, blog
+search; axe 0 on every sub-page). What's open, and the lane work not merged:
+CLAUDE.md, ROUND 30.
+
 **Client update 2026-10-01:** remove the homepage's numbered chapter rail,
 its phone counter, and the lower-left chapter card. Keep them removed in
 future increments; chapter jumps remain in the phone menu.
@@ -659,6 +668,10 @@ Ask these together, with a recommendation each (don't send a menu):
    transform or clip-path version would avoid it but changes how the frame
    draws. Recommendation: accept the LCP; approve re-drawing the frame so
    it doesn't shift layout, judged side by side with the current intro.
+   Round 30: on `tools/qa/homeload.mjs`'s phone profile LCP went 11.0 →
+   8.9 s on a first visit, but return visits' CLS went ~0.09 → ~0.14 (the
+   same frame, counted more with the new timing). A transform version
+   exists as an uncommitted experiment (CLAUDE.md, ROUND 30).
 5c. From round 18: confirm "Auckland" (the site now says the studio is in
    Auckland, from nerodyn.com's "Engineered in Auckland"; `PLACE` in
    lib/content.ts); sign off the /audit/ page and the three questions under

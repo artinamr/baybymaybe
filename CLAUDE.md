@@ -635,6 +635,150 @@ rebuild").**
   look-dev frame kept the first capture).
 - **Round 25 (a system of light over the town) was REJECTED.**
 
+**ROUND 30 (2026-11-03/04, overnight: "improve the UX and UI to the fullest
+… don't make anything worse or break anything … homepage loading and
+performance, huge optimisation, without the slightest UI change").**
+- **How it ran:** ten lanes in parallel git worktrees (`C:/Nerodyn/wt/<lane>`,
+  rules in `C:/Nerodyn/wt/BRIEF.md`); the seven that finished were merged on
+  `r30/int` (46 commits, no conflicts, nothing reverted, one fix), proven
+  again as a whole, reviewed (approved as is) and pushed to master as
+  5afb5ca on 2026-11-04. Every number and each lane's reasoning:
+  `C:/Nerodyn/wt/evidence/<lane>/NOTES.md` (`int` is the merged result,
+  `int/REVIEW1-*.md` the review).
+- **The proof standard** (its tools now live in `tools/qa/`, with the
+  lanes' new checks `submenu.mjs`, `formux.mjs` and `nowebgl.mjs`):
+  the home page pixel-identical, by `homestills.mjs` (21 shots: 15 film
+  times, the Work and Process sheets, Let's talk, the footer's top and end)
+  at 1440×900 and 390×844 against stills of master, every shot max ≤ 2/255
+  with 0% of pixels over 8/255 (the noise of master against itself); speed
+  only from interleaved A/B runs (`homeload.mjs`, a fresh profile per round:
+  cold = a first visit, warm = a return visit), medians beside every run's
+  spread, never a gain inside the noise; every changed sub-page shot before
+  and after at 1440 and 390 and read band by band; axe and overflow on
+  every page.
+- **The home page loads 2.1 s sooner on a phone and looks the same.** Phone
+  profile (412×823 @1.75, 150 ms RTT, 1.6 Mbps, CPU ×4): the loader gives
+  way at 6.2 s instead of 8.3 s on a first visit and at 5.4 s instead of
+  7.4 s on a return visit (every merged run beat every master run by 1.8 s
+  or more; the reviewer measured the same), LCP and intro done −2.1 s.
+  Desktop is GPU-bound (the compile) and unchanged within the noise.
+  Scripts 604 → 510 KB transferred (−15%), requests 26 → 22, the stage
+  chunk 158 → 88 KB gzipped; home stills 42/42 identical; no frame over
+  50 ms in a warm wheel scroll. How:
+  - **three.js and R3F left the page's first bundle.** Experience imports
+    the stage through `components/experience/stage.tsx`, which hands R3F's
+    `advance` to the one loop through `components/experience/frame.ts` as
+    its chunk loads (until then `frame.advance?.()` does nothing: there is
+    no canvas yet); the beats that Build and Why read are in `lib/beats.ts`
+    (choreo re-exports them). What the page hydrates with: 451 → ~193 KB gz.
+  - **The stage's preloads stopped competing.** `scripts/preload-stage.mjs`
+    preloads every chunk of the stage's dynamic import (from the import's
+    own chunk list; the build fails if it can't find it) at
+    `fetchPriority="low"`, after the page's own scripts. As a High preload
+    at the top of the head the whole group, three included, went first and
+    hydration waited for it.
+  - **The Work sheet renders on the server only** (about −13 KB gz) and its
+    covers are `loading="lazy"`, made eager by PageReveal once the stage has
+    downloaded (`frame.whenLoaded`), at `intro:run`, or at once with a hash:
+    off the network the loader waits on, and still in before it gives way.
+  - **The stage chunk lost 80 KB gz.** drei's Environment, Lightformer and
+    PerformanceMonitor are local, the same objects and the same algorithm
+    (−25 KB of loaders and presets that never ran; drei is now imported
+    nowhere); the area light's LTC tables come from a compact lossless copy
+    (`components/stage/ltc.ts` + generated `ltcData.ts`, −55 KB). **After
+    upgrading three, run `node scripts/ltc-encode.mjs`, then its `--check`**
+    (all four textures bit for bit equal to three's).
+  - **The price:** three and the stage now evaluate in ONE task when the
+    import resolves (the longest task about +0.25 to 0.3 s on the phone
+    profile), under the opaque loader, where nothing can be touched. FCP
+    moved within the spread.
+  - **Keep it:** code in the home page's first bundle never imports three,
+    `@react-three/*` or a module that does (`lib/choreo.ts`,
+    `lib/formations.ts`, `components/stage/*`); plain numbers it needs go in
+    `lib/beats.ts`. In `out/index.html` the three.js chunk appears only as a
+    low-priority preload, never as a `<script src>`.
+- **Sub-pages: evolution, not redesign** (each change small, measured and
+  looked at):
+  - *Chrome:* the sub-pages' phone menu covers the screen again (gotcha 17:
+    since 2026-10-20 it had been a 110 px strip whose links could not be
+    tapped), locks the page behind it, tells a screen reader it is open,
+    has 44 px Menu and Close targets and marks the current page; every page
+    prints whole, without the bar and footer; the last breadcrumb keeps to
+    one line.
+  - *The form and the contact pages:* clearer messages; focus lands
+    sensibly after an error, a success and "Send another"; the thank-you
+    shows the address back; /audit/'s title keeps its size on phones (it
+    was 16.8 px at 390: gotcha 13 again); the contact form is sticky only
+    where all of it fits; the 404's "Free audit" opens /audit/.
+  - *Services:* the index hero offers the audit and "Help me choose"; 44 px
+    touch targets through invisible hit areas; jumps land with the
+    section's label in view; "After launch" in each service page's nav.
+  - *Work:* the demos' text meets 4.5:1 (master's only axe violations: 34
+    nodes at 1440, 17 at 390); focus follows each demo action; the live
+    site takes focus when it loads; titles keep their order on tablets and
+    phones.
+  - *Blog:* search finds what an owner types (`lib/search.ts`: short words,
+    a question's filler words, plurals) and says when a topic hides the
+    match; comparison tables become a card per row on a phone; each
+    article's "free audit" sentence links to the form.
+  - Merged: axe 0 on all 34 sub-pages at 1440 and 390, overflow clean on 38
+    pages × 4 widths, every QA suite passes; Tailwind's generated rules
+    unchanged from master (`tools/qa/twcheck.mjs d4af19a`).
+- **Learned** (besides gotchas 17 to 19): in a link laid out as a flexbox
+  row with a gap, a lone space after an absolutely positioned span becomes
+  an empty item of the row, so the gap counts twice (the "Try it on the
+  site" arrows moved 8 px; 5afb5ca);
+  DevTools' DPR emulation rasterises sub-pixel edges unlike a real scale
+  factor (`--force-device-scale-factor`): judge hairlines at real ones.
+- **Open:**
+  - **Mobile CLS on return visits ~0.09 → ~0.14** (past 0.1; first visits no
+    clear change; desktop ~0.31 on both): the old source, the intro frame's
+    `top/left` animation, counted more now that the timing moved
+    (`tools/qa/homecls.mjs` names each shift). Nothing looks different.
+    Drawing the frame with transform and size instead
+    (p1-load's uncommitted experiment: CLS 0, the same geometry at DPR 1
+    and at real 1.25/1.5/2) needs the owner's eye, side by side
+    (WHAT-TO-DO 5b).
+  - **The home phone menu's "Free audit"** sits 8 px further right while the
+    menu is open: u6-chrome's `.menu-sheet nav .mono { min-width }` in
+    globals.css, meant for the sub-pages. If it is still there, scope it to
+    `.sp-nav .menu-sheet` or tell the owner.
+  - **The review's other findings**, handed to a fix stage on `r30/int`
+    after the push (its log says what landed): on a very slow link (300
+    kbps, 300 ms RTT) the loader's 7 s fallback now starts the intro ~1 s
+    before the stone is ready, because that clock counts from hydration and
+    hydration no longer waits for three.js (fix: start it when the stage's
+    chunks arrive, keeping a cap from the start); `preload-stage.mjs` fails
+    the build, and so every deploy, if a toolchain update hides its marker
+    or the chunk list (a loud warning would be gentler); StudioEnv never
+    disposes its 18 planes (harmless while the canvas's unmount drops the
+    whole context).
+  - **Not merged** (uncommitted in the lane worktrees): p1-load's frame
+    redraw and a reveal-script guard for the home page (loader ~0.57 s
+    sooner on a phone's first visit, in an overlay test); p2-gpustart's
+    event-driven compile start and a fuller PMREM warm-up (the bake's own
+    background box compiles synchronously, 176 ms); u2-work's "Try it:"
+    lines and demo semantics; u3-blog's "Not for you if" link and focus kept
+    clear of the phone contents bar (WCAG 2.4.11); u6-chrome's "Back to top"
+    taking keyboard focus to the header.
+  - **Audits cut off before any change** (evidence only): p3-cpu (most
+    forced style recalcs come from Lenis's own scrollTo; the Why
+    inversion's clip path costs 0.13 to 0.27 ms of JS a frame), p4-gpuframe
+    (per-draw GPU timing tools, no results yet), u4-method (the Plan's
+    hairlines cut its labels, one decision under two names, no audit action
+    until the end of methodology and pricing), b1-drafts (research for five
+    draft articles: email authentication, the privacy statement, deposits
+    and payments, accessibility, choosing a booking system).
+  - **Candidates:** SiteFooter as a server component with client islands
+    (~8 to 10 KB gz off every page) and SubMenu loaded lazily on the 404
+    (the root not-found boundary's 6 KB gz client chunk loads on every
+    page): shared chrome, so prove them
+    with full-page diffs of every page (gotcha 19); drei out of
+    package.json; the stone's geometry (~125 to 160 ms of main thread
+    before the first compile).
+  - **Not verified:** real phones, a real screen reader, Safari, Firefox,
+    the live HTTP/2 server.
+
 **THE HOME FILM (round 13, 2026-09-27 — "I don't like the water and the cloud
 thingy … the animations are still cheap and unimpressive and non premium").**
 One polished obsidian stone, shaped from the Nerodyn mark, fractured into 40
@@ -938,6 +1082,10 @@ way relative to each other.
 - One rAF loop (`components/experience/Experience.tsx`): Lenis → `updateScroll`
   → intro clock → R3F `advance(t / 1000)` with `frameloop="never"`.
   **`advance` takes SECONDS** — R3F derives delta from `timestamp − elapsedTime`.
+  Since round 30 `advance` arrives with the stage's lazy chunk
+  (`components/experience/stage.tsx` hands it over through `frame.ts`):
+  never import it from `@react-three/fiber` in Experience, or three.js goes
+  back into the page's first bundle.
 - Scroll coordinate `S = scrollY / vh`; chapter table in `lib/chapters.ts`.
   `lib/choreo.ts` is a pure function of S; the Director adds time-based life.
 - The stone is ONE draw call: 40 shards + the core merged, per-fragment transforms in
@@ -954,7 +1102,7 @@ way relative to each other.
   2. PlaceEnv warms ONE PMREM generator's programs off the main thread and
      puts a key-only stand-in (`CubeUVReflectionMapping`, height 2048) on
      `scene.environment` (`envKey`) — so the first programs compile
-     alongside; when warm it converts drei's hero cube + bakes the open
+     alongside; when warm it converts the hero cube (StudioEnv) + bakes the open
      studio (only draws now) → `env`. Nothing draws before `env`.
   3. StageCanvas compiles the scene as it first draws — the stone in its
      LITE glass, whose program the mirror SHARES (`uMirror`) → `compiled`;
@@ -965,10 +1113,14 @@ way relative to each other.
   5. PerformanceMonitor starts only after `lens` (judged during compile it
      took the machine for a slow one and softened the hero).
   6. `scripts/preload-stage.mjs` (runs after `next build`) preloads the
-     stage's chunk from the home page's <head>: as a client-only dynamic
-     import it was only requested after hydration (~0.7 s late on the live
-     site). It finds the chunk by the glass's GLSL (`obsNoise`) — keep the
-     marker in step if that name ever changes.
+     stage's chunks from the home page's <head>: as a client-only dynamic
+     import they were only requested after hydration (~0.7 s late on the
+     live site). It finds the stage chunk by the glass's GLSL (`obsNoise`)
+     and preloads every chunk of its import (three.js and R3F among them
+     since round 30), at `fetchPriority="low"` after the page's own scripts
+     so hydration never waits for them; the build fails if the marker or
+     the import's chunk list is missing. Keep the marker in step if that
+     name ever changes.
   All compiles go through `components/stage/compile.ts` `compileFor` (waits
   on exactly the programs made; three's compileAsync re-reads the current
   program). Measure with a FRESH profile and interleaved A/B runs — other
@@ -990,7 +1142,8 @@ way relative to each other.
   judgements. For pixel diffs between builds let a frozen still SETTLE ~10 s
   (at 3 s the hero was not settled, and a changed load order read as a
   "difference" that was not there).
-- **Local tests run on the static export** (`npm run build`, serve `out/`).
+- **Local tests run on the static export** (`npm run build`, then
+  `node tools/qa/serve.mjs out 3100`, which gzips like GitHub Pages).
   A Pages build (`NEXT_PUBLIC_BASE_PATH=/baybymaybe`) left in `out/` 404s
   every asset locally — rebuild plain before measuring anything.
 - **The browser pane pauses rAF when it is hidden** (`visibilityState`
@@ -1075,9 +1228,33 @@ way relative to each other.
    went from 2.1 s to 3.1 s). Build the old commit (`git switch --detach`,
    build, copy `out/` aside, switch back), serve both, and run
    `tools/qa/vitals.mjs` against them alternately. `python -m http.server`
-   doesn't gzip, so local differences in bytes look bigger than live ones.
-   A git worktree with a junctioned `node_modules` does NOT build
-   (Turbopack refuses a symlink outside the project root).
+   doesn't gzip, so local differences in bytes look bigger than live ones
+   (`tools/qa/serve.mjs` does). For the home page's load, use
+   `tools/qa/homeload.mjs` (round 30: interleaved, cold and warm, every
+   `nd:*` mark). A git worktree with a junctioned `node_modules` does NOT
+   build (Turbopack refuses a symlink outside the project root); round 30's
+   worktrees built with a hard-linked copy.
+17. **`backdrop-filter` (like `filter` and `transform`) makes an element the
+   containing block of its `position: fixed` children.** The sub-pages'
+   frosted bar (`.sp-nav`) shrank the phone menu rendered inside it (fixed,
+   inset 0) to a 110 px strip from 2026-10-20 until round 30, and no check
+   caught it. The frost now lives on `.sp-nav::before`; `tools/qa/submenu.mjs`
+   taps the real sheet.
+18. **Tailwind v4 makes a rule for every word in the project that is a
+   utility's name, wherever it is: code comments, Markdown (this file and
+   docs/), tools/, untracked files; only what .gitignore lists, and binary files, stay out.** In
+   round 30 one word in a code comment (a display value) added a rule to
+   every page's global CSS, caught by comparing the home page's built files
+   byte for byte; the first draft of these round-30 notes did it again with three
+   words; and an untracked file in the main checkout gives its local builds
+   an unused rule that CI's clean checkout doesn't have. Never write a bare
+   utility name in prose or comments. Before committing anything,
+   `node tools/qa/twcheck.mjs` (seconds, no build) lists the rules your
+   changes would add or drop; compare builds made from the same kind of
+   checkout.
+19. **`next/dynamic` in a server component does not code-split** a client
+   component (`node_modules/next/dist/docs/01-app/02-guides/lazy-loading.md`):
+   to load part of shared chrome lazily, call it from a client component.
 
 ## Still owed by the client
 
