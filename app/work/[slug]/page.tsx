@@ -214,11 +214,20 @@ export default async function CaseStudy({ params }: { params: Promise<{ slug: st
 
       <Reading articles={readingFor(p.slug, p.services)} />
 
-      <Closing
-        title="Let’s look at your workflow."
-        line="Tell us how the job runs today and where it gets held up. We’ll reply with a clear place to start, within two days."
-        more={{ label: "Or see all the work", href: PAGES.work }}
-      />
+      {/* The website demonstration ends on the website ask (the concept sites' own), the others on the workflow. */}
+      {p.services.includes("websites") ? (
+        <Closing
+          title="Put this care into your website."
+          line="Send us your current site or tell us what you need to build. We’ll reply with a clear place to start, within two days."
+          more={{ label: "Or see all the work", href: PAGES.work }}
+        />
+      ) : (
+        <Closing
+          title="Let’s look at your workflow."
+          line="Tell us how the job runs today and where it gets held up. We’ll reply with a clear place to start, within two days."
+          more={{ label: "Or see all the work", href: PAGES.work }}
+        />
+      )}
     </Page>
   );
 }
