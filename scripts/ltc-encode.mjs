@@ -1,0 +1,184 @@
+// The area light's LTC tables, stored compactly (components/stage/ltc.ts).
+//
+//   node scripts/ltc-encode.mjs          writes components/stage/ltcData.ts from
+//                                        three's RectAreaLightTexturesLib.js
+//   node scripts/ltc-encode.mjs --check  decodes ltcData.ts with ltc.ts and
+//                                        compares all four textures, bit for
+//                                        bit, with three's own (exit 1 if not)
+//
+// Run it again (and the check) whenever three is upgraded. Not part of the build.
+//
+// Each literal in three's table is a decimal with at most six significant
+// digits. It becomes a key: 0, or ±((exponent + 60) · 900000 + mantissa −
+// 100000 + 1) with the mantissa normalised to six digits, so neighbouring
+// values have neighbouring keys. Each of the eight planes (two tables × RGBA,
+// 64 × 64) is scanned by rows or by columns and every key is predicted from
+// keys already decoded (none / planar / linear along the scan / linear across
+// it); the residuals (zigzag, four byte planes) are stored base64, and HTTP
+// gzip does the rest.
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const LIB = path.join(root, "node_modules/three/examples/jsm/lights/RectAreaLightTexturesLib.js");
+const OUT = path.join(root, "components/stage/ltcData.ts");
+const N = 64;
+const PLANE = N * N;
+
+function literals(src, name) {
+  const i = src.indexOf(`const ${name} = [`);
+  if (i < 0) throw new Error(`${name} not found in ${LIB}`);
+  const j = src.indexOf("];", i);
+  return src.slice(src.indexOf("[", i) + 1, j).split(",").map((s) => s.replace(/\s+/g, "")).filter((s) => s.length);
+}
+
+/** A decimal literal's key (see above). */
+function key(lit) {
+  let s = lit;
+  const neg = s[0] === "-";
+  if (neg) s = s.slice(1);
+  let ex = 0;
+  const e = s.search(/e/i);
+  if (e >= 0) {
+    ex = parseInt(s.slice(e + 1), 10);
+    s = s.slice(0, e);
+  }
+  const dot = s.indexOf(".");
+  if (dot >= 0) {
+    ex -= s.length - dot - 1;
+    s = s.replace(".", "");
+  }
+  s = s.replace(/^0+/, "");
+  if (!s.length) {
+    if (neg) throw new Error("negative zero is not encoded");
+    return 0;
+  }
+  while (s.length < 6) {
+    s += "0";
+    ex--;
+  }
+  while (s.length > 6 && s.endsWith("0")) {
+    s = s.slice(0, -1);
+    ex++;
+  }
+  if (s.length > 6) throw new Error(`more than six significant digits: ${lit}`);
+  if (ex < -60 || ex > 30) throw new Error(`exponent out of range: ${lit}`);
+  const k = (ex + 60) * 900000 + (parseInt(s, 10) - 100000) + 1;
+  return neg ? -k : k;
+}
+
+// 0 none, 1 planar, 2 linear along the scan, 3 linear across it (as ltc.ts decodes).
+function predict(pred, S, i) {
+  const row = i >> 6;
+  const col = i & 63;
+  if (pred === 1) return col > 0 && row > 0 ? S[i - 1] + S[i - N] - S[i - N - 1] : col > 0 ? S[i - 1] : row > 0 ? S[i - N] : 0;
+  if (pred === 2) return col > 1 ? 2 * S[i - 1] - S[i - 2] : col > 0 ? S[i - 1] : row > 0 ? S[i - N] : 0;
+  if (pred === 3) return row > 1 ? 2 * S[i - N] - S[i - 2 * N] : row > 0 ? S[i - N] : col > 0 ? S[i - 1] : 0;
+  return 0;
+}
+
+const zig = (v) => (v >= 0 ? 2 * v : -2 * v - 1);
+
+function bytePlanes(res) {
+  const n = res.length;
+  const out = Buffer.alloc(4 * n);
+  for (let i = 0; i < n; i++) {
+    const z = zig(res[i]);
+    if (z >= 2 ** 32) throw new Error("residual out of range");
+    out[i] = z & 255;
+    out[n + i] = (z >>> 8) & 255;
+    out[2 * n + i] = (z >>> 16) & 255;
+    out[3 * n + i] = (z >>> 24) & 255;
+  }
+  return out;
+}
+
+const gz = (b) => zlib.gzipSync(b, { level: 9 }).length;
+
+function encode() {
+  const src = fs.readFileSync(LIB, "utf8");
+  const lits = [...literals(src, "LTC_MAT_1"), ...literals(src, "LTC_MAT_2")];
+  if (lits.length !== 8 * PLANE) throw new Error(`expected ${8 * PLANE} values, found ${lits.length}`);
+  const keys = lits.map(key);
+  const scanChoice = [];
+  const residuals = [];
+  for (let p = 0; p < 8; p++) {
+    const t = p >> 2;
+    const c = p & 3;
+    let best = null;
+    for (const flip of [0, 1]) {
+      const S = new Array(PLANE);
+      for (let i = 0; i < PLANE; i++) {
+        const row = i >> 6;
+        const col = i & 63;
+        const texel = flip ? col * N + row : i;
+        S[i] = keys[t * 4 * PLANE + texel * 4 + c];
+      }
+      for (const pred of [0, 1, 2, 3]) {
+        const r = S.map((k, i) => k - predict(pred, S, i));
+        const size = gz(Buffer.from(bytePlanes(r).toString("base64")));
+        if (!best || size < best.size) best = { pred, flip, r, size };
+      }
+    }
+    scanChoice.push(best.pred, best.flip);
+    residuals.push(...best.r);
+  }
+  const b64 = bytePlanes(residuals).toString("base64");
+  const ts = `// Generated by scripts/ltc-encode.mjs from three r${threeVersion()} (examples/jsm/lights/RectAreaLightTexturesLib.js,
+// the LTC fit of Heitz, Dupuy, Hill and Neubelt, MIT). Do not edit: run the script again.
+// Decoded by ltc.ts; \`node scripts/ltc-encode.mjs --check\` proves the textures equal three's.
+
+/** Per plane (two tables x RGBA): predictor (0 none, 1 planar, 2 along, 3 across), 1 = scanned by columns. */
+export const LTC_SCAN = [${scanChoice.join(", ")}];
+
+/** The residuals, four byte planes, base64. */
+export const LTC_B64 =
+  "${b64}";
+`;
+  fs.writeFileSync(OUT, ts);
+  console.log(`ltc-encode: wrote ${path.relative(root, OUT)} (${ts.length} bytes, ${gz(Buffer.from(ts))} gzipped; three's literals ${gz(Buffer.from(lits.join(",")))} gzipped)`);
+}
+
+function threeVersion() {
+  return JSON.parse(fs.readFileSync(path.join(root, "node_modules/three/package.json"), "utf8")).version.replace(/^0\./, "").replace(/\.0$/, "");
+}
+
+async function check() {
+  const require = createRequire(path.join(root, "package.json"));
+  const { createJiti } = require("jiti");
+  const jiti = createJiti(path.join(root, "x.js"), { alias: { "@": root }, interopDefault: true });
+  const ours = await jiti.import(path.join(root, "components/stage/ltc.ts"));
+  const THREEc = await jiti.import("three");
+  const { RectAreaLightTexturesLib } = await import(pathToFileURL(LIB).href);
+  RectAreaLightTexturesLib.init();
+  const lib = THREEc.UniformsLib;
+  for (const k of ["LTC_FLOAT_1", "LTC_FLOAT_2", "LTC_HALF_1", "LTC_HALF_2"]) delete lib[k];
+  const t0 = performance.now();
+  ours.initLTC();
+  const ms = performance.now() - t0;
+  let bad = 0;
+  for (const k of ["LTC_FLOAT_1", "LTC_FLOAT_2", "LTC_HALF_1", "LTC_HALF_2"]) {
+    const a = lib[k];
+    const b = RectAreaLightTexturesLib[k];
+    const ab = Buffer.from(a.image.data.buffer, a.image.data.byteOffset, a.image.data.byteLength);
+    const bb = Buffer.from(b.image.data.buffer, b.image.data.byteOffset, b.image.data.byteLength);
+    const same = a.image.data.constructor === b.image.data.constructor && ab.equals(bb);
+    const props = ["format", "type", "mapping", "wrapS", "wrapT", "magFilter", "minFilter", "anisotropy", "colorSpace", "flipY", "generateMipmaps", "unpackAlignment", "premultiplyAlpha", "version"];
+    const diff = props.filter((p) => a[p] !== b[p]);
+    if (a.image.width !== b.image.width || a.image.height !== b.image.height) diff.push("size");
+    console.log(`${k}: data ${same ? "identical" : "DIFFERENT"} (${ab.length} bytes)${diff.length ? `, DIFFERENT ${diff.join(", ")}` : ", parameters identical"}`);
+    if (!same || diff.length) bad++;
+  }
+  console.log(`initLTC ${ms.toFixed(1)} ms (Node, first run)`);
+  if (bad) {
+    console.error("ltc-encode --check: FAILED");
+    process.exit(1);
+  }
+  console.log("ltc-encode --check: all four textures identical to three's");
+}
+
+if (process.argv.includes("--check")) await check();
+else encode();

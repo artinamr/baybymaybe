@@ -3,10 +3,10 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import * as THREE from "three";
-import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { PRIORITY, sceneState } from "@/lib/sceneState";
 import { pointer } from "@/lib/stores";
 import { damp } from "@/lib/springs";
+import { initLTC } from "./ltc";
 
 let libReady = false;
 
@@ -19,7 +19,8 @@ let libReady = false;
 export function CursorLight() {
   const light = useMemo(() => {
     if (!libReady) {
-      RectAreaLightUniformsLib.init();
+      // (RectAreaLightUniformsLib.init(), from a compact copy of its tables: ltc.ts.)
+      initLTC();
       libReady = true;
     }
     return new THREE.RectAreaLight("#ffffff", 8, 0.14, 7);
