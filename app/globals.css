@@ -1074,8 +1074,9 @@ html[data-reading] .nav::after {
   opacity: 1;
 }
 /* Every label starts on one line: the free audit's arrow is one glyph wide,
-   the numbers two. */
-.menu-sheet nav .mono {
+   the numbers two. The sub-pages' menu only: the home page's menu keeps its
+   spacing (no change to the home page's look this round). */
+.sp-nav .menu-sheet nav .mono {
   min-width: calc(2ch + 0.24em);
 }
 /* Where you are: the current page's link in indigo. */
