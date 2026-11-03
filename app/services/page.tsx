@@ -27,11 +27,15 @@ const POINTS: Record<Service["slug"], string[]> = {
   "ai-automation": ["Website and enquiry assistants", "Inbox and document tasks", "Drafts, review and recorded actions"],
 };
 
-/** Small, plainly labelled examples of the work beside the photographs. */
+/**
+ * Small, plainly labelled examples of the work beside the photographs.
+ * Pictures only, so hidden from screen readers: inside the card's link they
+ * were read out as a real form ("Your name, How can we help?, Send enquiry").
+ */
 function ServiceSpecimen({ slug }: { slug: Service["slug"] }) {
   if (slug === "websites") {
     return (
-      <span className="svc-example svc-example-web">
+      <span className="svc-example svc-example-web" aria-hidden>
         <span className="svc-example-label">Illustrative enquiry form</span>
         <span className="svc-example-title">Tell us what you’re planning.</span>
         <span className="svc-example-fields"><span>Your name</span><span>How can we help?</span></span>
@@ -41,7 +45,7 @@ function ServiceSpecimen({ slug }: { slug: Service["slug"] }) {
   }
   if (slug === "platforms") {
     return (
-      <span className="svc-example svc-example-platform">
+      <span className="svc-example svc-example-platform" aria-hidden>
         <span className="svc-example-label">Illustrative client portal</span>
         <span className="svc-example-title">Your project, at a glance.</span>
         <span className="svc-example-status">Ready for your review <span aria-hidden>↗</span></span>
@@ -50,7 +54,7 @@ function ServiceSpecimen({ slug }: { slug: Service["slug"] }) {
     );
   }
   return (
-    <span className="svc-example svc-example-ai">
+    <span className="svc-example svc-example-ai" aria-hidden>
       <span className="svc-example-label">Illustrative enquiry assistant</span>
       <span className="svc-example-title">A draft, ready to review.</span>
       <span className="svc-example-draft"><span /><span /><span /></span>
