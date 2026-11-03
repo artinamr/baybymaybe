@@ -270,7 +270,7 @@
 .svc-start-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 28px;
+  gap: 20px 28px;
 }
 
 /* A service page: the facts at a glance beside the title. */
@@ -777,6 +777,16 @@
   content: "";
   position: absolute;
   inset: -12px -11px;
+}
+/* On a touch screen the text links ("All the work", "How pricing works",
+   "See the work") get the same finger-sized target, 44 px tall: an invisible
+   ::before, since ::after is their underline. Nothing moves. */
+@media (pointer: coarse) {
+  .sp-main .text-link::before {
+    content: "";
+    position: absolute;
+    inset: -10px -8px;
+  }
 }
 /* A jump to a section lands with its label (the kicker above the heading) in
    view, not hidden under the header. */
