@@ -641,14 +641,17 @@
     grid-column: auto;
     grid-row: auto;
   }
+  /* Capped, so on a tablet the projects' names stay under the page's own
+     title (at 768 px they were 64 px against its 61). Phones are unchanged. */
+  .wk-grid .wk-title,
   .wk-card[data-featured] .wk-title {
-    font-size: 8.4vw;
+    font-size: min(8.4vw, 48px);
   }
   .wk-card[data-kind="demo"] .wk-title {
-    font-size: 7vw;
+    font-size: min(7vw, 38px);
   }
   .wk-group h2 {
-    font-size: 7vw;
+    font-size: min(7vw, 38px);
   }
   /* The study's title keeps its place above the lede and the section titles:
      without this, the desktop size above (5.2vw) wins here too (this sheet
