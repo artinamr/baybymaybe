@@ -1113,13 +1113,33 @@ html[data-stone-hover] {
   justify-content: space-between;
   gap: 24px;
   padding: 0 var(--g);
-  /* Frosted paper over the nav's whole height, so scrolled words never run
-     under the links; at the top of the page it is the page itself. Once the
-     page scrolls a hairline draws in under it (scroll-driven, no script). */
+  /* Once the page scrolls a hairline draws in under the bar (scroll-driven,
+     no script). */
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--ink) 0%, transparent);
+}
+/* Frosted paper over the nav's whole height, so scrolled words never run
+   under the links; at the top of the page it is the page itself. It is drawn
+   by a layer under the links, never by the header box: a backdrop filter on
+   the header makes it the containing block of the phone menu's fixed sheet,
+   which then shrank to a strip the height of the bar. */
+.sp-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: color-mix(in oklab, var(--paper) 90%, transparent);
   -webkit-backdrop-filter: saturate(1.3) blur(14px);
   backdrop-filter: saturate(1.3) blur(14px);
-  box-shadow: 0 1px 0 color-mix(in oklab, var(--ink) 0%, transparent);
+}
+/* Open, the menu lies over everything on the page (an article's progress
+   line included), and the page behind it stays where it is. */
+.sp-nav:has(.menu-sheet[data-open]) {
+  z-index: 60;
+}
+html:has(.sp-nav .menu-sheet[data-open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
 }
 @supports (animation-timeline: scroll()) {
   .sp-nav {
