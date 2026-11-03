@@ -6,6 +6,9 @@
   --c: #f4efe6;
   --card: #fffcf6;
   --b: #a87c43;
+  /* The brass for words: #a87c43 is 3.3:1 on the cream; this is 4.7:1 on the
+     cream and 5.3:1 on the cards. The brass stays for the ticks and dots. */
+  --bt: #8a6232;
   --t: #1d2320;
   --line: rgba(31, 59, 51, 0.12);
   position: relative;
@@ -69,7 +72,7 @@
   font-size: 10px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--b);
+  color: var(--bt);
 }
 .nav {
   display: flex;
@@ -153,7 +156,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--b);
+  color: var(--bt);
   margin-bottom: 16px !important;
 }
 .h1 {
@@ -187,7 +190,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--b);
+  color: var(--bt);
   margin-bottom: 12px !important;
 }
 .dash li {
@@ -202,7 +205,7 @@
 .dash em {
   font-style: normal;
   font-size: 12px;
-  color: rgba(29, 35, 32, 0.6);
+  color: rgba(29, 35, 32, 0.67);
 }
 .dot {
   width: 8px;
@@ -221,7 +224,7 @@
   padding-top: 12px;
   border-top: 1px solid var(--line);
   font-size: 12px;
-  color: rgba(29, 35, 32, 0.6);
+  color: rgba(29, 35, 32, 0.67);
 }
 .services {
   display: grid;
@@ -251,7 +254,7 @@
   margin-top: 4px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--b);
+  color: var(--bt);
 }
 .steps {
   padding: 44px 36px;
@@ -289,7 +292,7 @@
   gap: 16px;
   padding: 18px 36px;
   font-size: 12px;
-  color: rgba(29, 35, 32, 0.6);
+  color: rgba(29, 35, 32, 0.67);
 }
 
 /* Inner pages */
@@ -298,7 +301,7 @@
 }
 .crumb {
   font-size: 12px;
-  color: rgba(29, 35, 32, 0.6);
+  color: rgba(29, 35, 32, 0.67);
   margin-bottom: 18px !important;
 }
 .root .crumb button {
@@ -354,7 +357,7 @@
 .sample {
   font-size: 11px;
   font-style: italic;
-  color: rgba(29, 35, 32, 0.55);
+  color: rgba(29, 35, 32, 0.65);
 }
 
 /* Booking */
@@ -413,7 +416,7 @@
 }
 .tz {
   font-weight: 400;
-  color: rgba(29, 35, 32, 0.55);
+  color: rgba(29, 35, 32, 0.65);
 }
 .chips,
 .slots {
@@ -454,7 +457,7 @@
 }
 .days span {
   font-size: 11px;
-  color: rgba(29, 35, 32, 0.6);
+  color: rgba(29, 35, 32, 0.67);
 }
 .days b {
   font-size: 19px;
@@ -471,7 +474,7 @@
 }
 .hint {
   font-size: 13px;
-  color: rgba(29, 35, 32, 0.55);
+  color: rgba(29, 35, 32, 0.65);
   align-self: center;
 }
 .fields {

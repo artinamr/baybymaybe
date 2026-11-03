@@ -8,7 +8,7 @@
   --panel: #ffffff;
   --line: #e2e6e5;
   --text: #17201f;
-  --mute: #66716f;
+  --mute: #5f6a68; /* 4.9:1 on the selected item's tint, 5.6:1 on white */
   --amber: #a4570b;
   --amberSoft: #fff3e2;
   display: grid;
