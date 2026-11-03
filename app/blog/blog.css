@@ -2046,6 +2046,17 @@ ol.dg {
   font-size: 12px;
   color: color-mix(in oklab, var(--ink) 62%, transparent);
 }
+/* "Ask us to add it", when no term matches: a link as in the articles. */
+.gl-find-n a {
+  color: var(--indigo);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in oklab, var(--indigo) 38%, transparent);
+}
+.gl-find-n a:hover {
+  text-decoration-color: currentColor;
+}
 .gl-topics {
   display: grid;
   gap: 10px;
