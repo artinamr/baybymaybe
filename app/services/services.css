@@ -212,11 +212,13 @@
   color: color-mix(in oklab, var(--ink) 66%, transparent);
 }
 
-/* The three demonstrations. */
+/* The three demonstrations: under their heading's "All work" link with the
+   same 36 px a service page leaves above its work (.svc-work-grid). */
 .svc-demo-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 28px;
+  margin-top: 36px;
 }
 .svc-demo {
   display: grid;
