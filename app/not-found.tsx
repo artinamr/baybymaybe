@@ -31,15 +31,18 @@ export default function NotFound() {
               <span>→</span>
             </span>
           </a>
-          <a className="text-link" href={PAGES.methodology}>
-            Methodology
-          </a>
-          <a className="text-link" href={PAGES.faq}>
-            Questions
-          </a>
-          <a className="text-link" href={PAGES.audit}>
-            Free audit
-          </a>
+          {/* One group, so on a phone the three move under the button together. */}
+          <span className="nf-more">
+            <a className="text-link" href={PAGES.methodology}>
+              Methodology
+            </a>
+            <a className="text-link" href={PAGES.faq}>
+              Questions
+            </a>
+            <a className="text-link" href={PAGES.audit}>
+              Free audit
+            </a>
+          </span>
         </nav>
       </main>
     </div>

@@ -2135,6 +2135,16 @@ html[data-render] .stone-cursor {
   gap: 18px 30px;
   margin-top: 44px;
 }
+/* The text links wrap as one row under the button, not one by one. Beside
+   the button they sit where they did (top-aligned, like .text-link in every
+   closing row). */
+.nf-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 18px 30px;
+}
 
 /* Narrow phones (under 390 px: older and "Display Zoom" iPhones, many
    Androids at 360): the hero's two actions keep to one row inside the
