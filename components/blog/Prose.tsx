@@ -60,35 +60,43 @@ export function Steps({ items }: { items: { t: string; b: ReactNode }[] }) {
   );
 }
 
-/** A comparison table: a header row, then rows; the first column names the row. */
+/**
+ * A comparison table: a header row, then rows; the first column names the row.
+ * Where the column is too narrow for it (a phone), each row becomes a card: its
+ * name, then each cell under its column's name (`data-label`, drawn by CSS).
+ * The roles are the elements' own; they are spelled out because some browsers
+ * drop a table's meaning for screen readers once CSS changes its display.
+ */
 export function Compare({ caption, head, rows }: { caption: string; head: string[]; rows: ReactNode[][] }) {
   return (
     <div className="ar-table-wrap" role="region" aria-label={caption} tabIndex={0}>
-      <table className="ar-table">
+      <table className="ar-table" role="table">
         <caption>{caption}</caption>
-        <thead>
-          <tr>
+        <thead role="rowgroup">
+          <tr role="row">
             {head.map((h) =>
               h ? (
-                <th key={h} scope="col">
+                <th key={h} scope="col" role="columnheader">
                   {h}
                 </th>
               ) : (
-                <td key="corner" />
+                <td key="corner" role="cell" />
               )
             )}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((r, i) => (
-            <tr key={i}>
+            <tr key={i} role="row">
               {r.map((c, j) =>
                 j === 0 ? (
-                  <th key={j} scope="row">
+                  <th key={j} scope="row" role="rowheader" data-label={head[0] || undefined}>
                     {c}
                   </th>
                 ) : (
-                  <td key={j}>{c}</td>
+                  <td key={j} role="cell" data-label={head[j] || undefined}>
+                    {c}
+                  </td>
                 )
               )}
             </tr>
