@@ -66,12 +66,12 @@ export function WorkIndex({ items }: { items: WorkCard[] }) {
               <b>{w.services.map((s) => s.name).join(" · ")}</b>
               <span>{w.label}</span>
             </p>
-            <h2 className="wk-title">
+            <h3 className="wk-title">
               <a href={w.href}>
                 {w.client}
                 <span className="wk-project-go" aria-hidden>↗</span>
               </a>
-            </h2>
+            </h3>
             <p className="wk-sum">{w.title}.</p>
           </article>
           </Fragment>

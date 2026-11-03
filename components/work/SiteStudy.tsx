@@ -62,6 +62,7 @@ export function SiteStudy({ p, crumbs }: { p: Project; crumbs: Crumb[] }) {
           <div className="closing-actions ss-hero-actions" data-rv>
             <a className="pill btn-shine" href={s.live} target="_blank" rel="noopener">
               <span>Visit the site</span>
+              <span className="sr-only"> (opens in a new tab)</span>
               <span className="pill-arrow" aria-hidden>
                 <span>↗</span>
                 <span>↗</span>
@@ -231,7 +232,7 @@ export function SiteStudy({ p, crumbs }: { p: Project; crumbs: Crumb[] }) {
                 ))}
               </ul>
               <a className="text-link" href={live(f.path)} target="_blank" rel="noopener">
-                Try it on the site <span aria-hidden>↗</span>
+                Try it on the site<span className="sr-only">: {f.title}, opens in a new tab</span> <span aria-hidden>↗</span>
               </a>
             </div>
           </article>
@@ -249,7 +250,7 @@ export function SiteStudy({ p, crumbs }: { p: Project; crumbs: Crumb[] }) {
             easy to reach.
           </p>
         </header>
-        <div className="ss-phone-row" tabIndex={0} aria-label="Phone views of the site">
+        <div className="ss-phone-row" tabIndex={0} role="region" aria-label="Phone views of the site">
           {s.phones.map((ph, n) => (
             <figure key={ph.src} className="ss-phone-fig" data-rv style={{ transitionDelay: `${n * 90}ms` }}>
               <span className="ss-phone">
@@ -341,7 +342,10 @@ export function SiteStudy({ p, crumbs }: { p: Project; crumbs: Crumb[] }) {
         </ul>
       </section>
 
-      <section className="sp-block cs-out" aria-label="What it shows">
+      <section className="sp-block cs-out" aria-labelledby="out-h">
+        <h2 id="out-h" className="sr-only">
+          What it shows and what it would need
+        </h2>
         <div data-rv>
           <h3>What it shows</h3>
           <ul>
@@ -360,7 +364,7 @@ export function SiteStudy({ p, crumbs }: { p: Project; crumbs: Crumb[] }) {
         </div>
       </section>
 
-      <nav className="sp-block svc-others" aria-label="More">
+      <nav className="sp-block svc-others" aria-label="Keep going">
         <Kicker>Keep going</Kicker>
         <div className="cs-next">
           <a className="svc-other" href={PAGES.project(next.slug)} data-rv>

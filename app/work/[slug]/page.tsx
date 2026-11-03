@@ -166,7 +166,10 @@ export default async function CaseStudy({ params }: { params: Promise<{ slug: st
         <Story p={p} />
       </section>
 
-      <section className="sp-block cs-out" aria-label="What it shows">
+      <section className="sp-block cs-out" aria-labelledby="out-h">
+        <h2 id="out-h" className="sr-only">
+          {p.kind === "demo" ? "What it shows and what it would need" : "What it shows and the results"}
+        </h2>
         <div data-rv>
           <h3>What it demonstrates</h3>
           <ul>
@@ -185,7 +188,7 @@ export default async function CaseStudy({ params }: { params: Promise<{ slug: st
         </div>
       </section>
 
-      <nav className="sp-block svc-others" aria-label="More">
+      <nav className="sp-block svc-others" aria-label="Keep going">
         <Kicker>Keep going</Kicker>
         <div className="cs-next">
           <a className="svc-other" href={PAGES.project(next.slug)} data-rv>
