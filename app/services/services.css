@@ -748,17 +748,31 @@
 .svc-page-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 32px;
+  gap: 24px 32px;
   margin-bottom: 28px;
   padding: 20px 0;
   border-top: 1px solid var(--hair);
   border-bottom: 1px solid var(--hair);
 }
 .svc-page-nav a {
+  position: relative;
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
   transition: color 200ms ease;
+}
+/* A finger-sized target round each link (44 px tall), without moving
+   anything: the link's own box, and so its focus ring, stay as they were.
+   Rows that wrap sit 24 px apart, so neighbouring targets meet, never overlap. */
+.svc-page-nav a::after {
+  content: "";
+  position: absolute;
+  inset: -12px -11px;
+}
+/* A jump to a section lands with its label (the kicker above the heading) in
+   view, not hidden under the header. */
+.sp-main .sp-h2[id] {
+  scroll-margin-top: 56px;
 }
 .svc-page-nav a:hover,
 .svc-page-nav a:focus-visible {
@@ -894,7 +908,7 @@
     font-size: 17px;
   }
   .svc-page-nav {
-    gap: 12px 22px;
+    gap: 24px 22px;
     padding: 18px 0;
   }
   .svc-spec-group summary {
