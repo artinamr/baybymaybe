@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Page, Crumbs, Closing, Kicker } from "@/components/site/Page";
+import { Page, Crumbs, Closing } from "@/components/site/Page";
 import { ArticleLd, QaLd } from "@/components/site/JsonLd";
 import { Photo, BANNER_SIZES } from "@/components/site/Photo";
 import { CONTACT, PAGES, abs } from "@/lib/content";
@@ -172,13 +172,14 @@ export function Article({ a, toc, children }: { a: ArticleMeta; toc: TocItem[]; 
       </article>
 
       <section className="sp-block ar-rel" aria-labelledby="ar-rel-h">
-        <Kicker>
-          <span id="ar-rel-h">Keep reading</span>
-        </Kicker>
+        {/* The kicker's look, as the section's heading: the cards under it are h3s, not sections of the article. */}
+        <h2 id="ar-rel-h" className="sp-kicker" data-rv>
+          <span className="sp-rule" aria-hidden /> Keep reading
+        </h2>
         {next.length ? (
           <div className="bl-grid bl-grid-2">
             {next.map((x, i) => (
-              <ArticleCard key={x.slug} a={x} level="h2" delay={i * 90} sizes="(min-width: 900px) 42vw, 92vw" />
+              <ArticleCard key={x.slug} a={x} level="h3" delay={i * 90} sizes="(min-width: 900px) 42vw, 92vw" />
             ))}
           </div>
         ) : null}

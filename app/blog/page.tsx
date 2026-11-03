@@ -147,7 +147,7 @@ export default function Blog() {
         >
           <div className="bl-grid">
             {PUBLISHED.map((a, i) => (
-              <ArticleCard key={a.slug} a={a} featured={i === 0} delay={(i % 2) * 90} sizes={i === 0 ? "(min-width: 900px) 48vw, 92vw" : "(min-width: 700px) 42vw, 92vw"} />
+              <ArticleCard key={a.slug} a={a} level="h3" featured={i === 0} delay={(i % 2) * 90} sizes={i === 0 ? "(min-width: 900px) 48vw, 92vw" : "(min-width: 700px) 42vw, 92vw"} />
             ))}
           </div>
         </BlogIndex>
