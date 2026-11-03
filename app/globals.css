@@ -1970,12 +1970,23 @@ html[data-stone-hover] {
   letter-spacing: -0.02em;
   margin: 8px 0 0;
 }
+/* Focus lands here after sending (for screen readers and the keyboard): it is
+   not a control, so no ring. */
+.af-done-title:focus {
+  outline: none;
+}
 .af-done-line {
   max-width: 40ch;
   font-size: 16px;
   line-height: 1.5;
   color: color-mix(in oklab, var(--ink) 72%, transparent);
   margin: 0 0 8px;
+}
+/* The address the reply goes to, there to be checked. */
+.af-done-line strong {
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .f-col button {
