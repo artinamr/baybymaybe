@@ -3108,6 +3108,14 @@ html[data-render] .stone-cursor {
 .au .ct-head .sp-h1 {
   font-size: min(4.3vw, 64px);
 }
+/* Down to one column (tablets, phones) the title has the page's width: three
+   lines at every width from 320 to 900 px. The rule above used to follow it
+   here too and set it smaller than its own lede (17 px on a 390 px phone). */
+@media (max-width: 900px) {
+  .au .ct-head .sp-h1 {
+    font-size: 9vw;
+  }
+}
 
 /* An old address that has moved (/cookies/): one line on the paper while it forwards. */
 .moved {
