@@ -434,10 +434,12 @@
   font-size: 12px;
   color: var(--mute);
 }
+/* A deeper orange than the accent: white 12 px words need 4.5:1 (4.7 here,
+   3.4 on the accent itself). */
 .root .pay {
   padding: 5px 12px;
   border-radius: 999px;
-  background: var(--accent);
+  background: #bf541c;
   color: #fff;
   font-size: 12px;
   font-weight: 600;

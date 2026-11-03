@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import s from "./portal.module.css";
 
 /**
@@ -58,7 +58,9 @@ function JobDetail({ job, back }: { job: Job; back: () => void }) {
           <p className={s.muted}>
             {job.id} · {job.client}
           </p>
-          <p className={s.h}>{job.title}</p>
+          <p className={s.h} tabIndex={-1} data-title="">
+            {job.title}
+          </p>
           <p className={s.muted}>{job.site}</p>
         </div>
         <Chip status={job.status} />
@@ -106,8 +108,35 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
   const job = jobs.find((j) => j.id === open);
   const count = (st: Status) => jobs.filter((j) => j.status === st).length;
 
+  // Opening a job, going back, approving and paying each replace the button
+  // that was pressed. After the render, focus moves to what replaced it (the
+  // job's title, the row it came from, the approval, the paid invoice), and
+  // the frame scrolls as a page would: a job opens at its top, and the board
+  // comes back where it was left.
+  const root = useRef<HTMLDivElement>(null);
+  const then = useRef<{ focus: string; scroll?: number } | null>(null);
+  const boardAt = useRef(0);
+  const frame = () => root.current?.closest<HTMLElement>(".dev-screen") ?? null;
+  useEffect(() => {
+    const t = then.current;
+    if (!t) return;
+    then.current = null;
+    const f = frame();
+    if (f && t.scroll !== undefined) f.scrollTop = t.scroll;
+    root.current?.querySelector<HTMLElement>(t.focus)?.focus({ preventScroll: true });
+  });
+  const openJob = (id: string) => {
+    boardAt.current = frame()?.scrollTop ?? 0;
+    then.current = { focus: "[data-title]", scroll: 0 };
+    setOpen(id);
+  };
+  const back = () => {
+    then.current = { focus: `[data-id="${open}"]`, scroll: boardAt.current };
+    setOpen(null);
+  };
+
   return (
-    <div className={s.root}>
+    <div ref={root} className={s.root}>
       <div className={s.side}>
         <p className={s.logo}>
           <b>K</b> Kerrow
@@ -139,7 +168,7 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
       <div className={s.main}>
         {view === "team" ? (
           job ? (
-            <JobDetail job={job} back={() => setOpen(null)} />
+            <JobDetail job={job} back={back} />
           ) : (
             <>
               <div className={s.top}>
@@ -177,8 +206,9 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
                     key={j.id}
                     type="button"
                     className={s.row}
-                    aria-label={`${j.title}, ${j.client}, ${j.status}. Open the job.`}
-                    onClick={() => setOpen(j.id)}
+                    aria-label={`${j.title}, ${j.client}, ${j.site}. ${j.status}. ${j.who}, due ${j.due}. Open the job.`}
+                    data-id={j.id}
+                    onClick={() => openJob(j.id)}
                     data-flash={j.id === "J-2035" && approved ? "" : undefined}
                   >
                     <span>
@@ -207,7 +237,7 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
             </div>
             <section className={`${s.panel} ${s.ask}`}>
               {approved ? (
-                <p className={s.approved} role="status">
+                <p className={s.approved} role="status" tabIndex={-1} data-said="">
                   <span aria-hidden>✓</span> Quote Q-1187 approved. We’ll schedule the work and let you know the date.
                 </p>
               ) : (
@@ -221,7 +251,14 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
                     <b className={s.amount}>$2,480 + GST</b>
                   </div>
                   <div className={s.askBtns}>
-                    <button type="button" className={s.btn} onClick={approve}>
+                    <button
+                      type="button"
+                      className={s.btn}
+                      onClick={() => {
+                        then.current = { focus: "[data-said]" };
+                        approve();
+                      }}
+                    >
                       Approve quote
                     </button>
                   </div>
@@ -255,7 +292,7 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
                     </span>
                     <span className={`${s.chip} ${s.tGreen}`}>Paid</span>
                   </li>
-                  <li>
+                  <li tabIndex={paid ? -1 : undefined} data-paid={paid ? "" : undefined}>
                     <span>
                       <b>INV-3309</b>
                       <em>Due 30 October · $1,180</em>
@@ -263,7 +300,14 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
                     {paid ? (
                       <span className={`${s.chip} ${s.tGreen}`}>Paid</span>
                     ) : (
-                      <button type="button" className={s.pay} onClick={() => setPaid(true)}>
+                      <button
+                        type="button"
+                        className={s.pay}
+                        onClick={() => {
+                          then.current = { focus: "[data-paid]" };
+                          setPaid(true);
+                        }}
+                      >
                         Pay
                       </button>
                     )}

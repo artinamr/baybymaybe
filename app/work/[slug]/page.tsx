@@ -166,7 +166,10 @@ export default async function CaseStudy({ params }: { params: Promise<{ slug: st
         <Story p={p} />
       </section>
 
-      <section className="sp-block cs-out" aria-label="What it shows">
+      <section className="sp-block cs-out" aria-labelledby="out-h">
+        <h2 id="out-h" className="sr-only">
+          {p.kind === "demo" ? "What it shows and what it would need" : "What it shows and the results"}
+        </h2>
         <div data-rv>
           <h3>What it demonstrates</h3>
           <ul>
@@ -185,7 +188,7 @@ export default async function CaseStudy({ params }: { params: Promise<{ slug: st
         </div>
       </section>
 
-      <nav className="sp-block svc-others" aria-label="More">
+      <nav className="sp-block svc-others" aria-label="Keep going">
         <Kicker>Keep going</Kicker>
         <div className="cs-next">
           <a className="svc-other" href={PAGES.project(next.slug)} data-rv>
@@ -211,11 +214,20 @@ export default async function CaseStudy({ params }: { params: Promise<{ slug: st
 
       <Reading articles={readingFor(p.slug, p.services)} />
 
-      <Closing
-        title="Let’s look at your workflow."
-        line="Tell us how the job runs today and where it gets held up. We’ll reply with a clear place to start, within two days."
-        more={{ label: "Or see all the work", href: PAGES.work }}
-      />
+      {/* The website demonstration ends on the website ask (the concept sites' own), the others on the workflow. */}
+      {p.services.includes("websites") ? (
+        <Closing
+          title="Put this care into your website."
+          line="Send us your current site or tell us what you need to build. We’ll reply with a clear place to start, within two days."
+          more={{ label: "Or see all the work", href: PAGES.work }}
+        />
+      ) : (
+        <Closing
+          title="Let’s look at your workflow."
+          line="Tell us how the job runs today and where it gets held up. We’ll reply with a clear place to start, within two days."
+          more={{ label: "Or see all the work", href: PAGES.work }}
+        />
+      )}
     </Page>
   );
 }

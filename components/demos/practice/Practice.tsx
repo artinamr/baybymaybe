@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import s from "./practice.module.css";
 
 /**
@@ -72,7 +72,9 @@ function Home({ go }: { go: (s: PracticeScreen) => void }) {
       <section className={s.hero}>
         <div className={s.heroText}>
           <p className={s.kicker}>Accounting for owner-run businesses</p>
-          <p className={s.h1}>Know your numbers before the year is out.</p>
+          <p className={s.h1} tabIndex={-1} data-title="">
+            Know your numbers before the year is out.
+          </p>
           <p className={s.lede}>
             Year-end accounts, GST, payroll and plain-English advice for a fixed monthly fee, from one person who knows your
             business.
@@ -162,7 +164,9 @@ function Service({ go }: { go: (s: PracticeScreen) => void }) {
           </button>{" "}
           / Services
         </p>
-        <p className={s.h1}>Tax &amp; compliance</p>
+        <p className={s.h1} tabIndex={-1} data-title="">
+          Tax &amp; compliance
+        </p>
         <p className={s.lede}>
           Everything the tax year asks of you, done on time and explained plainly, so the only surprise is how little you have to
           think about it.
@@ -213,11 +217,20 @@ export function Booking({ still = false, annotate = false }: { still?: boolean; 
   const [time, setTime] = useState(still ? "12:00" : "");
   const [done, setDone] = useState(false);
   const [name, setName] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const acted = useRef(false);
+  // Confirm and Book another replace the button that was pressed: focus moves
+  // to what replaced it (the confirmation, or the form’s title).
+  useEffect(() => {
+    if (!acted.current) return;
+    acted.current = false;
+    box.current?.querySelector<HTMLElement>(done ? "[data-confirm]" : "[data-title]")?.focus({ preventScroll: true });
+  }, [done]);
   if (done) {
     const d = DAYS.find((x) => x.n === day);
     return (
-      <div className={`${s.root} ${s.booking}`}>
-        <div className={s.confirm} role="status">
+      <div ref={box} className={`${s.root} ${s.booking}`}>
+        <div className={s.confirm} role="status" tabIndex={-1} data-confirm="">
           <span className={s.tick} aria-hidden>
             ✓
           </span>
@@ -230,6 +243,7 @@ export function Booking({ still = false, annotate = false }: { still?: boolean; 
             type="button"
             className={s.secondary}
             onClick={() => {
+              acted.current = true;
               setDone(false);
               setTopic("");
               setDay("");
@@ -243,8 +257,10 @@ export function Booking({ still = false, annotate = false }: { still?: boolean; 
     );
   }
   return (
-    <div className={`${s.root} ${s.booking}${annotate ? ` ${s.annotated}` : ""}`}>
-      <p className={s.h2}>Book a 20-minute call</p>
+    <div ref={box} className={`${s.root} ${s.booking}${annotate ? ` ${s.annotated}` : ""}`}>
+      <p className={s.h2} tabIndex={-1} data-title="">
+        Book a 20-minute call
+      </p>
       <p className={`${s.step} ${s.annotationTarget}`}>
         {annotate ? <span className={s.annotationPin} aria-hidden>1</span> : null}
         <b>1</b> What would you like to talk about?
@@ -300,7 +316,15 @@ export function Booking({ still = false, annotate = false }: { still?: boolean; 
           <input type="email" placeholder="you@business.example" />
         </label>
       </div>
-      <button type="button" className={`${s.primary} ${s.annotationTarget}`} disabled={!topic || !day || !time} onClick={() => setDone(true)}>
+      <button
+        type="button"
+        className={`${s.primary} ${s.annotationTarget}`}
+        disabled={!topic || !day || !time}
+        onClick={() => {
+          acted.current = true;
+          setDone(true);
+        }}
+      >
         {annotate ? <span className={s.annotationPin} aria-hidden>3</span> : null}
         {topic && day && time ? `Confirm ${DAYS.find((x) => x.n === day)?.d} ${day} at ${time}` : "Choose a topic and a time"}
       </button>
@@ -310,9 +334,22 @@ export function Booking({ still = false, annotate = false }: { still?: boolean; 
 
 export function Practice({ screen = "home" }: { screen?: PracticeScreen }) {
   const [at, setAt] = useState<PracticeScreen>(screen);
-  const go = (next: PracticeScreen) => setAt(next);
+  const [moves, setMoves] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const go = (next: PracticeScreen) => {
+    setAt(next);
+    setMoves((n) => n + 1);
+  };
+  // A new screen opens at its top, as a new page would (the frame kept the
+  // last screen’s scroll), and focus moves to its title: the control that
+  // opened it is usually gone.
+  useEffect(() => {
+    if (!moves) return;
+    root.current?.closest(".dev-screen")?.scrollTo(0, 0);
+    root.current?.querySelector<HTMLElement>("[data-title]")?.focus({ preventScroll: true });
+  }, [moves]);
   return (
-    <div className={s.root}>
+    <div ref={root} className={s.root}>
       <Header go={go} />
       {at === "home" ? <Home go={go} /> : null}
       {at === "service" ? <Service go={go} /> : null}

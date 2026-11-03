@@ -15,9 +15,13 @@
 .wk-card {
   grid-column: span 3;
 }
+/* The tall cover spans the three rows beside it: the middle row (the title)
+   keeps its own height and the outer two share the rest, so the label, the
+   title and the line under it read as one block, centred on the cover. */
 .wk-card[data-featured] {
   grid-column: 1 / -1;
   grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+  grid-template-rows: 1fr auto 1fr;
   column-gap: clamp(28px, 4vw, 64px);
   align-content: center;
   align-items: start;
@@ -155,9 +159,14 @@
   border-bottom: 1px solid var(--hair);
   margin: 0 0 calc(var(--vh) * 6);
 }
+/* Each link's target reaches 8 px above and below its line (37 px tall, was
+   21) without moving anything: the padding is taken back by the margin. On a
+   phone the two rows' targets meet in the 16 px gap between them. */
 .cs-guide a {
   display: flex;
   gap: 12px;
+  padding-block: 8px;
+  margin-block: -8px;
   font-size: 14px;
   line-height: 1.5;
 }
@@ -174,6 +183,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 20px;
   }
+}
+/* A heading reached by an in-page link ("In this study", "How it was built")
+   is in place at once instead of rising: the browser lines it up under the
+   nav while it still sits 30 px low, and the rise then lifted it under the
+   nav (9 to 14 px of the heading hidden). */
+[data-rv]:target {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  transition: none;
 }
 
 .ss-hero .sp-h1 {
@@ -633,6 +652,7 @@
   }
   .wk-card[data-featured] {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
   .wk-card[data-featured] .wk-img,
   .wk-card[data-featured] .wk-kind,
@@ -641,14 +661,24 @@
     grid-column: auto;
     grid-row: auto;
   }
+  /* Capped, so on a tablet the projects' names stay under the page's own
+     title (at 768 px they were 64 px against its 61). Phones are unchanged. */
+  .wk-grid .wk-title,
   .wk-card[data-featured] .wk-title {
-    font-size: 8.4vw;
+    font-size: min(8.4vw, 48px);
   }
   .wk-card[data-kind="demo"] .wk-title {
-    font-size: 7vw;
+    font-size: min(7vw, 38px);
   }
   .wk-group h2 {
-    font-size: 7vw;
+    font-size: min(7vw, 38px);
+  }
+  /* The study's title keeps its place above the lede and the section titles:
+     without this, the desktop size above (5.2vw) wins here too (this sheet
+     loads after the global phone rule) and the title shrinks to 20 px. */
+  .ss-hero .sp-h1 {
+    font-size: min(9vw, 64px);
+    line-height: 1.04;
   }
   .ss-hero-row {
     grid-template-columns: minmax(0, 1fr);
