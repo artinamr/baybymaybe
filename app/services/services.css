@@ -212,11 +212,13 @@
   color: color-mix(in oklab, var(--ink) 66%, transparent);
 }
 
-/* The three demonstrations. */
+/* The three demonstrations: under their heading's "All work" link with the
+   same 36 px a service page leaves above its work (.svc-work-grid). */
 .svc-demo-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 28px;
+  margin-top: 36px;
 }
 .svc-demo {
   display: grid;
@@ -270,7 +272,7 @@
 .svc-start-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 28px;
+  gap: 20px 28px;
 }
 
 /* A service page: the facts at a glance beside the title. */
@@ -591,6 +593,15 @@
     aspect-ratio: 16 / 10;
   }
 }
+/* From 901 to 1000 px the section heading is still at its desktop size
+   (4.6vw, globals.css), so 7vw card titles (63 to 70 px) outranked it:
+   here they keep the desktop's proportion to it instead. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .svc-work-card .wk-title,
+  .svc-work-card:first-child .wk-title {
+    font-size: 3.6vw;
+  }
+}
 @media (max-width: 640px) {
   .svc-spec-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -748,17 +759,41 @@
 .svc-page-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 32px;
+  gap: 24px 32px;
   margin-bottom: 28px;
   padding: 20px 0;
   border-top: 1px solid var(--hair);
   border-bottom: 1px solid var(--hair);
 }
 .svc-page-nav a {
+  position: relative;
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
   transition: color 200ms ease;
+}
+/* A finger-sized target round each link (44 px tall), without moving
+   anything: the link's own box, and so its focus ring, stay as they were.
+   Rows that wrap sit 24 px apart, so neighbouring targets meet, never overlap. */
+.svc-page-nav a::after {
+  content: "";
+  position: absolute;
+  inset: -12px -11px;
+}
+/* On a touch screen the text links ("All the work", "How pricing works",
+   "See the work") get the same finger-sized target, 44 px tall: an invisible
+   ::before, since ::after is their underline. Nothing moves. */
+@media (pointer: coarse) {
+  .sp-main .text-link::before {
+    content: "";
+    position: absolute;
+    inset: -10px -8px;
+  }
+}
+/* A jump to a section lands with its label (the kicker above the heading) in
+   view, not hidden under the header. */
+.sp-main .sp-h2[id] {
+  scroll-margin-top: 56px;
 }
 .svc-page-nav a:hover,
 .svc-page-nav a:focus-visible {
@@ -894,7 +929,7 @@
     font-size: 17px;
   }
   .svc-page-nav {
-    gap: 12px 22px;
+    gap: 24px 22px;
     padding: 18px 0;
   }
   .svc-spec-group summary {
@@ -928,4 +963,9 @@
    in view in the first screen. */
 .sp-hero.svc-index-hero {
   padding-bottom: calc(var(--vh) * 3);
+}
+/* Its two ways on, as on a service page: the free audit, and the chooser for
+   a reader who doesn't know which service they need. */
+.svc-index-actions {
+  margin-top: 38px;
 }

@@ -22,6 +22,7 @@ const SECTIONS = [
   { href: "#spec-h", label: "The scope" },
   { href: "#runs-h", label: "The plan" },
   { href: "#price-h", label: "The cost" },
+  { href: "#care-h", label: "After launch" },
   { href: "#faq-h", label: "Questions" },
 ];
 
