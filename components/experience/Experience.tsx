@@ -22,8 +22,15 @@ const NoStage = dynamic(() => Promise.resolve(() => null), { ssr: false });
 
 const INTRO_DONE_MS = 3400;
 /** The loader waits for the stone, its room and its compiled shaders — never
-    longer than this (a slow device still gets the page, a hitch or two). */
+    longer than this after the stage's scripts are in (a slow device still
+    gets the page, a hitch or two). It counts from their arrival, not from
+    hydration: they are no longer in the page's first bundle, and on a slow
+    link the seven seconds went on downloading them, so the intro opened
+    without the stone. */
 const GATE_FALLBACK_MS = 7000;
+/** Should the stage's scripts never arrive: never longer than this after
+    hydration. */
+const GATE_CAP_MS = 20000;
 /** …and shows for at least this long, so the mark always finishes assembling. */
 const GATE_MIN_MS = 950;
 
@@ -86,6 +93,8 @@ export function Experience({ children }: { children: ReactNode }) {
     }
 
     const t0 = performance.now();
+    let tStage = -1;
+    const offStage = frame.whenLoaded(() => (tStage = performance.now()));
     let skipAt = -1;
     const start = (t: number) => {
       // THE HAND-OFF: the loader's mark flies up into the nav's own (whose
@@ -151,7 +160,8 @@ export function Experience({ children }: { children: ReactNode }) {
         if (loader) loader.style.setProperty("--ld", loadP.toFixed(4));
         if (loaderN) loaderN.textContent = String(Math.round(loadP * 100)).padStart(3, "0");
         const due = all && t - t0 > GATE_MIN_MS;
-        if (due || !webgl || reduced || dev.freeze || t - t0 > GATE_FALLBACK_MS) {
+        const late = (tStage >= 0 && t - tStage > GATE_FALLBACK_MS) || t - t0 > GATE_CAP_MS;
+        if (due || !webgl || reduced || dev.freeze || late) {
           if (loader) loader.style.setProperty("--ld", "1");
           if (loaderN) loaderN.textContent = "100";
           start(t);
@@ -170,6 +180,7 @@ export function Experience({ children }: { children: ReactNode }) {
 
     return () => {
       cancelAnimationFrame(raf);
+      offStage();
       cleanup();
     };
   }, [gl]);

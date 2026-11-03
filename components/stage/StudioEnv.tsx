@@ -85,7 +85,20 @@ export function StudioEnv() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const studio = useMemo(studioRoom, []);
-  useEffect(() => () => studio.fbo.dispose(), [studio]);
+  // Let go of on unmount as R3F let go of drei's: the cube target, and the
+  // room's planes with their materials.
+  useEffect(
+    () => () => {
+      studio.fbo.dispose();
+      studio.room.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose();
+          (o.material as THREE.Material).dispose();
+        }
+      });
+    },
+    [studio],
+  );
   // Drawn as drei drew it: at mount, in the commit, with autoClear on.
   useLayoutEffect(() => {
     const autoClear = gl.autoClear;
