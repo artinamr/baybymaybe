@@ -13,6 +13,8 @@ import { coverSrcSet } from "@/lib/covers";
  * glass's own light (CLAUDE.md "glints"). Each opens its case study.
  * A server component: nothing here runs in the browser, so the work
  * registry (content/work.ts, content/sites.ts) stays out of the page's JS.
+ * The covers are lazy in the HTML; PageReveal loads them once the stage's
+ * downloads are done.
  */
 export function Work() {
   return (
@@ -34,7 +36,7 @@ export function Work() {
               {/* The middle card is tall on a wide screen: it shows the phone view where there is one. */}
               <picture>
                 {i === 1 && w.coverTall ? <source media="(min-width: 1100px)" srcSet={w.coverTall} /> : null}
-                <img src={w.cover} srcSet={coverSrcSet(w.cover)} sizes="(max-width: 760px) 92vw, 60vw" alt="" width={2400} height={1500} loading="eager" fetchPriority="low" decoding="async" />
+                <img src={w.cover} srcSet={coverSrcSet(w.cover)} sizes="(max-width: 760px) 92vw, 60vw" alt="" width={2400} height={1500} loading="lazy" fetchPriority="low" decoding="async" />
               </picture>
               <span className="work-shine" aria-hidden />
             </a>
