@@ -745,82 +745,9 @@ ol.dg {
 }
 
 /* ---- The index ------------------------------------------------------------ */
-.bl-feature {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  column-gap: 52px;
-  align-items: center;
-  padding-bottom: calc(var(--vh) * 10);
-}
-.bl-feature-img {
-  display: block;
-  overflow: hidden;
-  aspect-ratio: 16 / 10;
-  border: 1px solid var(--hair-soft);
-  border-radius: 22px;
-  background: #eeede9;
-}
-.bl-feature-img img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 62% 50%;
-  transition: transform 1400ms var(--ease-expo);
-}
-.bl-feature:hover .bl-feature-img img {
-  transform: scale(1.03);
-}
-.bl-feature-title {
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: min(3.4vw, 50px);
-  line-height: 1.06;
-  letter-spacing: -0.025em;
-  margin: 16px 0 18px;
-  text-wrap: balance;
-}
-.bl-feature-title a:hover,
-.bl-title a:hover {
-  color: var(--indigo);
-}
-.bl-desc {
-  font-size: 16px;
-  line-height: 1.6;
-  color: color-mix(in oklab, var(--ink) 70%, transparent);
-  margin: 0;
-  max-width: 60ch;
-}
-.bl-feature-go {
-  margin: 22px 0 0;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--indigo);
-}
-.bl-feature-go span {
-  display: inline-block;
-  transition: transform 450ms var(--ease-expo);
-}
-.bl-feature:hover .bl-feature-go span {
-  transform: translateX(5px);
-}
-.bl-more {
-  padding: calc(var(--vh) * 4) 0 calc(var(--vh) * 10);
-  border-top: 1px solid var(--hair-soft);
-}
-.bl-more .bl-filter {
-  margin-top: calc(var(--vh) * 6);
-}
 .bl-none {
   padding: 30px 0;
   color: color-mix(in oklab, var(--ink) 62%, transparent);
-}
-.bl-feed {
-  padding-top: 0;
-}
-.bl-feed-line {
-  font-size: 15px;
-  color: color-mix(in oklab, var(--ink) 64%, transparent);
 }
 
 @media (max-width: 900px) {
@@ -859,13 +786,6 @@ ol.dg {
   }
   .ar-parts {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .bl-feature {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 24px;
-  }
-  .bl-feature-title {
-    font-size: 8.4vw;
   }
 }
 
