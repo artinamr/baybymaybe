@@ -14,8 +14,13 @@ They drive the machine's real Chrome on the real GPU
 
 1. Build the PLAIN static export: `npm run build` (no base path). A Pages build
    (`NEXT_PUBLIC_BASE_PATH=/baybymaybe`) left in `out/` 404s every asset locally.
-2. Serve it: `python -m http.server 3100 --bind 127.0.0.1 --directory out`
-   (run it in the background). Base URL: `http://127.0.0.1:3100`.
+2. Serve it: `node tools/qa/serve.mjs out 3100` (run it in the background).
+   Base URL: `http://127.0.0.1:3100`. It gzips like GitHub Pages, serves
+   `404.html` for unknown paths, sends `no-store` and re-reads files, so a
+   rebuild needs no restart. (`serve-out.mjs` and `python -m http.server
+   3100 --bind 127.0.0.1 --directory out` also work but don't gzip, so byte
+   counts look bigger than live.) To compare two builds, copy the old `out/`
+   aside and serve both on different ports.
 3. In Git Bash, any argument that starts with `/` (paths like `/work/`) must be
    run with `MSYS_NO_PATHCONV=1` or Git Bash rewrites it into a Windows path.
 4. Write outputs to a scratch folder, not the repo (except image tools that
@@ -30,8 +35,9 @@ They drive the machine's real Chrome on the real GPU
 | Script | What it checks | Usage |
 |---|---|---|
 | `homecheck.mjs` | Home page loads, intro reaches `done`, `nd:*` marks, console errors and 4xx/5xx | `node homecheck.mjs <url> [width]` (`390` = phone emulation) |
-| `pages.mjs` | Full-page screenshots of sub-pages with every reveal forced on; page height in screens; errors | `node pages.mjs <base> <outDir> <w> <h> "/a/,/b/"` |
-| `kbd.mjs` | Keyboard walk: Tabs through a page, flags focus stops that are invisible, off-screen or covered | `node kbd.mjs <url> [tabs] [w] [h] [shotDir]` |
+| `pages.mjs` | Full-page screenshots of sub-pages with every reveal forced on; page height in screens; errors. Past 16,384 px (long pages on a phone) Chrome's capture repeats the top of the page: a capture limit, not the page | `node pages.mjs <base> <outDir> <w> <h> "/a/,/b/"` |
+| `kbd.mjs` | Keyboard walk: Tabs through a page, flags focus stops that are invisible, off-screen or covered. It waits for `data-intro` to be absent or `done`, which /404.html never reaches (it times out there; walk the 404 with a copy without that wait) | `node kbd.mjs <url> [tabs] [w] [h] [shotDir]` |
+| `axe.mjs` | axe-core (WCAG 2.2 A/AA tags) on a list of pages with every `[data-rv]` reveal forced on: each violation's rule, impact, count and first targets, then a TOTAL; exits 1 on any violation. Under 600 px wide it emulates a phone. Round 30's bar: TOTAL 0 on every sub-page at 1440 and 390 | `node axe.mjs <base> "/a/,/b/" [W=1440] [H=900]` |
 | `overflow.mjs` | Can any page be dragged sideways at 320 / 375 / 414 / 768? Exits nonzero on overflow | `node overflow.mjs <base> [comma-separated paths]` |
 | `work.mjs` | Work filters; all three demo flows on desktop/phone; real touch swipes; reduced motion. Blocks network mutations | `node work.mjs <base> <scratch-output-directory>` |
 | `story.mjs` | `/story/`: the door, starting in silence, wheel, settling on a composed frame, arrow keys, "Drop one in", a part's label on hover, play/K, the end on paper; no WebGL; "Rather read it?"; reduced motion; the transcript and both sources in the HTML. Exits nonzero on a FAIL. Imports `puppeteer-core` by name and picks the browser by platform (`CHROME=` overrides; SwiftShader off Windows, so allow minutes) | `node tools/qa/story.mjs <base>` |
@@ -42,6 +48,8 @@ They drive the machine's real Chrome on the real GPU
 | `qa3b.mjs` | Home phone menu items, "On this page" jump, desktop nav hrefs | `node qa3b.mjs <base>` |
 | `submenu.mjs` | The sub-pages' phone menu as a thumb meets it: REAL taps (touch events, so hit-testing counts), the sheet equals the viewport, every link's centre hits it, the current page marked, 44 px Menu and Close targets, aria-expanded/aria-controls, the page behind does not move, Escape and focus back, a tap on a link navigates. 14 pages × 390/375/320/768; exits nonzero on a failure | `node submenu.mjs <base> ["/a/,/b/"] ["390x844,320x568"]` |
 | `formpaths.mjs` | The contact form's failure paths with a MOCKED endpoint: validation per field, project description, server 500, `success:false`, 15 s timeout, retry, honeypot | `node formpaths.mjs <base>` |
+| `formux.mjs` | The form's round-30 behaviours with a MOCKED endpoint: a missing vs an incomplete email, the message only on leaving for another field, focus after an error (Send), a success (the thank-you) and "Send another" (the name, name and email kept), the address in the thank-you, required flags, phone keyboard hints, a long address at 320 px, the footer form on /faq/. 26 checks; exits 1 on a failure. It expects the form's exact wording: change both together. Last run: 26/26 on u5-contact's head (the merged form is the same file) | `node formux.mjs <base> [shotDir]` |
+| `nowebgl.mjs` | The home page with WebGL off, then on the GPU at `/#work` and at `/`: intro done, a canvas or not, the three Work covers loaded (lazy since round 30), errors. One line per case; read them (no exit code) | `node nowebgl.mjs <base>` |
 | `qa2.mjs` | Round-16 home QA: audit jumps, validation, success, error + mailto; MOCKED endpoint. Its nav section predates the round-17 nav (page links) — update the labels before relying on it | `node qa2.mjs <base> <outDir>` |
 | `reduced.mjs` | `prefers-reduced-motion: reduce`: intro, desktop audit jump and wheel, phone menu chapter jumps, errors; exits nonzero on failure | `node reduced.mjs <base>/ [shotDir]` |
 | `footglide.mjs` | Auto-framing near/inside the footer leaves a reader alone | `node footglide.mjs <base>/` |
@@ -50,6 +58,7 @@ They drive the machine's real Chrome on the real GPU
 | `hitcheck.mjs` | Footer links actually receive clicks (nothing overlaps them) | `node hitcheck.mjs <base>/` |
 | `vitals.mjs` | LCP (+FCP), CLS and INP (longest tap) per page under Lighthouse-like mobile throttling (150 ms, 1.6 Mbps, CPU ×4), cold profile per run; `ONLY=/a/,/b/` limits pages | `node vitals.mjs <base> [runs]` |
 | `live.mjs` | The deployed site: every page's status, 404, head tags, home load, markers, errors (read-only) | `node live.mjs` |
+| `twcheck.mjs` | Would the files you changed add or drop a rule in the site's global CSS? Tailwind v4 makes a rule for every word in the project that is a utility's name, in comments, Markdown, tools/ and untracked files too (CLAUDE.md gotcha 18). It runs the build's own scanner and compiler on the project as it was at `<rev>` and as it is now (working tree and untracked files) and lists the utilities added or dropped; exit 1 if any. Seconds, no build, no browser. Checked in round 30 against the merged build's CSS: 34 utilities, all agree | `node tools/qa/twcheck.mjs [rev=HEAD] [css=app/globals.css]` (from the repo root) |
 | `../../scripts/copy-guard.mjs` | The writing rules on the built site: em dashes and spaced en dashes anywhere visible (fail), stock phrases, US spelling, sources and photo credit in articles (fail), alt text (fail), long titles/descriptions and h1 count (warn). Runs inside `npm run build` | `npm run check:copy` |
 
 ## Film, performance and pixel identity
@@ -59,10 +68,21 @@ They drive the machine's real Chrome on the real GPU
 | `domstills.mjs` | Frozen stills of the film from any build (`?at=F&freeze=1`), for pixel diffs | `node domstills.mjs <base> <outDir> "F,F" [W] [H] [extraQuery] [settleMs]` — settle ≥ 9000 |
 | `pixdiff.mjs` | Pixel diff of two still sets (mean, % > 8/255, max) + heat maps | `node pixdiff.mjs <dirA> <dirB> [heatDir]` |
 | `scrollhitch.mjs` | A real wheel scroll through the shatter on a fresh profile; counts long frames | `node scrollhitch.mjs <url> <fast\|warm> [steps] [dy] [stepMs]` |
-| `perfab.mjs` | In-page A/B of GPU ms/frame per pass (`?perf=1` timer queries) | `node perfab.mjs <base> "F,F" <flagA\|base> <flagB> [rounds] [dpr]` |
+| `perfab.mjs` | In-page A/B of GPU ms/frame per pass (`?perf=1` timer queries). Its `dpr` sets only the device scale factor: StageCanvas still caps the canvas at 1.3 (the first quality tier), so a "1.5" run renders at 1.3 unless the URL also carries `&dpr=` | `node perfab.mjs <base> "F,F" <flagA\|base> <flagB> [rounds] [dpr]` |
+| `homestills.mjs` | Frozen stills of the WHOLE home page: the film at 15 film times (domstills' names), the Work and Process sheets (`p_work_*`, `p_process_03`), Let's talk (`p_audit_05`) and the footer's top and end; the live clock hidden; three tries per shot. ~5 min per size | `node homestills.mjs <base> <outDir> [d1440,m390] [settleMs=9000]` → `<outDir>/d1440/*.png`, `<outDir>/m390/*.png` |
+| `homeload.mjs` | Home page load A/B on the real GPU: rounds interleaved, a fresh Chrome profile each, loaded cold (a first visit: HTTP and shader caches empty) then warm (a return visit). Medians of FCP, LCP, loader gone (`data-intro` = `run`), intro done, every `nd:*` mark, DCL and load, TBT and the longest task up to intro done, CLS, heap, requests and bytes by type. `fast` = 1440×900 unthrottled; `mobile` = 412×823 @1.75, 150 ms RTT, 1.6 Mbps, CPU ×4. `OUT=runs.json` keeps every run | `node homeload.mjs <baseA> <baseB> [rounds=3] [fast\|mobile] [path=/]` |
+| `homecls.mjs` | Where the home page's layout shift comes from: every `layout-shift` entry with its time, value and source elements, on `homeload.mjs`'s phone profile, cold then warm, two builds alternating. In round 30 every shift was `#stage-frame`'s intro animation | `node homecls.mjs <baseA> <baseB> [rounds=2]` |
 
 "Nothing visual changed" is proven with `domstills` + `pixdiff` between the
-previous build (copy `out/` aside first) and the new one: max ≤ 2/255.
+previous build (copy `out/` aside first) and the new one: max ≤ 2/255. For
+the whole home page (round 30's bar), `homestills.mjs` on both builds at
+both sizes, then `pixdiff.mjs` per size: every shot max ≤ 2/255 and 0% of
+pixels over 8/255. On `m390` the footer signature's timed glint may differ
+in a thin sliver at the bottom left of `p_footer_end` (master against
+itself does the same): check its heat map. Speed claims come only from
+interleaved `homeload.mjs` runs (3 or more rounds), reported as medians
+with every run's spread; on a shared machine the desktop numbers move by
+a few hundred ms from round to round.
 
 ## Images
 
@@ -79,6 +99,17 @@ previous build (copy `out/` aside first) and the new one: max ≤ 2/255.
 
 Order for covers: build → serve → `covers.mjs` → `coverwebp.py` → `tallcover.mjs`
 → `tallwebp.py` → rebuild (the images are copied into `out/` at build time).
+
+## Several sessions on one machine (round 30)
+
+| Script | Purpose | Usage |
+|---|---|---|
+| `slot.mjs` | Runs a heavy command (a build, `tsc`, `eslint`, any script here that opens Chrome, the python image tools) only when one of two machine-wide slots is free and about 700 MB of RAM is (after two minutes of waiting for memory it goes anyway). Locks in `C:/Nerodyn/wt/locks`; a lock whose process is gone, or older than 45 min, frees itself. `SLOT_LANE` names the holder, `SLOT_WAIT_MIN` (default 8) the wait; exit 75 = no slot came free: run it again | `SLOT_LANE=<name> node tools/qa/slot.mjs <command and args>` |
+
+In Git Bash an argument that starts with `/` still needs `MSYS_NO_PATHCONV=1`
+in front of the whole line (`MSYS_NO_PATHCONV=1 node tools/qa/slot.mjs node
+tools/qa/pages.mjs ... "/work/"`). Some scripts drop screenshots into the
+current folder: run them from a scratch folder, not the repo.
 
 ## Shell gotchas on this machine
 
