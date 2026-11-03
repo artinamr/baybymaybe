@@ -2023,12 +2023,23 @@ html:has(.sp-nav .menu-sheet[data-open]) {
   letter-spacing: -0.02em;
   margin: 8px 0 0;
 }
+/* Focus lands here after sending (for screen readers and the keyboard): it is
+   not a control, so no ring. */
+.af-done-title:focus {
+  outline: none;
+}
 .af-done-line {
   max-width: 40ch;
   font-size: 16px;
   line-height: 1.5;
   color: color-mix(in oklab, var(--ink) 72%, transparent);
   margin: 0 0 8px;
+}
+/* The address the reply goes to, there to be checked. */
+.af-done-line strong {
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .f-col button {
@@ -2176,6 +2187,16 @@ html[data-render] .stone-cursor {
   align-items: center;
   gap: 18px 30px;
   margin-top: 44px;
+}
+/* The text links wrap as one row under the button, not one by one. Beside
+   the button they sit where they did (top-aligned, like .text-link in every
+   closing row). */
+.nf-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  gap: 18px 30px;
 }
 
 /* Narrow phones (under 390 px: older and "Display Zoom" iPhones, many
@@ -2539,6 +2560,15 @@ html[data-render] .stone-cursor {
   grid-area: form;
   position: sticky;
   top: calc(var(--nav-h) + 24px);
+}
+/* The form follows the reader only on a screen tall enough to show all of it
+   under the nav. On a laptop (1366 x 768, 1280 x 800) its foot stayed below
+   the fold while the page scrolled on, and with errors showing that was the
+   send button. */
+@media (max-height: 899px) {
+  .ct-form {
+    position: static;
+  }
 }
 
 
@@ -3180,6 +3210,14 @@ html[data-render] .stone-cursor {
 /* The audit page: the contact layout, with a longer title. */
 .au .ct-head .sp-h1 {
   font-size: min(4.3vw, 64px);
+}
+/* Down to one column (tablets, phones) the title has the page's width: three
+   lines at every width from 320 to 900 px. The rule above used to follow it
+   here too and set it smaller than its own lede (17 px on a 390 px phone). */
+@media (max-width: 900px) {
+  .au .ct-head .sp-h1 {
+    font-size: 9vw;
+  }
 }
 
 /* An old address that has moved (/cookies/): one line on the paper while it forwards. */

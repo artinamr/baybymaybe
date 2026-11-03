@@ -98,7 +98,11 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           If you are not happy with how we have handled your information, you can complain to the Office of the Privacy
-          Commissioner in New Zealand (privacy.org.nz), or to the data-protection authority where you live.
+          Commissioner in New Zealand (
+          <a className="sp-inline" href="https://www.privacy.org.nz/">
+            privacy.org.nz
+          </a>
+          ), or to the data-protection authority where you live.
         </p>
       </>
     ),

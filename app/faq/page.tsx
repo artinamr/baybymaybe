@@ -6,6 +6,7 @@ import { QaList } from "@/components/site/QaList";
 import { CONTACT, FAQ_ALL, PAGES, ogCard } from "@/lib/content";
 import { CrumbsLd, FaqLd, SiteLd } from "@/components/site/JsonLd";
 import { pageMeta } from "@/lib/meta";
+import { article } from "@/content/blog";
 
 export const metadata: Metadata = pageMeta({
   title: "Questions: straight answers before the first call",
@@ -17,19 +18,21 @@ export const metadata: Metadata = pageMeta({
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, "-").replace(/(^-|-$)/g, "");
 
+type Further = { label: string; href: string };
+
+/** An article, named by its own title (so the link never drifts from it); none if it is not published. */
+const read = (slug: string): Further[] => {
+  const a = article(slug);
+  return a ? [{ label: a.title, href: PAGES.article(slug) }] : [];
+};
+
 /** Where each group's questions are answered at length: an article, or a page of the site. */
-const FURTHER: Record<string, { label: string; href: string }[]> = {
-  "Getting started": [
-    { label: "Website redesign or targeted improvements: how to decide", href: PAGES.article("redesign-or-improve") },
-    { label: "The free audit", href: PAGES.audit },
-  ],
-  "Price and time": [
-    { label: "What a business website quote should include", href: PAGES.article("website-quote-checklist") },
-    { label: "How our projects are priced", href: PAGES.pricing },
-  ],
+const FURTHER: Record<string, Further[]> = {
+  "Getting started": [...read("redesign-or-improve"), { label: "The free audit", href: PAGES.audit }],
+  "Price and time": [...read("website-quote-checklist"), { label: "How our projects are priced", href: PAGES.pricing }],
   "Working together": [{ label: "How a project runs, stage by stage", href: PAGES.methodology }],
-  "Ownership and after launch": [{ label: "After launch: website ownership, hosting and support", href: PAGES.article("after-launch-ownership") }],
-  "AI automation": [{ label: "Five practical AI automation workflows for NZ businesses", href: PAGES.article("ai-automation-workflows") }],
+  "Ownership and after launch": read("after-launch-ownership"),
+  "AI automation": read("ai-automation-workflows"),
 };
 
 /** QUESTIONS: everything a buyer asks before the first call, grouped, with the topics alongside. */

@@ -30,7 +30,10 @@ const GET = [
   "What we would build instead, and how long it would take.",
 ];
 
-const QS = ["What does the free audit include?", "What do you need from us to start?", "Can you take over our existing website?", "What does it cost?"];
+// Questions about the audit itself. ("What do you need from us to start?" stays on /faq/: its answer, a
+// call and access to your brand files and tools, is about starting a project, and here it read as the
+// price of an audit that only needs your website.)
+const QS = ["What does the free audit include?", "Can you take over our existing website?", "What does it cost?"];
 const QA = QS.map((q) => FAQ_ALL.flatMap((g) => g.items).find((it) => it.q === q)!).filter(Boolean);
 
 const READ = ["redesign-or-improve", "website-quote-checklist"].map((s) => article(s)).filter((x): x is ArticleMeta => Boolean(x));
