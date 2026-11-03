@@ -2474,6 +2474,15 @@ html[data-render] .stone-cursor {
   position: sticky;
   top: calc(var(--nav-h) + 24px);
 }
+/* The form follows the reader only on a screen tall enough to show all of it
+   under the nav. On a laptop (1366 x 768, 1280 x 800) its foot stayed below
+   the fold while the page scrolled on, and with errors showing that was the
+   send button. */
+@media (max-height: 899px) {
+  .ct-form {
+    position: static;
+  }
+}
 
 
 /* The form's two asks (contact page). */
