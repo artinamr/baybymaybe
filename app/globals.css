@@ -1604,6 +1604,24 @@ html:has(.sp-nav .menu-sheet[data-open]) {
   }
 }
 
+/* Printed, a page is its content: everything still waiting to rise is shown
+   (it printed at 1% opacity), and the parts that only work on a screen are
+   left out: the bar and its menu, the skip link, the footer and its form.
+   An article adds its own document styles (app/blog/blog.css). */
+@media print {
+  .sp-nav,
+  .skip-link,
+  .site-foot {
+    display: none !important;
+  }
+  [data-rv] {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    transition: none !important;
+  }
+}
+
 /* ==========================================================================
    Tablet (768–1099)
    ========================================================================== */
