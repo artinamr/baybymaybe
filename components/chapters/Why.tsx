@@ -4,7 +4,7 @@ import { Fragment, useEffect, useRef, type CSSProperties } from "react";
 import { Section, Marker, Line } from "./Section";
 import { onScrollFrame } from "@/lib/scroll";
 import { filmS } from "@/lib/chapters";
-import { WHY_S } from "@/lib/choreo";
+import { WHY_S } from "@/lib/beats";
 import { PAGES } from "@/lib/content";
 
 const CLAIMS = [
