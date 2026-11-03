@@ -1073,6 +1073,15 @@ html[data-reading] .nav::after {
   transform: none;
   opacity: 1;
 }
+/* Every label starts on one line: the free audit's arrow is one glyph wide,
+   the numbers two. */
+.menu-sheet nav .mono {
+  min-width: calc(2ch + 0.24em);
+}
+/* Where you are: the current page's link in indigo. */
+.menu-sheet nav a[aria-current="page"] {
+  color: var(--indigo);
+}
 
 /* ==========================================================================
    The ch06 bookend: the stage folds back into a card (lib/project.ts)
