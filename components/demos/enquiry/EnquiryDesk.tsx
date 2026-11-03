@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import s from "./enquiry.module.css";
 
 /**
@@ -131,6 +131,23 @@ export function EnquiryDesk({ start = "booking", startStep = 0 }: { start?: stri
     setApproved(null);
     setHanded(false);
   };
+  // Next: Drafted, Approve and send, and Hand to a person each replace the
+  // button that was pressed, which left focus nowhere. After the render it
+  // goes to the new step's heading (or, with none, the next button). Never
+  // the draft itself: on a phone that would open the keyboard.
+  const controls = useRef<HTMLDivElement>(null);
+  const pressed = useRef(false);
+  const press = (fn: () => void) => () => {
+    pressed.current = true;
+    fn();
+  };
+  useEffect(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const head = controls.current?.parentElement?.querySelector<HTMLElement>("[data-stage-h]");
+    (head ?? controls.current?.querySelector<HTMLElement>("button:last-of-type"))?.focus({ preventScroll: true });
+  }, [step, handed, pick]);
 
   return (
     <div className={s.root}>
@@ -174,7 +191,7 @@ export function EnquiryDesk({ start = "booking", startStep = 0 }: { start?: stri
 
           {step === 1 ? (
             <div>
-              <p className={s.stageH}>What the email says, organised</p>
+              <p className={s.stageH} tabIndex={-1} data-stage-h="">What the email says, organised</p>
               <dl className={s.fields}>
                 {e.fields.map((f) => (
                   <div key={f.k} data-flag={f.flag ? "" : undefined}>
@@ -191,7 +208,7 @@ export function EnquiryDesk({ start = "booking", startStep = 0 }: { start?: stri
 
           {step === 2 && !e.urgent ? (
             <div>
-              <p className={s.stageH}>Checked against the clinic’s diary</p>
+              <p className={s.stageH} tabIndex={-1} data-stage-h="">Checked against the clinic’s diary</p>
               <ul className={s.slots}>
                 {e.slots?.map((sl) => (
                   <li key={sl.when}>
@@ -210,21 +227,21 @@ export function EnquiryDesk({ start = "booking", startStep = 0 }: { start?: stri
 
           {step === 2 && e.urgent ? (
             <div className={s.handover} role="note">
-              <p className={s.stageH}>Handed to a person</p>
+              <p className={s.stageH} tabIndex={-1} data-stage-h="">Handed to a person</p>
               <p>{e.urgent}</p>
             </div>
           ) : null}
 
           {step === 3 && !e.urgent && handed ? (
             <div className={s.handover} role="note">
-              <p className={s.stageH}>Handed to reception</p>
+              <p className={s.stageH} tabIndex={-1} data-stage-h="">Handed to reception</p>
               <p>The enquiry and the draft are in reception’s queue, to finish and send themselves. Nothing was sent.</p>
             </div>
           ) : null}
 
           {step === 3 && !e.urgent && !handed ? (
             <div>
-              <p className={s.stageH}>A reply, drafted in the clinic’s own words. Edit anything.</p>
+              <p className={s.stageH} tabIndex={-1} data-stage-h="">A reply, drafted in the clinic’s own words. Edit anything.</p>
               <label className={s.draftWrap}>
                 <span className={s.srOnly}>Draft reply</span>
                 <textarea className={s.draft} value={draft[e.id] ?? e.draft} onChange={(ev) => setDraft((d) => ({ ...d, [e.id]: ev.target.value }))} rows={9} />
@@ -239,51 +256,51 @@ export function EnquiryDesk({ start = "booking", startStep = 0 }: { start?: stri
                 ✓
               </span>
               <div>
-                <p className={s.stageH}>Approved by {approved ?? "Reception"}</p>
+                <p className={s.stageH} tabIndex={-1} data-stage-h="">Approved by {approved ?? "Reception"}</p>
                 <p>Sent (in this demonstration, only on this page). In the clinic, the times are held until {e.from.split(" ")[0]} replies.</p>
               </div>
             </div>
           ) : null}
         </section>
 
-        <div className={s.controls}>
+        <div ref={controls} className={s.controls}>
           <button
             type="button"
             className={s.ghost}
-            onClick={() => {
+            onClick={press(() => {
               setHanded(false);
               setStep((x) => Math.max(0, x - 1));
-            }}
+            })}
             disabled={step === 0}
           >
             Back
           </button>
           {step === 3 && !e.urgent && handed ? (
-            <button type="button" className={s.primary} onClick={() => choose(ENQUIRIES[(ENQUIRIES.indexOf(e) + 1) % ENQUIRIES.length].id)}>
+            <button type="button" className={s.primary} onClick={press(() => choose(ENQUIRIES[(ENQUIRIES.indexOf(e) + 1) % ENQUIRIES.length].id))}>
               Try the next enquiry
             </button>
           ) : step === 3 && !e.urgent ? (
             <>
-              <button type="button" className={s.ghost} onClick={() => setHanded(true)}>
+              <button type="button" className={s.ghost} onClick={press(() => setHanded(true))}>
                 Hand to a person
               </button>
               <button
                 type="button"
                 className={s.primary}
-                onClick={() => {
+                onClick={press(() => {
                   setApproved("Reception");
                   setStep(4);
-                }}
+                })}
               >
                 Approve and send
               </button>
             </>
           ) : step < last ? (
-            <button type="button" className={s.primary} onClick={() => setStep((x) => x + 1)}>
+            <button type="button" className={s.primary} onClick={press(() => setStep((x) => x + 1))}>
               Next: {steps[step + 1]}
             </button>
           ) : (
-            <button type="button" className={s.primary} onClick={() => choose(ENQUIRIES[(ENQUIRIES.indexOf(e) + 1) % ENQUIRIES.length].id)}>
+            <button type="button" className={s.primary} onClick={press(() => choose(ENQUIRIES[(ENQUIRIES.indexOf(e) + 1) % ENQUIRIES.length].id))}>
               Try the next enquiry
             </button>
           )}
