@@ -127,6 +127,18 @@ export default function Services() {
           We design websites, build the systems behind them and automate the work that slows your team down.
           One Auckland studio, from the first conversation through to the details of the build.
         </p>
+        <div className="closing-actions svc-index-actions" data-rv>
+          <a className="pill btn-shine" href="#contact">
+            <span>Start with a free audit</span>
+            <span className="pill-arrow" aria-hidden>
+              <span>→</span>
+              <span>→</span>
+            </span>
+          </a>
+          <a className="text-link" href="#choose-h">
+            Help me choose <span aria-hidden>↓</span>
+          </a>
+        </div>
       </section>
 
       <section className="svc-cards svc-catalogue" aria-label="Our services">

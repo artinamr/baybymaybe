@@ -929,3 +929,8 @@
 .sp-hero.svc-index-hero {
   padding-bottom: calc(var(--vh) * 3);
 }
+/* Its two ways on, as on a service page: the free audit, and the chooser for
+   a reader who doesn't know which service they need. */
+.svc-index-actions {
+  margin-top: 38px;
+}
