@@ -591,6 +591,15 @@
     aspect-ratio: 16 / 10;
   }
 }
+/* From 901 to 1000 px the section heading is still at its desktop size
+   (4.6vw, globals.css), so 7vw card titles (63 to 70 px) outranked it:
+   here they keep the desktop's proportion to it instead. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .svc-work-card .wk-title,
+  .svc-work-card:first-child .wk-title {
+    font-size: 3.6vw;
+  }
+}
 @media (max-width: 640px) {
   .svc-spec-grid {
     grid-template-columns: minmax(0, 1fr);
