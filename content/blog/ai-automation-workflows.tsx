@@ -471,7 +471,7 @@ export default function Body() {
       <H2 id="yours">How we’d look at yours</H2>
       <p>
         Our <a href={PAGES.service("ai-automation")}>AI automation service</a> starts with one task and a way to test it
-        on your own material. For the free audit, tell us what your team repeats every week. We’ll suggest one workflow
+        on your own material. For the <a href="#contact">free audit</a>, tell us what your team repeats every week. We’ll suggest one workflow
         worth piloting, or say plainly if a simpler change would do more.
       </p>
     </>

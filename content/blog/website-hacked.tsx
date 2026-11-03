@@ -488,7 +488,7 @@ export default function Body() {
 
       <H2 id="yours">How we’d look at yours</H2>
       <p>
-        If an incident is happening now, call your host or IT provider first. Once it’s contained, our free audit can
+        If an incident is happening now, call your host or IT provider first. Once it’s contained, our <a href="#contact">free audit</a> can
         review who looks after the site, its accounts and backups, and what still needs a closer look. It doesn’t
         replace a security assessment. If a rebuild turns out cheaper, our{" "}
         <a href={PAGES.service("websites")}>websites service</a> covers it.

@@ -368,7 +368,7 @@ export default function Body() {
       <H2 id="yours">How we’d look at yours</H2>
       <p>
         Our <a href={PAGES.service("platforms")}>platforms work</a> starts with the way your team runs jobs and what
-        clients need to see. In the free audit, tell us where the email traffic and double entry happen. We’ll suggest
+        clients need to see. In the <a href="#contact">free audit</a>, tell us where the email traffic and double entry happen. We’ll suggest
         what to change first, including an off-the-shelf tool when one fits.
       </p>
     </>

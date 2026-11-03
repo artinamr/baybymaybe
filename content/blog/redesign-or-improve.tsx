@@ -366,7 +366,7 @@ export default function Body() {
 
       <H2 id="yours">How we’d look at yours</H2>
       <p>
-        Send us your site for the free audit, with your week’s notes if you have them. Within two days we’ll reply
+        Send us your site for the <a href="#contact">free audit</a>, with your week’s notes if you have them. Within two days we’ll reply
         with the changes we would make first. If a rebuild is warranted, our{" "}
         <a href={PAGES.service("websites")}>websites service</a> covers the plan through to handover; if a few changes
         will do, take the list to whoever looks after your site.

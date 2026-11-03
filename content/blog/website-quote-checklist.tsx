@@ -330,7 +330,7 @@ export default function Body() {
         approve, building and testing on real devices, launch with redirects and analytics, everything handed over in
         your name with plain notes, training, and the support set out in writing. It lists the running costs to plan
         for. The <a href={PAGES.pricing}>investment page</a> explains how a quote comes together and what affects the
-        price. If you’re still working out what the site needs, the free audit gives you a starting point: a review of
+        price. If you’re still working out what the site needs, the <a href="#contact">free audit</a> gives you a starting point: a review of
         your current site and the changes we would make first.
       </p>
     </>
