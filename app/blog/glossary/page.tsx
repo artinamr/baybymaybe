@@ -1,6 +1,7 @@
 import { Page, Crumbs, Closing } from "@/components/site/Page";
 import { GlossaryLd } from "@/components/site/JsonLd";
 import { GlossaryFilter } from "@/components/blog/GlossaryFilter";
+import { NewTab, sourceTail } from "@/components/blog/Article";
 import { CONTACT, PAGES, ogCard } from "@/lib/content";
 import { pageMeta } from "@/lib/meta";
 import { searchable } from "@/lib/search";
@@ -131,11 +132,9 @@ export default function Glossary() {
                 <li key={s.url} id={`source-${i + 1}`}>
                   <a href={s.url} rel="noopener noreferrer" target="_blank">
                     {s.title}
+                    <NewTab />
                   </a>
-                  <span>
-                    {" "}
-                    ({s.publisher}). Checked {longDate(s.accessed)}.
-                  </span>
+                  <span>{sourceTail(s)}</span>
                 </li>
               ))}
             </ol>
