@@ -58,8 +58,18 @@ if (!chunks.length) {
   console.log("preload-stage: every chunk of the stage is already loaded or preloaded, nothing added");
   process.exit(0);
 }
-const links = chunks.map((f) => `<link rel="preload" as="script" href="${base}/_next/static/chunks/${f}"/>`).join("");
-const at = page.indexOf('<meta name="viewport"');
-page = at >= 0 ? page.slice(0, at) + links + page.slice(at) : page.replace("<head>", `<head>${links}`);
+// Low priority, and after the page's own scripts: the browser fetches them in
+// that order (and an HTTP/2 server sends the higher priorities first), so the
+// scripts the page hydrates with come in before the stage's ~400 KB (three.js
+// among them) and React hydrates while the stage is still downloading. As a
+// High preload at the top of the head the stage went first, and hydration
+// (which starts the stage's import) waited for all of it.
+const links = chunks.map((f) => `<link rel="preload" as="script" fetchPriority="low" href="${base}/_next/static/chunks/${f}"/>`).join("");
+const head = page.indexOf("</head>");
+let at = -1;
+for (const m of page.matchAll(/<script src="[^"]*\/_next\/static\/chunks\/[^"]+" async=""><\/script>/g)) if (m.index < head) at = m.index + m[0].length;
+if (at < 0) at = head;
+if (at < 0) fail("no </head> in index.html");
+page = page.slice(0, at) + links + page.slice(at);
 fs.writeFileSync(html, page);
 console.log(`preload-stage: ${chunks.join(", ")}`);
