@@ -5,7 +5,7 @@ import { ui } from "./stores";
 import { DEG, easeInOutSine, lerp, range } from "./ease";
 import { STONE } from "./geo/types";
 import { devNum } from "./dev";
-import { aiCore, COL_C, COL_HOME, COL_K, FLAT_Y, LIFT_Y, STEPS, TOWER_C, TOWER_K, TOWER_TOP_Y, stairStepY } from "./formations";
+import { COL_C, COL_HOME, COL_K, FLAT_Y, LIFT_Y, STEPS, TOWER_C, TOWER_K, stairStepY } from "./formations";
 import { DISCIPLINE_S, WHY_S } from "./beats";
 
 /**
@@ -106,10 +106,13 @@ const BUILD = [3.9, 4.84];
 /** The AI works up the stair. */
 const AI = [4.97, 5.92];
 /** The gather: the stair winds itself round the core into the open colossus. */
-const GATHER = [5.98, 7.34];
+const GATHER = [5.98, 6.8];
 /** Where the colossus's shot begins (the WHY section). */
 export const LAND_S = 7.05;
 const CLOSE = [8.68, 9.26];
+/** Where the lens passes through the colossus's glass: in, and out again (the Interior decides by geometry; these only time the light). */
+export const ENTER_S = 7.0;
+export const EXIT_S = 8.8;
 /** Where the climbing stone's origin is (world y) while it lays the stair (front = the step being laid). */
 function climbHomeY(front: number): number {
   // Hovering a little over the step it is laying; never lower than it stood
@@ -132,6 +135,8 @@ export const smoother = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 /** Look-dev: `?rim=` overrides the white-room rim. */
 const DEV_RIM = devNum("rim");
 const DEV_CRISP = devNum("crisp");
+const DEV_CONCH = devNum("conch");
+const DEV_CORE = devNum("corelight");
 
 /** A soft bump: 0 → 1 over [a, b], 1 → 0 over [b, c]. */
 function bump(S: number, a: number, b: number, c: number): number {
@@ -142,7 +147,6 @@ function heightOf(k: { dist: number; fov: number }) {
   return 2 * k.dist * Math.tan((k.fov * DEG) / 2);
 }
 
-const _fc = new THREE.Vector3();
 
 function keys(L: Layout): Key[] {
   const mob = L.mode === "mobile";
@@ -153,7 +157,6 @@ function keys(L: Layout): Key[] {
   const D = (d: number) => (mob ? d / 0.55 : d);
   const cY = STONE.centerY;
   const lY = cY + LIFT_Y;
-  const TC: [number, number, number] = [TOWER_C.x, TOWER_C.y, TOWER_C.z];
   const CC: [number, number, number] = [COL_C.x, COL_C.y, COL_C.z];
   // The build: the camera rises with the climbing stone, looking a little
   // below it at the steps it lays. The AI: it rides over the core, looking
@@ -167,13 +170,7 @@ function keys(L: Layout): Key[] {
   // once rode just over the core, and the steps above it filled the lens),
   // its aim following the core halfway, so the light rises toward the lens
   // through the spiral and every blade stays in the frame.
-  const climb = (S: number, dy: number): [number, number, number] => {
-    if (mob) return [TOWER_C.x, TOWER_C.y + 1, TOWER_C.z];
-    aiCore(range(S, AI[0], AI[1]), _fc);
-    return [0, lerp(TOWER_C.y, _fc.y, 0.55) + dy, 0];
-  };
   const upD = (d: number) => (mob ? 92 : d);
-  const aiD = (d: number) => (mob ? 64 : d);
   const floorD = (d: number) => (mob ? d / 0.42 : d);
   return [
     { S: 0, pivot: [0, cY, 0], az: 0, el: 4, dist: heroD, fov: 30, pp: heroPP },
@@ -198,41 +195,55 @@ function keys(L: Layout): Key[] {
     { S: 3.45, pivot: [0, lY + 0.06, 0], az: -214, el: 6, dist: D(9.7), fov: 30, pp: pp(0.64, 0.5) },
     { S: 3.8, pivot: [0, lY - 0.04, 0], az: -224, el: 5, dist: D(10.4), fov: 30, pp: pp(0.64, 0.5) },
     // PLATFORMS — the stone lifts off its heart and climbs, laying a step as
-    // it passes each one's height; the camera rises with it, then
-    // cranes up over the top as the last is laid, and looks down the spiral.
-    { S: 4.02, pivot: [0, lY - 0.5, 0], az: -232, el: 9, dist: D(13.6), fov: 34, pp: pp(0.64, 0.5) },
-    { S: 4.15, pivot: riser(4.15, -1.4), az: -244, el: 10, dist: upD(15.5), fov: 36, pp: pp(0.64, 0.5) },
-    { S: 4.35, pivot: riser(4.35, -1.4), az: -262, el: 10, dist: upD(15), fov: 36, pp: pp(0.64, 0.5), roll: -1 },
-    { S: 4.55, pivot: riser(4.55, -1.5), az: -280, el: 11, dist: upD(15), fov: 36, pp: pp(0.64, 0.5), roll: -1 },
-    { S: 4.72, pivot: riser(4.72, -1.5), az: -292, el: 12, dist: upD(16), fov: 36, pp: pp(0.64, 0.5) },
+    // it passes each one's height; the camera rises with it, close and from
+    // above (the steps it lays fan out under the lens, the light at the foot
+    // of the well beneath them), then cranes over the top as the last is laid.
+    { S: 4.02, pivot: [0, lY + (mob ? -0.5 : 0.3), 0], az: -232, el: mob ? 9 : 14, dist: D(mob ? 13.6 : 14.6), fov: mob ? 34 : 36, pp: pp(0.64, 0.5) },
+    { S: 4.15, pivot: riser(4.15, -1.6), az: -244, el: mob ? 10 : 22, dist: upD(13.5), fov: mob ? 36 : 40, pp: pp(0.64, 0.5) },
+    { S: 4.35, pivot: riser(4.35, -1.8), az: -262, el: mob ? 10 : 30, dist: upD(13.5), fov: mob ? 36 : 40, pp: pp(0.64, 0.5), roll: -1.5 },
+    { S: 4.55, pivot: riser(4.55, -2), az: -280, el: mob ? 24 : 38, dist: upD(14), fov: mob ? 36 : 41, pp: pp(0.64, 0.5), roll: -1.5 },
+    { S: 4.72, pivot: riser(4.72, -2.2), az: -292, el: mob ? 48 : 52, dist: upD(15.5), fov: mob ? 36 : 42, pp: pp(0.64, 0.5) },
     // …the whole stair from above: a spiral of glass down to the light at its foot.
-    { S: 4.9, pivot: [TC[0], TC[1] - 3, TC[2]], az: -306, el: 56, dist: upD(36), fov: 40, pp: pp(0.64, 0.5) },
-    // AI AUTOMATION — the camera climbs over the stair and looks DOWN it at
-    // the light at its foot; the light rises toward the lens through the
-    // spiral, every step turning into a blade as it passes, the camera turning
-    // with it — a vortex.
-    { S: 5.08, pivot: climb(5.08, -1), az: -320, el: 56, dist: aiD(35), fov: 40, pp: pp(0.63, 0.5) },
-    { S: 5.35, pivot: climb(5.35, 0), az: -344, el: 61, dist: aiD(32), fov: 40, pp: pp(0.63, 0.5) },
-    { S: 5.6, pivot: climb(5.6, 0), az: -372, el: 63, dist: aiD(29.5), fov: 40, pp: pp(0.63, 0.5) },
-    { S: 5.84, pivot: climb(5.84, 0), az: -396, el: 57, dist: aiD(30), fov: 39, pp: pp(0.62, 0.5) },
-    { S: 5.97, pivot: mob ? [TC[0], TC[1] + 1, TC[2]] : [0, TOWER_TOP_Y - 3.5, 0], az: -406, el: 40, dist: mob ? 70 : 32, fov: 38, pp: pp(0.56, 0.5) },
-    // THE GATHER — the core drops back down the well and the stair winds
-    // itself round it into the colossus, from the foot up; the camera draws
-    // back and down, circling…
-    { S: 6.18, pivot: [0, mob ? 11 : 11, 0], az: -420, el: 14, dist: mob ? 96 : 58, fov: 36, pp: pp(0.56, 0.5), roll: -2 },
-    { S: 6.6, pivot: [0, 10, 0], az: -448, el: 10, dist: mob ? 100 : 66, fov: 35, pp: pp(0.56, 0.5), roll: -1 },
-    { S: LAND_S, pivot: CC, az: -486, el: 6, dist: floorD(64), fov: 34, pp: pp(0.56, 0.5) },
-    { S: 7.32, pivot: CC, az: -494, el: 3, dist: D(48), fov: 33, pp: pp(0.57, 0.5) },
-    // …flies into it…
-    { S: 7.62, pivot: CC, az: -502, el: 2, dist: 28, fov: 36, pp: [0.54, 0.5] },
-    { S: 7.88, pivot: CC, az: -516, el: 4, dist: 15, fov: 46, pp: [0.5, 0.5], roll: 2.5 },
-    // …round the burning core…
-    { S: 8.15, pivot: CC, az: -554, el: 6, dist: 8.6, fov: 50, pp: [0.5, 0.5], roll: 3 },
-    { S: 8.4, pivot: CC, az: -614, el: 5, dist: 8.3, fov: 50, pp: [0.5, 0.5], roll: 1.5 },
-    { S: 8.62, pivot: CC, az: -656, el: 4, dist: 11, fov: 46, pp: [0.5, 0.5] },
-    // …and out through the open glass, which closes behind the camera — the
-    // whole stone in the frame as it seats, the crown last.
-    { S: 8.86, pivot: CC, az: -668, el: 2, dist: 32, fov: 37, pp: [0.53, 0.5] },
+    { S: 4.9, pivot: [0, 7, 0], az: -306, el: 80, dist: mob ? 52 : 27, fov: mob ? 40 : 45, pp: pp(0.69, 0.52) },
+    // AI AUTOMATION — the lens stands over the top of the well and looks
+    // straight DOWN it: the stair fills the frame's height, a tunnel of glass
+    // winding down to the light at its foot. The light rises toward the lens;
+    // every step it passes turns into a vane and catches it, the camera
+    // turning with the stair — a vortex.
+    { S: 5.08, pivot: [0, 6.5, 0], az: -320, el: 83, dist: mob ? 50 : 25.8, fov: mob ? 40 : 46, pp: pp(0.7, 0.53) },
+    { S: 5.35, pivot: [0, 6, 0], az: -344, el: 84, dist: mob ? 50 : 25.4, fov: mob ? 40 : 46, pp: pp(0.7, 0.53) },
+    { S: 5.6, pivot: [0, 6, 0], az: -372, el: 84, dist: mob ? 50 : 25, fov: mob ? 40 : 46, pp: pp(0.7, 0.53) },
+    { S: 5.84, pivot: [0, 6, 0], az: -396, el: 84, dist: mob ? 50 : 24.8, fov: mob ? 39 : 46, pp: pp(0.69, 0.53) },
+    { S: 5.97, pivot: [0, 6, 0], az: -406, el: 84, dist: mob ? 50 : 25.2, fov: mob ? 38 : 46, pp: pp(0.66, 0.52) },
+    // THE GATHER — under the lens the vanes close like an iris: the core
+    // drops back down the well and the stair winds itself in round it, every
+    // piece growing into its place, the crown's last: ONE colossal stone,
+    // sealed over its light. The camera comes down its side…
+    { S: 6.32, pivot: [0, 9, 0], az: -416, el: mob ? 30 : 60, dist: mob ? 96 : 30, fov: 40, pp: pp(0.58, 0.5), roll: -2 },
+    { S: 6.66, pivot: CC, az: -430, el: 16, dist: mob ? 84 : 33, fov: 37, pp: pp(0.56, 0.5), roll: -1 },
+    // …and goes straight at one long face: the stone fills the frame, its
+    // veins waking (the hero's pass, colossal)…
+    { S: 6.88, pivot: [0, 9.7, 0], az: -439, el: -8, dist: mob ? 22 : 12, fov: 40, pp: mob ? [0.5, 0.4] : [0.52, 0.5] },
+    // …THROUGH THE GLASS (square to the face, at its middle, so the glass
+    // covers the whole frame as the lens meets it). From here to EXIT_S the
+    // film is the stone's inside (components/stage/Interior.tsx): distances
+    // are the real hull's, never scaled for a phone.
+    { S: ENTER_S, pivot: [0, 9.93, 0], az: -443, el: -14.4, dist: 2.91, fov: 42, pp: mob ? [0.5, 0.42] : [0.5, 0.5] },
+    // THE HEART: close, level with it, turning round it; its images stand in every wall.
+    { S: 7.3, pivot: CC, az: -462, el: -3, dist: 2.3, fov: 52, pp: mob ? [0.5, 0.34] : [0.6, 0.5], roll: 1.5 },
+    { S: 7.62, pivot: CC, az: -488, el: 6, dist: 2.5, fov: 54, pp: mob ? [0.5, 0.32] : [0.62, 0.5], roll: 2 },
+    // THE WELL: up into the crown, looking down past the daylight at the
+    // girdle (the mark's own cut, a rhombus of light) to the heart and the
+    // long fall of the pavilion beneath it.
+    { S: 7.9, pivot: [0, CC[1] + 0.5, 0], az: -520, el: 38, dist: 3.3, fov: 55, pp: mob ? [0.5, 0.32] : [0.62, 0.5], roll: 2.5 },
+    { S: 8.2, pivot: CC, az: -548, el: 68, dist: 5.9, fov: 58, pp: mob ? [0.5, 0.32] : [0.62, 0.52], roll: 1.5 },
+    // …back down round the heart…
+    { S: 8.45, pivot: CC, az: -578, el: 34, dist: 3.2, fov: 54, pp: mob ? [0.5, 0.32] : [0.6, 0.5], roll: 1 },
+    { S: 8.68, pivot: [0, 9.4, 0], az: -606, el: -6, dist: 2.5, fov: 48, pp: mob ? [0.5, 0.36] : [0.54, 0.5] },
+    // …and OUT through the far face, backwards: the glass, then the whole
+    // stone standing in the white room.
+    { S: EXIT_S, pivot: [0, 9.93, 0], az: -623, el: -14.4, dist: 2.91, fov: 44, pp: mob ? [0.5, 0.42] : [0.5, 0.5] },
+    { S: 8.93, pivot: [0, 9.6, 0], az: -640, el: -5, dist: mob ? 26 : 15, fov: 38, pp: mob ? [0.5, 0.36] : [0.54, 0.5] },
     { S: 9.08, pivot: [CC[0], CC[1] + 1.1, CC[2]], az: -671, el: 2, dist: D(47), fov: 33, pp: pp(0.57, 0.5) },
     { S: 9.3, pivot: [CC[0], CC[1] + 0.5, CC[2]], az: -674, el: 2, dist: D(49), fov: 32, pp: pp(0.6, 0.5) },
     // LET'S TALK — down to the floor's own level: the stone whole on its
@@ -450,11 +461,12 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
     plan.complete = 1;
   } else {
     // THE GATHER: the stair winds itself round the core into the colossus,
-    // open, from the point up; WHY: flown into, round, and closed.
+    // from the point up, and it SEALS (it never stands open: the lens goes
+    // in through the glass instead, and the inside is its own world).
     const seat = range(S, GATHER[0], GATHER[1]);
     plan.ai = 1;
     plan.complete = 1;
-    plan.open = 1 - smoother(range(S, CLOSE[0], CLOSE[1]));
+    plan.open = 0;
     if (seat < 1) {
       set("F2", "F7", seat, 9);
       plan.swirl = 1.5;
@@ -489,7 +501,8 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   // Mark seams: they wake in the pass, burn before the shatter, flare on
   // touch-down, and draw the colossus at rest.
   let seam = 0.35 * range(S, 0.5, 0.62) * (1 - range(S, 1.0, 1.3)) + 0.9 * bump(S, 1.95, 2.2, 2.4);
-  if (landed) seam = 0.9 * plan.impact + 0.55 * smoother(range(S, 9.2, 9.9));
+  // …they burn as the colossus seals and the lens comes at it, and again as it leaves.
+  if (landed) seam = 0.9 * plan.impact + 0.55 * smoother(range(S, 9.2, 9.9)) + 0.9 * bump(S, 6.45, 6.82, ENTER_S + 0.05) + 0.7 * bump(S, EXIT_S - 0.05, EXIT_S + 0.1, 9.25);
   u.seam = seam;
   u.levelSeam = 0;
 
@@ -505,9 +518,9 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   u.fogNear = Math.max(60, out.cam.dist * 1.8);
   u.fogFar = Math.max(90, out.cam.dist * 3.6);
 
-  u.vein = 1 + 0.9 * Math.sin(Math.PI * range(S, 0.3, 0.9)) + 0.6 * bump(S, 1.7, 2.2, 2.5);
+  u.vein = 1 + 0.9 * Math.sin(Math.PI * range(S, 0.3, 0.9)) + 0.6 * bump(S, 1.7, 2.2, 2.5) + 1.1 * bump(S, 6.6, ENTER_S - 0.06, ENTER_S + 0.1) + 0.8 * bump(S, EXIT_S - 0.1, EXIT_S + 0.06, 9.2);
   u.dusk = 0;
-  u.inner = 0.32 + 0.3 * Math.sin(Math.PI * range(S, 0.3, 0.9)) + (landed ? 0.12 * plan.open + 0.25 * smoother(range(S, 9.6, M0 + 0.6)) : 0);
+  u.inner = 0.32 + 0.3 * Math.sin(Math.PI * range(S, 0.3, 0.9)) + (landed ? 0.5 * bump(S, 6.6, ENTER_S - 0.04, ENTER_S + 0.1) + 0.4 * bump(S, EXIT_S - 0.1, EXIT_S + 0.05, 9.25) + 0.25 * smoother(range(S, 9.6, M0 + 0.6)) : 0);
   u.floors = 0;
   // (The glow that fills the stone before it breaks is gone by the time the
   // pieces part — carried out on them it read as flat purple.)
@@ -532,6 +545,11 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   // The white room on the glass's grazing faces — from the break on.
   u.rim = (DEV_RIM ?? 0.1) * smoother(range(S, 2.15, 2.45));
   u.crisp = (DEV_CRISP ?? 1) * smoother(range(S, 2.2, 2.45));
+  // Broken faces are conchoidal, and the core is a light on the glass round
+  // it: from the break to the gather (whole, the stone shows neither).
+  u.conch = (DEV_CONCH ?? 1) * smoother(range(S, 2.2, 2.45));
+  u.coreLight = (DEV_CORE ?? 1) * (0.9 * smoother(range(S, 2.5, 2.9)) + 0.5 * smoother(range(S, AI[0] - 0.1, AI[0] + 0.15))) * (1 - smoother(range(S, GATHER[0] + 0.3, GATHER[1])));
+  u.coreReach = 1.7 * (landed ? lerp(TOWER_K, COL_K, smoother(range(S, GATHER[0], GATHER[1]))) : lerp(1, TOWER_K, smoother(range(S, BUILD[0], BUILD[0] + 0.3))));
   u.mistAlpha = 1 - range(S, 0.3, 0.8);
   u.mistClipY = L.hero.mistClipY;
   u.cursorLight = S > 2.3 && S < 6.3 ? 4 : 8;
@@ -544,14 +562,19 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
     ap = 8.5 * smoother(range(S, 2.15, 2.4));
     ap = lerp(ap, 4.5, smoother(range(S, 3.0, 3.4)));
     ap = lerp(ap, 3, smoother(range(S, 3.9, 4.2)));
-    ap = lerp(ap, 6, smoother(range(S, 4.95, 5.15)));
-    ap = lerp(ap, 8, smoother(range(S, 5.9, 6.2)));
-    ap = lerp(ap, 5, smoother(range(S, 6.9, 7.2)));
-    ap = lerp(ap, 9, smoother(range(S, 7.7, 7.95)));
-    ap = lerp(ap, 4, smoother(range(S, 8.7, 9.1)));
-    ap = lerp(ap, 0, smoother(range(S, 9.4, 9.9)));
+    ap = lerp(ap, 2.5, smoother(range(S, 4.95, 5.15)));
+    ap = lerp(ap, 4, smoother(range(S, 5.9, 6.2)));
+    // No lens through the glass or inside it (the interior is drawn straight
+    // to the page), nor after: the whole stone stands crisp, as in the hero.
+    ap = lerp(ap, 0, smoother(range(S, 6.6, 6.86)));
   }
   out.cam.aperture = ap;
+
+  /* ---- inside the stone ---------------------------------------------- */
+  // The heart wakes as the lens comes through, and settles before it leaves;
+  // the daylight at the cuts is strongest up in the crown.
+  u.insideEnergy = 0.55 + 0.45 * smoother(range(S, ENTER_S - 0.02, ENTER_S + 0.35)) - 0.2 * smoother(range(S, EXIT_S - 0.25, EXIT_S));
+  u.insideSeam = 0.8 + 0.4 * bump(S, 7.7, 8.2, 8.6);
 
   /* ---- chapter hooks ------------------------------------------------- */
   out.tiers.visible = false;

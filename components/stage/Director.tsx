@@ -690,7 +690,7 @@ export function Director() {
           (plan.a === "F0" && plan.b === "F0") ||
           (plan.b === "F0" && m > 0.95) ||
           (plan.a === "F0" && plan.b !== "F0" && m < 0.04) ||
-          (plan.a === "F7" && plan.open < 0.01);
+          (plan.a === "F7" && plan.open < 0.01 && u.inside < 0.01);
         // Dark glass with a light burning INSIDE it — its facets still catch
         // the room — never a violet fill (the lens brings it close now).
         let lvl = 1.35;
@@ -702,10 +702,16 @@ export function Director() {
           lvl = 0.8 + 0.8 * plan.open + 0.9 * plan.open * beat;
           // Dropping down the well into the heart of the gathering stone.
           if (plan.a === "F2") lvl = Math.max(lvl, 1.7 * (1 - easeInOutCubic(m)));
+          // Inside the sealed stone it burns, breathing.
+          if (u.inside > 0.01) lvl = (1.8 + (still ? 0.15 : 0.3 * Math.sin(time * 1.15))) * u.insideEnergy;
         }
         boost = hidden ? 0 : lvl;
         glow = 1;
         flash = 0;
+        // Where its light falls from (the glass round it catches it).
+        u.corePos.copy(P.pos);
+        u.coreSpin = ctx.coreSpin;
+        u.coreScale = P.scale.x;
       }
       // Lifted by the cursor: a little light wakes inside it.
       if (!isCore) boost += 0.12 * sp.lift.x;

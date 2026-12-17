@@ -1462,3 +1462,16 @@ html[data-reduced] .si-play::after {
     aspect-ratio: 16 / 10;
   }
 }
+
+/* ROUND 31: INSIDE THE STONE. While the lens is inside the colossus the whole
+   frame is dark glass, so the bar goes with it: paper words, and its veil
+   fades down from the night colour instead of from paper. (Never under a
+   sheet: there the bar is the frosted paper one.) */
+.nav > * {
+  transition: color 350ms ease;
+}
+html[data-inside]:not([data-reading]) .nav {
+  --ink: var(--night-ink);
+  --paper: var(--night);
+  color: var(--night-ink);
+}

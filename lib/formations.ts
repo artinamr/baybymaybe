@@ -85,9 +85,11 @@ export const TOWER_BASE = new THREE.Vector3(0, FLAT_Y, 0);
 /** The steps: every shard but the girdle's plate — the blades' splinters low,
     the crown's at the top (the order they will seat in the colossus). */
 export const STEPS = 39;
-/** Each step turns this far round the well from the one below (fifteen to a
-    turn) — the same way the camera travels, so the stair winds with the shot. */
-const STEP_TURN = (24 * Math.PI) / 180;
+/** Each step turns this far round the well from the one below (about twenty
+    to a turn: close enough that the treads fan over one another like a real
+    stair's, not a string of chips) — the same way the camera travels, so the
+    stair winds with the shot. */
+const STEP_TURN = (17 * Math.PI) / 180;
 /** …and rises this far (a hair more than a tread is thick: no two ever touch). */
 const STEP_RISE = 0.23;
 /** The first tread above the floor, and its bearing. */
@@ -96,15 +98,16 @@ const STEP_A0 = (-205 * Math.PI) / 180;
 /** The open well the core climbs: every step's inner end stands this far off the axis. */
 const WELL_R = 0.75;
 /** Every tread the same length (so the stair reads as built, not piled), never thicker than STEP_T. */
-const STEP_LEN = 1.3;
+const STEP_LEN = 1.45;
 const STEP_T = 0.21;
 /** The last tread, and where the core ends its climb (standing on it, in the well). */
 const STAIR_TOP = STEP_Y0 + (STEPS - 1) * STEP_RISE;
 const CLIMB_TOP = STAIR_TOP + 0.5;
 /** The core, a little over four steps tall, as it climbs the well. */
 const CORE_IN_TOWER = 1.2;
-/** The AI: each step it passes turns a quarter on its own length, and swings on round the well. */
-const FLIP = Math.PI / 2;
+/** The AI: each step it passes turns on its own length into a VANE (not edge-on to the lens above: its
+    face still shows, and catches the core's light as it climbs), and swings on round the well. */
+const FLIP = (62 * Math.PI) / 180;
 const SWING = (30 * Math.PI) / 180;
 /** Stair height in world units, and its middle. */
 export const TOWER_H = (CLIMB_TOP + 0.3) * TOWER_K;
@@ -121,6 +124,8 @@ export const COL_C = new THREE.Vector3(0, COL_HOME.y + STONE.centerY * COL_K, 0)
 /* How it opens (stone units × K): the tunnel's radius toward the camera, the
    hollow round the heart, and how far every joint opens. */
 const TUNNEL_R = 0.62;
+/** The heart of the sealed colossus, as a fraction of the stone: small enough for the lens to stand beside it inside. */
+export const HEART_IN = 0.07;
 const HOLLOW_R = 1.7;
 const EXPAND = 0.45;
 
@@ -488,7 +493,7 @@ function coreTarget(F: Formation, ctx: FormationCtx, out: Pose) {
       _v.copy(stoneMid).multiplyScalar(ctx.K).applyQuaternion(ctx.stoneQuat);
       out.pos.copy(ctx.home).add(_v);
       out.quat.setFromAxisAngle(Y, ctx.coreSpin).premultiply(ctx.stoneQuat);
-      out.scale.setScalar(CORE_SCALE * ctx.K * (1 - 0.25 * ctx.open));
+      out.scale.setScalar(HEART_IN * ctx.K);
       fx.open = ctx.open;
       return;
     }

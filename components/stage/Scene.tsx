@@ -13,6 +13,7 @@ import { Stone } from "./Stone";
 import { GroundFx } from "./GroundFx";
 import { Mist } from "./Mist";
 import { Lens } from "./Lens";
+import { Interior } from "./Interior";
 
 function Bridge() {
   const { camera, size } = useThree();
@@ -32,6 +33,7 @@ export function Scene() {
       <Stone />
       <GroundFx />
       <Mist />
+      <Interior />
       <Bridge />
       <Lens />
     </>

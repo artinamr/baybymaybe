@@ -222,6 +222,8 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
     root.style.setProperty("--dusk-aura", (a * a * (3 - 2 * a)).toFixed(3));
     root.toggleAttribute("data-dusk", dusk > 0.6);
   });
+  // Inside the stone the frame is dark glass: the bar goes with it (home.css).
+  write("inside", sceneState.u.inside > 0.5 ? "1" : "0", (val) => root.toggleAttribute("data-inside", val === "1"));
 
   /* ---- ch01 inversion ----------------------------------------------------- */
   // (Only while its chapter is on screen: the film holds under page sections,
@@ -248,7 +250,9 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
   /* ---- WHY: the words turn to paper wherever a piece passes behind them --- */
   if (whyInvEls.length) {
     let clip = "polygon(0 0, 0 0, 0 0)";
-    if (S > 6.95 && S < 9.7 && onScreen("why")) {
+    // Inside the stone the whole frame is glass: every word is paper.
+    if (sceneState.u.inside > 0.02) clip = "inset(-40px)";
+    else if (S > 6.5 && S < 9.7 && onScreen("why")) {
       const box = whyInvEls[0].getBoundingClientRect();
       const C = corners();
       let d = "";

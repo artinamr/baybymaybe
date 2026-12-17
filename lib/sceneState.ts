@@ -147,6 +147,20 @@ export const sceneState = {
     rim: 0,
     /** 0..1 the pieces polished harder once the stone is broken (crisper reflections). */
     crisp: 0,
+    /** 0..1 the fracture faces are conchoidal (curved, as glass breaks), not flat sections: 0 in the hero. */
+    conch: 0,
+    /** The core as a LIGHT on the glass round it: where it is (world), how strong, how far it reaches (world units). */
+    corePos: new THREE.Vector3(0, 0, 0),
+    coreLight: 0,
+    coreReach: 1.6,
+    /** The core's own turn (rad, in the stone's frame) and its size (world scale): the inside mirrors it. */
+    coreSpin: 0,
+    coreScale: 0.34,
+    /** 0..1 the lens is INSIDE the stone (the interior is drawn; the shards are not). */
+    inside: 0,
+    /** Inside: how bright the heart and its light are, and the daylight at the mark's cuts. */
+    insideEnergy: 1,
+    insideSeam: 1,
     /** Floor height for reflections / ground effects this frame (world y). */
     floorY: -1.975,
     /** Ground mist: screen-space cutoff (0..1 from top; canvas pixels below this y are not drawn by mist) + alpha. */

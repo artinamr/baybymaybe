@@ -123,6 +123,11 @@ export const obsidianUniforms: {
   uRim: U<number>;
   /** 0..1 polished harder once broken: crisper reflections on facets and cuts (0 in the hero). */
   uCrisp: U<number>;
+  /** 0..1 conchoidal fracture faces (0 in the hero). */
+  uConch: U<number>;
+  /** The core as a light: world position (xyz) + reach (w), and its strength. */
+  uCoreW: U<THREE.Vector4>;
+  uCoreAmp: U<number>;
   /** The stone's bounding planes (object, n·x ≤ w) and each piece's cut bounds (yMin, yMax, xSign). */
   uHull: U<THREE.Vector4[]>;
   uPieceBox: U<THREE.Vector3[]>;
@@ -161,6 +166,9 @@ export const obsidianUniforms: {
   uRim: { value: 0 },
   uFullIn: { value: 1 },
   uCrisp: { value: 0 },
+  uConch: { value: 0 },
+  uCoreW: { value: new THREE.Vector4(0, 0, 0, 1.6) },
+  uCoreAmp: { value: 0 },
   uHull: { value: HULL },
   uPieceBox: { value: pieceBounds() },
 };
@@ -220,6 +228,9 @@ export function syncObsidianUniforms(): void {
   U.uReflLen.value = u.reflLen;
   U.uRim.value = u.rim;
   U.uCrisp.value = u.crisp;
+  U.uConch.value = u.conch;
+  U.uCoreW.value.set(u.corePos.x, u.corePos.y, u.corePos.z, Math.max(0.05, u.coreReach));
+  U.uCoreAmp.value = u.coreLight;
   planeAbove.constant = -u.floorY;
   planeBelow.constant = u.floorY;
 }
@@ -372,6 +383,9 @@ uniform float uFullIn;
 // Windows each costs seconds to compile): 1 on the mirror's material.
 uniform float uMirror;
 uniform float uCrisp;
+uniform float uConch;
+uniform vec4 uCoreW;
+uniform float uCoreAmp;
 uniform vec4 uHull[16];
 varying vec3 vObs;
 varying float vKind;
@@ -681,9 +695,30 @@ float obsRipple = 0.0;
 #endif
 #ifdef OBS_FRAG
   if (obsCut > 0.5) {
-    float obsRippleArg = 36.0 * length(vRipD);
+    float obsRipR = length(vRipD);
+    float obsRippleArg = 36.0 * obsRipR;
     // Same anti-alias for the conchoidal rings at grazing angles.
-    obsRipple = cos(obsRippleArg) * (1.0 - smoothstep(0.6, 1.6, fwidth(obsRippleArg)));
+    float obsRipAA = 1.0 - smoothstep(0.6, 1.6, fwidth(obsRippleArg));
+    obsRipple = cos(obsRippleArg) * obsRipAA;
+    // CONCHOIDAL. Glass never breaks flat: a fresh face is a shallow shell,
+    // swelling away from the point it was struck, with fine rings close to
+    // that point. As a tilt of the normal along the radial direction it bends
+    // the room's lights into curved bands across the face, where a flat
+    // section mirrored one tone (the "low-poly chip").
+    if (uConch > 0.001) {
+      vec3 obsRr = vRipV - dot(vRipV, normal) * normal;
+      float obsRl = length(obsRr);
+      if (obsRl > 1e-5) {
+        obsRr /= obsRl;
+        float obsBroad = sin(6.5 * obsRipR + 0.9) + 0.45 * sin(15.0 * obsRipR + 2.1);
+        float obsFine = sin(obsRippleArg) * obsRipAA * exp(-obsRipR * 2.4);
+        vec3 obsQc = vObs * 1.7;
+        vec3 obsWc = vec3(obsNoise(obsQc + 3.1), obsNoise(obsQc + 12.7), obsNoise(obsQc + 21.9)) - 0.5;
+        vec3 obsWcv = vObjToView * obsWc;
+        obsWcv -= dot(obsWcv, normal) * normal;
+        normal = normalize(normal - obsRr * uConch * (0.13 * obsBroad + 0.07 * obsFine) + obsWcv * (0.22 * uConch));
+      }
+    }
   }
 #endif
 `;
@@ -801,6 +836,25 @@ const FRAG_EMISSIVE = /* glsl */ `
       obsE += obsC * obsL * 2.6;
     }
   #endif
+  #if defined(OBS_FRAG) && !defined(OBS_REFLECT)
+    // THE CORE IS A LIGHT. Every piece near it catches it: a tight highlight
+    // that the fracture's curve draws out into a streak, and a soft sheen on
+    // the faces turned toward it. (It shines through the glass between: black
+    // glass in a white room can only be lit ON the glass.)
+    if (uCoreAmp > 0.001) {
+      vec3 obsLp = (viewMatrix * vec4(uCoreW.xyz, 1.0)).xyz + vViewPosition;
+      float obsLd = length(obsLp);
+      vec3 obsLn = obsLp / max(obsLd, 1e-4);
+      vec3 obsVn = normalize(vViewPosition);
+      float obsNH = max(dot(normal, normalize(obsLn + obsVn)), 0.0);
+      float obsNL = max(dot(normal, obsLn), 0.0);
+      float obsLr = obsLd / uCoreW.w;
+      float obsAtt = uCoreAmp * (1.0 - uMirror) * (1.0 - smoothstep(0.3, 0.8, vFx.w)) / (1.0 + obsLr * obsLr * obsLr);
+      float obsSpec = pow(obsNH, 240.0) * 2.4 + pow(obsNH, 40.0) * 0.32;
+      obsE += uIndigoLin * obsAtt * (obsSpec * (0.5 + 0.5 * obsNL) + 0.07 * obsNL);
+      obsGlint += vec3(0.86, 0.86, 1.0) * obsAtt * pow(obsNH, 900.0) * 1.2;
+    }
+  #endif
   float obsM = max(obsE.r, max(obsE.g, obsE.b));
   // A soft knee, not a hard clamp: bright light keeps its gradients (a hard
   // clamp flattens every lit face into one flat indigo — "a 90s game") and
@@ -834,7 +888,7 @@ const FRAG_LIGHTS = /* glsl */ `
    dark windows with a sheen, the light inside showing through. */
 const FRAG_LIGHTS_END = /* glsl */ `
 #include <lights_fragment_end>
-reflectedLight.indirectSpecular *= 1.0 - 0.5 * obsCut;
+reflectedLight.indirectSpecular *= 1.0 - (0.5 - 0.28 * uConch) * obsCut;
 `;
 
 /* FOG AS ALPHA — the last word on gl_FragColor (after tone mapping + sRGB).

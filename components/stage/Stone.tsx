@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { getStone, stoneHullGeometry } from "@/lib/geo/crystal";
+import { CORE } from "@/lib/geo/types";
 import { createObsidian, obsidianUniforms, syncObsidianUniforms } from "@/shaders/obsidian";
 import { dev, perfFlags } from "@/lib/dev";
 import { compileFor } from "./compile";
@@ -58,6 +59,26 @@ export function Stone() {
       mirrorDepth,
     };
   }, []);
+  const root = useRef<THREE.Group>(null);
+  // The core alone (the same buffers, its own range): drawn again OVER the
+  // inside of the stone, where the shards are not drawn at all.
+  const coreGeo = useMemo(() => {
+    const src = build.geometry;
+    const a = src.getAttribute("aFrag");
+    let s = -1;
+    let e = -1;
+    for (let i = 0; i < a.count; i++) {
+      if (a.getX(i) !== CORE) continue;
+      if (s < 0) s = i;
+      e = i;
+    }
+    const g = new THREE.BufferGeometry();
+    for (const name of Object.keys(src.attributes)) g.setAttribute(name, src.attributes[name]);
+    g.setDrawRange(Math.max(0, s), s < 0 ? 0 : e - s + 1);
+    return g;
+  }, [build]);
+  const heart = useRef<THREE.Mesh>(null);
+  const heartDepth = useRef<THREE.Mesh>(null);
   const solid = useRef<THREE.Mesh>(null);
   const solidDepth = useRef<THREE.Mesh>(null);
   const wake = useRef({ t0: -1 });
@@ -166,6 +187,14 @@ export function Stone() {
     const w = dev.freeze ? 1 : wake.current.t0 < 0 ? 0 : Math.min(1, (performance.now() - wake.current.t0) / 1400);
     obsidianUniforms.uFullIn.value = w * w * (3 - 2 * w);
 
+    // Inside the stone the shards are not drawn at all (the interior pass covers the frame).
+    if (root.current) root.current.visible = sceneState.u.inside < 0.999;
+    if (heart.current && heartDepth.current && solid.current) {
+      const on = sceneState.u.inside > 0.5;
+      heart.current.visible = heartDepth.current.visible = on;
+      heart.current.material = solid.current.material;
+    }
+
     for (const m of [mirror.current, mirrorDepth.current]) {
       if (!m) continue;
       // Mirror about y = floorY: y' = 2·floorY − y.
@@ -204,7 +233,8 @@ export function Stone() {
   }, PRIORITY.scene);
 
   return (
-    <group>
+    <>
+    <group ref={root}>
       <mesh ref={solidDepth} geometry={build.geometry} material={mats.solidDepth} frustumCulled={false} renderOrder={0.5} />
       <mesh ref={solid} geometry={build.geometry} material={dev.freeze ? mats.solid : mats.lite} frustumCulled={false} renderOrder={1} />
 
@@ -225,5 +255,17 @@ export function Stone() {
         renderOrder={0}
       />
     </group>
+      {/* The heart, inside: after the interior pass (renderOrder 50), on a fresh depth buffer. */}
+      <mesh
+        ref={heartDepth}
+        geometry={coreGeo}
+        material={mats.solidDepth}
+        frustumCulled={false}
+        renderOrder={60}
+        visible={false}
+        onBeforeRender={(r) => (r as THREE.WebGLRenderer).clearDepth()}
+      />
+      <mesh ref={heart} geometry={coreGeo} material={mats.solid} frustumCulled={false} renderOrder={61} visible={false} />
+    </>
   );
 }
