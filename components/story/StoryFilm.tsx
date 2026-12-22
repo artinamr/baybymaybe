@@ -319,7 +319,14 @@ export function StoryFilm() {
             <span className="st-chip-l st-drop-long">{COUNTER.drop}</span>
             <span className="st-chip-l st-drop-short">{COUNTER.dropShort}</span>
           </button>
-          <button type="button" className="st-chip st-play" aria-pressed={playing} onClick={() => cmd.toggle()}>
+          {/* Named for phones too, where the chip shows only its icon. */}
+          <button
+            type="button"
+            className="st-chip st-play"
+            aria-pressed={playing}
+            aria-label={playing ? CONTROLS.pause : CONTROLS.play}
+            onClick={() => cmd.toggle()}
+          >
             <span className="st-play-ico" data-on={playing || undefined} aria-hidden />
             <span className="st-chip-l">{playing ? CONTROLS.pause : CONTROLS.play}</span>
           </button>

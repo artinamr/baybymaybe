@@ -17,7 +17,7 @@ const DESCRIPTION =
   "How we take a project from first conversation to launch: five clear stages, useful deliverables and your decisions at the right points.";
 
 export const metadata: Metadata = pageMeta({
-  title: "Methodology: five stages from first call to launch",
+  title: "Our web design process, in five stages",
   description: DESCRIPTION,
   path: "methodology/",
   image: ogCard("methodology", "How a Nerodyn project runs, in five stages."),

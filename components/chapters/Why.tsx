@@ -11,7 +11,7 @@ const CLAIMS = [
   {
     n: "01",
     title: "No hand-offs.",
-    body: "The people you meet are the people who design it, build it and wire in the AI. Nothing gets lost between agencies, freelancers and plugins.",
+    body: "The people you meet are the people who design it, build it and set up the automation. Nothing is lost between an agency, a freelancer and a plugin.",
   },
   {
     n: "02",
@@ -21,7 +21,7 @@ const CLAIMS = [
   {
     n: "03",
     title: "Nothing rented.",
-    body: "The code, the data and every account are yours. No licence to keep paying, no platform that can hold you hostage.",
+    body: "The code, the data and every account are in your name. No licence fees to us, and you can take it all elsewhere whenever you like.",
   },
 ];
 

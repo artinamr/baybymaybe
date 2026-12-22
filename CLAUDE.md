@@ -849,6 +849,64 @@ black).**
   is still a string of small shards from the side; the gather seen from
   above sits small in the frame; the finale is as it was.
 
+**ROUND 32 (2026-12-17 — "make all pages perfect for SEO, check with
+Lighthouse … get it to the top of Google and of AIs … keywords … make the
+wording of the homepage non sloppy").**
+- **Lighthouse (mobile, every page, built as indexable on localhost):**
+  SEO 100, Best Practices 100 and Accessibility 100 on all 35 pages (was
+  96 to 97 accessibility almost everywhere, 87 on /story/). Performance 96
+  to 100 on most sub-pages; the exceptions are the 3D pages (home about 51,
+  /story/ about 69: three.js and the shader compile under the loader or the
+  door, by design) and /blog/ (about 80: the first layout of a long page,
+  forced by the reveal script, plus hydration; content-visibility was tried
+  and only split the work). Measure with a quiet machine: a parallel build
+  or check inflates TBT by hundreds of ms. Runner: scratchpad-style
+  `lighthouse` node API, one Chrome, `--use-angle=d3d11`.
+- **Why accessibility was 96:** `[data-rv]` waits at 1% opacity, and a
+  contrast checker reads that as faint text. The script at the end of
+  `<body>` now marks everything out of view `data-out`, which waits at
+  opacity 0 (`[data-rv][data-out]:not([data-in])`, reduced motion excepted);
+  the 1% start stays for what is in the first screen (the LCP note above
+  still holds). On the home page it marks every `[data-rv]` without
+  measuring (all are in sheets below the loader; measuring forced a full
+  layout during parse). Also: the footer's copy-email button had a label
+  that did not contain its visible text; the story's back and play chips
+  had no name on phones (their text is hidden there); the Kerrow portal's
+  rows had labels that left out the job number (now the row's own text plus
+  a screen-reader-only "Open the job.").
+- **The intro frame no longer shifts layout** (CLS 0.175 → 0 on the home
+  page): round 30's p1-load experiment, adopted. The frame sits in a
+  viewport-sized `.frame-box` (container units) and opens by translate and
+  size rounded to device pixels (`--dpx` from Experience); its proof was
+  pixel-exact at real device scales 1, 1.25, 1.5 and 2. An `@supports`
+  guard keeps the old animation where round() or container units are
+  missing.
+- **Search titles** target what people type: home "Web design & AI
+  automation agency in Auckland | Nerodyn"; services "Web design, web apps
+  and AI automation services"; "Custom web apps and client portals,
+  Auckland"; "AI automation and chatbots for NZ businesses"; work, method,
+  pricing, FAQ and studio likewise (each under 60 with the name). The
+  service pages and the services index carry the plain words for what the
+  page is INSIDE the h1 (`TitleKicker`: looks exactly like a kicker; the
+  slogan stays the big line). `content/services.ts` has `kicker`.
+- **AI search:** robots.txt names the assistants' crawlers as welcome (same
+  rule as `*`); `/llms.txt` says Pricing. The answer-first article format,
+  the entity graph and FAQPage data were already in place.
+- **Going live is one variable:** the deploy workflow reads the repository
+  variable `SITE_URL`. Unset: the github.io preview with its base path,
+  noindex (as before). Set (e.g. https://nerodyn.com, after DNS and the
+  Pages custom domain): served from the root, indexable. WHAT-TO-DO 6 has
+  the steps and 6.1 the off-site plan (Business Profile, the directories
+  that fill page one, LinkedIn for `sameAs`, Bing for ChatGPT's search).
+- **The home page's words** (the client's "sloppy"): no jargon ("digital
+  infrastructure"), no overclaims ("instant", "AI that does the work"), say
+  what is built and for whom, one mention of "one team" in the hero and the
+  Why headline instead of four, the work sheet says the three sites are
+  concepts for fictional businesses, and each "What we build" body states
+  the benefit while its list keeps the features. The hero's display line
+  ("Maximise your digital potential", the masthead the stone cuts) is
+  unchanged: the client's call.
+
 **THE HOME FILM (round 13, 2026-09-27 — "I don't like the water and the cloud
 thingy … the animations are still cheap and unimpressive and non premium").**
 One polished obsidian stone, shaped from the Nerodyn mark, fractured into 40

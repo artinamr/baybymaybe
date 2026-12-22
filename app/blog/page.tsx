@@ -66,7 +66,8 @@ export default function Blog() {
         <article className="bl-lead" aria-labelledby="bl-lead-t" data-rv>
           <a className="bl-lead-a" href={PAGES.article(lead.slug)}>
             <div className="bl-lead-img">
-              <Photo p={lead.cover} sizes="(max-width: 900px) 92vw, 720px" eager decorative />
+              {/* The largest thing in the first screen (the page's LCP on a phone and a laptop): high priority. */}
+              <Photo p={lead.cover} sizes="(max-width: 900px) 92vw, 720px" priority decorative />
             </div>
             <div className="bl-lead-body">
               <p className="bl-lead-k">

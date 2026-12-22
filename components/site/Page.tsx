@@ -66,10 +66,26 @@ export function Kicker({ children }: { children: ReactNode }) {
   );
 }
 
-/** The page's title in two voices: ink, then indigo. */
-export function Title({ lines, as: As = "h1" }: { lines: [string, string] | [string]; as?: "h1" | "h2" }) {
+/**
+ * A kicker set INSIDE the page's title: the plain words for what the page is
+ * (what people search for), over the line in two voices. It looks exactly
+ * like a Kicker; being part of the h1 tells search engines and screen readers
+ * what the page is about, not only its slogan.
+ */
+export function TitleKicker({ children }: { children: ReactNode }) {
+  return (
+    <span className="sp-kicker sp-h1-k">
+      <span className="sp-rule" aria-hidden /> {children}
+      <span className="sr-only">: </span>
+    </span>
+  );
+}
+
+/** The page's title in two voices: ink, then indigo (and, optionally, its kicker inside it). */
+export function Title({ lines, as: As = "h1", kicker }: { lines: [string, string] | [string]; as?: "h1" | "h2"; kicker?: string }) {
   return (
     <As className={As === "h1" ? "sp-h1" : "sp-h2"} data-rv>
+      {kicker ? <TitleKicker>{kicker}</TitleKicker> : null}
       {lines[0]}
       {lines[1] ? (
         <>

@@ -11,10 +11,17 @@
   background: var(--paper-2);
   opacity: 0;
 }
-#stage-frame {
+/* The intro's frame opens from a card (insets 13% 4% 11% 40% of the
+   viewport) to the whole viewport, inside a viewport-sized box. */
+.frame-box {
   position: fixed;
+  inset: 0;
   z-index: 3;
   pointer-events: none;
+  container-type: size;
+}
+#stage-frame {
+  position: absolute;
   top: 13%;
   right: 4%;
   bottom: 11%;
@@ -26,6 +33,46 @@
 }
 html[data-intro="run"] #field-card { animation: card-tint 1100ms var(--ease-expo) both; }
 html[data-intro="run"] #stage-frame { animation: frame-open 1100ms var(--ease-expo) both; }
+/* Where round() and container units exist, the frame opens WITHOUT moving
+   its box: the box stays pinned at the top left and opens by translate and
+   size (--fo: 0 the card, 1 the viewport). Moving insets counted as layout
+   shift (CLS 0.31 at 1440 px, the page's only shift); a translate does not,
+   and a size change does not move the box's starting point. Each edge is
+   rounded the way layout snaps an inset box (the inset in 1/64 of a device
+   pixel, cut toward zero, then the edge to the nearest device pixel; --dpx is
+   one device pixel in CSS px, from Experience), so every frame of the
+   opening draws exactly as before (pixel-identical when scrubbed at 19 times,
+   at device scale 1, 1.25, 1.5 and 2). */
+@property --fo {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+@keyframes frame-open-px {
+  0% { --fo: 0; border-radius: 28px; opacity: 0; }
+  24% { opacity: 1; }
+  64% { opacity: 1; }
+  100% { --fo: 1; border-radius: 0; opacity: 0; }
+}
+@supports (width: round(1px, 1px)) and (width: 1cqw) {
+  #stage-frame {
+    --f-px: var(--dpx, 1px);
+    --f-l: round(to-zero, calc(40cqw * (1 - var(--fo))), calc(var(--f-px) / 64));
+    --f-t: round(to-zero, calc(13cqh * (1 - var(--fo))), calc(var(--f-px) / 64));
+    --f-r: round(to-zero, calc(4cqw * (1 - var(--fo))), calc(var(--f-px) / 64));
+    --f-b: round(to-zero, calc(11cqh * (1 - var(--fo))), calc(var(--f-px) / 64));
+    top: 0;
+    right: auto;
+    bottom: auto;
+    left: 0;
+    translate: round(var(--f-l), var(--f-px)) round(var(--f-t), var(--f-px));
+    width: calc(round(100cqw - var(--f-r), var(--f-px)) - round(var(--f-l), var(--f-px)));
+    height: calc(round(100cqh - var(--f-b), var(--f-px)) - round(var(--f-t), var(--f-px)));
+  }
+  html[data-intro="run"] #stage-frame {
+    animation-name: frame-open-px;
+  }
+}
 html[data-intro="wait"] .intro-mask > span { transform: translateY(135%) skewY(3deg); }
 html[data-intro="wait"] .intro-rule { transform: scaleX(0); }
 html[data-intro="run"] .intro-rise { animation: rise-in 700ms var(--ease-expo) var(--d, 0ms) both; }
@@ -630,7 +677,12 @@ html[data-clip] #field-card {
   clip-path: inset(var(--ci-t) var(--ci-r) var(--ci-b) var(--ci-l) round var(--ci-rad));
   opacity: var(--ci-tint, 0);
 }
+/* (The frame's box is the viewport-sized .frame-box, so these insets land
+   where they did when the frame was positioned on its own.) */
 html[data-clip] #stage-frame {
+  translate: none;
+  width: auto;
+  height: auto;
   top: var(--ci-t);
   right: var(--ci-r);
   bottom: var(--ci-b);

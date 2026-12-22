@@ -10,8 +10,8 @@ import { Section, Marker } from "./Section";
 function Line({ inverted = false }: { inverted?: boolean }) {
   return (
     <p className={`statement ${inverted ? "is-inverted" : ""}`} aria-hidden={inverted || undefined}>
-      We build the digital infrastructure your business runs on, and the <span className="accent">intelligence</span> that
-      makes it work harder.
+      We build the websites and systems your business runs on, and the <span className="accent">AI</span> that takes the
+      repetitive work off your team.
     </p>
   );
 }
@@ -30,8 +30,8 @@ export function Statement() {
           </div>
         </div>
         <p className="statement-body rv-fade" style={{ "--i": 3 } as CSSProperties}>
-          Websites, web platforms and AI automation: designed, engineered and maintained by one team, so nothing gets lost
-          between strategy, design, code and intelligence.
+          Strategy, design, engineering and aftercare sit with the same people, so nothing is lost in a hand-off and you
+          always know who to call.
         </p>
       </div>
     </Section>

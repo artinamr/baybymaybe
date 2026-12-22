@@ -58,7 +58,7 @@ export function StoryBar() {
           <SoundIcon on={sound} />
           <span className="st-chip-l">{sound ? CONTROLS.soundOn : CONTROLS.soundOff}</span>
         </button>
-        <a href={PAGES.home} className="st-chip st-back">
+        <a href={PAGES.home} className="st-chip st-back" aria-label={CONTROLS.back}>
           <span className="st-chip-l">{CONTROLS.back}</span>
           <span className="st-x" aria-hidden />
         </a>

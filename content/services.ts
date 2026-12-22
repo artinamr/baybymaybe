@@ -16,6 +16,8 @@ export type Service = {
   name: string;
   /** The page title, in two voices: ink, then indigo. */
   h1: [string, string];
+  /** The plain words for what the page is, set over the title inside the h1 (what people search for). */
+  kicker: string;
   /** One line for cards and menus. */
   line: string;
   lede: string;
@@ -57,6 +59,7 @@ export const SERVICES: Service[] = [
     n: "01",
     name: "Websites",
     h1: ["Your business,", "properly presented."],
+    kicker: "Website design and development, Auckland",
     line: "A clear presence for your business, with an easy next step for your customers.",
     lede: "We design websites that give your business a clear presence and make the next step easy. From the wording to the enquiry form, every part is built around the people using it. Your team gets a site it can keep up to date.",
     description:
@@ -246,11 +249,12 @@ export const SERVICES: Service[] = [
     n: "02",
     name: "Platforms",
     h1: ["Your everyday work,", "better organised."],
+    kicker: "Custom web apps and client portals",
     line: "Client portals and internal tools that give the work a clear place to happen.",
     lede: "We build client portals and internal tools around the way your business runs. Give clients a place to check progress. Give your team a clear view of the work, connected to the software they already use.",
     description:
-      "Client portals, booking systems, dashboards and internal tools for New Zealand businesses, connected to the software you already use and owned by you.",
-    seoTitle: "Client portals, booking and web platforms",
+      "Custom web apps for New Zealand businesses: client portals, booking systems, dashboards and internal tools, connected to the software you already use.",
+    seoTitle: "Custom web apps and client portals, Auckland",
     photo: PHOTOS["svc-platforms"],
     cardPhoto: PHOTOS["svc-platforms-card"],
     signs: [
@@ -432,11 +436,12 @@ export const SERVICES: Service[] = [
     n: "03",
     name: "AI automation",
     h1: ["Less repetitive work.", "More room to think."],
+    kicker: "AI automation and chatbots",
     line: "Assistants and automations for repeat tasks, with clear limits and human review.",
     lede: "We build assistants and automations for the tasks your team keeps repeating. They read enquiries, prepare replies or move records between tools, within limits you approve. We trial them on your own work before they touch a live process.",
     description:
-      "AI automation for New Zealand businesses: website assistants, inbox and document work, and agents in your tools, tested on real work, with a person in charge.",
-    seoTitle: "AI automation for New Zealand businesses",
+      "AI automation for New Zealand businesses: website chatbots, inbox and document work, and agents in your tools, tested on real work, with a person in charge.",
+    seoTitle: "AI automation and chatbots for NZ businesses",
     photo: PHOTOS["svc-ai"],
     cardPhoto: PHOTOS["svc-ai-card"],
     signs: [

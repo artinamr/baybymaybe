@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { coverSrcSet } from "@/lib/covers";
-import { Page, Crumbs, Kicker, Closing } from "@/components/site/Page";
+import { Page, Crumbs, Kicker, Closing, TitleKicker } from "@/components/site/Page";
 import { QaList } from "@/components/site/QaList";
 import { QaLd, ServiceLd } from "@/components/site/JsonLd";
 import { Photo, BANNER_SIZES } from "@/components/site/Photo";
@@ -75,6 +75,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
         <section className="sp-hero svc-hero">
           <Crumbs crumbs={crumbs} />
           <h1 className="sp-h1" data-rv>
+            <TitleKicker>{s.kicker}</TitleKicker>
             {s.h1[0]}
             <br />
             <em>{s.h1[1]}</em>

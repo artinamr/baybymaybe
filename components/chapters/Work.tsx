@@ -22,11 +22,11 @@ export function Work() {
       <header className="ps-head">
         <PageMarker of="work">Selected work</PageMarker>
         <h2 id="work-title" className="ps-title" data-rv>
-          Click through it.
+          Websites you can click through.
         </h2>
         <p className="ps-lede" data-rv>
-          Three complete websites, for a bakery, an architecture studio and an adventure company. Every page is live: open
-          one and click through it, then read how it was built.
+          Three concept websites for fictional businesses: a bakery, an architecture studio and an adventure company. Every
+          page works. Try one, then read how it was built.
         </p>
       </header>
       <div className="work-grid">

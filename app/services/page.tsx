@@ -15,7 +15,7 @@ const DESCRIPTION =
   "Website design, web platforms and AI automation from an Auckland studio. Clear thinking, distinctive design and systems built around your business.";
 
 export const metadata = pageMeta({
-  title: "Services: websites, platforms and AI automation",
+  title: "Web design, web apps and AI automation services",
   description: DESCRIPTION,
   path: "services/",
   image: ogCard("services", "Nerodyn services: websites, platforms and AI automation."),
@@ -125,8 +125,7 @@ export default function Services() {
       <PageLd type="CollectionPage" href={PAGES.services} name="Services" description={DESCRIPTION} />
       <QaLd items={QA} />
       <section className="sp-hero svc-index-hero">
-        <Kicker>Services</Kicker>
-        <Title lines={["Better websites.", "Better ways to work."]} />
+        <Title kicker="Web design, web apps and AI automation" lines={["Better websites.", "Better ways to work."]} />
         <p className="sp-lede" data-rv>
           We design websites, build the systems behind them and automate the work that slows your team down.
           One Auckland studio, from the first conversation through to the details of the build.

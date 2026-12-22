@@ -22,7 +22,7 @@ const gmono = Geist_Mono({
 
 // The home page's words for search results and shared links (every other page
 // states its own through pageMeta). Under 60 and 160 characters.
-const TITLE = "Nerodyn | Web design, platforms & AI automation, Auckland";
+const TITLE = "Web design & AI automation agency in Auckland | Nerodyn";
 const DESCRIPTION =
   "An Auckland studio that designs, builds and looks after fast websites, client portals and AI automation for New Zealand businesses. Start with a free audit.";
 
@@ -79,11 +79,18 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             hero): whatever is already in view rises in now; the rest waits for
             the scroll as before (SubReveal, PageReveal). Two frames later, so
             the hidden start has been painted and the rise plays as before (a
-            change before the first frame shows at once, without transition). */}
+            change before the first frame shows at once, without transition).
+            What is out of view is marked data-out and waits fully transparent
+            (globals.css): at 1% it was still text on the page to a contrast
+            checker, which read it as faint grey; the 1% start only matters to
+            what is in the first screen. On the home page (#loader) every such
+            item is in a sheet below the loader, so all are marked without
+            measuring: measuring forced a full layout of the whole page while it
+            was still parsing (about 1 s on a slow phone, round 30). */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){var h=innerHeight,a=[];document.querySelectorAll('[data-rv]').forEach(function(e){var r=e.getBoundingClientRect();if(r.height&&r.top<h*.9&&r.bottom>0)a.push(e)});a.length&&requestAnimationFrame(function(){requestAnimationFrame(function(){a.forEach(function(e){e.setAttribute('data-in','1')})})})})()",
+              "(function(){var q=document.querySelectorAll('[data-rv]');if(document.getElementById('loader')){q.forEach(function(e){e.setAttribute('data-out','')});return}var h=innerHeight,a=[];q.forEach(function(e){var r=e.getBoundingClientRect();if(!r.height)return;if(r.top<h*.9&&r.bottom>0)a.push(e);else e.setAttribute('data-out','')});a.length&&requestAnimationFrame(function(){requestAnimationFrame(function(){a.forEach(function(e){e.setAttribute('data-in','1')})})})})()",
           }}
         />
       </body>

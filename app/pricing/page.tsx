@@ -8,7 +8,7 @@ const DESCRIPTION =
   "How Nerodyn prices a website, platform or automation: a written scope and a fixed quote before anything starts, what moves the price, and the running costs.";
 
 export const metadata = pageMeta({
-  title: "Investment: how our projects are priced",
+  title: "Pricing: how websites and apps are quoted",
   description: DESCRIPTION,
   path: "pricing/",
   image: ogCard("pricing", "What a Nerodyn project costs, and why."),

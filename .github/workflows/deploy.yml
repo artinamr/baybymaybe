@@ -27,9 +27,17 @@ jobs:
 
       - run: npm ci
 
+      # The preview at github.io/<repo>/ stays out of search engines (noindex).
+      # To go live on the real domain: point its DNS at GitHub Pages, add it
+      # under Settings > Pages > Custom domain, then set the repository
+      # VARIABLE `SITE_URL` (Settings > Secrets and variables > Actions >
+      # Variables) to e.g. https://nerodyn.com and re-run this workflow. The
+      # build then serves from the root and is indexable, with every canonical,
+      # the sitemap, robots.txt and the structured data on that domain.
       - name: Build static export
         env:
-          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+          NEXT_PUBLIC_BASE_PATH: ${{ vars.SITE_URL == '' && format('/{0}', github.event.repository.name) || '' }}
         run: npm run build
 
       - uses: actions/upload-pages-artifact@v3

@@ -77,7 +77,6 @@ export function SiteFooter({ home = false, form = true }: { home?: boolean; form
                 onClick={copy}
                 onPointerEnter={() => (ui.hoverEmail = true)}
                 onPointerLeave={() => (ui.hoverEmail = false)}
-                aria-label={`Copy ${EMAIL}`}
               >
                 <span className="email-text">{EMAIL}</span>
                 <span className="email-state" aria-live="polite">

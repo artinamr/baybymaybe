@@ -969,3 +969,14 @@
 .svc-index-actions {
   margin-top: 38px;
 }
+
+/* The kicker set inside a page's h1 (TitleKicker): the kicker's own type and
+   spacing, not the title's, so it looks exactly as a kicker before the title. */
+.sp-h1 .sp-h1-k {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: -0.011em;
+  text-wrap: wrap;
+  color: color-mix(in oklab, var(--ink) 60%, transparent);
+}

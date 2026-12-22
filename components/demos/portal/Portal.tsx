@@ -206,7 +206,6 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
                     key={j.id}
                     type="button"
                     className={s.row}
-                    aria-label={`${j.title}, ${j.client}, ${j.site}. ${j.status}. ${j.who}, due ${j.due}. Open the job.`}
                     data-id={j.id}
                     onClick={() => openJob(j.id)}
                     data-flash={j.id === "J-2035" && approved ? "" : undefined}
@@ -223,7 +222,12 @@ export function Portal({ view: initial = "team" }: { view?: PortalView }) {
                       <Chip status={j.status} />
                     </span>
                     <span>{j.who}</span>
-                    <span>{j.due}</span>
+                    {/* The row's name is what it shows, in order (a separate
+                        label hid the job number from speech-input users). */}
+                    <span>
+                      {j.due}
+                      <span className="sr-only">. Open the job.</span>
+                    </span>
                   </button>
                 ))}
               </div>

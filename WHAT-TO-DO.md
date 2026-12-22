@@ -623,21 +623,69 @@ Nothing here happens without the client's go-ahead and access.
    of URLs change, recommend hosting on Cloudflare Pages or Netlify (both
    free tiers serve a static export and support real 301s via `_redirects`);
    otherwise keep paths the same. Decision for the client.
-3. **Switch**: set `NEXT_PUBLIC_SITE_URL=https://nerodyn.com` and an empty
-   `NEXT_PUBLIC_BASE_PATH` in the deploy workflow; add `public/CNAME`
-   containing `nerodyn.com` (GitHub Pages); point DNS as GitHub's docs say
-   for an apex domain (check the current A/AAAA records in GitHub's docs at
-   the time — don't copy old numbers); enforce HTTPS; check `robots.txt`,
-   the sitemap, canonicals and share cards all say nerodyn.com; check the
-   preview stays noindex or is retired.
-4. **Search Console**: verify the domain (DNS TXT record), submit
-   `https://nerodyn.com/sitemap.xml`, watch Coverage and Page Experience for
-   two weeks, fix anything flagged. Add `verification` in `metadata` only if
-   the meta-tag method is used.
+3. **Switch** (prepared 2026-12-17: the workflow reads a repository
+   variable). Point DNS as GitHub's docs say for an apex domain (check the
+   current A/AAAA records in GitHub's docs at the time, don't copy old
+   numbers); add `nerodyn.com` under Settings > Pages > Custom domain (an
+   Actions-deployed site needs no `public/CNAME`) and enforce HTTPS; then set
+   the repository VARIABLE `SITE_URL` = `https://nerodyn.com` (Settings >
+   Secrets and variables > Actions > Variables) and re-run the deploy. The
+   build then serves from the root with no base path and is indexable
+   (`INDEXABLE`), every canonical, the sitemap, robots.txt, the structured
+   data and the share cards on nerodyn.com. Check them on the live site.
+   Unset the variable to go back to the noindexed preview.
+4. **Search Console and Bing Webmaster Tools**: verify the domain (DNS TXT
+   record), submit `https://nerodyn.com/sitemap.xml`, watch Pages and Core
+   Web Vitals for two weeks, fix anything flagged. Then import the site into
+   Bing Webmaster Tools from Search Console (one click): ChatGPT's search and
+   Copilot draw on Bing's index, so this is the AI step as much as the
+   search one. Add `verification` in `metadata` only if a meta-tag method is
+   used.
 5. **Analytics** (if the client wants it): a privacy-friendly, cookie-less
    option (e.g. Plausible, Fathom or Umami). Update `/privacy/` to say
    exactly what's collected *before* switching it on; don't count the
    preview.
+
+### 6.1 Ranking on Google and in AI answers: what is done, what is the client's
+
+**Done on the site (2026-12-17, see CLAUDE.md ROUND 32):** Lighthouse SEO
+100 and Best Practices 100 on every page; search-shaped titles on the main
+pages ("Web design & AI automation agency in Auckland", "Website design and
+development, Auckland", "Custom web apps and client portals, Auckland", "AI
+automation and chatbots for NZ businesses", ...); the plain words for each
+service inside its h1; robots.txt names the AI assistants' crawlers as
+welcome; `/llms.txt` and `/llms-full.txt`; the entity graph, FAQPage,
+HowTo, BlogPosting and Service data; every article opens with a short,
+quotable answer and cites its sources (what answer engines prefer to quote).
+
+**Nothing below can be done from the code. In order of what moves rankings:**
+1. **The domain move (step 3 above).** Until then the site is noindex and
+   cannot rank at all, however good the pages are.
+2. **Google Business Profile** for Nerodyn (a service-area business with
+   the address hidden is allowed when you serve customers at their place;
+   check Google's eligibility rules first, see the blog's own article). The
+   map pack is most of the first screen for "web design Auckland". Same
+   name, email and website everywhere; ask every client for a review.
+3. **The directories that fill page one** for "web design Auckland" and
+   "web design company NZ": Clutch, DesignRush, GoodFirms, Sortlist and the
+   Semrush agency list. AI assistants answering "best web design agency in
+   Auckland" mostly quote these lists. A profile each, the same description
+   (`ORG_DESCRIPTION` in components/site/JsonLd.tsx), the concept websites as
+   portfolio, and reviews as real clients come.
+4. **A LinkedIn company page** (and Instagram if used), then fill
+   `CONTACT.linkedin` / `instagram` in lib/content.ts: they become `sameAs`
+   in the structured data, which ties the profiles to one entity.
+5. **A named author with a short bio** on the blog (section 7, 5c). Search
+   and AI answers trust a person with credentials more than "the studio".
+6. **Real client work** with permission and measured results (section 7,
+   item 2): the strongest page for both rankings and enquiries.
+7. **Links from real places**: the Auckland business association or chamber,
+   suppliers and partners, clients' "website by" credits, a guest article
+   for an NZ business publication. A few relevant links beat many weak ones;
+   never buy them.
+8. **Keep publishing** to docs/BLOG-GUIDE.md: one useful, cited article a
+   month answering what NZ owners actually type (the guide's candidate list;
+   the biggest open query is "how much does a website cost in NZ").
 
 ---
 

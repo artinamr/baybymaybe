@@ -9,7 +9,7 @@ import { pageMeta } from "@/lib/meta";
 import { article } from "@/content/blog";
 
 export const metadata: Metadata = pageMeta({
-  title: "Questions: straight answers before the first call",
+  title: "Web design FAQ: cost, timing and ownership",
   description:
     "Straight answers to what people ask Nerodyn before the first call: price, time, ownership, working together and AI automation for NZ businesses.",
   path: "faq/",

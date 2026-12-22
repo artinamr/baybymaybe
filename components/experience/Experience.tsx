@@ -70,6 +70,13 @@ export function Experience({ children }: { children: ReactNode }) {
     if (!webgl) root.setAttribute("data-nowebgl", "");
     if (dev.render) root.setAttribute("data-render", "");
     root.dataset.intro = "wait";
+    // One device pixel in CSS px, on the intro frame's box only (a custom
+    // property on <html> would restyle the whole page): the frame rounds its
+    // edges to it, the way layout snaps a box (home.css, #stage-frame).
+    const frameBox = document.querySelector<HTMLElement>(".frame-box");
+    const devicePixel = () => frameBox?.style.setProperty("--dpx", `${1 / (window.devicePixelRatio || 1)}px`);
+    devicePixel();
+    window.addEventListener("resize", devicePixel);
     const cleanup = initScroll();
     const reduced = root.hasAttribute("data-reduced");
     document.fonts?.ready.then(() => (ready.fonts = true));
@@ -181,6 +188,7 @@ export function Experience({ children }: { children: ReactNode }) {
     return () => {
       cancelAnimationFrame(raf);
       offStage();
+      window.removeEventListener("resize", devicePixel);
       cleanup();
     };
   }, [gl]);
@@ -209,7 +217,10 @@ export function Experience({ children }: { children: ReactNode }) {
       <div id="stage" aria-hidden>
         {gl ? <StageCanvas /> : <NoStage />}
       </div>
-      <div id="stage-frame" aria-hidden />
+      {/* The intro's frame, in a viewport-sized box it opens inside (home.css). */}
+      <div className="frame-box" aria-hidden>
+        <div id="stage-frame" />
+      </div>
       {children}
     </>
   );

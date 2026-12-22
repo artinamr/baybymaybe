@@ -1248,6 +1248,13 @@ html:has(.sp-nav .menu-sheet[data-open]) {
   transform: none;
   filter: none;
 }
+/* Out of view at load (marked by the script at the end of <body>, app/layout.tsx):
+   fully transparent until it rises, so nothing reads it as faint text. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-rv][data-out]:not([data-in]) {
+    opacity: 0;
+  }
+}
 
 .sp-hero {
   padding: calc(var(--vh) * 13) 0 calc(var(--vh) * 8);

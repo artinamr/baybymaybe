@@ -109,7 +109,7 @@ export function OrgLd() {
             "@type": "WebPage",
             "@id": `${SITE_URL}/#webpage`,
             url: `${SITE_URL}/`,
-            name: "Nerodyn: websites, platforms and AI automation, Auckland",
+            name: "Nerodyn: web design and AI automation agency in Auckland",
             isPartOf: { "@id": SITE_ID },
             about: { "@id": ORG_ID },
             inLanguage: "en-NZ",

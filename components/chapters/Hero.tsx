@@ -158,12 +158,12 @@ export function Hero({ storyLabel }: { storyLabel: string }) {
       <p className="hero-kicker">
         <span className="kicker-rule intro-rule" aria-hidden style={d(460)} />
         <span className="intro" style={d(540)}>
-          Digital infrastructure &amp; AI automation
+          Web design &amp; AI automation, Auckland
         </span>
       </p>
       <p className="hero-desc intro intro-rise" style={d(1100)}>
-        We design and engineer websites, platforms and AI automation: one system, built by one team, owned entirely by
-        you.
+        Websites, client portals and AI automation for New Zealand businesses, designed and built by one team and owned
+        by you.
       </p>
       <div className="hero-ctas">
         <span className="intro intro-rise" style={d(1180)}>

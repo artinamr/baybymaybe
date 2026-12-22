@@ -11,7 +11,7 @@ import { coverName, coverSrcSet } from "@/lib/covers";
 const DESCRIPTION = "Explore complete concept websites and working studio demonstrations. Try the interactions, read the decisions and see what a live version would need.";
 
 export const metadata = pageMeta({
-  title: "Work",
+  title: "Work: concept websites and working demos",
   description: DESCRIPTION,
   path: "work/",
 });

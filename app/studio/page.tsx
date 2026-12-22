@@ -12,7 +12,7 @@ const DESCRIPTION =
   "Nerodyn is one Auckland team of designers and engineers: who we work with, how we are set up, what we believe, and what we won’t do.";
 
 export const metadata = pageMeta({
-  title: "Studio: designers and engineers in Auckland",
+  title: "About us: web designers and engineers, Auckland",
   description: DESCRIPTION,
   path: "studio/",
   image: ogCard("studio", "The Nerodyn studio: one team, from first call to launch."),

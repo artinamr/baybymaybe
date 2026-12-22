@@ -52,7 +52,7 @@ export function Process() {
       <header className="ps-head">
         <PageMarker of="process">How we work</PageMarker>
         <h2 id="process-title" className="ps-title" data-rv>
-          From first call to live.
+          From first call to launch.
         </h2>
         <p className="ps-lede" data-rv>
           Most websites go live in about fourteen days. Platforms and automation take longer: the quote after your audit
