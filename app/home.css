@@ -1141,7 +1141,9 @@ html[data-nowebgl] .pot-fill {
   line-height: 1.45;
   color: color-mix(in oklab, var(--ink) 80%, transparent);
 }
-/* A tiny cut of glass for a bullet: the stone's facet, in indigo. */
+/* A tiny cut of glass for a bullet: the stone's facet, in indigo. (One colour:
+   a gradient under a clip path was a new shader in the browser's own painter,
+   100 to 180 ms the moment the first list appeared, mid-scroll.) */
 .disc-list li::before {
   content: "";
   position: absolute;
@@ -1149,7 +1151,7 @@ html[data-nowebgl] .pot-fill {
   top: 0.42em;
   width: 9px;
   height: 9px;
-  background: linear-gradient(135deg, var(--indigo-hi, #6b4bff), var(--indigo) 55%, #2a1a8f);
+  background: var(--indigo);
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 /* A sheet of paper with a real edge — rounded corners, a hairline and a soft

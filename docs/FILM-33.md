@@ -64,7 +64,9 @@ it, we go inside, it stands whole). Three things changed how it is told:
 - Reveals rise from behind a mask. **Never a blur**: the browser builds a
   shader for each new blur the first time it is drawn, and that was a stall of
   up to 280 ms in the middle of the scroll (found with `scrollfilm.mjs`; the
-  round-13 "focus pull" had it all along).
+  round-13 "focus pull" had it all along). The same goes for any paint the page
+  has not used yet when it appears mid-film: a gradient under a clip path, on
+  9 px bullets, cost 100 to 180 ms.
 - The bar has no ground of its own over the film. Each label has a twin in
   paper lying on it (`OnGlass`, Chrome.tsx), clipped each frame to the glass
   behind (`barGlass`, lib/project.ts): ink on the page, paper on the glass,
