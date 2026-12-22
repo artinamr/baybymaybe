@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type CSSProperties } from "react";
+import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
 import { CHAPTERS, jumpS } from "@/lib/chapters";
 import { jumpToAudit, jumpToS } from "@/lib/scroll";
 import { NAV } from "@/lib/nav";
@@ -20,6 +20,19 @@ function SwapLabel({ children }: { children: string }) {
   );
 }
 
+/**
+ * Over the film the bar has no ground of its own, so every label has a twin in
+ * paper lying exactly on it, shown only where glass passes behind (the clip is
+ * written each frame by lib/project.ts, as for the chapters' great words).
+ */
+function OnGlass({ className = "", children }: { className?: string; children: ReactNode }) {
+  return (
+    <span className={`on-glass ${className}`} data-inv-nav aria-hidden>
+      {children}
+    </span>
+  );
+}
+
 function Nav({ menu, onMenu }: { menu: boolean; onMenu: () => void }) {
   return (
     <header className="nav">
@@ -35,17 +48,27 @@ function Nav({ menu, onMenu }: { menu: boolean; onMenu: () => void }) {
       >
         <LogoMark className="nav-mark" />
         <span className="nav-word">Nerodyn</span>
+        <OnGlass className="nav-brand">
+          <LogoMark className="nav-mark" />
+          <span className="nav-word">Nerodyn</span>
+        </OnGlass>
       </a>
       <nav className="nav-links" aria-label="Site">
         {NAV.map((l, i) => (
           <a key={l.key} href={l.href} className="nav-link intro intro-drop" style={{ "--d": `${440 + i * 50}ms` } as CSSProperties}>
             <SwapLabel>{l.label}</SwapLabel>
+            <OnGlass>
+              <SwapLabel>{l.label}</SwapLabel>
+            </OnGlass>
           </a>
         ))}
-        <span className="intro intro-drop" style={{ "--d": "680ms" } as CSSProperties}>
+        <span className="nav-pill intro intro-drop" style={{ "--d": "680ms" } as CSSProperties}>
           <GhostPill small onClick={jumpToAudit}>
             Free audit
           </GhostPill>
+          <OnGlass className="ghost ghost-sm">
+            <span className="ghost-label">Free audit <span>↗</span></span>
+          </OnGlass>
         </span>
       </nav>
       <button
@@ -58,6 +81,7 @@ function Nav({ menu, onMenu }: { menu: boolean; onMenu: () => void }) {
         aria-controls={MENU_ID}
       >
         Menu
+        <OnGlass>Menu</OnGlass>
       </button>
     </header>
   );

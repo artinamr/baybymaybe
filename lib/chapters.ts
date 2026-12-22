@@ -51,6 +51,8 @@ export type ChapterDef = {
   specimen: { name: string; line: string };
   /** Local s at which the chapter's type reveals (default −0.35: as it scrolls in). */
   revealAt?: number;
+  /** Local s at which its words leave (default: holdEnd + 0.45, or the section's end). */
+  leaveAt?: number;
 };
 
 type Raw = Omit<ChapterDef, "S0" | "S1" | "F0" | "holdEnd">;
@@ -74,6 +76,8 @@ const RAW: Raw[] = [
     vh: 180,
     sticky: true,
     jumpF: 1.62,
+    // Large, and it rides up with the page from here: gone before the bar.
+    leaveAt: 0.86,
     specimen: { name: "The studio", line: "Websites, platforms and AI, by one team." },
   },
   {
@@ -85,9 +89,9 @@ const RAW: Raw[] = [
     kind: "film",
     vh: 414,
     sticky: true,
-    jumpF: 3.72,
-    // The type waits for the shatter to play out on its own.
-    revealAt: 0.12,
+    jumpF: 3.6,
+    // The type waits for the wreckage to come together (F 3.3).
+    revealAt: 0.5,
     specimen: { name: "What we build", line: "Websites, platforms, AI automation." },
   },
   {
@@ -109,7 +113,7 @@ const RAW: Raw[] = [
     kind: "film",
     vh: 436,
     sticky: true,
-    jumpF: 7.62,
+    jumpF: 7.45,
     // The type waits for the stone to gather (F 7.05).
     revealAt: 1.11,
     specimen: { name: "Why Nerodyn", line: "One team builds it. You own it." },

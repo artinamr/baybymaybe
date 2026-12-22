@@ -3,9 +3,10 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
-import { evaluate, M0, plan } from "@/lib/choreo";
-import { blendPose, COL_C, fragTarget, fx, pose, poseMatrix, prepareFormations, prepared, STEPS, TOWER_BASE, type FormationCtx } from "@/lib/formations";
-import { CORE, STONE } from "@/lib/geo/types";
+import { evaluate, M0, plan, smoother } from "@/lib/choreo";
+import { warmBridge } from "@/lib/project";
+import { blendPose, fragTarget, isSlice, pose, poseMatrix, prepareFormations, prepareLock, prepared, sfx, sl, sliceMatrix, sliceTarget, TOWER_HI, TOWER_LO, type FormationCtx } from "@/lib/formations";
+import { CORE, SLICE0, SLICE_COUNT, STONE } from "@/lib/geo/types";
 import { getStone } from "@/lib/geo/crystal";
 import { fragTex } from "@/lib/fragTex";
 import { layout } from "@/lib/layout";
@@ -13,7 +14,7 @@ import { PRIORITY, sceneState } from "@/lib/sceneState";
 import { bus, intro, pointer, scroll, ui } from "@/lib/stores";
 import { dev, devNum, FROZEN_TIME_S } from "@/lib/dev";
 import { covered, filmS } from "@/lib/chapters";
-import { DEG, clamp01, easeBurst, easeInOutCubic, easeInOutSine, easeIntro, easeLock, easeOutSine, lerp, range } from "@/lib/ease";
+import { DEG, clamp01, easeBurst, easeInOutCubic, easeInOutSine, easeIntro, easeOutSine, lerp, range } from "@/lib/ease";
 import { spring, springTo } from "@/lib/springs";
 
 /**
@@ -47,6 +48,7 @@ export function Director() {
   const stone = useMemo(() => getStone(), []);
   useMemo(() => {
     prepareFormations(stone);
+    warmBridge();
     fragTex.setCentres(stone.frags);
   }, [stone]);
 
@@ -56,7 +58,6 @@ export function Director() {
   const M = useMemo(() => new THREE.Matrix4(), []);
   const quat = useMemo(() => new THREE.Quaternion(), []);
   const euler = useMemo(() => new THREE.Euler(0, 0, 0, "YXZ"), []);
-  const tilt = useMemo(() => new THREE.Quaternion(), []);
   const ctx = useMemo<FormationCtx>(
     () => ({
       stoneQuat: quat,
@@ -64,20 +65,12 @@ export function Director() {
       K: 1,
       gap: 0,
       lift: 0,
-      towerYaw: 0,
       coreSpin: 0,
-      tilt,
-      flowT: 0,
-      ai: 0,
       burstT: 0,
-      exact: 1,
-      explode: 1,
-      camPos: new THREE.Vector3(),
-      open: 0,
+      lockC: plan.lockC,
     }),
-    [quat, tilt]
+    [quat]
   );
-  const tiltEuler = useMemo(() => new THREE.Euler(), []);
   const swirlQ = useMemo(() => new THREE.Quaternion(), []);
   const ndc = useMemo(() => new THREE.Vector3(), []);
   const ndc2 = useMemo(() => new THREE.Vector2(), []);
@@ -88,7 +81,6 @@ export function Director() {
   const rayD = useMemo(() => new THREE.Vector3(), []);
   const hit = useMemo(() => new THREE.Vector3(), []);
   const invM = useMemo(() => new THREE.Matrix4(), []);
-  const liftDir = useMemo(() => new THREE.Vector3(), []);
 
   const st = useRef({
     time: 0,
@@ -109,10 +101,8 @@ export function Director() {
     lastIdleThread: 0,
     /** When the stone last shattered (−1: not yet). */
     breakT0: -1,
-    /** When the stair's roof was laid (a glint runs up it, step after step). */
-    roofT0: -1,
-    /** The turbine: how far the stair has run on its own once the AI has worked it (rad). */
-    turbine: 0,
+    /** The well's own slow turn once the light works it (rad). */
+    turn: 0,
     /** The 3D's own scroll clock: follows scroll.S with weight (−1 = not started). */
     S: -1,
     /** 1 while the stone is whole (fragments locked rigid), easing to 0 when it breaks. */
@@ -124,9 +114,13 @@ export function Director() {
     stirT: 0,
     stir: 0,
 
-    tiltX: spring(0),
-    tiltY: spring(0),
     cursorAmt: spring(0),
+    /** The hand on the plates (sprung), and its last second: every plate answers a little later than the one before. */
+    handX: spring(0),
+    handY: spring(0),
+    past: new Float32Array(96 * 3),
+    pastN: 0,
+    sink: 0,
   });
 
   // Every fragment follows its target on its own critically damped spring —
@@ -145,18 +139,11 @@ export function Director() {
         /** Blend progress last frame (for the lock-in flash) and the flash itself. */
         lastM: 0,
         flash: 0,
-        /** How far the cursor has lifted this shard out of its form (spring). */
-        lift: spring(0),
-        /** The colossus: how open this piece was last frame (it flashes as it seats). */
-        lastOpen: 0,
-        /** The stair: how far the AI had turned this step last frame, and where the roof's glint was. */
-        lastLit: 0,
-        lastPulse: -1,
-        /** When the cursor last made this shard catch the light (s), and the colossus's wave. */
+        /** When the cursor last made this piece catch the light (s). */
         glintT: -10,
-        waveT: -10,
-        /** The exploded view: how exact this piece was last frame. */
-        lastExact: 0,
+        /** A plate: how far it was laid / turned last frame (it catches the light as it lands). */
+        lastSeat: 0,
+        lastDone: 0,
       })),
     [stone]
   );
@@ -189,6 +176,7 @@ export function Director() {
     sceneState.covered = covered(scroll.S);
 
     evaluate(S, time, L, sceneState);
+    if (plan.lockNew) prepareLock(stone, plan.lockEye);
     const cam = sceneState.cam;
 
     /* ---- intro + hero life (fades out as the hero scrolls away) ------- */
@@ -226,9 +214,6 @@ export function Director() {
     const finaleK = S > M0 - 1.0 ? range(S, M0 - 1.0, M0 - 0.6) * (1 - range(S, M0, M0 + 0.1)) : 0;
     springTo(s.pitchSpring, (pitchIdle + pPitch) * heroK + (pPitch * 0.3 + pitchIdle) * finaleK, 4.5, dt);
     yaw += s.yawSpring.x;
-    // Held, the exploded view turns slowly on its own — a turntable, never a still.
-    const holdK = range(S, 2.95, 3.3) * (1 - range(S, 3.85, 3.95));
-    if (!still) yaw += holdK * 14 * DEG * Math.sin((2 * Math.PI * time) / 26);
     if (devYaw !== null) yaw = devYaw * DEG;
     // At the end, pointer tilt ≤ ±1.5° so the stone breathes but never swings.
     if (S >= M0) yaw += (pointer.has ? 1.5 * DEG * pointer.nx : 0) * (1 - range(S - M0, 0.3, 0.5));
@@ -343,11 +328,11 @@ export function Director() {
       }
     } else u.pulseAmp = 0;
 
-    // The shatter hits the camera, lightly. The roof being laid sends a glint
-    // up the stair.
+    // The shatter hits the camera, lightly.
     if (s.lastS < 2.3 && S >= 2.3 && !quiet) s.breakT0 = time;
-    if (s.lastS < 4.84 && S >= 4.84 && !quiet) s.roofT0 = time;
-    if (S < 4.6) s.roofT0 = -1;
+    // THE LOCK: the moment the wreckage becomes a stone, one glint runs up the
+    // whole of it, as one surface.
+    if (s.lastS < 3.46 && S >= 3.46 && S < 3.7 && !quiet && time - s.sweepT0 > 1.6) s.sweepT0 = time;
     sceneState.cam.shake = s.breakT0 >= 0 ? 0.45 * Math.exp(-(time - s.breakT0) / 0.22) : 0;
     s.lastS = S;
 
@@ -356,19 +341,19 @@ export function Director() {
     ctx.lift = plan.lift;
     ctx.home.copy(plan.home);
     ctx.K = plan.K;
-    ctx.explode = plan.explode + (still ? 0 : 0.02 * Math.sin(time * 0.9));
-    ctx.exact = plan.exact;
     ctx.burstT = plan.burstT;
-    ctx.ai = plan.ai;
-    ctx.open = plan.open;
-    ctx.camPos.copy(cam.pos);
-    // The stair sways a breath; once the AI has worked it, it runs — a turbine.
-    const aiK = plan.ai * plan.ai * (3 - 2 * plan.ai);
-    if (!still && (plan.a === "F2" || plan.b === "F2")) s.turbine += dt * 0.07 * aiK;
-    ctx.towerYaw = plan.towerYaw + (still ? 0 : 0.05 * Math.sin(time * 0.16)) + s.turbine;
+    // The tower stands still; once the light works it, the well turns slowly on its own.
+    // (Not while a sheet covers it; and a square turned a quarter is the same
+    // square, so what it has gathered never comes to more than an eighth
+    // either way by the time another form takes the plates.)
+    if (!still && plan.form === 3 && !sceneState.covered) s.turn += dt * 0.05 * plan.ai;
+    else s.turn -= Math.round(s.turn / (Math.PI / 2)) * (Math.PI / 2);
+    if (S < 4.6) s.turn = 0;
+    // (It eases back to nothing as the tower comes down past the lens.)
+    sl.turn = s.turn * smoother(range(S, 4.6, 4.9));
+    sl.towerYaw += sl.turn;
 
-    // The core turns on its own clock; a quick sweep of the cursor hurries it;
-    // the whole sculpture leans toward the pointer.
+    // The core turns on its own clock; a quick sweep of the cursor hurries it.
     const inSculpt = S > 2.85 && S < 6.0;
     if (pointer.has) {
       const speed = Math.hypot(pointer.x - s.px, pointer.y - s.py) / Math.max(dt, 1e-3);
@@ -379,24 +364,49 @@ export function Director() {
     s.stir += (s.stirT - s.stir) * (1 - Math.exp(-dt * (s.stirT > s.stir ? 5 : 1.1)));
     s.stirT *= Math.exp(-dt * 5);
     const stirK = 1 + 2.2 * s.stir;
-    if (still) {
-      ctx.flowT = 4.2;
-      ctx.coreSpin = 1.2;
-    } else {
-      ctx.flowT += dt * stirK;
-      ctx.coreSpin += 0.22 * stirK * dt;
+    if (still) ctx.coreSpin = 1.2;
+    else ctx.coreSpin += 0.22 * stirK * dt;
+
+    // THE HAND ON THE PLATES. In the tower it twists them, the twist running
+    // up from the foot; from above it draws the well aside, the depth
+    // following late, like a hanging chain.
+    const closed = plan.form === 4 ? range(S, 6.0, 6.4) : 0;
+    const hold = plan.form === 2 ? range(S, 4.1, 4.4) : plan.form === 3 ? 1 : plan.form === 4 ? Math.max(1 - closed, range(S, 6.9, 7.1) * (1 - range(S, 8.4, 8.55))) : 0;
+    const handOn = pointer.has && !reduced && !dev.freeze ? hold : 0;
+    springTo(s.handX, handOn ? pointer.nx * hold : 0, 5, dt);
+    springTo(s.handY, handOn ? pointer.ny * hold : 0, 5, dt);
+    {
+      const N = 96;
+      s.pastN = (s.pastN + 1) % N;
+      s.past[s.pastN * 3] = time;
+      s.past[s.pastN * 3 + 1] = s.handX.x;
+      s.past[s.pastN * 3 + 2] = s.handY.x;
+      const ca = Math.cos(cam.az);
+      const sa = Math.sin(cam.az);
+      const well = plan.form >= 3 ? range(S, 4.9, 5.1) : 0;
+      for (let k = 0; k < SLICE_COUNT; k++) {
+        const up = clamp01((k - TOWER_LO) / (TOWER_HI - TOWER_LO));
+        const depth = 1 - up;
+        // The hand as it was, this plate's delay ago.
+        const ago = time - (well > 0.5 ? depth * 0.42 : up * 0.5);
+        let q = s.pastN;
+        for (let n = 0; n < N - 1; n++) {
+          const pq = (q - 1 + N) % N;
+          if (s.past[q * 3] <= ago || s.past[pq * 3] > s.past[q * 3]) break;
+          q = pq;
+        }
+        const hx = s.past[q * 3 + 1];
+        const hy = s.past[q * 3 + 2];
+        // (In the vault: a turn that grows into the depth, no drawing aside: the lens is inside it.)
+        sl.wind[k] = hx * (0.5 * up * (1 - well) + lerp(0.7, 0.42, closed) * depth * well);
+        const reach = 1.5 * depth * depth * well * (1 - closed);
+        // (On the screen: right is (cos az, −sin az), up is away from the lens.)
+        const bx = (hx + (still ? 0 : 0.1 * Math.sin(time * 0.31))) * reach;
+        const by = (hy + (still ? 0 : 0.1 * Math.cos(time * 0.23))) * reach;
+        sl.bendX[k] = ca * bx - sa * by;
+        sl.bendZ[k] = -sa * bx - ca * by;
+      }
     }
-    const lean = inSculpt && pointer.has && !reduced ? 1 : 0;
-    // The tower is tall: it leans less (a sway, not a tip).
-    const leanK = plan.a === "F2" || plan.b === "F2" ? 0.28 : 1;
-    springTo(s.tiltX, -pointer.ny * 0.16 * lean * leanK + (still ? 0 : 0.03 * leanK * Math.sin(time * 0.21)), 3, dt);
-    springTo(s.tiltY, pointer.nx * 0.26 * lean * leanK + (still ? 0 : 0.04 * leanK * Math.sin(time * 0.17)), 3, dt);
-    if (dev.freeze) {
-      s.tiltX.x = 0;
-      s.tiltY.x = 0;
-    }
-    tiltEuler.set(s.tiltX.x, s.tiltY.x, 0);
-    tilt.setFromEuler(tiltEuler);
     const aspect = size.width / Math.max(1, size.height);
 
     // The light inside the glass follows the cursor (level here; where, per piece, below).
@@ -412,154 +422,129 @@ export function Director() {
 
     // Rigid while the stone is whole: it must never wobble apart. Released
     // quickly when it breaks, re-locked gently.
-    // The colossus is rigid too: its opening is exact, driven by the camera.
-    // So is the tower: a building does not float.
-    const whole = plan.a === plan.b && (plan.a === "F0" || plan.a === "F7" || plan.a === "F2");
-    s.rigid += ((whole ? 1 : 0) - s.rigid) * (1 - Math.exp(-dt * (whole ? 2.2 : 9)));
+    // So is the wreckage in its places: from the place to stand it is exact.
+    const whole = plan.a === plan.b;
+    s.rigid += ((whole ? 1 : 0) - s.rigid) * (1 - Math.exp(-dt * (whole ? 5 : 9)));
     if (scroll.cut) s.rigid = whole ? 1 : 0;
     const snap = !s.springsLive || still || scroll.cut;
     const loose = 1 - s.rigid;
+    // The vault's step back up to its own place: the camera's springs go with it.
     sceneState.cam.frameDelta.set(0, 0, 0);
+    if (Math.abs(plan.sink - s.sink) > 3 && !scroll.cut) sceneState.cam.frameDelta.y = plan.sink - s.sink;
+    s.sink = plan.sink;
 
-    // The cursor lifts shards out of the exploded view and the tower.
-    const holdForm = plan.a === plan.b && (plan.a === "F2" || plan.a === "F4");
     // The cursor catches the light on any glass it passes over, past the hero —
     // but only while it is moving: a hand sweeping over polished stone.
     const sweeping = pointer.has && !reduced && !still && S > 2.4 && performance.now() - pointer.lastMove < 120;
     const tanHalf = Math.tan(((camera as THREE.PerspectiveCamera).fov * DEG) / 2);
-    // The colossus: a wave of light running out from the core through the open stone.
-    const wavePeriod = 2.6;
-    const waveR = ctx.K * (0.4 + 3.4 * (((time % wavePeriod) + wavePeriod) % wavePeriod) / wavePeriod);
-    // The stair: a glint running up it when the roof is laid.
-    const roofP = s.roofT0 >= 0 ? (time - s.roofT0) / 1.4 : -1;
-    // How near the core is to passing a step right now (the core flares as it works).
+    // How much of the light is at a plate right now (it flares as it works one).
     let passSum = 0;
+    // Which set of pieces is on: the cut takes over from the shards (choreo.ts).
+    const coreBack = smoother(range(S, 3.02, 3.3)) * (1 - smoother(range(S, 3.89, 3.93)));
+    const noShards = plan.heal ? plan.cut <= -10 : plan.cut >= 10;
+    const noSlices = plan.heal ? plan.cut >= 10 : plan.cut <= -10;
 
     const frags = stone.frags;
     for (let i = 0; i < frags.length; i++) {
       const f = frags[i];
+      const sp = springs[i];
+
+      /* ---- a plate ---------------------------------------------------- */
+      if (isSlice(i)) {
+        if (noSlices) {
+          hide(i, M);
+          continue;
+        }
+        sliceTarget(i - SLICE0, P);
+        // It catches the light as it lands, and as the light turns it home.
+        if (sp.lastSeat < 0.9 && sfx.seat >= 0.9 && !quiet) sp.flash = 1;
+        if (sp.lastDone < 0.8 && sfx.done >= 0.8 && !quiet) sp.flash = Math.max(sp.flash, 0.9);
+        sp.lastSeat = sfx.seat;
+        sp.lastDone = sfx.done;
+        sp.flash *= Math.exp(-dt / 0.42);
+        passSum += sfx.pass;
+        sliceMatrix(P, M);
+        fragTex.writeFrag(i, M, 0.14 + 0.3 * sfx.pass, sp.flash, 0, 0.3 * sfx.pass + 0.2 * sfx.trail);
+        continue;
+      }
+
       const pr = prepared(i);
       const isCore = i === CORE;
-      const sp = springs[i];
-      fragTarget(plan.a, f, ctx, A);
-      let fxGlow = fx.glow;
-      let fxFlash = fx.flash;
-      let fxLit = fx.lit;
-      let fxPass = fx.pass;
-      let fxTrail = fx.trail;
-      const fxOpen = fx.open;
-      const fxSnap = fx.snap;
-      let m = plan.mix;
-      if (plan.a !== plan.b) {
-        // Per-fragment stagger inside the window.
-        let d = 0;
-        let span = 1;
-        switch (plan.stagger) {
-          case 1:
+      if (!isCore && noShards) {
+        hide(i, M);
+        continue;
+      }
+      if (isCore && plan.free) {
+        // Free of the shards: the light on the plates' own axis.
+        P.pos.set(0, plan.coreY, 0);
+        P.quat.setFromAxisAngle(Y_AXIS, ctx.coreSpin);
+        P.scale.setScalar(plan.coreK);
+        sp.lastM = 1;
+      } else {
+        fragTarget(plan.a, f, ctx, A);
+        let m = plan.mix;
+        if (plan.a !== plan.b) {
+          // Per-fragment stagger inside the window.
+          let d = 0;
+          let span = 1;
+          if (plan.stagger === 1) {
             d = 0.3 * pr.crackK;
             span = 0.7;
-            break;
-          case 2: {
-            // The stair: each step leaves the climbing stone as it passes its
-            // height; the roof last; the heart first — down to the foot.
-            const k = isCore ? -1.6 : pr.step >= 0 ? pr.step : STEPS + 0.5;
-            m = clamp01((plan.front - k) / 2.5);
-            break;
+          } else if (plan.stagger === 3) {
+            d = 0.34 * pr.rand;
+            span = 0.66;
           }
-          case 3:
-            d = 0.4 * pr.rand;
-            span = 0.6;
-            break;
-          case 6:
-            // Re-forming: the far pieces arrive first, the crack closes last.
-            d = 0.3 * (1 - pr.crackK);
-            span = 0.7;
-            break;
-          case 7:
-            // Assembly: from the heart out, each piece on its own beat.
-            d = 0.46 * pr.radK + 0.06 * pr.rand;
-            span = 0.48;
-            break;
-          case 9:
-            // The colossus: the point seats first, the crown last.
-            d = isCore ? 0 : 0.55 * pr.hK + 0.05 * pr.rand;
-            span = 0.4;
-            break;
-        }
-        if (plan.stagger !== 2) m = clamp01((m - d) / span);
-        fragTarget(plan.b, f, ctx, Bp);
-        // The curve of the move: a burst leaves fast and slows for a long
-        // time; a piece that SEATS anticipates a hair and lands with a small
-        // overshoot-and-settle (the click of a precision part); the rest glide.
-        const st = plan.stagger;
-        const e = st === 1 ? easeBurst(m) : st === 2 || st === 6 || st === 7 || st === 9 ? easeLock(m) : easeInOutCubic(m);
-        const eL = clamp01(e);
-        fxGlow = lerp(fxGlow, fx.glow, eL);
-        fxFlash = lerp(fxFlash, fx.flash, eL);
-        fxLit = lerp(fxLit, fx.lit, eL);
-        fxPass = lerp(fxPass, fx.pass, eL);
-        fxTrail = lerp(fxTrail, fx.trail, eL);
-        blendPose(A, Bp, e, f.out, plan.arc, P);
-        // Thrown, not slid: in flight a piece tumbles a little about the axis
-        // across its path — most at mid-flight — and arrives square.
-        if (st !== 1 && !isCore) {
-          flightAxis.subVectors(Bp.pos, A.pos);
-          const dist = flightAxis.length();
-          if (dist > 1e-3) {
-            flightAxis.cross(Y_AXIS);
-            if (flightAxis.lengthSq() < 1e-6) flightAxis.set(1, 0, 0);
-            flightAxis.normalize();
-            const spin = Math.min(1.1, (dist / Math.max(1, P.scale.x)) * 0.3) * (0.55 + 0.45 * pr.rand) * Math.sin(Math.PI * eL);
-            flightQ.setFromAxisAngle(flightAxis, spin);
-            P.quat.premultiply(flightQ);
+          m = clamp01((m - d) / span);
+          fragTarget(plan.b, f, ctx, Bp);
+          // A burst leaves fast and slows for a long time; the rest glide.
+          const e = plan.stagger === 1 ? easeBurst(m) : easeInOutCubic(m);
+          const eL = clamp01(e);
+          blendPose(A, Bp, e, f.out, plan.arc, P);
+          // Thrown, not slid: in flight a piece tumbles a little about the axis
+          // across its path (most at mid-flight) and arrives square.
+          if (plan.stagger !== 1 && !isCore) {
+            flightAxis.subVectors(Bp.pos, A.pos);
+            const dist = flightAxis.length();
+            if (dist > 1e-3) {
+              flightAxis.cross(Y_AXIS);
+              if (flightAxis.lengthSq() < 1e-6) flightAxis.set(1, 0, 0);
+              flightAxis.normalize();
+              const spin = Math.min(1.1, (dist / Math.max(1, P.scale.x)) * 0.3) * (0.55 + 0.45 * pr.rand) * Math.sin(Math.PI * eL);
+              flightQ.setFromAxisAngle(flightAxis, spin);
+              P.quat.premultiply(flightQ);
+            }
           }
+          // The spiral: swept round the vertical axis mid-flight, straight at both ends.
+          if (plan.swirl !== 0) {
+            const ang = plan.swirl * Math.sin(Math.PI * e);
+            const cx = plan.swirlC.x;
+            const cz = plan.swirlC.z;
+            const dx = P.pos.x - cx;
+            const dz = P.pos.z - cz;
+            const c = Math.cos(ang);
+            const sn = Math.sin(ang);
+            P.pos.x = cx + dx * c + dz * sn;
+            P.pos.z = cz - dx * sn + dz * c;
+            swirlQ.setFromAxisAngle(Y_AXIS, ang);
+            P.quat.premultiply(swirlQ);
+          }
+          sp.lastM = m;
+        } else {
+          P.pos.copy(A.pos);
+          P.quat.copy(A.quat);
+          P.scale.copy(A.scale);
+          sp.lastM = 1;
         }
-        // The spiral: swept round the vertical axis mid-flight, straight at both ends.
-        if (plan.swirl !== 0) {
-          const ang = plan.swirl * Math.sin(Math.PI * e);
-          const cx = plan.swirlC.x;
-          const cz = plan.swirlC.z;
-          const dx = P.pos.x - cx;
-          const dz = P.pos.z - cz;
-          const c = Math.cos(ang);
-          const sn = Math.sin(ang);
-          P.pos.x = cx + dx * c + dz * sn;
-          P.pos.z = cz - dx * sn + dz * c;
-          swirlQ.setFromAxisAngle(Y_AXIS, ang);
-          P.quat.premultiply(swirlQ);
-        }
-        // Lock-in: a shard flashes as it lands in its new form.
-        if (!isCore && (plan.stagger === 2 || plan.stagger === 7 || plan.stagger === 9) && sp.lastM < 0.985 && m >= 0.985 && !quiet) sp.flash = 1;
-        sp.lastM = m;
-      } else {
-        P.pos.copy(A.pos);
-        P.quat.copy(A.quat);
-        P.scale.copy(A.scale);
-        sp.lastM = 1;
       }
-      // The colossus closing: each piece flashes as it seats back into place.
-      if (plan.a === "F7" && !isCore) {
-        if (sp.lastOpen > 0.02 && fxOpen <= 0.0005 && !quiet) sp.flash = 1;
-        sp.lastOpen = fxOpen;
-      } else sp.lastOpen = 0;
-      // The stair: a step glints as the AI turns it home…
-      if (plan.a === "F2" && plan.b === "F2" && !isCore) {
-        if (sp.lastLit < 0.97 && fxLit >= 0.97 && !quiet) sp.flash = Math.max(sp.flash, 0.8);
-        sp.lastLit = fxLit;
-      } else sp.lastLit = fxLit;
-      // …and when the roof is laid a glint runs up it, step after step.
-      if (roofP >= 0 && plan.glowMode === 1 && !isCore && !still) {
-        const at = roofP * 1.15;
-        if (sp.lastPulse < pr.stepK && at >= pr.stepK) sp.flash = Math.max(sp.flash, 0.9);
-        sp.lastPulse = at;
-      } else sp.lastPulse = -1;
-      // The exploded view: each piece flashes as it snaps exact.
-      if (plan.a === "F4" && plan.b === "F4" && !isCore) {
-        if (sp.lastExact < 0.97 && fxSnap >= 0.97 && !quiet) sp.flash = Math.max(sp.flash, 0.75);
-        sp.lastExact = fxSnap;
-      } else sp.lastExact = plan.a === "F4" ? fxSnap : plan.exact;
+      if (isCore && coreBack > 0) {
+        // Lined up, the stone must look whole and solid: its light goes back
+        // along the line of sight, behind the last shard, and comes home
+        // behind the plates (from the place to stand neither can be seen).
+        const back = 1 + 0.9 * coreBack;
+        P.pos.sub(plan.lockC).multiplyScalar(back).add(plan.lockC);
+        P.scale.multiplyScalar(back);
+      }
       sp.flash *= Math.exp(-dt / 0.5);
-      if (plan.a === "F2") passSum += fxPass;
 
       // Suspended pieces breathe: a slow float and a drift of rotation.
       if (loose > 0.001 && !reduced) {
@@ -572,18 +557,7 @@ export function Director() {
         P.quat.multiply(drift);
       }
 
-      // The cursor lifts shards out of their form: those near it slide
-      // outward from the form's heart and glow — pull a stone from the wall.
-      let near = 0;
-      if (pointer.has && holdForm && !isCore && !reduced) {
-        ndc.copy(P.pos).project(camera);
-        const dx = (ndc.x - pointer.nx) * aspect;
-        const dy = ndc.y - pointer.ny;
-        near = Math.max(0, 1 - Math.hypot(dx, dy) / 0.22);
-        near = near * near * (3 - 2 * near);
-      }
-      springTo(sp.lift, near, near > sp.lift.x ? 7 : 3, dt);
-      if (sweeping && !isCore && time - sp.glintT > 1.4 && P.scale.x > 0.05) {
+      if (sweeping && !isCore && plan.lock < 0.2 && time - sp.glintT > 1.4 && P.scale.x > 0.05) {
         ndc.copy(P.pos).project(camera);
         const r = (f.radius * P.scale.x) / Math.max(0.1, camera.position.distanceTo(P.pos) * tanHalf);
         const d = Math.hypot((ndc.x - pointer.nx) * aspect, ndc.y - pointer.ny);
@@ -592,16 +566,9 @@ export function Director() {
           sp.flash = Math.max(sp.flash, 0.8);
         }
       }
-      if (sp.lift.x > 0.001) {
-        if (plan.a === "F2") liftDir.set(P.pos.x - TOWER_BASE.x, 0, P.pos.z - TOWER_BASE.z);
-        else liftDir.copy(P.pos).sub(v.set(ctx.home.x, ctx.home.y - 0.464, ctx.home.z));
-        if (liftDir.lengthSq() < 1e-6) liftDir.set(0, 1, 0);
-        liftDir.normalize();
-        P.pos.addScaledVector(liftDir, (plan.a === "F2" ? 0.9 : 0.42) * sp.lift.x);
-      }
 
       // Spring toward the target; blend back to the exact target while rigid.
-      if (snap) {
+      if (snap || (isCore && plan.free)) {
         sp.pos.copy(P.pos);
         sp.vel.set(0, 0, 0);
         sp.quat.copy(P.quat);
@@ -649,79 +616,39 @@ export function Director() {
         cp.w += (nearR - cp.w) * k;
       }
 
-      // Glow / flash / fade / core light.
-      let glow = 1;
+      // Glow / flash / core light.
+      let glow = plan.a === "F7" ? 0.25 : 1;
       let flash = sp.flash;
-      const fade = 0;
       let boost = 0;
-      if (plan.glowMode === 1) {
-        // The stair: dark glass until the AI has worked through it — then the
-        // core's light stays INSIDE every step it passed, brightest just
-        // behind it: a trail of light up the system (never a wash; the cut
-        // faces stay dark windows onto it).
-        glow = 0.14 + 0.1 * fxLit + 0.16 * fxTrail;
-        boost = 0.22 * fxPass + 0.62 * fxTrail;
-      } else if (plan.glowMode === 3) {
-        // The exploded view: every cut face a window onto the light inside.
-        glow = 1;
-      } else if (plan.glowMode === 6) {
-        // The colossus: the walls light a little as they stand aside, and a
-        // wave of light runs out from the core through every piece — INSIDE
-        // the glass (the core's own light), never a flat wash on the cuts.
-        glow = 0.25 + 0.25 * fxOpen;
-        if (fxOpen > 0.001 && !isCore) {
-          const dW = (P.pos.distanceTo(COL_C) - waveR) / (0.5 * ctx.K);
-          const w = Math.exp(-dW * dW);
-          // A breath of light inside as it passes — and each piece CATCHES it,
-          // a white glint running across the glass as the wave front goes by.
-          boost = 0.3 * fxOpen * w;
-          if (w > 0.6 && time - sp.waveT > wavePeriod * 0.8 && !still) {
-            sp.waveT = time;
-            sp.flash = Math.max(sp.flash, 0.75 * fxOpen);
-          }
-        }
-
-      }
       if (isCore) {
         // The core: hidden inside the whole stone; laid bare by the burst; the
-        // heart of the exploded view; the light that climbs the tower and falls
-        // out of the sky; burning inside the open colossus.
-        const hidden =
-          (plan.a === "F0" && plan.b === "F0") ||
-          (plan.b === "F0" && m > 0.95) ||
-          (plan.a === "F0" && plan.b !== "F0" && m < 0.04) ||
-          (plan.a === "F7" && plan.open < 0.01 && u.inside < 0.01);
-        // Dark glass with a light burning INSIDE it — its facets still catch
-        // the room — never a violet fill (the lens brings it close now).
+        // light that works down the well; burning inside the closed stone.
+        const m = sp.lastM;
+        const hidden = (plan.a === "F0" && plan.b === "F0") || (plan.a === "F0" && plan.b !== "F0" && m < 0.04) || (plan.a === "F7" && !plan.free);
+        // Dark glass with a light burning INSIDE it: its facets still catch
+        // the room, never a violet fill.
         let lvl = 1.35;
-        if (plan.glowMode === 1) lvl = 1.45 + 0.5 * Math.min(1, passSum * 0.3) + (still ? 0 : 0.12 * Math.sin(time * 2.1));
-        else if (plan.glowMode === 3) lvl = 1.4;
-        else if (plan.glowMode === 6) {
-          // It beats with the waves it sends out.
-          const beat = Math.exp(-Math.pow(((time % wavePeriod) + wavePeriod) % wavePeriod, 2) / 0.02);
-          lvl = 0.8 + 0.8 * plan.open + 0.9 * plan.open * beat;
-          // Dropping down the well into the heart of the gathering stone.
-          if (plan.a === "F2") lvl = Math.max(lvl, 1.7 * (1 - easeInOutCubic(m)));
-          // Inside the sealed stone it burns, breathing.
-          if (u.inside > 0.01) lvl = (1.8 + (still ? 0.15 : 0.3 * Math.sin(time * 1.15))) * u.insideEnergy;
-        }
+        if (plan.form >= 2) lvl = 1.5 + 0.4 * Math.min(1, passSum * 0.3) + (still ? 0 : 0.1 * Math.sin(time * 2.1));
         boost = hidden ? 0 : lvl;
         glow = 1;
         flash = 0;
         // Where its light falls from (the glass round it catches it).
         u.corePos.copy(P.pos);
-        u.coreSpin = ctx.coreSpin;
-        u.coreScale = P.scale.x;
       }
-      // Lifted by the cursor: a little light wakes inside it.
-      if (!isCore) boost += 0.12 * sp.lift.x;
-      fragTex.writeFrag(i, M, glow, flash, fade, boost);
+      fragTex.writeFrag(i, M, glow, flash, 0, boost);
     }
     fragTex.writeDone();
     s.springsLive = true;
   }, PRIORITY.director);
 
   return null;
+}
+
+/** Take a piece out of the picture: nothing to draw, far above everything that looks for the lowest one. */
+function hide(i: number, M: THREE.Matrix4) {
+  M.makeScale(0, 0, 0);
+  M.elements[13] = 1e4;
+  fragTex.writeFrag(i, M, 0, 0, 0, 0);
 }
 
 /** The meridian whose girdle corner is left of centre and nearest the camera. */

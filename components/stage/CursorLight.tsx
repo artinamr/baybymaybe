@@ -45,7 +45,8 @@ export function CursorLight() {
     target.set(home.x, home.y - 0.46, home.z);
     light.lookAt(target);
     light.intensity = sceneState.u.cursorLight;
-    light.visible = sceneState.u.cursorLight > 0.01;
+    // (Never hidden: a light more or less recompiles every glass program, a
+    // freeze of seconds. Out means intensity 0.)
   }, PRIORITY.scene);
 
   return <primitive object={light} />;

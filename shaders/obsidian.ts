@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { fragTex } from "@/lib/fragTex";
 import { sceneState } from "@/lib/sceneState";
-import { FRAG_COUNT, STONE } from "@/lib/geo/types";
+import { CORE, FRAG_COUNT, SLICE0, STONE } from "@/lib/geo/types";
 import { hullPlanes, pieceBounds } from "@/lib/geo/crystal";
 
 /**
@@ -114,6 +114,16 @@ export const obsidianUniforms: {
   /** A band of light rising through the glass: its height (object space) and strength. */
   uRiseY: U<number>;
   uRiseAmp: U<number>;
+  /** THE CUT (object y): plates below it, shards above it; and how bright its line of light is. */
+  uCutY: U<number>;
+  uCutAmp: U<number>;
+  uCutDir: U<number>;
+  /** Quiet glass behind the words: how much, and where (0 the left column · 1 the lower part). */
+  uCalm: U<THREE.Vector4>;
+  /** 0..1 the lens is in the closed vault: its walls see daylight only down its length. */
+  uVault: U<number>;
+  /** 1 while the vault is drawn into the lens: light above white is folded down so an edge between silver and black averages as the eye sees it (Lens.tsx unfolds it). */
+  uFold: U<number>;
   /** The stone's scale: the reflection fades over a distance that grows with it. */
   uReflK: U<number>;
   uReflLen: U<number>;
@@ -161,6 +171,12 @@ export const obsidianUniforms: {
   uWake: { value: 0 },
   uRiseY: { value: -2 },
   uRiseAmp: { value: 0 },
+  uCutY: { value: -10 },
+  uCutAmp: { value: 0 },
+  uCutDir: { value: 1 },
+  uCalm: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uVault: { value: 0 },
+  uFold: { value: 0 },
   uReflK: { value: 1 },
   uReflLen: { value: 1.1 },
   uRim: { value: 0 },
@@ -224,6 +240,10 @@ export function syncObsidianUniforms(): void {
   U.uWake.value = u.wake;
   U.uRiseY.value = u.riseY;
   U.uRiseAmp.value = u.riseAmp;
+  U.uCutY.value = u.cutY;
+  U.uCutAmp.value = u.cutAmp;
+  U.uCutDir.value = u.cutDir;
+  U.uVault.value = u.vault;
   U.uReflK.value = s.stone.scale;
   U.uReflLen.value = u.reflLen;
   U.uRim.value = u.rim;
@@ -246,7 +266,7 @@ const VERT_PARS = /* glsl */ `
 invariant gl_Position;
 attribute float aKind;
 varying vec3 vObs;      // object-space position: flow banding stays fixed to the glass as it breaks
-varying float vKind;    // 0 facet · 1 bevel · 2 cut face
+varying float vKind;    // 0 facet · 1 bevel · 2 cut face · 3 a plate's sawn, polished face
 varying float vWorldY;  // final world y (after the mesh matrix) — the reflection's fade
 #ifdef OBS_FRAG
   uniform highp sampler2D uFragTex;
@@ -276,6 +296,7 @@ varying float vWorldY;  // final world y (after the mesh matrix) — the reflect
   varying vec3 vFragC;     // this piece's rest centroid (object space): a piece full of light centres on it
   uniform vec4 uCursorP[${FRAG_COUNT}];
   varying vec4 vCursorP;   // the cursor's light inside this piece (object space) + nearness
+  varying float vSet;      // which cut of the stone this piece belongs to: 1 the shards · 0 the core · −1 the plates
 #endif
 #ifdef OBS_INSTANCED
   attribute vec2 aInstFx;
@@ -327,6 +348,7 @@ const VERT_BEGIN = /* glsl */ `
   vObjToView = normalMatrix * obsNormalM;
   vPieceBox = uPieceBox[obsRow];
   vCursorP = uCursorP[obsRow];
+  vSet = obsRow < ${CORE} ? 1.0 : obsRow < ${SLICE0} ? 0.0 : -1.0;
 #else
   vObs = position;
 #endif
@@ -406,7 +428,14 @@ varying float vWorldY;
   varying vec3 vPieceBox;
   varying vec3 vFragC;
   varying vec4 vCursorP;
+  varying float vSet;
 #endif
+uniform float uCutY;
+uniform float uCutAmp;
+uniform float uCutDir;
+uniform vec4 uCalm;
+uniform float uVault;
+uniform float uFold;
 #ifdef OBS_INSTANCED
   varying vec2 vInstFx;
 #endif
@@ -552,7 +581,7 @@ float obsGlowField(vec3 p) {
   if (vFx.w > 0.001) {
     vec3 hc = p - vFragC;
     float hr = dot(hc, hc);
-    full = vFx.w * (0.1 * exp(-hr * 0.8) * (0.8 + 0.2 * drift) + 0.22 * exp(-hr * 5.5) * (0.85 + 0.15 * sin(uTime * 1.7)));
+    full = vFx.w * (0.028 * exp(-hr * 0.8) * (0.8 + 0.2 * drift) + 0.12 * exp(-hr * 6.0) + 0.75 * exp(-hr * 34.0) * (0.85 + 0.15 * sin(uTime * 1.7)));
   }
   // Awake: a broad light from the stone's middle, breathing, filling the glass.
   float awake = 0.0;
@@ -624,6 +653,8 @@ vec3 obsInterior(vec3 ro, vec3 rd, bool full) {
 const FRAG_CLIP = /* glsl */ `
 #include <clipping_planes_fragment>
 #ifdef OBS_FRAG
+  // THE CUT: the shards stand above it, the plates below (healing: the other way).
+  if (vSet * uCutDir * (vObs.y - uCutY) < 0.0) discard;
   #ifdef OBS_FADEPASS
     if (vFx.z <= 0.002) discard;
   #elif defined(OBS_LITE)
@@ -694,7 +725,17 @@ float obsRipple = 0.0;
   }
 #endif
 #ifdef OBS_FRAG
-  if (obsCut > 0.5) {
+  if (vKind > 2.5) {
+    // A SAWN FACE, lapped by hand: a hair of a dish from the well to the rim,
+    // and a breath of waviness, so the room's lights run across it as moving
+    // gradients (optically flat it would mirror one tone: a grey card).
+    vec3 obsRr = vRipV - dot(vRipV, normal) * normal;
+    vec3 obsQs = vObs * vec3(2.1, 5.0, 2.1) + vFragC * 7.0;
+    vec3 obsWs = vec3(obsNoise(obsQs + 2.2), obsNoise(obsQs + 8.7), obsNoise(obsQs + 15.4)) - 0.5;
+    vec3 obsWsv = vObjToView * obsWs;
+    obsWsv -= dot(obsWsv, normal) * normal;
+    normal = normalize(normal + obsRr * 0.06 + obsWsv * 0.05);
+  } else if (obsCut > 0.5) {
     float obsRipR = length(vRipD);
     float obsRippleArg = 36.0 * obsRipR;
     // Same anti-alias for the conchoidal rings at grazing angles.
@@ -737,7 +778,7 @@ const FRAG_EMISSIVE = /* glsl */ `
     // Cut faces: a whisper of light right at the rim (the seam). A seat is
     // marked by the white GLINT below — never by washing the face in indigo.
     float obsRim = smoothstep(0.82, 1.0, length(vFaceD) / max(vFaceR, 1e-4));
-    obsInd += obsCut * obsGlow * 0.12 * obsRim;
+    obsInd += obsCut * obsGlow * 0.12 * obsRim * step(0.5, vSet);
 
     // Mark seams: ONLY primary-cut edges (aCrack == 2), only on the outer skin.
     // Distance to the edge in pixels from the barycentric gradient, so the line
@@ -768,10 +809,10 @@ const FRAG_EMISSIVE = /* glsl */ `
     // way INTO the glass along the view ray — it slides against the first as
     // the stone turns, so the light reads as inside the stone, not painted on.
     #if !defined(OBS_REFLECT) && !defined(OBS_LITE)
-    if (obsCut < 0.5 && uVein > 0.001) {
+    if (obsCut < 0.5 && uVein > 0.001 && abs(vSet) > 0.5 && (vSet > 0.0 || uVault < 0.995)) {
       vec3 obsVd = normalize(vViewObj);
       float obsV = obsVeinField(vObs, 0.0, 0.0) + 0.5 * obsVeinField(vObs + obsVd * 0.09, 1.0, 0.0);
-      obsInd += uVein * obsV * (1.0 - vFx.z) * uFullIn;
+      obsInd += uVein * obsV * (1.0 - vFx.z) * uFullIn * (vSet < 0.0 ? 0.6 * (1.0 - uVault) : 1.0);
     }
     #endif
   #endif
@@ -797,6 +838,11 @@ const FRAG_EMISSIVE = /* glsl */ `
       float obsBand = exp(-pow((obsPh - obsHead) / 0.055, 2.0));
       obsGlint = vec3(0.86, 0.87, 0.92) * obsBand * (0.22 + 0.78 * obsBevel + 0.3 * (1.0 - obsCut)) * smoothstep(0.02, 0.25, vFx.y);
     }
+    // THE LINE OF LIGHT the cut is made with.
+    if (uCutAmp > 0.001 && abs(vSet) > 0.5) {
+      float obsCl = vObs.y - uCutY;
+      obsGlint += vec3(0.9, 0.9, 0.96) * uCutAmp * (exp(-(obsCl * obsCl) / 0.00009) + 0.16 * exp(-abs(obsCl) * 26.0));
+    }
     // THE INVITATION (the hero, when the pointer comes onto the stone): ONE
     // band of white light running up the whole stone, culet to crown, in the
     // stone's own space, so it crosses every piece as one (never a mosaic of
@@ -810,8 +856,26 @@ const FRAG_EMISSIVE = /* glsl */ `
     // The light inside: strong through a polished cut (a window into the
     // glass), faint through the outer faces (dark glass, mostly reflection).
     // vFx.w: a fragment full of light seen through its outer faces (the core).
-    float obsWin = obsCut > 0.5 ? vFx.x * uCutGlow * 1.2 : uInner * (0.55 + 0.45 * vFx.x) * 0.2 + vFx.w * 0.34 + uWake * 0.9;
+    float obsWin = vKind > 2.5 ? 0.0 : obsCut > 0.5 ? vFx.x * uCutGlow * 1.2 : uInner * (0.55 + 0.45 * vFx.x) * 0.2 + vFx.w * 0.34 + uWake * 0.9;
     obsWin *= (1.0 - vFx.z) * uFullIn;
+    if (vSet < -0.5) obsWin *= 0.4 * (1.0 - uVault);
+    #if !defined(OBS_REFLECT) && !defined(OBS_LITE)
+    if (abs(vSet) < 0.5) {
+      // THE CORE: black glass with one point of white fire at its middle. The
+      // view ray is measured against that point as it comes, unbent, so there
+      // is ONE fire however it turns (true refraction gave each facet its own,
+      // and two side by side read as eyes). Indigo only where it falls off.
+      // (Its whole body lit read as a flat violet crystal.)
+      obsWin = 0.0;
+      vec3 obsQ = normalize(vViewObj);
+      vec3 obsQn = normalize(transpose(vObjToView) * normal);
+      vec3 obsQc = vFragC - vObs;
+      float obsQd = length(obsQc - obsQ * dot(obsQc, obsQ));
+      float obsQf = min(1.0, vFx.w * 1.6) * uFullIn * (0.92 + 0.08 * sin(uTime * 1.7)) * (1.0 - 0.8 * pow(1.0 - clamp(dot(-obsQ, obsQn), 0.0, 1.0), 3.0));
+      obsGlint += vec3(1.0, 0.985, 1.0) * obsQf * (6.0 * exp(-obsQd * obsQd / 0.0030) + 0.10 * exp(-obsQd * 9.0));
+      obsE += uIndigoLin * obsQf * (0.9 * exp(-obsQd * obsQd / 0.022) + 0.13 * exp(-obsQd * 5.5));
+    }
+    #endif
     // A reflection is faint and far: the light inside is not worth marching.
     // (The lite glass has none yet.)
     #if defined(OBS_REFLECT) || defined(OBS_LITE)
@@ -850,9 +914,11 @@ const FRAG_EMISSIVE = /* glsl */ `
       float obsNL = max(dot(normal, obsLn), 0.0);
       float obsLr = obsLd / uCoreW.w;
       float obsAtt = uCoreAmp * (1.0 - uMirror) * (1.0 - smoothstep(0.3, 0.8, vFx.w)) / (1.0 + obsLr * obsLr * obsLr);
+      // (On a plate it is nearly white: a wall of indigo is a wash, not light.)
+      float obsPl = step(vSet, -0.5);
       float obsSpec = pow(obsNH, 240.0) * 2.4 + pow(obsNH, 40.0) * 0.32;
-      obsE += uIndigoLin * obsAtt * (obsSpec * (0.5 + 0.5 * obsNL) + 0.07 * obsNL);
-      obsGlint += vec3(0.86, 0.86, 1.0) * obsAtt * pow(obsNH, 900.0) * 1.2;
+      obsE += uIndigoLin * obsAtt * (obsSpec * (0.5 + 0.5 * obsNL) + 0.07 * obsNL) * (1.0 - obsPl);
+      obsGlint += vec3(0.86, 0.86, 1.0) * obsAtt * (pow(obsNH, 900.0) * 1.2 + obsPl * 0.10 * pow(obsNH, 60.0)) * (1.0 - 0.75 * uVault * obsPl);
     }
   #endif
   float obsM = max(obsE.r, max(obsE.g, obsE.b));
@@ -888,7 +954,35 @@ const FRAG_LIGHTS = /* glsl */ `
    dark windows with a sheen, the light inside showing through. */
 const FRAG_LIGHTS_END = /* glsl */ `
 #include <lights_fragment_end>
-reflectedLight.indirectSpecular *= 1.0 - (0.5 - 0.28 * uConch) * obsCut;
+reflectedLight.indirectSpecular *= 1.0 - (0.5 - 0.28 * uConch) * obsCut * step(vKind, 2.5);
+#ifdef OBS_FRAG
+// A polished edge thinner than a pixel is caught by some samples and missed
+// by others: full white, it broke into a row of dots. The core's and the
+// plates' edges give up their shine as they get too thin to draw.
+float obsPxW = length(fwidth(vObs));
+if (vSet < 0.5 && obsBevel > 0.5) {
+  float obsThin = mix(0.12, 1.0, smoothstep(0.8, 2.6, 0.012 / max(obsPxW, 1e-6)));
+  reflectedLight.indirectSpecular *= obsThin;
+  #ifdef USE_CLEARCOAT
+    clearcoatSpecularIndirect *= obsThin;
+  #endif
+}
+// THE VAULT: closed round the lens, the plates have only one another to
+// reflect, and the daylight at the far end. A wall whose mirror looks down the
+// length of it is bright; one that looks across it is black.
+if (uVault > 0.001 && vSet < -0.5) {
+  vec3 obsWr = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
+  float obsDown = smoothstep(0.62, 0.995, -obsWr.y);
+  // The daylight thins as it climbs: silver round the far end, black here.
+  float obsFar = smoothstep(0.55, -1.25, vObs.y);
+  float obsSee = 0.015 + (0.10 + 1.35 * obsFar) * obsDown * obsDown * obsDown + 0.08 * smoothstep(0.85, 1.0, obsWr.y);
+  float obsVo = mix(1.0, obsSee, uVault);
+  reflectedLight.indirectSpecular *= obsVo;
+  #ifdef USE_CLEARCOAT
+    clearcoatSpecularIndirect *= obsVo;
+  #endif
+}
+#endif
 `;
 
 /* FOG AS ALPHA — the last word on gl_FragColor (after tone mapping + sRGB).
@@ -897,6 +991,13 @@ reflectedLight.indirectSpecular *= 1.0 - (0.5 - 0.28 * uConch) * obsCut;
    fragments are discarded so they write no depth. */
 const FRAG_TAIL = /* glsl */ `
 #include <dithering_fragment>
+// Quiet glass behind the words (the vault): the light keeps off the type.
+if (uCalm.x > 0.001) {
+  vec2 obsSc = gl_FragCoord.xy / uCalm.zw;
+  float obsQ = mix(smoothstep(0.26, 0.56, obsSc.x), smoothstep(0.38, 0.62, obsSc.y), uCalm.y);
+  gl_FragColor.rgb *= 1.0 - uCalm.x * 0.9 * (1.0 - obsQ);
+}
+if (uFold > 0.5) gl_FragColor.rgb /= 1.0 + max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
 {
   float obsA = obsAlpha();
   vec3 obsRgb = gl_FragColor.rgb;
@@ -934,6 +1035,11 @@ function patchFragment(src: string): string {
   s = inject(s, "normal_fragment_maps", FRAG_NORMAL);
   s = inject(s, "emissivemap_fragment", FRAG_EMISSIVE);
   s = inject(s, "lights_physical_fragment", FRAG_LIGHTS);
+  // The cursor's area light (two lookups and two clipped polygons a pixel) is
+  // skipped where it is out: its colour carries its intensity.
+  const area = "RE_Direct_RectArea( rectAreaLight,";
+  if (!THREE.ShaderChunk.lights_fragment_begin.includes(area)) throw new Error("obsidian: three's area light call not found");
+  s = inject(s, "lights_fragment_begin", THREE.ShaderChunk.lights_fragment_begin.replace(area, `if ( rectAreaLight.color.g > 1e-4 ) ${area}`));
   s = inject(s, "lights_fragment_end", FRAG_LIGHTS_END);
   s = inject(s, "dithering_fragment", FRAG_TAIL);
   return s;

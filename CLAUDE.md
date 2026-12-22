@@ -779,75 +779,14 @@ performance, huge optimisation, without the slightest UI change").**
   - **Not verified:** real phones, a real screen reader, Safari, Firefox,
     the live HTTP/2 server.
 
-**ROUND 31 (2026-12-17 — "it was impressive 2 years ago … stepped up
-seriously, more impressive, crazier … a few effects are good, the others too
-empty … yet premium and usable"; the HOME PAGE only; keep the stone and the
-black).**
-- **INSIDE THE STONE (the Why chapter, F 7.0 to 8.8).** The colossus now
-  SEALS during the gather (`GATHER` 5.98 to 6.8; `plan.open` is always 0:
-  the open colossus is gone) and the lens goes THROUGH the glass: square to a
-  pavilion face at its incentre (`ENTER_S` 7.0: pivot [0, 9.93, 0], el −14.4,
-  dist 2.91), round the heart inside, and out the same way (`EXIT_S` 8.8).
-  Inside, the frame is dark glass: the page's words are paper (the whole
-  inversion copy shows while `sceneState.u.inside > 0.02`, lib/project.ts),
-  the bar turns with it (`html[data-inside]`, app/home.css), and the heart
-  is the REAL core (the merged geometry's core range drawn again over the
-  pass, `HEART_IN` 0.07 of the stone, Stone.tsx).
-- **How it is drawn** (`components/stage/Interior.tsx`,
-  `shaders/interior.ts`): one analytic pass over the whole frame, the real
-  hull's 16 planes in the stone's own space and size. Three bounces of total
-  internal reflection; on the walls the outer vein field (with an analytic
-  footprint, no derivatives), the heart's light, and daylight at the mark's
-  cuts (the girdle and the pavilion's seam) as thin lines; seven FRACTURE
-  planes as angular facets that catch the heart's light; the heart's images
-  in the mirrors. Whether the lens is inside is GEOMETRY (the camera against
-  the hull planes, fading in over the last 0.075 stone units outside), never
-  film time. The shards are not drawn while inside, and the lens pass is
-  shut (aperture 0 from F 6.86 to the end). This IS a whole-frame layer in
-  the canvas, the thing the rules forbid, but only while inside, and the Why
-  words sit in the front layer.
-- **Cost and smoothness.** The pass is drawn at 0.56 of the canvas into its
-  own half-float target and laid over the frame with a dither: 17 ms became
-  6.7 ms of GPU a frame at 1.5× (the heart and the words stay sharp over
-  it). Its programs compile after `ready.lens`; then THREE WARM-UP FRAMES
-  draw the small pass and the lay-over at zero strength, because a
-  program's FIRST DRAW stalled 100 ms at the entry however ready it said it
-  was (ANGLE finishes its D3D copy on the first draw; no program is linked
-  late). Measured with windowed wheel scrolls against a build of the
-  previous commit: 100 to 116 ms at the entry before, nothing over 50 after.
-- **The look's rules** (four passes to learn): DARK, not an indigo fog (the
-  first version was a violet wash); white only as thin daylight; no soft
-  blobs (facets have straight edges); ridges take the heart's colour and are
-  never drawn white (a web of white lines read as the rejected wireframe);
-  the light keeps off the words (`uLook.w`: dimmed over the left column on
-  a wide screen, over the lower part on a phone).
-- **THIS BREAKS AN OLDER RULE ON PURPOSE**: "places never change by going
-  dark" (round 7's night chapter was rejected as plain). The bet: this is
-  not a dark page but the inside of the brand's own object, reached in one
-  continuous move and left again. AWAITING THE CLIENT'S VERDICT. The round
-  is one commit: reverting it restores round 21's film whole.
-- **The glass after the break**: cut faces are CONCHOIDAL (`uConch`, from
-  F 2.2: broad swells and fine ripples tilt the normal, so a sawn face
-  catches moving bands of light instead of a flat card), and the core is a
-  LIGHT (`uCoreW` / `uCoreAmp`: a point light at the core's place, tight
-  highlights on the shards round it, on from the shatter, off by the gather).
-- **The stair and the vortex, fuller**: steps turn 17° (was 24°) and are
-  longer (1.45), so treads fan over one another; the stair is laid under a
-  closer camera looking down (el 14 to 52); the AI is seen straight down the
-  well (el 83 to 84, dist about 25, the vortex at 0.70 of the width, clear
-  of the title; phones get the same view from 50 away and it fills the top
-  band); the steps turn into VANES (`FLIP` 62°, was 90°: edge-on blades
-  vanished from above); the lens's aperture is 2.5 there.
-- **Proof**: the hero, the statement, both sheets and the footer are
-  pixel-identical to the previous build at 1440 and 390 (`homestills` +
-  `pixdiff`: max 1/255 or less); from F 9.3 on, 0.1% of pixels or fewer
-  differ; no console errors; the reduced-motion and no-WebGL suites pass.
-  NOT verified: real phones, Safari, Firefox, and the film in motion by a
-  person (judged here from stills every 0.2 to 0.4 of a screen and from
-  scroll timings).
-- **Still thin** (next candidates): the laying of the stair (F 4.2 to 4.7)
-  is still a string of small shards from the side; the gather seen from
-  above sits small in the frame; the finale is as it was.
+**ROUND 31 (2026-12-17; its inside, stair and vortex were REPLACED in round 33).**
+The lens went inside the stone through an analytic pass (`Interior.tsx`,
+`shaders/interior.ts`, both deleted): "the pink part … is just too saturated".
+What stayed: the lens going inside at the Why chapter, the conchoidal cut faces
+(`uConch`), and the core as a light on the glass round it (`uCoreW`,
+`uCoreAmp`). What it taught: a program's FIRST DRAW can stall 100 ms however
+ready it says it is (ANGLE finishes its copy then), so draw it once under the
+loader.
 
 **ROUND 32 (2026-12-17 — "make all pages perfect for SEO, check with
 Lighthouse … get it to the top of Google and of AIs … keywords … make the
@@ -907,6 +846,32 @@ wording of the homepage non sloppy").**
   ("Maximise your digital potential", the masthead the stone cuts) is
   unchanged: the client's call.
 
+**ROUND 33 (2026-12-22, "nowhere near as impressive and as crazy as it should
+be … the pink part … too saturated … a few elements, crazy beautiful,
+interactive, well placed, the text orientation … keep the overall idea the
+same"; the HOME PAGE only).** The film from F 3 to 11.5 is new; the hero is
+pixel-identical and the shatter is kept. **`docs/FILM-33.md` is the film as
+built: read it before touching the home page's 3D or type.** In short:
+- **24 PLATES** (`lib/geo/crystal.ts` "slices", fragments 41 to 64) cut from the
+  same stone replace the chips as building material: the tower, the well, the
+  vault and the colossus are the same plates (`sl`, lib/formations.ts).
+- **THE LOCK** (Websites): the shards hang in depth and line up into the whole
+  stone from one place; the hand takes you off it. **THE FALL**: over the edge
+  and down the well, no cut. **THE VAULT** (Why): inside the closed plates,
+  black and silver with one white fire. **IT OPENS**: backwards out through a
+  slit of daylight, wordless.
+- **Type is in the room**: "Websites" across the stone, "Platforms" on its side
+  up the tower, "AI" beside the well, large claims on the vault's quiet wall,
+  "Let's talk." on the floor with its reflection. Letters turn to paper where
+  glass passes behind them. The bar's labels do too (`OnGlass`, `barGlass`).
+- **Type never blurs in** (on the home page): each new blur was a shader build
+  in the browser's compositor, up to 280 ms mid-scroll.
+- **Proof**: hero 0/255 (1440) and 1/255 (390) against the previous build;
+  first load the same within noise; a wheel scroll through the film with no
+  canvas stall; reduced motion, no WebGL, keyboard, overflow clean. NOT
+  verified: real phones, Safari, Firefox.
+- AWAITING THE CLIENT'S VERDICT. The round is one commit.
+
 **THE HOME FILM (round 13, 2026-09-27 — "I don't like the water and the cloud
 thingy … the animations are still cheap and unimpressive and non premium").**
 One polished obsidian stone, shaped from the Nerodyn mark, fractured into 40
@@ -921,22 +886,9 @@ to `--horizon`), a soft pool of light behind the subject (`--subject-x/y`) and
 a slow cool haze (`#field::after`) — the client: "vague abstract background but
 nothing too visible". No cuts, no white-outs:
 
-| S | formation (lib/formations.ts) |
-|---|------------------------------|
-| 0–1 | F0 the stone; look up, the pass |
-| 1–2.25 | F0 behind the statement (letters invert where it passes — lib/project.ts clip) |
-| 2.25–2.85 | F1 THE SHATTER — explosive (`easeBurst`) and never frozen (every piece keeps drifting and tumbling, `plan.burstT`); the camera DIVES INTO it (the Lens softening the pieces that slide past), the core sharp at the centre |
-| 2.85–3.9 | WEBSITES: F4 EXPLODED VIEW — loose, then snapping EXACT per piece from the heart out, a white glint as each locks; held, it sways on its own (a turntable, never a still) |
-| 3.9–4.84 | PLATFORMS: F2 THE STAIR — the exploded stone lifts off its heart (the core drops to the floor) and CLIMBS, turning like a drill, laying a splinter as each step as it passes that step's height (`plan.front`): 39 treads (every shard but the girdle plate), all the same length, rise and turn, round an open well, ordered by where each will seat in the colossus; the camera rises with it; each tread glints as it seats, and a glint runs up the stair when the last is laid ("builds up into a bigger one") |
-| 4.84–5.0 | the camera cranes up over the top and looks DOWN the whole spiral to the light at its foot (a far side view read as a line of chips) |
-| 4.97–5.92 | AI AUTOMATION: F2 at `plan.ai` — the core climbs the well; every step it passes turns a quarter on its own length (tread → blade, `easeLock`, a glint) and swings 30° on — the stair becomes a turbine and keeps running (the Director's time-integrated `turbine`). The camera looks DOWN the well from above the whole stair (el 56–63°, round 21), its aim following the core halfway: a vortex of blades, the light rising toward the lens |
-| 5.98–6.8 | THE GATHER: F2 → F7 — the core drops back down the well and the stair winds itself (`plan.swirl` 1.5) into the colossus, point first, growing ×3, and it SEALS (round 31: no open colossus) |
-| 6.8–7.0 | the approach: the camera comes down to a pavilion face of the sealed colossus, square to it |
-| 7.0–8.8 | WHY: INSIDE THE STONE (round 31) — through the glass, round the burning core in the dark glass, the words in paper, and out the same way |
-| 8.8–9.3 | out and back: the whole colossus, a wave of light climbing it |
-| 9.3– | LET'S TALK: down at the floor's own level, the colossus and its reflection; "Let's talk." stands on the horizon |
+(From F 3 on this is round 33's film: scene table in `docs/FILM-33.md`.)
 
-Rest frames (auto-framing, `lib/scroll.ts`, FILM time): 0 · 1.62 · 3.72 · 4.9 · 5.45 · 5.94 · 7.62 · 8.2 · 9.3 · 10.75 · 11.5 — the film holds at 5.94 under Work and at 9.3 under How we work.
+Rest frames (auto-framing, `lib/scroll.ts`, FILM time): 0 · 1.62 · 3.6 · 4.7 · 5.6 · 5.94 · 7.45 · 8.14 · 9.3 · 10.75 · 11.5. The film holds at 5.94 under Work and at 9.3 under How we work.
 The lighting TURNS with the scroll past the statement (`scene.environmentRotation`,
 PlaceEnv.tsx). The camera BANKS into its turns (a `roll` channel on the keys).
 
@@ -1131,8 +1083,8 @@ way relative to each other.
 - **A piece "full of light"** (texel 7 `w`) glows about its OWN rest centroid
   (carried in the normal-matrix texels' `w`), so any shard can be lit, not
   only ones near the stone's middle.
-- **Type moves with the stone:** reveals are 1.3–1.4 s expo-out with a
-  blur-to-sharp focus pull and 110 ms stagger; exits are quicker and upward.
+- **Type moves with the stone:** reveals are 1.3–1.4 s expo-out from behind a
+  mask with a 110 ms stagger; exits are quicker and upward. (No blur: round 33.)
 - The chapter card is a hero-only beat; it bows out once you scroll.
 
 ## Auto-framing + interactivity (2026-09-26: "auto framing like igloo", "AI one more impressive")
@@ -1201,8 +1153,8 @@ way relative to each other.
   occluded by the stone; `.front` sits over it.
 - The page is white. Places change by fog, haze and ground — never by going
   dark (rejected).
-  (Round 31's inside-the-stone chapter is the one deliberate exception,
-  awaiting the client's verdict: see ROUND 31.)
+  (Inside the stone, the vault, is the one deliberate exception, reached and
+  left in one continuous move: rounds 31 and 33.)
 - Liked micro-interactions: nav hover-swap to indigo, the indigo pill's shine
   sweep, the ghost pill fill.
 - Never revive: periwinkle backgrounds, speckle/worley/Voronoi vein textures on

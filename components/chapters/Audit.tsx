@@ -19,10 +19,10 @@ export function Audit() {
       labelledBy="mark-title"
       back={
         <h2 id="mark-title" className="mark-display">
-          <span className="md-w md-l">
+          <span className="md-w md-l" data-t="Let’s">
             <Line i={0}>Let’s</Line>
           </span>
-          <span className="md-w md-r">
+          <span className="md-w md-r" data-t="talk.">
             <Line i={1}>talk.</Line>
           </span>
         </h2>

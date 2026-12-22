@@ -1,5 +1,6 @@
 "use client";
 
+import { dev } from "./dev";
 import { useSyncExternalStore } from "react";
 import Lenis from "lenis";
 import { CHAPTERS, FOOT_S, chapter, holds, inPage, jumpS, measureChapters, pageS, type ChapterId } from "./chapters";
@@ -220,14 +221,13 @@ export function initScroll(): () => void {
 /**
  * The film's composed frames, in FILM time. When you stop scrolling between
  * two of them, the page glides on to one — the way igloo.inc finishes a move
- * for you: the hero · the statement over the stone · the exploded view, exact
- * · the stair from above · the AI half way up it · the core at the top · the
- * colossus standing open · inside it, round the core · the colossus closed ·
- * let's talk · the film's end. The top of every page section (and of the
+ * for you: the hero · the statement over the stone · the wreckage lined up
+ * whole · the tower from the floor · the well · its last frame · the vault ·
+ * the vault turned to a star · the stone closed · let's talk · the film's end. The top of every page section (and of the
  * footer, the last rest) is one too, but never while you are reading one.
  * Chapter jumpF values sit on these — keep them in sync.
  */
-const REST_FILM = [0, 1.62, 3.72, 4.9, 5.45, 5.94, 7.62, 8.2, 9.3, 10.75, 11.5];
+const REST_FILM = [0, 1.62, 3.6, 4.7, 5.6, 5.94, 7.45, 8.14, 9.3, 10.75, 11.5];
 const restPts: number[] = [];
 
 function anchors(): number[] {
@@ -282,7 +282,7 @@ function autoFrame(now: number) {
     frame.lastMove = now;
     if (!frame.gliding) frame.dir = Math.sign(dS);
   }
-  if (!lenis || frame.gliding || intro.state !== "done") return;
+  if (!lenis || dev.freeze || frame.gliding || intro.state !== "done") return;
   if (now - frame.lastInput < 900 || now - frame.lastMove < 200 || frame.lastInput === 0) return;
   // Reading a page section, or the footer: leave the page exactly where the
   // reader put it.
@@ -305,7 +305,7 @@ function autoFrame(now: number) {
 /** Reveal state of a chapter from its local s. */
 function stateFor(i: number, s: number): ChapterState {
   const c = CHAPTERS[i];
-  const end = c.sticky ? c.holdEnd + 0.45 : c.S1 - c.S0 - 0.4;
+  const end = c.leaveAt ?? (c.sticky ? c.holdEnd + 0.45 : c.S1 - c.S0 - 0.4);
   if (s < (c.revealAt ?? -0.35)) return "before";
   if (s > end) return "after";
   return "active";

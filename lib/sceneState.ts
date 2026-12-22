@@ -58,8 +58,15 @@ export const sceneState = {
     cut: false,
     /** 0..1 a short, decaying jolt (the landing), applied by the rig. */
     shake: 0,
+    /** The hand's parallax: how many times its usual reach, and 0..1 whether it goes home when the hand rests (the lock heals). */
+    par: 1,
+    heal: 0,
     /** Depth of field: px of blur for what lies far behind the focus (0 = no lens pass). */
     aperture: 0,
+    /** The scene is drawn into the lens's smaller target (the vault; Lens.tsx). */
+    small: false,
+    /** Nothing but the vault's opaque glass is drawn: its light is folded for the lens (Lens.tsx). */
+    fold: false,
     /**
      * How far the film's moving frame (the falling core) moved this frame. The
      * rig adds it to its springs, so the camera rides the fall exactly and its
@@ -153,14 +160,13 @@ export const sceneState = {
     corePos: new THREE.Vector3(0, 0, 0),
     coreLight: 0,
     coreReach: 1.6,
-    /** The core's own turn (rad, in the stone's frame) and its size (world scale): the inside mirrors it. */
-    coreSpin: 0,
-    coreScale: 0.34,
-    /** 0..1 the lens is INSIDE the stone (the interior is drawn; the shards are not). */
+    /** 1 while the lens is INSIDE the stone: the frame is dark glass from edge to edge. */
     inside: 0,
-    /** Inside: how bright the heart and its light are, and the daylight at the mark's cuts. */
-    insideEnergy: 1,
-    insideSeam: 1,
+    /** 0..1 the plates are closed round the lens: daylight only down their length. */
+    vault: 0,
+    /** 0..1 the glass is kept quiet behind the words, and where they are (0 the left column · 1 the lower part). */
+    calm: 0,
+    calmSide: 0,
     /** Floor height for reflections / ground effects this frame (world y). */
     floorY: -1.975,
     /** Ground mist: screen-space cutoff (0..1 from top; canvas pixels below this y are not drawn by mist) + alpha. */
@@ -183,6 +189,11 @@ export const sceneState = {
     /** A band of light rising through the glass: height in stone object space, and its strength. */
     riseY: -2,
     riseAmp: 0,
+    /** THE CUT: a level plane climbing the stone (object y): plates below it, shards above it (−10 all shards, 10 all plates). */
+    cutY: -10,
+    /** Its line of light 0..1, and which way it works: 1 it cuts (plates below) · −1 it heals (whole below). */
+    cutAmp: 0,
+    cutDir: 1,
     /**
      * The light that follows the cursor, per piece: where the cursor's ray passes
      * closest to the piece's heart, in stone object space (xyz), and how near the

@@ -441,12 +441,6 @@ html[data-intro-skip] .intro-mask > span {
   flex-direction: column;
   gap: calc(var(--vh) * 2.2);
 }
-[data-disc="0"] .disc:not([data-i="0"]),
-[data-disc="1"] .disc:not([data-i="1"]),
-[data-disc="2"] .disc:not([data-i="2"]) {
-  pointer-events: none;
-}
-
 /* ==========================================================================
    01 · THE STUDIO — the statement, read through the stone
    ========================================================================== */
@@ -458,19 +452,6 @@ html[data-intro-skip] .intro-mask > span {
   letter-spacing: -0.028em;
   color: var(--ink);
   max-width: 17em;
-}
-/* Word by word: the title rises out of a soft blur, a word at a time. */
-[data-claim="0"] .claim:not([data-i="0"]) :is(.claim-w, .claim-body),
-[data-claim="1"] .claim:not([data-i="1"]) :is(.claim-w, .claim-body),
-[data-claim="2"] .claim:not([data-i="2"]) :is(.claim-w, .claim-body),
-[data-disc="0"] .disc:not([data-i="0"]) :is(.disc-w, .disc-body),
-[data-disc="1"] .disc:not([data-i="1"]) :is(.disc-w, .disc-body),
-[data-disc="2"] .disc:not([data-i="2"]) :is(.disc-w, .disc-body) {
-  opacity: 0;
-  filter: blur(8px);
-  transform: translateY(0.5em);
-  transition-duration: 450ms;
-  transition-delay: 0ms;
 }
 /* The shortest phones have no room under the film for a second way on (the
    menu still reaches every page): the chapter keeps its words clear. */
@@ -855,23 +836,9 @@ html[data-intro-skip] .intro-mask > span {
 .nav > * {
   pointer-events: auto;
 }
-.nav::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 -36px 0;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(to bottom, var(--paper) 0%, var(--paper) 45%, color-mix(in oklab, var(--paper) 0%, transparent) 100%);
-  opacity: var(--nav-veil, 0);
-  transition: opacity 400ms ease;
-}
-html[data-scrolled] .nav {
-  --nav-veil: 1;
-}
-/* Over a paper sheet (and the footer) the veil's fade would let the sheet's
-   words run under the links: there the nav takes the site's frosted paper
-   bar and its hairline, as on every other page. Over the film it keeps the
-   veil. */
+/* Over a paper sheet (and the footer) the nav takes the site's frosted paper
+   bar and its hairline, as on every other page. Over the film it has no
+   ground (home.css). */
 .nav::after {
   content: "";
   position: absolute;

@@ -67,6 +67,9 @@ They drive the machine's real Chrome on the real GPU
 |---|---|---|
 | `domstills.mjs` | Frozen stills of the film from any build (`?at=F&freeze=1`), for pixel diffs | `node domstills.mjs <base> <outDir> "F,F" [W] [H] [extraQuery] [settleMs]` — settle ≥ 9000 |
 | `pixdiff.mjs` | Pixel diff of two still sets (mean, % > 8/255, max) + heat maps | `node pixdiff.mjs <dirA> <dirB> [heatDir]` |
+| `film.mjs` | Stills of the home film at any film times in ONE page load (about 2 s a frame); `live` leaves time running. Needs `window.__nd` (a development build, or the `?at=` it passes) | `node film.mjs <base> <outDir> "F,F,a..b:step" [W] [H] [extraQuery] [hold] [live]` |
+| `scrollfilm.mjs` | The film IN MOTION: a real wheel scroll recorded frame by frame, with every frame gap over 34 ms and any canvas resize | `node scrollfilm.mjs <base> <outDir> <fromF> <toF> [screens/s] [W] [H] [nth]` |
+| `filmgpu.mjs` | GPU time per pass along the film, one page load, about 2 s a point | `node filmgpu.mjs <base> "F,F,..." [dpr] [W] [H]` |
 | `scrollhitch.mjs` | A real wheel scroll through the shatter on a fresh profile; counts long frames | `node scrollhitch.mjs <url> <fast\|warm> [steps] [dy] [stepMs]` |
 | `perfab.mjs` | In-page A/B of GPU ms/frame per pass (`?perf=1` timer queries). Its `dpr` sets only the device scale factor: StageCanvas still caps the canvas at 1.3 (the first quality tier), so a "1.5" run renders at 1.3 unless the URL also carries `&dpr=` | `node perfab.mjs <base> "F,F" <flagA\|base> <flagB> [rounds] [dpr]` |
 | `homestills.mjs` | Frozen stills of the WHOLE home page: the film at 15 film times (domstills' names), the Work and Process sheets (`p_work_*`, `p_process_03`), Let's talk (`p_audit_05`) and the footer's top and end; the live clock hidden; three tries per shot. ~5 min per size | `node homestills.mjs <base> <outDir> [d1440,m390] [settleMs=9000]` → `<outDir>/d1440/*.png`, `<outDir>/m390/*.png` |

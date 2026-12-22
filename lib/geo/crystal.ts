@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { ConvexHull } from "three/addons/math/ConvexHull.js";
-import { CORE, SHARD_COUNT, STONE, type FragInfo, type Piece, type StoneBuild } from "./types";
+import { CORE, SHARD_COUNT, SLICE_COUNT, STONE, type FragInfo, type Piece, type StoneBuild } from "./types";
 
 /**
  * THE STONE — geometry (docs/SPEC.md §4.1–4.2).
@@ -69,8 +69,8 @@ export function definingPoints(): THREE.Vector3[] {
 /* ------------------------------------------------------------------------ */
 
 type Vert = { p: THREE.Vector3; n: THREE.Vector3 };
-/** A convex surface polygon; `kind` 0 facet · 1 bevel · 2 cut. */
-type Poly = { v: Vert[]; kind: number };
+/** A convex surface polygon; `kind` 0 facet · 1 bevel · 2 cut · 3 a slice's sawn face (`c`: its centre). */
+type Poly = { v: Vert[]; kind: number; c?: THREE.Vector3 };
 
 function sphereDirs(detail: number): THREE.Vector3[] {
   const g = new THREE.IcosahedronGeometry(1, detail);
@@ -235,7 +235,7 @@ function crossSection(surface: Poly[], n: THREE.Vector3, d: number): THREE.Vecto
 
 type Cell = { piece: Piece; planes: Plane[] };
 
-const PIECE_PLANES: Record<Exclude<Piece, "core">, Plane[]> = {
+const PIECE_PLANES: Record<Exclude<Piece, "core" | "slice">, Plane[]> = {
   crown: [{ n: new THREE.Vector3(0, -1, 0), d: -B, type: 2 }],
   band: [
     { n: new THREE.Vector3(0, 1, 0), d: B, type: 2 },
@@ -363,9 +363,161 @@ function pieceSeeds(piece: Piece, count: number, rand: () => number, faces: { n:
 /* Build                                                                     */
 /* ------------------------------------------------------------------------ */
 
-const SEEDS: Record<Exclude<Piece, "core">, number> = { crown: 7, band: 0, bladeL: 16, bladeR: 16 };
+const SEEDS: Record<Exclude<Piece, "core" | "slice">, number> = { crown: 7, band: 0, bladeL: 16, bladeR: 16 };
 /** The core's size inside the stone (fraction of the stone). */
 export const CORE_SCALE = 0.34;
+
+/* ------------------------------------------------------------------------ */
+/* The slices                                                                */
+/* ------------------------------------------------------------------------ */
+
+/** The chamfer round every rim of a slice: a machined edge, the line that catches the light. */
+const CHAMFER = 0.0075;
+/** The well through a slice, as a fraction of its smaller section. */
+const WELL = 0.62;
+
+type SliceBuilt = Built & { slice: NonNullable<FragInfo["slice"]> };
+
+const halfDiagOf = (sec: THREE.Vector3[], c: THREE.Vector3) => Math.max(...sec.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
+
+/**
+ * One plate: the intact surface between two level cuts, its rims chamfered,
+ * its faces sawn flat and polished, a square well through it. The centre line
+ * of the well is the section's own (the crown leans a hair toward the apex),
+ * so a plate turned about its own axis stays nested in its neighbours.
+ */
+function buildSlice(surface: Poly[], k: number, y0: number, y1: number): SliceBuilt {
+  const up = new THREE.Vector3(0, 1, 0);
+  const lo = k > 0;
+  const hi = k < SLICE_COUNT - 1;
+  const c = CHAMFER;
+  const polys: Poly[] = [];
+  const band: Plane[] = [];
+  if (hi) band.push({ n: up.clone(), d: y1 - c, type: 1 });
+  if (lo) band.push({ n: up.clone().negate(), d: -(y0 + c), type: 1 });
+  for (const poly of surface) {
+    let v = poly.v;
+    for (const pl of band) {
+      v = clipPoly(v, pl);
+      if (v.length < 3) break;
+    }
+    if (v.length >= 3) polys.push({ v, kind: poly.kind });
+  }
+  const mid = (sec: THREE.Vector3[]) => {
+    const b = new THREE.Box3().setFromPoints(sec);
+    return b.getCenter(new THREE.Vector3());
+  };
+  const flat = (a: THREE.Vector3, b: THREE.Vector3, d: THREE.Vector3, e: THREE.Vector3, kind: number, want: THREE.Vector3, cc?: THREE.Vector3) => {
+    const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a));
+    if (n.lengthSq() < 1e-16) n.subVectors(d, a).cross(new THREE.Vector3().subVectors(e, a));
+    if (n.lengthSq() < 1e-16) return;
+    n.normalize();
+    const pts = n.dot(want) >= 0 ? [a, b, d, e] : [e, d, b, a];
+    if (n.dot(want) < 0) n.negate();
+    polys.push({ kind, c: cc, v: pts.map((p) => ({ p: p.clone(), n: n.clone() })) });
+  };
+  const secAt = (y: number) => crossSection(surface, up, y);
+  const inner = (hi ? secAt(y1 - 1e-4) : secAt(y0 + 1e-4)).slice();
+  const other = (lo ? secAt(y0 + 1e-4) : secAt(y1 - 1e-4)).slice();
+  const rTop = halfDiagOf(inner, mid(inner));
+  const rBot = halfDiagOf(other, mid(other));
+  const well = lo && hi ? WELL * Math.min(rTop, rBot) : 0;
+  // The well's outline: the mark's square, its corners on the axes.
+  const cAxis = mid(secAt((y0 + y1) / 2));
+  const wellAt = (y: number, r: number) => [0, 1, 2, 3].map((q) => new THREE.Vector3(cAxis.x + Math.cos((q * Math.PI) / 2) * r, y, cAxis.z + Math.sin((q * Math.PI) / 2) * r));
+  const rim = (y: number, yc: number, dir: 1 | -1) => {
+    const outer = secAt(yc);
+    if (outer.length < 3) return;
+    const cc = mid(outer);
+    const shrink = Math.max(0.02, 1 - (1.5 * c) / Math.max(1e-3, halfDiagOf(outer, cc)));
+    const face = outer.map((p) => new THREE.Vector3(cc.x + (p.x - cc.x) * shrink, y, cc.z + (p.z - cc.z) * shrink));
+    const n = outer.length;
+    const want = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      want.set((outer[i].x + outer[j].x) / 2 - cc.x, 0, (outer[i].z + outer[j].z) / 2 - cc.z).normalize();
+      want.y = dir;
+      flat(outer[i], outer[j], face[j], face[i], 1, want);
+    }
+    const centre = new THREE.Vector3(cAxis.x, y, cAxis.z);
+    const faceN = new THREE.Vector3(0, dir, 0);
+    if (well <= 0) {
+      const o = dir > 0 ? face.slice().reverse() : face.slice();
+      const nrm = new THREE.Vector3().subVectors(o[1], o[0]).cross(new THREE.Vector3().subVectors(o[2], o[0]));
+      const pts = nrm.dot(faceN) >= 0 ? o : o.reverse();
+      polys.push({ kind: 3, c: centre, v: pts.map((p) => ({ p: p.clone(), n: faceN.clone() })) });
+      return;
+    }
+    // The ring: every outer vertex belongs to one side of the well (its quadrant).
+    const w1 = wellAt(y, well + c * 0.9);
+    const w0 = wellAt(y - dir * c * 0.9, well);
+    const quad = (p: THREE.Vector3) => {
+      const a = Math.atan2(p.z - cAxis.z, p.x - cAxis.x);
+      return a;
+    };
+    const ring = face.map((p) => ({ p, a: quad(p) })).sort((a, b) => a.a - b.a);
+    for (let q = 0; q < 4; q++) {
+      const a0 = (q * Math.PI) / 2;
+      const norm = (a: number) => ((a - a0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      const inQ = ring.map((r) => ({ p: r.p, t: norm(r.a) })).filter((r) => r.t <= Math.PI / 2 + 1e-6).sort((a, b) => a.t - b.t);
+      // Bridge the quadrant's ends with the exact corners' neighbours.
+      const before = ring.map((r) => ({ p: r.p, t: norm(r.a) - 2 * Math.PI })).filter((r) => r.t < 0).sort((a, b) => b.t - a.t)[0];
+      const list = before && (inQ.length === 0 || inQ[0].t > 1e-6) ? [before, ...inQ] : inQ;
+      const A0 = w1[q];
+      const A1 = w1[(q + 1) % 4];
+      // A fan from the well's two corners across the outer edge.
+      const half = list.findIndex((r) => r.t > Math.PI / 4);
+      const cut = half < 0 ? list.length : half;
+      const fan = (apex: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3) => {
+        const nn = new THREE.Vector3().subVectors(a, apex).cross(new THREE.Vector3().subVectors(b, apex));
+        if (nn.lengthSq() < 1e-14) return;
+        const pts = nn.dot(faceN) >= 0 ? [apex, a, b] : [apex, b, a];
+        polys.push({ kind: 3, c: centre, v: pts.map((p) => ({ p: p.clone(), n: faceN.clone() })) });
+      };
+      for (let i = 0; i + 1 < cut; i++) fan(A0, list[i].p, list[i + 1].p);
+      if (cut > 0 && cut < list.length) {
+        fan(A0, list[cut - 1].p, list[cut].p);
+        fan(list[cut].p, A0, A1);
+      } else fan(list[list.length - 1].p, A0, A1);
+      for (let i = Math.max(cut, 0); i + 1 < list.length; i++) fan(A1, list[i].p, list[i + 1].p);
+      // The well's rim, chamfered like the outside.
+      want.set((w1[q].x + w1[(q + 1) % 4].x) / 2 - cAxis.x, 0, (w1[q].z + w1[(q + 1) % 4].z) / 2 - cAxis.z).normalize().negate();
+      want.y = dir;
+      flat(w1[q], w1[(q + 1) % 4], w0[(q + 1) % 4], w0[q], 1, want);
+    }
+  };
+  if (hi) rim(y1, y1 - c, 1);
+  if (lo) rim(y0, y0 + c, -1);
+  if (well > 0) {
+    const a = wellAt(y1 - c * 0.9, well);
+    const b = wellAt(y0 + c * 0.9, well);
+    const want = new THREE.Vector3();
+    for (let q = 0; q < 4; q++) {
+      const j = (q + 1) % 4;
+      want.set(cAxis.x - (a[q].x + a[j].x) / 2, 0, cAxis.z - (a[q].z + a[j].z) / 2);
+      flat(a[q], a[j], b[j], b[q], 3, want, new THREE.Vector3(cAxis.x, (y0 + y1) / 2, cAxis.z));
+    }
+  }
+  return {
+    polys,
+    caps: [],
+    volume: 0,
+    centroid: new THREE.Vector3(cAxis.x, (y0 + y1) / 2, cAxis.z),
+    slice: { k, y0, y1, r0: rBot, r1: rTop, well },
+  };
+}
+
+/** The level cuts, culet to apex: 16 plates through the pavilion, 8 through the crown (one falls on the girdle). */
+function sliceCuts(): number[] {
+  const pav = 16;
+  const crown = SLICE_COUNT - pav;
+  const y0 = STONE.culet[1] - STONE.bevel;
+  const y1 = STONE.apex[1] + STONE.bevel;
+  const cuts: number[] = [];
+  for (let i = 0; i <= pav; i++) cuts.push(y0 + ((0 - y0) * i) / pav);
+  for (let i = 1; i <= crown; i++) cuts.push((y1 * i) / crown);
+  return cuts;
+}
 
 function meridian(r: number): THREE.Vector3[] {
   return [new THREE.Vector3(...STONE.apex), corner(r, B), corner(r, 0), new THREE.Vector3(...STONE.culet)];
@@ -426,7 +578,7 @@ function buildStone(): StoneBuild {
   const cells: Built[] = [];
   const cellPiece: Piece[] = [];
   const cellPlanes: Plane[][] = [];
-  const pieces: Exclude<Piece, "core">[] = ["bladeL", "bladeR", "band", "crown"];
+  const pieces: Exclude<Piece, "core" | "slice">[] = ["bladeL", "bladeR", "band", "crown"];
   for (const piece of pieces) {
     const base = PIECE_PLANES[piece];
     const n = SEEDS[piece];
@@ -483,6 +635,19 @@ function buildStone(): StoneBuild {
     cellPlanes.push([]);
   }
 
+  // THE SLICES: the same stone, cut level.
+  const sliceOf = new Map<number, NonNullable<FragInfo["slice"]>>();
+  {
+    const cuts = sliceCuts();
+    for (let k = 0; k < SLICE_COUNT; k++) {
+      const b = buildSlice(surface, k, cuts[k], cuts[k + 1]);
+      sliceOf.set(cells.length, b.slice);
+      cells.push(b);
+      cellPiece.push("slice");
+      cellPlanes.push([]);
+    }
+  }
+
   // Per-fragment facts.
   const core = new THREE.Vector3(0, -0.3, 0);
   const shardIdx = cells.map((_, i) => i).filter((i) => i < SHARD_COUNT);
@@ -534,6 +699,7 @@ function buildStone(): StoneBuild {
       group: groupOf[i],
       cluster: clusterOf[i],
       radius: isCore ? 1.6 * CORE_SCALE : Math.max(...verts.map((v) => v.distanceTo(c.centroid))),
+      slice: sliceOf.get(i),
     };
   });
 
@@ -576,12 +742,17 @@ function buildStone(): StoneBuild {
         faceC = poly.v.reduce((a, v) => a.add(v.p), new THREE.Vector3()).divideScalar(poly.v.length);
         faceR = Math.max(...poly.v.map((v) => v.p.distanceTo(faceC)));
         ripO = poly.v[0].p.clone();
+      } else if (poly.kind === 3 && poly.c) {
+        // A sawn face: measured from the well's axis (its light and its dish are round it).
+        faceC = poly.c;
+        faceR = cell.centroid.distanceTo(poly.v.reduce((a, v) => (v.p.distanceTo(cell.centroid) > a.distanceTo(cell.centroid) ? v.p : a), poly.v[0].p));
+        ripO = poly.c;
       }
       for (let i = 1; i < poly.v.length - 1; i++) {
         const tri = [poly.v[0], poly.v[i], poly.v[i + 1]];
         // Crack type of the edge opposite each corner: an outer-surface edge lying on a cut plane.
         const crack = [0, 0, 0];
-        if (poly.kind !== 2) {
+        if (poly.kind < 2) {
           for (let k = 0; k < 3; k++) {
             const a = tri[(k + 1) % 3].p;
             const b = tri[(k + 2) % 3].p;
@@ -678,10 +849,11 @@ export function hullPlanes(): THREE.Vector4[] {
 /** Each fragment's mark-cut bounds: (yMin, yMax, xSign) — xSign −1 keeps x ≤ 0, +1 keeps x ≥ 0, 0 none. */
 export function pieceBounds(): THREE.Vector3[] {
   return getStone().frags.map((f) => {
+    if (f.slice) return new THREE.Vector3(f.slice.y0, f.slice.y1, 0);
     let yMin = -10;
     let yMax = 10;
     let xs = 0;
-    const planes = f.piece === "core" ? [] : PIECE_PLANES[f.piece];
+    const planes = f.piece === "core" || f.piece === "slice" ? [] : PIECE_PLANES[f.piece];
     for (const pl of planes) {
       if (pl.n.y > 0.5) yMax = pl.d;
       else if (pl.n.y < -0.5) yMin = -pl.d;

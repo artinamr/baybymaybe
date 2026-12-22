@@ -1,15 +1,16 @@
 "use client";
 
-import { Fragment, useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { Section, Marker } from "./Section";
 import { onScrollFrame } from "@/lib/scroll";
 import { filmS } from "@/lib/chapters";
-import { DISCIPLINE_S } from "@/lib/beats";
+import { DISCIPLINE_OUT, DISCIPLINE_S } from "@/lib/beats";
 import { DELIVERABLES, PAGES } from "@/lib/content";
 
 const DISCIPLINES = [
   {
-    n: "01",
+    key: "web",
+    word: "Websites",
     name: "Websites",
     title: "Designed and built from a blank page.",
     body: "A site written around your customers and what they came to do, so more of the people who find you get in touch.",
@@ -18,7 +19,8 @@ const DISCIPLINES = [
     more: "Explore websites",
   },
   {
-    n: "02",
+    key: "plat",
+    word: "Platforms",
     name: "Platforms",
     title: "The systems your business runs on.",
     body: "Software shaped around how your team works, so clients can check progress themselves and nobody types the same details twice.",
@@ -27,9 +29,10 @@ const DISCIPLINES = [
     more: "Explore platforms",
   },
   {
-    n: "03",
+    key: "ai",
+    word: "AI",
     name: "AI automation",
-    title: "AI for the routine work.",
+    title: "For the routine work.",
     body: "Help for your customers on your site, and for your team behind it: email sorted, replies drafted and records updated, with a person checking what matters.",
     list: DELIVERABLES.ai,
     href: PAGES.service("ai-automation"),
@@ -37,79 +40,100 @@ const DISCIPLINES = [
   },
 ];
 
+/** A discipline's word, set as large as its frame allows. Its letters rise one after another. */
+function Word({ word }: { word: string }) {
+  return (
+    <>
+      {word.split("").map((c, k) => (
+        <span key={k} className="dw-l" style={{ "--k": k } as CSSProperties}>
+          {c}
+        </span>
+      ))}
+    </>
+  );
+}
+
 /**
- * 02 · WHAT WE BUILD. After the shatter, in the sky: the pieces fall into an
- * exploded view and assemble (websites), rebuild the stone at monument scale
- * course by course (platforms), then become a working system around the
- * glowing core (AI automation). The three disciplines share one slot and
- * change with the 3D; each ends in a quiet way on to its own page (only the
- * one on screen takes the keyboard's focus).
+ * 02 · WHAT WE BUILD. The wreckage lines up into a whole stone from the one
+ * place it can (websites), is cut into plates that build a tower (platforms),
+ * and is seen from above as a well the light falls down (AI automation).
+ *
+ * Each discipline is one enormous word placed for its own frame: across it,
+ * up the side of the tower, beside the well. The word is set twice, in ink and
+ * in paper, and the paper copy is clipped to the glass that passes behind it
+ * (lib/project.ts). The small copy always stands on clear paper. Only the
+ * discipline on screen takes the keyboard's focus.
  */
 export function Build() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let last = "";
+    let last = -1;
     return onScrollFrame((pageS) => {
       const el = ref.current;
       if (!el) return;
       // The disciplines follow the film (its clock holds under page sections).
       const S = filmS(pageS);
       const d = S < DISCIPLINE_S[1] ? 0 : S < DISCIPLINE_S[2] ? 1 : 2;
-      const v = String(d);
-      if (el.dataset.disc !== v) {
-        el.dataset.disc = v;
-        el.querySelectorAll<HTMLAnchorElement>(".disc-more").forEach((a, i) => (a.tabIndex = i === d ? 0 : -1));
-      }
-      const p = Math.max(0, Math.min(1, (S - DISCIPLINE_S[0]) / (DISCIPLINE_S[3] - DISCIPLINE_S[0]))).toFixed(4);
-      // Straight onto the bar, only when it moves (a custom property on the
-      // column restyled all of it, every frame).
-      if (p !== last) {
-        const bar = el.querySelector<HTMLElement>(".disc-bar > span");
-        if (bar) bar.style.transform = `scaleX(${(last = p)})`;
-      }
+      const out = S > DISCIPLINE_OUT[d];
+      const v = d + (out ? 0.5 : 0);
+      if (v === last) return;
+      last = v;
+      el.dataset.disc = String(d);
+      el.querySelectorAll<HTMLElement>("[data-i]").forEach((a) => {
+        const i = Number(a.dataset.i);
+        a.dataset.pos = i === d && !out ? "on" : i <= d ? "past" : "next";
+      });
+      el.querySelectorAll<HTMLAnchorElement>(".disc-more").forEach((a, i) => (a.tabIndex = i === d && !out ? 0 : -1));
     });
   }, []);
 
   return (
     <Section id="build" labelledBy="build-title">
-      <div className="col-left build" ref={ref} data-disc="0">
+      <div className="build" ref={ref} data-disc="0">
         <Marker of="build" as="h2">
           <span id="build-title">What we build</span>
         </Marker>
-        <div className="disc-rail rv-fade" style={{ "--i": 1 } as CSSProperties} aria-hidden>
+        {DISCIPLINES.map((d, i) => (
+          <article key={d.key} className={`disc disc-${d.key}`} data-i={i} data-pos={i ? "next" : "on"}>
+            <h3 className="disc-word">
+              <span className="sr-only">{d.name}</span>
+              <span aria-hidden>
+                <Word word={d.word} />
+              </span>
+            </h3>
+            <div className="disc-copy">
+              <div className="disc-say">
+                <p className="disc-title" style={{ "--k": 0 } as CSSProperties}>
+                  {d.title}
+                </p>
+                <p className="disc-body" style={{ "--k": 1 } as CSSProperties}>
+                  {d.body}
+                </p>
+              </div>
+              <div className="disc-get">
+                <ul className="disc-list">
+                  {d.list.map((item, k) => (
+                    <li key={item} style={{ "--k": k + 2 } as CSSProperties}>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <a className="text-link disc-more" style={{ "--k": 6 } as CSSProperties} href={d.href} tabIndex={i === 0 ? 0 : -1}>
+                  {d.more} <span aria-hidden>→</span>
+                </a>
+              </div>
+            </div>
+          </article>
+        ))}
+        <div className="build-inv" data-inv-build aria-hidden>
           {DISCIPLINES.map((d, i) => (
-            <span key={d.n} className="disc-tick" data-i={i}>
-              <span className="mono">{d.n}</span> {d.name}
-            </span>
-          ))}
-          <span className="disc-bar">
-            <span />
-          </span>
-        </div>
-        <div className="discs rv-fade" style={{ "--i": 2 } as CSSProperties}>
-          {DISCIPLINES.map((d, i) => (
-            <article key={d.n} className="disc" data-i={i}>
-              <h3 className="disc-title">
-                {d.title.split(" ").map((w, k) => (
-                  <Fragment key={k}>
-                    <span className="disc-w" style={{ "--k": k } as CSSProperties}>
-                      {w}
-                    </span>{" "}
-                  </Fragment>
-                ))}
-              </h3>
-              <p className="disc-body">{d.body}</p>
-              <ul className="disc-list">
-                {d.list.map((item, k) => (
-                  <li key={item} style={{ "--k": k } as CSSProperties}>
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <a className="text-link disc-more" href={d.href} tabIndex={i === 0 ? 0 : -1}>
-                {d.more} <span aria-hidden>→</span>
-              </a>
-            </article>
+            <div key={d.key} className={`disc disc-${d.key}`} data-i={i} data-pos={i ? "next" : "on"}>
+              <div className="disc-word">
+                <span>
+                  <Word word={d.word} />
+                </span>
+              </div>
+            </div>
           ))}
         </div>
       </div>

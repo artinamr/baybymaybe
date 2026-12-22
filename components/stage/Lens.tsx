@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { dev, perfFlags } from "@/lib/dev";
 import { sceneState } from "@/lib/sceneState";
 import { intro, perf, ready } from "@/lib/stores";
+import { obsidianUniforms } from "@/shaders/obsidian";
 import { compileFor } from "./compile";
 import { makeGpuTimer } from "./gpuTimer";
 
@@ -106,11 +107,21 @@ uniform sampler2D tTile;
 uniform sampler2D tDil;
 uniform vec2 uTexel;
 uniform vec2 uTileTexel;
+uniform vec2 uEdge;
+uniform float uFold;
 varying vec2 vUv;
 ${COMMON}
+// The vault's light is folded under 1 before the multisample resolve (a plain
+// average of a highlight and black is still a highlight: its edges came out in
+// steps, its thin lines in dashes) and opened again here.
+vec4 lit(vec2 uv) {
+  vec4 c = textureLod(tColor, uv, 0.0);
+  if (uFold > 0.5) c.rgb /= max(0.02, 1.0 - max(c.r, max(c.g, c.b)));
+  return c;
+}
 
 void main() {
-  vec4 center = textureLod(tColor, vUv, 0.0);
+  vec4 center = lit(vUv);
   // The widest blur that can reach this pixel: its tile and the eight round it
   // (dilated once per tile, DIL_FRAG).
   #ifdef LENS_DIL
@@ -126,13 +137,21 @@ void main() {
   vec4 col = center;
   if (r > 0.6) {
     float zc = linDepth(textureLod(tDepth, vUv, 0.0).r);
+    // An edge pixel is part near glass, part what lies behind, but its depth is
+    // one or the other. Where a neighbour is nearer, the pixel keeps THAT
+    // focus: else a sharp piece's own antialiasing is blurred away with the
+    // background, and its outline breaks into steps.
+    for (int e = 0; e < 4; e++) {
+      vec2 eo = e == 0 ? vec2(1.0, 0.0) : e == 1 ? vec2(-1.0, 0.0) : e == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0);
+      zc = min(zc, linDepth(textureLod(tDepth, vUv + eo * uEdge, 0.0).r));
+    }
     float cc = coc(zc);
     float tot = 1.0;
     // A golden-angle spiral out to that blur, as many taps as its area needs,
     // turned per pixel by interleaved gradient noise (fine and even, never a
     // speckle) so the taps never line up into a pattern.
-    float k = r / max(uMaxBlur, 1e-3);
-    int n = int(clamp(ceil(48.0 * k * k), 12.0, 48.0));
+    // (The same number of taps to the pixel whatever the width: 48 at 16 px.)
+    int n = int(clamp(ceil(0.1875 * r * r), 12.0, 48.0));
     float fn = float(n);
     float ang = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
     for (int i = 0; i < 48; i++) {
@@ -140,7 +159,7 @@ void main() {
       float rr = r * sqrt((float(i) + 0.5) / fn);
       vec2 tc = vUv + vec2(cos(ang), sin(ang)) * uTexel * rr;
       ang += 2.39996323;
-      vec4 sc = textureLod(tColor, tc, 0.0);
+      vec4 sc = lit(tc);
       float zs = linDepth(textureLod(tDepth, tc, 0.0).r);
       float ss = coc(zs);
       // What lies behind a sharper pixel may not blur over it.
@@ -188,15 +207,25 @@ export function Lens() {
   const rts = useMemo(() => {
     const w = Math.max(1, Math.round(size.width * dpr));
     const h = Math.max(1, Math.round(size.height * dpr));
-    const depth = new THREE.DepthTexture(w, h);
-    depth.type = THREE.UnsignedIntType;
-    const main = new THREE.WebGLRenderTarget(w, h, {
-      samples: 4,
-      type: THREE.HalfFloatType,
-      depthTexture: depth,
-      depthBuffer: true,
-    });
-    main.texture.colorSpace = THREE.LinearSRGBColorSpace;
+    const target = (tw: number, th: number) => {
+      const depth = new THREE.DepthTexture(tw, th);
+      depth.type = THREE.UnsignedIntType;
+      const t = new THREE.WebGLRenderTarget(tw, th, {
+        samples: 4,
+        type: THREE.HalfFloatType,
+        depthTexture: depth,
+        depthBuffer: true,
+      });
+      t.texture.colorSpace = THREE.LinearSRGBColorSpace;
+      return t;
+    };
+    const main = target(w, h);
+    // THE VAULT'S TARGET. Inside the closed plates the glass fills every
+    // pixel and most of it is out of focus: the scene is drawn there at 0.7
+    // of the size (half the pixels to shade and resolve) and laid out by the
+    // gather. The words are the page's own, so they stay sharp.
+    // (A phone never uses it: lib/choreo.ts.)
+    const small = size.width < 768 ? null : target(Math.round(w * 0.7), Math.round(h * 0.7));
     const tile = new THREE.WebGLRenderTarget(Math.ceil(w / TILE), Math.ceil(h / TILE), {
       type: THREE.HalfFloatType,
       depthBuffer: false,
@@ -209,16 +238,18 @@ export function Lens() {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
     });
-    return { main, tile, dil };
+    return { main, small, tile, dil };
   }, [size.width, size.height, dpr]);
   useEffect(() => {
     // Allocated now, not on first use: that is the shatter, and allocating a
     // canvas-sized half-float MSAA target there was a visible hitch mid-scroll.
     gl.initRenderTarget(rts.main);
+    if (rts.small) gl.initRenderTarget(rts.small);
     gl.initRenderTarget(rts.tile);
     gl.initRenderTarget(rts.dil);
     return () => {
       rts.main.dispose();
+      rts.small?.dispose();
       rts.tile.dispose();
       rts.dil.dispose();
     };
@@ -253,6 +284,8 @@ export function Lens() {
           tDil: { value: null },
           uTexel: { value: new THREE.Vector2() },
           uTileTexel: { value: new THREE.Vector2() },
+          uEdge: { value: new THREE.Vector2() },
+          uFold: { value: 0 },
           ...lensUniforms(),
         },
         depthTest: false,
@@ -319,6 +352,8 @@ export function Lens() {
     // The lowest performance tier gives the lens up first.
     const A = perf.tier >= 3 || perfFlags.nolens || (!dev.freeze && o <= 0) ? 0 : c.aperture * o * o * (3 - 2 * o);
     gpuT?.poll();
+    const fold = A >= 0.05 && c.fold ? 1 : 0;
+    obsidianUniforms.uFold.value = fold;
     if (A < 0.05) {
       gpuT?.begin("scene");
       gl.setRenderTarget(null);
@@ -326,7 +361,10 @@ export function Lens() {
       gpuT?.end();
       return;
     }
-    const { main, tile } = rts;
+    const { tile } = rts;
+    const main = (c.small && rts.small) || rts.main;
+    obsidianUniforms.uCalm.value.z = main.width;
+    obsidianUniforms.uCalm.value.w = main.height;
     if (perfFlags.on) main.resolveDepthBuffer = !perfFlags.noresolve;
     gpuT?.begin("scene");
     gl.setRenderTarget(main);
@@ -339,7 +377,7 @@ export function Lens() {
     const gatherMat = perfFlags.nodil && pass.mat9 ? pass.mat9 : pass.mat;
     for (const U of [pass.tileMat.uniforms, gatherMat.uniforms]) {
       U.tDepth.value = main.depthTexture;
-      (U.uTexel.value as THREE.Vector2).set(1 / main.width, 1 / main.height);
+      (U.uTexel.value as THREE.Vector2).set(1 / rts.main.width, 1 / rts.main.height);
       U.uNear.value = cam.near;
       U.uFar.value = cam.far;
       U.uFocus.value = focus;
@@ -359,6 +397,8 @@ export function Lens() {
 
     const U = gatherMat.uniforms;
     U.tColor.value = main.texture;
+    U.uFold.value = fold;
+    (U.uEdge.value as THREE.Vector2).set(1 / main.width, 1 / main.height);
     U.tTile.value = tile.texture;
     U.tDil.value = rts.dil.texture;
     (U.uTileTexel.value as THREE.Vector2).set(1 / tile.width, 1 / tile.height);

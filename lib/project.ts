@@ -3,6 +3,8 @@ import { getStone } from "./geo/crystal";
 import { sceneState } from "./sceneState";
 import { CHAPTERS, chapter, filmS, pageS } from "./chapters";
 import { scroll } from "./stores";
+import { jumpToS } from "./scroll";
+import { dev } from "./dev";
 import { STONE } from "./geo/types";
 
 import { fragTex } from "./fragTex";
@@ -91,7 +93,9 @@ function corners(): Float32Array[] {
   fragCorners = out;
   return out;
 }
-const scratch: { x: number; y: number }[] = Array.from({ length: 256 }, () => ({ x: 0, y: 0 }));
+/** Worked out under the loader (Director), not the first time a word meets the glass. */
+export const warmBridge = () => void corners();
+const scratch: { x: number; y: number }[] = Array.from({ length: 1024 }, () => ({ x: 0, y: 0 }));
 const scratchHull: { x: number; y: number }[] = [];
 /** Monotone chain over scratch[0..n) — allocation-light (the sort is in place). */
 function hullOf(n: number) {
@@ -127,12 +131,152 @@ function hullOf(n: number) {
   return h;
 }
 
+/**
+ * The outline of all the glass on screen, as a clip path in `box`'s own space:
+ * the union of every piece's silhouette ("" when there is none).
+ */
+function silhouettes(el: HTMLElement, camera: THREE.Camera, W: number, H: number): string {
+  const box = el.getBoundingClientRect();
+  const C = corners();
+  let d = "";
+  for (let i = 0; i < C.length; i++) {
+    const e = fragTex.fragWorld[i].elements;
+    // Pieces that are not on (the set the film is not using) cast no silhouette.
+    if (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] < 1e-4) continue;
+    const P = C[i];
+    let n = 0;
+    let behind = false;
+    for (let k = 0; k < P.length && n < scratch.length; k += 3) {
+      v.set(P[k], P[k + 1], P[k + 2]).applyMatrix4(fragTex.fragWorld[i]).project(camera);
+      if (v.z > 1 || v.z < -1) {
+        behind = true;
+        break;
+      }
+      scratch[n].x = (v.x * 0.5 + 0.5) * W - box.left;
+      scratch[n].y = (1 - (v.y * 0.5 + 0.5)) * H - box.top;
+      n++;
+    }
+    if (behind || n < 3) continue;
+    const h = hullOf(n);
+    if (h.length < 3) continue;
+    d += `M${h[0].x.toFixed(1)} ${h[0].y.toFixed(1)}`;
+    for (let k = 1; k < h.length; k++) d += `L${h[k].x.toFixed(1)} ${h[k].y.toFixed(1)}`;
+    d += "Z";
+  }
+  return d ? `path('${d}')` : "";
+}
+
+/* ---- the bar over the film ------------------------------------------------ */
+type BarItem = { el: HTMLElement; l: number; t: number; r: number; b: number; d: string };
+let bar: BarItem[] = [];
+let barKey = "";
+const vp = new THREE.Matrix4();
+const mvp = new THREE.Matrix4();
+const cx = new Float32Array(512);
+const cy = new Float32Array(512);
+const cw = new Float32Array(512);
+const CLOSE = 0.08;
+
+const inv = new THREE.Matrix4();
+/** Whether the lens is within a piece's own bounds (in the well of a plate). */
+function within(P: Float32Array, w: THREE.Matrix4, camera: THREE.Camera) {
+  v.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(inv.copy(w).invert());
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let q = 0; q < P.length; q += 3) {
+    x0 = Math.min(x0, P[q]);
+    x1 = Math.max(x1, P[q]);
+    y0 = Math.min(y0, P[q + 1]);
+    y1 = Math.max(y1, P[q + 1]);
+    z0 = Math.min(z0, P[q + 2]);
+    z1 = Math.max(z1, P[q + 2]);
+  }
+  return v.x > x0 && v.x < x1 && v.y > y0 && v.y < y1 && v.z > z0 && v.z < z1;
+}
+
+/** Each label's clip: the outline of the glass behind it, in its own box. */
+function barGlass(camera: THREE.Camera, W: number, H: number) {
+  const key = `${W}x${H}`;
+  if (key !== barKey) {
+    barKey = key;
+    bar = Array.from(document.querySelectorAll<HTMLElement>("[data-inv-nav]")).map((el) => {
+      const r = el.getBoundingClientRect();
+      return { el, l: r.left, t: r.top, r: r.right, b: r.bottom, d: "" };
+    });
+  }
+  let low = 0;
+  for (const it of bar) {
+    it.d = "";
+    if (it.b > low) low = it.b;
+  }
+  const C = corners();
+  vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  for (let i = 0; i < C.length; i++) {
+    const w = fragTex.fragWorld[i];
+    const e = w.elements;
+    if (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] < 1e-4) continue;
+    const m = mvp.multiplyMatrices(vp, w).elements;
+    const P = C[i];
+    const k = Math.min(cx.length, P.length / 3);
+    let n = 0;
+    let top = Infinity;
+    let front = 0;
+    for (let q = 0; q < k; q++) {
+      const x = P[q * 3];
+      const y = P[q * 3 + 1];
+      const z = P[q * 3 + 2];
+      cx[q] = m[0] * x + m[4] * y + m[8] * z + m[12];
+      cy[q] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      cw[q] = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (cw[q] <= CLOSE) continue;
+      front++;
+      const s = scratch[n++];
+      s.x = ((cx[q] / cw[q]) * 0.5 + 0.5) * W;
+      s.y = (1 - ((cy[q] / cw[q]) * 0.5 + 0.5)) * H;
+      if (s.y < top) top = s.y;
+    }
+    if (!front) continue;
+    // A piece the lens is passing: what is in front of it is the hull of its
+    // near corners and of every line from one of them to a far one, cut there.
+    // (Not the plate the lens stands in the well of: it looks out through that.)
+    if (front < k && within(P, w, camera)) continue;
+    if (front < k)
+      for (let a = 0; a < k; a++) {
+        if (cw[a] <= CLOSE) continue;
+        for (let b = 0; b < k && n < scratch.length; b++) {
+          if (cw[b] > CLOSE) continue;
+          const f = (cw[a] - CLOSE) / (cw[a] - cw[b]);
+          const s = scratch[n++];
+          s.x = (((cx[a] + (cx[b] - cx[a]) * f) / CLOSE) * 0.5 + 0.5) * W;
+          s.y = (1 - (((cy[a] + (cy[b] - cy[a]) * f) / CLOSE) * 0.5 + 0.5)) * H;
+          if (s.y < top) top = s.y;
+        }
+      }
+    if (n < 3 || top > low) continue;
+    const h = hullOf(n);
+    if (h.length < 3) continue;
+    let l = Infinity;
+    let r = -Infinity;
+    let bot = -Infinity;
+    for (const p of h) {
+      if (p.x < l) l = p.x;
+      if (p.x > r) r = p.x;
+      if (p.y > bot) bot = p.y;
+    }
+    for (const it of bar) {
+      if (it.r <= it.l || r < it.l || l > it.r || bot < it.t || top > it.b) continue;
+      for (let q = 0; q < h.length; q++) it.d += `${q ? "L" : "M"}${(h[q].x - it.l).toFixed(1)} ${(h[q].y - it.t).toFixed(1)}`;
+      it.d += "Z";
+    }
+  }
+}
+
 let inversionEls: HTMLElement[] | null = null;
 /** The per-frame positions go on the elements that use them, never on :root —
     a custom property changed on :root restyles the whole document. */
 let fieldEl: HTMLElement | null = null;
 let markEl: HTMLElement | null = null;
 let whyInvEls: HTMLElement[] = [];
+let buildInvEls: HTMLElement[] = [];
 let tierRows: HTMLElement[] = [];
 let readoutEls: HTMLElement[] = [];
 let lastQuery = 0;
@@ -144,12 +288,13 @@ function query(now: number) {
   fieldEl = document.getElementById("field");
   markEl = document.querySelector<HTMLElement>(".mark-display");
   whyInvEls = Array.from(document.querySelectorAll<HTMLElement>("[data-inv-why]"));
+  buildInvEls = Array.from(document.querySelectorAll<HTMLElement>("[data-inv-build]"));
   tierRows = [0, 1, 2, 3].map((i) => document.querySelector<HTMLElement>(`[data-tier-row="${i}"]`)).filter(Boolean) as HTMLElement[];
   readoutEls = Array.from(document.querySelectorAll<HTMLElement>("[data-readout]"));
 }
 
 /** Whether a chapter's section is in the viewport (page S). */
-function onScreen(id: "statement" | "why"): boolean {
+function onScreen(id: "statement" | "build" | "why"): boolean {
   const c = chapter(id);
   return scroll.S > c.S0 - 1 && scroll.S < c.S1;
 }
@@ -157,8 +302,10 @@ function onScreen(id: "statement" | "why"): boolean {
 export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number): void {
   const now = performance.now();
   query(now);
-  // Look-dev handle (development builds only): the film's state and the camera.
-  if (process.env.NODE_ENV !== "production") (window as unknown as { __nd?: object }).__nd = { sceneState, camera, stone: getStone(), pageS, filmS, chapters: CHAPTERS };
+  // Look-dev handle (development builds, and `?at=` / `?freeze=1`): the film's
+  // state, the camera, and a jump to a film time (tools/qa/film.mjs).
+  if (process.env.NODE_ENV !== "production" || dev.freeze || dev.at !== null)
+    (window as unknown as { __nd?: object }).__nd ??= { sceneState, camera, stone: getStone(), pageS, filmS, chapters: CHAPTERS, jump: (F: number) => jumpToS(pageS(F)) };
   const root = document.documentElement;
   // Film time (the film holds while a page section is on screen).
   const S = sceneState.S;
@@ -222,8 +369,21 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
     root.style.setProperty("--dusk-aura", (a * a * (3 - 2 * a)).toFixed(3));
     root.toggleAttribute("data-dusk", dusk > 0.6);
   });
-  // Inside the stone the frame is dark glass: the bar goes with it (home.css).
-  write("inside", sceneState.u.inside > 0.5 ? "1" : "0", (val) => root.toggleAttribute("data-inside", val === "1"));
+
+  /* ---- the bar: ink on the page, paper on the glass behind it ------------- */
+  // (Not in the hero, which has its own air, and not under a sheet, where the
+  // bar is the site's frosted paper.)
+  if (!hidden) {
+    const over = root.hasAttribute("data-scrolled") && !root.hasAttribute("data-reading");
+    // (By the glass itself, never by film time: the camera follows the film on
+    // a heavy spring, and is still outside when the film is in.)
+    if (over) barGlass(camera, W, H);
+    for (let i = 0; i < bar.length; i++) {
+      const it = bar[i];
+      const clip = over && it.d ? `path('${it.d}')` : "";
+      write(`bar${i}`, clip, (val) => (it.el.style.clipPath = val));
+    }
+  }
 
   /* ---- ch01 inversion ----------------------------------------------------- */
   // (Only while its chapter is on screen: the film holds under page sections,
@@ -247,41 +407,19 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
     write("inv", poly, (val) => inversionEls!.forEach((el) => (el.style.clipPath = val)));
   }
 
+  /* ---- WHAT WE BUILD: the great words, cut by the glass that crosses them - */
+  if (buildInvEls.length) {
+    let clip = "polygon(0 0, 0 0, 0 0)";
+    if (S > 3.2 && S < 6.05 && onScreen("build")) clip = silhouettes(buildInvEls[0], camera, W, H) || clip;
+    write("invbuild", clip, (val) => buildInvEls.forEach((el) => (el.style.clipPath = val)));
+  }
+
   /* ---- WHY: the words turn to paper wherever a piece passes behind them --- */
   if (whyInvEls.length) {
     let clip = "polygon(0 0, 0 0, 0 0)";
     // Inside the stone the whole frame is glass: every word is paper.
     if (sceneState.u.inside > 0.02) clip = "inset(-40px)";
-    else if (S > 6.5 && S < 9.7 && onScreen("why")) {
-      const box = whyInvEls[0].getBoundingClientRect();
-      const C = corners();
-      let d = "";
-      for (let i = 0; i < C.length; i++) {
-        const e = fragTex.fragWorld[i].elements;
-        // Pieces scaled away to nothing (the girdle plate) cast no silhouette.
-        if (e[0] * e[0] + e[1] * e[1] + e[2] * e[2] < 1e-4) continue;
-        const P = C[i];
-        let n = 0;
-        let behind = false;
-        for (let k = 0; k < P.length && n < scratch.length; k += 3) {
-          v.set(P[k], P[k + 1], P[k + 2]).applyMatrix4(fragTex.fragWorld[i]).project(camera);
-          if (v.z > 1 || v.z < -1) {
-            behind = true;
-            break;
-          }
-          scratch[n].x = (v.x * 0.5 + 0.5) * W - box.left;
-          scratch[n].y = (1 - (v.y * 0.5 + 0.5)) * H - box.top;
-          n++;
-        }
-        if (behind || n < 3) continue;
-        const h = hullOf(n);
-        if (h.length < 3) continue;
-        d += `M${h[0].x.toFixed(1)} ${h[0].y.toFixed(1)}`;
-        for (let k = 1; k < h.length; k++) d += `L${h[k].x.toFixed(1)} ${h[k].y.toFixed(1)}`;
-        d += "Z";
-      }
-      if (d) clip = `path('${d}')`;
-    }
+    else if (S > 6.0 && S < 9.7 && onScreen("why")) clip = silhouettes(whyInvEls[0], camera, W, H) || clip;
     write("invwhy", clip, (val) => whyInvEls.forEach((el) => (el.style.clipPath = val)));
   }
 

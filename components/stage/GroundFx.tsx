@@ -36,7 +36,7 @@ export function GroundFx() {
     const K = sceneState.stone.scale;
     const near = 1 - THREE.MathUtils.smoothstep((lowest - floor) / K, 0.8, 2.2);
     // Only on a floor: the studio's mirror, the salt flat.
-    const shadow = near * (sceneState.stone.visible ? 1 : 0) * Math.min(1, Math.max(sceneState.env.mirror, sceneState.env.flat));
+    const shadow = near * (sceneState.stone.visible ? 1 : 0) * Math.min(1, Math.max(sceneState.env.mirror, sceneState.env.flat)) * Math.min(1, sceneState.u.reflect);
     mat.uniforms.uShadow.value = shadow;
     mat.uniforms.uSpill.value = sceneState.u.spill;
     m.visible = shadow > 0.01 || sceneState.u.spill > 0.01;

@@ -142,7 +142,7 @@ function openStudio(): THREE.Scene {
 /** Look-dev: `?hz=` the horizon's brightness, `?indigo=` the brand trace. */
 const Q = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
 const HORIZON = Q?.get("hz") ? Number(Q.get("hz")) : 2.0;
-const INDIGO = Q?.get("indigo") ? Number(Q.get("indigo")) : 1.2;
+const INDIGO = Q?.get("indigo") ? Number(Q.get("indigo")) : 0.3;
 /** Where the ending takes the hero's room back (the camera sinking to the floor). */
 const FINALE_S = 9.62;
 const FIN_SIGN = Q?.get("fin") ? Number(Q.get("fin")) : 1;

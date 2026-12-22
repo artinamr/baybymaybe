@@ -60,8 +60,14 @@ export function CameraRig() {
     const S = sceneState.S;
     const parK = snap ? 0 : Math.min(1, Math.max(0, (S - 0.95) / 0.5));
     const want = pointer.has && parK > 0;
-    springTo(par.x, want ? pointer.nx * parK : 0, 1.6, dt);
-    springTo(par.y, want ? pointer.ny * parK : 0, 1.6, dt);
+    // At THE LOCK (choreo.ts) a step aside takes the stone apart: the hand
+    // reaches further there, and when it rests the lens comes home and the
+    // stone is whole again.
+    const rest = c.heal > 0 ? c.heal * Math.min(1, Math.max(0, (performance.now() - pointer.lastMove - 350) / 500)) : 0;
+    const reach = parK * c.par * (1 - rest);
+    const w = 1.6 + 2.2 * c.heal;
+    springTo(par.x, want ? pointer.nx * reach : 0, w, dt);
+    springTo(par.y, want ? pointer.ny * reach : 0, w, dt);
     if (Math.abs(par.x.x) + Math.abs(par.y.x) > 1e-4) {
       par.v.subVectors(cam.position, target);
       par.v.applyAxisAngle(Y_UP, par.x.x * PAR_YAW);

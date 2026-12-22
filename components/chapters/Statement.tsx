@@ -10,8 +10,8 @@ import { Section, Marker } from "./Section";
 function Line({ inverted = false }: { inverted?: boolean }) {
   return (
     <p className={`statement ${inverted ? "is-inverted" : ""}`} aria-hidden={inverted || undefined}>
-      We build the websites and systems your business runs on, and the <span className="accent">AI</span> that takes the
-      repetitive work off your team.
+      <span>We build the websites and</span> <span>systems your business runs on,</span> <span>and the AI that takes the</span>{" "}
+      <span>repetitive work off your team.</span>
     </p>
   );
 }

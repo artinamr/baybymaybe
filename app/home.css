@@ -84,59 +84,57 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   position: sticky;
   top: 0;
 }
-/* Type moves with the same weight as the stone: long expo-out rises, a soft
-   focus-pull from a slight blur, a generous stagger — and a quiet, quicker
-   exit upward. */
+/* Type moves with the same weight as the stone: long expo-out rises
+   behind a mask, a generous stagger — and a quiet, quicker
+   exit upward. (Never a blur: the browser builds a shader for every new blur
+   the first time it is drawn, a stall of up to 280 ms in the middle of the
+   scroll. Measured with tools/qa/scrollfilm.mjs.) */
 .rv-in {
   display: inline-block;
   transform: none;
-  filter: blur(0);
   transition:
     transform 1400ms var(--ease-expo) calc(var(--i, 0) * 110ms),
-    opacity 900ms ease calc(var(--i, 0) * 110ms),
-    filter 1200ms var(--ease-expo) calc(var(--i, 0) * 110ms);
+    opacity 900ms ease calc(var(--i, 0) * 110ms);
 }
 .rv-fade {
-  filter: blur(0);
   transition:
     transform 1300ms var(--ease-expo) calc(var(--i, 0) * 110ms),
-    opacity 1000ms ease calc(var(--i, 0) * 110ms),
-    filter 1100ms var(--ease-expo) calc(var(--i, 0) * 110ms);
+    opacity 1000ms ease calc(var(--i, 0) * 110ms);
 }
 .rv-wipe {
-  clip-path: inset(0 0 0 0);
-  transition: clip-path 1500ms var(--ease-expo) 80ms, transform 1500ms var(--ease-expo) 80ms, filter 1300ms var(--ease-expo) 80ms;
+  /* (Room below for what hangs under the last line.) */
+  clip-path: inset(0 0 -1.2em 0);
+  transition: clip-path 1500ms var(--ease-expo) 80ms, transform 1500ms var(--ease-expo) 80ms;
 }
 /* 140%: the line box plus the mask's clip margin would let the tops of
    waiting glyphs peek out at a smaller offset. */
 .chapter[data-state="before"] .rv-in {
   transform: translateY(140%) skewY(4deg);
-  filter: blur(6px);
 }
 .chapter[data-state="before"] .rv-fade {
   opacity: 0;
   transform: translateY(28px);
-  filter: blur(6px);
 }
 .chapter[data-state="before"] .rv-wipe {
   clip-path: inset(0 0 100% 0);
   transform: translateY(32px);
-  filter: blur(4px);
 }
 .chapter[data-state="after"] .rv-in,
 .chapter[data-state="after"] .rv-fade,
 .chapter[data-state="after"] .rv-wipe {
   opacity: 0;
-  filter: blur(6px);
   transform: translateY(-30%);
   transition:
     transform 700ms cubic-bezier(0.7, 0, 0.84, 0),
-    opacity 600ms ease-in,
-    filter 700ms ease-in;
+    opacity 600ms ease-in;
 }
 .chapter[data-state="after"] .rv-wipe,
 .chapter[data-state="after"] .rv-fade {
   transform: translateY(-28px);
+}
+/* (The statement is large and rides up with the page: gone before the bar.) */
+#statement[data-state="after"] :is(.rv-in, .rv-fade, .rv-wipe) {
+  transition-duration: 420ms, 300ms;
 }
 .body-l {
   font-size: 17px;
@@ -238,116 +236,161 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   display: inline-flex;
 }
 /* ==========================================================================
-   01 · WHAT WE BUILD · 02 · WHY NERODYN — the left column
+   02 · WHAT WE BUILD: one enormous word per discipline, placed for its own
+   frame (across it, up the side of the tower, beside the well), and the small
+   copy on clear paper. The word's paper copy is clipped to the glass behind it.
    ========================================================================== */
-.col-left,
-.col-right {
-  position: absolute;
-  top: 0;
-  height: calc(var(--vh) * 100);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: calc(var(--vh) * 3);
-}
-.col-left {
-  left: var(--g);
-  width: calc(44vw - var(--g));
-}
-.col-right {
-  left: 60vw;
-  right: calc(var(--g) + 40px);
-}
-.disc-rail {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  justify-content: start;
-  column-gap: 28px;
-  padding-bottom: 14px;
-  margin-top: calc(var(--vh) * 1.5);
-}
-.disc-tick {
-  font-size: 13px;
-  font-weight: 500;
-  color: color-mix(in oklab, var(--ink) 38%, transparent);
-  transition: color 500ms ease;
-}
-.disc-tick .mono {
-  font-size: 10px;
-  margin-right: 4px;
-}
-[data-disc="0"] .disc-tick[data-i="0"],
-[data-disc="1"] .disc-tick[data-i="1"],
-[data-disc="2"] .disc-tick[data-i="2"] {
-  color: var(--ink);
-}
-[data-disc="0"] .disc-tick[data-i="0"] .mono,
-[data-disc="1"] .disc-tick[data-i="1"] .mono,
-[data-disc="2"] .disc-tick[data-i="2"] .mono {
-  color: var(--indigo);
-}
-.disc-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: var(--hair);
-}
-.disc-bar > span {
+.build {
   position: absolute;
   inset: 0;
-  background: var(--indigo);
-  transform: scaleX(var(--disc-p, 0));
-  transform-origin: left;
 }
-.discs {
+.build > .marker {
+  position: absolute;
+  left: var(--g);
+  top: calc(var(--vh) * 11);
+  margin: 0;
+}
+.disc {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.build-inv {
+  position: absolute;
+  inset: 0;
+  color: var(--paper);
+  pointer-events: none;
+  user-select: none;
+  clip-path: polygon(0 0, 0 0, 0 0);
+}
+.disc-word {
+  position: absolute;
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: var(--dw);
+  line-height: 1;
+  letter-spacing: -0.058em;
+  white-space: nowrap;
+  /* The mask its letters rise out of (the line box holds them whole). */
+  clip-path: inset(0 -0.08em 0 -0.08em);
+}
+.dw-l {
+  display: inline-block;
+  transform: translateY(104%);
+  transition: transform 1250ms var(--ease-expo) calc(160ms + var(--k) * 46ms);
+}
+.disc[data-pos="on"] .dw-l {
+  transform: none;
+}
+.disc[data-pos="past"] .dw-l {
+  transform: translateY(-104%);
+  transition: transform 460ms cubic-bezier(0.6, 0, 0.84, 0) calc(var(--k) * 14ms);
+}
+.chapter[data-state="before"] .disc .dw-l {
+  transform: translateY(104%);
+  transition-duration: 500ms;
+  transition-delay: 0ms;
+}
+/* Across the frame, over the stone. (Cap tops sit 0.136em under the line box's top.) */
+.disc-web .disc-word {
+  --dw: min(20.4vw, calc(var(--vh) * 35));
+  left: calc(var(--g) - 0.03em);
+  top: calc(var(--vh) * 16.5 - 0.136em);
+}
+/* On its side, climbing with the tower. */
+.disc-plat .disc-word {
+  --dw: min(13vw, calc(var(--vh) * 20.6));
+  left: 48.5vw;
+  top: calc(var(--vh) * 95);
+  transform-origin: 0 0;
+  transform: rotate(-90deg);
+}
+.disc-plat .dw-l {
+  transition-delay: calc(160ms + var(--k) * 80ms);
+}
+/* Beside the well. */
+.disc-ai .disc-word {
+  --dw: min(30vw, calc(var(--vh) * 50));
+  left: calc(var(--g) - 0.01em);
+  top: calc(var(--vh) * 16.5 - 0.136em);
+}
+.disc-copy {
+  position: absolute;
   display: grid;
-  grid-template: 1fr / 1fr;
-  min-height: calc(var(--vh) * 34);
+  gap: calc(var(--vh) * 3.2) 5vw;
+}
+.disc-web .disc-copy {
+  left: var(--g);
+  top: calc(var(--vh) * 59);
+  grid-template-columns: minmax(0, 27vw) minmax(0, 20vw);
+}
+.disc-plat .disc-copy {
+  left: 64vw;
+  right: var(--g);
+  bottom: calc(var(--vh) * 9);
+}
+.disc-ai .disc-copy {
+  left: var(--g);
+  top: calc(var(--vh) * 57);
+  width: 27vw;
+}
+.disc-say,
+.disc-get {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--vh) * 1.7);
 }
 .disc-title {
   font-family: var(--display);
   font-weight: 500;
-  font-size: min(3.6vw, calc(var(--vh) * 6));
-  line-height: 1.04;
-  letter-spacing: -0.026em;
-  max-width: 11.5em;
+  font-size: min(2.05vw, calc(var(--vh) * 3.5));
+  line-height: 1.14;
+  letter-spacing: -0.022em;
   margin: 0;
+  text-wrap: balance;
 }
 .disc-body {
-  font-size: 17px;
-  line-height: 1.6;
-  max-width: 40ch;
+  font-size: 16px;
+  line-height: 1.58;
+  max-width: 41ch;
+  margin: 0;
   color: color-mix(in oklab, var(--ink) 72%, transparent);
-  transition:
-    opacity 900ms var(--ease-expo) 240ms,
-    transform 1100ms var(--ease-expo) 240ms,
-    filter 900ms ease 240ms;
 }
-/* The way on to the discipline's own page: quiet, after its list. */
 .disc-more {
-  margin-top: 2px;
   color: var(--indigo);
-  transition:
-    opacity 900ms var(--ease-expo) 640ms,
-    transform 1100ms var(--ease-expo) 640ms,
-    filter 900ms ease 640ms;
 }
-[data-disc="0"] .disc:not([data-i="0"]) .disc-more,
-[data-disc="1"] .disc:not([data-i="1"]) .disc-more,
-[data-disc="2"] .disc:not([data-i="2"]) .disc-more,
-.chapter[data-state="before"] .disc-more {
+.disc :is(.disc-title, .disc-body, .disc-list li, .disc-more) {
   opacity: 0;
-  filter: blur(6px);
-  transform: translateY(10px);
+  transform: translateY(18px);
+  transition:
+    opacity 420ms ease,
+    transform 520ms ease;
+}
+.disc[data-pos="past"] :is(.disc-title, .disc-body, .disc-list li, .disc-more) {
+  transform: translateY(-14px);
+}
+.disc[data-pos="on"] :is(.disc-title, .disc-body, .disc-list li, .disc-more) {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 900ms ease calc(240ms + var(--k, 0) * 60ms),
+    transform 1200ms var(--ease-expo) calc(240ms + var(--k, 0) * 60ms);
+}
+.chapter[data-state="before"] .disc :is(.disc-title, .disc-body, .disc-list li, .disc-more) {
+  opacity: 0;
+  transform: translateY(18px);
+  transition-duration: 400ms;
   transition-delay: 0ms;
-  transition-duration: 450ms;
-  /* The three share one slot: a hidden one must never take the click
-     (links in .front are otherwise always clickable). */
+}
+/* The three share the frame: only the one on screen takes the pointer. */
+.chapter > .front .disc:not([data-pos="on"]) :is(p, li, a) {
   pointer-events: none;
 }
+/* ==========================================================================
+   01 · THE STUDIO: the statement, read through the stone
+   ========================================================================== */
 .statement-sec {
   position: absolute;
   inset: 0;
@@ -355,13 +398,23 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
 .statement-sec .marker {
   position: absolute;
   left: var(--g);
-  top: calc(var(--vh) * 16);
+  top: calc(var(--vh) * 11);
 }
 .statement-wrap {
   position: absolute;
-  left: var(--g);
-  top: calc(var(--vh) * 26);
-  width: calc(86vw - var(--g));
+  left: calc(var(--g) - 0.03em);
+  top: calc(var(--vh) * 18);
+  width: max-content;
+}
+.statement-wrap .statement {
+  font-size: min(6.5vw, calc(var(--vh) * 11.2));
+  line-height: 1.03;
+  letter-spacing: -0.042em;
+  max-width: none;
+}
+.statement > span {
+  display: block;
+  white-space: nowrap;
 }
 .inversion {
   position: absolute;
@@ -370,46 +423,59 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   pointer-events: none;
   clip-path: polygon(0 0, 0 0, 0 0);
 }
-.statement.is-inverted,
-.statement.is-inverted .accent {
+.statement.is-inverted {
   color: var(--paper);
 }
 .statement-body {
   position: absolute;
   left: var(--g);
-  top: calc(var(--vh) * 78);
+  top: calc(var(--vh) * 79);
   max-width: 44ch;
   font-size: 16px;
   line-height: 1.6;
   color: color-mix(in oklab, var(--ink) 72%, transparent);
 }
 /* ==========================================================================
-   03 · WHY NERODYN — the headline at the top, one claim at a time below
+   04 · WHY NERODYN: one claim at a time, large, on the quiet left wall of the
+   vault; the last one in ink on the page beside the whole stone.
    ========================================================================== */
 .why-sec {
   position: absolute;
   inset: 0;
+  transition: opacity 320ms ease;
+}
+.why-sec[data-hush] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 260ms ease,
+    visibility 0s linear 260ms;
 }
 .why-top {
   position: absolute;
   left: var(--g);
-  top: calc(var(--vh) * 14);
+  top: calc(var(--vh) * 11);
   display: flex;
   flex-direction: column;
-  gap: calc(var(--vh) * 2.4);
+  gap: calc(var(--vh) * 2.2);
+}
+.why-top .marker {
+  margin: 0;
 }
 .why-h2 {
-  max-width: 12em;
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: min(2.35vw, calc(var(--vh) * 4));
+  line-height: 1.16;
+  letter-spacing: -0.024em;
 }
-.why-top {
-  transition:
-    opacity 700ms var(--ease-expo),
-    transform 900ms var(--ease-expo),
-    filter 700ms ease;
+.why-h2 .rv {
+  display: block;
 }
 /* The paper copy of the section's words, clipped each frame (lib/project.ts)
    to the silhouettes of the glass behind them: the letters turn from ink to
-   paper exactly where a piece passes behind — never ink on black glass. */
+   paper exactly where a piece passes behind, never ink on black glass. */
 .why-inv {
   pointer-events: none;
   user-select: none;
@@ -420,102 +486,89 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   color: var(--paper) !important;
   pointer-events: none !important;
 }
-.why-inv .claim-bar {
-  background: color-mix(in oklab, var(--paper) 30%, transparent);
-}
-.why-inv .claim-bar > span {
-  background: var(--paper);
-}
-.why-claims {
-  position: absolute;
-  left: calc(var(--g) - 30px);
-  bottom: calc(var(--vh) * 8);
-  width: min(46vw, 660px);
-  padding: 26px 30px 30px;
-  border-radius: 22px;
-  border: 1px solid transparent;
-  transition:
-    background-color 700ms var(--ease-expo),
-    border-color 700ms var(--ease-expo),
-    box-shadow 700ms var(--ease-expo),
-    backdrop-filter 700ms var(--ease-expo);
-}
-.claim-index {
-  position: relative;
-  display: flex;
-  gap: 22px;
-  padding-bottom: 12px;
-  margin-bottom: calc(var(--vh) * 2.6);
-}
-.claim-tick {
-  font-size: 10.5px;
-  color: color-mix(in oklab, var(--ink) 34%, transparent);
-  transition: color 500ms ease;
-}
-[data-claim="0"] .claim-tick[data-i="0"],
-[data-claim="1"] .claim-tick[data-i="1"],
-[data-claim="2"] .claim-tick[data-i="2"] {
-  color: var(--indigo);
-}
-.claim-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: var(--hair);
-}
-.claim-bar > span {
+.claims {
   position: absolute;
   inset: 0;
-  background: var(--indigo);
-  transform: scaleX(var(--claim-p, 0));
-  transform-origin: left;
-}
-.claims {
-  display: grid;
-  grid-template: 1fr / 1fr;
 }
 .claim {
-  grid-area: 1 / 1;
+  position: absolute;
+  left: var(--g);
+  bottom: calc(var(--vh) * 16.5);
   display: flex;
   flex-direction: column;
-  gap: calc(var(--vh) * 2);
+  gap: calc(var(--vh) * 3);
 }
 .claim-title {
+  margin: 0 0 0 -0.045em;
   font-family: var(--display);
   font-weight: 500;
-  font-size: min(5vw, calc(var(--vh) * 8.4));
-  line-height: 1;
-  letter-spacing: -0.032em;
-  margin: 0;
+  font-size: min(8.3vw, calc(var(--vh) * 15));
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+.claim-l {
+  display: block;
+  white-space: nowrap;
+  /* Its mask, with room for what hangs under the line. */
+  clip-path: inset(-0.06em -0.1em -0.16em -0.1em);
+}
+.claim-l > span {
+  display: inline-block;
+  transform: translateY(128%);
+  transition: transform 1250ms var(--ease-expo) calc(300ms + var(--k, 0) * 90ms);
+}
+.claim[data-pos="on"] .claim-l > span {
+  transform: none;
+}
+.claim[data-pos="past"] .claim-l > span {
+  transform: translateY(-128%);
+  transition: transform 340ms cubic-bezier(0.6, 0, 0.84, 0) calc(var(--k, 0) * 30ms);
+}
+.chapter[data-state="before"] .claim-l > span {
+  transform: translateY(128%);
 }
 .claim-body {
+  margin: 0;
   font-size: 17px;
-  line-height: 1.6;
-  max-width: 40ch;
-  color: color-mix(in oklab, var(--ink) 72%, transparent);
+  line-height: 1.58;
+  max-width: 41ch;
+  opacity: 0;
+  transform: translateY(16px);
+  color: color-mix(in oklab, var(--ink) 74%, transparent);
   transition:
-    opacity 900ms var(--ease-expo) 260ms,
-    transform 1100ms var(--ease-expo) 260ms,
-    filter 900ms ease 260ms;
+    opacity 420ms ease,
+    transform 520ms ease;
 }
-.claim-w,
-.disc-w {
-  display: inline-block;
+.claim[data-pos="on"] .claim-body {
+  opacity: 1;
+  transform: none;
   transition:
-    opacity 900ms var(--ease-expo) calc(var(--k, 0) * 55ms),
-    transform 1200ms var(--ease-expo) calc(var(--k, 0) * 55ms),
-    filter 1000ms ease calc(var(--k, 0) * 55ms);
+    opacity 900ms ease 300ms,
+    transform 1200ms var(--ease-expo) 300ms;
 }
-[data-claim="0"] .claim:not([data-i="0"]),
-[data-claim="1"] .claim:not([data-i="1"]),
-[data-claim="2"] .claim:not([data-i="2"]) {
+.chapter > .front .claim:not([data-pos="on"]) p {
   pointer-events: none;
 }
-/* Under the claims: the way on to how the studio is set up. */
-.why-more {
-  margin-top: calc(var(--vh) * 2.4);
+/* Which claim, and the way on to how the studio is set up. */
+.why-foot {
+  position: absolute;
+  left: var(--g);
+  bottom: calc(var(--vh) * 7.5);
+  display: flex;
+  align-items: baseline;
+  gap: 34px;
+}
+.claim-index {
+  display: flex;
+  gap: 14px;
+  font-size: 11px;
+}
+.claim-tick {
+  opacity: 0.38;
+  transition: opacity 500ms ease;
+}
+.claim-tick[data-pos="on"] {
+  opacity: 1;
 }
 @media (max-width: 767px) and (max-height: 600px) {
   .disc-more,
@@ -530,9 +583,9 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   position: absolute;
   inset: 0;
   font-weight: inherit;
-  --md-size: min(14.5vw, calc(var(--vh) * 25));
+  --md-size: min(18.4vw, calc(var(--vh) * 33));
   /* The stone's width on the horizon, with air either side of it. */
-  --md-gap: min(16vw, calc(var(--vh) * 27));
+  --md-gap: min(10.5vw, calc(var(--vh) * 18));
 }
 .mark-display .md-w {
   position: absolute;
@@ -541,12 +594,33 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   font-weight: 500;
   font-size: var(--md-size);
   line-height: 1;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.055em;
   color: var(--indigo);
   white-space: nowrap;
 }
 .mark-display .rv {
   overflow-clip-margin: 0.3em;
+}
+/* …and in the floor, as the stone is: upside down from the same line, going
+   out as it gets deeper. */
+.mark-display .md-w::after {
+  content: attr(data-t);
+  content: attr(data-t) / "";
+  /* (Its mask cuts at its box, and the tracking draws the box in under the last glyph.) */
+  padding-right: 0.1em;
+  position: absolute;
+  left: 0;
+  top: calc(((1 - var(--dA) - var(--dD)) / 2 + var(--dA)) * 2em - 1em);
+  transform: scaleY(-1);
+  color: var(--indigo);
+  opacity: 0.2;
+  -webkit-mask-image: linear-gradient(to top, #000 8%, transparent 62%);
+  mask-image: linear-gradient(to top, #000 8%, transparent 62%);
+  transition: opacity 1600ms ease 500ms;
+}
+.chapter:not([data-state="active"]) .mark-display .md-w::after {
+  opacity: 0;
+  transition: opacity 400ms ease;
 }
 .md-l {
   right: calc(50% + var(--md-gap) / 2);
@@ -567,42 +641,42 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
 .mark-head .marker {
   margin: 0;
 }
+/* Either side of the stone's reflection, on the page's margins. */
 .mark-foot {
   position: absolute;
   left: var(--g);
   right: var(--g);
-  bottom: calc(var(--vh) * 7.5);
+  bottom: calc(var(--vh) * 5);
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 24px;
 }
 .mark-body {
-  max-width: 48ch;
-  font-size: 17px;
+  max-width: 41ch;
+  font-size: 16px;
   line-height: 1.5;
-  color: color-mix(in oklab, var(--ink) 75%, transparent);
+  color: color-mix(in oklab, var(--ink) 76%, transparent);
   margin: 0;
 }
 .mark-ctas {
   display: flex;
   align-items: center;
-  justify-content: center;
+  flex-direction: row-reverse;
   flex-wrap: wrap;
-  gap: 16px 30px;
+  gap: 14px 28px;
 }
 .mark-mail {
+  align-self: center;
+  padding-top: 3px;
   font-size: 15px;
 }
 @media (max-height: 780px) and (min-width: 768px) {
   .mark-body {
-    max-width: 58ch;
     font-size: 15px;
   }
   .mark-foot {
-    gap: 16px;
-    bottom: calc(var(--vh) * 5.5);
+    bottom: calc(var(--vh) * 4);
   }
 }
 .nav-brand {
@@ -835,17 +909,74 @@ html[data-nowebgl] .pot-fill {
   clip-path: inset(0 0 0 0);
 }
 @media (max-width: 1099px) {
-  .col-left {
-    width: calc(46vw - var(--g));
+  .disc-web .disc-copy {
+    grid-template-columns: minmax(0, 34vw) minmax(0, 22vw);
+    column-gap: 4vw;
   }
-  .col-right {
-    left: 54vw;
+  .disc-plat .disc-copy {
+    left: 63vw;
+  }
+  .disc-ai .disc-copy {
+    width: 33vw;
+  }
+  .disc-title {
+    font-size: min(2.5vw, calc(var(--vh) * 3.5));
   }
 }
 @media (max-height: 820px) and (min-width: 768px) {
-  .col-left,
-  .col-right {
-    gap: calc(var(--vh) * 2.4);
+  .disc-body {
+    font-size: 15px;
+  }
+  .disc-list {
+    gap: 7px;
+  }
+}
+@media (max-height: 780px) and (min-width: 768px) {
+  .disc-ai .disc-word {
+    --dw: min(30vw, calc(var(--vh) * 44));
+  }
+  .disc-ai .disc-copy {
+    top: calc(var(--vh) * 52);
+    gap: calc(var(--vh) * 2.6);
+  }
+}
+@media (max-height: 700px) and (min-width: 768px) {
+  .disc-ai .disc-list {
+    display: none;
+  }
+}
+/* A tablet held upright: the glass above, the words under it (choreo.ts, `upright`). */
+@media (min-width: 768px) and (max-width: 1099px) and (max-aspect-ratio: 5/6) {
+  .disc-web .disc-copy,
+  .disc-ai .disc-copy {
+    top: auto;
+    bottom: calc(var(--vh) * 5);
+    left: var(--g);
+    right: var(--g);
+    width: auto;
+    grid-template-columns: minmax(0, 46vw) minmax(0, 34vw);
+    column-gap: 6vw;
+    align-items: end;
+  }
+  .disc-title {
+    font-size: 24px;
+  }
+  .statement-body {
+    top: auto;
+    bottom: calc(var(--vh) * 6);
+  }
+  .build > .marker {
+    opacity: 0;
+  }
+}
+/* A big screen: the small type grows a little with it. */
+@media (min-width: 1700px) and (min-height: 920px) {
+  .disc-body,
+  .disc .disc-list li,
+  .statement-body,
+  .claim-body,
+  .mark-body {
+    font-size: 18px;
   }
 }
 @media (max-width: 767px) and (max-aspect-ratio: 5/6) {
@@ -873,37 +1004,71 @@ html[data-nowebgl] .pot-fill {
   .hero-ctas .ghost {
     height: 44px;
   }
-  .col-left,
-  .col-right {
+  /* (The glass fills the top of a phone: the label would sit under it.) */
+  .build > .marker {
+    opacity: 0;
+  }
+  /* The film above, the word under it, the copy under that. */
+  .disc-word,
+  .disc-web .disc-word,
+  .disc-plat .disc-word,
+  .disc-ai .disc-word {
+    --dw: 22.6vw;
+    left: calc(var(--g) - 0.04em);
+    top: calc(var(--vh) * 57 - 0.136em);
+    transform: none;
+  }
+  .disc-plat .disc-word {
+    --dw: 20.6vw;
+  }
+  .disc-ai .disc-word {
+    --dw: 34vw;
+    top: calc(var(--vh) * 54 - 0.136em);
+  }
+  .disc-copy,
+  .disc-web .disc-copy,
+  .disc-plat .disc-copy,
+  .disc-ai .disc-copy {
     left: var(--g);
     right: var(--g);
+    top: calc(var(--vh) * 57 + 20.5vw);
+    bottom: auto;
     width: auto;
-    top: calc(var(--vh) * 52);
-    height: calc(var(--vh) * 44);
-    justify-content: flex-start;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
-  .body-l {
-    font-size: 15px;
+  .disc-ai .disc-copy {
+    top: calc(var(--vh) * 54 + 29vw);
   }
-  .disc-rail {
-    column-gap: 14px;
+  .disc-say,
+  .disc-get {
+    gap: 9px;
   }
   .disc-title {
-    font-size: 22px;
+    font-size: 5.4vw;
   }
   .disc-body {
+    font-size: 15px;
+    line-height: 1.5;
+    max-width: none;
+  }
+  .body-l {
     font-size: 15px;
   }
   .mark-head {
     top: calc(var(--vh) * 10.5);
   }
   .mark-display {
-    --md-size: 17.5vw;
-    --md-gap: 22vw;
+    --md-size: 22vw;
+    --md-gap: 12vw;
   }
   .mark-foot {
+    left: var(--g);
+    right: var(--g);
     bottom: calc(var(--vh) * 5);
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
     gap: 18px;
   }
   .mark-body {
@@ -917,8 +1082,16 @@ html[data-nowebgl] .pot-fill {
     top: calc(var(--vh) * 11);
   }
   .statement-wrap {
-    top: calc(var(--vh) * 53);
+    top: calc(var(--vh) * 49);
     width: calc(100vw - 2 * var(--g));
+  }
+  .statement-wrap .statement {
+    font-size: min(9vw, calc(var(--vh) * 5));
+    line-height: 1.05;
+  }
+  .statement > span {
+    display: inline;
+    white-space: normal;
   }
   .statement-body {
     top: auto;
@@ -927,35 +1100,28 @@ html[data-nowebgl] .pot-fill {
     font-size: 14px;
   }
   .why-top {
-    top: calc(var(--vh) * 46);
+    top: calc(var(--vh) * 11);
     right: var(--g);
     gap: 10px;
   }
   .why-h2 {
-    font-size: 7.6vw;
+    font-size: 5.4vw;
   }
-  .why-claims {
-    left: calc(var(--g) - 14px);
-    right: calc(var(--g) - 14px);
-    width: auto;
-    bottom: calc(var(--vh) * 4);
-    padding: 14px 14px 16px;
-    border-radius: 16px;
-  }
-  .claim-index {
-    margin-bottom: 10px;
+  .claim {
+    right: var(--g);
+    bottom: calc(var(--vh) * 12);
+    gap: 14px;
   }
   .claim-title {
-    font-size: 8.4vw;
+    font-size: 15.6vw;
   }
   .claim-body {
-    font-size: 14px;
+    font-size: 15px;
+    line-height: 1.5;
+    max-width: none;
   }
-  .disc-title {
-    font-size: 6.4vw;
-  }
-  .disc-body {
-    font-size: 14px;
+  .why-foot {
+    bottom: calc(var(--vh) * 5);
   }
 }
 /* ==========================================================================
@@ -970,14 +1136,10 @@ html[data-nowebgl] .pot-fill {
 }
 .disc-list li {
   position: relative;
-  padding-left: 26px;
+  padding-left: 24px;
   font-size: 15px;
   line-height: 1.45;
   color: color-mix(in oklab, var(--ink) 80%, transparent);
-  transition:
-    opacity 900ms var(--ease-expo) calc(320ms + var(--k, 0) * 70ms),
-    transform 1100ms var(--ease-expo) calc(320ms + var(--k, 0) * 70ms),
-    filter 900ms ease calc(320ms + var(--k, 0) * 70ms);
 }
 /* A tiny cut of glass for a bullet: the stone's facet, in indigo. */
 .disc-list li::before {
@@ -989,16 +1151,6 @@ html[data-nowebgl] .pot-fill {
   height: 9px;
   background: linear-gradient(135deg, var(--indigo-hi, #6b4bff), var(--indigo) 55%, #2a1a8f);
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-}
-[data-disc="0"] .disc:not([data-i="0"]) .disc-list li,
-[data-disc="1"] .disc:not([data-i="1"]) .disc-list li,
-[data-disc="2"] .disc:not([data-i="2"]) .disc-list li,
-.chapter[data-state="before"] .disc-list li {
-  opacity: 0;
-  filter: blur(6px);
-  transform: translateY(10px);
-  transition-delay: 0ms;
-  transition-duration: 450ms;
 }
 /* A sheet of paper with a real edge — rounded corners, a hairline and a soft
    shadow on the scene below — never a fade to white (a white-out was the
@@ -1396,8 +1548,12 @@ html[data-handoff] .nav-brand .nav-mark {
 }
 /* The big work cards rise without the focus pull: a blur transition over a
    large image layer costs frames while the film is still running. */
-.work-card[data-rv] {
+/* (The sheets' rises, without the sub-pages' blur: see the note at the film's
+   type, above.) */
+[data-rv] {
   filter: none;
+}
+.work-card[data-rv] {
   transition:
     opacity 1100ms var(--ease-expo),
     transform 1300ms var(--ease-expo);
@@ -1515,15 +1671,40 @@ html[data-reduced] .si-play::after {
   }
 }
 
-/* ROUND 31: INSIDE THE STONE. While the lens is inside the colossus the whole
-   frame is dark glass, so the bar goes with it: paper words, and its veil
-   fades down from the night colour instead of from paper. (Never under a
-   sheet: there the bar is the frosted paper one.) */
-.nav > * {
-  transition: color 350ms ease;
+/* OVER THE FILM the bar has no ground of its own (a veil of paper cut the top
+   off everything tall that stood behind it). Each label has a twin in paper on
+   it, clipped to the glass behind (Chrome.tsx, lib/project.ts): ink on the
+   page, paper on the glass, letter by letter. (Not a difference blend: over
+   mid-grey glass that comes out mid-grey.) */
+.on-glass {
+  position: absolute;
+  inset: 0;
+  --ink: #f6f5f2;
+  --indigo: #6b4bff;
+  color: #f6f5f2;
+  pointer-events: none;
+  clip-path: polygon(0 0, 0 0, 0 0);
 }
-html[data-inside]:not([data-reading]) .nav {
-  --ink: var(--night-ink);
-  --paper: var(--night);
-  color: var(--night-ink);
+:is(.nav-brand, .nav-link, .nav-pill, .nav-menu) {
+  position: relative;
+}
+.nav-brand > .on-glass {
+  position: absolute;
+}
+.nav-pill > .on-glass {
+  position: absolute;
+  height: auto;
+  border-color: rgb(246 245 242 / 0.34);
+  transition: opacity 200ms ease;
+}
+.nav-pill:hover > .on-glass {
+  opacity: 0;
+}
+.nav-menu > .on-glass {
+  inset: -1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(246 245 242 / 0.34);
+  border-radius: 999px;
 }

@@ -49,9 +49,18 @@ export const HOME_B: readonly [number, number, number] = [0, 0, -52];
  */
 export const SHARD_COUNT = 40;
 export const CORE = 40;
-export const FRAG_COUNT = 41;
+/**
+ * THE SLICES (round 33): the same stone cut a second time, exactly: 24
+ * polished plates from the culet up (16 through the pavilion, 8 through the
+ * crown), each a square frame round an open well (the two tips are solid).
+ * Closed, their outer skin is the intact stone's own; opened, they are the
+ * material of everything the film builds. Fragments SLICE0 … SLICE0+23.
+ */
+export const SLICE0 = 41;
+export const SLICE_COUNT = 24;
+export const FRAG_COUNT = SLICE0 + SLICE_COUNT;
 
-export type Piece = "crown" | "band" | "bladeL" | "bladeR" | "core";
+export type Piece = "crown" | "band" | "bladeL" | "bladeR" | "core" | "slice";
 
 /** Per-fragment facts, fixed at build time. All vectors in STONE object space. */
 export type FragInfo = {
@@ -76,6 +85,8 @@ export type FragInfo = {
   cluster: "P" | "W";
   /** Bounding radius about the centroid. */
   radius: number;
+  /** A slice: its place from the culet up, its cuts (object y), and the half-diagonals of its two sections and its well. */
+  slice?: { k: number; y0: number; y1: number; r0: number; r1: number; well: number };
 };
 
 /**
@@ -83,7 +94,7 @@ export type FragInfo = {
  *   position  vec3  fragment-local (relative to its centroid)
  *   normal    vec3  fragment-local; flat on facets/cuts, brush direction on bevels
  *   aFrag     float 0..FRAG_COUNT-1
- *   aKind     float 0 facet · 1 bevel · 2 cut face
+ *   aKind     float 0 facet · 1 bevel · 2 cut face · 3 a slice's sawn, polished face
  *   aRidge    float 0..3 on bevel strips of MERIDIAN r — the crown ridge to girdle
  *                   corner r, that corner's band edge, and the pavilion ridge from it —
  *                   −1 elsewhere. Corners: 0 = +X, 1 = +Z, 2 = −X, 3 = −Z.
