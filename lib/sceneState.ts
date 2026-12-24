@@ -63,10 +63,6 @@ export const sceneState = {
     heal: 0,
     /** Depth of field: px of blur for what lies far behind the focus (0 = no lens pass). */
     aperture: 0,
-    /** The scene is drawn into the lens's smaller target (the vault; Lens.tsx). */
-    small: false,
-    /** Nothing but the vault's opaque glass is drawn: its light is folded for the lens (Lens.tsx). */
-    fold: false,
     /**
      * How far the film's moving frame (the falling core) moved this frame. The
      * rig adds it to its springs, so the camera rides the fall exactly and its
@@ -160,13 +156,6 @@ export const sceneState = {
     corePos: new THREE.Vector3(0, 0, 0),
     coreLight: 0,
     coreReach: 1.6,
-    /** 1 while the lens is INSIDE the stone: the frame is dark glass from edge to edge. */
-    inside: 0,
-    /** 0..1 the plates are closed round the lens: daylight only down their length. */
-    vault: 0,
-    /** 0..1 the glass is kept quiet behind the words, and where they are (0 the left column · 1 the lower part). */
-    calm: 0,
-    calmSide: 0,
     /** Floor height for reflections / ground effects this frame (world y). */
     floorY: -1.975,
     /** Ground mist: screen-space cutoff (0..1 from top; canvas pixels below this y are not drawn by mist) + alpha. */

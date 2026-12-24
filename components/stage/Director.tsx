@@ -4,6 +4,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { evaluate, M0, plan, smoother } from "@/lib/choreo";
+import { crystal } from "@/lib/crystal";
+import { yours } from "@/lib/yours";
 import { warmBridge } from "@/lib/project";
 import { blendPose, fragTarget, isSlice, pose, poseMatrix, prepareFormations, prepareLock, prepared, sfx, sl, sliceMatrix, sliceTarget, TOWER_HI, TOWER_LO, type FormationCtx } from "@/lib/formations";
 import { CORE, SLICE0, SLICE_COUNT, STONE } from "@/lib/geo/types";
@@ -15,7 +17,7 @@ import { bus, intro, pointer, scroll, ui } from "@/lib/stores";
 import { dev, devNum, FROZEN_TIME_S } from "@/lib/dev";
 import { covered, filmS } from "@/lib/chapters";
 import { DEG, clamp01, easeBurst, easeInOutCubic, easeInOutSine, easeIntro, easeOutSine, lerp, range } from "@/lib/ease";
-import { spring, springTo } from "@/lib/springs";
+import { spring, springSnap, springTo } from "@/lib/springs";
 
 /**
  * THE DIRECTOR — runs first every frame (PRIORITY.director).
@@ -101,8 +103,6 @@ export function Director() {
     lastIdleThread: 0,
     /** When the stone last shattered (−1: not yet). */
     breakT0: -1,
-    /** The well's own slow turn once the light works it (rad). */
-    turn: 0,
     /** The 3D's own scroll clock: follows scroll.S with weight (−1 = not started). */
     S: -1,
     /** 1 while the stone is whole (fragments locked rigid), easing to 0 when it breaks. */
@@ -116,11 +116,18 @@ export function Director() {
 
     cursorAmt: spring(0),
     /** The hand on the plates (sprung), and its last second: every plate answers a little later than the one before. */
+    leanX: spring(0),
+    leanY: spring(0),
+    faceX: spring(0),
+    clear: spring(0),
+    /** How far the letters typed have turned the one inside, and how fast it is going. */
+    spin: 0,
+    spinV: 0,
+    keys: 0,
     handX: spring(0),
     handY: spring(0),
     past: new Float32Array(96 * 3),
     pastN: 0,
-    sink: 0,
   });
 
   // Every fragment follows its target on its own critically damped spring —
@@ -141,9 +148,9 @@ export function Director() {
         flash: 0,
         /** When the cursor last made this piece catch the light (s). */
         glintT: -10,
-        /** A plate: how far it was laid / turned last frame (it catches the light as it lands). */
+        /** A plate: how far it was laid / closed last frame (it catches the light as it lands). */
         lastSeat: 0,
-        lastDone: 0,
+        lastShut: 0,
       })),
     [stone]
   );
@@ -214,11 +221,34 @@ export function Director() {
     const finaleK = S > M0 - 1.0 ? range(S, M0 - 1.0, M0 - 0.6) * (1 - range(S, M0, M0 + 0.1)) : 0;
     springTo(s.pitchSpring, (pitchIdle + pPitch) * heroK + (pPitch * 0.3 + pitchIdle) * finaleK, 4.5, dt);
     yaw += s.yawSpring.x;
+    // LET'S TALK: the stone clears for the visitor's own name, and every letter
+    // gives the one inside a push and sends a light down the edges.
+    const own = S > 9.6 && yours.name.trim() ? 1 : 0;
+    if (dev.freeze || scroll.cut) springSnap(s.clear, own);
+    else springTo(s.clear, own, own ? 2.1 : 3, dt);
+    crystal.clear = s.clear.x;
+    if (yours.keys !== s.keys) {
+      if (!still) s.spinV += 2.6;
+      s.keys = yours.keys;
+    }
+    s.spinV *= Math.exp(-dt / 0.5);
+    s.spin += s.spinV * dt;
+    const typed = (performance.now() - yours.keyT) / 850;
+    crystal.pulse.set(1.05 - 3.1 * typed, still || typed > 1 ? 0 : 1.1 * (1 - typed));
+    // The clear stone leans to the hand while the lens is outside it; from
+    // inside, the one stone in it turns to face the hand, a beat later.
+    const held = pointer.has && !still ? crystal.on * crystal.free * (crystal.word === "yours" ? 1 : 1 - range(S, 9.0, 9.2)) : 0;
+    springTo(s.leanX, pointer.nx * held, 3.2, dt);
+    springTo(s.leanY, pointer.ny * held, 3.2, dt);
+    yaw += 15 * DEG * s.leanX.x;
     if (devYaw !== null) yaw = devYaw * DEG;
     // At the end, pointer tilt ≤ ±1.5° so the stone breathes but never swings.
     if (S >= M0) yaw += (pointer.has ? 1.5 * DEG * pointer.nx : 0) * (1 - range(S - M0, 0.3, 0.5));
     const bob = reduced ? 0 : 0.004 * Math.sin((2 * Math.PI * time) / 9) * heroK;
-    euler.set(s.pitchSpring.x, yaw, 0, "YXZ");
+    springTo(s.faceX, pointer.has && !still && crystal.on > 0 ? pointer.nx : 0, 1.7, dt);
+    if (crystal.word === "yours") crystal.turn += s.spin;
+    crystal.turn += 0.9 * s.faceX.x * (1 - range(crystal.inner.w, 0.4, 0.8));
+    euler.set(s.pitchSpring.x - 6 * DEG * s.leanY.x, yaw, 0, "YXZ");
     quat.setFromEuler(euler);
     sceneState.stone.yaw = yaw;
     sceneState.stone.pitch = s.pitchSpring.x;
@@ -342,19 +372,8 @@ export function Director() {
     ctx.home.copy(plan.home);
     ctx.K = plan.K;
     ctx.burstT = plan.burstT;
-    // The tower stands still; once the light works it, the well turns slowly on its own.
-    // (Not while a sheet covers it; and a square turned a quarter is the same
-    // square, so what it has gathered never comes to more than an eighth
-    // either way by the time another form takes the plates.)
-    if (!still && plan.form === 3 && !sceneState.covered) s.turn += dt * 0.05 * plan.ai;
-    else s.turn -= Math.round(s.turn / (Math.PI / 2)) * (Math.PI / 2);
-    if (S < 4.6) s.turn = 0;
-    // (It eases back to nothing as the tower comes down past the lens.)
-    sl.turn = s.turn * smoother(range(S, 4.6, 4.9));
-    sl.towerYaw += sl.turn;
-
     // The core turns on its own clock; a quick sweep of the cursor hurries it.
-    const inSculpt = S > 2.85 && S < 6.0;
+    const inSculpt = S > 2.85 && S < 5.1;
     if (pointer.has) {
       const speed = Math.hypot(pointer.x - s.px, pointer.y - s.py) / Math.max(dt, 1e-3);
       s.px = pointer.x;
@@ -368,10 +387,8 @@ export function Director() {
     else ctx.coreSpin += 0.22 * stirK * dt;
 
     // THE HAND ON THE PLATES. In the tower it twists them, the twist running
-    // up from the foot; from above it draws the well aside, the depth
-    // following late, like a hanging chain.
-    const closed = plan.form === 4 ? range(S, 6.0, 6.4) : 0;
-    const hold = plan.form === 2 ? range(S, 4.1, 4.4) : plan.form === 3 ? 1 : plan.form === 4 ? Math.max(1 - closed, range(S, 6.9, 7.1) * (1 - range(S, 8.4, 8.55))) : 0;
+    // up from the foot.
+    const hold = range(S, 4.1, 4.4) * (1 - range(S, 4.74, 4.9));
     const handOn = pointer.has && !reduced && !dev.freeze ? hold : 0;
     springTo(s.handX, handOn ? pointer.nx * hold : 0, 5, dt);
     springTo(s.handY, handOn ? pointer.ny * hold : 0, 5, dt);
@@ -381,36 +398,23 @@ export function Director() {
       s.past[s.pastN * 3] = time;
       s.past[s.pastN * 3 + 1] = s.handX.x;
       s.past[s.pastN * 3 + 2] = s.handY.x;
-      const ca = Math.cos(cam.az);
-      const sa = Math.sin(cam.az);
-      const well = plan.form >= 3 ? range(S, 4.9, 5.1) : 0;
       for (let k = 0; k < SLICE_COUNT; k++) {
         const up = clamp01((k - TOWER_LO) / (TOWER_HI - TOWER_LO));
-        const depth = 1 - up;
         // The hand as it was, this plate's delay ago.
-        const ago = time - (well > 0.5 ? depth * 0.42 : up * 0.5);
+        const ago = time - up * 0.5;
         let q = s.pastN;
         for (let n = 0; n < N - 1; n++) {
           const pq = (q - 1 + N) % N;
           if (s.past[q * 3] <= ago || s.past[pq * 3] > s.past[q * 3]) break;
           q = pq;
         }
-        const hx = s.past[q * 3 + 1];
-        const hy = s.past[q * 3 + 2];
-        // (In the vault: a turn that grows into the depth, no drawing aside: the lens is inside it.)
-        sl.wind[k] = hx * (0.5 * up * (1 - well) + lerp(0.7, 0.42, closed) * depth * well);
-        const reach = 1.5 * depth * depth * well * (1 - closed);
-        // (On the screen: right is (cos az, −sin az), up is away from the lens.)
-        const bx = (hx + (still ? 0 : 0.1 * Math.sin(time * 0.31))) * reach;
-        const by = (hy + (still ? 0 : 0.1 * Math.cos(time * 0.23))) * reach;
-        sl.bendX[k] = ca * bx - sa * by;
-        sl.bendZ[k] = -sa * bx - ca * by;
+        sl.wind[k] = s.past[q * 3 + 1] * 0.5 * up;
       }
     }
     const aspect = size.width / Math.max(1, size.height);
 
     // The light inside the glass follows the cursor (level here; where, per piece, below).
-    const wantCursor = pointer.has && !still && S < 6 && performance.now() - pointer.lastMove < 6000 ? 1 : 0;
+    const wantCursor = pointer.has && !still && S < 5.1 && performance.now() - pointer.lastMove < 6000 ? 1 : 0;
     // (Past the hero the light answers the hand only faintly: a shard filled
     // with it reads as flat indigo.)
     springTo(s.cursorAmt, wantCursor * (S > 2.3 ? 0.28 : 0.6), 3, dt);
@@ -428,21 +432,16 @@ export function Director() {
     if (scroll.cut) s.rigid = whole ? 1 : 0;
     const snap = !s.springsLive || still || scroll.cut;
     const loose = 1 - s.rigid;
-    // The vault's step back up to its own place: the camera's springs go with it.
     sceneState.cam.frameDelta.set(0, 0, 0);
-    if (Math.abs(plan.sink - s.sink) > 3 && !scroll.cut) sceneState.cam.frameDelta.y = plan.sink - s.sink;
-    s.sink = plan.sink;
 
     // The cursor catches the light on any glass it passes over, past the hero —
     // but only while it is moving: a hand sweeping over polished stone.
     const sweeping = pointer.has && !reduced && !still && S > 2.4 && performance.now() - pointer.lastMove < 120;
     const tanHalf = Math.tan(((camera as THREE.PerspectiveCamera).fov * DEG) / 2);
-    // How much of the light is at a plate right now (it flares as it works one).
-    let passSum = 0;
     // Which set of pieces is on: the cut takes over from the shards (choreo.ts).
     const coreBack = smoother(range(S, 3.02, 3.3)) * (1 - smoother(range(S, 3.89, 3.93)));
-    const noShards = plan.heal ? plan.cut <= -10 : plan.cut >= 10;
-    const noSlices = plan.heal ? plan.cut >= 10 : plan.cut <= -10;
+    const noShards = plan.cut >= 10;
+    const noSlices = plan.cut <= -10;
 
     const frags = stone.frags;
     for (let i = 0; i < frags.length; i++) {
@@ -456,15 +455,14 @@ export function Director() {
           continue;
         }
         sliceTarget(i - SLICE0, P);
-        // It catches the light as it lands, and as the light turns it home.
+        // It catches the light as it lands, and as it closes home.
         if (sp.lastSeat < 0.9 && sfx.seat >= 0.9 && !quiet) sp.flash = 1;
-        if (sp.lastDone < 0.8 && sfx.done >= 0.8 && !quiet) sp.flash = Math.max(sp.flash, 0.9);
+        if (sp.lastShut < 0.97 && sfx.shut >= 0.97 && !quiet) sp.flash = Math.max(sp.flash, 0.7);
         sp.lastSeat = sfx.seat;
-        sp.lastDone = sfx.done;
+        sp.lastShut = sfx.shut;
         sp.flash *= Math.exp(-dt / 0.42);
-        passSum += sfx.pass;
         sliceMatrix(P, M);
-        fragTex.writeFrag(i, M, 0.14 + 0.3 * sfx.pass, sp.flash, 0, 0.3 * sfx.pass + 0.2 * sfx.trail);
+        fragTex.writeFrag(i, M, 0.14, sp.flash, 0, 0);
         continue;
       }
 
@@ -622,13 +620,13 @@ export function Director() {
       let boost = 0;
       if (isCore) {
         // The core: hidden inside the whole stone; laid bare by the burst; the
-        // light that works down the well; burning inside the closed stone.
+        // light over the tower, which closes round it.
         const m = sp.lastM;
         const hidden = (plan.a === "F0" && plan.b === "F0") || (plan.a === "F0" && plan.b !== "F0" && m < 0.04) || (plan.a === "F7" && !plan.free);
         // Dark glass with a light burning INSIDE it: its facets still catch
         // the room, never a violet fill.
         let lvl = 1.35;
-        if (plan.form >= 2) lvl = 1.5 + 0.4 * Math.min(1, passSum * 0.3) + (still ? 0 : 0.1 * Math.sin(time * 2.1));
+        if (plan.form >= 2) lvl = 1.5 + (still ? 0 : 0.1 * Math.sin(time * 2.1));
         boost = hidden ? 0 : lvl;
         glow = 1;
         flash = 0;

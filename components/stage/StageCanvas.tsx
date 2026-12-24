@@ -128,7 +128,8 @@ export default function StageCanvas() {
         gl.localClippingEnabled = true;
         gl.setClearColor(0x000000, 0);
       }}
-      style={{ position: "absolute", inset: 0 }}
+      // (Everything reads the pointer from the window. What is set under the canvas must be reachable: the name field.)
+      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
     >
       {judge && (
         <PerformanceMonitor

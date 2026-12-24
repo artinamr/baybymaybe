@@ -107,7 +107,18 @@ export function Why() {
   }, []);
 
   return (
-    <Section id="why" labelledBy="why-title">
+    <Section
+      id="why"
+      labelledBy="why-title"
+      back={
+        // The great word still stands behind the glass as the lens goes in to it (Build.tsx).
+        <div className="glass-words" aria-hidden>
+          <div className="glass-layer" data-glass-layer="why">
+            <span className="glass-word">AI</span>
+          </div>
+        </div>
+      }
+    >
       <div className="why-sec" ref={ref}>
         <Words />
       </div>

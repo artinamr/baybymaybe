@@ -118,12 +118,6 @@ export const obsidianUniforms: {
   uCutY: U<number>;
   uCutAmp: U<number>;
   uCutDir: U<number>;
-  /** Quiet glass behind the words: how much, and where (0 the left column · 1 the lower part). */
-  uCalm: U<THREE.Vector4>;
-  /** 0..1 the lens is in the closed vault: its walls see daylight only down its length. */
-  uVault: U<number>;
-  /** 1 while the vault is drawn into the lens: light above white is folded down so an edge between silver and black averages as the eye sees it (Lens.tsx unfolds it). */
-  uFold: U<number>;
   /** The stone's scale: the reflection fades over a distance that grows with it. */
   uReflK: U<number>;
   uReflLen: U<number>;
@@ -174,9 +168,6 @@ export const obsidianUniforms: {
   uCutY: { value: -10 },
   uCutAmp: { value: 0 },
   uCutDir: { value: 1 },
-  uCalm: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uVault: { value: 0 },
-  uFold: { value: 0 },
   uReflK: { value: 1 },
   uReflLen: { value: 1.1 },
   uRim: { value: 0 },
@@ -243,7 +234,6 @@ export function syncObsidianUniforms(): void {
   U.uCutY.value = u.cutY;
   U.uCutAmp.value = u.cutAmp;
   U.uCutDir.value = u.cutDir;
-  U.uVault.value = u.vault;
   U.uReflK.value = s.stone.scale;
   U.uReflLen.value = u.reflLen;
   U.uRim.value = u.rim;
@@ -433,9 +423,6 @@ varying float vWorldY;
 uniform float uCutY;
 uniform float uCutAmp;
 uniform float uCutDir;
-uniform vec4 uCalm;
-uniform float uVault;
-uniform float uFold;
 #ifdef OBS_INSTANCED
   varying vec2 vInstFx;
 #endif
@@ -809,10 +796,10 @@ const FRAG_EMISSIVE = /* glsl */ `
     // way INTO the glass along the view ray — it slides against the first as
     // the stone turns, so the light reads as inside the stone, not painted on.
     #if !defined(OBS_REFLECT) && !defined(OBS_LITE)
-    if (obsCut < 0.5 && uVein > 0.001 && abs(vSet) > 0.5 && (vSet > 0.0 || uVault < 0.995)) {
+    if (obsCut < 0.5 && uVein > 0.001 && abs(vSet) > 0.5) {
       vec3 obsVd = normalize(vViewObj);
       float obsV = obsVeinField(vObs, 0.0, 0.0) + 0.5 * obsVeinField(vObs + obsVd * 0.09, 1.0, 0.0);
-      obsInd += uVein * obsV * (1.0 - vFx.z) * uFullIn * (vSet < 0.0 ? 0.6 * (1.0 - uVault) : 1.0);
+      obsInd += uVein * obsV * (1.0 - vFx.z) * uFullIn * (vSet < 0.0 ? 0.6 : 1.0);
     }
     #endif
   #endif
@@ -858,7 +845,7 @@ const FRAG_EMISSIVE = /* glsl */ `
     // vFx.w: a fragment full of light seen through its outer faces (the core).
     float obsWin = vKind > 2.5 ? 0.0 : obsCut > 0.5 ? vFx.x * uCutGlow * 1.2 : uInner * (0.55 + 0.45 * vFx.x) * 0.2 + vFx.w * 0.34 + uWake * 0.9;
     obsWin *= (1.0 - vFx.z) * uFullIn;
-    if (vSet < -0.5) obsWin *= 0.4 * (1.0 - uVault);
+    if (vSet < -0.5) obsWin *= 0.4;
     #if !defined(OBS_REFLECT) && !defined(OBS_LITE)
     if (abs(vSet) < 0.5) {
       // THE CORE: black glass with one point of white fire at its middle. The
@@ -918,7 +905,7 @@ const FRAG_EMISSIVE = /* glsl */ `
       float obsPl = step(vSet, -0.5);
       float obsSpec = pow(obsNH, 240.0) * 2.4 + pow(obsNH, 40.0) * 0.32;
       obsE += uIndigoLin * obsAtt * (obsSpec * (0.5 + 0.5 * obsNL) + 0.07 * obsNL) * (1.0 - obsPl);
-      obsGlint += vec3(0.86, 0.86, 1.0) * obsAtt * (pow(obsNH, 900.0) * 1.2 + obsPl * 0.10 * pow(obsNH, 60.0)) * (1.0 - 0.75 * uVault * obsPl);
+      obsGlint += vec3(0.86, 0.86, 1.0) * obsAtt * (pow(obsNH, 900.0) * 1.2 + obsPl * 0.10 * pow(obsNH, 60.0));
     }
   #endif
   float obsM = max(obsE.r, max(obsE.g, obsE.b));
@@ -967,21 +954,6 @@ if (vSet < 0.5 && obsBevel > 0.5) {
     clearcoatSpecularIndirect *= obsThin;
   #endif
 }
-// THE VAULT: closed round the lens, the plates have only one another to
-// reflect, and the daylight at the far end. A wall whose mirror looks down the
-// length of it is bright; one that looks across it is black.
-if (uVault > 0.001 && vSet < -0.5) {
-  vec3 obsWr = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
-  float obsDown = smoothstep(0.62, 0.995, -obsWr.y);
-  // The daylight thins as it climbs: silver round the far end, black here.
-  float obsFar = smoothstep(0.55, -1.25, vObs.y);
-  float obsSee = 0.015 + (0.10 + 1.35 * obsFar) * obsDown * obsDown * obsDown + 0.08 * smoothstep(0.85, 1.0, obsWr.y);
-  float obsVo = mix(1.0, obsSee, uVault);
-  reflectedLight.indirectSpecular *= obsVo;
-  #ifdef USE_CLEARCOAT
-    clearcoatSpecularIndirect *= obsVo;
-  #endif
-}
 #endif
 `;
 
@@ -991,13 +963,6 @@ if (uVault > 0.001 && vSet < -0.5) {
    fragments are discarded so they write no depth. */
 const FRAG_TAIL = /* glsl */ `
 #include <dithering_fragment>
-// Quiet glass behind the words (the vault): the light keeps off the type.
-if (uCalm.x > 0.001) {
-  vec2 obsSc = gl_FragCoord.xy / uCalm.zw;
-  float obsQ = mix(smoothstep(0.26, 0.56, obsSc.x), smoothstep(0.38, 0.62, obsSc.y), uCalm.y);
-  gl_FragColor.rgb *= 1.0 - uCalm.x * 0.9 * (1.0 - obsQ);
-}
-if (uFold > 0.5) gl_FragColor.rgb /= 1.0 + max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
 {
   float obsA = obsAlpha();
   vec3 obsRgb = gl_FragColor.rgb;

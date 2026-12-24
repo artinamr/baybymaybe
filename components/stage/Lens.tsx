@@ -6,8 +6,9 @@ import * as THREE from "three";
 import { dev, perfFlags } from "@/lib/dev";
 import { sceneState } from "@/lib/sceneState";
 import { intro, perf, ready } from "@/lib/stores";
-import { obsidianUniforms } from "@/shaders/obsidian";
 import { compileFor } from "./compile";
+import { crystalPass } from "./Crystal";
+import { crystal } from "@/lib/crystal";
 import { makeGpuTimer } from "./gpuTimer";
 
 /**
@@ -108,20 +109,10 @@ uniform sampler2D tDil;
 uniform vec2 uTexel;
 uniform vec2 uTileTexel;
 uniform vec2 uEdge;
-uniform float uFold;
 varying vec2 vUv;
 ${COMMON}
-// The vault's light is folded under 1 before the multisample resolve (a plain
-// average of a highlight and black is still a highlight: its edges came out in
-// steps, its thin lines in dashes) and opened again here.
-vec4 lit(vec2 uv) {
-  vec4 c = textureLod(tColor, uv, 0.0);
-  if (uFold > 0.5) c.rgb /= max(0.02, 1.0 - max(c.r, max(c.g, c.b)));
-  return c;
-}
-
 void main() {
-  vec4 center = lit(vUv);
+  vec4 center = textureLod(tColor, vUv, 0.0);
   // The widest blur that can reach this pixel: its tile and the eight round it
   // (dilated once per tile, DIL_FRAG).
   #ifdef LENS_DIL
@@ -159,7 +150,7 @@ void main() {
       float rr = r * sqrt((float(i) + 0.5) / fn);
       vec2 tc = vUv + vec2(cos(ang), sin(ang)) * uTexel * rr;
       ang += 2.39996323;
-      vec4 sc = lit(tc);
+      vec4 sc = textureLod(tColor, tc, 0.0);
       float zs = linDepth(textureLod(tDepth, tc, 0.0).r);
       float ss = coc(zs);
       // What lies behind a sharper pixel may not blur over it.
@@ -220,12 +211,6 @@ export function Lens() {
       return t;
     };
     const main = target(w, h);
-    // THE VAULT'S TARGET. Inside the closed plates the glass fills every
-    // pixel and most of it is out of focus: the scene is drawn there at 0.7
-    // of the size (half the pixels to shade and resolve) and laid out by the
-    // gather. The words are the page's own, so they stay sharp.
-    // (A phone never uses it: lib/choreo.ts.)
-    const small = size.width < 768 ? null : target(Math.round(w * 0.7), Math.round(h * 0.7));
     const tile = new THREE.WebGLRenderTarget(Math.ceil(w / TILE), Math.ceil(h / TILE), {
       type: THREE.HalfFloatType,
       depthBuffer: false,
@@ -238,24 +223,22 @@ export function Lens() {
       minFilter: THREE.NearestFilter,
       magFilter: THREE.NearestFilter,
     });
-    return { main, small, tile, dil };
+    return { main, tile, dil };
   }, [size.width, size.height, dpr]);
   useEffect(() => {
     // Allocated now, not on first use: that is the shatter, and allocating a
     // canvas-sized half-float MSAA target there was a visible hitch mid-scroll.
     gl.initRenderTarget(rts.main);
-    if (rts.small) gl.initRenderTarget(rts.small);
     gl.initRenderTarget(rts.tile);
     gl.initRenderTarget(rts.dil);
     return () => {
       rts.main.dispose();
-      rts.small?.dispose();
       rts.tile.dispose();
       rts.dil.dispose();
     };
   }, [gl, rts]);
 
-  const pass = useMemo(() => {
+  const quads = useMemo(() => {
     const tileMat = new THREE.ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: TILE_FRAG,
@@ -285,7 +268,6 @@ export function Lens() {
           uTexel: { value: new THREE.Vector2() },
           uTileTexel: { value: new THREE.Vector2() },
           uEdge: { value: new THREE.Vector2() },
-          uFold: { value: 0 },
           ...lensUniforms(),
         },
         depthTest: false,
@@ -322,10 +304,10 @@ export function Lens() {
     let dead = false;
     const key = new THREE.WebGLRenderTarget(1, 1);
     Promise.all([
-      compileFor(gl, pass.tileScene, pass.cam, pass.tileScene, key),
-      compileFor(gl, pass.dilScene, pass.cam, pass.dilScene, key),
-      compileFor(gl, pass.scene, pass.cam, pass.scene),
-      ...(pass.scene9 ? [compileFor(gl, pass.scene9, pass.cam, pass.scene9)] : []),
+      compileFor(gl, quads.tileScene, quads.cam, quads.tileScene, key),
+      compileFor(gl, quads.dilScene, quads.cam, quads.dilScene, key),
+      compileFor(gl, quads.scene, quads.cam, quads.scene),
+      ...(quads.scene9 ? [compileFor(gl, quads.scene9, quads.cam, quads.scene9)] : []),
     ]).then(() => {
       if (!dead) passOK.current = true;
     });
@@ -333,7 +315,7 @@ export function Lens() {
       dead = true;
       key.dispose();
     };
-  }, [gl, pass]);
+  }, [gl, quads]);
 
   useFrame(() => {
     // Page sections cover the whole viewport: the film is held and unseen —
@@ -352,19 +334,32 @@ export function Lens() {
     // The lowest performance tier gives the lens up first.
     const A = perf.tier >= 3 || perfFlags.nolens || (!dev.freeze && o <= 0) ? 0 : c.aperture * o * o * (3 - 2 * o);
     gpuT?.poll();
-    const fold = A >= 0.05 && c.fold ? 1 : 0;
-    obsidianUniforms.uFold.value = fold;
+    // THE CLEAR STONE (crystalPass.ts): over the scene while the two cross,
+    // alone while it is all there is to see.
+    const pass = crystalPass.current;
+    if (pass && !pass.ready) pass.warm();
+    const glass = pass?.ready ? crystal.on : 0;
+    if (pass && glass >= 1) {
+      // (At the end it stands on a floor: its shadow there is the scene's.)
+      if (crystal.word === "yours") {
+        gl.setRenderTarget(null);
+        gl.render(scene, camera);
+      }
+      gpuT?.begin("crystal");
+      pass.draw(cam, crystal.word === "ai");
+      gpuT?.end();
+      return;
+    }
     if (A < 0.05) {
       gpuT?.begin("scene");
       gl.setRenderTarget(null);
       gl.render(scene, camera);
+      if (pass && glass > 0) pass.draw(cam, false);
       gpuT?.end();
       return;
     }
     const { tile } = rts;
-    const main = (c.small && rts.small) || rts.main;
-    obsidianUniforms.uCalm.value.z = main.width;
-    obsidianUniforms.uCalm.value.w = main.height;
+    const main = rts.main;
     if (perfFlags.on) main.resolveDepthBuffer = !perfFlags.noresolve;
     gpuT?.begin("scene");
     gl.setRenderTarget(main);
@@ -374,8 +369,8 @@ export function Lens() {
 
     const focus = cam.position.distanceTo(c.target);
     const maxBlur = Math.min(16, (4 + A * 1.2) * dpr);
-    const gatherMat = perfFlags.nodil && pass.mat9 ? pass.mat9 : pass.mat;
-    for (const U of [pass.tileMat.uniforms, gatherMat.uniforms]) {
+    const gatherMat = perfFlags.nodil && quads.mat9 ? quads.mat9 : quads.mat;
+    for (const U of [quads.tileMat.uniforms, gatherMat.uniforms]) {
       U.tDepth.value = main.depthTexture;
       (U.uTexel.value as THREE.Vector2).set(1 / rts.main.width, 1 / rts.main.height);
       U.uNear.value = cam.near;
@@ -386,25 +381,25 @@ export function Lens() {
     }
     gpuT?.begin("tile");
     gl.setRenderTarget(tile);
-    gl.render(pass.tileScene, pass.cam);
+    gl.render(quads.tileScene, quads.cam);
     gpuT?.end();
 
-    const D = pass.dilMat.uniforms;
+    const D = quads.dilMat.uniforms;
     D.tTile.value = tile.texture;
     (D.uTileTexel.value as THREE.Vector2).set(1 / tile.width, 1 / tile.height);
     gl.setRenderTarget(rts.dil);
-    gl.render(pass.dilScene, pass.cam);
+    gl.render(quads.dilScene, quads.cam);
 
     const U = gatherMat.uniforms;
     U.tColor.value = main.texture;
-    U.uFold.value = fold;
     (U.uEdge.value as THREE.Vector2).set(1 / main.width, 1 / main.height);
     U.tTile.value = tile.texture;
     U.tDil.value = rts.dil.texture;
     (U.uTileTexel.value as THREE.Vector2).set(1 / tile.width, 1 / tile.height);
     gpuT?.begin("gather");
     gl.setRenderTarget(null);
-    gl.render(gatherMat === pass.mat ? pass.scene : (pass.scene9 as THREE.Scene), pass.cam);
+    gl.render(gatherMat === quads.mat ? quads.scene : (quads.scene9 as THREE.Scene), quads.cam);
+    if (pass && glass > 0) pass.draw(cam, false);
     gpuT?.end();
   }, 1);
 

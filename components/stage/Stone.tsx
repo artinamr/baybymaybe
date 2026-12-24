@@ -133,7 +133,6 @@ export function Stone() {
   const ndc = useMemo(() => new THREE.Vector2(), []);
   const hits = useMemo<THREE.Intersection[]>(() => [], []);
   const lastMove = useRef(0);
-  const buf = useMemo(() => new THREE.Vector2(), []);
 
   useEffect(() => {
     ready.stone = true;
@@ -162,8 +161,6 @@ export function Stone() {
 
   useFrame(() => {
     syncObsidianUniforms();
-    gl.getDrawingBufferSize(buf);
-    obsidianUniforms.uCalm.value.set(sceneState.u.calm, sceneState.u.calmSide, buf.x, buf.y);
     // The full glass's light fades up after the swap (instant when frozen).
     const w = dev.freeze ? 1 : wake.current.t0 < 0 ? 0 : Math.min(1, (performance.now() - wake.current.t0) / 1400);
     obsidianUniforms.uFullIn.value = w * w * (3 - 2 * w);

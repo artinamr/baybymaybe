@@ -12,6 +12,7 @@ import { CameraRig } from "./CameraRig";
 import { Stone } from "./Stone";
 import { GroundFx } from "./GroundFx";
 import { Mist } from "./Mist";
+import { Crystal } from "./Crystal";
 import { Lens } from "./Lens";
 
 function Bridge() {
@@ -33,6 +34,7 @@ export function Scene() {
       <GroundFx />
       <Mist />
       <Bridge />
+      <Crystal />
       <Lens />
     </>
   );

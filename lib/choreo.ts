@@ -5,12 +5,13 @@ import { ui } from "./stores";
 import { DEG, easeInOutSine, lerp, range } from "./ease";
 import { SLICE_COUNT, STONE } from "./geo/types";
 import { devNum } from "./dev";
-import { COL_C, COL_HOME, COL_K, FLAT_Y, LIFT_Y, SINK, TOWER_C, TOWER_HI, TOWER_LO, TOWER_TOP, sl, stackFoot, towerY } from "./formations";
+import { COL_C, COL_HOME, COL_K, FLAT_Y, LIFT_Y, TOWER_C, TOWER_HI, TOWER_LO, TOWER_TOP, sl, stackFoot, towerY } from "./formations";
+import { COL_YAW, PATH, crystalRow, crystalState } from "./crystal";
 
 /**
  * THE FILM — every scroll-driven value of the home page's 3D, as a pure
  * function of S (film time). Time-based life (the core, the cursor, glints,
- * springs) lives in the Director. The story and the reasons: docs/FILM-33.md.
+ * springs) lives in the Director. The story and the reasons: docs/FILM-34.md.
  *
  *   HERO          the stone on its mirror.
  *   STATEMENT     look up; the pass; the stone crosses the sentence; a
@@ -19,16 +20,14 @@ import { COL_C, COL_HOME, COL_K, FLAT_Y, LIFT_Y, SINK, TOWER_C, TOWER_HI, TOWER_
  *                 comes round to the one place to stand, and it is a perfect
  *                 stone. platforms: a line of light climbs it, cutting it into
  *                 24 exact plates, and plate by plate from the floor up they
- *                 grow into a twisted tower.
- *                 AI automation: the lens looks straight down the well; the
- *                 light sinks through it, every plate it passes turning a
- *                 notch, like a lock.
- *   THE FALL      the lens falls after the light; the plates close round it;
- *                 the last white square goes out.
- *   WHY NERODYN   the vault: the closed stone from within, frame inside frame
- *                 down to one square of daylight; it turns with each claim,
- *                 opens at its heart, and lets the lens out. Closed again, a
- *                 line of light heals its joints: the whole stone, colossal.
+ *                 grow into a twisted tower, which closes, the lens drawing
+ *                 back, into the whole stone again, colossal and black.
+ *   ONE THING INSIDE (lib/crystal.ts, the traced glass)
+ *                 AI automation: the black draws in on itself and leaves clear
+ *                 cut glass; the one black stone is small, and alive, inside.
+ *                 why nerodyn: the lens goes in through the front facet; every
+ *                 facet shows the same one; and out, as the black grows back
+ *                 until it fills the glass: whole.
  *   LET'S TALK    down to the floor's own level: the stone and its reflection.
  */
 
@@ -68,20 +67,14 @@ export const plan = {
   /**
    * THE CUT: a level plane climbing the stone (its own object y). Below it the
    * stone is plates, above it still the shards. −10 all shards · 10 all plates.
-   * `heal`: it climbs again at the end, and leaves the stone whole below it.
    */
   cut: -10,
-  heal: false,
-  /** Which form the plates are in (for the hand and the light): 0 none · 1 stack · 2 tower · 3 the well from above · 4 closing. */
+  /** Which form the plates are in (for the hand and the light): 0 none · 1 stack · 2 tower · 3 closing. */
   form: 0,
   /** The core, once it is free of the shards: its height (world) and size. */
   free: false,
   coreY: 0,
   coreK: 0.34,
-  /** 0..1 the light has worked down the whole well. */
-  ai: 0,
-  /** How far below its own place the film is standing (world y; the fall), as the camera carries it. */
-  sink: 0,
   /** THE LOCK: the place to stand (world), the same in the stone's own space, and 0..1 how close the film is to standing there. */
   lockC: new THREE.Vector3(),
   lockEye: new THREE.Vector3(),
@@ -101,20 +94,10 @@ const LOCK = [3.42, 3.92];
 const CUT = [3.72, 3.9];
 /** The tower: laid plate by plate from the floor up. */
 const BUILD = [3.9, 4.62];
-/** The light sinks down the well. */
-const AI = [5.06, 5.92];
-/** The plates close round the falling lens. */
-const FALL = [5.98, 6.8];
-/** The vault: from here it stands in its own place (it is filmed SINK lower while the lens falls into it). */
-const VAULT = 7.3;
-/** The frame is glass from edge to edge between these (the page's words and bar turn to paper). */
-const INSIDE = [6.3, 8.44];
-/** The vault's star: turned for the second claim, home again for the third. */
-const STAR = [7.7, 8.0, 8.28, 8.5];
-/** It opens at its heart, and closes behind the lens. */
-const SLIT = [8.42, 8.72, 8.94, 9.08];
-/** The line of light that heals its joints. */
-const HEAL = [9.05, 9.21];
+/** The tower closes into the whole stone. */
+const CLOSE = [4.78, 5.07];
+/** The plates' last frame: from here on the stone is one piece. */
+const WHOLE = 5.3;
 
 /** The disciplines' and the WHY claims' windows in S: in lib/beats.ts (three-free, for the page's chapters). */
 
@@ -150,13 +133,15 @@ function stackY(S: number): number {
   const h = Math.max(w - Math.abs(over - rest), 0) / w;
   return Math.max(over, rest) + h * h * w * 0.25;
 }
-/** The light in the well at S (world y): from over the last plate down to the foot. */
-function lightAt(S: number): number {
-  return lerp(TOWER_TOP + 1.5, towerY(TOWER_LO) + 0.2, easeInOutSine(range(S, AI[0], AI[1])));
-}
 
 /** A tablet held upright (home.css has the same test). */
 const upright = (L: Layout) => L.mode !== "mobile" && L.vw < 1100 && L.vh >= L.vw * 1.2;
+
+/** Where the clear stone's own table has the lens at S, as a key. */
+function pathKey(S: number, L: Layout): Key {
+  const r = crystalRow(S, L, new Array<number>(NCH).fill(0));
+  return { S, pivot: [r[0], r[1], r[2]], az: r[3], el: r[4], dist: Math.exp(r[5]) / (2 * Math.tan((r[6] * DEG) / 2)), fov: r[6], pp: [r[7], r[8]], roll: r[9] };
+}
 
 function keys(L: Layout): Key[] {
   const mob = L.mode === "mobile";
@@ -170,7 +155,6 @@ function keys(L: Layout): Key[] {
   const T = (d: number) => (pt ? d / 0.74 : d);
   const cY = STONE.centerY;
   const lY = cY + LIFT_Y;
-  const CC: [number, number, number] = [COL_C.x, COL_C.y, COL_C.z];
   const floorD = (d: number) => (mob ? d / 0.42 : d);
   return [
     { S: 0, pivot: [0, cY, 0], az: 0, el: 4, dist: heroD, fov: 30, pp: heroPP },
@@ -201,37 +185,21 @@ function keys(L: Layout): Key[] {
     { S: 4.1, pivot: [0, mob ? TOWER_C.y - 1.5 : 0.2, 0], az: -306, el: mob ? -4 : -9, dist: mob ? 34 : T(8.6), fov: mob ? 36 : 50, pp: pp(0.34, 0.5), roll: 1.5 },
     { S: 4.36, pivot: [0, mob ? TOWER_C.y - 0.5 : 1.7, 0], az: -318, el: mob ? -5 : -20, dist: mob ? 38 : T(8.4), fov: mob ? 36 : 57, pp: pp(0.33, 0.5), roll: 1.5 },
     { S: 4.7, pivot: [0, mob ? TOWER_C.y : 2.9, 0], az: -332, el: mob ? -5 : -28, dist: mob ? 40 : T(8.6), fov: mob ? 36 : 60, pp: pp(0.33, 0.5) },
-    // …then up past every plate and over the top.
-    { S: 4.92, pivot: [0, 8.2, 0], az: -352, el: 22, dist: mob ? 26 : T(10.5), fov: mob ? 38 : 50, pp: pp(0.42, 0.5), roll: -2 },
-    // AI AUTOMATION: straight down the well: frame inside frame, turning into
-    // the depth, the light sinking through them.
-    { S: 5.12, pivot: [0, TOWER_TOP - 3, 0], az: -372, el: 80, dist: mob ? 17 : T(9.2), fov: mob ? 40 : 46, pp: pp(0.66, 0.53) },
-    { S: 5.45, pivot: [0, TOWER_TOP - 3, 0], az: -386, el: 86, dist: mob ? 16 : T(8.6), fov: mob ? 40 : 46, pp: pp(0.675, 0.53) },
-    { S: 5.84, pivot: [0, TOWER_TOP - 3, 0], az: -398, el: 86, dist: mob ? 15.5 : T(8.3), fov: mob ? 40 : 46, pp: pp(0.675, 0.53) },
-    { S: 5.97, pivot: [0, TOWER_TOP - 3, 0], az: -402, el: 86, dist: mob ? 15 : T(8.2), fov: mob ? 40 : 46, pp: pp(0.675, 0.53) },
-    // THE FALL: over the edge and down, after the light. (From here the
-    // pivot is the colossus's own centre, carried `plan.sink` below its place.)
-    { S: 6.22, pivot: [0, CC[1] + 4.4, 0], az: -412, el: 86, dist: mob ? 9 : 6.4, fov: 54, pp: mob ? [0.5, 0.42] : pt ? [0.6, 0.38] : [0.62, 0.5], roll: 2 },
-    { S: 6.56, pivot: CC, az: -430, el: 85, dist: 5.6, fov: 66, pp: mob ? [0.5, 0.42] : pt ? [0.6, 0.38] : [0.62, 0.5], roll: 3 },
-    // THE VAULT, looking down it: frame inside frame, the light hanging in
-    // the middle, one square of daylight at the bottom.
-    { S: 6.9, pivot: CC, az: -446, el: 82, dist: 4.4, fov: 66, pp: mob ? [0.5, 0.36] : pt ? [0.6, 0.38] : [0.66, 0.5], roll: 2 },
-    { S: 7.3, pivot: CC, az: -458, el: 79, dist: 4.0, fov: 64, pp: mob ? [0.5, 0.33] : pt ? [0.6, 0.38] : [0.68, 0.5], roll: 1 },
-    { S: 7.62, pivot: CC, az: -466, el: 77, dist: 3.9, fov: 63, pp: mob ? [0.5, 0.33] : pt ? [0.6, 0.38] : [0.68, 0.5], roll: 1 },
-    { S: 8.0, pivot: CC, az: -484, el: 80, dist: 4.1, fov: 66, pp: mob ? [0.5, 0.33] : pt ? [0.6, 0.38] : [0.68, 0.5], roll: 0 },
-    { S: 8.2, pivot: CC, az: -492, el: 80, dist: 4.1, fov: 66, pp: mob ? [0.5, 0.33] : pt ? [0.6, 0.38] : [0.68, 0.5], roll: 0 },
-    // It opens; the lens comes level with the slit of daylight…
-    { S: 8.45, pivot: CC, az: -512, el: 58, dist: 3.1, fov: 62, pp: mob ? [0.5, 0.35] : pt ? [0.6, 0.38] : [0.66, 0.5], roll: -1 },
-    { S: 8.66, pivot: CC, az: -536, el: 10, dist: 3.4, fov: 60, pp: mob ? [0.5, 0.38] : pt ? [0.6, 0.38] : [0.66, 0.5], roll: -1 },
-    // …and leaves through it, backwards, the light burning between the halves.
-    { S: 8.86, pivot: CC, az: -558, el: 0, dist: mob ? 17 : 10, fov: 50, pp: mob ? [0.5, 0.36] : pt ? [0.6, 0.38] : [0.67, 0.5] },
-    { S: 9.08, pivot: [0, 8.0, 0], az: -598, el: -11, dist: D(27), fov: 44, pp: pp(0.69, 0.51) },
-    { S: 9.3, pivot: [0, 7.7, 0], az: -628, el: -16, dist: D(31), fov: 44, pp: pp(0.7, 0.52) },
+    // The lens leaves first, back to where the whole tower stands in the frame…
+    { ...pathKey(PATH[0], L), S: 4.9, az: -356 },
+    // …and it closes into the whole stone.
+    pathKey(PATH[0], L),
+    pathKey(PATH[0] + 0.12, L),
+    // (…ONE THING INSIDE is filmed by its own table, lib/crystal.ts…)
+    pathKey(PATH[1] - 0.12, L),
+    pathKey(PATH[1], L),
+    // …and whole again.
+    { S: 9.3, pivot: [0, 7.7, 0], az: -538, el: -16, dist: D(31), fov: 44, pp: pp(0.7, 0.52) },
     // LET'S TALK: down to the floor's own level: the stone whole on its
     // reflection, the words standing on the floor with it (Audit.tsx).
-    { S: 9.9, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -642, el: 0.6, dist: floorD(56), fov: 30, pp: mob ? [0.5, 0.47] : [0.52, 0.7] },
-    { S: M0 + 0.5, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -644, el: 0.6, dist: mob ? floorD(60) : 60, fov: 30, pp: mob ? [0.5, 0.47] : [0.52, 0.7] },
-    { S: M0 + 1.25, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -634, el: 1.0, dist: mob ? floorD(65) : 64, fov: 30, pp: mob ? [0.5, 0.46] : [0.52, 0.7] },
+    { S: 9.9, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -552, el: 0.6, dist: floorD(56), fov: 30, pp: mob ? [0.5, 0.47] : [0.52, 0.7] },
+    { S: M0 + 0.5, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -554, el: 0.6, dist: mob ? floorD(60) : 60, fov: 30, pp: mob ? [0.5, 0.47] : [0.52, 0.7] },
+    { S: M0 + 1.25, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -544, el: 1.0, dist: mob ? floorD(65) : 64, fov: 30, pp: mob ? [0.5, 0.46] : [0.52, 0.7] },
   ];
 }
 
@@ -363,36 +331,31 @@ const STONE_YAW = -100;
  * Fill every scroll-driven field of sceneState (+ the fragment plan).
  * Pure in (S, L) except for reading ui.focusTier.
  */
-export function evaluate(S: number, _time: number, L: Layout, out: SceneState): void {
-  // The fall is filmed SINK below the colossus's own place: the camera's
-  // pivot goes down to it as it falls, and once the glass is all round it
-  // (VAULT) everything steps back up together: from in there nothing can be
-  // seen to move (the rig carries its springs across: frameDelta).
+export function evaluate(S: number, time: number, L: Layout, out: SceneState): void {
   const spl = splineFor(L);
   plan.lockNew = findLock(spl);
-  const r = sampleSpline(spl, S, _r);
-  plan.sink = S < VAULT ? SINK * smoother(range(S, FALL[0], 6.4)) : 0;
-  r[1] += plan.sink;
+  const r = S > PATH[0] && S < PATH[1] ? crystalRow(S, L, _r) : sampleSpline(spl, S, _r);
   writeCamera(r, out);
   out.cam.cut = false;
   const u = out.u;
   const env = out.env;
-  // The plates have left the tower (they close, stand closed, open and shut again)…
-  const vault = S >= FALL[0] && S < HEAL[1];
-  // …and the stone is whole again.
-  const landed = S >= HEAL[1];
-  const colossal = vault || landed;
+  // The plates are leaving the tower for the whole stone…
+  const closing = S >= CLOSE[0] && S < WHOLE;
+  // …and it is one piece.
+  const landed = S >= WHOLE;
+  const colossal = closing || landed;
+  crystalState(S, time);
+  // (Under the traced glass nothing of the scene is drawn: the stone's own look only matters at its ends.)
+  const back = smoother(range(S, 8.9, 9.1));
 
   /* ---- the stone: where it stands, how big, how turned ----------------- */
   plan.lift = 0.22 * Math.sin(Math.PI * easeInOutSine(range(S, 0.05, 0.7)));
-  const colYaw = 322;
   if (!colossal) {
     // It rises off its reflection as it breaks, and holds there, opened.
     plan.home.set(0, stackY(S), 0);
     plan.K = 1;
   } else {
     plan.home.copy(COL_HOME);
-    plan.home.y += plan.sink;
     plan.K = COL_K;
   }
   // At rest on the floor it lifts off its reflection, a little, for the last word.
@@ -400,18 +363,17 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   if (landed) plan.home.y += 0.3 * COL_K * float;
   out.stone.home.copy(plan.home);
   if (S < 1.2) out.stone.home.y = plan.lift;
-  if (S >= BUILD[0] && S < FALL[0]) out.stone.home.set(0, 0, 0);
+  if (S >= BUILD[0] && !colossal) out.stone.home.set(0, 0, 0);
   // The size the floor sees (its shadow, its reflection's reach).
-  out.stone.scale = colossal ? COL_K : lerp(1, 3, smoother(range(S, BUILD[0], BUILD[0] + 0.3)));
-  out.stone.visible = !vault || S > 8.86;
+  out.stone.scale = landed ? COL_K : lerp(lerp(1, 3, smoother(range(S, BUILD[0], BUILD[0] + 0.3))), COL_K, smoother(range(S, CLOSE[0], CLOSE[1])));
+  out.stone.visible = true;
   // One continuous turn: the hero's, the statement's, the stack's; the
   // colossus stands showing a corner (like the hero), and turns slowly at the end.
   plan.yaw =
     colossal
-      ? (colYaw + 30 * smoother(range(S, 9.3, M0 + 1.2))) * DEG
+      ? (COL_YAW + 30 * smoother(range(S, 9.3, M0 + 1.2))) * DEG
       : (20 - 80 * smoother(range(S, 0.05, 0.7)) - 40 * smoother(range(S, 1.0, 2.2)) - 60 * smoother(range(S, BUILD[0], BUILD[1]))) * DEG;
   plan.burstT = range(S, SHATTER[0] + 0.12, HOMING[1]);
-  plan.ai = range(S, AI[0], AI[1]);
 
   /* ---- the shards ---------------------------------------------------- */
   plan.gap = 0;
@@ -440,24 +402,15 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
     plan.swirl = 0.5;
     plan.swirlC.set(0, STONE.centerY, 0);
     plan.arc = 0.25;
-  } else if (S < HEAL[0]) set("F4", "F4", 0, 0);
+  } else if (!landed) set("F4", "F4", 0, 0);
   else set("F7", "F7", 0, 0);
 
   /* ---- the plates ---------------------------------------------------- */
   // The cut climbs from the point to the crown; behind it the plates part.
   const cutY0 = STONE.culet[1] - 0.05;
   const cutY1 = STONE.apex[1] + 0.05;
-  plan.heal = S >= HEAL[0];
-  plan.cut = plan.heal
-    ? S >= HEAL[1]
-      ? 10
-      : lerp(cutY0, cutY1, easeInOutSine(range(S, HEAL[0], HEAL[1])))
-    : S < CUT[0]
-      ? -10
-      : S > CUT[1]
-        ? 10
-        : lerp(cutY0, cutY1, easeInOutSine(range(S, CUT[0], CUT[1])));
-  plan.form = landed || S < CUT[0] ? 0 : S < BUILD[0] ? 1 : S < 4.9 ? 2 : vault ? 4 : 3;
+  plan.cut = landed ? -10 : S < CUT[0] ? -10 : S > CUT[1] ? 10 : lerp(cutY0, cutY1, easeInOutSine(range(S, CUT[0], CUT[1])));
+  plan.form = landed || S < CUT[0] ? 0 : S < BUILD[0] ? 1 : closing ? 3 : 2;
   // The plate the cut is at, a little behind it: joints open once they are cut.
   const at = ((lerp(cutY0, cutY1, easeInOutSine(range(S, CUT[0], CUT[1]))) - cutY0) / (cutY1 - cutY0)) * SLICE_COUNT;
   sl.open = S < CUT[0] ? -4 : at - 1.2 + 5 * range(S, CUT[1], CUT[1] + 0.1);
@@ -467,20 +420,14 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   sl.y = stackY(S);
   sl.yaw = plan.yaw;
   sl.rise = S < BUILD[0] ? -10 : riseAt(S);
-  sl.towerYaw = (-190 + 24 * smoother(range(S, BUILD[0], AI[1]))) * DEG;
-  sl.lightY = S < AI[0] ? 1e3 : lightAt(S);
-  sl.fall = range(S, FALL[0], FALL[1]);
-  sl.lid = range(S, 6.9, 7.2);
-  sl.point = range(S, SLIT[0] + 0.1, SLIT[1]);
-  sl.star = range(S, STAR[0], STAR[1]) * (1 - range(S, STAR[2], STAR[3]));
-  sl.slit = 5.2 * smoother(range(S, SLIT[0], SLIT[1])) * (1 - smoother(range(S, SLIT[2], SLIT[3])));
+  sl.towerYaw = (-190 + 24 * smoother(range(S, BUILD[0], CLOSE[1]))) * DEG;
+  sl.close = range(S, CLOSE[0], CLOSE[1]);
   sl.colYaw = plan.yaw;
   sl.colY = plan.home.y;
 
   /* ---- the core ------------------------------------------------------ */
   // Laid bare by the burst; the light in the stack's well, rising with it;
-  // over the last plate; then down the tower's well, and the heart of the
-  // stone that closes round it.
+  // over the last plate; then down into the stone that closes round it.
   plan.free = S >= CUT[0] && !landed;
   plan.coreK = 0.4;
   plan.coreY = sl.y + STONE.centerY;
@@ -488,11 +435,7 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
     plan.coreK = lerp(0.4, 0.62, smoother(range(S, BUILD[0] + 0.2, BUILD[1])));
     plan.coreY = lerp(plan.coreY, TOWER_TOP + 1.5, smoother(range(S, BUILD[1] - 0.16, BUILD[1] + 0.02)));
   }
-  if (S >= AI[0]) plan.coreY = lightAt(S);
-  if (vault) {
-    const f = smoother(range(S, FALL[0], 6.5));
-    plan.coreY = lerp(lightAt(S), COL_C.y + plan.sink, f);
-  }
+  if (closing) plan.coreY = lerp(TOWER_TOP + 1.5, COL_C.y, smoother(range(S, CLOSE[0], CLOSE[0] + 0.2)));
   out.formation.a = plan.a;
   out.formation.b = plan.b;
   out.formation.mix = plan.mix;
@@ -500,7 +443,7 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   /* ---- the place: the studio, all the way ---------------------------- */
   // Paper and a mirror floor. After the hero the page shows a faint cove (the
   // floor meeting the backdrop) and a soft pool of light behind the subject.
-  env.mirror = vault && S < 8.86 ? 0 : 1;
+  env.mirror = 1;
   env.sky = 0;
   env.inCloud = 0;
   env.flat = 0;
@@ -516,10 +459,10 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   env.floodLight = 0;
 
   /* ---- material uniforms --------------------------------------------- */
-  // Mark seams: they wake in the pass, burn before the shatter, flare as the
-  // lens leaves the colossus, and draw it at rest.
+  // Mark seams: they wake in the pass, burn before the shatter, and draw the
+  // whole stone at rest.
   let seam = 0.35 * range(S, 0.5, 0.62) * (1 - range(S, 1.0, 1.3)) + 0.9 * bump(S, 1.95, 2.2, 2.4);
-  if (colossal) seam = 0.55 * smoother(range(S, 9.2, 9.9)) + 0.5 * bump(S, HEAL[0] - 0.02, HEAL[1], 9.6);
+  if (landed) seam = 0.55 * smoother(range(S, 9.2, 9.9));
   u.seam = seam;
   u.levelSeam = 0;
 
@@ -534,22 +477,22 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   u.fogNear = Math.max(60, out.cam.dist * 1.8);
   u.fogFar = Math.max(90, out.cam.dist * 3.6);
 
-  u.vein = 1 + 0.9 * Math.sin(Math.PI * range(S, 0.3, 0.9)) + 0.6 * bump(S, 1.7, 2.2, 2.5) + 0.6 * bump(S, HEAL[0], HEAL[1], 9.7);
+  u.vein = 1 + 0.9 * Math.sin(Math.PI * range(S, 0.3, 0.9)) + 0.6 * bump(S, 1.7, 2.2, 2.5);
   u.dusk = 0;
   u.inner = 0.32 + 0.3 * Math.sin(Math.PI * range(S, 0.3, 0.9)) + (landed ? 0.25 * smoother(range(S, 9.6, M0 + 0.6)) : 0);
   u.floors = 0;
   // (The glow that fills the stone before it breaks is gone by the time the
   // pieces part — carried out on them it read as flat purple.)
   u.wake = landed ? 0.18 * smoother(range(S, 9.9, M0 + 0.8)) : 0.35 * bump(S, 1.9, 2.2, 2.31);
-  // THE LINE OF LIGHT: the cut's own edge climbing the stone (and, at the
-  // end, healing it).
+  // THE LINE OF LIGHT: the cut's own edge climbing the stone.
   u.riseY = -2;
   u.riseAmp = 0;
   u.cutAmp = plan.cut > -10 && plan.cut < 10 ? 1 : 0;
-  u.cutDir = plan.heal ? -1 : 1;
+  u.cutDir = 1;
   u.cutY = plan.cut;
   // The mirror: the studio's floor, deepest at the end.
-  u.reflect = vault ? 1 - smoother(range(S, FALL[0], 6.2)) + smoother(range(S, 8.9, 9.1)) : 1 + (landed ? 0.2 * smoother(range(S, 9.4, 10.0)) : 0);
+  // (Drawn back from, the closing stone lifts clear of it: the clear glass hangs in the white.)
+  u.reflect = colossal ? 1 - smoother(range(S, CLOSE[0], 4.98)) + back + 0.2 * smoother(range(S, 9.4, 10.0)) : 1;
   u.reflLen = colossal ? lerp(1.1, 1.7, smoother(range(S, 9.4, 10.0))) : 1.1;
   u.floorY = FLAT_Y;
   // The white room on the glass's grazing faces — from the break on.
@@ -557,14 +500,14 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
   u.crisp = (DEV_CRISP ?? 1) * smoother(range(S, 2.2, 2.45));
   // Broken faces are conchoidal, and the core is a light on the glass round
   // it: from the break until the stone has closed (whole, it shows neither).
-  u.conch = (DEV_CONCH ?? 1) * smoother(range(S, 2.2, 2.45));
-  u.coreLight = landed ? 0 : (DEV_CORE ?? 1) * (0.9 * smoother(range(S, 2.5, 2.9)) + 0.3 * smoother(range(S, AI[0] - 0.1, AI[0] + 0.15)));
-  u.coreReach = 1.7 * lerp(1, 2.2, smoother(range(S, BUILD[0], BUILD[0] + 0.3))) * lerp(1, 1.2, smoother(range(S, 6.3, 6.8)));
+  u.conch = landed ? 0 : (DEV_CONCH ?? 1) * smoother(range(S, 2.2, 2.45));
+  u.coreLight = landed ? 0 : (DEV_CORE ?? 1) * 0.9 * smoother(range(S, 2.5, 2.9)) * (1 - smoother(range(S, CLOSE[1] - 0.12, CLOSE[1])));
+  u.coreReach = 1.7 * lerp(1, 2.2, smoother(range(S, BUILD[0], BUILD[0] + 0.3)));
   u.mistAlpha = 1 - range(S, 0.3, 0.8);
   u.mistClipY = L.hero.mistClipY;
   // (At the lock nothing may give the pieces away: no light with a place of
   // its own, no lens, no reflection on the floor.)
-  u.cursorLight = (S > 2.3 ? 4 : 8) * (1 - plan.lock) * (S > 8.9 ? 0 : 1);
+  u.cursorLight = (S > 2.3 ? 4 : 8) * (1 - plan.lock) * (S > 4.9 ? 0 : 1);
   u.coreLight *= 1 - plan.lock;
   u.reflect *= 1 - smoother(range(S, 2.75, 3.1)) * (1 - smoother(range(S, LOCK[1], LOCK[1] + 0.2)));
   out.cam.par = 1 + 2.2 * plan.lock;
@@ -578,29 +521,10 @@ export function evaluate(S: number, _time: number, L: Layout, out: SceneState): 
     ap = 8.5 * smoother(range(S, 2.15, 2.4));
     ap = lerp(ap, 0, smoother(range(S, 3.12, LOCK[0] - 0.06)));
     ap = lerp(ap, 4, smoother(range(S, LOCK[1], 4.2)));
-    ap = lerp(ap, 3, smoother(range(S, 4.5, 4.9)));
-    ap = lerp(ap, 5.5, smoother(range(S, 5.98, 6.3)));
-    // In the vault: a little, for its depth. Nothing after: the whole stone
-    // stands crisp, as in the hero.
-    ap = lerp(ap, 3, smoother(range(S, 6.42, 6.7)));
-    ap = lerp(ap, 0, smoother(range(S, 8.5, 8.8)));
+    // Nothing once it is whole: the stone stands crisp, as in the hero, and the clear glass is its own optics.
+    ap = lerp(ap, 0, smoother(range(S, 4.66, 4.92)));
   }
   out.cam.aperture = ap;
-
-  /* ---- inside the stone ---------------------------------------------- */
-  // The frame is dark glass from edge to edge.
-  u.inside = S > INSIDE[0] && S < INSIDE[1] ? 1 : 0;
-  // Closed round it, only the far end lets the day in.
-  u.vault = smoother(range(S, 6.24, 6.6)) * (1 - smoother(range(S, 8.46, 8.7)));
-  // …and quiet behind the words (their column on a wide screen, the lower part on a phone).
-  u.calm = smoother(range(S, 6.75, 7.0)) * (1 - smoother(range(S, 8.42, 8.62)));
-  u.calmSide = L.mode === "mobile" || upright(L) ? 1 : 0;
-  // The hand's area light cannot shine through the walls.
-  u.cursorLight *= 1 - u.vault;
-  // The frame is glass from edge to edge: the lens's smaller target. (A phone
-  // has a quarter of the pixels to fill: it keeps them all.)
-  out.cam.fold = S > 6.22 && S < 8.62;
-  out.cam.small = out.cam.fold && L.mode !== "mobile";
 
   /* ---- chapter hooks ------------------------------------------------- */
   out.tiers.visible = false;

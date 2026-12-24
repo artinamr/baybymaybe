@@ -5,7 +5,7 @@ import type { Formation } from "./sceneState";
 import { DEG, clamp01, easeInOutCubic, easeLock, lerp, mulberry32 } from "./ease";
 
 /**
- * THE FORMS OF THE STONE (home film, lib/choreo.ts, docs/FILM-33.md). One
+ * THE FORMS OF THE STONE (home film, lib/choreo.ts, docs/FILM-34.md). One
  * stone, cut two ways:
  *
  *   the SHARDS (40)  how it breaks: whole (F0), thrown out (F1), THE LOCK (F4),
@@ -20,9 +20,8 @@ import { DEG, clamp01, easeInOutCubic, easeLock, lerp, mulberry32 } from "./ease
  *               light burning in the well
  *       tower   PLATFORMS: plate by plate from the floor up it grows into a
  *               tower, each plate turned a little further than the one below
- *               AI AUTOMATION: the light sinks down the well; every plate it
- *               passes turns a notch, like a lock
- *       closed  THE FALL: the plates close, colossal, round the falling lens
+ *       closed  from the foot up the plates turn square, spread and close into
+ *               the whole stone again, colossal (what AI automation starts from)
  *
  * A slice's pose is four numbers on the axis (height, turn, width, thickness),
  * blended as numbers, never as matrices: every move is exact and the plates
@@ -77,12 +76,6 @@ const TOWER_R = 2.05;
 const TOWER_Y0 = 0.62;
 /** Each plate is turned this far from the one below. */
 const TOWER_TWIST = 8 * DEG;
-/** A plate the light has passed has turned this much (a square: half a quarter). */
-const NOTCH = 45 * DEG;
-
-/** The closed stone opens under this plate: at its heart. */
-export const SLIT_K = 13;
-
 /** World height of tower plate k's middle (fractional k is fine). */
 export const towerY = (k: number) => FLAT_Y + TOWER_Y0 + (k - TOWER_LO) * PITCH;
 export const TOWER_TOP = towerY(TOWER_HI);
@@ -94,10 +87,6 @@ export const COL_K = 7;
 export const COL_HOME = new THREE.Vector3(0, FLAT_Y - STONE.floorY * COL_K, 0);
 /** The colossus's centre (world). */
 export const COL_C = new THREE.Vector3(0, COL_HOME.y + STONE.centerY * COL_K, 0);
-/** The heart of the sealed colossus, as a fraction of the stone: small enough for the lens to stand beside it inside. */
-export const HEART_IN = 0.07;
-/** THE FALL happens this far below the colossus's own place, so the lens has the whole tower to fall through; the film steps back up in the dark, when nothing can be seen to move (choreo.ts). */
-export const SINK = -7.4;
 
 const Y = new THREE.Vector3(0, 1, 0);
 const _v = new THREE.Vector3();
@@ -330,19 +319,9 @@ export const sl = {
   /** The tower: the plate being laid right now (continuous). */
   rise: -10,
   towerYaw: 0,
-  /** The well's own slow turn, already in towerYaw: the plates close to the nearest quarter from there. */
-  turn: 0,
-  /** Where the light is in the well (world y). */
-  lightY: 100,
-  /** 0..1 the plates closing round the lens; the crown's tip after it is through; the point (the last square of daylight) last of all. */
-  fall: 0,
-  lid: 0,
-  point: 0,
-  /** Closed: 0..1 every other plate turned the other way (a star of frames), and the slit it opens at its heart (world units). */
-  star: 0,
-  slit: 0,
+  /** 0..1 the plates closing into the whole stone; its turn, and where its origin stands (world y). */
+  close: 0,
   colYaw: 0,
-  /** Where the closed stone's origin stands (world y). */
   colY: 0,
   /** The hand: each plate's own share of the tower's twist (rad), and how far it is drawn aside (world x, z) with its lean (the Director runs the wave along the plates). */
   wind: new Float32Array(SLICE_COUNT),
@@ -350,14 +329,8 @@ export const sl = {
   bendZ: new Float32Array(SLICE_COUNT),
 };
 
-/** What a slice says about its light, beyond its pose (read right after sliceTarget). */
-export const sfx = {
-  /** 0..1 this plate is laid in the tower · it has turned its notch · the light is passing it now · light left in it */
-  seat: 0,
-  done: 0,
-  pass: 0,
-  trail: 0,
-};
+/** What a slice says beyond its pose (read right after sliceTarget): 0..1 it is laid in the tower · it is closed into the stone. */
+export const sfx = { seat: 0, shut: 0 };
 
 /** How open joint j is (the cut's front passes it from below). */
 const jointOpen = (j: number) => (j <= 0 || j >= SLICE_COUNT ? 0 : easeLock(clamp01((sl.open - j) / 3.2)));
@@ -404,9 +377,7 @@ export function sliceTarget(i: number, out: Pose): void {
   /* the tower */
   const m = laid(k);
   sfx.seat = m;
-  sfx.done = 0;
-  sfx.pass = 0;
-  sfx.trail = 0;
+  sfx.shut = 0;
   if (m > 0) {
     const e = easeLock(m);
     const g = clamp01(e);
@@ -414,12 +385,7 @@ export function sliceTarget(i: number, out: Pose): void {
       const mid = (k - (TOWER_LO + TOWER_HI) / 2) / (TOWER_N / 2);
       const tw = (TOWER_R * (1 - 0.13 * mid * mid)) / p.r;
       const ty = towerY(k);
-      // The light sinks past it: it turns a notch behind the light.
-      const dy = (ty - sl.lightY) / PITCH;
-      sfx.done = easeLock(clamp01((dy + 0.2) / 1.7));
-      sfx.pass = Math.exp(-dy * dy * 0.22);
-      sfx.trail = dy > 0 ? Math.min(1, dy / 1.2) * Math.exp(-dy / 7) : 0;
-      const trot = sl.towerYaw + TOWER_TWIST * (k - (TOWER_LO + TOWER_HI) / 2) + NOTCH * sfx.done + sl.wind[k];
+      const trot = sl.towerYaw + TOWER_TWIST * (k - (TOWER_LO + TOWER_HI) / 2) + sl.wind[k];
       y = lerp(y, ty, e);
       // It screws home: most of a quarter turn as it drops into place.
       rot = lerp(rot, trot, g) - (1 - g) * g * 2.6;
@@ -436,23 +402,16 @@ export function sliceTarget(i: number, out: Pose): void {
     }
   }
   /* closed, colossal */
-  if (sl.fall > 0) {
-    // From the top down: the plates the lens has passed close first; the
-    // crown's own tip only once the lens is under it.
-    const d = 0.42 * (1 - k / (SLICE_COUNT - 1));
-    const c = k > TOWER_HI ? glide(sl.lid) : k === 0 ? glide(sl.point) : glide(clamp01((sl.fall - d) / 0.58));
+  if (sl.close > 0) {
+    // From the foot up, the way it was built.
+    const c = glide(clamp01((sl.close - 0.38 * (k / (SLICE_COUNT - 1))) / 0.62));
+    sfx.shut = c;
     if (c > 0) {
-      const still = -190 * DEG + sl.turn + TOWER_TWIST * (k - (TOWER_LO + TOWER_HI) / 2) + NOTCH;
-      const q = Math.PI / 2;
       // (A square: the nearest quarter is home, and one more for the turn of it.)
-      let goal = sl.colYaw + (Math.round((still - sl.colYaw) / q) + 1) * q;
-      if (sl.star > 0) {
-        // The star: a wave from the crown down, each plate locking home.
-        const e = easeLock(clamp01((sl.star - 0.5 * (1 - k / (SLICE_COUNT - 1))) / 0.5));
-        goal += (k % 2 ? 1 : -1) * 22.5 * DEG * e;
-      }
-      goal += sl.wind[k];
-      const home = sl.colY + COL_K * p.cy + (k >= SLIT_K ? 0.5 : -0.5) * sl.slit;
+      const q = Math.PI / 2;
+      const still = sl.towerYaw + TOWER_TWIST * (k - (TOWER_LO + TOWER_HI) / 2);
+      const goal = sl.colYaw + (Math.round((still - sl.colYaw) / q) - 1) * q;
+      const home = sl.colY + COL_K * p.cy;
       // (The tips' plates, gone into the light, open again in their own places.)
       y = p.inTower ? lerp(y, home, c) : home;
       rot = lerp(rot, goal, c);
@@ -465,7 +424,7 @@ export function sliceTarget(i: number, out: Pose): void {
   const sn = Math.sin(rot);
   out.pos.set((cs * p.cx + sn * p.cz) * w * ax + sl.bendX[k], y, (-sn * p.cx + cs * p.cz) * w * ax + sl.bendZ[k]);
   out.quat.setFromAxisAngle(Y, rot);
-  // Drawn aside, a plate leans with the line it is on (the well is a tube, not a deck of cards).
+  // Drawn aside, a plate leans with the line it is on (a tower bends, it is not a deck of cards).
   const kb = Math.min(SLICE_COUNT - 1, k + 1);
   const ka = Math.max(0, k - 1);
   const lx = (sl.bendX[kb] - sl.bendX[ka]) / ((kb - ka) * PITCH);
@@ -487,11 +446,11 @@ export function sliceTarget(i: number, out: Pose): void {
 
 function coreTarget(F: Formation, ctx: FormationCtx, out: Pose) {
   if (F === "F7") {
-    // The heart of the colossus.
+    // Hidden in the middle of the whole stone.
     _v.copy(stoneMid).multiplyScalar(ctx.K).applyQuaternion(ctx.stoneQuat);
     out.pos.copy(ctx.home).add(_v);
     out.quat.setFromAxisAngle(Y, ctx.coreSpin).premultiply(ctx.stoneQuat);
-    out.scale.setScalar(HEART_IN * ctx.K);
+    out.scale.setScalar(CORE_SCALE * ctx.K);
     return;
   }
   // Inside the stone, turning with it; laid bare by the burst.

@@ -143,15 +143,11 @@ function openStudio(): THREE.Scene {
 const Q = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
 const HORIZON = Q?.get("hz") ? Number(Q.get("hz")) : 2.0;
 const INDIGO = Q?.get("indigo") ? Number(Q.get("indigo")) : 0.3;
+/** The room's place round the camera once the stone is whole again (rad). */
+const ROOM = Q?.get("room") ? Number(Q.get("room")) : 3.06;
 /** Where the ending takes the hero's room back (the camera sinking to the floor). */
 const FINALE_S = 9.62;
 const FIN_SIGN = Q?.get("fin") ? Number(Q.get("fin")) : 1;
-
-/** 0 → 1 across [a, b], eased both ends. */
-function sweep(S: number, a: number, b: number) {
-  const t = Math.min(1, Math.max(0, (S - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 
 /** A PMREM of a 512 cube, as three keys programs on it: only its mapping and height. */
 const PMREM_SIZE = 512;
@@ -276,7 +272,10 @@ export function PlaceEnv() {
     const hero = S <= 2.36 || S >= FINALE_S;
     const want = !hero && t.open ? t.open : t.studio;
     if (scene.environment !== want) scene.environment = want;
-    let turn = 0.32 * Math.max(0, S - 2.2) + 1.1 * sweep(S, 4.7, 5.0) + 1.3 * sweep(S, 8.9, 9.4) + 0.9 * sweep(S, 9.7, 10.6);
+    let turn = 0.32 * Math.max(0, S - 2.2);
+    // Whole again after the clear glass (nothing of the scene is drawn under
+    // it), the stone has the room hung round the camera, as the traced one has.
+    if (S > 7) turn = sceneState.cam.az + ROOM;
     // …held round with the camera, so its strips fall on the glass as they do in the hero.
     if (S >= FINALE_S) turn = FIN_SIGN * sceneState.cam.az;
     scene.environmentRotation.set(0, turn, 0);

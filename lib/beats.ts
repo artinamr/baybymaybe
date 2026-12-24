@@ -8,7 +8,7 @@
 /** The three disciplines' windows in S (the text beats follow them)… */
 export const DISCIPLINE_S = [3.3, 4.12, 5.08, 6.0];
 /** …and where each one's words leave, ahead of the next: a breath with nothing said, so two great words never cross. */
-export const DISCIPLINE_OUT = [3.93, 4.86, 9];
+export const DISCIPLINE_OUT = [3.93, 4.8, 9];
 /** The three WHY claims' windows in S. */
 export const WHY_S = [7.05, 7.82, 8.5, 9.3];
 /** Nothing is said while the stone opens and lets the lens out. */

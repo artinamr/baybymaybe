@@ -8,6 +8,9 @@ import { dev } from "./dev";
 import { STONE } from "./geo/types";
 
 import { fragTex } from "./fragTex";
+import { CORNERS, crystal } from "./crystal";
+import { boxWord, NAME_BASE, words, wordTransform } from "./wordPlane";
+import { yours } from "./yours";
 
 /**
  * THE BRIDGE — once per frame, after the camera and before the render, it
@@ -166,6 +169,31 @@ function silhouettes(el: HTMLElement, camera: THREE.Camera, W: number, H: number
   return d ? `path('${d}')` : "";
 }
 
+/** The black stone inside the clear one (lib/crystal.ts), projected into scratch[0..6): false when the lens is among its corners. */
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+function innerPoints(camera: THREE.Camera, W: number, H: number, x0: number, y0: number): boolean {
+  const c = crystal.inner;
+  for (let i = 0; i < CORNERS.length; i++) {
+    v.copy(CORNERS[i]).multiplyScalar(c.w).applyAxisAngle(Y_AXIS, crystal.turn);
+    v.x += c.x;
+    v.y += c.y;
+    v.z += c.z;
+    v.applyMatrix4(sceneState.stone.matrix).project(camera);
+    if (v.z > 1 || v.z < -1) return false;
+    scratch[i].x = (v.x * 0.5 + 0.5) * W - x0;
+    scratch[i].y = (1 - (v.y * 0.5 + 0.5)) * H - y0;
+  }
+  return true;
+}
+/** Its outline as a clip path in `box`'s own space. */
+function innerShape(el: HTMLElement, camera: THREE.Camera, W: number, H: number): string {
+  const box = el.getBoundingClientRect();
+  if (!innerPoints(camera, W, H, box.left, box.top)) return "";
+  const h = hullOf(CORNERS.length);
+  if (h.length < 3) return "";
+  return `polygon(${h.map((q) => `${q.x.toFixed(1)}px ${q.y.toFixed(1)}px`).join(",")})`;
+}
+
 /* ---- the bar over the film ------------------------------------------------ */
 type BarItem = { el: HTMLElement; l: number; t: number; r: number; b: number; d: string };
 let bar: BarItem[] = [];
@@ -207,6 +235,18 @@ function barGlass(camera: THREE.Camera, W: number, H: number) {
   for (const it of bar) {
     it.d = "";
     if (it.b > low) low = it.b;
+  }
+  if (crystal.on >= 1) {
+    // Through the clear stone only the black one inside it is dark.
+    if (!innerPoints(camera, W, H, 0, 0)) return;
+    const h = hullOf(CORNERS.length);
+    if (h.length < 3) return;
+    for (const it of bar) {
+      if (it.r <= it.l) continue;
+      for (let q = 0; q < h.length; q++) it.d += `${q ? "L" : "M"}${(h[q].x - it.l).toFixed(1)} ${(h[q].y - it.t).toFixed(1)}`;
+      it.d += "Z";
+    }
+    return;
   }
   const C = corners();
   vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -277,6 +317,7 @@ let fieldEl: HTMLElement | null = null;
 let markEl: HTMLElement | null = null;
 let whyInvEls: HTMLElement[] = [];
 let buildInvEls: HTMLElement[] = [];
+let wordLayers: HTMLElement[] = [];
 let tierRows: HTMLElement[] = [];
 let readoutEls: HTMLElement[] = [];
 let lastQuery = 0;
@@ -289,6 +330,7 @@ function query(now: number) {
   markEl = document.querySelector<HTMLElement>(".mark-display");
   whyInvEls = Array.from(document.querySelectorAll<HTMLElement>("[data-inv-why]"));
   buildInvEls = Array.from(document.querySelectorAll<HTMLElement>("[data-inv-build]"));
+  wordLayers = Array.from(document.querySelectorAll<HTMLElement>("[data-glass-layer]"));
   tierRows = [0, 1, 2, 3].map((i) => document.querySelector<HTMLElement>(`[data-tier-row="${i}"]`)).filter(Boolean) as HTMLElement[];
   readoutEls = Array.from(document.querySelectorAll<HTMLElement>("[data-readout]"));
 }
@@ -349,6 +391,14 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
     if (S > 9.25) {
       const fl = project(v.set(sceneState.cam.pivot.x, sceneState.u.floorY, sceneState.cam.pivot.z), camera, W, H);
       write("floorline", Math.max(-H, Math.min(2 * H, fl.y)).toFixed(0), (val) => markEl?.style.setProperty("--floorline", `${val}px`));
+      // The visitor's own name, as the glass sees it: on that same line, going up with the page as the footer comes.
+      if (crystal.on > 0 && crystal.word === "yours" && yours.size) {
+        const w = words.yours;
+        const P = camera.projectionMatrix.elements;
+        w.shift.set(-P[8], -P[9]);
+        const up = Math.max(0, scroll.S - (chapter("audit").S1 - 1)) * H;
+        boxWord(w, yours.left - yours.box.pad, Math.round(fl.y) - up - yours.size * NAME_BASE, yours.width + 2 * yours.box.pad, yours.box.h, W, H);
+      }
     }
     const pv = project(sceneState.cam.pivot, camera, W, H);
     write("subject", `${pv.x.toFixed(0)},${pv.y.toFixed(0)}`, () => {
@@ -410,16 +460,26 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
   /* ---- WHAT WE BUILD: the great words, cut by the glass that crosses them - */
   if (buildInvEls.length) {
     let clip = "polygon(0 0, 0 0, 0 0)";
-    if (S > 3.2 && S < 6.05 && onScreen("build")) clip = silhouettes(buildInvEls[0], camera, W, H) || clip;
+    if (S > 3.2 && S < 5.1 && onScreen("build")) clip = silhouettes(buildInvEls[0], camera, W, H) || clip;
     write("invbuild", clip, (val) => buildInvEls.forEach((el) => (el.style.clipPath = val)));
+  }
+
+  /* ---- AI: the great word stands behind the glass, in its room ------------ */
+  for (const el of wordLayers) {
+    const id = el.dataset.glassLayer!;
+    // (Gone from the page once the lens is in the glass: the rest is seen through it.)
+    const on = S > 4.95 && crystal.p < 0.56 && onScreen(id as "build" | "why");
+    const t = on ? wordTransform(words.ai, camera, W, H) : "";
+    write(`word-${id}`, t || (S > 4.95 ? "gone" : ""), (val) => {
+      el.style.transform = val === "gone" ? "" : val;
+      el.style.visibility = val === "gone" ? "hidden" : "";
+    });
   }
 
   /* ---- WHY: the words turn to paper wherever a piece passes behind them --- */
   if (whyInvEls.length) {
     let clip = "polygon(0 0, 0 0, 0 0)";
-    // Inside the stone the whole frame is glass: every word is paper.
-    if (sceneState.u.inside > 0.02) clip = "inset(-40px)";
-    else if (S > 6.0 && S < 9.7 && onScreen("why")) clip = silhouettes(whyInvEls[0], camera, W, H) || clip;
+    if (S > 6.0 && S < 9.7 && onScreen("why")) clip = (crystal.on >= 1 ? innerShape(whyInvEls[0], camera, W, H) : silhouettes(whyInvEls[0], camera, W, H)) || clip;
     write("invwhy", clip, (val) => whyInvEls.forEach((el) => (el.style.clipPath = val)));
   }
 

@@ -309,11 +309,31 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
 .disc-plat .dw-l {
   transition-delay: calc(160ms + var(--k) * 80ms);
 }
-/* Beside the well. */
-.disc-ai .disc-word {
-  --dw: min(30vw, calc(var(--vh) * 50));
-  left: calc(var(--g) - 0.01em);
-  top: calc(var(--vh) * 16.5 - 0.136em);
+/* Behind the glass: under the canvas, taller than the frame is wide enough
+   for anything else (the glass reads the same letters: lib/wordPlane.ts). */
+.glass-words,
+.glass-layer {
+  position: absolute;
+  inset: 0;
+}
+.glass-words {
+  overflow: hidden;
+}
+.glass-layer {
+  transform-origin: 0 0;
+}
+.glass-word {
+  position: absolute;
+  right: 40px;
+  top: calc(var(--vh) * 53 - 0.5em);
+  margin-right: -0.03em;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: min(65.5vw, calc(var(--vh) * 105));
+  line-height: 1;
+  letter-spacing: -0.058em;
+  white-space: nowrap;
+  clip-path: inset(0 -0.08em 0 -0.08em);
 }
 .disc-copy {
   position: absolute;
@@ -587,46 +607,60 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   /* The stone's width on the horizon, with air either side of it. */
   --md-gap: min(10.5vw, calc(var(--vh) * 18));
 }
-.mark-display .md-w {
-  position: absolute;
-  top: calc(var(--floorline, var(--horizon, calc(var(--vh) * 49))) - ((1 - var(--dA) - var(--dD)) / 2 + var(--dA)) * var(--md-size));
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: var(--md-size);
-  line-height: 1;
-  letter-spacing: -0.055em;
-  color: var(--indigo);
-  white-space: nowrap;
+/* What stands behind the glass is not for the pointer, but for the field below. */
+.chapter > .back {
+  pointer-events: none;
 }
-.mark-display .rv {
-  overflow-clip-margin: 0.3em;
+/* THE VISITOR'S OWN NAME: the field is the headline. It stands on the floor
+   line, under the canvas, and the glass over it reads the same letters. */
+.yours {
+  padding: 0 var(--g);
 }
-/* …and in the floor, as the stone is: upside down from the same line, going
-   out as it gets deeper. */
-.mark-display .md-w::after {
-  content: attr(data-t);
-  content: attr(data-t) / "";
-  /* (Its mask cuts at its box, and the tracking draws the box in under the last glyph.) */
-  padding-right: 0.1em;
+.yours-line {
   position: absolute;
   left: 0;
-  top: calc(((1 - var(--dA) - var(--dD)) / 2 + var(--dA)) * 2em - 1em);
+  right: 0;
+  top: calc(var(--floorline, var(--horizon, calc(var(--vh) * 49))) - 1.014em);
+  font-size: var(--ys, 12vw);
+  height: 1.3em;
+  pointer-events: auto;
+}
+.yours-type {
+  display: block;
+  width: 100%;
+  height: 1.3em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  text-align: center;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 1em;
+  line-height: 1.3em;
+  letter-spacing: -0.05em;
+  color: var(--ink);
+  caret-color: var(--indigo);
+  white-space: pre;
+}
+.yours-type::placeholder {
+  color: color-mix(in oklab, var(--ink) 15%, transparent);
+  opacity: 1;
+}
+/* …and in the floor, as the stone is. */
+.yours-floor {
+  position: absolute;
+  left: 0;
+  top: calc(2 * 1.014em - 1.3em);
   transform: scaleY(-1);
-  color: var(--indigo);
-  opacity: 0.2;
-  -webkit-mask-image: linear-gradient(to top, #000 8%, transparent 62%);
-  mask-image: linear-gradient(to top, #000 8%, transparent 62%);
-  transition: opacity 1600ms ease 500ms;
+  opacity: 0.16;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to top, #000 22%, transparent 66%);
+  mask-image: linear-gradient(to top, #000 22%, transparent 66%);
 }
-.chapter:not([data-state="active"]) .mark-display .md-w::after {
-  opacity: 0;
-  transition: opacity 400ms ease;
-}
-.md-l {
-  right: calc(50% + var(--md-gap) / 2);
-}
-.md-r {
-  left: calc(50% + var(--md-gap) / 2);
+.yours:not([data-typed]) .yours-floor {
+  opacity: 0.045;
 }
 .mark-front {
   position: absolute;
