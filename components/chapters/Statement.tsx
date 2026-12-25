@@ -30,8 +30,8 @@ export function Statement() {
           </div>
         </div>
         <p className="statement-body rv-fade" style={{ "--i": 3 } as CSSProperties}>
-          Strategy, design, engineering and aftercare sit with the same people, so nothing is lost in a hand-off and you
-          always know who to call.
+          New websites, booking and payment systems, client portals, and the email and admin in between. Based in
+          Auckland, working across New Zealand.
         </p>
       </div>
     </Section>

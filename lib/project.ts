@@ -20,7 +20,6 @@ import { yours } from "./yours";
  *     stone passes behind them)
  *   · the ch02 layer rows' focus (the layer the scroll or the pointer has lit)
  *   · --dusk (ch03 turns the page to night)
- *   · the specimen card's live camera readout
  *   · --stone-x / --stone-y (the paper's radial lift follows the stone)
  *   · the ch06 bookend clip and the mark-lock flag
  * Every write is skipped when the value hasn't changed.
@@ -31,7 +30,6 @@ const hz = new THREE.Vector3();
 const pts: { x: number; y: number }[] = Array.from({ length: 10 }, () => ({ x: 0, y: 0 }));
 const hull: { x: number; y: number }[] = [];
 const last = new Map<string, string>();
-let readoutAt = 0;
 
 function write(key: string, value: string, apply: (v: string) => void) {
   if (last.get(key) === value) return;
@@ -172,6 +170,8 @@ function silhouettes(el: HTMLElement, camera: THREE.Camera, W: number, H: number
 /** The black stone inside the clear one (lib/crystal.ts), projected into scratch[0..6): false when the lens is among its corners. */
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 function innerPoints(camera: THREE.Camera, W: number, H: number, x0: number, y0: number): boolean {
+  // (Opened into five it has no one outline.)
+  if (crystal.fan > 0.02) return false;
   const c = crystal.inner;
   for (let i = 0; i < CORNERS.length; i++) {
     v.copy(CORNERS[i]).multiplyScalar(c.w).applyAxisAngle(Y_AXIS, crystal.turn);
@@ -318,8 +318,6 @@ let markEl: HTMLElement | null = null;
 let whyInvEls: HTMLElement[] = [];
 let buildInvEls: HTMLElement[] = [];
 let wordLayers: HTMLElement[] = [];
-let tierRows: HTMLElement[] = [];
-let readoutEls: HTMLElement[] = [];
 let lastQuery = 0;
 
 function query(now: number) {
@@ -331,8 +329,6 @@ function query(now: number) {
   whyInvEls = Array.from(document.querySelectorAll<HTMLElement>("[data-inv-why]"));
   buildInvEls = Array.from(document.querySelectorAll<HTMLElement>("[data-inv-build]"));
   wordLayers = Array.from(document.querySelectorAll<HTMLElement>("[data-glass-layer]"));
-  tierRows = [0, 1, 2, 3].map((i) => document.querySelector<HTMLElement>(`[data-tier-row="${i}"]`)).filter(Boolean) as HTMLElement[];
-  readoutEls = Array.from(document.querySelectorAll<HTMLElement>("[data-readout]"));
 }
 
 /** Whether a chapter's section is in the viewport (page S). */
@@ -391,7 +387,7 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
     if (S > 9.25) {
       const fl = project(v.set(sceneState.cam.pivot.x, sceneState.u.floorY, sceneState.cam.pivot.z), camera, W, H);
       write("floorline", Math.max(-H, Math.min(2 * H, fl.y)).toFixed(0), (val) => markEl?.style.setProperty("--floorline", `${val}px`));
-      // The visitor's own name, as the glass sees it: on that same line, going up with the page as the footer comes.
+      // The line as the glass sees it: on that same floor line, going up with the page as the footer comes.
       if (crystal.on > 0 && crystal.word === "yours" && yours.size) {
         const w = words.yours;
         const P = camera.projectionMatrix.elements;
@@ -467,8 +463,9 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
   /* ---- AI: the great word stands behind the glass, in its room ------------ */
   for (const el of wordLayers) {
     const id = el.dataset.glassLayer!;
-    // (Gone from the page once the lens is in the glass: the rest is seen through it.)
-    const on = S > 4.95 && crystal.p < 0.56 && onScreen(id as "build" | "why");
+    // (Gone from the page once the lens is in the glass: the rest is seen through
+    // it. By film time as well: a jump past the glass never sets its progress.)
+    const on = S > 4.95 && S < 7.2 && crystal.p < 0.56 && onScreen(id as "build" | "why");
     const t = on ? wordTransform(words.ai, camera, W, H) : "";
     write(`word-${id}`, t || (S > 4.95 ? "gone" : ""), (val) => {
       el.style.transform = val === "gone" ? "" : val;
@@ -481,27 +478,6 @@ export function runBridge(camera: THREE.PerspectiveCamera, W: number, H: number)
     let clip = "polygon(0 0, 0 0, 0 0)";
     if (S > 6.0 && S < 9.7 && onScreen("why")) clip = (crystal.on >= 1 ? innerShape(whyInvEls[0], camera, W, H) : silhouettes(whyInvEls[0], camera, W, H)) || clip;
     write("invwhy", clip, (val) => whyInvEls.forEach((el) => (el.style.clipPath = val)));
-  }
-
-  /* ---- ch02: the focused ring's row reads ink, the others step back ---- */
-  for (let i = 0; i < tierRows.length; i++) {
-    const row = tierRows[i];
-    const f = sceneState.tiers.visible && sceneState.tiers.focus === i ? "1" : "0";
-    write(`lf${i}`, f, (val) => row.setAttribute("data-focus", val));
-  }
-
-  /* ---- specimen readout (≤ 10 Hz) --------------------------------------- */
-  if (now - readoutAt > 100 && readoutEls.length) {
-    readoutAt = now;
-    const cam = sceneState.cam;
-    const dx = camera.position.x - cam.target.x;
-    const dy = camera.position.y - cam.target.y;
-    const dz = camera.position.z - cam.target.z;
-    let az = (Math.atan2(dx, dz) - sceneState.stone.yaw) * (180 / Math.PI);
-    az = ((az % 360) + 360) % 360;
-    const el = Math.asin(dy / Math.max(1e-4, Math.hypot(dx, dy, dz))) * (180 / Math.PI);
-    const txt = `AZ ${az.toFixed(1).padStart(5, "0")}° · EL ${el.toFixed(1).padStart(4, "0")}°`;
-    write("readout", txt, (val) => readoutEls.forEach((e) => (e.textContent = val)));
   }
 
   /* ---- bookend clip + mark lock ----------------------------------------- */

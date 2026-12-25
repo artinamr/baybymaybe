@@ -83,9 +83,9 @@ const P_OF_S = curve([
   [6.4, 0.5],
   [6.86, 0.58],
   [7.1, 0.605],
-  [7.76, 0.688],
-  [7.98, 0.77],
-  [8.36, 0.86],
+  [7.7, 0.688],
+  [8.04, 0.77],
+  [8.42, 0.86],
   [8.72, 0.92],
   [9.04, 0.985],
   [9.2, 1.0],
@@ -104,25 +104,32 @@ const DESK: Row[] = [
   [0.42, 0, -0.46, 1.98, 0, 0, 24, 0.56, -0.05, 104],
   [0.5, 0, -0.36, -0.2, 0, 0, 40, 0.22, 0.0, 132],
   [0.58, 0, -0.19, -3.0, 3, 0, 62, 0.0, 0.0, 156],
+  [0.605, 0, -0.18, -3.4, 4, 0, 62, 0.0, 0.0, 158],
   [0.69, 0, -0.17, -3.6, 6, -2, 62, 0.0, 0.0, 162],
-  [0.77, 0, -0.38, -3.6, 18, -20, 62, 0.0, 0.0, 168],
-  [0.86, 0, -0.4, -3.6, 21, -25, 62, 0.0, 0.0, 172],
-  [0.885, 0, -0.42, -1.9, 15, -19, 57, 0.05, 0.0, 177],
-  [0.912, 0, -0.43, -0.55, 8, -11, 47, 0.2, -0.01, 184],
-  [0.94, 0, -0.45, 0.75, 3, -4, 34, 0.38, -0.03, 191],
-  [0.98, 0, -0.46, 1.95, 0, 0, 24, 0.5, -0.05, 198],
-  [1.0, 0, -0.46, 2.0, 0, 0, 24, 0.5, -0.05, 199],
+  // THE REVOLVING DOOR: a quarter turn of the whole hall round the one stone,
+  // its glass edges sweeping the frame. (Square, it comes round to itself.)
+  [0.77, 0, -0.36, -3.4, 16, -16, 62, 0.0, 0.0, 256],
+  [0.86, 0, -0.38, -3.4, 19, -20, 62, 0.0, 0.0, 262],
+  [0.885, 0, -0.42, -1.5, 14, -15, 57, 0.08, 0.0, 267],
+  [0.912, 0, -0.43, -0.2, 7, -8, 47, 0.24, -0.01, 274],
+  [0.94, 0, -0.45, 0.95, 3, -3, 34, 0.38, -0.03, 281],
+  [0.98, 0, -0.46, 1.95, 0, 0, 24, 0.5, -0.05, 288],
+  [1.0, 0, -0.46, 2.0, 0, 0, 24, 0.5, -0.05, 289],
 ];
 /** The stone above, the words on clear paper under it: a tablet held upright, and a phone. */
 const above = (k: number, sx: number, sy: number, endK: number, endY: number): Row[] =>
   DESK.map((r) => {
     if (r[0] <= 0.42) return [r[0], r[1], r[2], r[3] - 2.12 + k, r[4], r[5], r[6], sx, sy, r[9]];
     if (r[0] >= 0.98) return [r[0], r[1], r[2], r[3] - 2.0 + endK, r[4], r[5], r[6], 0, endY, r[9]];
-    return r;
+    // (Inside, a narrow frame keeps the one stone in its middle.)
+    return [...r.slice(0, 7), 0, ...r.slice(8)];
   });
 const CAMS = { desktop: curve(DESK), tablet: curve(above(2.62, 0.3, 0.36, 2.4, 0.24)), phone: curve(above(2.78, 0.3, 0.44, 2.62, 0.4)) };
 const camFor = (L: Layout) => (L.vw / L.vh < 0.62 ? CAMS.phone : L.vw / L.vh < 1.1 ? CAMS.tablet : CAMS.desktop);
 
+/** How the stone was last turned to the lens (deg), and whether the frame is wide enough to stand the one inside aside for the words. */
+let facing = 0;
+let wide = true;
 const _c = new Array<number>(9).fill(0);
 const _v = new THREE.Vector3();
 const X = new THREE.Vector3(1, 0, 0);
@@ -136,6 +143,8 @@ const Y = new THREE.Vector3(0, 1, 0);
 export function crystalRow(S: number, L: Layout, out: number[]): number[] {
   const p = crystalP(S);
   const [x, y, k, pitch, roll, fov0, sx, sy, yaw] = camFor(L)(p, _c);
+  facing = yaw;
+  wide = L.vw / L.vh >= 1.1;
   const z = 0.3 + Math.exp(k);
   // Inside, a wide window sees no wider: the words keep their wall.
   const near = range(p, 0.46, 0.56) * (1 - range(p, 0.88, 0.94));
@@ -183,6 +192,9 @@ export const crystal = {
   /** The black stone within: centre (the stone's own space) and size; its own turn (rad). */
   inner: new THREE.Vector4(0, 0, 0, 1),
   turn: 0,
+  /** 0..1 the one black stone opened into five, points together, like a flower; and how far that has turned (rad). */
+  fan: 0,
+  fanTurn: 0,
   /** Its mirror, the head of the light on its edge, how strong, and whether it is there. */
   innerK: new THREE.Vector4(1, 0, 0, 1),
   /** How much of the word behind is still in its place (it rises out as the lens goes in). */
@@ -198,7 +210,7 @@ export const crystal = {
   near: 0,
   /** Which word stands behind it (lib/wordPlane.ts). */
   word: "ai" as "ai" | "yours",
-  /** LET'S TALK: 0..1 the stone has cleared for the visitor's own name (sprung by the Director). */
+  /** LET'S TALK: 0..1 the stone has cleared in front of the last line (sprung by the Director). */
   clear: 0,
   /** A light that runs down its edges: the head (stone height), and how strong (a letter was typed). */
   pulse: new THREE.Vector2(0, 0),
@@ -226,7 +238,19 @@ export function crystalState(S: number, time: number): void {
   const k = Math.exp(Math.log(HELD) * a * (1 - z));
   const loose = ss(0.75, 0.35, k);
   c.inner.set(0, (-0.32 * (1 - k)) / (1 - HELD), 0, Math.min(0.9985, k));
+  // Inside, on a wide frame, it stands aside for the words: across the lens,
+  // wherever that is, so the hall behind them keeps its one clear wall.
+  const aside = wide ? 0.07 * so(0.55, 0.61, p) * (1 - so(0.862, 0.9, p)) : 0;
+  c.inner.x += aside * Math.cos(facing * DEG);
+  c.inner.z += aside * Math.sin(facing * DEG);
   c.turn = loose * (time * 0.22 + p * 9);
+  // THE FLOWER. As the lens goes through the facet the one stone opens into
+  // five, and they close to one again as "No hand-offs." is said. On the way
+  // out it opens once more, and the five grow until they have filled the glass.
+  const inn = so(0.44, 0.525, p) * (1 - so(0.55, 0.602, p));
+  const outw = so(0.865, 0.912, p) * (1 - so(0.925, 0.972, p));
+  c.fan = Math.max(inn, outw);
+  c.fanTurn = p < 0.7 ? 2.6 * so(0.44, 0.61, p) : -2.2 * so(0.865, 0.975, p);
   c.innerK.set(ss(0.9985, 0.93, k), 1.2 - (((time % 6) + 6) % 6) * (5 / 6), 0.9 * loose, 1);
   c.wordUp = so(0.525, 0.565, p);
   c.sheen = 1.7 - 0.8 * ss(0.1, 0.26, p) * (1 - ss(0.9, 0.98, p));
@@ -237,9 +261,8 @@ export function crystalState(S: number, time: number): void {
 }
 
 /**
- * LET'S TALK. The same thing happens once more, for the visitor: as their name
- * is typed the black draws in and the stone is clear, their name standing
- * behind it; with nothing typed it is the black stone again.
+ * LET'S TALK. The same thing happens once more, on the floor: the black draws
+ * in, the stone is clear, and the last line stands behind it.
  */
 function yoursState(time: number): void {
   const c = crystal;
@@ -250,6 +273,8 @@ function yoursState(time: number): void {
   c.p = 0.4;
   c.near = 0;
   c.free = 1;
+  c.fan = 0;
+  c.fanTurn = 0;
   const size = Math.exp(Math.log(HELD) * so(0.08, 1, k));
   const loose = ss(0.75, 0.35, size);
   c.inner.set(0, (-0.32 * (1 - size)) / (1 - HELD), 0, Math.min(0.9985, size));

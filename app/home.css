@@ -372,9 +372,10 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   text-wrap: balance;
 }
 .disc-body {
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.58;
   max-width: 41ch;
+  text-wrap: pretty;
   margin: 0;
   color: color-mix(in oklab, var(--ink) 72%, transparent);
 }
@@ -403,6 +404,25 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   transform: translateY(18px);
   transition-duration: 400ms;
   transition-delay: 0ms;
+}
+/* When a chapter scrolls away its words go before they reach the bar, so
+   nothing is ever read through the menu. The scroll drives it, not a clock. */
+@supports (animation-timeline: view()) {
+  @media (min-width: 768px) {
+    .build > .marker,
+    .disc-copy :is(.disc-title, .disc-body, li, .disc-more),
+    .why-top :is(.marker, .why-h2),
+    :is(.claim-title, .claim-body, .why-foot, .statement-body) {
+      animation: under-bar linear forwards;
+      animation-timeline: view(block 84px 0px);
+      animation-range: exit 0px exit 44px;
+    }
+    @keyframes under-bar {
+      to {
+        opacity: 0;
+      }
+    }
+  }
 }
 /* The three share the frame: only the one on screen takes the pointer. */
 .chapter > .front .disc:not([data-pos="on"]) :is(p, li, a) {
@@ -552,6 +572,7 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   font-size: 17px;
   line-height: 1.58;
   max-width: 41ch;
+  text-wrap: pretty;
   opacity: 0;
   transform: translateY(16px);
   color: color-mix(in oklab, var(--ink) 74%, transparent);
@@ -611,56 +632,43 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
 .chapter > .back {
   pointer-events: none;
 }
-/* THE VISITOR'S OWN NAME: the field is the headline. It stands on the floor
-   line, under the canvas, and the glass over it reads the same letters. */
-.yours {
-  padding: 0 var(--g);
+/* LET'S TALK: one line standing on the floor line, under the canvas. The stone
+   stands in the space between the words, and the glass over it reads the same
+   letters (lib/wordPlane.ts: a line box of 1.3, its baseline at 1.014). */
+.mark-display {
+  position: absolute;
+  inset: 0;
+  font-size: min(21vw, calc(var(--vh) * 36));
 }
-.yours-line {
+.mark-line {
   position: absolute;
   left: 0;
   right: 0;
   top: calc(var(--floorline, var(--horizon, calc(var(--vh) * 49))) - 1.014em);
-  font-size: var(--ys, 12vw);
-  height: 1.3em;
-  pointer-events: auto;
-}
-.yours-type {
-  display: block;
-  width: 100%;
   height: 1.3em;
   margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  outline: none;
+  font-size: 1em;
   text-align: center;
+}
+.mark-type {
+  display: inline-block;
   font-family: var(--display);
   font-weight: 500;
-  font-size: 1em;
   line-height: 1.3em;
   letter-spacing: -0.05em;
+  word-spacing: 0.12em;
+  white-space: nowrap;
   color: var(--ink);
-  caret-color: var(--indigo);
-  white-space: pre;
-}
-.yours-type::placeholder {
-  color: color-mix(in oklab, var(--ink) 15%, transparent);
-  opacity: 1;
 }
 /* …and in the floor, as the stone is. */
-.yours-floor {
-  position: absolute;
-  left: 0;
-  top: calc(2 * 1.014em - 1.3em);
+.mark-floor {
+  top: calc(var(--floorline, var(--horizon, calc(var(--vh) * 49))) + 1.014em - 1.3em);
+  -webkit-mask-image: linear-gradient(to bottom, #000 22%, transparent 66%);
+  mask-image: linear-gradient(to bottom, #000 22%, transparent 66%);
+}
+.mark-floor .mark-type {
   transform: scaleY(-1);
   opacity: 0.16;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(to top, #000 22%, transparent 66%);
-  mask-image: linear-gradient(to top, #000 22%, transparent 66%);
-}
-.yours:not([data-typed]) .yours-floor {
-  opacity: 0.045;
 }
 .mark-front {
   position: absolute;
@@ -694,16 +702,65 @@ html[data-intro="run"] .intro-rule { animation: rule-in 600ms var(--ease-expo) v
   margin: 0;
 }
 .mark-ctas {
+  display: grid;
+  /* (A column that may be narrower than what is in it: sized by its content, the
+     field made a phone lay the whole page out wider than its screen.) */
+  grid-template-columns: minmax(0, 1fr);
+  flex: 0 1 500px;
+  min-width: 0;
+  gap: 12px;
+  justify-items: end;
+}
+/* The one thing an audit needs, and the button, as one control. */
+.mark-ask,
+.mark-or {
+  pointer-events: auto;
+}
+.mark-ask {
   display: flex;
   align-items: center;
-  flex-direction: row-reverse;
-  flex-wrap: wrap;
-  gap: 14px 28px;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 500px;
+  padding: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, white 72%, var(--paper));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 16%, transparent);
+  transition: box-shadow 260ms ease;
+}
+.mark-ask:focus-within {
+  box-shadow: inset 0 0 0 2px var(--indigo);
+}
+.mark-site {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 8px 0 20px;
+  border: 0;
+  background: none;
+  outline: none;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+}
+.mark-site::placeholder {
+  color: color-mix(in oklab, var(--ink) 62%, transparent);
+  opacity: 1;
+}
+.mark-ask .pill {
+  flex: none;
+}
+.mark-or {
+  margin: 0;
+  padding-right: 20px;
+  font-size: 14px;
+  color: color-mix(in oklab, var(--ink) 66%, transparent);
 }
 .mark-mail {
-  align-self: center;
-  padding-top: 3px;
-  font-size: 15px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 @media (max-height: 780px) and (min-width: 768px) {
   .mark-body {
@@ -959,7 +1016,7 @@ html[data-nowebgl] .pot-fill {
 }
 @media (max-height: 820px) and (min-width: 768px) {
   .disc-body {
-    font-size: 15px;
+    font-size: 16px;
   }
   .disc-list {
     gap: 7px;
@@ -1109,8 +1166,24 @@ html[data-nowebgl] .pot-fill {
     font-size: 15px;
   }
   .mark-ctas {
-    flex-direction: column;
-    gap: 14px;
+    flex: none;
+    width: 100%;
+    justify-items: center;
+  }
+  .mark-or {
+    padding: 0;
+  }
+  .mark-site {
+    height: 44px;
+    padding: 0 4px 0 14px;
+    font-size: 16px;
+  }
+  .mark-ask .pill {
+    height: 44px;
+    padding: 0 16px;
+  }
+  .mark-ask .pill-arrow {
+    display: none;
   }
   .statement-sec .marker {
     top: calc(var(--vh) * 11);
@@ -1245,176 +1318,393 @@ html[data-nowebgl] .pot-fill {
   color: color-mix(in oklab, var(--ink) 72%, transparent);
   margin: 0;
 }
-.ps-foot {
-  margin-top: calc(var(--vh) * 9);
+/* ---- 03 · Selected work: browser windows that pile up ---------------------- */
+.ww-head {
+  max-width: none;
+  margin-bottom: calc(var(--vh) * 7);
 }
-/* ---- 03 · Selected work: an editorial stagger ------------------------------ */
-.work-grid {
+.ww {
+  --tab: 60px;
+  --top: 84px;
   display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  column-gap: 28px;
-  row-gap: calc(var(--vh) * 11);
-  align-items: start;
+  gap: calc(var(--vh) * 9);
 }
-.work-card {
-  display: grid;
-  gap: 0;
+/* The pile holds a moment once the last window has landed. */
+.ww::after {
+  content: "";
+  height: calc(var(--vh) * 14);
 }
-.work-card-1 {
-  grid-column: 1 / span 7;
+/* One stays under the bar while the next slides over it, a tab lower. */
+.ww-win {
+  position: sticky;
+  top: calc(var(--top) + var(--i) * var(--tab));
 }
-.work-card-2 {
-  grid-column: 9 / span 4;
-  margin-top: calc(var(--vh) * 18);
+.ww-in {
+  display: block;
+  /* Room for its own tab and those of the windows still to come. */
+  height: calc(var(--vh) * 100 - var(--top) - 3 * var(--tab) - 28px);
+  min-height: 440px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--ink) 11%, transparent),
+    0 -14px 40px -30px color-mix(in oklab, var(--ink) 30%, transparent),
+    0 40px 80px -56px color-mix(in oklab, var(--ink) 26%, transparent);
+  display: flex;
+  flex-direction: column;
 }
-.work-card-3 {
-  grid-column: 3 / span 6;
+.ww-bar {
+  flex: none;
+  height: var(--tab);
+  padding: 0 14px 0 22px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: var(--paper);
+  border-bottom: 1px solid color-mix(in oklab, var(--ink) 9%, transparent);
 }
-.work-media {
+.ww-dots {
+  flex: none;
+  width: 44px;
+  height: 10px;
+  color: color-mix(in oklab, var(--ink) 20%, transparent);
+  background: radial-gradient(circle at 5px 5px, currentColor 4.6px, transparent 5.2px) 0 0 / 17px 10px repeat-x;
+}
+.ww-name {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.ww-name a {
+  color: inherit;
+}
+.ww-what {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  color: color-mix(in oklab, var(--ink) 64%, transparent);
+}
+.ww-go {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  font-size: 15px;
+}
+.ww-go .text-link {
+  align-self: center;
+  font-size: 15px;
+  padding: 3px 0;
+}
+.ww-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 500;
+  transition: background 260ms ease;
+}
+.ww-live:hover {
+  background: var(--indigo);
+}
+.ww-view {
   position: relative;
+  flex: 1;
+  min-height: 0;
   display: block;
   overflow: hidden;
-  aspect-ratio: 16 / 10;
-  border-radius: 6px;
-  /* The tone of the covers' own paper, so a cover still loading is a quiet light card, never a black box. */
   background: #eeede9;
-  isolation: isolate;
 }
-.work-card-2 .work-media {
-  aspect-ratio: 4 / 5;
-}
-.work-media img {
+.ww-view img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: scale(1.02);
-  transition: transform 1600ms var(--ease-expo);
+  object-position: top center;
 }
-.work-card:hover .work-media img {
-  transform: scale(1.065);
-}
-/* The glass's own light: one white glint across the cover on hover. */
-.work-shine {
+/* The glass's own light: one white glint across the window under the hand. */
+.ww-shine {
   position: absolute;
   inset: -20%;
   background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.22) 49%, rgba(255, 255, 255, 0.05) 53%, transparent 60%);
   transform: translateX(-70%);
   pointer-events: none;
 }
-.work-card:hover .work-shine {
+.ww-win:hover .ww-shine {
   transform: translateX(70%);
   transition: transform 1300ms var(--ease-expo);
 }
-.work-body {
-  display: grid;
-  gap: 8px;
-  padding-top: 24px;
-  justify-items: start;
+/* The empty one. */
+.ww-address {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 16%, transparent);
+  outline: none;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+  caret-color: var(--indigo);
 }
-.work-kind {
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--indigo);
+.ww-address:focus {
+  box-shadow: inset 0 0 0 2px var(--indigo);
+}
+.ww-address::placeholder {
+  color: color-mix(in oklab, var(--ink) 62%, transparent);
+  opacity: 1;
+}
+.ww-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(24px, 3.4vw, 52px);
+}
+.ww-yours {
   margin: 0;
-}
-.work-kind span {
-  color: color-mix(in oklab, var(--ink) 40%, transparent);
-  margin-right: 6px;
-}
-.work-name {
   font-family: var(--display);
   font-weight: 500;
-  font-size: min(2.8vw, 40px);
-  line-height: 1.04;
-  letter-spacing: -0.022em;
-  margin: 4px 0 0;
+  font-size: min(10.5vw, calc(var(--vh) * 19));
+  line-height: 0.95;
+  letter-spacing: -0.045em;
 }
-.work-client {
-  font-size: 14px;
-  color: color-mix(in oklab, var(--ink) 55%, transparent);
+.ww-ask {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px 40px;
+}
+.ww-ask p {
   margin: 0;
-}
-.work-line {
-  font-size: 16px;
-  line-height: 1.6;
-  max-width: 46ch;
+  max-width: 44ch;
+  font-size: 17px;
+  line-height: 1.55;
   color: color-mix(in oklab, var(--ink) 74%, transparent);
-  margin: 6px 0 0;
 }
-.steps-line {
+.ww-ask .pill {
+  flex: none;
+}
+/* Each window comes up from the page tipped back, and lands flat; under the
+   next one it sinks a little. Driven by the scroll itself, off the main thread. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 768px) {
+    .ww-win {
+      perspective: 1600px;
+      view-timeline: --ww block;
+    }
+    .ww-in {
+      transform-origin: 50% 0;
+      animation: ww-land linear both;
+      animation-timeline: --ww;
+      animation-range: entry 0% entry 92%;
+    }
+    @keyframes ww-land {
+      from {
+        transform: translateY(60px) rotateX(-24deg) scale(0.88);
+      }
+      to {
+        transform: none;
+      }
+    }
+  }
+}
+@media (max-width: 767px) {
+  .ww-win {
+    position: static;
+  }
+  .ww-in {
+    height: auto;
+    min-height: 0;
+  }
+  .ww-what,
+  .ww-go .text-link {
+    display: none;
+  }
+  .ww-view {
+    flex: none;
+    aspect-ratio: 16 / 10;
+  }
+  .ww-empty {
+    min-height: 340px;
+  }
+  .ww-ask {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+/* ---- 05 · How we work: fourteen days, counted by the scroll ---------------- */
+.dy-head {
+  margin-bottom: calc(var(--vh) * 2);
+}
+.ch-process .page-in {
+  padding-bottom: 0;
+}
+.dy {
+  height: calc(var(--vh) * 290);
+}
+.dy-pin {
+  position: sticky;
+  top: 0;
+  height: calc(var(--vh) * 100);
+  padding: 72px 0 calc(var(--vh) * 6);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 5vw;
+}
+.dy-num {
+  --fig: min(39vw, calc(var(--vh) * 74));
+  position: relative;
+  margin: 0;
+  display: flex;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: var(--fig);
+  line-height: 0.86;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  transition: color 420ms ease;
+}
+.dy[data-stop="true"] .dy-num {
+  color: var(--indigo);
+}
+.dy-word {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 7px;
-  height: 1px;
-  background: var(--hair);
+  left: 0.3em;
+  top: -1.4em;
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
-.steps-line > span {
+/* One figure's window: the strip behind it rolls. */
+.dy-fig {
+  display: block;
+  height: 0.86em;
+  overflow: hidden;
+  margin-left: -0.02em;
+}
+.dy-fig > span {
+  display: block;
+  will-change: transform;
+}
+.dy-fig b {
+  display: block;
+  height: 0.86em;
+  font-weight: inherit;
+}
+.dy-stages {
+  position: relative;
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dy-stages li {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 220ms ease,
+    transform 700ms var(--ease-expo);
+}
+.dy[data-stage="0"] li[data-i="0"],
+.dy[data-stage="1"] li[data-i="1"],
+.dy[data-stage="2"] li[data-i="2"],
+.dy[data-stage="3"] li[data-i="3"],
+.dy[data-stage="4"] li[data-i="4"] {
+  opacity: 1;
+  transform: none;
+  transition-duration: 420ms, 900ms;
+  transition-delay: 90ms;
+}
+.dy-when {
+  margin: 0 0 18px;
+  font-size: 16px;
+  color: color-mix(in oklab, var(--ink) 64%, transparent);
+}
+.dy-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: min(5vw, calc(var(--vh) * 9));
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.dy-body {
+  margin: 20px 0 0;
+  max-width: 30ch;
+  font-size: 20px;
+  line-height: 1.45;
+  color: color-mix(in oklab, var(--ink) 74%, transparent);
+}
+.dy-decide {
+  display: inline-block;
+  margin: 34px 0 0;
+  padding: 13px 22px;
+  border-radius: 999px;
+  background: var(--indigo);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  opacity: 0;
+  transform: translateY(14px) scale(0.94);
+  transform-origin: 0 50%;
+  transition:
+    opacity 200ms ease,
+    transform 620ms var(--ease-expo);
+}
+.dy[data-stop="true"] .dy-decide {
+  opacity: 1;
+  transform: none;
+}
+.dy-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+}
+.dy-line {
+  position: relative;
+  flex: 1;
+  height: 2px;
+  background: color-mix(in oklab, var(--ink) 13%, transparent);
+}
+.dy-line > span {
   position: absolute;
   inset: 0;
   background: var(--indigo);
-  transform: scaleX(var(--line, 0));
-  transform-origin: left;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
 }
-.step-dot {
+.dy-line i {
   position: absolute;
-  top: -46px;
-  left: 0;
-  width: 15px;
-  height: 15px;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
   border-radius: 50%;
   background: var(--paper);
-  border: 1px solid color-mix(in oklab, var(--ink) 22%, transparent);
-  transition:
-    background 500ms ease,
-    border-color 500ms ease,
-    box-shadow 700ms var(--ease-expo);
-}
-.steps[data-lit="1"] .step[data-i="0"] .step-dot,
-.steps[data-lit="2"] .step:is([data-i="0"], [data-i="1"]) .step-dot,
-.steps[data-lit="3"] .step:is([data-i="0"], [data-i="1"], [data-i="2"]) .step-dot,
-.steps[data-lit="4"] .step:not([data-i="4"]) .step-dot,
-.steps[data-lit="5"] .step .step-dot {
-  background: var(--indigo);
-  border-color: var(--indigo);
-  box-shadow: 0 0 0 6px color-mix(in oklab, var(--indigo) 13%, transparent);
-}
-.step-day {
-  font-size: 12px;
-  color: var(--indigo);
-  margin: 0;
-}
-.step-title {
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: min(2.7vw, 40px);
-  line-height: 1;
-  letter-spacing: -0.024em;
-  margin: 0;
-}
-.step-body {
-  font-size: 16px;
-  line-height: 1.55;
-  max-width: 26ch;
-  color: color-mix(in oklab, var(--ink) 74%, transparent);
-  margin: 0;
-}
-@media (max-width: 1099px) {
-  .work-card-1,
-  .work-card-3 {
-    grid-column: 1 / -1;
-  }
-  .work-card-2 {
-    grid-column: 1 / span 8;
-    margin-top: 0;
-  }
-  .steps-line {
-    display: none;
-  }
-  .step-dot {
-    top: -28px;
-  }
+  box-shadow: inset 0 0 0 2px var(--indigo);
 }
 @media (max-width: 767px) {
   .page-sec {
@@ -1429,44 +1719,45 @@ html[data-nowebgl] .pot-fill {
   .ps-lede {
     font-size: 16px;
   }
-  .work-grid {
-    /* One column: twelve with their 28 px gaps need 308 px on their own,
-       wider than a 320 px phone's text column. */
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: calc(var(--vh) * 7);
-  }
-  .work-card-2 {
-    grid-column: 1 / -1;
-  }
-  .work-card-2 .work-media {
-    aspect-ratio: 16 / 10;
-  }
-  .work-name {
-    font-size: 30px;
-  }
-  .steps-line {
-    display: block;
-    left: 7px;
-    right: auto;
-    top: 8px;
-    bottom: 8px;
-    width: 1px;
+  .dy {
     height: auto;
   }
-  .steps-line > span {
-    transform: scaleY(var(--line, 0));
-    transform-origin: top;
+  .dy-pin {
+    position: static;
+    display: block;
+    height: auto;
+    padding: 24px 0 calc(var(--vh) * 8);
   }
-  .step-dot {
-    top: 1px;
-    left: -38px;
+  .dy-num,
+  .dy-line {
+    display: none;
   }
-  .step-title {
-    font-size: 30px;
+  .dy-stages {
+    gap: 40px;
+    margin-bottom: 40px;
   }
-  .step-body {
+  .dy .dy-stages li {
+    grid-area: auto;
+    opacity: 1;
+    transform: none;
+  }
+  .dy-title {
+    font-size: 32px;
+  }
+  .dy-when,
+  .dy-decide {
+    margin: 0 0 10px;
+  }
+  .dy-body {
+    margin-top: 10px;
+    font-size: 16px;
+  }
+  .dy .dy-decide {
+    margin-top: 14px;
     font-size: 15px;
-    max-width: none;
+    padding: 9px 16px;
+    opacity: 1;
+    transform: none;
   }
   .disc-list {
     display: none;
@@ -1582,17 +1873,10 @@ html[data-handoff] .nav-brand .nav-mark {
   font-variant-numeric: tabular-nums;
   animation: fade-in 500ms ease 260ms both;
 }
-/* The big work cards rise without the focus pull: a blur transition over a
-   large image layer costs frames while the film is still running. */
 /* (The sheets' rises, without the sub-pages' blur: see the note at the film's
    type, above.) */
 [data-rv] {
   filter: none;
-}
-.work-card[data-rv] {
-  transition:
-    opacity 1100ms var(--ease-expo),
-    transform 1300ms var(--ease-expo);
 }
 html:not([data-intro="wait"]) .ld-glint {
   animation: none;
@@ -1677,17 +1961,6 @@ html[data-reduced] .si-play::after {
   font-size: 10px;
   color: var(--indigo);
   margin-right: 4px;
-}
-/* The home page's work: covers are interfaces, anchored at their top left;
-   names link to their case studies; one link to all of it. */
-.work-media picture {
-  display: contents;
-}
-.work-media img {
-  object-position: top left;
-}
-.work-name a {
-  color: inherit;
 }
 .work-all {
   margin: calc(var(--vh) * 8) 0 0;

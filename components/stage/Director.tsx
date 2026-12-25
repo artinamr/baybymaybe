@@ -221,9 +221,9 @@ export function Director() {
     const finaleK = S > M0 - 1.0 ? range(S, M0 - 1.0, M0 - 0.6) * (1 - range(S, M0, M0 + 0.1)) : 0;
     springTo(s.pitchSpring, (pitchIdle + pPitch) * heroK + (pPitch * 0.3 + pitchIdle) * finaleK, 4.5, dt);
     yaw += s.yawSpring.x;
-    // LET'S TALK: the stone clears for the visitor's own name, and every letter
+    // LET'S TALK: the stone clears in front of the line, and every letter typed
     // gives the one inside a push and sends a light down the edges.
-    const own = S > 9.6 && yours.name.trim() ? 1 : 0;
+    const own = S > 9.72 ? 1 : 0;
     if (dev.freeze || scroll.cut) springSnap(s.clear, own);
     else springTo(s.clear, own, own ? 2.1 : 3, dt);
     crystal.clear = s.clear.x;

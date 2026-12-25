@@ -3,7 +3,7 @@
 import { dev } from "./dev";
 import { useSyncExternalStore } from "react";
 import Lenis from "lenis";
-import { CHAPTERS, FOOT_S, chapter, holds, inPage, jumpS, measureChapters, pageS, type ChapterId } from "./chapters";
+import { filmS, CHAPTERS, FOOT_S, chapter, holds, inPage, jumpS, measureChapters, pageS, type ChapterId } from "./chapters";
 import { bus, intro, pointer, scroll, type ChapterState } from "./stores";
 import { computeLayout, invalidateTextMetrics, layout, type Layout } from "./layout";
 import { easeInOutCubic, easeInOutQuart } from "./ease";
@@ -227,7 +227,7 @@ export function initScroll(): () => void {
  * footer, the last rest) is one too, but never while you are reading one.
  * Chapter jumpF values sit on these — keep them in sync.
  */
-const REST_FILM = [0, 1.62, 3.6, 4.7, 5.6, 5.94, 7.45, 8.14, 9.3, 10.75, 11.5];
+const REST_FILM = [0, 1.62, 3.6, 4.7, 5.6, 5.94, 7.45, 8.14, 9.3, 10.4];
 const restPts: number[] = [];
 
 function anchors(): number[] {
@@ -337,10 +337,13 @@ export function updateScroll(time: number): void {
   if (scrolled !== document.documentElement.hasAttribute("data-scrolled")) {
     document.documentElement.toggleAttribute("data-scrolled", scrolled);
   }
-  // Reading a page section (its sheet across the middle of the screen): the
-  // film's chrome — the chapter rail — steps back.
-  let reading = false;
-  for (const h of holds) if (scroll.S > h.S0 + 0.5 && scroll.S < h.S1 - 0.5) reading = true;
+  // The page is moving under the bar (a sheet is pushing the film's words up,
+  // or leaving): the bar takes the site's frosted paper, so it stays readable.
+  let reading = scroll.S > 0.2 && scroll.S < 1; // (the hero's own words, leaving)
+  for (const h of holds) if (scroll.S > h.S0 + 0.04 && scroll.S < h.S1 - 0.07) reading = true;
+  // …and on until the lens has passed the great black word behind the glass.
+  const f = filmS(scroll.S);
+  if (f > 5.93 && f < 6.6) reading = true;
   // …and over the footer, the page's last sheet.
   if (scroll.S > CHAPTERS[CHAPTERS.length - 1].S1 - 0.5) reading = true;
   if (reading !== document.documentElement.hasAttribute("data-reading")) {

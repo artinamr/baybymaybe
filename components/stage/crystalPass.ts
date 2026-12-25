@@ -20,6 +20,8 @@ const RAYS = [4, 3, 3, 2];
 const BOUNCES = 6;
 /** What the floor gives back of it at its foot, and how fast that goes with height (stone units). */
 const MIRROR = [0.22, 1.5];
+/** The one stone opens into this many. */
+const PETALS = 5;
 const TILT = (7 * Math.PI) / 180;
 
 const quad = (mat: THREE.ShaderMaterial) => {
@@ -47,8 +49,11 @@ const uniforms = () => ({
   uCore: { value: new THREE.Vector4(0, -0.12, 0, 0) },
   uCoreR: { value: new THREE.Vector4(0.13, 1, 0, 0) },
   uSoft: { value: 0.012 },
-  uIn: { value: new THREE.Vector4(0, 0, 0, 1) },
-  uInR: { value: new THREE.Matrix3() },
+  uIn: { value: Array.from({ length: PETALS }, () => new THREE.Vector4(0, 0, 0, 1)) },
+  uInR: { value: Array.from({ length: PETALS }, () => new THREE.Matrix3()) },
+  uMany: { value: 1 },
+  /** One sphere round all of them: centre, radius squared. */
+  uInB: { value: new THREE.Vector4(0, 0, 0, 1) },
   uInK: { value: new THREE.Vector4(1, 0, 0, 1) },
   uTR: { value: new THREE.Matrix3() },
   uTT: { value: new THREE.Vector3() },
@@ -84,6 +89,10 @@ export class CrystalPass {
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private buf = new THREE.Vector2();
   private m = new THREE.Matrix4();
+  private m2 = new THREE.Matrix4();
+  private ax = new THREE.Vector3();
+  /** The middle of each one. */
+  private mid = Array.from({ length: PETALS }, () => new THREE.Vector3());
   private rs = new THREE.Matrix3();
   private rw = new THREE.Matrix3();
   private q = new THREE.Quaternion();
@@ -207,9 +216,7 @@ export class CrystalPass {
     const s = Math.min(1, Math.max(0, out / 0.6));
     u.uInside.value = out < 0 ? 1 : 0;
     u.uSkin.value = s * s * (3 - 2 * s);
-    u.uIn.value.copy(c.inner);
-    m.makeRotationY(-c.turn);
-    u.uInR.value.setFromMatrix4(m);
+    this.petals();
     u.uInK.value.copy(c.innerK);
     u.uDay.value = c.day;
     u.uEdge.value = 0.45 + 0.55 * c.day;
@@ -264,6 +271,40 @@ export class CrystalPass {
     gl.autoClear = alone;
     gl.render(this.finalScene, this.cam);
     gl.autoClear = auto;
+  }
+
+  /**
+   * The black stone, or the flower it opens into: five of it, square to the
+   * lens, their points together. Shut, all five are the one stone (and only
+   * one is traced); they part like a fan, round the point they share.
+   */
+  private petals() {
+    const { u, m, m2, v, ax, mid } = this;
+    const c = crystal;
+    const cam = u.uCam.value.elements;
+    ax.set(cam[6], cam[7], cam[8]).normalize(); // toward the lens
+    const f = c.fan;
+    const w = c.inner.w * (1 - 0.3 * f * (1 - c.inner.w));
+    u.uMany.value = f > 0.0005 ? PETALS : 1;
+    for (let i = 0; i < u.uMany.value; i++) {
+      const a = f * (((2 * Math.PI) / PETALS) * i + c.fanTurn);
+      // Its own long axis, turned round the line of sight…
+      m.makeRotationAxis(ax, a);
+      // …about its point, which comes up to where the one stone's middle was.
+      const L = 1.94 * w;
+      v.set(0, L * f, 0).applyMatrix4(m);
+      u.uIn.value[i].set(c.inner.x + v.x, c.inner.y + v.y - 0.46 * w * f, c.inner.z + v.z, w);
+      m2.makeRotationY(-c.turn).multiply(m.transpose());
+      u.uInR.value[i].setFromMatrix4(m2);
+      // (The stone's own sphere: 0.464 below its girdle, radius 1.48.)
+      mid[i].set(0, -0.464 * w, 0).applyMatrix4(m2.invert()).add(v.set(u.uIn.value[i].x, u.uIn.value[i].y, u.uIn.value[i].z));
+    }
+    const n = u.uMany.value;
+    v.set(0, 0, 0);
+    for (let i = 0; i < n; i++) v.addScaledVector(mid[i], 1 / n);
+    let far = 0;
+    for (let i = 0; i < n; i++) far = Math.max(far, mid[i].distanceTo(v));
+    u.uInB.value.set(v.x, v.y, v.z, (far + 1.481 * w) ** 2);
   }
 
   /** How far a point (the stone's space) is outside the glass; below 0 inside it. */

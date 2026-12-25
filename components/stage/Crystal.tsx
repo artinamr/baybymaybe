@@ -75,17 +75,21 @@ export function Crystal() {
 
   useEffect(() => {
     let dead = false;
+    // (Set again only when the line has a new size: a letter typed redraws nothing.)
+    let drawn = "";
     document.fonts?.ready.then(() => {
       if (dead) return;
       placeWord(size.width, size.height);
       if (words.ai.tex) gl.initTexture(words.ai.tex);
-      // (The name's picture too, so the first letter typed has nothing to make.)
       name();
     });
     const name = () => {
       const el = document.querySelector<HTMLElement>("[data-yours]");
       if (!el || !yours.size) return;
-      yours.box = drawName(el, yours.name, Math.max(yours.width, 8), yours.size);
+      const id = `${yours.size}|${yours.width}`;
+      if (id === drawn) return;
+      drawn = id;
+      yours.box = drawName(el, el.textContent ?? "", Math.max(yours.width, 8), yours.size);
       if (words.yours.tex) gl.initTexture(words.yours.tex);
     };
     const off = onYours(name);

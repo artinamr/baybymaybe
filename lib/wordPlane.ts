@@ -10,8 +10,8 @@ import * as THREE from "three";
  *   ai      "AI" (Build.tsx, Why.tsx): its plane is fixed in the room, where
  *           the hold's camera sees it, and the element is laid on that plane
  *           each frame, so the two are one word however the lens moves.
- *   yours   the visitor's own name (Audit.tsx): it is a field they type in, so
- *           it stays square on the page, and its plane follows the lens.
+ *   yours   "Let's talk." (Audit.tsx): it stands on the floor line, square on
+ *           the page, and its plane follows the lens.
  */
 export type Word = {
   tex: THREE.CanvasTexture | null;
@@ -67,6 +67,7 @@ function draw(w: Word, el: HTMLElement, letters: string, boxW: number, boxH: num
   g.fillStyle = "#fff";
   g.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * k}px ${cs.fontFamily}`;
   g.letterSpacing = `${(parseFloat(cs.letterSpacing) || 0) * k}px`;
+  g.wordSpacing = `${(parseFloat(cs.wordSpacing) || 0) * k}px`;
   g.textBaseline = "alphabetic";
   g.filter = "blur(3px)";
   g.fillText(letters, left * k, base * k);
@@ -112,11 +113,11 @@ export function setWord(w: Word, el: HTMLElement, letters: string, W: number, H:
   boxWord(w, x - pad, y, bw + 2 * pad, h, W, H);
 }
 
-/** The name's line box and its baseline in it, in ems (home.css .yours-type: Inter in a line of 1.3). */
+/** The line's box and its baseline in it, in ems (home.css .mark-type: Inter in a line of 1.3). */
 const NAME_LINE = 1.3;
 export const NAME_BASE = 1.014;
 
-/** The visitor's word: one line of `size` px type, `width` wide. Its place is set every frame (boxWord). */
+/** The last word: one line of `size` px type, `width` wide. Its place is set every frame (boxWord). */
 export function drawName(el: HTMLElement, letters: string, width: number, size: number): { pad: number; h: number } {
   const pad = size * 0.06;
   const h = size * NAME_LINE;

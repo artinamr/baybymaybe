@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CORE_SCALE } from "./geo/crystal";
 import { CORE, SHARD_COUNT, SLICE0, SLICE_COUNT, STONE, type FragInfo, type StoneBuild } from "./geo/types";
 import type { Formation } from "./sceneState";
-import { DEG, clamp01, easeInOutCubic, easeLock, lerp, mulberry32 } from "./ease";
+import { DEG, clamp01, easeLock, lerp, mulberry32 } from "./ease";
 
 /**
  * THE FORMS OF THE STONE (home film, lib/choreo.ts, docs/FILM-34.md). One
@@ -18,7 +18,7 @@ import { DEG, clamp01, easeInOutCubic, easeLock, lerp, mulberry32 } from "./ease
  *                    open well, all on ONE axis:
  *       stack   WEBSITES: the whole stone cut level and held open, exact, its
  *               light burning in the well
- *       tower   PLATFORMS: plate by plate from the floor up it grows into a
+ *       tower   PLATFORMS: it unscrews, in one wave from the foot up, into a
  *               tower, each plate turned a little further than the one below
  *       closed  from the foot up the plates turn square, spread and close into
  *               the whole stone again, colossal (what AI automation starts from)
@@ -316,8 +316,8 @@ export const sl = {
   /** Where the stack's origin stands (world y) and its turn. */
   y: 0,
   yaw: 0,
-  /** The tower: the plate being laid right now (continuous). */
-  rise: -10,
+  /** 0..1 the stone unscrewing into the tower. */
+  rise: 0,
   towerYaw: 0,
   /** 0..1 the plates closing into the whole stone; its turn, and where its origin stands (world y). */
   close: 0,
@@ -335,81 +335,99 @@ export const sfx = { seat: 0, shut: 0 };
 /** How open joint j is (the cut's front passes it from below). */
 const jointOpen = (j: number) => (j <= 0 || j >= SLICE_COUNT ? 0 : easeLock(clamp01((sl.open - j) / 3.2)));
 
-/** The stack's joints below plate k, summed (its rise off its closed place, before centring). */
-function opened(k: number): number {
-  let s = 0;
-  for (let j = 1; j <= k; j++) s += jointOpen(j);
-  return s;
+/**
+ * THE UNSCREWING: the cut stone becomes the tower without ever being taken
+ * apart. Every joint opens from the stack's to the tower's in one long wave
+ * from the foot up, and the plates are always summed from the joints between
+ * them, so they stay in their order, stay nested, and the whole thing climbs
+ * out of itself like a telescope while each plate goes most of a turn round.
+ */
+/** How much of the wave lies between the foot and the crown. */
+const WAVE = 0.46;
+/** A plate's own turn on the way (a square: it comes round to itself). */
+const SPIN = -1.5 * Math.PI;
+/** Where every plate is this frame (world y), and how far through its own move (0..1). */
+const ys = new Float64Array(SLICE_COUNT);
+const es = new Float64Array(SLICE_COUNT);
+const jo = new Float64Array(SLICE_COUNT + 1);
+let stamp = "";
+const own = (k: number) => clamp01((sl.rise - WAVE * (k / (SLICE_COUNT - 1))) / (1 - WAVE));
+/** Laid plates: progress 0..1 of plate k from the stone to the tower. */
+export const laid = (k: number) => {
+  const x = own(k);
+  return x * x * (3 - 2 * x);
+};
+
+function stackUp(): void {
+  const id = `${sl.open}|${sl.rise}|${sl.y}|${sl.gap}`;
+  if (id === stamp) return;
+  stamp = id;
+  let all = 0;
+  for (let k = 0; k <= SLICE_COUNT; k++) jo[k] = jointOpen(k);
+  for (let k = 1; k < SLICE_COUNT; k++) all += jo[k];
+  for (let k = 0; k < SLICE_COUNT; k++) es[k] = laid(k);
+  // The first plate of the tower: from its place in the stone down to the floor's.
+  let below = 0;
+  for (let k = 1; k <= TOWER_LO; k++) below += jo[k];
+  ys[TOWER_LO] = lerp(sl.y + slices[TOWER_LO].cy + sl.gap * (below - all / 2), towerY(TOWER_LO), es[TOWER_LO]);
+  for (let k = TOWER_LO + 1; k < SLICE_COUNT; k++) {
+    const joint = slices[k].cy - slices[k - 1].cy + sl.gap * jo[k];
+    ys[k] = ys[k - 1] + lerp(joint, PITCH, es[k]);
+  }
+  for (let k = TOWER_LO - 1; k >= 0; k--) {
+    const joint = slices[k + 1].cy - slices[k].cy + sl.gap * jo[k + 1];
+    ys[k] = ys[k + 1] - lerp(joint, 0, es[k]);
+  }
 }
-let openAll = 0;
-let openStamp = -1e9;
-
-/** Laid plates: progress 0..1 of plate k going from the stack to the tower. */
-export const laid = (k: number) => clamp01((sl.rise - k) / 2.3);
-
-/** The stack's height above its closed place at the plate now leaving it (stone units): so it can ride over the tower. */
-export function stackFoot(rise: number): number {
-  const k = Math.max(0, Math.min(SLICE_COUNT - 1, rise + 0.6));
-  const a = slices[Math.floor(k)];
-  const b = slices[Math.min(SLICE_COUNT - 1, Math.floor(k) + 1)];
-  if (!a) return 0;
-  const f = k - Math.floor(k);
-  return lerp(a.cy, b.cy, f) + sl.gap * (k - (SLICE_COUNT - 1) / 2);
+/** The height of plate k (world), wherever it is on its way (fractional k is fine). */
+export function plateY(k: number): number {
+  stackUp();
+  const a = Math.max(0, Math.min(SLICE_COUNT - 1, Math.floor(k)));
+  const b = Math.min(SLICE_COUNT - 1, a + 1);
+  return lerp(ys[a], ys[b], clamp01(k - a));
 }
 
 /** Fill `out` with slice `i`'s world pose. Allocation-free. Also sets `sfx`. */
 export function sliceTarget(i: number, out: Pose): void {
   const p = slices[i];
   const k = p.k;
-  if (openStamp !== sl.open) {
-    openStamp = sl.open;
-    openAll = opened(SLICE_COUNT - 1);
-  }
-  /* the stack */
-  const off = opened(k);
-  const jo = Math.max(jointOpen(k), jointOpen(k + 1));
-  let y = sl.y + p.cy + sl.gap * (off - openAll / 2);
-  let rot = sl.yaw + sl.fan * (k - (SLICE_COUNT - 1) / 2) * jo;
+  stackUp();
+  const open = Math.max(jo[k], jo[k + 1]);
+  let y = ys[k];
+  let rot = sl.yaw + sl.fan * (k - (SLICE_COUNT - 1) / 2) * open;
   let w = 1;
   let h = 1;
   let ax = 1; // how much of its own offset from the axis (the crown leans a hair)
   let wob = 0;
-  /* the tower */
-  const m = laid(k);
-  sfx.seat = m;
+  const g = es[k];
+  sfx.seat = g;
   sfx.shut = 0;
-  if (m > 0) {
-    const e = easeLock(m);
-    const g = clamp01(e);
+  if (g > 0) {
+    const mid = (k - (TOWER_LO + TOWER_HI) / 2) / (TOWER_N / 2);
+    const mv = Math.sin(Math.PI * g);
+    rot = lerp(rot, sl.towerYaw + TOWER_TWIST * (k - (TOWER_LO + TOWER_HI) / 2) + sl.wind[k] + SPIN, g);
     if (p.inTower) {
-      const mid = (k - (TOWER_LO + TOWER_HI) / 2) / (TOWER_N / 2);
       const tw = (TOWER_R * (1 - 0.13 * mid * mid)) / p.r;
-      const ty = towerY(k);
-      const trot = sl.towerYaw + TOWER_TWIST * (k - (TOWER_LO + TOWER_HI) / 2) + sl.wind[k];
-      y = lerp(y, ty, e);
-      // It screws home: most of a quarter turn as it drops into place.
-      rot = lerp(rot, trot, g) - (1 - g) * g * 2.6;
-      w = Math.exp(lerp(0, Math.log(tw), g));
+      // (It opens a little past its own width on the way: the wave is a swell you can see climbing.)
+      w = Math.exp(Math.log(tw) * g) * (1 + 0.42 * mv);
       h = lerp(1, TOWER_K, g);
-      wob = Math.sin(Math.PI * clamp01(m)) * 0.16;
-      ax = 1 - g;
     } else {
-      // The tips' plates go into the light.
-      const g2 = easeInOutCubic(m);
-      y = lerp(y, sl.y + STONE.centerY, g2);
-      w = h = Math.max(0.0005, 1 - g2);
-      rot -= 2 * g2;
+      // The tips' plates ride on it, and go into the light.
+      w = h = Math.max(0.0005, (1 + 1.2 * mv) * (1 - glide(clamp01((g - 0.35) / 0.65))));
     }
+    // One lean, going round as it goes up: a ribbon, never a rattle.
+    wob = mv * 0.26;
+    ax = 1 - g;
   }
   /* closed, colossal */
   if (sl.close > 0) {
     // From the foot up, the way it was built.
-    const c = glide(clamp01((sl.close - 0.38 * (k / (SLICE_COUNT - 1))) / 0.62));
+    const c = glide(clamp01((sl.close - 0.24 * (k / (SLICE_COUNT - 1))) / 0.76));
     sfx.shut = c;
     if (c > 0) {
       // (A square: the nearest quarter is home, and one more for the turn of it.)
       const q = Math.PI / 2;
-      const still = sl.towerYaw + TOWER_TWIST * (k - (TOWER_LO + TOWER_HI) / 2);
+      const still = sl.towerYaw + TOWER_TWIST * (k - (TOWER_LO + TOWER_HI) / 2) + SPIN;
       const goal = sl.colYaw + (Math.round((still - sl.colYaw) / q) - 1) * q;
       const home = sl.colY + COL_K * p.cy;
       // (The tips' plates, gone into the light, open again in their own places.)
@@ -434,7 +452,7 @@ export function sliceTarget(i: number, out: Pose): void {
     out.quat.premultiply(_q);
   }
   if (wob > 1e-4) {
-    _q.setFromAxisAngle(_v.set(Math.cos(k * 2.4), 0, Math.sin(k * 2.4)), wob);
+    _q.setFromAxisAngle(_v.set(Math.cos(k * 0.42), 0, Math.sin(k * 0.42)), wob);
     out.quat.premultiply(_q);
   }
   out.scale.set(w, h, w);

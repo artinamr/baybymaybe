@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { DECISIONS } from "@/lib/content";
 import { METHOD_STAGES as STAGES } from "./stages";
 
 /**
@@ -17,13 +18,6 @@ const SPANS: [number, number][] = [
   [3, 6],
   [7, 11],
   [12, 14],
-];
-
-const PINS = [
-  { day: 3, label: "You sign the scope" },
-  { day: 6, label: "You approve the prototype" },
-  { day: 11, label: "You approve the build" },
-  { day: 14, label: "Live" },
 ];
 
 const DAYS = Array.from({ length: 14 }, (_, i) => i + 1);
@@ -65,7 +59,7 @@ export function Plan() {
           })}
         </ol>
         <ol className="mp-pins">
-          {PINS.map((p, i) => (
+          {DECISIONS.map((p, i) => (
             <li key={p.day} style={{ gridColumn: `${p.day + 1} / span 1`, "--i": i } as CSSProperties}>
               <span className="mp-pin" aria-hidden />
               <span className="mp-pin-t">
