@@ -53,6 +53,8 @@ export class Floor {
     this.mesh = new THREE.InstancedMesh(g, this.material, this.centres.length);
     this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+    // After what stands on it: the floor's shader is the dearest, and most of it is hidden.
+    this.mesh.renderOrder = 2;
     this.wave(0);
   }
 
@@ -138,7 +140,7 @@ const _X = new THREE.Vector3(1, 0, 0);
 /** The reflection: the scene from under the floor, a fraction of the frame's size. */
 export class Mirror {
   readonly rt: THREE.WebGLRenderTarget;
-  private cam = new THREE.PerspectiveCamera();
+  readonly cam = new THREE.PerspectiveCamera();
   constructor(private scale: number) {
     this.rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true });
     this.cam.layers.enableAll();

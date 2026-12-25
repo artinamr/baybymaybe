@@ -56,6 +56,7 @@ export class Tables {
     const slab = new THREE.Mesh(block(x1 - x0 - 0.012, 0.09, depth - 0.012, 0.004), this.floorMat);
     slab.position.set((x0 + x1) / 2, 0, 0);
     slab.receiveShadow = true;
+    slab.renderOrder = 2;
     const old = new THREE.Group();
     const neu = new THREE.Group();
     old.add(inner);

@@ -76,17 +76,21 @@ float windowAt(vec3 w) {
   return 0.2 + 1.0 * m;
 }
 float poolMask(vec3 w) {
+  // (By day the lamps are out, by night there is no window: only one of the two is worked out, but in the turn.)
+  float d = dayAt(w);
+  if (d >= 1.0) return windowAt(w);
   float m = uFill;
   // A lamp's cone is narrower near the lamp: the pool widens to the floor.
   float up = clamp(w.y / 5.0, 0.0, 1.0);
   for (int i = 0; i < ${LAMPS.length}; i++) {
-    vec2 d = w.xz - uPools[i].xy;
+    if (uPools[i].w <= 0.0) continue;
+    vec2 p = w.xz - uPools[i].xy;
     float r = uPools[i].z * (1.12 - 0.62 * up);
-    float q = dot(d, d) / (r * r);
+    float q = dot(p, p) / (r * r);
     m += uPools[i].w * (exp(-q * 1.5) * 0.92 + 0.08 * exp(-q * 0.28));
   }
-  float d = dayAt(w);
-  return mix(min(m, 1.6), d > 0.0 ? windowAt(w) : 1.0, d);
+  if (d <= 0.0) return min(m, 1.6);
+  return mix(min(m, 1.6), windowAt(w), d);
 }
 `;
 
@@ -94,7 +98,8 @@ float poolMask(vec3 w) {
 if (!THREE.ShaderChunk.lights_fragment_begin.includes("if ( directLight.visible ) RE_Direct")) {
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/(\t+)RE_Direct\( directLight/g, "$1if ( directLight.visible ) RE_Direct( directLight");
 }
-const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= poolMask( vWPos );");
+// (And a face turned away from the light needs neither the lamps nor the shadow map.)
+const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.visible = dot( geometryNormal, directLight.direction ) > 0.0;\n\t\tif ( directLight.visible ) directLight.color *= poolMask( vWPos );");
 if (!LIGHTS.includes("poolMask")) throw new Error("story: three's light loop has changed (mats.ts)");
 
 /** While the day spreads, the room's own light arrives with it. */

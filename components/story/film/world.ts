@@ -103,6 +103,7 @@ export class World {
     this.tables = new Tables(floorMat(this.floor.u));
     this.jobs = new Jobs(this.scene);
     this.jobs.still = opts.reduced;
+    this.jobs.mirrorCam = this.mirror?.cam ?? null;
     this.sim = this.jobs.counts;
     this.oldLine = new OldLine(this.tables, this.jobs.travel);
     this.newLine = new NewLine(this.scene, this.tables);
@@ -123,6 +124,8 @@ export class World {
     this.samLight = new THREE.PointLight(0xff8a2e, 0, 2.6, 1.8);
     this.youLight = new THREE.PointLight(0xffc48a, 0, 5, 1.7);
     this.scene.add(this.screenLight, this.samLight, this.youLight);
+    // Everything is placed once a frame (at the end of `update`), not once for each time the scene is drawn.
+    this.scene.matrixWorldAutoUpdate = false;
 
     const box = (id: PartId, c: THREE.Vector3, s: THREE.Vector3, on: [number, number]) => this.parts.push({ id, box: new THREE.Box3().setFromCenterAndSize(c, s), on });
     const OLD: [number, number] = [0, 15];
@@ -145,7 +148,6 @@ export class World {
       this.jobs.reprint();
       this.oldLine.reprint();
       this.newLine.reprint();
-      this.wallKey = "";
       this.fontsIn++;
     });
   }
@@ -192,8 +194,7 @@ export class World {
     this.face(P, hours);
     this.wall.wave(wave >= 1 ? 1 : spread);
     this.lights(P, time, wave);
-    this.wall.update(dt, time, snap || this.wallSnap, this.reduced ? 0 : 1);
-    this.wallSnap = false;
+    this.wall.update(dt, time, snap, this.reduced ? 0 : 1);
     this.pointer(f.pointer, P, dt);
     this.look(P);
 
@@ -213,9 +214,11 @@ export class World {
     else if (!this.reduced) this.answer(P);
     this.shake *= Math.exp(-dt * 9);
     this.prevP = P;
+    this.jobs.cull(this.camera, this.sun, this.reach);
+    this.scene.updateMatrixWorld();
   }
-  private wallKey = "";
-  private wallSnap = false;
+  /** Half the width of the shadow map's box. */
+  private reach = 0;
 
   /** What the wall makes of what happens in front of it: its plates turn over in a ring, out from where it was. */
   private answer(P: number) {
@@ -424,6 +427,7 @@ export class World {
     const c = this.cam;
     // The shadow map follows the view: tight when close, wide for the hall.
     const reach = Math.min(26, Math.max(7.5, c.eye.distanceTo(c.at) * 0.72));
+    this.reach = Math.max(reach, this.sun.shadow.camera.right);
     const snapTo = (v: number) => Math.round(v * 2) / 2;
     t.set(snapTo(lerp(c.at.x, c.eye.x, 0.12)), 0, snapTo(lerp(c.at.z, c.eye.z, 0.1)));
     if (d) {

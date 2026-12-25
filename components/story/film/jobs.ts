@@ -3,7 +3,7 @@ import { tablet } from "./model";
 import { hook } from "./mats";
 import { ATLAS, Board, FORM_LEN, JOBS, T, drawAtlas, drawSam, type SamFace } from "./faces";
 import { B, bedAt, headAt, samB, samBed, samC, samRing, samX, spacingAt } from "./script";
-import { BED_LEAN, LEAN, RING_LEN, SHOE, TILE, TRAY, X, Z, beltA, beltB, beltC, beltY, newPose, onBelt, onRing, ringS, rnd, turn, type Pose } from "./line";
+import { BED_LEAN, LEAN, RING_LEN, TILE, TRAY, X, beltA, beltB, beltC, beltY, newPose, onBelt, onRing, ringS, rnd, turn, type Pose } from "./line";
 import { clamp01, lerp, range, settle, smooth, smoother } from "./ease";
 
 /**
@@ -157,7 +157,6 @@ const PILED = LIVE.map((l, i) => ({ l, i })).filter((x) => x.l.pile >= 0);
   const pick = PILED.filter((p) => p.l.pile > 8).sort((a, b) => rnd(a.i + 70) - rnd(b.i + 70)).slice(0, 11);
   pick.sort((a, b) => a.l.pile - b.l.pile).forEach((p, k) => (p.l.slide = B.slip[0] + 0.1 + (k / 11) * (B.slip[1] - B.slip[0] - 0.16)));
 }
-const PILE_N = PILED.length;
 
 /** How far the first belt has run since the gate opened (Sam rides it; then it races through the night). */
 function beltRun(P: number) {
@@ -289,6 +288,12 @@ const _m = new THREE.Matrix4();
 const _one = new THREE.Vector3(1, 1, 1);
 const _s = new THREE.Vector3();
 const DRIFT = new THREE.Quaternion();
+const _frustum = new THREE.Frustum();
+const _box = new THREE.Matrix4();
+const _up = new THREE.Vector3(0, 1, 0);
+/** A tile, whichever way it lies, is inside this ball. */
+const TILE_R = Math.hypot(TILE.w, TILE.h, TILE.t) / 2 + 0.02;
+const _ball = new THREE.Sphere(new THREE.Vector3(), TILE_R);
 
 export class Jobs {
   readonly mesh: THREE.InstancedMesh;
@@ -314,6 +319,13 @@ export class Jobs {
   private slides = new Prog(N);
   private ahead = new Prog(AHEAD.length);
   private users: User[] = [];
+  /** Every tile's place this frame, and whether it is there at all; `cull` hands the renderer the ones that count. */
+  private mats = new Float32Array(TOTAL * 16);
+  private there = new Uint8Array(TOTAL);
+  private inShot = new Uint8Array(TOTAL);
+  private faces = new Float32Array(TOTAL);
+  private tints = new Float32Array(TOTAL);
+  private shot = 0;
   private lastTime = 0;
   private bright = false;
   private spawnX = 0;
@@ -323,18 +335,21 @@ export class Jobs {
     this.atlas = new Board(ATLAS.cols * ATLAS.w, ATLAS.rows * ATLAS.h, 1);
     this.atlas.draw("a", drawAtlas);
     this.u.tFace.value = this.atlas.tex;
-    const face = new Float32Array(TOTAL);
-    const tint = new Float32Array(TOTAL);
     for (let i = 0; i < TOTAL; i++) {
-      face[i] = Math.floor(rnd(i * 1.7 + 3) * JOBS.length);
-      tint[i] = rnd(i * 5.1 + 2);
+      this.faces[i] = Math.floor(rnd(i * 1.7 + 3) * JOBS.length);
+      this.tints[i] = rnd(i * 5.1 + 2);
     }
-    g.setAttribute("aFace", new THREE.InstancedBufferAttribute(face, 1));
-    g.setAttribute("aTint", new THREE.InstancedBufferAttribute(tint, 1));
+    this.aFace = new THREE.InstancedBufferAttribute(new Float32Array(TOTAL), 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+    this.aTint = new THREE.InstancedBufferAttribute(new Float32Array(TOTAL), 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+    g.setAttribute("aFace", this.aFace);
+    g.setAttribute("aTint", this.aTint);
     this.mesh = new THREE.InstancedMesh(g, tileMat(this.u), TOTAL);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
+    // Those in the shot come first in the list: the picture draws them, the shadows and the reflection the rest as well.
+    this.mesh.onBeforeRender = (_r, _s, cam) => void (this.mesh.count = cam === this.mirrorCam ? this.all : this.shot);
+    this.mesh.onBeforeShadow = () => void (this.mesh.count = this.all);
 
     const shoe = new THREE.BoxGeometry(0.34, 0.05, 0.1);
     shoe.deleteAttribute("uv");
@@ -363,6 +378,62 @@ export class Jobs {
         return true;
       },
     };
+  }
+
+  private aFace!: THREE.InstancedBufferAttribute;
+  private aTint!: THREE.InstancedBufferAttribute;
+  private all = 0;
+  /** The reflection's camera (it sees what the shot does not). */
+  mirrorCam: THREE.Camera | null = null;
+
+  /**
+   * Of some five hundred tiles a close shot holds twenty. Give the renderer
+   * only those in the frame, in its reflection in the floor, or near enough
+   * to throw a shadow into it (`sun`: the shadow map's own box, `reach` wide).
+   */
+  cull(camera: THREE.Camera, sun: THREE.DirectionalLight, reach: number) {
+    _frustum.setFromProjectionMatrix(_m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    _box.lookAt(sun.position, sun.target.position, _up);
+    const b = _box.elements;
+    const t = sun.target.position;
+    const M = this.mats;
+    const out = this.mesh.instanceMatrix.array as Float32Array;
+    const f = this.aFace.array as Float32Array;
+    const c = this.aTint.array as Float32Array;
+    const R = TILE_R;
+    let n = 0;
+    const put = (i: number) => {
+      const o = i * 16;
+      for (let e = 0; e < 16; e++) out[n * 16 + e] = M[o + e];
+      f[n] = this.faces[i];
+      c[n++] = this.tints[i];
+    };
+    for (let i = 0; i < TOTAL; i++) {
+      if (!this.there[i]) continue;
+      const o = i * 16 + 12;
+      _ball.center.set(M[o], M[o + 1], M[o + 2]);
+      this.inShot[i] = _frustum.intersectsSphere(_ball) ? 1 : 0;
+      if (this.inShot[i]) put(i);
+    }
+    this.shot = n;
+    for (let i = 0; i < TOTAL; i++) {
+      if (!this.there[i] || this.inShot[i]) continue;
+      const o = i * 16 + 12;
+      const x = M[o] - t.x;
+      const y = M[o + 1] - t.y;
+      const z = M[o + 2] - t.z;
+      if (Math.abs(x * b[0] + y * b[1] + z * b[2]) < reach + R && Math.abs(x * b[4] + y * b[5] + z * b[6]) < reach + R) put(i);
+      else {
+        _ball.center.set(M[o], -M[o + 1], M[o + 2]);
+        if (_frustum.intersectsSphere(_ball)) put(i);
+      }
+    }
+    this.all = n;
+    for (const [a, w] of [[this.mesh.instanceMatrix, 16], [this.aFace, 1], [this.aTint, 1]] as const) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n * w);
+      a.needsUpdate = n > 0;
+    }
   }
 
   /** The type has loaded: print everything again. */
@@ -423,14 +494,10 @@ export class Jobs {
     };
 
     const set = (i: number, p: Pose, k = 1) => {
-      _m.compose(p.p, p.q, k === 1 ? _one : _s.setScalar(Math.max(1e-4, k)));
-      this.mesh.setMatrixAt(i, _m);
+      _m.compose(p.p, p.q, k === 1 ? _one : _s.setScalar(Math.max(1e-4, k))).toArray(this.mats, i * 16);
+      this.there[i] = 1;
     };
-    const hide = (i: number) => {
-      _m.makeScale(0, 0, 0);
-      _m.setPosition(0, -50, 0);
-      this.mesh.setMatrixAt(i, _m);
-    };
+    const hide = (i: number) => void (this.there[i] = 0);
 
     /** After the silence: up off the floor, round the owner, and on to the new line (or into the wall). */
     const after = (i: number, home: Pose, ringSlot: number, out: Pose): number => {
@@ -595,7 +662,10 @@ export class Jobs {
         set(id, _p2, k);
       } else set(id, _p2);
     });
-    if (!old) lost.admin += 2, (lost.followup += 5);
+    if (!old) {
+      lost.admin += 2;
+      lost.followup += 5;
+    }
     // (Two more slip while Sam is on the way to the first stamp: the counter's, seen from afar.)
     lost.admin += P >= 9.3 ? 2 : P >= 8.3 ? 1 : 0;
     lost.followup += P >= B.fall[0] ? 1 : 0;
@@ -623,7 +693,6 @@ export class Jobs {
     }
     this.shoes.visible = P < B.lampsOut[1];
     this.shoes.instanceMatrix.needsUpdate = true;
-    this.mesh.instanceMatrix.needsUpdate = true;
 
     /* Sam's */
     this.samUpdate(P, time, head, sp);

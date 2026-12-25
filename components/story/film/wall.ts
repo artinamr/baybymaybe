@@ -43,19 +43,28 @@ export type Pen = {
   check: (x: number, y: number, s: number) => void;
 };
 
+/** The plates are drawn a block at a time, so a close shot draws only the blocks in it, and a still block is left alone. */
+const BLOCK = { c: 18, r: 30 };
+const BC = COLS / BLOCK.c;
+const BLOCKS = BC * (ROWS / BLOCK.r);
+const PER = BLOCK.c * BLOCK.r;
+const blockOf = (r: number, c: number) => Math.floor(r / BLOCK.r) * BC + Math.floor(c / BLOCK.c);
+
 /** The plates' layer: the camera and the mirror see it; the depth pass does not. */
 export const PLATES = 2;
 
 export class Wall {
   readonly group = new THREE.Group();
-  private angle: THREE.InstancedBufferAttribute;
+  /** Each block's turns (all in one array, a block after another), which plate each entry is, and whether anything in the block moves. */
+  private turns = new Float32Array(N * 2);
+  private angles: THREE.InstancedBufferAttribute[] = [];
+  private plate = new Int32Array(N);
+  private awake = new Uint8Array(BLOCKS).fill(1);
   private cur = new Float32Array(N);
   private vel = new Float32Array(N);
   private pic = new Float32Array(N);
   private base = new Uint8Array(N);
   private wait = new Float32Array(N);
-  private xs = new Float32Array(N);
-  private ys = new Float32Array(N);
   private kick = new Float32Array(N);
   private big: HTMLCanvasElement;
   private small: HTMLCanvasElement;
@@ -78,19 +87,16 @@ export class Wall {
     /** Each ripple: where it starts (x, y), how far its front has got, how strong; and its width and reach. */
     uRipA: { value: Array.from({ length: RIPS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uRipB: { value: Array.from({ length: RIPS }, () => new THREE.Vector2(1, 1)) },
+    /** How many are running (they come first in the two lists). */
+    uRipN: { value: 0 },
   };
-  private rips = Array.from({ length: RIPS }, () => ({ age: 1e9, speed: 14, max: 0 }));
+  private rips = Array.from({ length: RIPS }, () => ({ x: 0, y: 0, width: 1, fade: 1, age: 1e9, speed: 14, max: 0 }));
   private rip = 0;
-  private asleep = false;
   private back: THREE.MeshStandardMaterial;
 
   constructor() {
     const g = new THREE.BoxGeometry(PITCH * 0.93, PITCH * 0.93, 0.02);
     g.deleteAttribute("uv");
-    // x: how far round it is (0 dark side out, 1 pale); y: how hard the pointer has stirred it.
-    this.angle = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2);
-    this.angle.setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute("aTurn", this.angle);
     const mat = hook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.0, envMapIntensity: 2.4 }), {
       key: "wall",
       uniforms: this.u,
@@ -101,6 +107,7 @@ uniform float uTime;
 uniform float uBreath;
 uniform vec4 uRipA[${RIPS}];
 uniform vec2 uRipB[${RIPS}];
+uniform int uRipN;
 varying float vFace;
 varying float vEdge;
 float plateAngle() {
@@ -111,7 +118,7 @@ float plateAngle() {
   a += aTurn.y * 0.9 * sin(uTime * 9.0 - (cr.x + cr.y) * 0.5);
   // What happens on the line runs out over the wall: a front of plates turning over and back.
   for (int i = 0; i < ${RIPS}; i++) {
-    if (uRipA[i].w <= 0.0) continue;
+    if (i >= uRipN) break;
     float d = length(aSeat.xy - uRipA[i].xy);
     float f = (d - uRipA[i].z + aSeat.z * 9.0) / uRipB[i].x;
     a += 3.14159265 * uRipA[i].w * exp(-f * f) * exp(-d / uRipB[i].y);
@@ -133,7 +140,7 @@ diffuseColor.rgb = mix(uDark, uPale, pale);
 if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 0.82, uDayK));`,
         rough: `roughnessFactor = mix(0.36, 0.62, pale);`,
         emissive: `totalEmissiveRadiance += uPale * uGlow * pale + vec3(0.42, 0.3, 1.0) * uMoon * (1.0 - pale) * step(0.5, vEdge);
-{
+if (uWash > 0.0) {
   // The lamps' spill: each plate sits a hair off true, so each takes the light a little differently.
   float lit = 0.35 + 0.65 * clamp(0.5 + normal.y * 5.0, 0.0, 1.0);
   float wash = 0.0;
@@ -145,28 +152,48 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
 }`,
       },
     });
-    const mesh = new THREE.InstancedMesh(g, mat, N);
     const m = new THREE.Matrix4();
-    const seat = new Float32Array(N * 3);
-    for (let r = 0; r < ROWS; r++)
-      for (let c = 0; c < COLS; c++) {
+    for (let b = 0; b < BLOCKS; b++) {
+      const r0 = Math.floor(b / BC) * BLOCK.r;
+      const c0 = (b % BC) * BLOCK.c;
+      const bg = new THREE.BufferGeometry();
+      bg.setIndex(g.index);
+      bg.setAttribute("position", g.getAttribute("position"));
+      bg.setAttribute("normal", g.getAttribute("normal"));
+      const mesh = new THREE.InstancedMesh(bg, mat, PER);
+      const seat = new Float32Array(PER * 3);
+      for (let j = 0; j < PER; j++) {
+        const r = r0 + Math.floor(j / BLOCK.c);
+        const c = c0 + (j % BLOCK.c);
         const i = r * COLS + c;
+        this.plate[b * PER + j] = i;
         m.makeTranslation(wallX(c), wallY(r), WALL_Z);
-        mesh.setMatrixAt(i, m);
-        this.xs[i] = seat[i * 3] = wallX(c);
-        this.ys[i] = seat[i * 3 + 1] = wallY(r);
+        mesh.setMatrixAt(j, m);
+        seat[j * 3] = wallX(c);
+        seat[j * 3 + 1] = wallY(r);
         // Each sits a hair off true.
-        seat[i * 3 + 2] = (rnd(i) - 0.5) * 0.075;
+        seat[j * 3 + 2] = (rnd(i) - 0.5) * 0.075;
       }
-    g.setAttribute("aSeat", new THREE.InstancedBufferAttribute(seat, 3));
-    mesh.frustumCulled = false;
-    mesh.receiveShadow = false;
-    // The lens takes its depth from the wall behind the plates: their gaps are not corners to shade.
-    mesh.layers.set(PLATES);
-    this.group.add(mesh);
+      // x: how far round it is (0 dark side out, 1 pale); y: how hard the pointer has stirred it.
+      const turn = new THREE.InstancedBufferAttribute(this.turns.subarray(b * PER * 2, (b + 1) * PER * 2), 2);
+      turn.setUsage(THREE.DynamicDrawUsage);
+      this.angles.push(turn);
+      bg.setAttribute("aTurn", turn);
+      bg.setAttribute("aSeat", new THREE.InstancedBufferAttribute(seat, 3));
+      const w = (BLOCK.c * PITCH) / 2;
+      const h = (BLOCK.r * PITCH) / 2;
+      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(X0 + c0 * PITCH + w, Y0 + r0 * PITCH + h, WALL_Z), Math.hypot(w, h) + PITCH);
+      mesh.receiveShadow = false;
+      // The lens takes its depth from the wall behind the plates: their gaps are not corners to shade.
+      mesh.layers.set(PLATES);
+      // Drawn after what stands in front of it (nothing hidden is shaded).
+      mesh.renderOrder = 3;
+      this.group.add(mesh);
+    }
     this.back = hook(new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9 }), {});
     const back = new THREE.Mesh(new THREE.PlaneGeometry(COLS * PITCH + 60, ROWS * PITCH + 30), this.back);
     back.position.set(X0 + (COLS * PITCH) / 2, Y0 + (ROWS * PITCH) / 2, WALL_Z - 0.2);
+    back.renderOrder = 4;
     this.group.add(back);
 
     this.big = document.createElement("canvas");
@@ -225,7 +252,6 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
   show(key: string, draw: (p: Pen) => void, from = 24, spread = 0.014) {
     if (key === this.key) return;
     this.key = key;
-    this.asleep = false;
     const { ctx } = this.pen;
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, this.big.width, this.big.height);
@@ -243,6 +269,7 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
         const on = cover < 0.36 ? 0 : cover > 0.74 ? 1 : 1 - Math.acos(cover) / Math.PI;
         if (Math.abs(on - this.pic[i]) > 0.01) {
           this.pic[i] = on;
+          this.awake[blockOf(r, c)] = 1;
           this.wait[i] = Math.abs(wallX(c) - from) * spread + rnd(i + 9) * 0.16 + (ROWS - r) * 0.004;
         }
       }
@@ -252,7 +279,6 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
   wave(k: number) {
     if (k === this.waveK) return;
     this.waveK = k;
-    this.asleep = false;
     const R = k * 50;
     for (let r = 0; r < ROWS; r++)
       for (let c = 0; c < COLS; c++) {
@@ -261,6 +287,7 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
         const b = k >= 1 || (k > 0 && d < R) ? 1 : 0;
         if (b !== this.base[i]) {
           this.base[i] = b;
+          this.awake[blockOf(r, c)] = 1;
           this.wait[i] = 0;
         }
       }
@@ -269,7 +296,6 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
   /** The pointer passes over the wall: the plates under it stir. */
   stir(x: number, y: number, v: number) {
     const R = 1.5;
-    this.asleep = false;
     const c0 = Math.max(0, Math.floor((x - R - X0) / PITCH));
     const c1 = Math.min(COLS - 1, Math.ceil((x + R - X0) / PITCH));
     const r0 = Math.max(0, Math.floor((y - R - Y0) / PITCH));
@@ -277,7 +303,9 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
     for (let r = r0; r <= r1; r++)
       for (let c = c0; c <= c1; c++) {
         const q = 1 - Math.hypot(wallX(c) - x, wallY(r) - y) / R;
-        if (q > 0) this.kick[r * COLS + c] = Math.max(this.kick[r * COLS + c], q * q * v);
+        if (q <= 0) continue;
+        this.kick[r * COLS + c] = Math.max(this.kick[r * COLS + c], q * q * v);
+        this.awake[blockOf(r, c)] = 1;
       }
   }
 
@@ -287,9 +315,7 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
     this.rip = (i + 1) % RIPS;
     const speed = r.speed ?? 13;
     const reach = r.reach ?? 11;
-    this.rips[i] = { age: -(r.delay ?? 0), speed, max: Number.isFinite(reach) ? reach * 3.4 : 170 };
-    this.u.uRipA.value[i].set(r.x, r.y, 0, 0);
-    this.u.uRipB.value[i].set(r.width ?? 1.05, Number.isFinite(reach) ? reach : 1e6);
+    this.rips[i] = { x: r.x, y: r.y, width: r.width ?? 1.05, fade: Number.isFinite(reach) ? reach : 1e6, age: -(r.delay ?? 0), speed, max: Number.isFinite(reach) ? reach * 3.4 : 170 };
     this.amps[i] = r.amp;
   }
   private amps = new Float32Array(RIPS);
@@ -303,22 +329,32 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
     this.u.uBreath.value = breath;
     const step = Math.min(dt, 1 / 30);
     let running = 0;
-    this.rips.forEach((r, i) => {
+    let n = 0;
+    for (let i = 0; i < RIPS; i++) {
+      const r = this.rips[i];
       r.age += step;
-      const v = this.u.uRipA.value[i];
-      v.z = Math.max(0, r.age) * r.speed;
+      const far = r.age * r.speed;
+      if (r.age <= 0 || far >= r.max) continue;
       // It comes up as it starts and dies away at the end of its reach.
-      const on = r.age > 0 && v.z < r.max;
-      v.w = on ? this.amps[i] * Math.min(1, r.age * 9) * Math.min(1, (r.max - v.z) / 4) : 0;
-      if (on) running += 0.05 * this.amps[i];
-    });
+      this.u.uRipA.value[n].set(r.x, r.y, far, this.amps[i] * Math.min(1, r.age * 9) * Math.min(1, (r.max - far) / 4));
+      this.u.uRipB.value[n++].set(r.width, r.fade);
+      running += 0.05 * this.amps[i];
+    }
+    this.u.uRipN.value = n;
     this.activity = Math.min(0.2, running);
-    if (this.asleep && !snap) return;
-    const a = this.angle.array as Float32Array;
+    let moving = 0;
+    for (let b = 0; b < BLOCKS; b++) if (snap || this.awake[b]) moving += this.block(b, step, snap);
+    this.activity += moving / N;
+  }
+
+  /** Move one block's plates on; how many of them are on their way. */
+  private block(b: number, step: number, snap: boolean) {
+    const a = this.turns;
     let moving = 0;
     let awake = 0;
     const w = 11;
-    for (let i = 0; i < N; i++) {
+    for (let e = b * PER; e < (b + 1) * PER; e++) {
+      const i = this.plate[e];
       // Pale side out: 1. A picture is the other face from its ground.
       const g = this.base[i] ? 1 - this.pic[i] : this.pic[i];
       if (snap) {
@@ -343,12 +379,12 @@ if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 
         this.kick[i] = this.kick[i] < 0.004 ? 0 : this.kick[i] * Math.exp(-step * 2.6);
         awake++;
       }
-      a[i * 2] = this.cur[i];
-      a[i * 2 + 1] = this.kick[i];
+      a[e * 2] = this.cur[i];
+      a[e * 2 + 1] = this.kick[i];
     }
-    this.angle.needsUpdate = true;
-    this.activity += moving / N;
-    this.asleep = awake === 0;
+    this.angles[b].needsUpdate = true;
+    this.awake[b] = awake ? 1 : 0;
+    return moving;
   }
 
   colours(day: number, glow: number, waveDone: boolean, moon = 0) {
