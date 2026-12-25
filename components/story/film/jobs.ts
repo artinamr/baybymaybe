@@ -177,7 +177,6 @@ const ARRIVE = LIVE.map((l) => {
   }
   return b;
 });
-export const DROPS = PILED.filter((p) => p.i !== SAM).map((p) => ARRIVE[p.i]);
 
 /* ---- the other tiles of the day: ahead of Sam at the stamps and on the last belt ---- */
 

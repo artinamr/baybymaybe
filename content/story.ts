@@ -220,8 +220,6 @@ export const CHAPTERS: StoryChapter[] = [
   },
 ];
 
-export const chapterById = (id: ChapterId) => CHAPTERS.find((c) => c.id === id)!;
-
 /** The offer at the end. */
 export const ENDING = {
   title: "Find your leaks.",

@@ -1,3 +1,4 @@
+// OUT OF DATE: it measures the cards in the air of the film before round 34, and does not run on the factory film.
 // The words come first: through the whole story film, every card in the air (a
 // screen lifted off a device, a part of the new route and its card) against the
 // words on screen at that moment (the chapter's kicker, title, line and fact, the

@@ -872,6 +872,27 @@ built: read it before touching the home page's 3D or type.** In short:
   verified: real phones, Safari, Firefox.
 - AWAITING THE CLIENT'S VERDICT. The round is one commit.
 
+**ROUND 34 (2026-12-25: "there was previously a tile thing that was like a
+factory … bring that back … a complete rehaul on the same idea … no fluffy
+wording … then maximise the performance with zero visual changes"; STORY MODE
+ONLY, no home page source touched).**
+- **`/story/` is a factory now** (rounds 22 to 26, the marble machine, the
+  town and the drop, are gone from the code): one line in a dark hall, every
+  tile a job, one amber tile to follow (Sam's). Phone, in-tray, three rubber
+  stamps, a belt that ends in the air, one person turning the wheel; the turn
+  (every lost tile lifts, the floor turns over, the wall flips to white); the
+  same places answered on a loop with no gaps. **docs/STORY.md is the film as
+  built: read it before touching it.** Every station is the real thing at
+  giant size, so nobody needs the metaphor explained (round 23's complaint).
+- Same thirteen chapter IDs, `FILM_LEN` and "a five-minute film" on the home
+  page. Words in `content/story.ts`: titles say what happens, plainly.
+- **Speed, same picture:** 1.2 million triangles a frame → 0.2 to 0.7
+  million, drawing time down 30% (software renderer, A/B), proved against
+  stills and moments in motion. What to keep is in docs/STORY.md.
+- `tools/qa/story-camera`, `-flow` and `-pops` run in Node in seconds.
+- NOT verified: a real graphics card, a phone in the hand (the client:
+  laptop first). AWAITING THE CLIENT'S VERDICT.
+
 **THE HOME FILM (round 13, 2026-09-27 — "I don't like the water and the cloud
 thingy … the animations are still cheap and unimpressive and non premium").**
 One polished obsidian stone, shaped from the Nerodyn mark, fractured into 40

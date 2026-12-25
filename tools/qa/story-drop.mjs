@@ -1,3 +1,4 @@
+// OUT OF DATE: it measures the drop of the film before round 34, and does not run on the factory film.
 // Where the drop is at each P: its distance from the lens and its place on screen (sx, sy in -1..1; beyond is out of frame).
 // usage: node tools/qa/story-drop.mjs <base> <P,P,...>
 import puppeteer from "puppeteer-core";

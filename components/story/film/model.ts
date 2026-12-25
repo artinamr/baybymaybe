@@ -10,7 +10,6 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
  */
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 const _p = new THREE.Vector3();
@@ -201,15 +200,6 @@ export function bakeAO(g: THREE.BufferGeometry, fn: (p: THREE.Vector3, n: THREE.
   return g;
 }
 
-/** Height-above-the-floor occlusion: dark at the foot of a wall, open from `reach` up. */
-export const footAO =
-  (floor = 0, reach = 0.9, low = 0.55) =>
-  (p: THREE.Vector3, n: THREE.Vector3) => {
-    const k = Math.min(1, Math.max(0, (p.y - floor) / reach));
-    const up = n.y < -0.5 ? 0.82 : 1;
-    return (low + (1 - low) * Math.sqrt(k)) * up;
-  };
-
 /**
  * A batch: parts added with their place and occlusion, merged into one
  * geometry per material (one draw call for a whole house, a whole room).
@@ -286,8 +276,8 @@ export function sweep(path: THREE.Vector3[], right: THREE.Vector3[], up: THREE.V
       const wind = _n.subVectors(B, A).cross(_p.subVectors(C, A)).dot(n0) >= 0;
       const tri = (a: THREE.Vector3, na: THREE.Vector3, b: THREE.Vector3, nb: THREE.Vector3, c: THREE.Vector3, nc: THREE.Vector3) => {
         push(a, na);
-        if (wind) (push(b, nb), push(c, nc));
-        else (push(c, nc), push(b, nb));
+        push(wind ? b : c, wind ? nb : nc);
+        push(wind ? c : b, wind ? nc : nb);
       };
       tri(A, n0, B, n0, C, n1);
       tri(A, n0, C, n1, D, n1);
@@ -302,8 +292,8 @@ export function sweep(path: THREE.Vector3[], right: THREE.Vector3[], up: THREE.V
         p(i, k + 1, C);
         const wind = _n.subVectors(B, A).cross(_p.subVectors(C, A)).dot(n) >= 0;
         push(A, n);
-        if (wind) (push(B, n), push(C, n));
-        else (push(C, n), push(B, n));
+        push(wind ? B : C, n);
+        push(wind ? C : B, n);
       }
     }
   const g = new THREE.BufferGeometry();

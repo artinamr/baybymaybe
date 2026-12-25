@@ -2,12 +2,15 @@
 // composed frame, the keys, sending an enquiry of your own, a part's label on hover,
 // play and pause, the end on paper; then no WebGL, "Rather read it?", reduced
 // motion, and the transcript in the HTML. PASS/FAIL per check; exits 1 on a FAIL.
-// usage: node tools/qa/story.mjs <base>   (serve a plain build of out/ first)
+// usage: node tools/qa/story.mjs <base> [part]   (serve a plain build of out/ first)
+//   part: 1 the film, used · 2 no WebGL · 3 reading, reduced motion, the HTML (default: all three;
+//   they don't depend on each other, so they can run side by side)
 // The browser: CHROME=<path>; on Windows the real GPU (ANGLE/D3D11), elsewhere
 // SwiftShader (slow: the film draws about a frame a second, so allow minutes).
 import puppeteer from "puppeteer-core";
 
 const B = process.argv[2] || "http://127.0.0.1:3100";
+const only = process.argv[3];
 const win = process.platform === "win32";
 const CHROME = process.env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium");
 const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
@@ -26,12 +29,12 @@ const watch = (page, errs) => {
 };
 
 // 1. The film, used.
-{
+if (!only || only === "1") {
   const browser = await launch(GL);
   const page = await browser.newPage();
   const errs = [];
   watch(page, errs);
-  await page.setViewport({ width: 1280, height: 800 });
+  await page.setViewport(win ? { width: 1280, height: 800 } : { width: 960, height: 600 });
   const st = () => page.evaluate(() => window.__story?.state());
   const attr = (sel, a) => page.evaluate((sel, a) => document.querySelector(sel)?.getAttribute(a) ?? null, sel, a);
   await page.goto(`${B}/story/`, { waitUntil: "domcontentloaded" });
@@ -47,7 +50,7 @@ const watch = (page, errs) => {
   ok(true, "starts in silence");
   ok((await st()).sound === false, "the sound is off");
 
-  await page.mouse.move(700, 400);
+  await page.mouse.move(520, 300);
   for (let i = 0; i < 10; i++) {
     await page.mouse.wheel({ deltaY: 220 });
     await sleep(120);
@@ -109,7 +112,7 @@ const watch = (page, errs) => {
 }
 
 // 2. No WebGL: it says so, and the story is there to read.
-{
+if (!only || only === "2") {
   const browser = await launch(["--disable-gpu", "--disable-webgl", "--disable-3d-apis"]);
   const page = await browser.newPage();
   const errs = [];
@@ -124,7 +127,7 @@ const watch = (page, errs) => {
 }
 
 // 3. "Rather read it?", reduced motion, and the words in the HTML.
-{
+if (!only || only === "3") {
   const browser = await launch(GL);
   const page = await browser.newPage();
   const errs = [];

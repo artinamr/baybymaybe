@@ -188,6 +188,9 @@ function Director() {
       document.removeEventListener("pointerleave", leave);
       rig.current?.clock.stop();
       rig.current?.score.dispose();
+      rig.current = null;
+      // (Nothing keeps the hall in memory once the page is left.)
+      delete (window as unknown as { __story?: object }).__story;
     };
     // Built once for this canvas.
     // eslint-disable-next-line react-hooks/exhaustive-deps

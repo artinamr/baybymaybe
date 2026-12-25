@@ -20,13 +20,9 @@ export const C = {
   indigo: "#5b3df0",
   indigoL: "#ebe7fe",
   amber: "#e4812f",
-  amberL: "#fdf0e3",
   red: "#d0453b",
-  redL: "#fbe9e7",
   green: "#2f8f5b",
-  greenL: "#e5f3ea",
   dark: "#14151a",
-  dark2: "#22242b",
 };
 
 let FAM = "Inter, system-ui, sans-serif";

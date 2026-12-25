@@ -316,7 +316,8 @@ export class World {
       apply(this.owner, this.pose);
       return;
     }
-    const night = P > B.nNight[0] - 0.02 && P < B.nMorning + 0.04;
+    // Home for the night; back at the table before the camera comes round to it.
+    const night = P > B.nNight[0] - 0.02 && P < B.nMorning - 0.1;
     this.owner.root.visible = !night;
     if (night) return;
     if (P < B.nLeave[0]) {
@@ -360,7 +361,7 @@ export class World {
     if (P < 7.92) {
       // A few hours at a time, each long enough to be read.
       const morning = P >= B.night[1];
-      const label = P < B.night[0] ? "7:40pm" : morning ? "9:13am" : hours < 21.3 ? "8pm" : hours < 24.2 ? "11pm" : hours < 27.4 ? "2am" : hours < 30.8 ? "5am" : "8am";
+      const label = P < B.night[0] ? "7:40pm" : morning ? "9:13am" : hours < 21.3 ? "8pm" : hours < 24.2 ? "11pm" : hours < 27.4 ? "2am" : hours < 30.8 ? "4am" : "8am";
       const k = clamp01((hours - 20) / 10.5);
       const moon = !morning && hours > 20 && hours < 30.6;
       const mx = Math.round(lerp(7.5, 27, k) / 0.64) * 0.64;

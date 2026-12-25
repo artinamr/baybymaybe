@@ -1,4 +1,4 @@
-// Stills at a list of P on the real GPU (HUD on unless hud=0), then a contact sheet via sheet.py.
+// Stills at a list of P on the real GPU (SwiftShader off Windows; HUD on unless hud=0), then a contact sheet via sheet.py.
 // usage: node tools/qa/story-stills.mjs <base> <outDir> <P,P,...> [hud=1]   env W H (default 1440 900; <600 wide = phone); then python tools/qa/sheet.py <outDir> <sheet.jpg> [cols] [width]
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
@@ -7,12 +7,15 @@ const [, , base, out, list, hud = "1"] = process.argv;
 const W = +(process.env.W || 1440);
 const H = +(process.env.H || 900);
 const M = W < 600;
+const win = process.platform === "win32";
+const CHROME = process.env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium");
+const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 fs.mkdirSync(out, { recursive: true });
 const browser = await puppeteer.launch({
-  executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  executablePath: CHROME,
   headless: true,
   protocolTimeout: 900000,
-  args: ["--no-sandbox", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", `--window-size=${W},${H}`],
+  args: ["--no-sandbox", ...GL, `--window-size=${W},${H}`],
   defaultViewport: { width: W, height: H, deviceScaleFactor: M ? 2 : 1, isMobile: M, hasTouch: M },
 });
 const page = await browser.newPage();

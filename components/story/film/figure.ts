@@ -14,7 +14,6 @@ import { satinMat } from "./mats";
  */
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const DOWN = V(0, -1, 0);
 
 export const BODY = {
   hip: 0.94,
@@ -449,16 +448,4 @@ export class Figure {
     _x.crossVectors(_y, _z).normalize();
     return basis(_x, _y, _z, out);
   }
-
-  /** A point in the figure's own frame (+Z its front), in the world. */
-  toWorld(x: number, y: number, z: number, out = new THREE.Vector3()) {
-    this.root.updateMatrixWorld(true);
-    return out.set(x, y, z).applyMatrix4(this.root.matrixWorld);
-  }
-  /** A direction in the figure's frame, in the world. */
-  dirWorld(x: number, y: number, z: number, out = new THREE.Vector3()) {
-    return out.set(x, y, z).applyQuaternion(this.root.quaternion).normalize();
-  }
 }
-
-export { DOWN };

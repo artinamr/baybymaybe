@@ -418,7 +418,10 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   background: linear-gradient(to top, rgba(4, 4, 6, 0.94) 0%, rgba(4, 4, 6, 0.84) 34%, rgba(4, 4, 6, 0.5) 62%, rgba(4, 4, 6, 0) 100%);
 }
 .st-cards::after {
-  background: linear-gradient(to top, rgba(240, 239, 235, 0.9) 0%, rgba(240, 239, 235, 0.72) 34%, rgba(240, 239, 235, 0.34) 62%, rgba(240, 239, 235, 0) 100%);
+  /* (And a paler corner under the title, so the line's lit rail never runs through the words.) */
+  background:
+    radial-gradient(54vw 47vh at 0 100%, rgba(240, 239, 235, 0.86) 0%, rgba(240, 239, 235, 0.8) 62%, rgba(240, 239, 235, 0) 100%),
+    linear-gradient(to top, rgba(240, 239, 235, 0.9) 0%, rgba(240, 239, 235, 0.72) 34%, rgba(240, 239, 235, 0.34) 62%, rgba(240, 239, 235, 0) 100%);
 }
 html:not([data-st-light]) .st-cards::before,
 html[data-st-light] .st-cards::after {

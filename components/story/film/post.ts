@@ -613,11 +613,6 @@ export class Post {
     this.quad.frustumCulled = false;
   }
 
-  /** The programs, compiled before the film is shown. */
-  materials(): THREE.Material[] {
-    return [this.down, this.up, this.comp, this.dofDown, this.dofGather, this.aoMat, this.aoBlur];
-  }
-
   get size() {
     return { w: this.w, h: this.h };
   }

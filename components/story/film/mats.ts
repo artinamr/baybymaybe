@@ -177,21 +177,6 @@ export function satinMat(color: THREE.ColorRepresentation, rough = 0.5, metal = 
   return hook(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { ao: true });
 }
 
-/** Clear glass: hardly there face on, bright at the edges (its reflections carry it). */
-export function glassMat(tint: THREE.ColorRepresentation = 0xffffff, opacity = 0.1) {
-  const m = hook(new THREE.MeshStandardMaterial({ color: tint, roughness: 0.05, metalness: 0, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.4 }), {
-    key: "glass",
-    frag: {
-      end: /* glsl */ `
-{
-  float f = pow(clamp(1.0 - abs(dot(normalize(vViewPosition), normal)), 0.0, 1.0), 3.0);
-  diffuseColor.a = clamp(diffuseColor.a + f * 0.42, 0.0, 0.85);
-}`,
-    },
-  });
-  return m;
-}
-
 /** What the lens, the occlusion and the reflection skip: glass, light, beams. */
 export const SOFT = 1;
 export function soft<T extends THREE.Object3D>(o: T): T {

@@ -1,20 +1,25 @@
 // The story's share card (public/og/story.jpg, 1200×630): a still of the film (real
 // GPU, the words hidden) under the title, set in the site's own Inter.
-// usage: node tools/qa/storycard.mjs <base> [P=17.42] [out=public/og/story.jpg]
+// usage: node tools/qa/storycard.mjs <base> [P=4.1] [out=public/og/story.jpg]
 //   (serve the site first: the dev server or a plain build of out/)
-import puppeteer from "file:///C:/Nerodyn/baybymaybe/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js";
+//   CHROME=<path>; CAM=x,y,z,ax,ay,az,fov frames the still by hand (the film's ?cam=)
+import puppeteer from "puppeteer-core";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
-const [, , base = "http://localhost:3000", P = "17.42", out = "C:/Nerodyn/baybymaybe/public/og/story.jpg"] = process.argv;
+const [, , base = "http://localhost:3000", P = "4.1", out = fileURLToPath(new URL("../../public/og/story.jpg", import.meta.url))] = process.argv;
+const win = process.platform === "win32";
+const CHROME = process.env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium");
+const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 const browser = await puppeteer.launch({
-  executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  executablePath: CHROME,
   headless: true,
   protocolTimeout: 600000,
-  args: ["--no-sandbox", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--window-size=1200,630"],
+  args: ["--no-sandbox", ...GL, "--window-size=1200,630"],
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1200, height: 630, deviceScaleFactor: 2 });
-await page.goto(`${base}/story/?at=${P}&freeze=1&hud=0`, { waitUntil: "load", timeout: 300000 });
+await page.goto(`${base}/story/?at=${P}&freeze=1&hud=0&cam=${process.env.CAM || "-2.6,2.3,8.4,3.2,2.1,-0.3,33"}`, { waitUntil: "load", timeout: 300000 });
 await page.waitForFunction(() => !!window.__story, { timeout: 300000, polling: 500 });
 await new Promise((r) => setTimeout(r, 6000));
 const still = (await page.screenshot({ type: "jpeg", quality: 92 })).toString("base64");
@@ -26,7 +31,7 @@ const card = `
   <div style="position:absolute;left:64px;top:56px;bottom:52px;width:560px;display:flex;flex-direction:column">
     <p style="margin:0 0 30px;font-size:20px;font-weight:500;color:rgba(246,245,242,.8);display:flex;gap:14px;align-items:center"><span style="display:inline-block;width:34px;height:1px;background:rgba(246,245,242,.6)"></span>A short film by Nerodyn</p>
     <h1 style="margin:0;font-weight:500;font-size:92px;line-height:1.0;letter-spacing:-0.035em">The quiet leak</h1>
-    <p style="margin:26px 0 0;font-size:27px;line-height:1.35;color:rgba(246,245,242,.86);max-width:500px">One customer, one evening: where they slip away, and how to keep them.</p>
+    <p style="margin:26px 0 0;font-size:27px;line-height:1.35;color:rgba(246,245,242,.86);max-width:500px">Every tile is a job. Watch where they fall off the line, and what keeps them on it.</p>
     <div style="margin-top:auto;display:flex;align-items:center;gap:14px;font-size:24px;font-weight:600;letter-spacing:-0.02em">
       <span style="width:22px;height:30px;display:inline-block">${MARK}</span>Nerodyn
       <span style="margin-left:10px;font-size:18px;font-weight:400;letter-spacing:-0.01em;color:rgba(246,245,242,.62)">Auckland, New Zealand</span>

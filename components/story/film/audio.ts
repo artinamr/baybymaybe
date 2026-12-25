@@ -84,8 +84,6 @@ export class Score {
   private prevP = -1;
   private tickAcc = 0;
   private tickN = 0;
-  private typeT = 0;
-  private typeBurst = 0;
   private lastLost = 0;
   private lostThisSec = 0;
   private secT = 0;
@@ -93,8 +91,6 @@ export class Score {
   private pulseAcc = 0;
   private pulseN = 0;
   private loops: (OscillatorNode | AudioBufferSourceNode)[] = [];
-  private clangs: number[] = [];
-  private landed = new Set<string>();
 
   attach(ctx: AudioContext) {
     if (this.ctx) return;

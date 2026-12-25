@@ -35,8 +35,6 @@ export const film = {
   reduced: false,
 };
 
-export const lostTotal = () => film.lost.website + film.lost.inbox + film.lost.admin + film.lost.followup;
-
 /** What the page asks of the film; the film sets these when it starts. */
 export const cmd: {
   play: () => void;

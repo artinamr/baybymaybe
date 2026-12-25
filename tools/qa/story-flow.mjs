@@ -5,46 +5,16 @@
 // places where it peaks (a lurch) and where it changes abruptly (a jolt).
 // Autoplay plays about 5.4 to 7.4 seconds a screen, so a flow of 1000 is
 // around 150 to 190 degrees of picture a second there. Look at the listed
-// stretches in motion; the turn's black (about P 16.2 to 16.6) hides its whip.
+// stretches in motion.
 // usage: node tools/qa/story-flow.mjs [step=0.004]
-import { createJiti } from "jiti";
-
-// Canvases (the ground's plan, the screens) draw nothing here: a silent stand-in is enough.
-const ctx2d = new Proxy(
-  {},
-  {
-    get: (_, k) =>
-      k === "measureText"
-        ? () => ({ width: 10 })
-        : k === "createLinearGradient" || k === "createRadialGradient"
-          ? () => ({ addColorStop() {} })
-          : k === "getImageData"
-            ? () => ({ data: new Uint8ClampedArray(4) })
-            : () => {},
-    set: () => true,
-  }
-);
-const canvas = () => ({ width: 0, height: 0, style: {}, getContext: () => ctx2d });
-globalThis.document = { createElement: canvas, body: {}, documentElement: {}, fonts: { ready: Promise.resolve() } };
-globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
-
-const root = new URL("../../", import.meta.url);
-const jiti = createJiti(new URL("index.js", root).href, { alias: { "@": new URL(".", root).pathname.replace(/^\/([A-Za-z]:)/, "$1") } });
-const film = (f) => jiti.import(new URL(`components/story/film/${f}`, root).href);
-const THREE = await jiti.import("three");
-const { World } = await film("world.ts");
-const { cameraSmooth } = await film("camera.ts");
-const { FILM_LEN } = await jiti.import(new URL("components/story/timeline.ts", root).href);
+import { FILM_LEN, cameraSmooth, newCam } from "./story-world.mjs";
 
 const step = Number(process.argv[2] || 0.004);
-const gl = { shadowMap: { enabled: false, type: 0 }, getContext: () => ({}), capabilities: { maxSamples: 4 }, extensions: { has: () => false } };
-const world = new World(gl, { phone: false, quality: 1, reduced: true });
-const ctx = world["camCtx"];
-const cam = { eye: new THREE.Vector3(), at: new THREE.Vector3(), fov: 40, ppx: 0.5, ppy: 0.5, roll: 0 };
+const cam = newCam();
 const rows = [];
 let prev = null;
 for (let P = 0; P <= FILM_LEN + 1e-9; P += step) {
-  cameraSmooth(P, ctx, cam, FILM_LEN);
+  cameraSmooth(P, cam, FILM_LEN);
   const dir = cam.at.clone().sub(cam.eye);
   const dist = dir.length();
   dir.normalize();
