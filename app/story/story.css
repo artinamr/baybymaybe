@@ -73,7 +73,7 @@ html[data-st-paper] .st-bar {
 .st-bar-title {
   font-size: 13px;
   color: currentColor;
-  opacity: 0.86;
+  opacity: 0.95;
   padding-left: 18px;
   border-left: 1px solid color-mix(in oklab, currentColor 25%, transparent);
   line-height: 1;

@@ -41,10 +41,7 @@ function Director() {
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
   const setDpr = useThree((s) => s.setDpr);
-  // The render scale, adapted to the machine: frame gaps are watched in
-  // windows of a second and a half; slow (a median past 19 ms) steps the
-  // scale down, fast for a while steps it back up toward the ceiling.
-  const adapt = useRef({ scale: 0, ceiling: 0, gaps: [] as number[], last: 0, up: 0, windows: 0 });
+  const pace = useRef(new Pace());
   const rig = useRef<Rig | null>(null);
   const pointer = useRef({ x: 0, y: 0, cx: 0, cy: 0, has: false, moved: 0 });
   const frames = useRef(0);
@@ -207,7 +204,11 @@ function Director() {
     if (!r) return;
     if (!film.started) {
       const st = document.documentElement.dataset.st;
-      if (st === "door" || st === "wait") behindDoor(r.world, pointer.current, state.clock.elapsedTime, delta, film.reduced);
+      if (st === "door" || st === "wait") {
+        behindDoor(r.world, pointer.current, state.clock.elapsedTime, delta, film.reduced);
+        // (The sharpness this machine can hold is found here, before the film starts.)
+        if (!FREEZE && !PERF && !film.reduced) pace.current.watch(30, gl.getPixelRatio(), setDpr);
+      }
       return;
     }
     const dt = FREEZE ? 0 : Math.min(0.05, delta);
@@ -225,38 +226,68 @@ function Director() {
     r.world.update({ dt, time, P, pointer: p });
     r.world.render(time);
     frames.current++;
-    if (!FREEZE && !PERF) {
-      const a = adapt.current;
-      const now = performance.now();
-      if (!a.ceiling) {
-        a.ceiling = a.scale = gl.getPixelRatio();
-        a.last = now;
-      }
-      if (a.last) a.gaps.push(Math.min(100, now - a.last));
-      a.last = now;
-      if (a.gaps.length >= 90) {
-        const sorted = a.gaps.slice().sort((x, y) => x - y);
-        const median = sorted[Math.floor(sorted.length / 2)];
-        a.gaps.length = 0;
-        // (The first windows are the start's own hitches: programs, the settle.)
-        if (++a.windows <= 2) return;
-        if (median > 19 && a.scale > 0.7) {
-          a.scale = Math.max(0.7, +(a.scale * 0.85).toFixed(2));
-          a.up = 0;
-          setDpr(a.scale);
-        } else if (median < 14 && a.scale < a.ceiling && ++a.up >= 4) {
-          a.scale = Math.min(a.ceiling, +(a.scale * 1.1).toFixed(2));
-          a.up = 0;
-          setDpr(a.scale);
-        }
-      }
-    }
+    if (!FREEZE && !PERF) pace.current.watch(60, gl.getPixelRatio(), setDpr);
     if (r.dom.update(P, r.world, p)) r.score.land();
     r.score.update(P, r.world, dt);
-
   }, 1);
 
   return null;
+}
+
+/**
+ * How sharp the picture is drawn, fitted to the machine. The gaps between
+ * frames are watched a window at a time. Slow (a median past 19 ms): the scale
+ * comes down, by more the slower it is, to 0.7 at the least. Steady for a
+ * while: it tries a little more, and if that is too much it goes back and
+ * stays there.
+ */
+class Pace {
+  private scale = 0;
+  private ceiling = 0;
+  private gaps: number[] = [];
+  private last = 0;
+  private good = 0;
+  /** Windows to let pass: the start's own hitches, and the one after a change. */
+  private skip = 1;
+  private trying = 0;
+  private before = 0;
+  private spent = 0;
+
+  watch(size: number, now: number, set: (scale: number) => void) {
+    const t = performance.now();
+    if (!this.ceiling) this.ceiling = this.scale = now;
+    if (this.last) {
+      this.gaps.push(Math.min(200, t - this.last));
+      this.spent += this.gaps[this.gaps.length - 1];
+    }
+    this.last = t;
+    // (A window is so many frames, or most of a second of very slow ones.)
+    if (this.gaps.length < size && (this.gaps.length < 8 || this.spent < 900)) return;
+    this.spent = 0;
+    const median = this.gaps.sort((a, b) => a - b)[this.gaps.length >> 1];
+    this.gaps.length = 0;
+    if (this.skip > 0) {
+      this.skip--;
+      return;
+    }
+    if (median > 19 && this.scale > 0.7) {
+      if (this.trying > 0) this.to((this.ceiling = this.before), set);
+      else this.to(this.scale * (median > 26 ? Math.max(0.62, Math.sqrt(15.5 / median)) : 0.85), set);
+      this.trying = 0;
+      this.good = 0;
+    } else if (median < 17.6 && this.scale < this.ceiling && ++this.good >= 4) {
+      this.before = this.scale;
+      this.to(this.scale * 1.1, set);
+      this.trying = 3;
+      this.good = 0;
+    } else if (this.trying > 0) this.trying--;
+  }
+
+  private to(scale: number, set: (scale: number) => void) {
+    this.scale = Math.max(0.7, Math.min(this.ceiling, +scale.toFixed(2)));
+    this.skip = 1;
+    set(this.scale);
+  }
 }
 
 /** While the door is up the hall stands behind it, idling: its lamps, the wall's slow swell, the plates under your pointer. */

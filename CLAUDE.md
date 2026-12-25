@@ -654,7 +654,30 @@ ONLY, no home page source touched).**
   stills and moments in motion. What to keep is in docs/STORY.md.
 - `tools/qa/story-camera`, `-flow` and `-pops` run in Node in seconds.
 - NOT verified: a real graphics card, a phone in the hand (the client:
-  laptop first). AWAITING THE CLIENT'S VERDICT.
+  laptop first). → verdict: round 36.
+
+**ROUND 36 (2026-12-25: "Not even close to good enough. too unpolished, too
+non crazy impressive … a bit too sketchy", then, on the first pictures: "the
+right premium feeling … it all comes down to how smooth the transition is …
+and the contrast and the text being visible"; STORY MODE ONLY).** The same
+film, rebuilt to look at. `docs/STORY.md` is it as built. In short:
+- **The sea** (`sea.ts`): every job the line ever dropped lies round it in
+  dunes, 26,866 tiles, each with a name. At the turn they lift into one storm
+  round the owner and lay themselves down as the new floor.
+- **Machines and figure are modelled** (`tools/story3d`, Blender's Python
+  module; the body is MakeHuman's CC0 base) and packed into `public/story/`.
+- **Light stands in the air** (`atmos.ts`, the shafts in `post.ts`); almost no
+  colour; a real evening at six, when the owner stops to look at the clock.
+- **Words**: letters five metres high printed on the wall's plates; a finding
+  takes the line's place in a card; every word measured against the picture
+  behind it (`tools/qa/story-words.mjs`). Run it after touching light or type.
+- **Smoothness**: a tile's flight is worked out once a frame, not once a
+  corner; the picture's sharpness is fitted to the machine while the door is
+  still up (`Pace`, Film.tsx).
+- **A bug of round 35, live until this ships:** the shadow map stopped
+  updating after the warm-up, so shadows froze (R3F switches it off without
+  the canvas's `shadows` prop).
+- NOT verified: a real graphics card, a phone. AWAITING THE CLIENT'S VERDICT.
 
 **ROUND 30 (2026-11-03/04, overnight: "improve the UX and UI to the fullest
 … don't make anything worse or break anything … homepage loading and

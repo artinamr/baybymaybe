@@ -1,13 +1,13 @@
 // The story's share card (public/og/story.jpg, 1200×630): a still of the film (real
 // GPU, the words hidden) under the title, set in the site's own Inter.
-// usage: node tools/qa/storycard.mjs <base> [P=4.1] [out=public/og/story.jpg]
+// usage: node tools/qa/storycard.mjs <base> [P=13.42] [out=public/og/story.jpg]
 //   (serve the site first: the dev server or a plain build of out/)
 //   CHROME=<path>; CAM=x,y,z,ax,ay,az,fov frames the still by hand (the film's ?cam=)
 import puppeteer from "puppeteer-core";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const [, , base = "http://localhost:3000", P = "4.1", out = fileURLToPath(new URL("../../public/og/story.jpg", import.meta.url))] = process.argv;
+const [, , base = "http://localhost:3000", P = "13.42", out = fileURLToPath(new URL("../../public/og/story.jpg", import.meta.url))] = process.argv;
 const win = process.platform === "win32";
 const CHROME = process.env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium");
 const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
@@ -19,7 +19,7 @@ const browser = await puppeteer.launch({
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1200, height: 630, deviceScaleFactor: 2 });
-await page.goto(`${base}/story/?at=${P}&freeze=1&hud=0&cam=${process.env.CAM || "-2.6,2.3,8.4,3.2,2.1,-0.3,33"}`, { waitUntil: "load", timeout: 300000 });
+await page.goto(`${base}/story/?at=${P}&freeze=1&hud=0&cam=${process.env.CAM || "27.4,1.6,11.4,18.6,2.6,2.7,36"}`, { waitUntil: "load", timeout: 300000 });
 await page.waitForFunction(() => !!window.__story, { timeout: 300000, polling: 500 });
 await new Promise((r) => setTimeout(r, 6000));
 const still = (await page.screenshot({ type: "jpeg", quality: 92 })).toString("base64");
