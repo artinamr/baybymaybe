@@ -239,7 +239,8 @@ function Director() {
  * frames are watched a window at a time. Slow (a median past 19 ms): the scale
  * comes down, by more the slower it is, to 0.7 at the least. Steady for a
  * while: it tries a little more, and if that is too much it goes back and
- * stays there.
+ * stays there. And where a softer picture is no quicker (a browser saving the
+ * battery draws 30 a second whatever it is given), the sharpness comes back.
  */
 class Pace {
   private scale = 0;
@@ -252,6 +253,10 @@ class Pace {
   private trying = 0;
   private before = 0;
   private spent = 0;
+  /** The gap the screen itself keeps, once that is known. */
+  private cap = 16.7;
+  /** Where the way down began: the gap then, and the scale. */
+  private from = { gap: 0, scale: 0 };
 
   watch(size: number, now: number, set: (scale: number) => void) {
     const t = performance.now();
@@ -270,12 +275,22 @@ class Pace {
       this.skip--;
       return;
     }
-    if (median > 19 && this.scale > 0.7) {
+    const slow = median > this.cap * 1.14;
+    if (slow && this.scale > 0.7) {
+      if (!this.from.gap) this.from = { gap: median, scale: this.scale };
       if (this.trying > 0) this.to((this.ceiling = this.before), set);
-      else this.to(this.scale * (median > 26 ? Math.max(0.62, Math.sqrt(15.5 / median)) : 0.85), set);
+      else this.to(this.scale * (median > this.cap * 1.55 ? Math.max(0.62, Math.sqrt((this.cap * 0.93) / median)) : 0.85), set);
       this.trying = 0;
       this.good = 0;
-    } else if (median < 17.6 && this.scale < this.ceiling && ++this.good >= 4) {
+    } else if (slow) {
+      // (As sharp as it will go down to, and no quicker for it: the screen's own pace, not the picture's.)
+      if (this.from.gap && median > this.from.gap * 0.94 && median < 36) {
+        this.cap = median;
+        this.to(this.from.scale, set);
+      }
+      this.from.gap = 0;
+    } else if (median < this.cap * 1.055 && this.scale < this.ceiling && ++this.good >= 4) {
+      this.from.gap = 0;
       this.before = this.scale;
       this.to(this.scale * 1.1, set);
       this.trying = 3;

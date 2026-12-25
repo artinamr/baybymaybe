@@ -298,7 +298,8 @@ export function lampK(i: number, P: number, time: number) {
   const [a, b] = B.lampsOut;
   const last = LAMPS.length - 1;
   const t = a + (n / last) * (b - a - 0.04) * (n === last ? 1.06 : 0.86);
-  const off = smooth(range(P, t, t + 0.012));
+  // (A filament dies away: most of it at once, then the glow.)
+  const off = 1 - Math.pow(1 - range(P, t, t + 0.045), 2.4);
   const flick = 1 - 0.09 * clamp01(Math.sin(time * 1.7 + i * 5) * Math.sin(time * 7.3 + i * 3) * 4 - 2.6);
   return LAMPS[i].k * flick * (1 - off);
 }

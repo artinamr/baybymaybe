@@ -208,40 +208,50 @@ export class NewLine {
     this.page.board.draw(P > B.nTap && P < B.nPass + 0.1 ? "p1" : "p0", (c) => drawPageNew(c, P > B.nTap && P < B.nPass + 0.1 ? 1 : 0));
 
     /* the assistant */
-    const show = (a: number) => Math.round(smooth(range(P, a, a + 0.2)) * 20) / 20;
-    let s: Say = { k: "dots", a: 0 };
-    if (P >= B.nReply && P < B.nNight[0] + 0.02) s = { k: "reply", show: show(B.nReply), pick: P >= B.nPick ? 1 : 0 };
-    else if (P >= B.nAsk && P < B.nMorning + 0.1) s = { k: "night", show: show(B.nAsk + 0.04) };
+    // (In twelfths: the bubble is printed again only while something on it moves.)
+    const at = (a: number, d = 0.055) => Math.round(smooth(range(P, a, a + d)) * 12) / 12;
+    let s: Say = { k: "dots" };
+    if (P >= B.nReply && P < B.nNight[0] + 0.04)
+      s = { k: "reply", hi: at(B.nReply), ask: at(B.nReply + 0.05), times: at(B.nReply + 0.1), pick: at(B.nPick, 0.04), out: 1 - at(B.nNight[0], 0.04) };
+    else if (P >= B.nAsk && P < B.nMorning + 0.1)
+      s = { k: "night", ask: at(B.nAsk), answer: at(B.nAsk + 0.1, 0.06), out: 1 - at(B.nMorning + 0.06, 0.04) };
     this.say.board.draw(JSON.stringify(s), (c) => drawBubble(c, s));
-    this.typing(this.dots, s.k === "dots", time);
+    this.typing(this.dots, 1 - Math.max(stands(P, B.nReply, B.nNight[0] + 0.04), stands(P, B.nAsk, B.nMorning + 0.1)), time);
 
     /* the platform */
     const st = (a: number, b: number) => Math.round(range(P, a, b) * 24) / 24;
     const kc = st(B.nBook, B.nBook + 0.16);
     this.cal.board.draw(`c${kc}`, (c) => drawCalendar(c, kc));
     const kq = st(B.nQuote, B.nQuote + 0.24);
-    this.quote.board.draw(`q${kq}|${P >= B.nAccept}`, (c) => drawDoc(c, "quote", kq, P >= B.nAccept ? 1 : 0));
+    const ka = at(B.nAccept, 0.05);
+    this.quote.board.draw(`q${kq}|${ka}`, (c) => drawDoc(c, "quote", kq, ka));
     const ki = st(B.nInvoice, B.nInvoice + 0.2);
-    this.invoice.board.draw(`i${ki}|${P >= B.nPaid}`, (c) => drawDoc(c, "invoice", ki, P >= B.nPaid ? 1 : 0));
+    const kp = at(B.nPaid, 0.05);
+    this.invoice.board.draw(`i${ki}|${kp}`, (c) => drawDoc(c, "invoice", ki, kp));
 
     /* the follow-up */
-    let s2: Say = { k: "dots", a: 0 };
-    if (P >= B.nStars[0] - 0.2 && P < B.nYear[0] + 0.12) s2 = { k: "review", n: Math.floor(range(P, ...B.nStars) * 5.99) };
-    else if (P >= B.nRemind && P < 26.2) s2 = { k: "year", tap: P >= B.nBooked ? 1 : 0 };
+    const review = [B.nStars[0] - 0.2, B.nYear[0] + 0.12] as const;
+    let s2: Say = { k: "dots" };
+    if (P >= review[0] && P < review[1])
+      s2 = { k: "review", hi: at(review[0]), n: Math.round(range(P, ...B.nStars) * 40) / 40, thanks: at(B.nStars[1]), out: 1 - at(review[1] - 0.04, 0.04) };
+    else if (P >= B.nRemind && P < 26.2) s2 = { k: "year", hi: at(B.nRemind), ask: at(B.nRemind + 0.05), tap: at(B.nBooked, 0.04), out: 1 - at(26.16, 0.04) };
     this.say2.board.draw(JSON.stringify(s2), (c) => drawBubble(c, s2));
-    this.typing(this.dots2, s2.k === "dots", time);
+    this.typing(this.dots2, 1 - Math.max(stands(P, ...review), stands(P, B.nRemind, 26.2)), time);
 
     this.lamp = 1 - smooth(range(P, B.nLamp, B.nLamp + 0.02));
     this.lampBulb.color.setRGB(1, 0.78, 0.52).multiplyScalar(0.7 + 7 * this.lamp);
   }
 
-  private typing(d: THREE.Mesh[], on: boolean, time: number) {
+  /** The three dots, while it has nothing to say (`k`: how much of them there is). */
+  private typing(d: THREE.Mesh[], k0: number, time: number) {
     d.forEach((o, i) => {
-      o.visible = on;
+      o.visible = k0 > 0.01;
       const k = Math.max(0, Math.sin(time * 4.2 - i * 0.85));
       o.position.y = 0.16 * k;
-      o.scale.setScalar(0.86 + 0.2 * k);
+      o.scale.setScalar(Math.max(0.01, k0 * (0.86 + 0.2 * k)));
     });
   }
 }
 const _m = new THREE.Matrix4();
+/** 0..1: words stand in a bubble from a to b (the dots go just before, and come back just after). */
+const stands = (P: number, a: number, b: number) => smooth(range(P, a - 0.045, a)) * (1 - smooth(range(P, b - 0.01, b + 0.035)));

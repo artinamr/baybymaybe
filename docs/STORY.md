@@ -255,5 +255,11 @@ freezes where it was.
   fastest or changes speed abruptly.
 - `node tools/qa/story-words.mjs <base>` measures the contrast of every word on
   the page against the picture behind it, through the whole film.
+- `node tools/qa/story-jolts.mjs <base> [from] [to]` plays the page frame by
+  frame and lists any frame that differs far more from the last than its
+  neighbours do: a cut, a flash, a layer or a word that snaps. The whole film in
+  two halves is about ten minutes on a software renderer. Nothing on this page
+  may change in one frame: words, badges and shades fade (a gradient cannot, so
+  two are crossed), the bubble is printed part by part, a lamp dies away.
 - `node tools/qa/story-stills.mjs`, `storycard.mjs` (the share card).
 - Judge motion in motion (recordings), not only from stills.

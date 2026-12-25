@@ -267,79 +267,102 @@ export function drawPageNew(c: Ctx, press: number) {
 /* ---- the assistant: a speech bubble the size of a wall ------------------------ */
 
 export const BUBBLE = { w: 1000, h: 600 };
+/** What the bubble says. Every number is 0..1: how far that part has come in (`out`: how far it all still stands). */
 export type Say =
-  | { k: "dots"; a: number }
-  | { k: "reply"; show: number; pick: number }
-  | { k: "night"; show: number }
-  | { k: "review"; n: number }
-  | { k: "year"; tap: number }
-  | { k: "again" };
+  | { k: "dots" }
+  | { k: "reply"; hi: number; ask: number; times: number; pick: number; out: number }
+  | { k: "night"; ask: number; answer: number; out: number }
+  | { k: "review"; hi: number; n: number; thanks: number; out: number }
+  | { k: "year"; hi: number; ask: number; tap: number; out: number };
 
-function chip(c: Ctx, x: number, y: number, w: number, h: number, l1: string, l2: string, on: boolean) {
-  rr(c, x, y, w, h, 26, on ? C.indigo : "#f1effd", on ? null : "#d9d2fb", 2.5);
-  text(c, l1, x + w / 2, y + h * 0.42, { size: 31, weight: 500, color: on ? "#e3dcff" : "#5b4bb0", align: "center" });
-  text(c, l2, x + w / 2, y + h * 0.77, { size: 41, weight: 600, color: on ? "#fff" : C.indigo, align: "center", track: -0.8 });
+/** A part coming in: it fades up into its place. */
+function part(c: Ctx, a: number, draw: () => void, rise = 22) {
+  if (a <= 0) return;
+  const was = c.globalAlpha;
+  c.save();
+  c.globalAlpha = was * a;
+  c.translate(0, (1 - a) * rise);
+  draw();
+  c.restore();
+}
+
+function chip(c: Ctx, x: number, y: number, w: number, h: number, l1: string, l2: string, on: number) {
+  const face = (picked: boolean) => {
+    rr(c, x, y, w, h, 26, picked ? C.indigo : "#f1effd", picked ? null : "#d9d2fb", 2.5);
+    text(c, l1, x + w / 2, y + h * 0.42, { size: 31, weight: 500, color: picked ? "#e3dcff" : "#5b4bb0", align: "center" });
+    text(c, l2, x + w / 2, y + h * 0.77, { size: 41, weight: 600, color: picked ? "#fff" : C.indigo, align: "center", track: -0.8 });
+  };
+  face(false);
+  part(c, on, () => face(true), 0);
 }
 
 export function drawBubble(c: Ctx, s: Say) {
   const L = 64;
-  if (s.k === "dots") return;
+  if (s.k === "dots" || s.out <= 0) return;
+  c.globalAlpha = s.out;
   if (s.k === "reply") {
-    text(c, "Hi Sam, thanks for getting in touch.", L, 118, { size: 49, weight: 600, color: C.ink, track: -1.2 });
-    if (s.show > 0.3) wrap(c, "We’d love to build your deck. When suits for a free measure-up?", L, 194, 872, 58, { size: 43, color: C.ink2, track: -0.6 });
-    if (s.show > 0.6) {
+    part(c, s.hi, () => text(c, "Hi Sam, thanks for getting in touch.", L, 118, { size: 49, weight: 600, color: C.ink, track: -1.2 }));
+    part(c, s.ask, () => wrap(c, "We’d love to build your deck. When suits for a free measure-up?", L, 194, 872, 58, { size: 43, color: C.ink2, track: -0.6 }));
+    part(c, s.times, () => {
       const w = 278;
-      chip(c, L, 328, w, 140, "Tuesday", "9:00am", false);
-      chip(c, L + w + 19, 328, w, 140, "Wednesday", "2:00pm", s.pick > 0.5);
-      chip(c, L + 2 * (w + 19), 328, w, 140, "Thursday", "4:30pm", false);
-      text(c, s.pick > 0.5 ? "Booked. See you Wednesday." : "Sent at 7:41pm", L, 536, { size: 34, color: s.pick > 0.5 ? C.indigo : C.mute, weight: s.pick > 0.5 ? 600 : 400 });
-    }
-    return;
-  }
-  if (s.k === "night") {
-    avatar(c, L + 34, 102, 34, "A", "#d9d6cf", C.ink);
-    text(c, "Aroha, 3:12am", L + 86, 88, { size: 32, weight: 500, color: C.ink2 });
-    text(c, "Will my deck need council consent?", L + 86, 134, { size: 40, weight: 500, color: C.ink, track: -0.6 });
-    if (s.show > 0.35) {
+      chip(c, L, 328, w, 140, "Tuesday", "9:00am", 0);
+      chip(c, L + w + 19, 328, w, 140, "Wednesday", "2:00pm", s.pick);
+      chip(c, L + 2 * (w + 19), 328, w, 140, "Thursday", "4:30pm", 0);
+      part(c, 1 - s.pick, () => text(c, "Sent at 7:41pm", L, 536, { size: 34, color: C.mute }), 0);
+      part(c, s.pick, () => text(c, "Booked. See you Wednesday.", L, 536, { size: 34, color: C.indigo, weight: 600 }), 10);
+    });
+  } else if (s.k === "night") {
+    part(c, s.ask, () => {
+      avatar(c, L + 34, 102, 34, "A", "#d9d6cf", C.ink);
+      text(c, "Aroha, 3:12am", L + 86, 88, { size: 32, weight: 500, color: C.ink2 });
+      text(c, "Will my deck need council consent?", L + 86, 134, { size: 40, weight: 500, color: C.ink, track: -0.6 });
+    });
+    part(c, s.answer, () => {
       rr(c, L, 192, 872, 300, 34, C.indigo);
       wrap(c, "Good question. That one needs a person, so I’ve passed it to the team. You’ll hear back by 10am.", L + 40, 266, 800, 62, { size: 46, weight: 500, color: "#fff", track: -0.9 });
       text(c, "Sent at 3:12am", L, 546, { size: 34, weight: 500, color: C.ink2 });
-    }
-    return;
+    });
+  } else if (s.k === "review") {
+    part(c, s.hi, () => {
+      text(c, "Hi Sam, how’s the new deck?", L, 170, { size: 60, weight: 600, color: C.ink, track: -1.6 });
+      for (let i = 0; i < 5; i++) {
+        const k = Math.min(1, Math.max(0, s.n * 5 - i));
+        star(c, 140 + i * 180, 340, 78, "#e6e3f6");
+        part(c, k, () => star(c, 140 + i * 180, 340, 78 * (0.4 + 0.6 * k), C.indigo), 0);
+      }
+    });
+    part(c, s.thanks, () => text(c, "“Great work, thank you.”", L, 520, { size: 44, color: C.ink2 }));
+  } else {
+    part(c, s.hi, () => text(c, "Hi Sam, it’s been a year.", L, 150, { size: 60, weight: 600, color: C.ink, track: -1.6 }));
+    part(c, s.ask, () => {
+      wrap(c, "Your deck’s due for an oil before summer. Want us to come and do it?", L, 236, 860, 62, { size: 46, color: C.ink2, track: -0.7 });
+      button(c, L, 408, 372, 112, "", "primary", 44);
+      part(c, 1 - s.tap, () => text(c, "Book a time", L + 186, 480, { size: 44, weight: 600, color: "#fff", align: "center" }), 0);
+      part(c, s.tap, () => text(c, "Booked", L + 186, 480, { size: 44, weight: 600, color: "#fff", align: "center" }), 0);
+      part(c, s.tap, () => text(c, "See you on the 24th, Sam.", L + 408, 480, { size: 38, color: C.ink2 }), 10);
+    });
   }
-  if (s.k === "review") {
-    text(c, "Hi Sam, how’s the new deck?", L, 170, { size: 60, weight: 600, color: C.ink, track: -1.6 });
-    for (let i = 0; i < 5; i++) star(c, 140 + i * 180, 340, 78, i < s.n ? C.indigo : "#e6e3f6");
-    if (s.n >= 5) text(c, "“Great work, thank you.”", L, 520, { size: 44, color: C.ink2 });
-    return;
-  }
-  if (s.k === "year") {
-    text(c, "Hi Sam, it’s been a year.", L, 150, { size: 60, weight: 600, color: C.ink, track: -1.6 });
-    wrap(c, "Your deck’s due for an oil before summer. Want us to come and do it?", L, 236, 860, 62, { size: 46, color: C.ink2, track: -0.7 });
-    button(c, L, 408, 372, 112, s.tap > 0.5 ? "Booked" : "Book a time", "primary", 44);
-    if (s.tap > 0.5) text(c, "See you on the 24th, Sam.", L + 408, 480, { size: 38, color: C.ink2 });
-    return;
-  }
+  c.globalAlpha = 1;
 }
 
 /* ---- the platform: three big sheets that fill themselves in -------------------- */
 
 export const SHEET = { w: 900, h: 660 };
 
-function sheetHead(c: Ctx, title: string, right: string) {
+function sheetHead(c: Ctx, title: string, right: string, k: number) {
   text(c, title, 52, 104, { size: 64, weight: 600, color: C.ink, track: -2 });
-  if (right) {
+  part(c, k, () => {
     font(c, 30, 600);
     const w = c.measureText(right).width + 92;
     rr(c, SHEET.w - 52 - w, 54, w, 66, 33, C.indigo);
     check(c, SHEET.w - 52 - w + 40, 87, 24, "#fff", 5);
     text(c, right, SHEET.w - 52 - 26, 98, { size: 30, weight: 600, color: "#fff", align: "right" });
-  }
+  }, -14);
 }
 
 /** The calendar: `k` 0..1 Sam's booking drops into its place. */
 export function drawCalendar(c: Ctx, k: number) {
-  sheetHead(c, "Booking", k > 0.6 ? "Booked" : "");
+  sheetHead(c, "Booking", "Booked", Math.min(1, Math.max(0, (k - 0.5) / 0.4)));
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
   const x0 = 52;
   const cw = (SHEET.w - 104) / 5;
@@ -377,7 +400,7 @@ const DOC_ROWS: [string, string][] = [
 ];
 /** A quote or an invoice: its lines arrive already filled in (`k` 0..1), then it is accepted, or paid. */
 export function drawDoc(c: Ctx, kind: "quote" | "invoice", k: number, done: number) {
-  sheetHead(c, kind === "quote" ? "Quote" : "Invoice", done > 0.5 ? (kind === "quote" ? "Accepted" : "Paid online") : "");
+  sheetHead(c, kind === "quote" ? "Quote" : "Invoice", kind === "quote" ? "Accepted" : "Paid online", done);
   DOC_ROWS.forEach(([l, v], i) => {
     const y = 226 + i * 96;
     const a = Math.min(1, Math.max(0, k * 4 - i));

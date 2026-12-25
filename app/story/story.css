@@ -13,20 +13,23 @@
   --st-glass: color-mix(in oklab, #14141c 78%, transparent);
   /* What the controls stand on: never the picture alone, so they read over a lit screen and a dark hall. */
   --st-pill: rgba(16, 16, 21, 0.66);
-  --st-ground: 5 5 7;
   --st-vh: 100lvh;
 }
 
 /* The new half is daylight: ink on porcelain. */
-html[data-st-light] .st {
+html[data-st-light] .st,
+html[data-st-low] .st-hud {
   --st-fg: #0a0b10;
   --st-glass: color-mix(in oklab, #ffffff 82%, transparent);
   --st-pill: rgba(255, 255, 255, 0.7);
-  --st-ground: 240 239 236;
 }
 
 html[data-st] {
   background: var(--st-bg, #050507);
+}
+/* (Behind the picture, should any of it be late: the tone of the half it is in.) */
+html[data-st][data-st-light] {
+  background: #eceae5;
 }
 html[data-st="door"],
 html[data-st="wait"] {
@@ -429,10 +432,10 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
     radial-gradient(70vw 72vh at 0 112%, rgba(240, 239, 236, 0.96) 0%, rgba(240, 239, 236, 0.92) 42%, rgba(240, 239, 236, 0.62) 66%, rgba(240, 239, 236, 0.18) 87%, rgba(240, 239, 236, 0) 100%);
 }
 /* (Said in the middle, the turn has its ground in the middle.) */
-.st-cards:has(.st-card-beat[data-ch="turn"][data-on])::before {
+.st-cards:has(.st-card-beat[data-ch="turn"]:is([data-on], [data-out]))::before {
   background: linear-gradient(to top, rgba(5, 5, 7, 0.82) 0%, rgba(5, 5, 7, 0.62) 18%, rgba(5, 5, 7, 0) 46%);
 }
-.st-cards:has(.st-card-beat[data-ch="turn"][data-on])::after {
+.st-cards:has(.st-card-beat[data-ch="turn"]:is([data-on], [data-out]))::after {
   background: linear-gradient(to top, rgba(238, 237, 234, 0.9) 0%, rgba(238, 237, 234, 0.72) 18%, rgba(238, 237, 234, 0) 44%);
 }
 html:not([data-st-light]) .st-cards::before,
@@ -459,6 +462,12 @@ html[data-st-light] .st-cards::after {
   transform: none;
   transition: none;
 }
+/* (Called back while it was leaving.) */
+.st-card[data-on][data-out] {
+  transition:
+    opacity 220ms ease,
+    transform 420ms var(--ease-expo);
+}
 /* Each word rises from behind its own line. */
 .st-card .w {
   display: inline-block;
@@ -470,7 +479,7 @@ html[data-st-light] .st-cards::after {
 .st-card .w > span {
   display: inline-block;
 }
-.st-card[data-on] .w > span {
+.st-card:is([data-on], [data-out]) .w > span {
   animation: st-rise 1150ms var(--ease-expo) both;
   animation-delay: calc(var(--i) * 46ms + 90ms);
 }
@@ -499,7 +508,7 @@ html[data-st-light] .st-cards::after {
   margin-top: clamp(14px, 1.25vw, 22px);
   text-wrap: pretty;
 }
-.st-card[data-on] .st-l {
+.st-card:is([data-on], [data-out]) .st-l {
   animation: st-up 1000ms var(--ease-expo) 420ms both;
 }
 @keyframes st-up {
@@ -520,12 +529,17 @@ html[data-st-light] .st-cards::after {
   grid-area: 1 / 1;
 }
 .st-card[data-fact] .st-l {
-  animation: none;
-  opacity: 0;
-  transform: translateY(-10px);
-  transition:
-    opacity 300ms ease,
-    transform 420ms cubic-bezier(0.5, 0, 0.8, 0.4);
+  animation: st-off 380ms ease both;
+}
+@keyframes st-off {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
 }
 .st-fact {
   margin-top: clamp(14px, 1.25vw, 22px);
@@ -563,6 +577,13 @@ html[data-st-light] .st-cards::after {
   width: auto;
   text-align: center;
 }
+/* (Its ground is a different shape from the corner's: it keeps it until it has faded.) */
+.st-card-beat[data-ch="turn"]:not([data-on]) {
+  transition:
+    opacity 320ms ease,
+    transform 460ms cubic-bezier(0.5, 0, 0.8, 0.4),
+    visibility 0s linear 740ms;
+}
 .st-card-beat[data-ch="turn"] .st-t {
   max-width: none;
 }
@@ -575,7 +596,7 @@ html[data-st-light] .st-cards::after {
   line-height: 0.96;
   letter-spacing: -0.048em;
 }
-.st-card[data-ch="turn"]:not(.st-card-beat)[data-on] .w > span {
+.st-card[data-ch="turn"]:not(.st-card-beat):is([data-on], [data-out]) .w > span {
   animation-duration: 1500ms;
   animation-delay: calc(var(--i) * 110ms + 120ms);
 }
@@ -609,6 +630,9 @@ html[data-st-light] .st-cards::after {
   opacity: 0;
   transform: translateY(-8px);
   transition:
+    color 500ms ease,
+    background-color 500ms ease,
+    border-color 500ms ease,
     opacity 600ms ease,
     transform 700ms var(--ease-expo);
 }
@@ -751,23 +775,36 @@ html[data-st-hover] #st-stage {
   transform: translateY(10px);
   pointer-events: none;
   transition:
+    color 500ms ease,
     opacity 700ms ease 300ms,
     transform 900ms var(--ease-expo) 300ms,
     color 500ms ease;
 }
 /* Its own ground, whatever the picture is doing under it (and between the words, when theirs is gone). */
-.st-hud::before {
+/* (Two grounds, one fading into the other: a gradient cannot change its colours smoothly.) */
+.st-hud::before,
+.st-hud::after {
   content: "";
   position: absolute;
   z-index: -1;
   inset: -64px calc(var(--g) * -1) -22px;
-  background: linear-gradient(to top, rgb(var(--st-ground) / 0.86) 0%, rgb(var(--st-ground) / 0.7) 42%, rgb(var(--st-ground) / 0) 100%);
+  pointer-events: none;
+  background: linear-gradient(to top, rgb(5 5 7 / 0.86) 0%, rgb(5 5 7 / 0.7) 42%, rgb(5 5 7 / 0) 100%);
+  transition: opacity 700ms ease;
+}
+.st-hud::after {
+  background: linear-gradient(to top, rgb(240 239 236 / 0.86) 0%, rgb(240 239 236 / 0.7) 42%, rgb(240 239 236 / 0) 100%);
+}
+html[data-st-low] .st-hud::before,
+html:not([data-st-low]) .st-hud::after {
+  opacity: 0;
 }
 html[data-st="film"] .st-hud {
   opacity: 1;
   transform: none;
   pointer-events: auto;
 }
+html[data-st-last] .st-hud,
 html[data-st-paper] .st-hud {
   opacity: 0;
   pointer-events: none;
@@ -798,6 +835,7 @@ html[data-st-paper] .st-hud {
   height: 28px;
 }
 .st-prog-track {
+  transition: background-color 500ms ease;
   position: absolute;
   left: 0;
   right: 0;
@@ -806,6 +844,7 @@ html[data-st-paper] .st-hud {
   background: var(--st-hair);
 }
 .st-prog-fill {
+  transition: background-color 500ms ease;
   position: absolute;
   inset: 0;
   background: var(--st-fg);
@@ -1240,8 +1279,8 @@ html[data-st-paper] .st-hud {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .st-card[data-on] .w > span,
-  .st-card[data-on] .st-l {
+  .st-card:is([data-on], [data-out]) .w > span,
+  .st-card:is([data-on], [data-out]) .st-l {
     animation: st-fade 500ms ease both;
   }
   .st-wave {

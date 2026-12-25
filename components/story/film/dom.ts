@@ -9,7 +9,7 @@ import type { World } from "./world";
  * frame (attributes and text only when they change: no React per frame).
  */
 export class Dom {
-  private cards: { el: HTMLElement; i: number; on: boolean; fact: boolean }[] = [];
+  private cards: { el: HTMLElement; i: number; on: boolean; fact: boolean; has: boolean }[] = [];
   private shade: HTMLElement | null;
   private count: HTMLElement | null;
   private countN: HTMLElement | null;
@@ -35,7 +35,16 @@ export class Dom {
     const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s);
     CARDS.forEach((c, i) => {
       const el = q(`[data-card="${c.id}-${c.part}"]`);
-      if (el) this.cards.push({ el, i, on: false, fact: false });
+      if (!el) return;
+      const card = { el, i, on: false, fact: false, has: !!el.querySelector(".st-fact") };
+      this.cards.push(card);
+      // (Gone: only now may it go back to how it starts. Until then it leaves as it stood.)
+      el.addEventListener("transitionend", (e) => {
+        if (e.target !== el || e.propertyName !== "visibility" || card.on) return;
+        el.removeAttribute("data-out");
+        el.removeAttribute("data-fact");
+        card.fact = false;
+      });
     });
     this.shade = q(".st-cards");
     this.count = q(".st-count");
@@ -74,9 +83,10 @@ export class Dom {
         c.on = on;
         c.el.toggleAttribute("data-on", on);
         if (on) landed = true;
+        else c.el.setAttribute("data-out", "");
       }
-      const fact = on && card.part === "main" && P >= card.in + FACT_DELAY;
-      if (fact !== c.fact) {
+      const fact = c.has && P >= card.in + FACT_DELAY;
+      if (on && fact !== c.fact) {
         c.fact = fact;
         c.el.toggleAttribute("data-fact", fact);
       }
@@ -141,11 +151,17 @@ export class Dom {
     const canDrop = P < 14.9 || (P > 18.0 && P < 27.6);
     this.set("drop", canDrop, () => this.drop?.toggleAttribute("data-hidden", !canDrop));
     const paper = P > FILM_LEN - 0.8;
+    // (The controls bow out before the page's last sheet comes up over them.)
+    const last = P > FILM_LEN - 1.2;
+    this.set("last", last, () => document.documentElement.toggleAttribute("data-st-last", last));
     this.set("paper", paper, () => document.documentElement.toggleAttribute("data-st-paper", paper));
 
     // The new half is daylight: the words and controls turn to ink (and back to paper for its one night).
     const light = P > 16.82 && nightAt(P) < 0.5;
     this.set("light", light, () => document.documentElement.toggleAttribute("data-st-light", light));
+    // (At the turn the day reaches the floor first, and with it the controls along the bottom.)
+    const low = P > 16.56 && nightAt(P) < 0.5;
+    this.set("low", low, () => document.documentElement.toggleAttribute("data-st-low", low));
 
     // Hover a part: what it is in your business. Only the part you moved
     // onto, kept while you stay on it: parts the film slides under a resting

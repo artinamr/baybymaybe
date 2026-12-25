@@ -673,7 +673,8 @@ film, rebuilt to look at. `docs/STORY.md` is it as built. In short:
   behind it (`tools/qa/story-words.mjs`). Run it after touching light or type.
 - **Smoothness**: a tile's flight is worked out once a frame, not once a
   corner; the picture's sharpness is fitted to the machine while the door is
-  still up (`Pace`, Film.tsx).
+  still up (`Pace`, Film.tsx). Every frame of the film is compared with the last
+  (`tools/qa/story-jolts.mjs`): run it after touching anything that appears.
 - **A bug of round 35, live until this ships:** the shadow map stopped
   updating after the warm-up, so shadows froze (R3F switches it off without
   the canvas's `shadows` prop).

@@ -70,7 +70,7 @@ for (const P of places.filter((_, i) => i % of === k - 1)) {
     off.disabled = false;
     return out;
   });
-  const shot = await page.screenshot({ encoding: "base64" });
+  const shot = await page.screenshot({ encoding: "base64", captureBeyondViewport: false });
   const found = await page.evaluate(
     async (shot, words) => {
       const img = await createImageBitmap(await (await fetch("data:image/png;base64," + shot)).blob());
