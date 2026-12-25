@@ -1,13 +1,11 @@
 import * as THREE from "three";
 import { BODY, Figure } from "./figure";
-import { phone as phoneGeo } from "./places";
-import { satinMat } from "./mats";
 
 /**
  * THE PEOPLE'S POSES. A pose is data: where the figure stands and faces,
  * the angles of its body, where its hands and feet go (and how they turn),
- * and what it looks at. Poses are made by the beats of the story (sitting
- * with a phone, typing, standing, walking) as pure functions of the film's
+ * and what it looks at. Poses are made by the beats of the story (turning the
+ * wheel, letting go of it, standing, walking) as pure functions of the film's
  * clock and real time (breath, small life), blended across each change of
  * beat, then put on a figure (two-bone IK for the limbs).
  */
@@ -28,8 +26,6 @@ export type Pose = {
   lookK: number;
   hands: [End, End];
   feet: [End, End];
-  /** A held phone: its world place and turn (or null), and which hand it follows. */
-  phone: { p: THREE.Vector3; q: THREE.Quaternion } | null;
   visible: number;
 };
 
@@ -48,7 +44,6 @@ export function newPose(): Pose {
     lookK: 0,
     hands: [end(), end()],
     feet: [end(), end()],
-    phone: null,
     visible: 1,
   };
 }
@@ -90,11 +85,6 @@ export function blend(a: Pose, b: Pose, k: number, out: Pose): Pose {
       if (A.q && B.q) O.q = (O.q ?? new THREE.Quaternion()).slerpQuaternions(A.q, B.q, k);
       else O.q = A.q ?? B.q ? (O.q ?? new THREE.Quaternion()).copy((k < 0.5 ? A.q ?? B.q : B.q ?? A.q)!) : null;
     }
-  if (a.phone && b.phone) {
-    out.phone = out.phone ?? { p: new THREE.Vector3(), q: new THREE.Quaternion() };
-    out.phone.p.lerpVectors(a.phone.p, b.phone.p, k);
-    out.phone.q.slerpQuaternions(a.phone.q, b.phone.q, k);
-  } else out.phone = (k < 0.5 ? a.phone : b.phone) ? { p: (k < 0.5 ? a.phone : b.phone)!.p.clone(), q: (k < 0.5 ? a.phone : b.phone)!.q.clone() } : null;
   out.visible = a.visible + (b.visible - a.visible) * k;
   return out;
 }
@@ -116,7 +106,6 @@ export function copyPose(a: Pose, o: Pose): Pose {
       o[key][i].pole.copy(a[key][i].pole);
       o[key][i].q = a[key][i].q ? (o[key][i].q ?? new THREE.Quaternion()).copy(a[key][i].q!) : null;
     }
-  o.phone = a.phone ? { p: a.phone.p.clone(), q: a.phone.q.clone() } : null;
   o.visible = a.visible;
   return o;
 }
@@ -132,15 +121,14 @@ export function apply(fig: Figure, p: Pose) {
   for (let i = 0; i < 2; i++) fig.reach(fig.legs[i], p.feet[i].p, p.feet[i].pole, p.feet[i].q);
   for (let i = 0; i < 2; i++) fig.reach(fig.arms[i], p.hands[i].p, p.hands[i].pole, p.hands[i].q);
   if (p.look) fig.look(p.look, p.lookK);
+  fig.skin();
 }
 
 /* ------------------------------------------------------------------ */
 /* Helpers in a person's own frame (+Z forward, +X their left)          */
 /* ------------------------------------------------------------------ */
 
-const _q = new THREE.Quaternion();
-const _v = new THREE.Vector3();
-function frame(root: THREE.Vector3, yaw: number) {
+export function frame(root: THREE.Vector3, yaw: number) {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   return {
@@ -158,104 +146,6 @@ const breath = (t: number) => 0.5 + 0.5 * Math.sin(t * 1.6);
 /** A smooth noise in time (a few sines), roughly -1..1. */
 export const wob = (t: number, seed = 0) => (Math.sin(t * 0.73 + seed * 1.7) * 0.55 + Math.sin(t * 1.31 + seed * 3.1) * 0.3 + Math.sin(t * 2.17 + seed * 0.4) * 0.15);
 
-/**
- * SITTING ON A SOFA WITH A PHONE. `seat`: the hip point; `yaw`: facing;
- * `floor`: the floor's height. `raise` 0 (phone low in the lap) … 1 (held up
- * to read); `thumb` 0..1 how busy the thumb is (scrolling, typing);
- * `lean` 0 (upright) … 1 (sunk back into the cushions).
- */
-export function sofaPhone(o: Pose, seat: THREE.Vector3, yaw: number, floor: number, t: number, raise: number, thumb: number, lean: number) {
-  const root = V(seat.x, floor, seat.z);
-  const F = frame(root, yaw);
-  o.root.copy(root);
-  o.yaw = yaw;
-  const sh = seat.y - floor;
-  const br = breath(t);
-  o.hip.set(0, sh + 0.08, -0.03 - lean * 0.05);
-  o.hipR = [-0.28 - lean * 0.14, 0, 0];
-  o.spine = [0.16 + lean * 0.02, 0, 0.0];
-  o.chest = [0.14 + br * 0.015 + raise * 0.03, 0.02 * wob(t, 2), 0];
-  o.neck = [0.3 - raise * 0.08, 0, 0];
-  o.head = [0.36 - raise * 0.12, 0.04 * wob(t * 0.5, 5), 0];
-  // The phone: low over the lap, or up in front of the face.
-  const ph = F.p(0.0, sh + 0.5 + raise * 0.14 - lean * 0.03, 0.17 + raise * 0.05 + 0.012 * wob(t * 0.4, 3));
-  const face = F.p(0, sh + 0.8 - lean * 0.06, 0.02 - lean * 0.06);
-  // The screen faces the face; the phone's top leans away.
-  const n = face.clone().sub(ph).normalize();
-  const up = F.d(0, 1, 0).addScaledVector(n, -F.d(0, 1, 0).dot(n)).normalize();
-  const xr = new THREE.Vector3().crossVectors(up, n).normalize();
-  const m = new THREE.Matrix4().makeBasis(xr, up, n);
-  const pq = new THREE.Quaternion().setFromRotationMatrix(m);
-  o.phone = o.phone ?? { p: new THREE.Vector3(), q: new THREE.Quaternion() };
-  o.phone.p.copy(ph);
-  o.phone.q.copy(pq);
-  o.look = ph.clone();
-  o.lookK = 0.85;
-  // Hands: cupping the phone from below, the right thumb working.
-  const tap = thumb > 0 ? Math.max(0, Math.sin(t * 13.0 + Math.sin(t * 3.1) * 2)) * 0.006 * thumb : 0;
-  for (let i = 0; i < 2; i++) {
-    const sg = i === 0 ? 1 : -1;
-    // Phone-local: x to the phone's right (= the person's left? the screen faces them: its +x is their left... no: their right).
-    const local = V(-sg * 0.046, -0.1 + (i === 1 ? tap : 0), -0.03);
-    const w = local.applyQuaternion(pq).add(ph);
-    o.hands[i].p.copy(w);
-    o.hands[i].pole.copy(F.d(sg * 0.35, -1.0, -0.25));
-    const fingers = up.clone().addScaledVector(xr, sg * 0.12).addScaledVector(n, -0.25).normalize();
-    const palm = n.clone().negate().addScaledVector(xr, sg * 0.55).normalize();
-    o.hands[i].q = Figure.handQ(fingers, palm, o.hands[i].q ?? new THREE.Quaternion());
-  }
-  // Feet: flat on the floor in front, a little apart, one forward.
-  for (let i = 0; i < 2; i++) {
-    const sg = i === 0 ? 1 : -1;
-    o.feet[i].p.copy(F.p(sg * 0.13, 0.075, 0.38 + (i === 0 ? 0.04 : -0.03) + lean * 0.06));
-    o.feet[i].pole.copy(F.d(sg * 0.15, 0.2, 1));
-    o.feet[i].q = Figure.footQ(F.d(sg * 0.12, 0, 1), o.feet[i].q ?? new THREE.Quaternion());
-  }
-  o.visible = 1;
-  return o;
-}
-
-/**
- * AT THE DESK, TYPING. `keys`: the keyboard's middle (world). `busy` 0..1
- * how hard they type; `slump` 0 (upright) … 1 (late, tired, leaning in).
- */
-export function deskType(o: Pose, seat: THREE.Vector3, yaw: number, floor: number, keys: THREE.Vector3, t: number, busy: number, slump: number) {
-  const root = V(seat.x, floor, seat.z);
-  const F = frame(root, yaw);
-  o.root.copy(root);
-  o.yaw = yaw;
-  const sh = seat.y - floor;
-  const br = breath(t);
-  o.hip.set(0, sh + 0.02, 0.02);
-  o.hipR = [-0.06 - slump * 0.05, 0, 0];
-  o.spine = [0.1 + slump * 0.12, 0, 0];
-  o.chest = [0.06 + br * 0.012 + slump * 0.1, 0.015 * wob(t, 1), 0];
-  o.neck = [0.12 + slump * 0.08, 0, 0];
-  o.head = [0.2 + slump * 0.06, 0.03 * wob(t * 0.6, 4), 0];
-  o.look = keys.clone().add(F.d(0, 0, 1).multiplyScalar(0.12)).setY(keys.y + 0.14);
-  o.lookK = 0.75;
-  // Hands on the keys, palms down, fingers forward; each bobbing as it types.
-  for (let i = 0; i < 2; i++) {
-    const sg = i === 0 ? 1 : -1;
-    const ph = t * 9.0 + i * 1.9;
-    const tap = busy * (Math.max(0, Math.sin(ph + Math.sin(ph * 0.37) * 2.2)) * 0.008 + Math.max(0, Math.sin(ph * 0.5 + 1)) * 0.004);
-    const wrist = keys.clone().add(F.o(sg * 0.095, 0, -0.105));
-    wrist.y = keys.y + 0.022 + tap;
-    o.hands[i].p.copy(wrist);
-    o.hands[i].pole.copy(F.d(sg * 0.7, -1, -0.6));
-    o.hands[i].q = Figure.handQ(F.d(-sg * 0.25, -0.35, 1), V(0, -1, 0), o.hands[i].q ?? new THREE.Quaternion());
-  }
-  for (let i = 0; i < 2; i++) {
-    const sg = i === 0 ? 1 : -1;
-    o.feet[i].p.copy(F.p(sg * 0.14, 0.075, 0.36 + (i === 0 ? 0.05 : -0.02)));
-    o.feet[i].pole.copy(F.d(sg * 0.1, 0.25, 1));
-    o.feet[i].q = Figure.footQ(F.d(sg * 0.15, 0, 1), o.feet[i].q ?? new THREE.Quaternion());
-  }
-  o.phone = null;
-  o.visible = 1;
-  return o;
-}
-
 /** STANDING, arms at rest. */
 export function stand(o: Pose, at: THREE.Vector3, yaw: number, t: number, look: THREE.Vector3 | null = null) {
   const F = frame(at, yaw);
@@ -263,7 +153,7 @@ export function stand(o: Pose, at: THREE.Vector3, yaw: number, t: number, look: 
   o.yaw = yaw;
   const br = breath(t);
   const sway = wob(t * 0.4, 7) * 0.012;
-  o.hip.set(sway, BODY.hip - 0.012, 0);
+  o.hip.set(sway, BODY.hip + 0.029, 0);
   o.hipR = [0.02, 0, sway * 0.6];
   o.spine = [-0.02, 0, -sway * 0.4];
   o.chest = [-0.02 - br * 0.01, 0, 0];
@@ -280,38 +170,7 @@ export function stand(o: Pose, at: THREE.Vector3, yaw: number, t: number, look: 
     o.feet[i].pole.copy(F.d(sg * 0.1, 0, 1));
     o.feet[i].q = Figure.footQ(F.d(sg * 0.16, 0, 1), o.feet[i].q ?? new THREE.Quaternion());
   }
-  o.phone = null;
   o.visible = 1;
-  return o;
-}
-
-/** STANDING WITH A PHONE held up to read (`raise` 0 low … 1 up), the thumb busy by `thumb`. */
-export function standPhone(o: Pose, at: THREE.Vector3, yaw: number, t: number, raise: number, thumb: number) {
-  stand(o, at, yaw, t, null);
-  const F = frame(at, yaw);
-  const ph = F.p(0.02, 1.12 + raise * 0.16, 0.3 + 0.012 * wob(t * 0.4, 3));
-  const face = F.p(0, 1.6, 0.06);
-  const n = face.clone().sub(ph).normalize();
-  const up = F.d(0, 1, 0).addScaledVector(n, -F.d(0, 1, 0).dot(n)).normalize();
-  const xr = new THREE.Vector3().crossVectors(up, n).normalize();
-  const pq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(xr, up, n));
-  o.phone = o.phone ?? { p: new THREE.Vector3(), q: new THREE.Quaternion() };
-  o.phone.p.copy(ph);
-  o.phone.q.copy(pq);
-  o.head = [0.3 - raise * 0.12, 0, 0];
-  o.neck = [0.2 - raise * 0.08, 0, 0];
-  o.look = ph.clone();
-  o.lookK = 0.8;
-  const tap = thumb > 0 ? Math.max(0, Math.sin(t * 12.0 + Math.sin(t * 2.7) * 2)) * 0.006 * thumb : 0;
-  for (let i = 0; i < 2; i++) {
-    const sg = i === 0 ? 1 : -1;
-    const w = V(-sg * 0.046, -0.1 + (i === 1 ? tap : 0), -0.03).applyQuaternion(pq).add(ph);
-    o.hands[i].p.copy(w);
-    o.hands[i].pole.copy(F.d(sg * 0.35, -1.0, -0.25));
-    const fingers = up.clone().addScaledVector(xr, sg * 0.12).addScaledVector(n, -0.25).normalize();
-    const palm = n.clone().negate().addScaledVector(xr, sg * 0.55).normalize();
-    o.hands[i].q = Figure.handQ(fingers, palm, o.hands[i].q ?? new THREE.Quaternion());
-  }
   return o;
 }
 
@@ -380,20 +239,6 @@ export function walk(o: Pose, path: THREE.Vector3[], s: number, t: number, floor
   return o;
 }
 
-/** The phone carried in the right hand, down at the side, its screen to the leg (walking, standing about). */
-export function carryPhone(o: Pose) {
-  const c = Math.cos(o.yaw);
-  const sn = Math.sin(o.yaw);
-  const up = V(0, 1, 0);
-  // The right hand is on the figure's -x side; the leg is toward +x from it.
-  const n = V(c, 0, -sn);
-  const xr = new THREE.Vector3().crossVectors(up, n).normalize();
-  o.phone = o.phone ?? { p: new THREE.Vector3(), q: new THREE.Quaternion() };
-  o.phone.p.copy(o.hands[1].p).add(V(0, -0.06, 0)).addScaledVector(n, 0.02);
-  o.phone.q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xr, up, n));
-  return o;
-}
-
 export function pathLength(path: THREE.Vector3[]) {
   let L = 0;
   for (let i = 1; i < path.length; i++) L += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z);
@@ -409,23 +254,43 @@ export function pointAt(path: THREE.Vector3[], s: number) {
   return path[path.length - 1].clone();
 }
 
-/** The person's phone: a body and a screen (its material's map is the phone's UI). */
-export function makePhone() {
-  const g = phoneGeo();
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(g.body, satinMat(0x202024, 0.3, 0.4));
-  body.castShadow = true;
-  const screen = new THREE.Mesh(g.screen, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
-  group.add(body, screen);
-  return { group, body, screen, W: g.W, H: g.H };
+/**
+ * TURNING THE WHEEL. The owner stands side-on to the camera, facing the wheel
+ * (+x), both hands on its handle as it goes round: the back bends as the
+ * handle drops and reaches as it passes the far side. `a` is the handle's
+ * angle, `grip` 1 (holding) … 0 (let go, the hands fall).
+ */
+export function crank(o: Pose, at: THREE.Vector3, hub: THREE.Vector3, r: number, a: number, t: number, tired: number) {
+  const yaw = Math.PI / 2;
+  const F = frame(at, yaw);
+  o.root.copy(at);
+  o.yaw = yaw;
+  const hx = Math.cos(a);
+  const hy = Math.sin(a);
+  const reach = 0.5 + 0.5 * hx;
+  const low = 0.5 - 0.5 * hy;
+  const br = 0.5 + 0.5 * Math.sin(t * 2.1);
+  o.hip.set(0.008 * wob(t, 3), BODY.hip - 0.05 - low * 0.07, -0.05 + reach * 0.08);
+  o.hipR = [0.16 + low * 0.14 + tired * 0.05, 0, 0];
+  o.spine = [0.1 + low * 0.16 + tired * 0.06, 0, 0];
+  o.chest = [0.08 + reach * 0.12 + low * 0.1 + br * 0.015, 0, 0];
+  o.neck = [0.06 + tired * 0.1, 0, 0];
+  o.head = [0.1 + tired * 0.16, 0.05 * wob(t * 0.5, 4), 0];
+  o.look = null;
+  o.lookK = 0;
+  for (let i = 0; i < 2; i++) {
+    const sg = i === 0 ? 1 : -1;
+    // The handle runs along z; the left hand (+x of the figure is -z here) is nearer the wheel.
+    const z = hub.z + (i === 0 ? 0.24 : 0.42);
+    const p = new THREE.Vector3(hub.x + r * hx - 0.035, hub.y + r * hy + 0.02, z);
+    o.hands[i].p.copy(p).add(new THREE.Vector3(-0.075, 0.03, 0));
+    o.hands[i].pole.copy(F.d(sg * 0.5, -1, -0.25));
+    o.hands[i].q = Figure.handQ(F.d(0, -0.35, 1), new THREE.Vector3(0.2, -1, 0), o.hands[i].q ?? new THREE.Quaternion());
+    // A braced stance: one foot forward.
+    o.feet[i].p.copy(F.p(sg * 0.13, 0.075, i === 0 ? 0.2 : -0.3));
+    o.feet[i].pole.copy(F.d(sg * 0.15, 0.1, 1));
+    o.feet[i].q = Figure.footQ(F.d(sg * 0.2, 0, 1), o.feet[i].q ?? new THREE.Quaternion());
+  }
+  o.visible = 1;
+  return o;
 }
-
-/** Put the phone where the pose holds it. */
-export function placePhone(ph: { group: THREE.Group }, p: Pose) {
-  ph.group.visible = !!p.phone && p.visible > 0.01;
-  if (!p.phone) return;
-  ph.group.position.copy(p.phone.p);
-  ph.group.quaternion.copy(p.phone.q);
-}
-
-export { _q, _v };

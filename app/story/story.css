@@ -12,7 +12,12 @@
   --st-hair: color-mix(in oklab, var(--st-fg) 16%, transparent);
   --st-glass: color-mix(in oklab, #14141c 62%, transparent);
   --st-vh: 100lvh;
-  --st-land: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The new half is daylight: ink on porcelain. */
+html[data-st-light] .st {
+  --st-fg: #0a0b10;
+  --st-glass: color-mix(in oklab, #ffffff 72%, transparent);
 }
 
 html[data-st] {
@@ -153,21 +158,13 @@ html[data-st-paper] .st-bar {
   align-items: center;
   padding: 90px var(--g) 70px;
   color: var(--st-fg);
-  background:
-    radial-gradient(60% 55% at 72% 38%, rgba(255, 168, 92, 0.1), transparent 70%),
-    radial-gradient(70% 60% at 20% 110%, rgba(91, 61, 240, 0.12), transparent 70%),
-    var(--st-bg);
   overflow: hidden;
   transition:
-    opacity 1100ms var(--ease-expo),
-    transform 1400ms var(--ease-expo),
-    filter 900ms ease,
-    visibility 0s linear 1400ms;
+    opacity 900ms ease,
+    visibility 0s linear 900ms;
 }
 .st-door[data-phase="film"] {
   opacity: 0;
-  transform: scale(1.04);
-  filter: blur(10px);
   visibility: hidden;
   pointer-events: none;
 }
@@ -313,50 +310,25 @@ html[data-st-paper] .st-bar {
   transition: transform 300ms ease;
 }
 
-/* The door's own few lights: customers, falling past in the dark. */
-.st-door-bg {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.st-door-bg i {
-  position: absolute;
-  top: -4vh;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #ffd9a8;
-  box-shadow:
-    0 0 10px 2px rgba(255, 170, 90, 0.75),
-    0 0 34px 8px rgba(255, 140, 60, 0.25);
-  opacity: 0;
-  animation: st-fall 6s cubic-bezier(0.55, 0, 0.9, 0.4) infinite;
-}
-.st-door-bg i::after {
+/* Behind it, the hall: dark until the film is ready, then the lamps come up. */
+.st-door::before {
   content: "";
   position: absolute;
-  left: 50%;
-  bottom: 100%;
-  width: 1px;
-  height: 46px;
-  transform: translateX(-50%);
-  background: linear-gradient(to top, rgba(255, 190, 120, 0.5), transparent);
+  inset: 0;
+  background: var(--st-bg);
+  transition: opacity 1800ms ease;
 }
-@keyframes st-fall {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  12% {
-    opacity: 0.9;
-  }
-  80% {
-    opacity: 0.55;
-  }
-  100% {
-    transform: translateY(110vh);
-    opacity: 0;
-  }
+html[data-st-lit] .st-door::before {
+  opacity: 0;
+}
+.st-door::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(5, 5, 7, 0.9) 0%, rgba(5, 5, 7, 0.62) 38%, rgba(5, 5, 7, 0) 76%);
+}
+.st-door-in {
+  z-index: 1;
 }
 
 /* ---- the film's layers --------------------------------------------------- */
@@ -384,74 +356,91 @@ html[data-st="read"] .st-count,
 html[data-st="nofilm"] .st-count {
   display: none;
 }
-.st-veil {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  background: #000;
-  opacity: 0;
-  pointer-events: none;
-}
 .st-track {
   position: relative;
   height: calc(var(--len) * var(--st-vh));
   pointer-events: none;
 }
 
-/* ---- the film's words ----------------------------------------------------- */
+/* The picture runs up under the bar and the count: a little of the room's own tone behind them. */
+.st-veil {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 220px;
+  z-index: 2;
+  pointer-events: none;
+}
+.st-veil::before,
+.st-veil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+.st-veil::before {
+  background:
+    radial-gradient(420px 220px at 100% 0, rgba(4, 4, 6, 0.7) 0%, rgba(4, 4, 6, 0.42) 52%, transparent 100%),
+    linear-gradient(to bottom, rgba(4, 4, 6, 0.62) 0%, rgba(4, 4, 6, 0.32) 30%, transparent 50%);
+}
+.st-veil::after {
+  background:
+    radial-gradient(400px 220px at 100% 0, rgba(240, 239, 235, 0.92) 0%, rgba(240, 239, 235, 0.72) 50%, transparent 100%),
+    linear-gradient(to bottom, rgba(240, 239, 235, 0.72) 0%, rgba(240, 239, 235, 0.36) 30%, transparent 48%);
+}
+html:not([data-st-light], [data-st-paper]) .st-veil::before,
+html[data-st-light]:not([data-st-paper]) .st-veil::after {
+  opacity: 1;
+}
+
+/* ---- the film's words -----------------------------------------------------
+   They stand on the floor of the picture, across its lower third: what it says
+   on the left, what that means on the right. The picture has all the rest. */
 .st-cards {
   position: fixed;
   inset: 0;
   z-index: 3;
   pointer-events: none;
   color: var(--st-fg);
+  transition: color 500ms ease;
 }
-/* Every word over the film keeps a close dark halo, so it reads over any frame,
-   even a white glare (not on the paper ending, where the words are ink). */
-html:not([data-st-paper]) .st-cards,
-html:not([data-st-paper]) .st-count,
-html:not([data-st-paper]) .st-time,
-html:not([data-st-paper]) .st-hud,
-html:not([data-st-paper]) .st-bar {
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5), 0 1px 6px rgba(0, 0, 0, 0.45);
-}
-/* A soft shade under the words, so they read over any frame. */
-.st-cards::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 62vw;
-  height: 80vh;
-  background: radial-gradient(75% 75% at 16% 78%, rgba(3, 3, 6, 0.8), rgba(3, 3, 6, 0.35) 52%, transparent 78%);
-  opacity: var(--shade, 0);
-  transition: opacity 600ms ease;
-}
-/* The centred titles (the opening, the turn): a wide, soft dimming behind them. */
+/* The floor under the words, dark by night and pale by day. */
+.st-cards::before,
 .st-cards::after {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(1200px, 110vw);
-  height: 70vh;
-  translate: -50% -50%;
-  background: radial-gradient(50% 50% at 50% 50%, rgba(3, 3, 6, 0.56), rgba(3, 3, 6, 0.22) 55%, transparent 100%);
-  opacity: var(--shade-c, 0);
+  inset: auto 0 0;
+  height: 56vh;
+  opacity: 0;
   transition: opacity 700ms ease;
+}
+.st-cards::before {
+  background: linear-gradient(to top, rgba(4, 4, 6, 0.94) 0%, rgba(4, 4, 6, 0.84) 34%, rgba(4, 4, 6, 0.5) 62%, rgba(4, 4, 6, 0) 100%);
+}
+.st-cards::after {
+  background: linear-gradient(to top, rgba(240, 239, 235, 0.9) 0%, rgba(240, 239, 235, 0.72) 34%, rgba(240, 239, 235, 0.34) 62%, rgba(240, 239, 235, 0) 100%);
+}
+html:not([data-st-light]) .st-cards::before,
+html[data-st-light] .st-cards::after {
+  opacity: var(--shade, 0);
 }
 .st-card {
   position: absolute;
+  z-index: 1;
   left: var(--g);
-  bottom: calc(18vh + 40px);
-  width: min(600px, 44vw);
+  right: var(--g);
+  bottom: 112px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr);
+  column-gap: 5vw;
+  align-items: end;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-14px);
+  transform: translateY(-18px);
   transition:
-    opacity 380ms ease,
-    transform 520ms var(--ease-expo),
-    visibility 0s linear 520ms;
+    opacity 320ms ease,
+    transform 460ms cubic-bezier(0.5, 0, 0.8, 0.4),
+    visibility 0s linear 460ms;
 }
 .st-card[data-on] {
   opacity: 1;
@@ -459,39 +448,35 @@ html:not([data-st-paper]) .st-bar {
   transform: none;
   transition: none;
 }
+/* Each word rises from behind its own line. */
 .st-card .w {
   display: inline-block;
+  overflow: clip;
+  overflow-clip-margin: 0.02em;
+  padding: 0.06em 0.04em 0.16em;
+  margin: -0.06em -0.04em -0.16em;
 }
-.st-card[data-on] .w {
-  animation: st-land 1150ms var(--st-land) both;
-  animation-delay: calc(var(--i) * 58ms + 60ms);
+.st-card .w > span {
+  display: inline-block;
 }
-@keyframes st-land {
-  0% {
-    opacity: 0;
-    transform: translateY(-0.5em);
-    filter: blur(10px);
+.st-card[data-on] .w > span {
+  animation: st-rise 1150ms var(--ease-expo) both;
+  animation-delay: calc(var(--i) * 46ms + 90ms);
+}
+@keyframes st-rise {
+  from {
+    transform: translateY(118%);
   }
-  52% {
-    opacity: 1;
-    transform: translateY(0.04em);
-    filter: blur(0);
-  }
-  76% {
-    transform: translateY(-0.012em);
-  }
-  100% {
-    opacity: 1;
+  to {
     transform: none;
-    filter: none;
   }
 }
 .st-k {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 24px;
-  font-size: 13px;
+  margin-bottom: 18px;
+  font-size: 14px;
   color: var(--st-dim);
 }
 .st-card[data-on] .st-k {
@@ -499,7 +484,7 @@ html:not([data-st-paper]) .st-bar {
 }
 .st-k-n {
   font-family: var(--font-gmono), ui-monospace, monospace;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--st-fg);
 }
 .st-k-dot {
@@ -507,7 +492,6 @@ html:not([data-st-paper]) .st-bar {
   height: 7px;
   border-radius: 50%;
   background: var(--indigo-hi);
-  box-shadow: 0 0 12px 2px rgba(107, 75, 255, 0.7);
 }
 .st-k-rule {
   width: 28px;
@@ -517,89 +501,92 @@ html:not([data-st-paper]) .st-bar {
 .st-t {
   font-family: var(--display);
   font-weight: 500;
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.4), 0 1px 6px rgba(0, 0, 0, 0.45), 0 2px 28px rgba(0, 0, 0, 0.5);
-  font-size: clamp(38px, 4.7vw, 86px);
-  line-height: 0.99;
+  font-size: clamp(36px, 4.15vw, 80px);
+  line-height: 1.02;
   letter-spacing: -0.038em;
   text-wrap: balance;
+  max-width: 17ch;
 }
 .st-l {
-  text-shadow: 0 0 2px rgba(0, 0, 0, 0.5), 0 1px 5px rgba(0, 0, 0, 0.55), 0 1px 18px rgba(0, 0, 0, 0.6);
-  margin-top: 24px;
-  font-size: clamp(17px, 1.35vw, 20px);
-  line-height: 1.45;
-  color: color-mix(in oklab, var(--st-fg) 84%, transparent);
-  max-width: 36ch;
+  font-size: clamp(17px, 1.32vw, 21px);
+  line-height: 1.46;
+  color: color-mix(in oklab, var(--st-fg) 88%, transparent);
+  max-width: 35ch;
+  padding-bottom: 0.35em;
+  text-wrap: pretty;
 }
-.st-l .w {
-  animation-duration: 900ms !important;
+.st-card[data-on] .st-l {
+  animation: st-up 1000ms var(--ease-expo) 420ms both;
 }
+@keyframes st-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* The one cited fact takes the line's place when its picture arrives. */
 .st-fact {
-  margin-top: 30px;
-  padding-left: 18px;
-  border-left: 1px solid color-mix(in oklab, var(--st-fg) 30%, transparent);
-  max-width: 44ch;
+  display: grid;
+  grid-template-rows: 0fr;
+  max-width: 46ch;
   opacity: 0;
-  transform: translateY(12px);
-  filter: blur(6px);
   transition:
-    opacity 700ms ease,
-    transform 900ms var(--ease-expo),
-    filter 700ms ease;
+    grid-template-rows 800ms var(--ease-expo),
+    opacity 600ms ease 120ms;
+}
+.st-fact > * {
+  overflow: hidden;
+  min-height: 0;
 }
 .st-card[data-fact] .st-fact {
+  grid-template-rows: 1fr auto;
   opacity: 1;
-  transform: none;
-  filter: none;
 }
 .st-fact-t {
-  font-size: 16.5px;
+  font-size: 15px;
   line-height: 1.5;
-  color: var(--st-fg);
+  color: var(--st-dim);
+  padding-left: 16px;
+  border-left: 1px solid color-mix(in oklab, var(--st-fg) 34%, transparent);
+}
+.st-card[data-fact] .st-fact-t {
+  margin-top: 12px;
 }
 .st-fact-s {
-  margin-top: 8px;
-  font-family: var(--font-gmono), ui-monospace, monospace;
-  font-size: 11px;
-  letter-spacing: 0.01em;
-  color: var(--st-faint);
+  max-height: 0;
+  padding-left: 17px;
+  font-size: 12px;
+  color: var(--st-dim);
+}
+.st-card[data-fact] .st-fact-s {
+  max-height: 3em;
+  margin-top: 6px;
+}
+.st-card-beat {
+  display: block;
 }
 .st-card-beat .st-t {
-  font-size: clamp(32px, 3.6vw, 64px);
-  max-width: 16ch;
+  max-width: 26ch;
 }
-/* The opening and the turn are said in the middle of the frame. */
-.st-card[data-ch="open"],
+/* The turn is said once, large, in the middle. */
 .st-card[data-ch="turn"] {
-  left: 50%;
-  bottom: auto;
-  top: 50%;
-  width: min(880px, 84vw);
+  display: block;
   text-align: center;
-  translate: -50% -50%;
-}
-.st-card[data-ch="open"] .st-l,
-.st-card[data-ch="open"] .st-t {
-  margin-left: auto;
-  margin-right: auto;
-}
-.st-card[data-ch="open"].st-card-beat .st-t {
-  max-width: 22ch;
-  margin: 0 auto;
 }
 .st-card[data-ch="turn"] .st-t {
-  font-size: clamp(44px, 6.4vw, 118px);
-  letter-spacing: -0.045em;
-}
-.st-card[data-ch="turn"]:not(.st-card-beat) {
-  top: 27%;
-}
-.st-card[data-ch="turn"].st-card-beat .st-t {
   max-width: none;
 }
-.st-card[data-ch="turn"][data-on] .w {
-  animation-duration: 1600ms;
-  animation-delay: calc(var(--i) * 140ms + 120ms);
+.st-card[data-ch="turn"]:not(.st-card-beat) .st-t {
+  font-size: clamp(48px, 7.2vw, 136px);
+  letter-spacing: -0.048em;
+}
+.st-card[data-ch="turn"]:not(.st-card-beat)[data-on] .w > span {
+  animation-duration: 1500ms;
+  animation-delay: calc(var(--i) * 110ms + 120ms);
 }
 @keyframes st-fade {
   from {
@@ -613,11 +600,20 @@ html:not([data-st-paper]) .st-bar {
 /* ---- the counter: the film's own customers -------------------------------- */
 .st-count {
   position: fixed;
-  top: 86px;
+  top: 66px;
   right: var(--g);
   z-index: 4;
-  text-align: right;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 14px;
+  padding: 7px 16px;
+  border-radius: 22px;
   color: var(--st-fg);
+  background: color-mix(in oklab, var(--st-glass) 82%, transparent);
+  border: 1px solid var(--st-hair);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
   pointer-events: none;
   opacity: 0;
   transform: translateY(-8px);
@@ -638,23 +634,25 @@ html:not([data-st-paper]) .st-bar {
   display: none;
 }
 .st-count-n {
-  margin-top: 4px;
-  font-family: var(--font-gmono), ui-monospace, monospace;
-  font-size: 40px;
-  line-height: 1;
-  letter-spacing: -0.04em;
+  min-width: 2ch;
+  text-align: right;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 .st-count[data-mode="lost"] .st-count-n {
-  color: #ffb08a;
-  text-shadow: 0 0 22px rgba(255, 90, 50, 0.45);
+  color: #ff9a62;
 }
 .st-count[data-mode="kept"] .st-count-n {
-  color: #ffe2a6;
-  text-shadow: 0 0 22px rgba(255, 200, 90, 0.45);
+  color: var(--indigo);
+}
+html:not([data-st-light]) .st-count[data-mode="kept"] .st-count-n {
+  color: #a99bff;
 }
 .st-count-by {
-  margin-top: 14px;
+  grid-column: 1 / -1;
   display: grid;
   gap: 6px;
   font-size: 12.5px;
@@ -664,18 +662,21 @@ html:not([data-st-paper]) .st-bar {
   opacity: 0;
   transition:
     max-height 700ms var(--ease-expo),
+    padding 700ms var(--ease-expo),
     opacity 500ms ease;
 }
 .st-count[data-full] .st-count-by {
-  max-height: 140px;
+  max-height: 150px;
+  padding: 10px 0 5px;
   opacity: 1;
 }
 .st-count-by li {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 14px;
 }
 .st-count-by b {
+  text-align: right;
   min-width: 3.2ch;
   font-family: var(--font-gmono), ui-monospace, monospace;
   font-weight: 400;
@@ -683,7 +684,8 @@ html:not([data-st-paper]) .st-bar {
   font-variant-numeric: tabular-nums;
 }
 .st-count-yours {
-  margin-top: 10px;
+  grid-column: 1 / -1;
+  padding: 4px 0 3px;
   font-size: 12px;
   color: var(--st-faint);
 }
@@ -691,37 +693,11 @@ html:not([data-st-paper]) .st-bar {
   display: none;
 }
 
-/* ---- the clock, when the time matters ------------------------------------- */
-.st-time {
-  position: fixed;
-  top: 86px;
-  left: 50%;
-  z-index: 4;
-  translate: -50% 0;
-  font-family: var(--font-gmono), ui-monospace, monospace;
-  font-size: 15px;
-  letter-spacing: 0.02em;
-  color: var(--st-fg);
-  padding: 7px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--st-hair);
-  background: color-mix(in oklab, #0c0c12 50%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 500ms ease;
-  font-variant-numeric: tabular-nums;
-}
-.st-time[data-on] {
-  opacity: 1;
-}
-
 /* Look-dev ?hud=0: the picture alone. */
 html[data-st-clean] .st-cards,
+html[data-st-clean] .st-veil,
 html[data-st-clean] .st-hud,
 html[data-st-clean] .st-count,
-html[data-st-clean] .st-time,
 html[data-st-clean] .st-bar,
 html[data-st-clean] .st-tip {
   display: none !important;
@@ -858,8 +834,7 @@ html[data-st-paper] .st-hud {
   height: 5px;
   border-radius: 50%;
   translate: -50% -50%;
-  background: var(--st-bg);
-  border: 1px solid color-mix(in oklab, var(--st-fg) 55%, transparent);
+  background: color-mix(in oklab, var(--st-fg) 34%, transparent);
   transition:
     background 250ms ease,
     scale 300ms var(--ease-expo);
@@ -896,11 +871,10 @@ html[data-st-paper] .st-hud {
   gap: 10px;
 }
 .st-drop-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ffd9a8;
-  box-shadow: 0 0 10px 2px rgba(255, 170, 90, 0.8);
+  width: 13px;
+  height: 10px;
+  border-radius: 2.5px;
+  border: 1.5px solid #ff9345;
 }
 .st-drop-short,
 .st-sound-m {
@@ -1175,34 +1149,18 @@ html[data-st-paper] .st-hud {
     justify-content: center;
     height: 52px;
   }
-  .st-cards::before {
-    width: 100vw;
-    height: 62vh;
-    background: linear-gradient(to top, rgba(3, 3, 6, 0.86) 0%, rgba(3, 3, 6, 0.6) 45%, transparent 100%);
+  .st-cards::before,
+  .st-cards::after {
+    height: 68vh;
   }
   .st-card {
-    left: var(--g);
-    right: var(--g);
-    width: auto;
+    display: block;
     bottom: 104px;
   }
-  .st-card[data-ch="open"],
-  .st-card[data-ch="turn"],
-  .st-card[data-ch="turn"]:not(.st-card-beat) {
-    width: auto;
-    left: var(--g);
-    right: var(--g);
-    top: auto;
-    bottom: 104px;
-    translate: none;
+  .st-card[data-ch="turn"] {
     text-align: left;
   }
-  .st-card[data-ch="open"] .st-l,
-  .st-card[data-ch="open"] .st-t,
-  .st-card[data-ch="open"].st-card-beat .st-t {
-    margin-left: 0;
-  }
-  .st-card[data-ch="turn"] .st-t {
+  .st-card[data-ch="turn"]:not(.st-card-beat) .st-t {
     font-size: clamp(40px, 12vw, 60px);
   }
   .st-t {
@@ -1280,23 +1238,15 @@ html[data-st-paper] .st-hud {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .st-card[data-on] .w,
+  .st-card[data-on] .w > span,
+  .st-card[data-on] .st-l,
   .st-card[data-on] .st-k {
     animation: st-fade 500ms ease both;
-  }
-  .st-door-bg i {
-    animation: none;
-    opacity: 0.6;
-    top: 50%;
   }
   .st-wave {
     animation: none;
   }
   .st-door {
     transition: opacity 600ms ease, visibility 0s linear 600ms;
-  }
-  .st-door[data-phase="film"] {
-    transform: none;
-    filter: none;
   }
 }

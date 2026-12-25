@@ -5,8 +5,7 @@ import { satinMat } from "./mats";
 /**
  * A FIGURE: the white, blank, gender-neutral person of an architect's model
  * at full size. No face, no hair: an egg of a head, smooth limbs, mitten
- * hands. Two people carry the story (people.ts), the customer and the owner,
- * and they are the same figure.
+ * hands. It is the owner (people.ts), and it could be anyone.
  *
  * A skeleton of Object3Ds (forward kinematics for the body, the head and the
  * hands) and two-bone inverse kinematics for the arms and legs, so a hand
@@ -46,6 +45,7 @@ const _z = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
+const _m2 = new THREE.Matrix4();
 const _e = new THREE.Euler();
 
 /** A world rotation whose local axes are x, y, z (orthonormal). */
@@ -60,6 +60,161 @@ function setWorldQ(o: THREE.Object3D, q: THREE.Quaternion) {
   o.quaternion.copy(_q2.invert().multiply(q));
 }
 
+/** A profile's corners, rounded off: a curve through its points. */
+function round(pts: [number, number][], n: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p = [Math.max(0, i - 1), i, i + 1, Math.min(pts.length - 1, i + 2)].map((j) => pts[j]);
+    for (let q = 0; q < n; q++) {
+      const t = q / n;
+      out.push([0, 1].map((k) => 0.5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * t + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * t * t + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * t * t * t)) as [number, number]);
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+/** The trunk, in rings from the crotch to the collar: [height from the hips, half width, half depth, how far forward]. */
+const TRUNK: [number, number, number, number][] = [
+  [-0.104, 0.001, 0.001, 0.0],
+  [-0.1, 0.05, 0.034, 0.0],
+  [-0.086, 0.09, 0.054, -0.002],
+  [-0.06, 0.122, 0.068, -0.004],
+  [-0.025, 0.138, 0.082, -0.005],
+  [0.015, 0.141, 0.092, -0.004],
+  [0.055, 0.134, 0.093, -0.001],
+  [0.095, 0.122, 0.089, 0.002],
+  [0.135, 0.112, 0.083, 0.004],
+  [0.175, 0.107, 0.08, 0.005],
+  [0.215, 0.108, 0.081, 0.005],
+  [0.255, 0.114, 0.085, 0.005],
+  [0.295, 0.124, 0.091, 0.005],
+  [0.335, 0.136, 0.098, 0.004],
+  [0.375, 0.147, 0.103, 0.003],
+  [0.415, 0.156, 0.104, 0.001],
+  [0.45, 0.161, 0.1, -0.002],
+  [0.48, 0.16, 0.092, -0.005],
+  [0.503, 0.148, 0.081, -0.007],
+  [0.522, 0.124, 0.069, -0.009],
+  [0.538, 0.094, 0.059, -0.01],
+  [0.553, 0.068, 0.052, -0.011],
+  [0.568, 0.053, 0.047, -0.011],
+  [0.586, 0.046, 0.044, -0.01],
+  [0.612, 0.043, 0.042, -0.008],
+];
+/** Where each bone of the trunk starts, up from the hips. */
+const JOINTS = [0, BODY.spine, BODY.spine + BODY.chest, BODY.spine + BODY.chest + BODY.neck];
+
+/** The trunk is one skin over four bones, so a bent back is a curve and never a stack of parts. */
+class Torso {
+  readonly mesh: THREE.Mesh;
+  private rest: Float32Array;
+  private restN: Float32Array;
+  /** For each vertex: its lower bone, and how much of the next one up it takes. */
+  private bone: Uint8Array;
+  private blend: Float32Array;
+  private m = [0, 1, 2, 3].map(() => new THREE.Matrix4());
+
+  constructor(mat: THREE.Material) {
+    const SEG = 48;
+    // Round the profile off between its rings.
+    const rings: [number, number, number, number][] = [];
+    for (let i = 0; i < TRUNK.length - 1; i++)
+      for (let q = 0; q < 2; q++) {
+        const p = [Math.max(0, i - 1), i, i + 1, Math.min(TRUNK.length - 1, i + 2)].map((j) => TRUNK[j]);
+        const t = q / 2;
+        rings.push([0, 1, 2, 3].map((k) => 0.5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * t + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * t * t + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * t * t * t)) as [number, number, number, number]);
+      }
+    rings.push(TRUNK[TRUNK.length - 1]);
+    const n = rings.length * (SEG + 1);
+    const pos = new Float32Array(n * 3);
+    const idx: number[] = [];
+    this.bone = new Uint8Array(n);
+    this.blend = new Float32Array(n);
+    rings.forEach(([y, rx, rz, fz], r) => {
+      for (let s = 0; s <= SEG; s++) {
+        const a = (s / SEG) * Math.PI * 2;
+        const i = r * (SEG + 1) + s;
+        // A little squarer than an oval across the chest, as a body is.
+        const c = Math.cos(a);
+        const d = Math.sin(a);
+        const e = 0.88;
+        pos[i * 3] = Math.sign(c) * Math.pow(Math.abs(c), e) * Math.max(0.0005, rx);
+        pos[i * 3 + 1] = y;
+        pos[i * 3 + 2] = Math.sign(d) * Math.pow(Math.abs(d), e) * Math.max(0.0005, rz) + fz;
+        // Each joint's bend is spread over its neighbourhood.
+        let b = 0;
+        let k = 0;
+        for (let j = 1; j < 4; j++) {
+          const w = j === 3 ? 0.045 : 0.085;
+          const t = Math.min(1, Math.max(0, (y - JOINTS[j] + w) / (2 * w)));
+          if (t > 0) {
+            b = j - 1;
+            k = t * t * (3 - 2 * t);
+          }
+        }
+        this.bone[i] = b;
+        this.blend[i] = k;
+        if (r < rings.length - 1 && s < SEG) {
+          const q = i + SEG + 1;
+          idx.push(i, q, i + 1, i + 1, q, q + 1);
+        }
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    // The seam: one normal for its two sides.
+    const nr = g.getAttribute("normal") as THREE.BufferAttribute;
+    for (let r = 0; r < rings.length; r++) {
+      const i = r * (SEG + 1);
+      const j = i + SEG;
+      _v.set(nr.getX(i) + nr.getX(j), nr.getY(i) + nr.getY(j), nr.getZ(i) + nr.getZ(j)).normalize();
+      nr.setXYZ(i, _v.x, _v.y, _v.z);
+      nr.setXYZ(j, _v.x, _v.y, _v.z);
+    }
+    g.setAttribute("aAO", new THREE.BufferAttribute(new Float32Array(n).map((_, i) => 0.84 + 0.16 * Math.min(1, Math.max(0, (pos[i * 3 + 1] + 0.1) / 0.15))), 1));
+    this.rest = pos.slice();
+    this.restN = (nr.array as Float32Array).slice();
+    (g.getAttribute("position") as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
+    nr.setUsage(THREE.DynamicDrawUsage);
+    this.mesh = new THREE.Mesh(g, mat);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+  }
+
+  follow(root: THREE.Object3D, bones: THREE.Object3D[]) {
+    _m.copy(root.matrixWorld).invert();
+    // Each bone's move from the rest pose, in the figure's own frame.
+    bones.forEach((b, i) => this.m[i].multiplyMatrices(_m, b.matrixWorld).multiply(_m2.makeTranslation(0, -JOINTS[i], i === 3 ? 0.012 : 0)));
+    const g = this.mesh.geometry;
+    const p = g.getAttribute("position") as THREE.BufferAttribute;
+    const n = g.getAttribute("normal") as THREE.BufferAttribute;
+    const P = p.array as Float32Array;
+    const Q = n.array as Float32Array;
+    const R = this.rest;
+    const S = this.restN;
+    for (let i = 0; i < this.bone.length; i++) {
+      const A = this.m[this.bone[i]].elements;
+      const B = this.m[this.bone[i] + 1].elements;
+      const k = this.blend[i];
+      const j = 1 - k;
+      const o = i * 3;
+      const x = R[o], y = R[o + 1], z = R[o + 2];
+      const u = S[o], v = S[o + 1], w = S[o + 2];
+      for (let c = 0; c < 3; c++) {
+        const e0 = A[c] * j + B[c] * k;
+        const e1 = A[4 + c] * j + B[4 + c] * k;
+        const e2 = A[8 + c] * j + B[8 + c] * k;
+        P[o + c] = e0 * x + e1 * y + e2 * z + A[12 + c] * j + B[12 + c] * k;
+        Q[o + c] = e0 * u + e1 * v + e2 * w;
+      }
+    }
+    p.needsUpdate = n.needsUpdate = true;
+  }
+}
+
 export class Figure {
   readonly root = new THREE.Group();
   readonly hips = new THREE.Object3D();
@@ -72,6 +227,7 @@ export class Figure {
   readonly hands: [THREE.Object3D, THREE.Object3D];
   readonly feet: [THREE.Object3D, THREE.Object3D];
   readonly meshes: THREE.Mesh[] = [];
+  private torso: Torso;
 
   constructor(mat: THREE.Material = satinMat(new THREE.Color(0.93, 0.915, 0.89), 0.46)) {
     const r = this.root;
@@ -94,34 +250,16 @@ export class Figure {
       this.meshes.push(m);
       return m;
     };
+    this.torso = new Torso(mat);
+    r.add(this.torso.mesh);
+    this.meshes.push(this.torso.mesh);
     const shade = (y0: number, y1: number, lo = 0.8) => (p: THREE.Vector3) => lo + (1 - lo) * Math.min(1, Math.max(0, (p.y - y0) / (y1 - y0)));
-
-    // The pelvis and the waist: turned forms, oval in section, neither broad-hipped
-    // nor broad-shouldered; the waist narrower than both, so the figure reads as a
-    // figure, not a stack of balls.
-    part(
-      this.hips,
-      new Batch()
-        .add(
-          turned([[0.0, -0.1], [0.06, -0.097], [0.112, -0.062], [0.138, -0.01], [0.136, 0.04], [0.118, 0.085], [0.1, 0.11], [0.0, 0.118]], 36),
-          at(0, 0, 0.004, 0, 0, 0, 1, 1, 0.74),
-          shade(-0.1, 0.05, 0.82)
-        )
-        .build()
-    );
-    part(
-      this.spine,
-      new Batch()
-        .add(turned([[0.0, -0.03], [0.1, -0.022], [0.098, 0.04], [0.096, 0.09], [0.106, 0.15], [0.12, 0.2], [0.0, 0.215]], 36), at(0, 0, 0.004, 0, 0, 0, 1, 1, 0.74), 1)
-        .build()
-    );
-    // The chest: a soft barrel tapering to the shoulders.
+    // The caps of the shoulders ride on the chest; the rest of the trunk is one skin (Torso).
     part(
       this.chest,
       new Batch()
-        .add(turned([[0.0, -0.02], [0.118, 0.0], [0.142, 0.07], [0.15, 0.15], [0.14, 0.205], [0.11, 0.235], [0.05, 0.252], [0.0, 0.255]], 32), at(0, 0, -0.004, 0, 0, 0, 1, 1, 0.7), 1)
-        .add(ball(0.052, 18, 12), at(BODY.shoulder.x - 0.006, BODY.shoulder.y + 0.005, -0.005), 1)
-        .add(ball(0.052, 18, 12), at(-BODY.shoulder.x + 0.006, BODY.shoulder.y + 0.005, -0.005), 1)
+        .add(ball(0.055, 22, 14), at(BODY.shoulder.x - 0.004, BODY.shoulder.y + 0.001, -0.005), 1)
+        .add(ball(0.055, 22, 14), at(-BODY.shoulder.x + 0.004, BODY.shoulder.y + 0.001, -0.005), 1)
         .build()
     );
     part(this.neck, new Batch().add(capsule(0.08, 0.044, 0.04, 16), at(0, -0.01, 0), 0.85).build());
@@ -130,20 +268,7 @@ export class Figure {
       this.head,
       new Batch()
         .add(
-          turned(
-            [
-              [0.0, -0.035],
-              [0.045, -0.03],
-              [0.07, 0.0],
-              [0.085, 0.05],
-              [0.091, 0.1],
-              [0.088, 0.14],
-              [0.074, 0.18],
-              [0.046, 0.207],
-              [0.0, 0.216],
-            ],
-            40
-          ),
+          turned(round([[0.0, -0.035], [0.045, -0.03], [0.07, 0.0], [0.085, 0.05], [0.091, 0.1], [0.088, 0.14], [0.074, 0.18], [0.046, 0.207], [0.0, 0.216]], 5), 48),
           at(0, 0, 0.008, 0.16, 0, 0, 1, 1, 1.08),
           1
         )
@@ -185,7 +310,7 @@ export class Figure {
       const c = new THREE.Object3D();
       c.position.y = -BODY.shin;
       b.add(c);
-      part(a, new Batch().add(capsule(BODY.thigh, 0.072, 0.05, 20), at(0, 0.02, 0, Math.PI, 0, 0), 1).build());
+      part(a, new Batch().add(capsule(BODY.thigh, 0.08, 0.05, 24), at(0, 0.02, 0, Math.PI, 0, 0), 1).build());
       part(b, new Batch().add(capsule(BODY.shin, 0.05, 0.034, 18), at(0, 0, 0, Math.PI, 0, 0), 1).build());
       // The foot: a soft wedge running forward (+Z) from the ankle.
       part(
@@ -201,6 +326,12 @@ export class Figure {
     this.legs = [mkLeg(0), mkLeg(1)];
     this.hands = [this.arms[0].c, this.arms[1].c];
     this.feet = [this.legs[0].c, this.legs[1].c];
+  }
+
+  /** Once the pose is set: the trunk's skin follows its bones. */
+  skin() {
+    this.root.updateMatrixWorld(true);
+    this.torso.follow(this.root, [this.hips, this.spine, this.chest, this.neck]);
   }
 
   /** Back to standing straight at the origin. */

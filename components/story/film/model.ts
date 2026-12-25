@@ -1,13 +1,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 
 /**
- * THE MODEL'S PARTS: the town, the rooms and everything in them are built
- * like an architect's model, from crisp blocks with a hair of chamfer on
- * every edge (it is what catches a line of light), gable and hip roofs, and
- * turned forms. Every part carries an occlusion value per vertex (`aAO`),
- * darkest where a wall meets the ground, so the white reads as solid.
+ * THE FACTORY'S PARTS: crisp blocks with a hair of chamfer on every edge (it
+ * is what catches a line of light), turned forms, and profiles swept along a
+ * path (belts, rails, the new line's beam). Every part carries an occlusion
+ * value per vertex (`aAO`), darkest where it meets the floor, and its colour,
+ * so a whole station is a draw call or two.
  */
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -143,13 +142,6 @@ export function ball(r: number, ws = 24, hs = 16): THREE.BufferGeometry {
   return g.toNonIndexed();
 }
 
-/** A convex solid through these points (flat faces). */
-export function hull(points: THREE.Vector3[]): THREE.BufferGeometry {
-  const g = new ConvexGeometry(points);
-  g.deleteAttribute("uv");
-  return g;
-}
-
 /** An extruded outline (x right, y up), `depth` deep along +Z from 0, flat faces. */
 export function slab(outline: [number, number][], depth: number, bevel = 0): THREE.BufferGeometry {
   const s = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
@@ -188,80 +180,6 @@ export function roundRect(w: number, h: number, r: number, n = 8): [number, numb
 export function tablet(w: number, h: number, t: number, r: number, bevel = 0.004): THREE.BufferGeometry {
   const g = slab(roundRect(w, h, r, 10), t, Math.min(bevel, t * 0.3));
   g.translate(0, 0, -t / 2);
-  return g;
-}
-
-/**
- * A gable roof: two planks meeting at the ridge, running along Z (length
- * `len`), over a body `span` wide; `pitch` radians; overhang `over` at the
- * eaves and the gables; `t` thick. Its eaves sit at y = 0.
- */
-export function gableRoof(span: number, len: number, pitch: number, over = 0.35, t = 0.12): THREE.BufferGeometry {
-  const half = span / 2 + over;
-  const run = half / Math.cos(pitch);
-  const ridge = (span / 2) * Math.tan(pitch);
-  const sp = Math.sin(pitch);
-  const cp = Math.cos(pitch);
-  const parts: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) {
-    // A plank whose top face runs from the ridge, over the wall's top edge, out to the eave.
-    const g = block(run + t * sp, t, len + over * 2, 0.015).clone();
-    _m.compose(
-      V(s * (half / 2 - (t / 2) * sp), ridge - (half / 2) * Math.tan(pitch) - (t / 2) * cp, 0),
-      _q.setFromEuler(_e.set(0, 0, -s * pitch)),
-      V(1, 1, 1)
-    );
-    g.applyMatrix4(_m);
-    parts.push(g);
-  }
-  // The ridge capping.
-  parts.push(block(t * 1.4, t * 0.7, len + over * 2 + 0.02, 0.012).clone().translate(0, ridge + t * 0.12, 0));
-  return mergeGeometries(parts)!;
-}
-
-/** The height of a gable roof's ridge above its eaves. */
-export const ridgeOf = (span: number, pitch: number) => (span / 2) * Math.tan(pitch);
-
-/** The triangle of wall under a gable (its base `span` wide at y = 0), `d` thick along Z. */
-export function gableEnd(span: number, pitch: number, d: number): THREE.BufferGeometry {
-  const h = (span / 2) * Math.tan(pitch);
-  const g = slab(
-    [
-      [-span / 2, 0],
-      [span / 2, 0],
-      [0, h],
-    ],
-    d
-  );
-  g.translate(0, 0, -d / 2);
-  return g;
-}
-
-/**
- * A hip roof over a body w (x) by d (z): four planes rising to a ridge along
- * the longer side, `pitch` radians, overhang `over`, a fascia `t` deep. Eaves at y = 0.
- */
-export function hipRoof(w: number, d: number, pitch: number, over = 0.35, t = 0.16): THREE.BufferGeometry {
-  const W = w / 2 + over;
-  const D = d / 2 + over;
-  const short = Math.min(W, D);
-  const h = short * Math.tan(pitch);
-  const along = W >= D;
-  const rl = Math.max(0, (along ? W : D) - short);
-  const pts = [
-    V(-W, 0, -D),
-    V(W, 0, -D),
-    V(W, 0, D),
-    V(-W, 0, D),
-    V(-W, -t, -D),
-    V(W, -t, -D),
-    V(W, -t, D),
-    V(-W, -t, D),
-    along ? V(-rl, h, 0) : V(0, h, -rl),
-    along ? V(rl, h, 0) : V(0, h, rl),
-  ];
-  const g = hull(pts);
-  g.translate(0, t, 0);
   return g;
 }
 
@@ -334,51 +252,94 @@ export class Batch {
   }
 }
 
-/** Darken the sky's share inside a room: aAO times k for every vertex inside the box (the room's air). */
-export function interiorAO(g: THREE.BufferGeometry, box: THREE.Box3, k: number) {
-  const pos = g.getAttribute("position");
-  const ao = g.getAttribute("aAO") as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    _p.fromBufferAttribute(pos, i);
-    if (box.containsPoint(_p)) ao.setX(i, ao.getX(i) * k);
-  }
-  ao.needsUpdate = true;
-  return g;
-}
-
-/** Roof iron, foliage: the model's two colours besides white. */
-export const ROOF: [number, number, number] = [0.17, 0.18, 0.2];
-export const LEAF: [number, number, number] = [0.33, 0.46, 0.3];
 
 export { mergeGeometries };
 
 /**
- * The trim along a gable roof's two eaves (the roof as gableRoof makes it:
- * span along X, length along Z, eaves at y = 0): a white fascia board under
- * each eave's edge and a gutter along its foot.
+ * A profile swept along a path: `right` and `up` give the frame at each point,
+ * the profile is a closed outline in that frame (counter-clockwise, looking
+ * along the path's back). Flat across the profile's edges, smooth along the way.
  */
-export function gableTrim(span: number, len: number, pitch: number, over = 0.35): THREE.BufferGeometry {
-  const half = span / 2 + over;
-  const drop = over * Math.tan(pitch);
-  const L = len + over * 2;
-  const parts: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) {
-    parts.push(block(0.035, 0.2, L, 0.006).clone().translate(s * (half + 0.01), -drop - 0.06, 0));
-    parts.push(block(0.12, 0.1, L, 0.02).clone().translate(s * (half + 0.08), -drop - 0.13, 0));
-  }
-  return mergeGeometries(parts)!;
+export function sweep(path: THREE.Vector3[], right: THREE.Vector3[], up: THREE.Vector3[], profile: [number, number][], caps = true): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const p = (i: number, k: number, o: THREE.Vector3) => o.copy(path[i]).addScaledVector(right[i], profile[k][0]).addScaledVector(up[i], profile[k][1]);
+  const A = V(0, 0, 0), B = V(0, 0, 0), C = V(0, 0, 0), D = V(0, 0, 0), n0 = V(0, 0, 0), n1 = V(0, 0, 0);
+  const push = (a: THREE.Vector3, n: THREE.Vector3) => {
+    pos.push(a.x, a.y, a.z);
+    nor.push(n.x, n.y, n.z);
+  };
+  const m = profile.length;
+  for (let i = 0; i < path.length - 1; i++)
+    for (let k = 0; k < m; k++) {
+      const k2 = (k + 1) % m;
+      const dx = profile[k2][0] - profile[k][0];
+      const dy = profile[k2][1] - profile[k][1];
+      const l = Math.hypot(dx, dy) || 1;
+      n0.set(0, 0, 0).addScaledVector(right[i], dy / l).addScaledVector(up[i], -dx / l).normalize();
+      n1.set(0, 0, 0).addScaledVector(right[i + 1], dy / l).addScaledVector(up[i + 1], -dx / l).normalize();
+      p(i, k, A);
+      p(i, k2, B);
+      p(i + 1, k2, C);
+      p(i + 1, k, D);
+      // Whichever way the path runs, wind each face to look the way its normal points.
+      const wind = _n.subVectors(B, A).cross(_p.subVectors(C, A)).dot(n0) >= 0;
+      const tri = (a: THREE.Vector3, na: THREE.Vector3, b: THREE.Vector3, nb: THREE.Vector3, c: THREE.Vector3, nc: THREE.Vector3) => {
+        push(a, na);
+        if (wind) (push(b, nb), push(c, nc));
+        else (push(c, nc), push(b, nb));
+      };
+      tri(A, n0, B, n0, C, n1);
+      tri(A, n0, C, n1, D, n1);
+    }
+  if (caps)
+    for (const i of [0, path.length - 1]) {
+      const j = i === 0 ? 1 : i - 1;
+      const n = V(0, 0, 0).subVectors(path[i], path[j]).normalize();
+      for (let k = 1; k < m - 1; k++) {
+        p(i, 0, A);
+        p(i, k, B);
+        p(i, k + 1, C);
+        const wind = _n.subVectors(B, A).cross(_p.subVectors(C, A)).dot(n) >= 0;
+        push(A, n);
+        if (wind) (push(B, n), push(C, n));
+        else (push(C, n), push(B, n));
+      }
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  return g;
 }
 
-/** The trim round a hip roof's eaves (w by d, overhang `over`, fascia `t`): fascia boards and gutters all round. */
-export function hipTrim(w: number, d: number, over = 0.35, t = 0.16): THREE.BufferGeometry {
-  const W = w / 2 + over;
-  const D = d / 2 + over;
-  const parts: THREE.BufferGeometry[] = [];
-  for (const s of [-1, 1]) {
-    parts.push(block(W * 2 + 0.06, t + 0.04, 0.035, 0.006).clone().translate(0, t / 2 - 0.02, s * (D + 0.012)));
-    parts.push(block(W * 2 + 0.2, 0.1, 0.12, 0.02).clone().translate(0, -0.06, s * (D + 0.08)));
-    parts.push(block(0.035, t + 0.04, D * 2 + 0.06, 0.006).clone().translate(s * (W + 0.012), t / 2 - 0.02, 0));
-    parts.push(block(0.12, 0.1, D * 2 + 0.2, 0.02).clone().translate(s * (W + 0.08), -0.06, 0));
+/** A rectangle's outline with its corners cut by `c`, centred on (0, y). */
+export function cutRect(w: number, h: number, c: number, y = 0): [number, number][] {
+  const a = w / 2;
+  const b = h / 2;
+  return [
+    [a - c, y - b],
+    [a, y - b + c],
+    [a, y + b - c],
+    [a - c, y + b],
+    [-a + c, y + b],
+    [-a, y + b - c],
+    [-a, y - b + c],
+    [-a + c, y - b],
+  ];
+}
+
+/** A run in the x/y plane at a depth z (a belt's rail), as a path and its frame. */
+export function run(x0: number, x1: number, step: number, y: (x: number) => number, z: number) {
+  const n = Math.max(1, Math.ceil((x1 - x0) / step));
+  const path: THREE.Vector3[] = [];
+  const right: THREE.Vector3[] = [];
+  const up: THREE.Vector3[] = [];
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n;
+    const d = (y(x + 0.02) - y(x - 0.02)) / 0.04;
+    path.push(V(x, y(x), z));
+    right.push(V(0, 0, 1));
+    up.push(V(-d, 1, 0).normalize());
   }
-  return mergeGeometries(parts)!;
+  return { path, right, up };
 }

@@ -1,257 +1,191 @@
-import { clamp01, range, smooth, smoother } from "./ease";
+import { clamp01, ease, lerp, range, smooth } from "./ease";
+import { RING, X, bedAt, beltA, beltB, beltC, ringS } from "./line";
 
 /**
- * THE SCRIPT: when everything happens, in P (screens of scroll). The film is
- * a pure function of P (plus real time for breath and small life), so every
- * beat here is a moment or a window, and the world asks "how far through
- * this beat are we" with `k(P, beat)`.
- *
- * The story (docs/STORY.md): one customer, Sam, wants a new deck. The old
- * way: a slow website, an enquiry that waits all night, details typed out
- * three times, a deck built and paid for, then nothing; and the owner at the
- * desk at 11:47pm. The turn. The same evening again: a fast site, a reply in
- * a minute, details typed once, a thank-you and a reminder a year on; the
- * owner closes the laptop at six.
+ * THE FILM'S BEATS, in film time P (timeline.ts has the chapters and the
+ * rests). Everything the factory does is timed here, so the picture, the
+ * wall's clock, the camera and the score agree.
  */
-
-export type W = [number, number];
-
 export const B = {
-  // OPEN: the town at dusk; down to the one lit room; the phone.
-  samClose: 1.62,
-  lift: [1.78, 2.06] as W,
-  tap: 2.3,
-  // WEBSITE: the slow page (t seconds since the tap), the town's phones, the form.
-  site: [2.36, 4.0] as W,
-  over: [2.86, 3.9] as W,
-  drop: [3.18, 3.66] as W,
-  popup: [3.98, 4.08] as W,
-  scroll: [4.08, 4.18] as W,
-  form: 4.2,
-  type: [4.24, 4.6] as W,
-  send: 4.68,
-  // INBOX: the envelope's flight, the night, the reply at 9:13am.
-  fold: [4.86, 5.02] as W,
-  fly: [5.02, 5.66] as W,
-  land: 5.66,
-  night: [5.8, 6.9] as W,
-  samCheck: [6.0, 6.24] as W,
-  samBed: 6.4,
-  ownerIn: [6.86, 7.0] as W,
-  find: [7.0, 7.1] as W,
-  reply: [7.1, 7.3] as W,
-  replySent: 7.32,
-  // ADMIN: the spreadsheet, the quote, the cold leads, the job, the invoice, paid.
-  sheet: [7.86, 8.46] as W,
-  quote: [8.56, 8.98] as W,
-  quoteSent: 9.0,
-  cold: [8.62, 9.12] as W,
-  accept: [9.1, 9.2] as W,
-  build: [9.2, 9.74] as W,
-  invoice: [9.8, 10.02] as W,
-  paid: 10.14,
-  // FOLLOW-UP: the deck enjoyed; the row sinking; a year; the other van.
-  enjoy: [10.6, 10.9] as W,
-  sink: [10.7, 11.1] as W,
-  year: [11.1, 11.85] as W,
-  search: [11.9, 12.14] as W,
-  van: [12.14, 12.6] as W,
-  // YOU: 11:47pm at the desk; out over the dark town; back in.
-  late: [12.8, 13.6] as W,
-  pullOut: [13.6, 14.4] as W,
-  backIn: [14.4, 15.0] as W,
-  // THE TURN: hands off; the paper comes apart; black; the evening again; the new route.
-  handsOff: [15.24, 15.42] as W,
-  freeze: [15.42, 15.62] as W,
-  fall: [15.62, 16.12] as W,
-  black: [16.0, 16.34] as W,
-  /** THE REWIND: the whole old half runs backward while the drop climbs over the town (world.ts). */
-  rewind: [16.42, 16.88] as W,
-  /** The drop's dive to Sam's garden. */
-  assemble: [16.94, 17.48] as W,
-  // NEW WEBSITE.
-  nLift: [18.04, 18.2] as W,
-  nTap: 19.16,
-  nOver: [18.5, 19.06] as W,
-  nForm: [19.2, 19.56] as W,
-  nSend: 19.6,
-  // NEW AI.
-  nFly: [19.84, 20.0] as W,
-  nBack: [20.0, 20.14] as W,
-  nRead: [20.16, 20.5] as W,
-  nPick: 20.56,
-  nBook: [20.58, 20.82] as W,
-  n3am: [20.96, 21.5] as W,
-  nHand: [21.35, 21.5] as W,
-  // NEW PLATFORM.
-  nQuote: [21.86, 22.34] as W,
-  nQuoteSent: 22.36,
-  nAccept: [22.55, 22.61] as W,
-  nBuild: [22.6, 23.1] as W,
-  nInvoice: [23.14, 23.4] as W,
-  nPaid: 23.5,
-  // NEW FOLLOW-UP.
-  nReview: [23.86, 24.36] as W,
-  nYear: [24.44, 24.96] as W,
-  nRemind: [25.0, 25.34] as W,
-  nVan: [25.36, 25.56] as W,
-  // NEW YOU.
-  nToday: [26.12, 26.42] as W,
-  nClose: [26.46, 26.6] as W,
-  nLamp: [26.62, 26.7] as W,
-  nStand: [26.7, 26.84] as W,
-  nWalk: [26.84, 27.26] as W,
-  nIn: [27.28, 27.44] as W,
-  nDrive: [27.5, 28.06] as W,
-  nLater: [27.34, 27.84] as W,
-  // END.
-  end: [28.45, 29.0] as W,
+  /** The wall writes the film's title, then clears. */
+  title: [0.0, 0.94] as const,
+
+  // THE WEBSITE: a phone for a gate, a page that will not load.
+  tap: 2.62,
+  tip: [3.14, 4.2] as const,
+  open: [4.22, 4.42] as const,
+
+  // THE INBOX: the climb, the drop into the tray, the night, the morning.
+  drop: 5.24,
+  land: 5.36,
+  night: [5.6, 6.96] as const,
+  slip: [6.3, 7.2] as const,
+  morning: 7.04,
+  out: [7.3, 7.52] as const,
+
+  // THE ADMIN: the same details stamped three times, a claw between each.
+  type: [
+    [8.2, 8.56],
+    [8.86, 9.16],
+    [9.46, 9.76],
+  ] as [number, number][],
+  move: [
+    [8.62, 8.82],
+    [9.22, 9.42],
+  ] as [number, number][],
+  paid: 9.98,
+
+  // THE FOLLOW-UP: the belt ends.
+  edge: 11.92,
+  fall: [11.98, 12.36] as const,
+
+  // THE TURN.
+  handsOff: [14.98, 15.12] as const,
+  lampsOut: [15.12, 15.46] as const,
+  rise: [15.5, 16.3] as const,
+  wave: [16.34, 17.02] as const,
+  grow: [16.62, 17.3] as const,
+  settle: [16.84, 17.5] as const,
+  back: [17.06, 17.62] as const,
+
+  // THE NEW LINE.
+  nTap: 18.3,
+  nPass: 18.72,
+  nSent: 19.2,
+  nReply: 20.14,
+  nPick: 20.72,
+  nNight: [20.96, 21.12] as const,
+  nAsk: 21.2,
+  nMorning: 21.62,
+  nBook: 21.96,
+  nQuote: 22.36,
+  nAccept: 22.8,
+  nInvoice: 23.08,
+  nPaid: 23.34,
+  nStars: [24.0, 24.28] as const,
+  nYear: [24.62, 25.02] as const,
+  nRemind: 25.06,
+  nBooked: 25.34,
+  nSix: 26.4,
+  nLamp: 26.66,
+  nLeave: [26.74, 27.62] as const,
+  end: [28.3, 29.5] as const,
 };
 
-/** How far through a window (0..1, clamped). */
-export const k = (P: number, w: W) => clamp01((P - w[0]) / (w[1] - w[0]));
-/** Inside a window. */
-export const inW = (P: number, w: W) => P >= w[0] && P < w[1];
-/** Eased progress through a window. */
-export const ke = (P: number, w: W) => smooth(k(P, w));
-export const kee = (P: number, w: W) => smoother(k(P, w));
-/** A fade in over [a, a+f] and out over [b-f, b]. */
-export const bump = (P: number, a: number, b: number, f = 0.08) => range(P, a, a + f) * (1 - range(P, b - f, b));
-
-/**
- * THE CLOCK: P → hours since midnight on the first evening. Within a beat
- * the hours run on; between beats they may jump by whole days (the sky looks
- * the same, the calendar moves). Keys [P, hours]; a repeated P is a jump.
- */
-const D = 24;
-const CLOCK: [number, number][] = [
-  [0, 18.55],
-  [1.0, 18.95],
-  [1.66, 19.2],
-  [2.3, 19.36],
-  [4.6, 19 + 39 / 60],
-  [4.72, 19 + 40 / 60],
-  [5.66, 19 + 40.5 / 60],
-  [5.85, 19.9],
-  [6.08, 21.6],
-  [6.3, 23.2],
-  [6.52, D + 2.6],
-  [6.66, D + 6.6],
-  [6.92, D + 9.0],
-  [7.32, D + 9 + 13 / 60],
-  [7.8, D + 9.5],
-  [8.4, D + 11.0],
-  // The afternoon goes by; that evening, the quote, typed at the desk.
-  [8.56, D + 20.9],
-  [8.98, D + 21.75],
-  // Overnight; Sam says yes in the morning.
-  [9.1, 2 * D + 7.6],
-  [9.2, 2 * D + 8.2],
-  // The week of the job (whole days: the light does not jump).
-  [9.2, 9 * D + 8.2],
-  [9.74, 9 * D + 16.0],
-  // The invoice, that night; the money in, the next morning.
-  [9.8, 9 * D + 21.3],
-  [10.04, 9 * D + 22.0],
-  [10.12, 10 * D + 9.0],
-  [10.42, 10 * D + 9.6],
-  // Summer on the new deck; then a year goes by.
-  [10.42, 14 * D + 9.6],
-  [10.6, 14 * D + 15.0],
-  [11.1, 14 * D + 16.5],
-  [11.85, 17 * D + 9.5],
-  [11.85, 380 * D + 9.5],
-  [12.6, 380 * D + 10.5],
-  // The day goes as we cross the town: 11:47pm, any night.
-  [12.84, 380 * D + 23 + 47 / 60],
-  [15.4, 380 * D + 23 + 48 / 60],
-  [16.42, 380 * D + 23 + 48 / 60],
-  // The rewind (16.42 to 16.88) runs the hours backward itself (world.ts); the clock lands on the first evening.
-  [16.42, 19 + 37 / 60],
-  [16.88, 19 + 37 / 60],
-  [18.0, 19 + 38 / 60],
-  [19.6, 19 + 40 / 60],
-  [20.0, 19 + 41 / 60],
-  [20.82, 19 + 43 / 60],
-  // Through the night to 3am.
-  [20.96, 19.75],
-  [21.1, D + 3 + 12 / 60],
-  [21.5, D + 3.5],
-  // Wednesday: the measure-up, the quote.
-  [21.5, 2 * D + 3.5],
-  [21.86, 2 * D + 15.0],
-  [22.36, 2 * D + 16.2],
-  [22.54, 2 * D + 19.0],
-  // The job, a week on: overnight into the morning it starts.
-  [22.54, 8 * D + 19.0],
-  [22.68, 9 * D + 7.5],
-  [23.1, 9 * D + 16.0],
-  [23.6, 9 * D + 16.5],
-  // Two days on: how did we do; then a year.
-  [23.6, 11 * D + 16.5],
-  [24.36, 11 * D + 17.0],
-  [24.44, 11 * D + 17.0],
-  [24.96, 14 * D + 9.0],
-  [24.96, 376 * D + 9.0],
-  [25.36, 376 * D + 9.2],
-  // Saturday morning: the van.
-  [25.4, 378 * D + 9.0],
-  [25.76, 378 * D + 9.3],
-  // Six o'clock, back at the workshop (the day runs by as we cross the town).
-  [25.92, 378 * D + 17.92],
-  [27.26, 378 * D + 18.15],
-  [27.84, 378 * D + 19.2],
-  [29.6, 378 * D + 19.5],
-];
-
-export function clockAt(P: number): number {
-  const c = CLOCK;
-  if (P <= c[0][0]) return c[0][1];
-  for (let i = 0; i < c.length - 1; i++) {
-    const [p0, h0] = c[i];
-    const [p1, h1] = c[i + 1];
-    if (P >= p0 && P < p1) {
-      if (p1 === p0) continue;
-      const t = (P - p0) / (p1 - p0);
-      // Long runs of time (the night, a year) ease in and out; short ones run straight.
-      return h0 + (h1 - h0) * (h1 - h0 > 6 ? smooth(t) : t);
+/** Monotone pieces through (P, value) points, eased between them. */
+function along(P: number, pts: [number, number][], p = 1.6) {
+  if (P <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++)
+    if (P <= pts[i][0]) {
+      const k = (P - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]);
+      return lerp(pts[i - 1][1], pts[i][1], ease(k, p));
     }
+  return pts[pts.length - 1][1];
+}
+
+/** Where the queue's head has got to (the old line, before the gate opens). */
+export const headAt = (P: number) => (P < 0 ? -4 : lerp(-4, X.head, 1 - Math.pow(1 - clamp01(P / 2.78), 1.5)));
+/** The queue closes up as it stops. */
+export const spacingAt = (P: number) => lerp(1.34, 0.76, smooth((P - 1.9) / 0.95));
+
+/** Sam's tile along the first belt once the gate has let it through. */
+export const samX = (P: number) => along(P, [[4.24, X.head - 3 * 0.76], [4.42, 5.9], [4.74, 9.3], [4.9, 9.8], [5.24, X.lip]], 1.5);
+/** …along the second, to the first bed's edge. */
+export const samB = (P: number) => along(P, [[7.52, 19.4], [7.72, 19.9], [8.12, 28.2]], 1.6);
+/** …and along the last one, which ends. */
+export const samC = (P: number) => along(P, [[10.42, X.last + 0.2], [11.02, 40.3], [11.2, 40.5], [11.62, 42.5], [11.72, 42.62], [B.edge, X.end - 0.05]], 1.5);
+
+/** Sam's tile round the new loop (metres along it). */
+export function samRing(P: number) {
+  const s = ringS;
+  return along(
+    P,
+    [
+      [17.62, s(1.6)],
+      [18.3, s(4.4)],
+      [18.52, s(4.7)],
+      [18.92, s(8.9)],
+      [19.6, s(10.4)],
+      [20.1, s(17)],
+      [21.5, s(17)],
+      [21.9, s(29)],
+      [22.12, s(29)],
+      [22.42, s(33)],
+      [22.86, s(33)],
+      [23.12, s(37)],
+      [23.52, s(37)],
+      [23.98, s(41.2)],
+      [24.5, s(41.9)],
+      [25.02, s(43.4)],
+      [25.44, s(44.4)],
+      [25.9, s(46.6)],
+    ],
+    1.7
+  );
+}
+
+/** The film's clock (hours after the first midnight; the wall and the overlay read it). */
+export function hoursAt(P: number): number {
+  if (P < 5.24) return 19 + (7 + 33 * clamp01(P / 5.24)) / 60;
+  if (P < B.night[0]) return 19 + 40 / 60;
+  if (P < B.morning) return lerp(19 + 40 / 60, 33 + 13 / 60, smooth(range(P, B.night[0], B.night[1])));
+  if (P < 7.9) return 33 + 13 / 60;
+  if (P < 12.6) return lerp(33.3, 40, (P - 7.9) / 4.7);
+  if (P < B.back[0]) return 47 + 47 / 60;
+  if (P < B.back[1]) return lerp(47 + 47 / 60, 19 + 38 / 60, ease(range(P, B.back[0], B.back[1]), 2));
+  if (P < B.nSent) return 19 + 38 / 60 + (2 / 60) * range(P, 18.2, B.nSent);
+  if (P < B.nNight[0]) return 19 + 40 / 60 + (1 / 60) * range(P, 19.6, B.nReply - 0.1);
+  if (P < B.nMorning) return lerp(19 + 41 / 60, 27, smooth(range(P, B.nNight[0], B.nNight[1])));
+  if (P < 25.9) return lerp(27, 32, range(P, B.nMorning, 21.9));
+  return 41 + (P >= B.nSix ? 1 : lerp(0.75, 0.99, range(P, 25.9, B.nSix)));
+}
+
+/** Which bed Sam's tile is on (0..2), and how far between two (for the claw and the tile). */
+export function samBed(P: number): { from: number; to: number; k: number } {
+  if (P < B.move[0][0]) return { from: 0, to: 0, k: 0 };
+  if (P < B.move[1][0]) return { from: 0, to: 1, k: range(P, ...B.move[0]) };
+  return { from: 1, to: 2, k: range(P, ...B.move[1]) };
+}
+/** A stamp's stroke: 0 lifted, 1 down on the tile (it comes down again and again while it types). */
+export function stampAt(i: number, P: number, time: number) {
+  const [a, b] = B.type[i];
+  if (P < a - 0.04 || P > b + 0.05) {
+    // PAID: one last blow, by the third stamp.
+    if (i === 2 && P > B.paid - 0.07 && P < B.paid + 0.1) return P < B.paid ? smooth(range(P, B.paid - 0.07, B.paid)) : 1 - smooth(range(P, B.paid, B.paid + 0.1));
+    return 0.06 * (0.5 + 0.5 * Math.sin(time * 1.1 + i * 2));
   }
-  return c[c.length - 1][1];
+  const k = clamp01((P - a) / (b - a));
+  // Five blows across the typing.
+  const f = (k * 5) % 1;
+  const edge = smooth(range(P, a - 0.04, a)) * (1 - smooth(range(P, b, b + 0.05)));
+  return edge * (0.32 + 0.68 * Math.pow(Math.max(0, Math.sin(f * Math.PI)), 0.8));
 }
 
-/**
- * A YEAR AS A TIME-LAPSE: the hours over a year window, with the nights
- * short (seven tenths of each day's turn is daylight, half past six to half
- * past seven), so the sun sweeps and the shadows wheel and the dark is a
- * blink. Starts and ends on the clock's own hours either side of the window.
- */
-export function lapseHours(P: number): number | null {
-  const run = (w: W, day0: number, h0: number, h1: number, cycles: number) => {
-    const u = (h: number) => (h >= 6.5 && h <= 19.5 ? ((h - 6.5) / 13) * 0.7 : h > 19.5 ? 0.7 + ((h - 19.5) / 11) * 0.3 : 0.7 + ((h + 4.5) / 11) * 0.3);
-    const warp = (v: number) => (v < 0.7 ? 6.5 + (v / 0.7) * 13 : 19.5 + ((v - 0.7) / 0.3) * 11);
-    const u0 = u(h0);
-    const u1 = u(h1);
-    const total = cycles - 1 + (1 + u1 - u0);
-    const phase = u0 + total * smooth(k(P, w));
-    const d = Math.floor(phase);
-    const hod = warp(phase - d);
-    return (day0 + d) * 24 + (hod >= 24 ? hod - 24 : hod);
-  };
-  if (inW(P, B.year)) return run(B.year, 14, 16.5, 9.5, 3);
-  if (inW(P, B.nYear)) return run(B.nYear, 11, 17.0, 9.0, 3);
-  return null;
+/** Roughly where Sam's tile is, for the camera (its middle; the falls and the turn have shots of their own). */
+export function samNear(P: number): [number, number, number] {
+  if (P < 3) {
+    const x = headAt(P) - 3 * spacingAt(P);
+    return [x, beltA(x) + 0.27, 0];
+  }
+  if (P < B.drop) {
+    const x = samX(P);
+    return [x, beltA(x) + 0.27, 0];
+  }
+  if (P < B.out[0]) return [X.tray, 0.6, 0];
+  if (P < B.type[0][0]) {
+    const x = samB(P);
+    return [x, beltB(x) + 0.27, 0];
+  }
+  if (P < 10.3) {
+    const b = samBed(P);
+    return [lerp(X.beds[b.from], X.beds[b.to], smooth(b.k)), 1.3, 0];
+  }
+  if (P < B.fall[0]) {
+    const x = samC(P);
+    return [x, beltC(x) + 0.27, 0];
+  }
+  if (P < 17) return [X.heap, 1.1, 0.8];
+  return [Math.min(RING.x1, RING.x0 + samRing(P)), RING.y0 + 0.36, 0.3];
 }
 
-/** 0 the old way, 1 the new (after the turn's rewind). */
-export const isNew = (P: number) => P >= B.rewind[1];
-
-/** Seasons: how weathered the deck is (0 new … 1 grey a year on). */
-export function weathered(P: number) {
-  if (P < B.build[0]) return 1;
-  if (P < B.year[0]) return 0;
-  if (P < B.rewind[1]) return smooth(k(P, B.year));
-  if (P < B.nBuild[0]) return 1;
-  if (P < B.nYear[0]) return 0;
-  return smooth(k(P, B.nYear)) * 0.85;
-}
+export { bedAt };

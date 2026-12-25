@@ -10,13 +10,13 @@ import { PAGES, ogCard } from "@/lib/content";
 import { pageMeta } from "@/lib/meta";
 
 const DESCRIPTION =
-  "Follow one customer, Sam, from a slow website to a forgotten follow-up, then watch the same evening go another way. An interactive short film by Nerodyn.";
+  "See where a business loses customers, from a slow website to a forgotten follow-up, and how to close the gaps. An interactive short film by Nerodyn.";
 
 export const metadata: Metadata = pageMeta({
   title: `${STORY_TITLE}: a short film`,
   description: DESCRIPTION,
   path: "story/",
-  image: ogCard("story", "The quiet leak: a small town at dusk and the route one customer takes through a business."),
+  image: ogCard("story", "The quiet leak: a dark factory hall where job tiles fall off a production line."),
 });
 
 /**

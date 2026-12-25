@@ -23,10 +23,10 @@ export function Transcript() {
         </header>
         <p className="st-tr-note st-tr-note-first" data-rv>{TRANSCRIPT.note}</p>
         <nav className="st-tr-nav" aria-label="In the written story" data-rv>
-          <a href="#st-chapter-open">One customer</a>
-          <a href="#st-chapter-website">Where it slows down</a>
-          <a href="#st-chapter-turn">The rebuild</a>
-          <a href="#st-chapter-new-you">The evening</a>
+          <a href="#st-chapter-open">The opening</a>
+          <a href="#st-chapter-website">The five leaks</a>
+          <a href="#st-chapter-turn">The turn</a>
+          <a href="#st-chapter-new-website">The new line</a>
         </nav>
         <ol className="st-tr-list">
           {story.map((c) => (
@@ -47,7 +47,7 @@ export function Transcript() {
               ) : null}
               {c.beat ? <p className="st-tr-line">{c.beat}</p> : null}
               <details className="st-tr-description">
-                <summary>Scene description</summary>
+                <summary>What the film shows</summary>
                 <p className="st-tr-scene">{c.scene}</p>
               </details>
               </div>

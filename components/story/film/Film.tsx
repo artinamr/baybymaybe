@@ -67,9 +67,6 @@ function Director() {
         world.post.timer = makeGpuTimer(gl.getContext() as WebGL2RenderingContext, (w.__perf ??= {}));
       }
       if (CAM && CAM.length >= 7) world.camOverride = { eye: new THREE.Vector3(CAM[0], CAM[1], CAM[2]), at: new THREE.Vector3(CAM[3], CAM[4], CAM[5]), fov: CAM[6] };
-      world.prewarm(80);
-      world.sim.lost = { website: 0, inbox: 0, admin: 0, followup: 0 };
-      world.sim.kept = 0;
       world.update({ dt: 0, time: 0, P: 0, pointer: { x: 0, y: 0, has: false } });
       film.progress = 0.5;
       try {
@@ -86,7 +83,7 @@ function Director() {
       if (!alive) return;
       film.progress = 0.82;
       // Draw a few frames from the film's far ends, so every program is ready.
-      for (const P of [0, 2.3, 3.5, 5.98, 8.3, 13.3, 16.0, 17.7, 20.76, 22.9]) {
+      for (const P of [0, 2.3, 3.5, 6.0, 8.34, 12.56, 14.4, 16.2, 16.7, 17.7, 20.5, 22.6]) {
         world.update({ dt: 0, time: 0, P, pointer: { x: 0, y: 0, has: false } });
         world.render(0);
       }
@@ -156,8 +153,8 @@ function Director() {
         requestAnimationFrame(() => r.clock.jump(P));
       } else {
         window.scrollTo(0, 0);
-        // Enter on the first composed shot, so starting always reveals words.
-        requestAnimationFrame(() => r.clock.goto(0.66));
+        // The wall writes the film's name; the first words come in under it.
+        requestAnimationFrame(() => r.clock.goto(0.3));
       }
       if (!HUD) document.documentElement.setAttribute("data-st-clean", "");
       if (film.sound && audio.ctx) cmd.sound(true);
@@ -202,7 +199,12 @@ function Director() {
 
   useFrame((state, delta) => {
     const r = rig.current;
-    if (!r || !film.started) return;
+    if (!r) return;
+    if (!film.started) {
+      const st = document.documentElement.dataset.st;
+      if (st === "door" || st === "wait") behindDoor(r.world, pointer.current, state.clock.elapsedTime, delta, film.reduced);
+      return;
+    }
     const dt = FREEZE ? 0 : Math.min(0.05, delta);
     const time = FREEZE ? 8 : state.clock.elapsedTime;
     // (Reduced motion: the grain holds still; the fades use real time.)
@@ -250,6 +252,14 @@ function Director() {
   }, 1);
 
   return null;
+}
+
+/** While the door is up the hall stands behind it, idling: its lamps, the wall's slow swell, the plates under your pointer. */
+function behindDoor(world: World, pointer: { x: number; y: number; has: boolean }, time: number, delta: number, reduced: boolean) {
+  if (reduced && world.idle) return;
+  world.idle = true;
+  world.update({ dt: Math.min(0.05, delta), time, P: 0, pointer });
+  world.render(time);
 }
 
 /** THE FILM: its own canvas. Loaded on /story/ only, behind the door. */

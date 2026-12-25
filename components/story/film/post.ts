@@ -51,6 +51,8 @@ export type Grade = {
   /** Depth of field: the subject's distance (m) and the aperture (0 none … 1 the widest). */
   focus: number;
   aperture: number;
+  /** Contact shade, 0 none … 1. */
+  ao: number;
 };
 
 export function makeGrade(): Grade {
@@ -76,6 +78,7 @@ export function makeGrade(): Grade {
     threshold: 0.9,
     focus: 5,
     aperture: 0,
+    ao: 0.8,
   };
 }
 
@@ -216,21 +219,72 @@ void main() {
   gl_FragColor = vec4(wsum > 0.0 ? sum / wsum : c0.rgb, c0.a);
 }`;
 
-// A plain copy of the scene (the glass drawn over it bends this copy).
-const COPY = /* glsl */ `
+/**
+ * WHERE THINGS MEET: contact shade from the same half-size depth (ambient
+ * obscurance after McGuire et al. 2011: a spiral of taps in a ball of `uRad`
+ * metres round each point, each counting by how squarely it stands over the
+ * surface), then two passes of a blur that keeps to its own depth.
+ */
+const AO = /* glsl */ `
 precision highp float;
-uniform sampler2D tSrc;
+#include <packing>
+uniform sampler2D tDepth;
+uniform vec2 uTexel;
+uniform float uNear;
+uniform float uFar;
+uniform vec4 uProj;
+uniform float uRad;
 in vec2 vUv;
-vec3 fin(vec3 c) {
-  bvec3 bad = equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u));
-  return clamp(mix(c, vec3(0.0), bad), 0.0, 64.0);
+float viewZ(vec2 uv) { return perspectiveDepthToViewZ(unpackRGBAToDepth(texture(tDepth, uv)), uNear, uFar); }
+vec3 posAt(vec2 uv, float z) {
+  vec2 n = uv * 2.0 - 1.0;
+  return vec3((n + uProj.zw) * -z / uProj.xy, z);
 }
 void main() {
-  gl_FragColor = vec4(fin(texture(tSrc, vUv).rgb), 1.0);
+  float z = viewZ(vUv);
+  if (z < -70.0) { gl_FragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
+  vec3 p = posAt(vUv, z);
+  // The surface's way, from the nearer neighbour on each side (no halo along an edge).
+  vec2 ex = vec2(uTexel.x, 0.0), ey = vec2(0.0, uTexel.y);
+  vec3 r = posAt(vUv + ex, viewZ(vUv + ex)) - p, l = p - posAt(vUv - ex, viewZ(vUv - ex));
+  vec3 u = posAt(vUv + ey, viewZ(vUv + ey)) - p, d = p - posAt(vUv - ey, viewZ(vUv - ey));
+  vec3 nn = cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d);
+  vec3 n = nn / max(length(nn), 1e-9);
+  float a0 = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float sr = min(uRad * uProj.y * 0.5 / -z, 0.16);
+  float sum = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float k = (float(i) + 0.5) / 12.0;
+    float a = a0 + k * 6.2831853 * 5.0;
+    vec2 o = vec2(cos(a) * uTexel.x / uTexel.y, sin(a)) * sr * k;
+    vec3 v = posAt(vUv + o, viewZ(vUv + o)) - p;
+    float vv = dot(v, v);
+    float vn = dot(v, n) - 0.012 - 0.0016 * -z;
+    float f = max(uRad * uRad - vv, 0.0) / (uRad * uRad);
+    sum += f * f * max(vn, 0.0) / (vv + 0.002) * uRad;
+  }
+  float ao = clamp(1.0 - sum * 0.36, 0.0, 1.0);
+  gl_FragColor = vec4(ao, clamp(-z / 70.0, 0.0, 1.0), 0.0, 1.0);
 }`;
-
-/** Glass drawn after the scene, over a copy of it (drop.ts), and its depth. */
-export type Overlay = { color: THREE.Scene; depth: THREE.Scene; on: () => boolean };
+const AO_BLUR = /* glsl */ `
+precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uDir;
+in vec2 vUv;
+void main() {
+  vec2 c = texture(tSrc, vUv).rg;
+  float s = c.r * 0.3, w = 0.3;
+  for (int i = 1; i <= 3; i++) {
+    float g = i == 1 ? 0.24 : i == 2 ? 0.14 : 0.08;
+    for (int j = -1; j <= 1; j += 2) {
+      vec2 t = texture(tSrc, vUv + uDir * float(i * j)).rg;
+      float k = g * max(0.0, 1.0 - abs(t.g - c.g) / (0.004 + c.g * 0.05));
+      s += t.r * k;
+      w += k;
+    }
+  }
+  gl_FragColor = vec4(s / w, c.g, 0.0, 1.0);
+}`;
 
 const COMPOSITE = /* glsl */ `
 precision highp float;
@@ -258,6 +312,8 @@ uniform float uFill;
 uniform float uPaper;
 uniform float uFXAA;
 uniform sampler2D tSoft;
+uniform sampler2D tAO;
+uniform float uAO;
 uniform float uDof;
 uniform float uMaxCoc;
 in vec2 vUv;
@@ -350,6 +406,11 @@ void main() {
     float rc = abs(sf.a * 2.0 - 1.0) * uMaxCoc;
     hdr = mix(hdr, fin(sf.rgb), smoothstep(0.4, 1.8, rc));
   }
+  // Contact shade: on what is lit, not on what is itself a light.
+  if (uAO > 0.0) {
+    float ao = texture(tAO, uv).r;
+    hdr *= mix(1.0, ao, uAO * (1.0 - smoothstep(1.4, 3.0, luma(hdr))));
+  }
   vec3 bloom = fin(texture(tBloom, uv).rgb);
   // Give luminous customers a short lens trail. It comes from the light
   // itself, follows its colour, and never adds a white veil over the room.
@@ -439,10 +500,11 @@ export class Post {
   private depthCam = new THREE.PerspectiveCamera();
   private dofDown: THREE.ShaderMaterial;
   private dofGather: THREE.ShaderMaterial;
+  private aoA: THREE.WebGLRenderTarget;
+  private aoB: THREE.WebGLRenderTarget;
+  private aoMat: THREE.ShaderMaterial;
+  private aoBlur: THREE.ShaderMaterial;
   private levels: number;
-  // The overlay's copy of the scene.
-  private copyRT: THREE.WebGLRenderTarget;
-  private copyMat: THREE.ShaderMaterial;
   private w = 1;
   private h = 1;
   private aaReady = false;
@@ -459,8 +521,10 @@ export class Post {
     this.depthRT.depthBuffer = true;
     this.softA = half(THREE.HalfFloatType, THREE.LinearFilter);
     this.softB = half(THREE.HalfFloatType, THREE.LinearFilter);
-    this.copyRT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, stencilBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-    this.copyMat = pass(COPY, { tSrc: { value: null } });
+    this.aoA = half(THREE.UnsignedByteType, THREE.LinearFilter);
+    this.aoB = half(THREE.UnsignedByteType, THREE.LinearFilter);
+    this.aoMat = pass(AO, { tDepth: { value: this.depthRT.texture }, uTexel: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 160 }, uProj: { value: new THREE.Vector4() }, uRad: { value: 0.62 } });
+    this.aoBlur = pass(AO_BLUR, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
     this.depthCam.matrixAutoUpdate = false;
     this.depthCam.layers.set(0);
     this.dofDown = pass(DOF_DOWN, {
@@ -540,6 +604,8 @@ export class Post {
       uPaper: { value: 0 },
       uFXAA: { value: 0 },
       tSoft: { value: this.softB.texture },
+      tAO: { value: this.aoA.texture },
+      uAO: { value: 0 },
       uDof: { value: 0 },
       uMaxCoc: { value: 7 },
     });
@@ -549,13 +615,9 @@ export class Post {
 
   /** The programs, compiled before the film is shown. */
   materials(): THREE.Material[] {
-    return [this.down, this.up, this.comp, this.dofDown, this.dofGather, this.copyMat];
+    return [this.down, this.up, this.comp, this.dofDown, this.dofGather, this.aoMat, this.aoBlur];
   }
 
-  /** The scene's copy the overlay's glass bends. */
-  get sceneCopy(): THREE.Texture {
-    return this.copyRT.texture;
-  }
   get size() {
     return { w: this.w, h: this.h };
   }
@@ -567,7 +629,6 @@ export class Post {
     this.w = w;
     this.h = h;
     this.scene.setSize(w, h);
-    this.copyRT.setSize(w, h);
     let mw = w;
     let mh = h;
     for (const m of this.mips) {
@@ -581,6 +642,9 @@ export class Post {
     this.depthRT.setSize(hw, hh);
     this.softA.setSize(hw, hh);
     this.softB.setSize(hw, hh);
+    this.aoA.setSize(hw, hh);
+    this.aoB.setSize(hw, hh);
+    (this.aoMat.uniforms.uTexel.value as THREE.Vector2).set(1 / hw, 1 / hh);
     (this.dofGather.uniforms.uTexel.value as THREE.Vector2).set(1 / hw, 1 / hh);
     // The widest circle: seven half-size pixels at 1920 wide, the same share of the frame at any size.
     const maxCoc = 7 * (hw / 960);
@@ -596,7 +660,7 @@ export class Post {
   }
 
   /** Draw a frame: the scene into HDR, the bloom, the composite to the screen. */
-  render(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, g: Grade, time: number, pre?: THREE.Scene, overlay?: Overlay) {
+  render(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, g: Grade, time: number) {
     if (!this.aaReady) {
       const gl = r.getContext() as WebGL2RenderingContext;
       const depth = Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gl.SAMPLES) as Int32Array);
@@ -627,33 +691,15 @@ export class Post {
     T?.poll();
     T?.begin("scene");
     r.setRenderTarget(this.scene);
-    if (pre) {
-      // Depth first (it clears to the scene's background), then the scene
-      // shades only the nearest surface. A Color background would clear the
-      // depth again, so the scene draws without it.
-      pre.background = scene.background;
-      r.render(pre, camera);
-      r.autoClear = false;
-      const bg = scene.background;
-      scene.background = null;
-      r.render(scene, camera);
-      scene.background = bg;
-    } else r.render(scene, camera);
+    r.render(scene, camera);
     T?.end();
     r.autoClear = false;
-    // The glass: over a copy of what is behind it, into the same target (it keeps the scene's depth).
-    const glass = !!overlay && overlay.on();
-    if (glass && overlay) {
-      this.copyMat.uniforms.tSrc.value = this.scene.texture;
-      this.blit(r, this.copyMat, this.copyRT);
-      r.setRenderTarget(this.scene);
-      r.render(overlay.color, camera);
-    }
-
     // Depth of field: the depth at half size, the soft copy, the gather.
     const dof = this.dofOn && g.aperture > 0.01 && (camera as THREE.PerspectiveCamera).isPerspectiveCamera;
+    const ao = this.dofOn && g.ao > 0.01;
     this.comp.uniforms.uDof.value = dof ? 1 : 0;
-    if (dof) {
+    this.comp.uniforms.uAO.value = ao ? g.ao : 0;
+    if (dof || ao) {
       T?.begin("dof");
       const pc = camera as THREE.PerspectiveCamera;
       const dc = this.depthCam;
@@ -675,12 +721,26 @@ export class Post {
       r.render(scene, dc);
       scene.overrideMaterial = override;
       scene.background = bg;
-      if (glass && overlay) {
-        r.autoClear = false;
-        r.render(overlay.depth, dc);
-      }
       r.setClearColor(clear, alpha);
       r.autoClear = false;
+      if (ao) {
+        const au = this.aoMat.uniforms;
+        const e = pc.projectionMatrix.elements;
+        au.uNear.value = pc.near;
+        au.uFar.value = pc.far;
+        (au.uProj.value as THREE.Vector4).set(e[0], e[5], e[8], e[9]);
+        this.blit(r, this.aoMat, this.aoA);
+        const bu = this.aoBlur.uniforms;
+        bu.tSrc.value = this.aoA.texture;
+        (bu.uDir.value as THREE.Vector2).set(1 / this.aoA.width, 0);
+        this.blit(r, this.aoBlur, this.aoB);
+        bu.tSrc.value = this.aoB.texture;
+        (bu.uDir.value as THREE.Vector2).set(0, 1 / this.aoA.height);
+        this.blit(r, this.aoBlur, this.aoA);
+      }
+    }
+    if (dof) {
+      const pc = camera as THREE.PerspectiveCamera;
       const dd = this.dofDown.uniforms;
       dd.tScene.value = this.scene.texture;
       dd.uNear.value = pc.near;
@@ -689,8 +749,8 @@ export class Post {
       dd.uAperture.value = g.aperture;
       this.blit(r, this.dofDown, this.softA);
       this.blit(r, this.dofGather, this.softB);
-      T?.end();
     }
+    if (dof || ao) T?.end();
     T?.begin("bloom");
 
     // Bloom: down the chain…
@@ -750,11 +810,13 @@ export class Post {
     this.scene.dispose();
     this.mips.forEach((m) => m.dispose());
     this.depthRT.dispose();
-    this.copyRT.dispose();
-    this.copyMat.dispose();
     this.softA.dispose();
     this.softB.dispose();
     this.depthMat.dispose();
+    this.aoA.dispose();
+    this.aoB.dispose();
+    this.aoMat.dispose();
+    this.aoBlur.dispose();
     this.dofDown.dispose();
     this.dofGather.dispose();
     this.down.dispose();

@@ -13,13 +13,14 @@ import { B } from "./script";
  *             dusk, waiting, a cold minor for the night, a sour cluster for
  *             the admin, a low drone a year on; at the turn, nothing; then
  *             lydian, major, warm
- *   taps      a soft click for every tap on a screen
- *   mail      a whoosh as an envelope flies; a ping as it lands
+ *   line      the wheel's ratchet and the belts' hum while the old line runs
+ *   wall      thousands of small plates turning: a dry rustle, as loud as
+ *             the share of the wall that is moving
  *   lost      a falling tone for every customer who leaves
  *   ticks     the clock, faster as the hours fly past (backward at the turn)
- *   type      keys in bursts while the owner types it all out again
- *   turn      silence; a sub-bass hit; paper as it comes apart; a riser into
- *             the evening again; a glass tick as each new part locks
+ *   stamps    rubber on paper, wood on iron
+ *   turn      the lamps out one by one; silence; a riser; a sub-bass hit as
+ *             the wave goes out over the floor
  *   kept      a bell for every customer who stays, or comes back
  */
 
@@ -51,7 +52,7 @@ function moodAt(P: number): string {
   if (P < 10.6) return "admin";
   if (P < 12.8) return "followup";
   if (P < B.handsOff[1]) return "you";
-  if (P < B.rewind[1]) return "silence";
+  if (P < B.wave[0]) return "silence";
   if (P < 19.8) return "indigo";
   if (P < 21.8) return "teal";
   if (P < 23.8) return "platform";
@@ -607,28 +608,38 @@ export class Score {
       if (m === "home") this.theme(true, true);
     }
     const inOld = P < B.handsOff[1];
-    const silent = P >= B.handsOff[1] && P < B.rewind[1];
-    // THE SILENCE: hands off the keys, the room held still; nothing at all.
-    const hush = P >= B.handsOff[1] && P < B.fall[0];
-    this.duck.gain.setTargetAtTime(hush ? 0 : 1, t, hush ? 0.035 : 0.006);
-    // The room's air: the night hums low; the new evening is lighter.
-    this.hum.g.gain.setTargetAtTime(silent ? 0 : inOld ? 0.035 : 0.02, t, 0.3);
-    this.hum.bp.frequency.setTargetAtTime(inOld ? 90 : 170, t, 0.5);
-    this.roll.g.gain.setTargetAtTime(0, t, 0.1);
+    const silent = P >= B.handsOff[1] && P < B.wave[0];
+    // THE SILENCE: the last lamp out, the room held still; nothing at all.
+    const hush = P >= B.lampsOut[1] && P < B.rise[0] + 0.2;
+    this.duck.gain.setTargetAtTime(hush ? 0 : 1, t, hush ? 0.05 : 0.02);
+    // The room: the belts hum under the old way; the new one is nearly quiet.
+    const running = inOld ? 1 : 1 - range(P, ...B.lampsOut);
+    this.hum.g.gain.setTargetAtTime(P < B.wave[0] ? 0.05 * running : 0.014, t, 0.3);
+    this.hum.bp.frequency.setTargetAtTime(P < B.wave[0] ? 74 + 30 * running : 170, t, 0.5);
+    // The wall: its plates, as many as are turning.
+    const act = Math.min(1, w.wall.activity * 3.2);
+    this.roll.bp.frequency.setTargetAtTime(2100 + 1500 * act, t, 0.08);
+    this.roll.g.gain.setTargetAtTime(act * 0.1, t, 0.04);
+    if (act > 0.01 && Math.random() < dt * 60 * act) this.click(2400 + Math.random() * 3200, 9, 0.03 + 0.04 * act, 0.016, (Math.random() - 0.5) * 1.5, 0, 0.35);
 
-    // A pulse under the old way (the owner's heartbeat, late), a clear rhythm in the new.
-    const pulseRate = P > 7.8 && P < 10.6 ? 1.3 : P >= 12.8 && P < B.handsOff[0] ? 0.94 : P >= 18 && P < 27.6 ? 1.15 : 0;
-    if (!silent && pulseRate) {
-      this.pulseAcc += Math.min(dt, 0.1) * pulseRate;
+    // The wheel's ratchet: a dull tick every eighth of a turn.
+    if (running > 0.05 && P < B.lampsOut[1]) {
+      this.pulseAcc += Math.min(dt, 0.1) * 2.4 * running;
       if (this.pulseAcc >= 1) {
         this.pulseAcc -= 1;
         this.pulseN++;
-        if (inOld) this.heartbeat(P >= 12.8 ? 0.1 : 0.06);
-        else {
-          const root = MOODS[this.mood]?.notes[0] ?? 38;
-          const step = [24, 31, 36, 31][this.pulseN % 4];
-          this.bell(root + step, this.pulseN % 2 ? -0.24 : 0.24, 0.016, 1.3);
-        }
+        const near = P > 12.9 && P < 15.2 ? 1 : 0.32;
+        this.click(this.pulseN % 4 ? 760 : 520, 7, 0.07 * near, 0.03, 0.1, 0, 0.4);
+        if (P > 12.8 && this.pulseN % 4 === 0) this.heartbeat(0.08);
+      }
+    } else if (P >= 18 && P < 27.6) {
+      // The new line's rhythm: clear, and unhurried.
+      this.pulseAcc += Math.min(dt, 0.1) * 1.15;
+      if (this.pulseAcc >= 1) {
+        this.pulseAcc -= 1;
+        this.pulseN++;
+        const root = MOODS[this.mood]?.notes[0] ?? 38;
+        this.bell(root + [24, 31, 36, 31][this.pulseN % 4], this.pulseN % 2 ? -0.24 : 0.24, 0.016, 1.3);
       }
     }
 
@@ -647,15 +658,11 @@ export class Score {
           this.lostThisSec++;
           this.lastLost = t;
           this.fallTone(panOf(e.pos), e.user);
+          // China on stone, when it gets there.
+          this.click(1900 + Math.random() * 900, 12, 0.1, 0.05, panOf(e.pos), 0.62, 0.5);
         }
-      } else if (e.type === "drop") {
-        const root = 38;
-        this.bell(root + 36, -0.2, 0.09, 5);
-        this.bell(root + 43, 0.2, 0.07, 5);
-        this.bell(root + 48, 0, 0.05, 6);
-      } else if (e.type === "node" && P > B.rewind[1]) {
-        this.click(2600 + Math.random() * 2400, 18, 0.05, 0.06 + Math.random() * 0.05, panOf(e.pos), 0, 0.6);
-        this.bell(86 + PENTA[this.pulseN % 5], panOf(e.pos), 0.03, 1.6);
+      } else if (e.type === "land") {
+        this.click(1200 + Math.random() * 500, 9, 0.06, 0.04, panOf(e.pos), 0.5, 0.4);
       } else if (e.type === "kept") {
         if (this.bellsThisSec < 4) {
           this.bellsThisSec++;
@@ -666,106 +673,80 @@ export class Score {
       }
     }
 
-    // Taps on Sam's phone.
-    for (const k of [B.tap, B.form, B.send, B.nTap, B.nSend, B.nPick, B.nAccept[1] - 0.02, B.nPaid - 0.02, 24.02, 24.08, 24.14, 24.2, 24.26, 25.24]) if (crossed(k)) this.tap();
-    // The envelopes: off, and in.
-    if (crossed(B.fly[0])) this.whoosh(2.4, -0.2, 0.13);
-    if (crossed(B.land)) this.ping(false, 0.045);
-    for (const [k, len, pan] of [
-      [16.34, 2.6, 0],
-      [16.94, 2.2, -0.2],
-      [20.58, 1.4, 0.2],
-      [21.02, 1.2, -0.2],
-      [21.19, 1.0, 0.2],
-      [22.36, 1.3, -0.1],
-      [25.36, 1.0, 0.1],
-      [25.64, 1.8, 0.2],
-      [27.36, 1.4, 0.3],
-      [28.0, 2.6, 0],
-    ] as const)
-      if (crossed(k)) this.whoosh(len, pan, 0.09);
-    if (crossed(B.nBack[1])) this.ping(true, 0.06);
-    if (crossed(B.replySent + 0.02)) this.ping(false, 0.04);
-    // Mail landing on the pile all night, quietly.
-    if (inW(B.night[0], B.night[1]) && Math.random() < dt * 1.4) this.click(2900, 6, 0.035, 0.03, 0.4, 0, 0.5);
+    /* the old way */
+    if (crossed(B.tap)) this.tap();
+    if (crossed(B.open[0])) {
+      this.whoosh(0.9, 0.2, 0.08);
+      for (let i = 0; i < 6; i++) this.click(900 + i * 120, 8, 0.08, 0.025, 0.2, i * 0.07, 0.3);
+    }
+    if (crossed(B.land)) {
+      this.click(240, 2, 0.3, 0.09, 0.1, 0, 0.35);
+      this.click(1500, 9, 0.12, 0.05, 0.1, 0, 0.5);
+    }
+    if (crossed(B.out[0])) this.whoosh(0.7, 0.2, 0.05);
+    for (const [a, z] of B.type)
+      for (let i = 0; i < 5; i++)
+        if (crossed(a + ((i + 0.5) / 5) * (z - a))) {
+          this.click(130, 1.4, 0.42, 0.1, 0.15, 0, 0.3);
+          this.click(1300, 4, 0.1, 0.03, 0.15, 0, 0.35);
+        }
+    for (const [a, z] of B.move) {
+      if (crossed(a)) this.whoosh(0.8, 0.1, 0.05);
+      if (crossed(z)) this.click(1500, 9, 0.1, 0.05, 0.2, 0, 0.45);
+    }
+    if (crossed(B.paid)) {
+      this.clang(70, 0.16, 0.6, 0.1);
+      this.click(120, 1.2, 0.5, 0.12, 0.1);
+    }
+    if (crossed(B.fall[0])) this.fallTone(0.2, true);
+    if (crossed(B.fall[1] - 0.06)) {
+      for (let i = 0; i < 7; i++) this.click(1100 + Math.random() * 1900, 10, 0.12 - i * 0.012, 0.05, 0.2, i * 0.06 + Math.random() * 0.03, 0.6);
+    }
 
     // The clock: through the night, faster as the hours fly; backward at the turn; 3am.
-    const rewinding = inW(B.rewind[0], B.rewind[1]);
-    const ticking = inW(4.7, 7.2) || inW(20.94, 21.12) || rewinding;
-    if (ticking && !hush) {
+    const back = inW(B.back[0], B.back[1]);
+    if (inW(4.9, 7.2) || inW(B.nNight[0], B.nNight[1]) || back) {
       const speed = Math.min(1, Math.abs(P - prev) / Math.max(dt, 1e-3) / 0.3);
-      const rate = 1 + (rewinding ? 22 : 9) * speed * (inW(5.8, 6.9) || inW(20.96, 21.08) || rewinding ? 1 : 0.2);
-      this.tickAcc += dt * rate;
+      this.tickAcc += dt * (1 + (back ? 20 : 9) * speed * (inW(5.6, 6.96) || inW(B.nNight[0], B.nNight[1]) || back ? 1 : 0.2));
       while (this.tickAcc > 1) {
         this.tickAcc -= 1;
         this.tickN++;
         this.click(this.tickN % 2 ? 3200 : 2500, 9, 0.08, 0.03, -0.2, 0, 0.35);
       }
     }
-    // Typing: the reply, the spreadsheet, the quote, the invoice; late at night; Sam's thumbs.
-    const typing =
-      inW(B.reply[0], B.reply[1]) ||
-      inW(B.sheet[0], B.sheet[1]) ||
-      inW(B.quote[0], B.quote[1]) ||
-      inW(B.invoice[0], B.invoice[1]) ||
-      inW(12.86, B.handsOff[0]) ||
-      inW(B.type[0], B.type[1]) ||
-      inW(B.nForm[0], B.nForm[1]);
-    if (typing && !silent) {
-      this.typeT -= dt;
-      if (this.typeT <= 0) {
-        if (this.typeBurst <= 0) {
-          this.typeBurst = 3 + Math.floor(Math.random() * 9);
-          this.typeT = 0.2 + Math.random() * 0.5;
-        } else {
-          this.typeBurst--;
-          this.typeT = 0.055 + Math.random() * 0.06;
-          this.click(1600 + Math.random() * 1400, 2.2, 0.05, 0.02, (Math.random() - 0.5) * 0.6, 0, 0.15);
-        }
-      }
-    }
-    // The stamp: PAID, by hand; the new way's paid chime; the quote going out.
-    if (crossed(B.paid)) {
-      this.clang(70, 0.16, 0.6, 0.1);
-      this.click(400, 1.2, 0.2, 0.06);
-    }
-    if (crossed(B.nPaid)) this.ping(true, 0.07);
-    if (crossed(B.quoteSent)) this.whoosh(0.7, 0.3, 0.06);
 
-    // THE TURN.
+    /* the turn */
     if (crossed(B.handsOff[0])) this.theme(false, true);
-    if (crossed(B.fall[0])) {
-      this.riser(2.4);
-      // The paper as it burns to light: small bright crackles spread over the gathering.
-      this.clangs = Array.from({ length: 22 }, (_, i) => B.fall[0] + 0.02 + i * 0.016 + Math.random() * 0.02);
-    }
-    for (const k of this.clangs) if (crossed(k)) this.click(3200 + Math.random() * 3600, 14, 0.035, 0.02 + Math.random() * 0.03, (Math.random() - 0.5) * 1.4, 0, 0.6);
-    if (crossed(B.rewind[0])) {
-      const secs = Math.max(1.2, (B.rewind[1] - B.rewind[0]) * 8);
-      this.riser(secs);
-      this.unwind(secs);
-    }
-    if (crossed(B.rewind[1])) {
+    for (let i = 0; i < 8; i++)
+      if (crossed(B.lampsOut[0] + (i / 7) * (B.lampsOut[1] - B.lampsOut[0] - 0.04) * (i === 7 ? 1.06 : 0.86))) {
+        this.click(320, 3, 0.34, 0.05, i % 2 ? 0.5 : -0.5, 0, 0.8);
+        this.click(2100, 8, 0.1, 0.03, i % 2 ? 0.5 : -0.5, 0.01, 0.6);
+      }
+    if (crossed(B.rise[0] + 0.22)) this.riser(Math.max(2.4, (B.wave[0] - B.rise[0] - 0.22) * 7));
+    if (crossed(B.wave[0])) {
       this.hit();
+      this.unwind(3.2);
       this.theme(true);
+    }
+    if (crossed(B.settle[1])) {
       this.bell(74, 0, 0.1, 4);
       this.bell(81, -0.3, 0.07, 4);
       this.bell(86, 0.3, 0.05, 4);
     }
-    // Six o'clock: the lid comes down, the lamp clicks off; the van starts.
-    if (crossed(B.nClose[1] - 0.02)) this.click(420, 1.4, 0.2, 0.05, 0, 0, 0.4);
-    if (crossed(B.nLamp[0] + 0.04)) {
+
+    /* the new way */
+    for (const k of [B.nTap, B.nPick, B.nAccept, B.nPaid, B.nBooked, 24.02, 24.08, 24.14, 24.2, 24.26]) if (crossed(k)) this.tap();
+    if (crossed(B.nSent) || crossed(B.nBook) || crossed(B.nQuote) || crossed(B.nInvoice)) this.whoosh(0.7, 0.2, 0.035);
+    if (crossed(B.nReply)) this.ping(true, 0.06);
+    if (crossed(B.nAsk)) this.ping(false, 0.04);
+    if (crossed(B.nPaid)) this.ping(true, 0.07);
+    if (crossed(B.nRemind)) this.ping(true, 0.05);
+    // Six o'clock: the lamp clicks off.
+    if (crossed(B.nLamp)) {
       this.click(3000, 3, 0.25, 0.02);
       this.click(1800, 3, 0.18, 0.03, 0, 0.05);
       this.bell(86, 0, 0.05, 4.2, 0.2);
     }
-    // The van's door: the latch as it opens, a low thud as it shuts behind the owner.
-    if (crossed(B.nIn[0] - 0.08)) this.click(2200, 6, 0.08, 0.04, 0.3, 0, 0.3);
-    if (crossed(B.nIn[1] - 0.01)) {
-      this.click(180, 1.2, 0.28, 0.12, 0.3, 0, 0.35);
-      this.click(1400, 4, 0.06, 0.03, 0.3, 0.01, 0.2);
-    }
-    if (crossed(B.nDrive[0])) this.whoosh(3.0, 0.4, 0.05);
     // The end: it all settles.
     this.master.gain.setTargetAtTime(this.on ? 0.9 * (1 - 0.6 * range(P, 28.0, 29.2)) : 0, t, 0.5);
   }

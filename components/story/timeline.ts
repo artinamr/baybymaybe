@@ -44,25 +44,25 @@ export type Card = { id: ChapterId; part: "main" | "beat"; in: number; out: numb
  * leaves before the beat; the beat closes the chapter.
  */
 export const CARDS: Card[] = [
-  { id: "open", part: "main", in: 0.12, out: 1.14 },
-  { id: "open", part: "beat", in: 1.26, out: 1.94 },
-  { id: "website", part: "main", in: 2.5, out: 3.92 },
-  { id: "website", part: "beat", in: 4.44, out: 4.96 },
-  { id: "inbox", part: "main", in: 5.12, out: 6.62 },
-  { id: "inbox", part: "beat", in: 7.36, out: 7.78 },
-  { id: "admin", part: "main", in: 7.92, out: 9.06 },
-  { id: "admin", part: "beat", in: 10.08, out: 10.56 },
-  { id: "followup", part: "main", in: 10.72, out: 11.9 },
-  { id: "followup", part: "beat", in: 12.36, out: 12.78 },
-  { id: "you", part: "main", in: 12.92, out: 13.86 },
-  { id: "you", part: "beat", in: 14.0, out: 14.86 },
-  { id: "turn", part: "main", in: 15.04, out: 15.48 },
-  { id: "turn", part: "beat", in: 17.4, out: 17.96 },
-  { id: "new-website", part: "main", in: 18.12, out: 19.66 },
-  { id: "new-ai", part: "main", in: 19.92, out: 21.62 },
-  { id: "new-platform", part: "main", in: 21.92, out: 23.64 },
-  { id: "new-followup", part: "main", in: 23.92, out: 25.64 },
-  { id: "new-you", part: "main", in: 25.92, out: 27.5 },
+  { id: "open", part: "main", in: 0.14, out: 0.74 },
+  { id: "open", part: "beat", in: 1.24, out: 1.98 },
+  { id: "website", part: "main", in: 2.46, out: 3.94 },
+  { id: "website", part: "beat", in: 4.1, out: 4.94 },
+  { id: "inbox", part: "main", in: 5.14, out: 6.84 },
+  { id: "inbox", part: "beat", in: 7.0, out: 7.74 },
+  { id: "admin", part: "main", in: 8.0, out: 9.84 },
+  { id: "admin", part: "beat", in: 10.02, out: 10.54 },
+  { id: "followup", part: "main", in: 10.74, out: 12.0 },
+  { id: "followup", part: "beat", in: 12.34, out: 12.8 },
+  { id: "you", part: "main", in: 13.02, out: 13.86 },
+  { id: "you", part: "beat", in: 14.14, out: 14.76 },
+  { id: "turn", part: "main", in: 14.98, out: 15.5 },
+  { id: "turn", part: "beat", in: 17.42, out: 17.98 },
+  { id: "new-website", part: "main", in: 18.16, out: 19.66 },
+  { id: "new-ai", part: "main", in: 19.94, out: 21.7 },
+  { id: "new-platform", part: "main", in: 21.94, out: 23.72 },
+  { id: "new-followup", part: "main", in: 23.98, out: 25.66 },
+  { id: "new-you", part: "main", in: 26.0, out: 27.96 },
 ];
 
 /** The fact inside a main card comes in a little after the title. */
@@ -74,8 +74,8 @@ export const FACT_DELAY = 0.42;
  * edges, so a rest always has its words fully in.
  */
 export const RESTS: number[] = [
-  0, 0.62, 1.66, 2.3, 2.9, 3.5, 4.3, 4.74, 5.42, 5.98, 6.5, 7.1, 7.58, 8.3, 8.9, 9.5, 10.3, 11.0, 11.6, 12.56, 13.3, 14.4, 15.4, 16.9, 17.7, 18.4, 19.0, 19.4,
-  20.5, 21.18, 22.3, 23.1, 24.3, 25.3, 26.3, 27.0, 27.7, FILM_LEN,
+  0, 0.3, 1.7, 2.9, 3.5, 4.3, 4.76, 5.42, 5.98, 6.5, 7.08, 7.58, 8.34, 8.98, 9.58, 10.14, 11.0, 11.68, 12.56, 13.36, 14.42, 15.1, 16.2, 17.72, 18.36, 19.42,
+  20.5, 21.36, 22.12, 22.68, 23.4, 24.34, 25.4, 26.24, 27.72, FILM_LEN,
 ];
 
 /** How long autoplay holds on a rest (seconds): time to read what is on screen. */
@@ -83,8 +83,8 @@ export function dwellAt(P: number): number {
   if (P >= FILM_LEN - 0.01) return 0;
   if (P < 0.01) return 1.2;
   // Moments that need to land: the turn's silence, the last image of each half.
-  if ([14.4, 15.4, 27.7].some((r) => Math.abs(r - P) < 0.03)) return 4.4;
-  if ([2.3, 5.42, 9.5, 16.9, 22.3].some((r) => Math.abs(r - P) < 0.03)) return 2.2;
+  if ([0.3, 14.42, 15.1, 16.2, 17.72, 27.72].some((r) => Math.abs(r - P) < 0.03)) return 4.4;
+  if ([4.76, 5.42, 7.58, 8.98, 9.58, 22.12].some((r) => Math.abs(r - P) < 0.03)) return 2.2;
   return 3.4;
 }
 

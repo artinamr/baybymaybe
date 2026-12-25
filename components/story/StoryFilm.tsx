@@ -34,7 +34,7 @@ function Words({ text, base = 0 }: { text: string; base?: number }) {
       {words.map((w, i) => (
         <Fragment key={i}>
           <span className="w" style={{ "--i": base + i } as CSSProperties}>
-            {w}
+            <span>{w}</span>
           </span>
           {i < words.length - 1 ? " " : null}
         </Fragment>
@@ -55,6 +55,7 @@ function Kicker({ text }: { text: string }) {
   );
 }
 
+/** One card: what it says on the left, what that means on the right, both standing on the floor of the picture. */
 function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
   const key = `${c.id}-${part}`;
   if (part === "beat") {
@@ -66,22 +67,23 @@ function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
       </div>
     );
   }
-  const n = c.title.split(" ").length;
   return (
     <div className="st-card" data-card={key} data-ch={c.id}>
-      {c.kicker ? <Kicker text={c.kicker} /> : null}
-      <p className="st-t">
-        <Words text={c.title} />
-      </p>
-      {c.line ? (
-        <p className="st-l">
-          <Words text={c.line} base={n} />
+      <div className="st-card-a">
+        {c.kicker ? <Kicker text={c.kicker} /> : null}
+        <p className="st-t">
+          <Words text={c.title} />
         </p>
-      ) : null}
-      {c.fact ? (
-        <div className="st-fact">
-          <p className="st-fact-t">{c.fact.text}</p>
-          <p className="st-fact-s">{SOURCES[c.fact.source].short}</p>
+      </div>
+      {c.line ? (
+        <div className="st-card-b">
+          <p className="st-l">{c.line}</p>
+          {c.fact ? (
+            <div className="st-fact">
+              <p className="st-fact-t">{c.fact.text}</p>
+              <p className="st-fact-s">{SOURCES[c.fact.source].short}</p>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -124,6 +126,8 @@ export function StoryFilm() {
     }
     const offs = [
       events.on("ready", () => {
+        // The hall is lit: the door turns to glass over it.
+        document.documentElement.toggleAttribute("data-st-lit", true);
         if (wantRef.current !== null) {
           setPhase("film");
           events.emit("start");
@@ -212,14 +216,6 @@ export function StoryFilm() {
     <>
       {/* THE DOOR */}
       <section className="st-door" aria-labelledby="st-title" data-phase={phase}>
-        <div className="st-door-bg" aria-hidden>
-          {Array.from({ length: 14 }, (_, i) => (
-            <i
-              key={i}
-              style={{ left: `${8 + ((i * 37) % 84)}%`, animationDuration: `${5.5 + ((i * 7) % 5)}s`, animationDelay: `${(-i * 0.83).toFixed(2)}s` }}
-            />
-          ))}
-        </div>
         <div className="st-door-in">
           <p className="st-door-k">{DOOR.kicker}</p>
           <h1 id="st-title" className="st-door-t">
@@ -284,8 +280,6 @@ export function StoryFilm() {
         </ul>
         <p className="st-count-yours" />
       </div>
-
-      <p className="st-time" aria-hidden />
 
       <div className="st-tip" aria-hidden>
         <p className="st-tip-n" />
