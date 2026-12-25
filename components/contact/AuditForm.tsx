@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { CONTACT, FORM_ENDPOINT, PAGES } from "@/lib/content";
+import { onYours, setSite, yours } from "@/lib/yours";
 
 const NEEDS = ["Website", "Platform", "AI automation", "Not sure yet"] as const;
 type State = "idle" | "sending" | "sent" | "error";
@@ -76,6 +77,12 @@ export function AuditForm({ tone = "paper", intent = "audit" }: { tone?: "paper"
   // What "Send another" fills back in: the same person, a new message.
   const [kept, setKept] = useState({ name: "", email: "" });
   const [mailHref, setMailHref] = useState(`mailto:${CONTACT.email}`);
+  // The website: the same address as the one typed beside "Let's talk." on the home page.
+  const site = useSyncExternalStore(
+    onYours,
+    () => yours.site,
+    () => ""
+  );
   // The thank-you keeps the form's height, so the page never jumps under the reader.
   const formRef = useRef<HTMLFormElement>(null);
   const [doneH, setDoneH] = useState(0);
@@ -291,7 +298,7 @@ export function AuditForm({ tone = "paper", intent = "audit" }: { tone?: "paper"
           <span className="af-label">
             Your website <span className="af-opt">(if you have one)</span>
           </span>
-          <input name="site" inputMode="url" autoComplete="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="yourbusiness.com" />
+          <input name="site" value={site} onChange={(e) => setSite(e.currentTarget.value)} inputMode="url" autoComplete="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="yourbusiness.com" />
         </label>
         <label className="af-field af-wide" data-bad={errs.message ? "" : undefined}>
           <span className="af-label">

@@ -6,10 +6,13 @@
  */
 
 /** The three disciplines' windows in S (the text beats follow them)… */
-export const DISCIPLINE_S = [3.3, 4.12, 5.08, 6.0];
+export const DISCIPLINE_S = [3.3, 4.16, 5.1, 6.0];
 /** …and where each one's words leave, ahead of the next: a breath with nothing said, so two great words never cross. */
-export const DISCIPLINE_OUT = [3.93, 4.8, 9];
+export const DISCIPLINE_OUT = [3.9, 4.74, 9];
 /** The three WHY claims' windows in S. */
-export const WHY_S = [7.05, 7.82, 8.5, 9.3];
-/** Nothing is said while the stone opens and lets the lens out. */
-export const WHY_HUSH = [8.38, 8.86];
+export const WHY_S = [7.05, 7.88, 8.6, 9.3];
+/** Nothing is said while the hall turns round the lens, nor while the stone opens and lets it out. */
+export const WHY_HUSH: readonly (readonly [number, number])[] = [
+  [7.72, 7.99],
+  [8.44, 8.88],
+];

@@ -22,6 +22,12 @@ export const scroll = {
   y: 0,
   /** y / vh — the global chapter coordinate every keyframe is written in. */
   S: 0,
+  /**
+   * Film time as it is on screen: the camera's weight has it trail the scroll by
+   * about half a second. NaN when no film is drawn. Words that need the glass
+   * out of their way wait for it (Build, Why).
+   */
+  film: NaN,
   /** Lenis velocity, px per frame, signed. */
   v: 0,
   /** Viewport in CSS px (stable: innerWidth/innerHeight, updated on resize). */

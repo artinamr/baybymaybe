@@ -4,6 +4,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { Section, Marker } from "./Section";
 import { onScrollFrame } from "@/lib/scroll";
 import { filmS } from "@/lib/chapters";
+import { scroll } from "@/lib/stores";
 import { DISCIPLINE_OUT, DISCIPLINE_S } from "@/lib/beats";
 import { DELIVERABLES, PAGES } from "@/lib/content";
 
@@ -12,8 +13,8 @@ const DISCIPLINES = [
     key: "web",
     word: "Websites",
     name: "Websites",
-    title: "Designed and built from a blank page.",
-    body: "A site written around your customers and what they came to do, so more of the people who find you get in touch.",
+    title: "Built to bring in enquiries.",
+    body: "We plan every page around what your customers came to find out, then make it easy to call, book or ask.",
     list: DELIVERABLES.websites,
     href: PAGES.service("websites"),
     more: "Explore websites",
@@ -22,8 +23,8 @@ const DISCIPLINES = [
     key: "plat",
     word: "Platforms",
     name: "Platforms",
-    title: "The systems your business runs on.",
-    body: "Software shaped around how your team works, so clients can check progress themselves and nobody types the same details twice.",
+    title: "The whole job in one place.",
+    body: "Quotes, bookings, payments and files in one system your team and your clients log in to. Nobody types the same details twice.",
     list: DELIVERABLES.platforms,
     href: PAGES.service("platforms"),
     more: "Explore platforms",
@@ -32,8 +33,8 @@ const DISCIPLINES = [
     key: "ai",
     word: "AI",
     name: "AI automation",
-    title: "For the routine work.",
-    body: "Help for your customers on your site, and for your team behind it: email sorted, replies drafted and records updated, with a person checking what matters.",
+    title: "Routine admin, drafted for you.",
+    body: "It takes the first pass at the repetitive work. A person on your team approves anything that matters before it goes out.",
     list: DELIVERABLES.ai,
     href: PAGES.service("ai-automation"),
     more: "Explore AI automation",
@@ -74,8 +75,9 @@ export function Build() {
     return onScrollFrame((pageS) => {
       const el = ref.current;
       if (!el) return;
-      // The disciplines follow the film (its clock holds under page sections).
-      const S = filmS(pageS);
+      // The disciplines follow the film as it is on screen: it trails the scroll
+      // a little, and the words come and go with the glass, not ahead of it.
+      const S = Number.isNaN(scroll.film) ? filmS(pageS) : scroll.film;
       const d = S < DISCIPLINE_S[1] ? 0 : S < DISCIPLINE_S[2] ? 1 : 2;
       const out = S > DISCIPLINE_OUT[d];
       const v = d + (out ? 0.5 : 0);

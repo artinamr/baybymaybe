@@ -1,113 +1,66 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import { Section, Marker } from "./Section";
-import { Pill } from "@/components/chrome/Pills";
 import { jumpToAudit } from "@/lib/scroll";
 import { CONTACT } from "@/lib/content";
-import { NAME_MAX, onYours, setYours, yours } from "@/lib/yours";
+import { onYours, setLine, setSite, yours } from "@/lib/yours";
 
-const EMPTY = "Your name here";
-const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
-/** The width of `text` in the display face, for one pixel of its size. */
-let ruler: CanvasRenderingContext2D | null = null;
-function widthOf(text: string, el: HTMLElement): number {
-  ruler ??= document.createElement("canvas").getContext("2d");
-  if (!ruler) return text.length * 0.55;
-  const cs = getComputedStyle(el);
-  ruler.font = `${cs.fontWeight} 200px ${cs.fontFamily}`;
-  // (The tracking is the class's, in em: .yours-type.)
-  return ruler.measureText(text).width / 200 + TRACK * text.length;
-}
-const TRACK = -0.05;
+const LINE = "Let’s talk.";
 
 /**
- * 06 · LET'S TALK. The film's end card is the visitor's: one enormous field
- * standing on the floor behind the stone, "Your name here". As they type, the
- * black draws in, the stone is clear cut glass, and their own name bends
- * through it (lib/yours.ts, lib/crystal.ts). It stays in this browser; the
- * button carries it into the form. Left alone, it is the page's last line and
- * the way on.
+ * 06 · LET'S TALK. The film's end card: the line stands on the floor, as large
+ * as the frame, and as it arrives the stone in front of it clears to cut glass
+ * and the letters bend through it (lib/yours.ts, lib/crystal.ts). Under it, one
+ * sentence and the one thing an audit needs: their website. What they type
+ * goes with them into the form, which opens the footer.
  */
 export function Audit() {
-  const field = useRef<HTMLInputElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const name = useSyncExternalStore(
+  const line = useRef<HTMLSpanElement>(null);
+  const site = useSyncExternalStore(
     onYours,
-    () => yours.name,
+    () => yours.site,
     () => ""
   );
-  const [size, setSize] = useState(0);
-  const shown = name || EMPTY;
 
-  // A link can carry a name: nerodyn.com/?for=Your+Business.
+  // Where the line is and how large, for the glass: it reads the same letters.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("for");
-    if (q && !yours.name) setYours(q);
-  }, []);
-
-  // One line, as large as the frame allows.
-  useIso(() => {
-    const el = field.current;
-    const box = stage.current;
-    if (!el || !box) return;
-    const fit = () => {
-      const W = box.clientWidth;
-      const H = box.clientHeight;
-      if (!W || !H) return;
-      const u = widthOf(shown, el);
-      const side = parseFloat(getComputedStyle(box).paddingLeft) || 0;
-      const s = Math.min(H * 0.34, W * 0.23, (W - 2 * side) / Math.max(0.5, u + 0.06));
-      setSize(s);
-      yours.size = s;
-      yours.width = widthOf(yours.name || EMPTY, el) * s;
-      yours.left = (W - yours.width) / 2;
-      setYours(yours.name);
+    const el = line.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.offsetWidth;
+      const box = el.closest<HTMLElement>(".back");
+      if (w && box) setLine(parseFloat(getComputedStyle(el).fontSize), w, (box.clientWidth - w) / 2);
     };
-    fit();
+    measure();
     let live = true;
-    document.fonts?.ready.then(() => live && fit());
-    window.addEventListener("resize", fit);
+    document.fonts?.ready.then(() => live && measure());
+    window.addEventListener("resize", measure);
     return () => {
       live = false;
-      window.removeEventListener("resize", fit);
+      window.removeEventListener("resize", measure);
     };
-  }, [shown]);
+  }, []);
 
-  const forWhom = name.trim();
+  const go = (e: FormEvent) => {
+    e.preventDefault();
+    jumpToAudit();
+  };
+
   return (
     <Section
       id="audit"
       labelledBy="mark-title"
       back={
-        <div className="mark-display yours" ref={stage} style={size ? ({ "--ys": `${size.toFixed(2)}px` } as CSSProperties) : undefined} data-typed={forWhom ? "" : undefined}>
-          <h2 id="mark-title" className="sr-only">
-            Let’s talk
-          </h2>
-          <div className="yours-line rv-fade" style={{ "--i": 0 } as CSSProperties}>
-            <input
-              ref={field}
-              data-yours
-              className="yours-type"
-              aria-label="Your business name"
-              value={name}
-              maxLength={NAME_MAX}
-              placeholder={EMPTY}
-              autoComplete="organization"
-              autoCapitalize="words"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="go"
-              onChange={(e) => setYours(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && forWhom) jumpToAudit();
-              }}
-            />
-            <span className="yours-type yours-floor" aria-hidden>
-              {shown}
+        <div className="mark-display">
+          <h2 id="mark-title" className="mark-line rv-fade" style={{ "--i": 0 } as CSSProperties}>
+            <span ref={line} data-yours className="mark-type">
+              {LINE}
             </span>
-          </div>
+          </h2>
+          <span className="mark-line mark-floor rv-fade" style={{ "--i": 1 } as CSSProperties} aria-hidden>
+            <span className="mark-type">{LINE}</span>
+          </span>
         </div>
       }
     >
@@ -121,10 +74,34 @@ export function Audit() {
             enquiries, and what we would build instead.
           </p>
           <div className="mark-ctas">
-            <Pill onClick={jumpToAudit}>{forWhom ? `Get a free audit for ${forWhom}` : "Start my free audit"}</Pill>
-            <a className="text-link mark-mail" href={`mailto:${CONTACT.email}`}>
-              {CONTACT.email}
-            </a>
+            <form className="mark-ask" onSubmit={go} noValidate>
+              <input
+                className="mark-site"
+                aria-label="Your website"
+                value={site}
+                placeholder="yourbusiness.co.nz"
+                inputMode="url"
+                autoComplete="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                onChange={(e) => setSite(e.currentTarget.value)}
+              />
+              <button type="submit" className="pill btn-shine">
+                <span>Get my free audit</span>
+                <span className="pill-arrow" aria-hidden>
+                  <span>→</span>
+                  <span>→</span>
+                </span>
+              </button>
+            </form>
+            <p className="mark-or">
+              No website yet? Leave it empty, or write to{" "}
+              <a className="mark-mail" href={`mailto:${CONTACT.email}`}>
+                {CONTACT.email}
+              </a>
+            </p>
           </div>
         </div>
       </div>

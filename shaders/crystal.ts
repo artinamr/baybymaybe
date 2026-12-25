@@ -33,7 +33,7 @@ uniform float uDay; uniform float uFloor; uniform float uEdge; uniform vec2 uThr
 uniform float uDisp;
 uniform float uAAx; // when a path has too little left to matter
 uniform float uSoft;    // edge radius
-uniform vec4 uIn; uniform mat3 uInR; uniform vec4 uInK; // the black stone within: place, size; object -> its own frame; mirror, thread head, thread strength, on
+uniform vec4 uIn[5]; uniform mat3 uInR[5]; uniform int uMany; uniform vec4 uInB; uniform vec4 uInK; // the black stone within (one, or opened into five): place, size; object -> its own frame; mirror, thread head, thread strength, on
 uniform sampler2D uWord; uniform sampler2D uClaims; uniform vec4 uWordBox; // texture box: x0,y0,w,h (word-camera tan units)
 const vec3 PAPER = vec3(.9216,.9131,.8879);
 const vec3 INK = vec3(.0030,.0033,.0052);
@@ -144,13 +144,23 @@ const vec3 INDIGO=vec3(.105,.047,.87);
 float thread(vec3 p){ float d=(uThread.x-p.y); vec2 h=normalize(p.xz+1e-5); return uThread.y*ss(.03,.10,abs(p.y))*ss(.90,.985,max(h.x,h.y))*(d>0.?exp(-d*3.2):exp(d*40.)); } // on two of its ridges only
 // the black stone that lives in the glass: hit distance (or none) and what it looks like
 bool inner(vec3 ro, vec3 rd, float tmax, out float t, out vec3 c){
-  // (its sphere first: most rays miss it)
-  vec3 m=ro-uIn.xyz-vec3(0.,-.464*uIn.w,0.); float mb=dot(m,rd), mc=dot(m,m)-2.19*uIn.w*uIn.w; if(mb*mb<mc||(mb>0.&&mc>0.)) return false;
-  vec3 q=uInR*(ro-uIn.xyz)/uIn.w, d=uInR*rd, g; float t0;
-  if(!tEnter(q,d,t0,g)||t0*uIn.w>tmax) return false;
-  t=t0*uIn.w; vec3 p=q+d*t0; float ed; vec3 n=shade(g,p,uSoft*1.6,ed);
+  t=tmax; c=vec3(0.);
+  // (One sphere round them all, then each one's own, then the round bar it fits in: a ray that misses any of these misses the stone.)
+  { vec3 m=ro-uInB.xyz; float mb=dot(m,rd), mc=dot(m,m)-uInB.w; if(mb*mb<mc||(mb>0.&&mc>0.)) return false; }
+  float best=tmax; vec3 p=vec3(0.), f=vec3(0.,1.,0.), d=vec3(0.,0.,1.); mat3 M=mat3(1.);
+  for(int i=0;i<5;i++){
+    if(i>=uMany) break;
+    vec4 I=uIn[i]; mat3 R=uInR[i];
+    vec3 ax=vec3(0.,1.,0.)*R, o=ro-I.xyz, k=cross(rd,ax); float side=dot(o,k); if(side*side>.55*I.w*I.w*dot(k,k)) continue;
+    vec3 m=o+ax*(.464*I.w); float mb=dot(m,rd), mc=dot(m,m)-2.19*I.w*I.w; if(mb*mb<mc||(mb>0.&&mc>0.)) continue;
+    vec3 q=R*o/I.w, e=R*rd, g; float t0;
+    if(!tEnter(q,e,t0,g)||t0*I.w>=best) continue;
+    best=t0*I.w; p=q+e*t0; d=e; f=g; M=R;
+  }
+  t=best; c=vec3(0.); if(best>=tmax) return false;
+  float ed; vec3 n=shade(f,p,uSoft*1.6,ed);
   float k=clamp(-dot(n,d),.02,1.), F=.05+.95*pow(1.-k,5.);
-  vec3 r=reflect(d,n); r=uW*(r*uInR); // (v*M = transpose(M)*v)
+  vec3 r=reflect(d,n); r=uW*(r*M); // (v*M = transpose(M)*v)
   vec3 e=max(front(r)*1.35+studio(r)*.35-.45*(1.-F),0.); c=vec3(.0028,.0030,.0046)+F*uInK.x*e*(1.+1.1*ss(.8,3.,e.g));
   float dd=uInK.y-p.y; vec2 h=normalize(p.xz+1e-5);
   c=mix(c,INDIGO*1.35,uInK.z*ss(.10,.40,ed)*ss(.90,.985,max(h.x,-h.y))*(dd>0.?exp(-dd*2.6):exp(dd*40.)));

@@ -1,14 +1,17 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { PRIORITY, sceneState } from "@/lib/sceneState";
 import { pointer, scroll } from "@/lib/stores";
+import { smoothstep } from "@/lib/ease";
 import { spring, springSnap, springTo, type Spring } from "@/lib/springs";
 
 /** Low on purpose: a heavy, floating camera that glides into every framing. */
 const OMEGA = 3.2;
+/** 0..1 while the hall turns between the claims (lib/crystal.ts). */
+const band = (S: number) => smoothstep(7.3, 7.7, S) * (1 - smoothstep(8.55, 8.95, S));
 /** The hand's parallax past the hero (rad): the camera drifts a breath round the subject. */
 const PAR_YAW = 0.024;
 const PAR_PITCH = 0.014;
@@ -28,10 +31,19 @@ export function CameraRig() {
   const { camera, size } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
   const sp = useMemo(() => Array.from({ length: 10 }, () => spring(0)), []);
+  const film = useMemo(() => spring(0), []);
   const started = useRef(false);
   const target = useMemo(() => new THREE.Vector3(), []);
   const last = useRef({ fov: 0, ppx: -1, ppy: -1, w: 0, h: 0 });
   const par = useMemo(() => ({ x: spring(0), y: spring(0), v: new THREE.Vector3(), r: new THREE.Vector3() }), []);
+
+  // No film (the canvas has gone): no words wait for it.
+  useEffect(
+    () => () => {
+      scroll.film = NaN;
+    },
+    []
+  );
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
@@ -50,7 +62,12 @@ export function CameraRig() {
       sp[5].x += fd.z;
     }
     started.current = true;
-    const out = sp.map((s: Spring, i) => (snap ? springSnap(s, goal[i]) : springTo(s, goal[i], OMEGA, dt)));
+    // While the hall turns round the lens the camera keeps closer to the film:
+    // the claims wait for it to finish.
+    const omega = OMEGA + 4 * band(sceneState.S);
+    const out = sp.map((s: Spring, i) => (snap ? springSnap(s, goal[i]) : springTo(s, goal[i], omega, dt)));
+    // The words keep the camera's own time (lib/stores.ts scroll.film).
+    scroll.film = snap ? springSnap(film, sceneState.S) : springTo(film, sceneState.S, omega, dt);
 
     cam.position.set(out[0], out[1], out[2]);
     target.set(out[3], out[4], out[5]);

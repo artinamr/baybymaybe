@@ -1,45 +1,82 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import { PageSection, PageMarker } from "./Section";
-import { PAGES, STAGES } from "@/lib/content";
+import { DECISIONS, PAGES, STAGES, STAGE_ENDS } from "@/lib/content";
 import { onScrollFrame } from "@/lib/scroll";
 import { scroll } from "@/lib/stores";
 
 /**
- * 05 · HOW WE WORK — the methodology's five stages as a sheet over the film
- * (held on the closed colossus), one line each (the same STAGES as the
- * methodology page). One hairline runs through the five and fills with indigo
- * as you read down the section; each stage lights as the line reaches it.
+ * 05 · HOW WE WORK: fourteen days, counted by the scroll. One numeral as tall
+ * as the page rolls like a counter from 1 to 14, and STOPS on the four days
+ * the client decides something, when it turns indigo and says what is decided.
+ * Beside it the stage that day belongs to (the methodology page's STAGES).
+ * All five stages are in the page for a screen reader; phones and a page
+ * without scripts show them as a plain list.
  */
+const DAYS = 14;
+/** [how far through the section, the day it shows]: level stretches are the stops. */
+const KEYS: [number, number][] = [
+  [0, 1],
+  [0.05, 1],
+  [0.17, 3],
+  [0.29, 3],
+  [0.42, 6],
+  [0.54, 6],
+  [0.71, 11],
+  [0.83, 11],
+  [0.95, 14],
+  [1, 14],
+];
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+function dayAt(p: number) {
+  let i = 1;
+  while (i < KEYS.length - 1 && KEYS[i][0] < p) i++;
+  const [a, from] = KEYS[i - 1];
+  const [b, to] = KEYS[i];
+  return from + (to - from) * smooth(Math.max(0, Math.min(1, (p - a) / (b - a))));
+}
+
 export function Process() {
-  const rail = useRef<HTMLOListElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  const tens = useRef<HTMLSpanElement>(null);
+  const units = useRef<HTMLSpanElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+
   useEffect(() => {
-    const el = rail.current;
+    const el = track.current;
     if (!el) return;
-    // The rail's place on the page, measured only when the layout changes —
-    // never read back from the DOM in the frame loop (that forces a layout
-    // on every frame of the film).
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // The section's place on the page, measured only when the layout changes:
+    // reading it back in the frame loop would force a layout on every frame.
     let top = 0;
+    let run = 1;
     const measure = () => {
       top = el.getBoundingClientRect().top + window.scrollY;
+      run = Math.max(1, el.offsetHeight - window.innerHeight);
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(document.body);
-    let last = "";
+    let last = -1;
     const off = onScrollFrame(() => {
-      const vh = window.innerHeight;
-      const y = top - scroll.y;
-      if (y > vh * 1.2 || y < -vh * 1.5) return;
-      // 0 as the steps enter the lower third, 1 by the time they reach the upper third.
-      const p = Math.max(0, Math.min(1, (vh * 0.85 - y) / Math.max(1, vh * 0.6)));
-      const v = p.toFixed(4);
-      if (v === last) return;
-      last = v;
-      el.style.setProperty("--line", v);
-      const lit = Math.min(STAGES.length, Math.floor(p * STAGES.length + 0.35));
-      if (el.dataset.lit !== String(lit)) el.dataset.lit = String(lit);
+      const raw = dayAt(Math.max(0, Math.min(1, (scroll.y - top) / run)));
+      const day = still.matches ? Math.round(raw) : raw;
+      if (day === last) return;
+      last = day;
+      // Each figure rests on its number and rolls to the next, like a counter.
+      const whole = Math.floor(day);
+      const d = whole + smooth(smooth(day - whole));
+      const ten = Math.max(0, Math.min(1, d - 9));
+      if (units.current) units.current.style.transform = `translate3d(0, ${((-(d - 1) * 100) / DAYS).toFixed(3)}%, 0)`;
+      if (tens.current) tens.current.style.transform = `translate3d(0, ${(-ten * 50).toFixed(3)}%, 0)`;
+      if (line.current) line.current.style.transform = `scaleX(${((d - 1) / (DAYS - 1)).toFixed(4)})`;
+      const near = Math.round(day);
+      const stage = String(STAGE_ENDS.findIndex((end) => near <= end));
+      if (el.dataset.stage !== stage) el.dataset.stage = stage;
+      const stop = String(DECISIONS.some((x) => Math.abs(day - x.day) < 0.12));
+      if (el.dataset.stop !== stop) el.dataset.stop = stop;
     });
     return () => {
       off();
@@ -49,7 +86,7 @@ export function Process() {
 
   return (
     <PageSection id="process" labelledBy="process-title">
-      <header className="ps-head">
+      <header className="ps-head dy-head">
         <PageMarker of="process">How we work</PageMarker>
         <h2 id="process-title" className="ps-title" data-rv>
           From first call to launch.
@@ -59,24 +96,50 @@ export function Process() {
           says exactly how long, and that is the date we work to.
         </p>
       </header>
-      <ol className="steps" ref={rail} data-lit="0">
-        <span className="steps-line" aria-hidden>
-          <span />
-        </span>
-        {STAGES.map((s, i) => (
-          <li key={s.title} className="step" data-i={i} data-rv style={{ transitionDelay: `${i * 90}ms` } as CSSProperties}>
-            <span className="step-dot" aria-hidden />
-            <p className="step-day mono">{s.whenShort}</p>
-            <h3 className="step-title">{s.title}</h3>
-            <p className="step-body">{s.line}</p>
-          </li>
-        ))}
-      </ol>
-      <p className="ps-foot" data-rv>
-        <a className="text-link" href={PAGES.methodology}>
-          Read the methodology <span aria-hidden>→</span>
-        </a>
-      </p>
+      <div className="dy" ref={track} data-stage="0" data-stop="false">
+        <div className="dy-pin">
+          <p className="dy-num" aria-hidden>
+            <span className="dy-word">Day</span>
+            <span className="dy-fig">
+              <span ref={tens}>
+                <b>0</b>
+                <b>1</b>
+              </span>
+            </span>
+            <span className="dy-fig">
+              <span ref={units}>
+                {Array.from({ length: DAYS }, (_, i) => (
+                  <b key={i}>{(i + 1) % 10}</b>
+                ))}
+              </span>
+            </span>
+          </p>
+          <ol className="dy-stages">
+            {STAGES.map((s, i) => {
+              const decide = DECISIONS.find((x) => x.day === STAGE_ENDS[i]);
+              return (
+                <li key={s.title} data-i={i}>
+                  <p className="dy-when">{s.whenShort}</p>
+                  <h3 className="dy-title">{s.title}</h3>
+                  <p className="dy-body">{s.line}</p>
+                  {decide ? <p className="dy-decide">{decide.label}</p> : null}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="dy-foot">
+            <span className="dy-line" aria-hidden>
+              <span ref={line} />
+              {DECISIONS.map((x) => (
+                <i key={x.day} style={{ left: `${((x.day - 1) / (DAYS - 1)) * 100}%` }} />
+              ))}
+            </span>
+            <a className="text-link" href={PAGES.methodology}>
+              Read the methodology <span aria-hidden>→</span>
+            </a>
+          </div>
+        </div>
+      </div>
     </PageSection>
   );
 }

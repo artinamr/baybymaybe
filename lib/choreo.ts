@@ -5,7 +5,7 @@ import { ui } from "./stores";
 import { DEG, easeInOutSine, lerp, range } from "./ease";
 import { SLICE_COUNT, STONE } from "./geo/types";
 import { devNum } from "./dev";
-import { COL_C, COL_HOME, COL_K, FLAT_Y, LIFT_Y, TOWER_C, TOWER_HI, TOWER_LO, TOWER_TOP, sl, stackFoot, towerY } from "./formations";
+import { COL_C, COL_HOME, COL_K, FLAT_Y, LIFT_Y, TOWER_C, TOWER_TOP, plateY, sl } from "./formations";
 import { COL_YAW, PATH, crystalRow, crystalState } from "./crystal";
 
 /**
@@ -19,9 +19,9 @@ import { COL_YAW, PATH, crystalRow, crystalState } from "./crystal";
  *   WHAT WE BUILD websites: THE LOCK. The wreckage hangs in the room; the lens
  *                 comes round to the one place to stand, and it is a perfect
  *                 stone. platforms: a line of light climbs it, cutting it into
- *                 24 exact plates, and plate by plate from the floor up they
- *                 grow into a twisted tower, which closes, the lens drawing
- *                 back, into the whole stone again, colossal and black.
+ *                 24 exact plates, and in one wave from the foot up it unscrews
+ *                 into a twisted tower, which closes, the lens drawing back,
+ *                 into the whole stone again, colossal and black.
  *   ONE THING INSIDE (lib/crystal.ts, the traced glass)
  *                 AI automation: the black draws in on itself and leaves clear
  *                 cut glass; the one black stone is small, and alive, inside.
@@ -84,18 +84,18 @@ export const plan = {
 };
 
 /** Film time of "let's talk" (where its scene's type arrives). */
-export const M0 = 10.3;
+export const M0 = 9.95;
 /* The film's beats, in S. */
 const SHATTER = [2.25, 2.8];
 /** The shards drift to their places on the rays; the lens stands on the spot from LOCK[0] to LOCK[1]. */
 const HOMING = [2.8, 3.24];
-const LOCK = [3.42, 3.92];
+const LOCK = [3.42, 3.88];
 /** The line of light climbs the stone, cutting it. */
-const CUT = [3.72, 3.9];
-/** The tower: laid plate by plate from the floor up. */
-const BUILD = [3.9, 4.62];
+const CUT = [3.7, 3.88];
+/** The stone unscrews into the tower, in one wave from the foot up. */
+const BUILD = [3.88, 4.62];
 /** The tower closes into the whole stone. */
-const CLOSE = [4.78, 5.07];
+const CLOSE = [4.74, 5.07];
 /** The plates' last frame: from here on the stone is one piece. */
 const WHOLE = 5.3;
 
@@ -118,21 +118,13 @@ function heightOf(k: { dist: number; fov: number }) {
   return 2 * k.dist * Math.tan((k.fov * DEG) / 2);
 }
 
-/** The plate being laid at S (continuous): it starts slowly, runs, and lands. */
-function riseAt(S: number): number {
-  return lerp(-1.2, SLICE_COUNT + 2.6, easeInOutSine(range(S, BUILD[0], BUILD[1])));
-}
-/** Where the stack's origin stands while the tower grows under it (world y). */
-function stackY(S: number): number {
-  const rest = LIFT_Y * smoother(range(S, 2.2, 2.9));
-  if (S < BUILD[0]) return rest;
-  const rise = riseAt(S);
-  const over = towerY(Math.min(TOWER_HI, Math.max(TOWER_LO - 1, rise - 1))) + 0.95 - stackFoot(rise);
-  // (A smooth max: it lifts off without a kink.)
-  const w = 1.4;
-  const h = Math.max(w - Math.abs(over - rest), 0) / w;
-  return Math.max(over, rest) + h * h * w * 0.25;
-}
+/** How far the stone has unscrewed into the tower (0..1). */
+const riseAt = (S: number) => {
+  const x = range(S, BUILD[0], BUILD[1]);
+  return lerp(x, easeInOutSine(x), 0.35);
+};
+/** Where the stone's origin stands (world y): it rises off its reflection as it breaks. */
+const stackY = (S: number) => LIFT_Y * smoother(range(S, 2.2, 2.9));
 
 /** A tablet held upright (home.css has the same test). */
 const upright = (L: Layout) => L.mode !== "mobile" && L.vw < 1100 && L.vh >= L.vw * 1.2;
@@ -180,13 +172,14 @@ function keys(L: Layout): Key[] {
     { S: LOCK[0], pivot: [0, lY, 0], az: -300, el: 5, dist: D(7.4), fov: 30, pp: pp(0.74, 0.5) },
     { S: 3.72, pivot: [0, lY, 0], az: -300, el: 5, dist: D(7.4), fov: 28.6, pp: pp(0.74, 0.5) },
     { S: LOCK[1], pivot: [0, lY, 0], az: -300, el: 5, dist: D(7.4), fov: 30, pp: pp(0.7, 0.5) },
-    // PLATFORMS: down to the floor, looking up as plate after plate drops
-    // home and the tower climbs over the lens…
-    { S: 4.1, pivot: [0, mob ? TOWER_C.y - 1.5 : 0.2, 0], az: -306, el: mob ? -4 : -9, dist: mob ? 34 : T(8.6), fov: mob ? 36 : 50, pp: pp(0.34, 0.5), roll: 1.5 },
-    { S: 4.36, pivot: [0, mob ? TOWER_C.y - 0.5 : 1.7, 0], az: -318, el: mob ? -5 : -20, dist: mob ? 38 : T(8.4), fov: mob ? 36 : 57, pp: pp(0.33, 0.5), roll: 1.5 },
+    // PLATFORMS: the lens stays on it as it unscrews, the same size in the
+    // frame all the way, sinking to the floor until the tower climbs over it…
+    { S: 4.02, pivot: [0, mob ? lY + 0.6 : lY + 0.05, 0], az: -303, el: mob ? 3 : 1, dist: mob ? D(8.6) : T(7.0), fov: 34, pp: pp(0.6, 0.5), roll: 0.8 },
+    { S: 4.2, pivot: [0, mob ? 1.9 : 0.75, 0], az: -310, el: mob ? 0 : -8, dist: mob ? 22 : T(7.7), fov: mob ? 36 : 45, pp: pp(0.42, 0.5), roll: 1.8 },
+    { S: 4.42, pivot: [0, mob ? TOWER_C.y - 0.5 : 1.95, 0], az: -320, el: mob ? -4 : -20, dist: mob ? 37 : T(8.4), fov: mob ? 36 : 56, pp: pp(0.33, 0.5), roll: 1.8 },
     { S: 4.7, pivot: [0, mob ? TOWER_C.y : 2.9, 0], az: -332, el: mob ? -5 : -28, dist: mob ? 40 : T(8.6), fov: mob ? 36 : 60, pp: pp(0.33, 0.5) },
-    // The lens leaves first, back to where the whole tower stands in the frame…
-    { ...pathKey(PATH[0], L), S: 4.9, az: -356 },
+    // The lens draws back as it closes: the stone fills what the lens gives up.
+    { S: 4.88, pivot: [0, lerp(TOWER_C.y, pathKey(PATH[0], L).pivot[1], 0.4), 0], az: -350, el: mob ? -2 : -7, dist: mob ? D(24) : T(25), fov: mob ? 34 : 40, pp: pp(0.56, 0.5) },
     // …and it closes into the whole stone.
     pathKey(PATH[0], L),
     pathKey(PATH[0] + 0.12, L),
@@ -194,12 +187,12 @@ function keys(L: Layout): Key[] {
     pathKey(PATH[1] - 0.12, L),
     pathKey(PATH[1], L),
     // …and whole again.
-    { S: 9.3, pivot: [0, 7.7, 0], az: -538, el: -16, dist: D(31), fov: 44, pp: pp(0.7, 0.52) },
+    { S: 9.3, pivot: [0, 7.7, 0], az: -628, el: -16, dist: D(31), fov: 44, pp: pp(0.7, 0.52) },
     // LET'S TALK: down to the floor's own level: the stone whole on its
     // reflection, the words standing on the floor with it (Audit.tsx).
-    { S: 9.9, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -552, el: 0.6, dist: floorD(56), fov: 30, pp: mob ? [0.5, 0.47] : [0.52, 0.7] },
-    { S: M0 + 0.5, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -554, el: 0.6, dist: mob ? floorD(60) : 60, fov: 30, pp: mob ? [0.5, 0.47] : [0.52, 0.7] },
-    { S: M0 + 1.25, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -544, el: 1.0, dist: mob ? floorD(65) : 64, fov: 30, pp: mob ? [0.5, 0.46] : [0.52, 0.7] },
+    { S: 9.75, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -642, el: 0.6, dist: floorD(56), fov: 30, pp: mob ? [0.5, 0.47] : [0.52, 0.7] },
+    { S: M0 + 0.5, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -644, el: 0.6, dist: mob ? floorD(60) : 60, fov: 30, pp: mob ? [0.5, 0.47] : [0.52, 0.7] },
+    { S: M0 + 1.0, pivot: [COL_C.x, FLAT_Y + 1.2, COL_C.z], az: -634, el: 1.0, dist: mob ? floorD(65) : 64, fov: 30, pp: mob ? [0.5, 0.46] : [0.52, 0.7] },
   ];
 }
 
@@ -419,7 +412,7 @@ export function evaluate(S: number, time: number, L: Layout, out: SceneState): v
   plan.lock = smoother(range(S, LOCK[0] - 0.12, LOCK[0])) * (1 - smoother(range(S, LOCK[1] - 0.04, LOCK[1] + 0.06)));
   sl.y = stackY(S);
   sl.yaw = plan.yaw;
-  sl.rise = S < BUILD[0] ? -10 : riseAt(S);
+  sl.rise = riseAt(S);
   sl.towerYaw = (-190 + 24 * smoother(range(S, BUILD[0], CLOSE[1]))) * DEG;
   sl.close = range(S, CLOSE[0], CLOSE[1]);
   sl.colYaw = plan.yaw;
@@ -432,8 +425,10 @@ export function evaluate(S: number, time: number, L: Layout, out: SceneState): v
   plan.coreK = 0.4;
   plan.coreY = sl.y + STONE.centerY;
   if (S >= BUILD[0]) {
-    plan.coreK = lerp(0.4, 0.62, smoother(range(S, BUILD[0] + 0.2, BUILD[1])));
-    plan.coreY = lerp(plan.coreY, TOWER_TOP + 1.5, smoother(range(S, BUILD[1] - 0.16, BUILD[1] + 0.02)));
+    // It climbs the well at the head of the wave, and stands over the last plate.
+    const up = smoother(range(S, BUILD[0], BUILD[1] - 0.04));
+    plan.coreK = lerp(0.4, 0.62, up);
+    plan.coreY = lerp(plan.coreY, lerp(plateY(7 + (SLICE_COUNT - 8) * up), TOWER_TOP + 1.5, smoother(range(up, 0.8, 1))), smoother(range(up, 0, 0.25)));
   }
   if (closing) plan.coreY = lerp(TOWER_TOP + 1.5, COL_C.y, smoother(range(S, CLOSE[0], CLOSE[0] + 0.2)));
   out.formation.a = plan.a;

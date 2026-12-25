@@ -872,6 +872,21 @@ built: read it before touching the home page's 3D or type.** In short:
   verified: real phones, Safari, Firefox.
 - AWAITING THE CLIENT'S VERDICT. The round is one commit.
 
+**ROUND 34 (2026-12-25, "make the homepage much much crazier … yet practical and
+neat"; laptop only: "we might make a complete different website for phone").**
+`docs/FILM-34.md` has what changed: read it with FILM-33. In short: the stone
+unscrews into the tower in one wave; inside the clear glass the dark stone
+blooms into five and the hall turns between the claims; the ending is "Let's
+talk." with a website field (a "Your name here" ending was tried and called
+less practical); Selected work is browser windows that pile up, the last one
+the reader's; How we work counts fourteen days and stops where the client
+decides. The copy was rewritten plain (what you get, no
+claim said twice); the numeral's stage lines are STAGES in lib/content.ts, shared
+with the methodology. Words wait for the film's own clock (`scroll.film`): check legibility
+in a live scroll, never only from frozen stills. About 22.5 screens before the
+footer at 1440x900 (was about 20). AWAITING THE CLIENT'S VERDICT, and owed a
+real GPU.
+
 **THE HOME FILM (round 13, 2026-09-27 — "I don't like the water and the cloud
 thingy … the animations are still cheap and unimpressive and non premium").**
 One polished obsidian stone, shaped from the Nerodyn mark, fractured into 40

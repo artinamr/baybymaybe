@@ -8,7 +8,8 @@
  *
  *   film chapters   the pinned scenes (hero, statement, what we build, why,
  *                   let's talk) — sized in exact multiples of --vh; film time
- *                   runs 1:1 with the scroll through them.
+ *                   runs 1:1 with the scroll through them, but for the great
+ *                   moves, which are given more scroll (`slow`).
  *   page sections   ordinary content (selected work, how we work)
  *                   that scrolls up OVER the film like a sheet of paper. The
  *                   film HOLDS while one is on screen — from the last screen of
@@ -51,6 +52,12 @@ export type ChapterDef = {
   specimen: { name: string; line: string };
   /** Local s at which the chapter's type reveals (default −0.35: as it scrolls in). */
   revealAt?: number;
+  /**
+   * SLOW FILM: [from, to, extra] in film time F, and how many more screens of
+   * scroll that stretch is given. The great moves get more road, so the same
+   * flick of the wheel turns them further through fewer degrees.
+   */
+  slow?: readonly [number, number, number];
   /** Local s at which its words leave (default: holdEnd + 0.45, or the section's end). */
   leaveAt?: number;
 };
@@ -81,13 +88,15 @@ const RAW: Raw[] = [
     specimen: { name: "The studio", line: "Websites, platforms and AI, by one team." },
   },
   {
-    // F 2.8 → 5.94 (the shatter, websites, platforms, AI), then one screen
+    // F 2.8 → 5.94 (the shatter, websites, platforms, AI; 0.7 more of scroll for
+    // the tower), then one screen
     // held on the AI's last frame while the next sheet rises over it.
     id: "build",
     num: "02",
     label: "What we build",
     kind: "film",
-    vh: 414,
+    vh: 484,
+    slow: [3.62, 5.16, 0.7],
     sticky: true,
     jumpF: 3.6,
     // The type waits for the wreckage to come together (F 3.3).
@@ -111,11 +120,12 @@ const RAW: Raw[] = [
     num: "04",
     label: "Why Nerodyn",
     kind: "film",
-    vh: 436,
+    vh: 516,
+    slow: [5.98, 8.98, 0.8],
     sticky: true,
     jumpF: 7.45,
     // The type waits for the stone to gather (F 7.05).
-    revealAt: 1.11,
+    revealAt: 1.25,
     specimen: { name: "Why Nerodyn", line: "One team builds it. You own it." },
   },
   {
@@ -130,17 +140,17 @@ const RAW: Raw[] = [
     specimen: { name: "How we work", line: "From first call to live." },
   },
   {
-    // F 9.3 → 11.5: down to the floor, and let's talk. (Its first screen is
+    // F 9.3 → 10.95: down to the floor, and let's talk. (Its first screen is
     // the last sheet leaving: the film still held there.)
     id: "audit",
     num: "06",
     label: "Let’s talk",
     kind: "film",
-    vh: 320,
+    vh: 265,
     sticky: true,
-    jumpF: 10.75,
+    jumpF: 10.4,
     // The words rise as the stone settles on the floor between them.
-    revealAt: 1.2,
+    revealAt: 0.42,
     specimen: { name: "Let’s talk", line: "A free, honest audit of what you have." },
   },
 ];
@@ -169,14 +179,14 @@ export const CHAPTERS: ChapterDef[] = (() => {
     }
     c.F0 = f;
     const next = CHAPTERS[i + 1];
-    f += c.vh / 100 - (next && next.kind === "page" ? 1 : 0);
+    f += c.vh / 100 - (next && next.kind === "page" ? 1 : 0) - (c.slow?.[2] ?? 0);
   }
 })();
 
 /** Film time at the very end of the page (the last frame of the film). */
 export const F_MAX = (() => {
   const last = CHAPTERS[CHAPTERS.length - 1];
-  return last.F0 + last.vh / 100 - 1;
+  return last.F0 + last.vh / 100 - 1 - (last.slow?.[2] ?? 0);
 })();
 
 /** Page S of the footer's top edge (measured): past it the footer's paper covers the whole screen. */
@@ -247,6 +257,13 @@ function softClamp(x: number, len: number): number {
 export function filmS(S: number): number {
   let held = 0;
   for (const h of holds) held += softClamp(S - h.S0, h.S1 - h.S0);
+  for (const c of CHAPTERS) {
+    if (!c.slow) continue;
+    // Eased in and out: the film's pace changes, and never steps.
+    const [a, b, extra] = c.slow;
+    const x = Math.max(0, Math.min(1, (S - c.S0 - (a - c.F0)) / (b - a + extra)));
+    held += extra * x * x * (3 - 2 * x);
+  }
   return Math.max(0, Math.min(F_MAX, S - held));
 }
 

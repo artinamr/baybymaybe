@@ -19,9 +19,9 @@ export const SITE_URL = (
 
 /** What each discipline actually delivers (the "What we build" panels). */
 export const DELIVERABLES: Record<"websites" | "platforms" | "ai", string[]> = {
-  websites: ["Custom design, no templates", "Fast on every phone and screen", "Search foundations built in", "Content your team edits itself"],
-  platforms: ["Client portals and dashboards", "Booking, payments and accounts", "Internal tools and admin", "Connected to the software you use"],
-  ai: ["Site assistants that answer and book", "Inbox, document and data work", "Agents inside your team’s tools", "A person in the loop where it matters"],
+  websites: ["Designed for your business only", "Quick to load on phones", "Set up to be found on Google", "Easy for your team to edit"],
+  platforms: ["Client portals", "Booking and payments", "Internal tools and dashboards", "Connected to the software you use"],
+  ai: ["Answers questions and takes bookings", "Sorts email and drafts replies", "Reads documents and fills in records", "Works inside the tools you have"],
 };
 
 /** Questions a buyer asks before the first call. (For the client's sign-off.) */
@@ -154,7 +154,7 @@ export const STAGES: Stage[] = [
   {
     n: "01",
     title: "Discover",
-    line: "Understand the business before touching the website.",
+    line: "A half-hour call and a free audit of what you have now.",
     happens:
       "A thirty-minute call and the free audit. We look at what you have the way your customers do, how enquiries reach you today, and what is slowing you down.",
     bring: ["Half an hour for the call", "Access to the current site, its analytics and the tools you use", "A few real enquiries, good and bad"],
@@ -166,7 +166,7 @@ export const STAGES: Stage[] = [
   {
     n: "02",
     title: "Define",
-    line: "Agree exactly what is being built.",
+    line: "A written scope, a fixed quote and a launch date.",
     happens:
       "We turn what we learned into a written scope (the pages and screens, the features, the integrations, who supplies which content and how success is judged) and a fixed quote with a launch date.",
     bring: ["Decisions on what matters most", "The person who signs off", "Any dates that can’t move"],
@@ -178,7 +178,7 @@ export const STAGES: Stage[] = [
   {
     n: "03",
     title: "Design",
-    line: "See it working before it is built.",
+    line: "A version you can click through, with your real words in it.",
     happens:
       "The plan of every page, the words (written with you) and a clickable prototype with your real content in it. You approve it before a line of production code is written.",
     bring: ["The facts only you know", "Feedback within the agreed windows", "Your brand files, if you have them"],
@@ -190,7 +190,7 @@ export const STAGES: Stage[] = [
   {
     n: "04",
     title: "Build",
-    line: "Engineered properly, and connected to your tools.",
+    line: "Built, tested on real phones and connected to your tools.",
     happens:
       "Production code, the editor your team will use, the integrations and automations, testing on real phones and screens, and accessibility and speed checks, all on a review link you can click through.",
     bring: ["Access to the systems it connects to", "Test data, where it is needed", "Time to try it"],
@@ -202,7 +202,7 @@ export const STAGES: Stage[] = [
   {
     n: "05",
     title: "Launch and care",
-    line: "Live, handed over in your name, and looked after.",
+    line: "It goes live, in your name, and we look after it for as long as you want.",
     happens:
       "The launch checklist (old addresses redirected, analytics and search set up, backups on), then the handover and training, and care for as long as you want it.",
     bring: ["Domain and hosting access, in your name", "The people who will use it"],
@@ -211,6 +211,19 @@ export const STAGES: Stage[] = [
     whenShort: "Day 14",
     photo: PHOTOS["method-live"],
   },
+];
+
+/**
+ * A typical website's fourteen days: the last day of each stage, in STAGES'
+ * order, and the days the client decides (the home page's day counter and the
+ * methodology's plan).
+ */
+export const STAGE_ENDS = [2, 3, 6, 11, 14];
+export const DECISIONS = [
+  { day: 3, label: "You sign the scope" },
+  { day: 6, label: "You approve the prototype" },
+  { day: 11, label: "You approve the build" },
+  { day: 14, label: "Live" },
 ];
 
 /** How we work, in four words (methodology, studio). */
