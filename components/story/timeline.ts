@@ -52,7 +52,7 @@ export const CARDS: Card[] = [
   { id: "inbox", part: "beat", in: 7.0, out: 7.74 },
   { id: "admin", part: "main", in: 8.0, out: 9.84 },
   { id: "admin", part: "beat", in: 10.02, out: 10.54 },
-  { id: "followup", part: "main", in: 10.74, out: 12.0 },
+  { id: "followup", part: "main", in: 10.74, out: 11.84 },
   { id: "followup", part: "beat", in: 12.34, out: 12.8 },
   { id: "you", part: "main", in: 13.02, out: 13.86 },
   { id: "you", part: "beat", in: 14.14, out: 14.76 },
@@ -60,13 +60,13 @@ export const CARDS: Card[] = [
   { id: "turn", part: "beat", in: 17.42, out: 17.98 },
   { id: "new-website", part: "main", in: 18.16, out: 19.66 },
   { id: "new-ai", part: "main", in: 19.94, out: 21.7 },
-  { id: "new-platform", part: "main", in: 21.94, out: 23.72 },
+  { id: "new-platform", part: "main", in: 22.02, out: 23.72 },
   { id: "new-followup", part: "main", in: 23.98, out: 25.66 },
   { id: "new-you", part: "main", in: 26.0, out: 27.96 },
 ];
 
-/** The fact inside a main card comes in a little after the title. */
-export const FACT_DELAY = 0.42;
+/** The fact inside a main card takes the line’s place as the wall says it. */
+export const FACT_DELAY = 0.68;
 
 /**
  * Composed frames: where the film comes to rest when you stop, and where the
@@ -74,8 +74,8 @@ export const FACT_DELAY = 0.42;
  * edges, so a rest always has its words fully in.
  */
 export const RESTS: number[] = [
-  0, 0.3, 1.7, 2.9, 3.5, 4.3, 4.76, 5.42, 5.98, 6.5, 7.08, 7.58, 8.34, 8.98, 9.58, 10.14, 11.0, 11.68, 12.56, 13.36, 14.42, 15.1, 16.2, 17.72, 18.36, 19.42,
-  20.5, 21.36, 22.12, 22.68, 23.4, 24.34, 25.4, 26.24, 27.72, FILM_LEN,
+  0, 0.32, 1.7, 2.9, 3.5, 4.28, 4.78, 5.44, 5.98, 6.5, 7.08, 7.58, 8.34, 8.98, 9.58, 10.14, 11.0, 11.68, 12.54, 13.42, 14.42, 15.1, 16.2, 17.7, 18.46, 19.42,
+  20.5, 21.36, 22.14, 22.68, 23.4, 24.34, 25.36, 26.32, 27.72, FILM_LEN,
 ];
 
 /** How long autoplay holds on a rest (seconds): time to read what is on screen. */
@@ -83,8 +83,8 @@ export function dwellAt(P: number): number {
   if (P >= FILM_LEN - 0.01) return 0;
   if (P < 0.01) return 1.2;
   // Moments that need to land: the turn's silence, the last image of each half.
-  if ([0.3, 14.42, 15.1, 16.2, 17.72, 27.72].some((r) => Math.abs(r - P) < 0.03)) return 4.4;
-  if ([4.76, 5.42, 7.58, 8.98, 9.58, 22.12].some((r) => Math.abs(r - P) < 0.03)) return 2.2;
+  if ([0.32, 14.42, 15.1, 16.2, 17.7, 27.72].some((r) => Math.abs(r - P) < 0.03)) return 4.4;
+  if ([4.78, 5.42, 7.58, 8.98, 9.58, 22.14].some((r) => Math.abs(r - P) < 0.03)) return 2.2;
   return 3.4;
 }
 

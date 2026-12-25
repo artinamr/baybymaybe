@@ -120,17 +120,19 @@ export function onRing(s: number, lean: number, out: Pose, lift = 0) {
 
 /* ---- the light: pools under the old factory's lamps -------------------------- */
 
-/** The lamps: where each hangs, how wide its pool is, and how bright. */
-export const LAMPS: { x: number; z: number; y: number; r: number; k: number }[] = [
-  { x: -1.5, z: 0.7, y: 4.7, r: 3.4, k: 0.8 },
-  { x: 5.4, z: 1.1, y: 5.1, r: 3.3, k: 1 },
-  { x: 11.0, z: 0.9, y: 5.3, r: 2.9, k: 0.95 },
-  { x: 16.8, z: 0.9, y: 5.4, r: 2.9, k: 1.05 },
-  { x: 24.5, z: 3.0, y: 4.4, r: 2.5, k: 1.15 },
-  { x: 29, z: 1.3, y: 5.0, r: 2.4, k: 1.15 },
-  { x: 33, z: 1.3, y: 5.0, r: 2.4, k: 1.15 },
-  { x: 37, z: 1.3, y: 5.0, r: 2.4, k: 1.15 },
-  { x: 43.8, z: 1.0, y: 5.6, r: 3.2, k: 1 },
+/** How high the lamps hang (their rims). */
+export const LAMP_Y = 10.5;
+/** The lamps: where each hangs, how wide its pool is on the ground, and how bright. */
+export const LAMPS: { x: number; z: number; r: number; k: number }[] = [
+  { x: -3.0, z: 1.2, r: 4.6, k: 0.8 },
+  { x: 5.0, z: 1.8, r: 4.6, k: 1 },
+  { x: 11.6, z: 1.0, r: 3.8, k: 0.85 },
+  { x: 17.0, z: 1.4, r: 4.2, k: 1.1 },
+  { x: 24.6, z: 3.2, r: 4.0, k: 1.15 },
+  { x: 29, z: 1.8, r: 3.3, k: 1.15 },
+  { x: 33, z: 1.8, r: 3.3, k: 1.15 },
+  { x: 37, z: 1.8, r: 3.3, k: 1.15 },
+  { x: 44.4, z: 1.4, r: 4.4, k: 1 },
 ];
 
 export { _e };

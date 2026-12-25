@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { World } from "./world";
+import { loadModels } from "./pack";
 import { makeGpuTimer } from "@/components/stage/gpuTimer";
 import { Clock } from "./clock";
 import { Dom } from "./dom";
@@ -58,7 +59,8 @@ function Director() {
     gl.toneMapping = THREE.NoToneMapping;
     const run = async () => {
       // Let the door paint before the heavy part.
-      await new Promise((r) => setTimeout(r, 30));
+      await Promise.all([loadModels(), new Promise((r) => setTimeout(r, 30))]);
+      if (!alive) return;
       const world = new World(gl, { ...DETECT, reduced: film.reduced });
       film.progress = 0.42;
       world.setSize(size.width, size.height, dpr);
@@ -83,7 +85,7 @@ function Director() {
       if (!alive) return;
       film.progress = 0.82;
       // Draw a few frames from the film's far ends, so every program is ready.
-      for (const P of [0, 2.3, 3.5, 6.0, 8.34, 12.56, 14.4, 16.2, 16.7, 17.7, 20.5, 22.6]) {
+      for (const P of [0, 2.3, 3.5, 6.0, 8.34, 12.56, 14.4, 15.8, 16.2, 16.7, 17.7, 20.5, 21.4, 22.6, 25.4, 26.9]) {
         world.update({ dt: 0, time: 0, P, pointer: { x: 0, y: 0, has: false } });
         world.render(0);
       }
@@ -154,7 +156,7 @@ function Director() {
       } else {
         window.scrollTo(0, 0);
         // The wall writes the film's name; the first words come in under it.
-        requestAnimationFrame(() => r.clock.goto(0.3));
+        requestAnimationFrame(() => r.clock.goto(0.32));
       }
       if (!HUD) document.documentElement.setAttribute("data-st-clean", "");
       if (film.sound && audio.ctx) cmd.sound(true);
@@ -265,6 +267,8 @@ function behindDoor(world: World, pointer: { x: number; y: number; has: boolean 
   world.render(time);
 }
 
+const SHADOWS = { type: THREE.PCFShadowMap };
+
 /** THE FILM: its own canvas. Loaded on /story/ only, behind the door. */
 export default function Film() {
   // The ceiling: the screen's own ratio up to 1.5 (the type is DOM, so the
@@ -276,6 +280,8 @@ export default function Film() {
       gl={{ antialias: false, alpha: false, depth: true, stencil: false, powerPreference: "high-performance" }}
       dpr={start}
       flat
+      // (Left out, the canvas switches the shadow map off again after the world has switched it on.)
+      shadows={SHADOWS}
       frameloop="always"
       style={{ position: "absolute", inset: 0 }}
       onCreated={({ gl }) => {

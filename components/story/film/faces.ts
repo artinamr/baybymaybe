@@ -282,8 +282,6 @@ function chip(c: Ctx, x: number, y: number, w: number, h: number, l1: string, l2
 }
 
 export function drawBubble(c: Ctx, s: Say) {
-  c.fillStyle = C.white;
-  c.fillRect(0, 0, BUBBLE.w, BUBBLE.h);
   const L = 64;
   if (s.k === "dots") return;
   if (s.k === "reply") {
@@ -329,8 +327,6 @@ export function drawBubble(c: Ctx, s: Say) {
 export const SHEET = { w: 900, h: 660 };
 
 function sheetHead(c: Ctx, title: string, right: string) {
-  c.fillStyle = C.white;
-  c.fillRect(0, 0, SHEET.w, SHEET.h);
   text(c, title, 52, 104, { size: 64, weight: 600, color: C.ink, track: -2 });
   if (right) {
     font(c, 30, 600);
@@ -355,7 +351,7 @@ export function drawCalendar(c: Ctx, k: number) {
   c.fillRect(SHEET.w - 54, 204, 2, 404);
   for (let i = 0; i < 4; i++) c.fillRect(x0, 204 + i * 134.6, SHEET.w - 104, 2);
   const slot = (d: number, y: number, h: number, l: string) => {
-    rr(c, x0 + d * cw + 7, y, cw - 12, h, 14, "#efedea");
+    rr(c, x0 + d * cw + 7, y, cw - 12, h, 14, "rgba(255,255,255,0.42)");
     text(c, l, x0 + d * cw + 22, y + 42, { size: 26, color: C.ink2, max: cw - 40 });
   };
   slot(0, 216, 170, "Site");
@@ -404,7 +400,5 @@ export function drawDoc(c: Ctx, kind: "quote" | "invoice", k: number, done: numb
 
 /** The little shelf's label. */
 export function drawForYou(c: Ctx, w: number, h: number) {
-  c.fillStyle = C.white;
-  c.fillRect(0, 0, w, h);
   text(c, "For you", w / 2, h * 0.68, { size: h * 0.54, weight: 600, color: C.indigo, align: "center", track: -h * 0.012 });
 }

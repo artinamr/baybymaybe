@@ -17,8 +17,10 @@ import { B } from "./script";
  *   wall      thousands of small plates turning: a dry rustle, as loud as
  *             the share of the wall that is moving
  *   lost      a falling tone for every customer who leaves
- *   ticks     the clock, faster as the hours fly past (backward at the turn)
- *   stamps    rubber on paper, wood on iron
+ *   ticks     the clock, faster as the hours fly past
+ *   mail      a tile on the pile for every email the badge counts
+ *   presses   iron coming down on paper
+ *   storm     twenty-seven thousand tiles going round you, then laid down
  *   turn      the lamps out one by one; silence; a riser; a sub-bass hit as
  *             the wave goes out over the floor
  *   kept      a bell for every customer who stays, or comes back
@@ -80,6 +82,10 @@ export class Score {
   private subG!: GainNode;
   private roll!: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode };
   private hum!: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode };
+  private wind!: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode };
+  private windPan!: StereoPannerNode;
+  private lastMail = 0;
+  private mailT = 0;
   private mood = "";
   private prevP = -1;
   private tickAcc = 0;
@@ -180,12 +186,15 @@ export class Score {
     // Rolling (our customer), and the machine's hum.
     this.roll = this.loopNoise(300, 1.1, 0);
     this.hum = this.loopNoise(90, 0.6, 0.0);
+    this.windPan = c.createStereoPanner();
+    this.wind = this.loopNoise(320, 0.7, 0, this.windPan);
+    this.windPan.connect(this.bus);
     const humSend = c.createGain();
     humSend.gain.value = 0.6;
     this.hum.g.connect(humSend).connect(this.rev);
   }
 
-  private loopNoise(f: number, q: number, v: number) {
+  private loopNoise(f: number, q: number, v: number, to: AudioNode = this.bus) {
     const c = this.ctx!;
     const src = c.createBufferSource();
     src.buffer = this.noise;
@@ -196,7 +205,7 @@ export class Score {
     bp.Q.value = q;
     const g = c.createGain();
     g.gain.value = v;
-    src.connect(bp).connect(g).connect(this.bus);
+    src.connect(bp).connect(g).connect(to);
     src.start();
     this.loops.push(src);
     return { src, bp, g };
@@ -427,39 +436,6 @@ export class Score {
   }
 
   /** The rise into the flash. */
-  /** Time running backward: a tone winding down and down, wobbling, under the riser. */
-  private unwind(seconds: number) {
-    const c = this.ctx!;
-    const t = c.currentTime;
-    const o = c.createOscillator();
-    o.type = "triangle";
-    o.frequency.setValueAtTime(1400, t);
-    o.frequency.exponentialRampToValueAtTime(70, t + seconds);
-    const w = c.createOscillator();
-    w.type = "sine";
-    w.frequency.value = 6.5;
-    const wg = c.createGain();
-    wg.gain.value = 40;
-    w.connect(wg).connect(o.frequency);
-    const lp = c.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(3000, t);
-    lp.frequency.exponentialRampToValueAtTime(300, t + seconds);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.09, t + 0.3);
-    g.gain.setValueAtTime(0.09, t + seconds - 0.25);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.05);
-    o.connect(lp).connect(g).connect(this.pan(-0.15)).connect(this.bus);
-    const s = c.createGain();
-    s.gain.value = 0.5;
-    g.connect(s).connect(this.rev);
-    o.start(t);
-    w.start(t);
-    o.stop(t + seconds + 0.1);
-    w.stop(t + seconds + 0.1);
-  }
-
   private riser(seconds: number) {
     const c = this.ctx!;
     const t = c.currentTime;
@@ -639,6 +615,22 @@ export class Score {
       }
     }
 
+    // The storm: a wind that goes round the room, and clay on clay in it; thickest as they are laid.
+    const up = range(P, B.rise[0] + 0.2, B.rise[1]) * (1 - range(P, B.settle[0], B.settle[1]));
+    const down = range(P, B.wave[0], B.wave[0] + 0.2) * (1 - range(P, B.settle[0], B.settle[1]));
+    this.wind.g.gain.setTargetAtTime(0.13 * up, t, 0.25);
+    this.wind.bp.frequency.setTargetAtTime(320 + 420 * up + 260 * down + 90 * Math.sin(t * 1.7), t, 0.2);
+    this.windPan.pan.setTargetAtTime(Math.sin(t * 1.1) * 0.8 * up, t, 0.15);
+    const clay = up * 10 + down * 26;
+    if (clay > 0 && Math.random() < dt * clay) this.click(1300 + Math.random() * 2600, 12, 0.03 + 0.05 * down, 0.04, (Math.random() - 0.5) * 1.8, 0, 0.6);
+    // The night's email, one tile on another.
+    const mail = w.jobs.unread;
+    if (fwd && mail > this.lastMail && t - this.mailT > 0.035) {
+      this.mailT = t;
+      this.click(900 + Math.random() * 700, 8, 0.07, 0.04, (Math.random() - 0.5) * 0.4, 0, 0.35);
+    }
+    this.lastMail = mail;
+
     // Events from the world.
     this.secT += dt;
     if (this.secT > 1) {
@@ -683,7 +675,8 @@ export class Score {
     for (const [a, z] of B.type)
       for (let i = 0; i < 5; i++)
         if (crossed(a + ((i + 0.5) / 5) * (z - a))) {
-          this.click(130, 1.4, 0.42, 0.1, 0.15, 0, 0.3);
+          this.click(110, 1.2, 0.5, 0.12, 0.15, 0, 0.35);
+          this.clang(52, 0.05, 0.4, 0.15);
           this.click(1300, 4, 0.1, 0.03, 0.15, 0, 0.35);
         }
     for (const [a, z] of B.move) {
@@ -699,11 +692,10 @@ export class Score {
       for (let i = 0; i < 7; i++) this.click(1100 + Math.random() * 1900, 10, 0.12 - i * 0.012, 0.05, 0.2, i * 0.06 + Math.random() * 0.03, 0.6);
     }
 
-    // The clock: through the night, faster as the hours fly; backward at the turn; 3am.
-    const back = inW(B.back[0], B.back[1]);
-    if (inW(4.9, 7.2) || inW(B.nNight[0], B.nNight[1]) || back) {
+    // The clock: through the night, faster as the hours fly; 3am.
+    if (inW(4.9, 7.2) || inW(B.nNight[0], B.nNight[1])) {
       const speed = Math.min(1, Math.abs(P - prev) / Math.max(dt, 1e-3) / 0.3);
-      this.tickAcc += dt * (1 + (back ? 20 : 9) * speed * (inW(5.6, 6.96) || inW(B.nNight[0], B.nNight[1]) || back ? 1 : 0.2));
+      this.tickAcc += dt * (1 + 9 * speed * (inW(5.6, 6.96) || inW(B.nNight[0], B.nNight[1]) ? 1 : 0.2));
       while (this.tickAcc > 1) {
         this.tickAcc -= 1;
         this.tickN++;
@@ -721,7 +713,6 @@ export class Score {
     if (crossed(B.rise[0] + 0.22)) this.riser(Math.max(2.4, (B.wave[0] - B.rise[0] - 0.22) * 7));
     if (crossed(B.wave[0])) {
       this.hit();
-      this.unwind(3.2);
       this.theme(true);
     }
     if (crossed(B.settle[1])) {

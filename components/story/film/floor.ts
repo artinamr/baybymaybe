@@ -1,142 +1,161 @@
 import * as THREE from "three";
 import { hook } from "./mats";
-import { rnd } from "./line";
-import { settle, smooth } from "./ease";
+import { Batch, block } from "./model";
+import { P } from "./mats";
+import { LAY_AT, PAVE } from "./sea";
 
 /**
- * THE FLOOR: slabs a metre and a half square, dark polished stone on one side
- * and pale on the other. It holds a soft reflection of everything that stands
- * on it (the scene drawn once more from below, small, then blurred by its mip
- * chain). At the turn a wave goes out from the owner and every slab lifts,
- * turns over and sits back down: the same floor, the other side.
- *
- * The strip under the line is not here: the machines stand on turntables
- * (stations.ts) that go over with them.
+ * UNDERFOOT. In the old half a concrete quay with a steel edge carries the
+ * line over the sea of tiles, and a square of it stands out for the one who
+ * turns the wheel. In the new half the same tiles are the floor, laid side by
+ * side as far as you can see: this draws them, once the sea has put them down
+ * (sea.ts), and holds a soft reflection of everything that stands on them.
  */
 
-const S = 1.5;
-const COLS = 62;
-const X0 = -23;
-const Z0 = -10.5;
-const ROWS = 27;
-/** The turntables' strip: |z| under this is theirs. */
-export const STRIP = 1.5;
-/** The hole in the floor for the wheel's own turntable. */
-export const WHEEL_HOLE = { x0: 23.5, x1: 26.5, z0: 1.5, z1: 4.5 };
+/** How far the quay comes toward us, and the square at the wheel. */
+export const QUAY = { x0: -62, x1: 44.35, z0: -1.9, z1: 1.55, h: 2.4 };
+export const STEP = { x0: 17.9, x1: 27.1, z1: 4.3 };
+/** The slot the great wheel turns in. */
+const SLOT = { x1: 24.1, z0: 2.36, z1: 3.08 };
 
-export class Floor {
-  readonly mesh: THREE.InstancedMesh;
-  private centres: { x: number; z: number; d: number }[] = [];
-  private k = -1;
-  readonly u = {
-    tMirror: { value: null as THREE.Texture | null },
-    uMirrorM: { value: new THREE.Matrix4() },
-    uMirror: { value: 1 },
-    uTop: { value: new THREE.Color(0.026, 0.027, 0.032) },
-    uUnder: { value: new THREE.Color(0.74, 0.735, 0.72) },
-  };
-  readonly material: THREE.MeshStandardMaterial;
-
-  constructor() {
-    const g = new THREE.BoxGeometry(S - 0.012, 0.09, S - 0.012);
-    g.translate(0, -0.045, 0);
-    g.deleteAttribute("uv");
-    this.material = floorMat(this.u);
-    for (let r = 0; r < ROWS; r++)
-      for (let c = 0; c < COLS; c++) {
-        const x = X0 + c * S + S / 2;
-        const z = Z0 + r * S + S / 2;
-        if (Math.abs(z) < STRIP) continue;
-        if (x > WHEEL_HOLE.x0 && x < WHEEL_HOLE.x1 && z > WHEEL_HOLE.z0 && z < WHEEL_HOLE.z1) continue;
-        this.centres.push({ x, z, d: Math.hypot(x - 24.4, z - 3) + rnd(r * 91 + c) * 1.8 });
-      }
-    this.mesh = new THREE.InstancedMesh(g, this.material, this.centres.length);
-    this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
-    // After what stands on it: the floor's shader is the dearest, and most of it is hidden.
-    this.mesh.renderOrder = 2;
-    this.wave(0);
-  }
-
-  /** The turn's wave over the floor, 0 none … 1 every slab over. */
-  wave(k: number) {
-    if (k === this.k) return;
-    this.k = k;
-    const m = _m;
-    const R = k * 62;
-    this.centres.forEach((c, i) => {
-      const t = k <= 0 ? 0 : k >= 1 ? 1 : Math.min(1, Math.max(0, (R - c.d) / 11));
-      const a = settle(smooth(t), 0.5) * Math.PI;
-      const up = Math.sin(Math.min(1, t) * Math.PI) * 0.62;
-      _q.setFromAxisAngle(_X, -a);
-      // It turns about its own middle (the box hangs from its top face).
-      _p.set(0, 0.045, 0).applyQuaternion(_q);
-      m.compose(_v.set(c.x - _p.x, up + _p.y - 0.045, c.z - _p.z), _q, _one);
-      this.mesh.setMatrixAt(i, m);
-    });
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
+export function quay() {
+  const g = new THREE.Group();
+  const stone = new Batch();
+  const C: [number, number, number] = [0.135, 0.134, 0.131];
+  const ao = (p: THREE.Vector3) => (p.y > -0.02 ? 1 : 0.35 + 0.65 * Math.max(0, 1 + p.y / 1.3));
+  const w = QUAY.z1 - QUAY.z0;
+  const zc = (QUAY.z1 + QUAY.z0) / 2;
+  // Cast in lengths, a joint between them.
+  const L = 3.72;
+  for (let x = QUAY.x1; x > QUAY.x0; x -= L) stone.add(block(L - 0.016, QUAY.h, w, 0.018), new THREE.Matrix4().makeTranslation(x - L / 2, -QUAY.h / 2, zc), ao, C);
+  const slab = (x0: number, x1: number, z0: number, z1: number) => stone.add(block(x1 - x0, QUAY.h, z1 - z0, 0.018), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, -QUAY.h / 2, (z0 + z1) / 2), ao, C);
+  slab(STEP.x0, SLOT.x1, QUAY.z1 + 0.012, SLOT.z0);
+  slab(STEP.x0, SLOT.x1, SLOT.z1, STEP.z1);
+  slab(SLOT.x1 + 0.012, STEP.x1, QUAY.z1 + 0.012, STEP.z1);
+  const m = new THREE.Mesh(stone.build(), concrete());
+  m.castShadow = m.receiveShadow = true;
+  g.add(m);
+  const steel = new Batch();
+  const edge = (x0: number, x1: number, z: number) => steel.add(block(x1 - x0, 0.1, 0.035, 0.006), new THREE.Matrix4().makeTranslation((x0 + x1) / 2, -0.055, z + 0.008), 0.9, P.steel);
+  edge(QUAY.x0, STEP.x0, QUAY.z1);
+  edge(STEP.x1, QUAY.x1, QUAY.z1);
+  edge(STEP.x0, STEP.x1, STEP.z1);
+  const s = new THREE.Mesh(steel.build(), hook(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.42, metalness: 1 }), { ao: true }));
+  s.receiveShadow = true;
+  g.add(s);
+  return g;
 }
 
-/** The slabs' and the turntables' material: two faces, and the reflection on whichever is up. */
-export function floorMat(u: Floor["u"]) {
-  return hook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.34, metalness: 0, envMapIntensity: 0.8 }), {
-    key: "floor",
-    uniforms: { ...u },
-    vert: { pars: "varying float vTopSide;", begin: "vTopSide = normal.y;" },
+/** Concrete: board marks along it, a little water-stained, worn smooth where feet go. */
+function concrete() {
+  return hook(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.78, metalness: 0, envMapIntensity: 0.9 }), {
+    ao: true,
+    key: "concrete",
+    vert: { pars: "varying vec3 vNrm;", begin: "vNrm = normal;" },
     frag: {
       pars: /* glsl */ `
-uniform sampler2D tMirror;
-uniform mat4 uMirrorM;
-uniform float uMirror;
-uniform vec3 uTop;
-uniform vec3 uUnder;
-varying float vTopSide;
+varying vec3 vNrm;
 float fh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float fnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + vec2(1.0, 1.0)), f.x), f.y);
-}`,
+}
+float cMott, cWet;`,
       color: /* glsl */ `
-float pale = step(vTopSide, 0.0);
-float mott = fnoise(vWPos.xz * 0.9) * 0.6 + fnoise(vWPos.xz * 3.7 + 7.0) * 0.4;
-// Each slab a shade apart, as cut stone is.
-float slab = fh(floor((vWPos.xz - vec2(${X0.toFixed(1)}, ${Z0.toFixed(1)})) / ${S.toFixed(1)}));
-diffuseColor.rgb = mix(uTop * (0.72 + 0.5 * mott + 0.16 * slab), uUnder * (0.965 + 0.025 * mott + 0.02 * slab), pale);`,
-      rough: `roughnessFactor = mix(0.3 + 0.16 * mott, 0.4, pale);`,
-      end: /* glsl */ `
 {
-  vec3 wn = inverseTransformDirection(normal, viewMatrix);
-  float flat_ = smoothstep(0.985, 1.0, wn.y);
-  if (uMirror > 0.001 && flat_ > 0.0) {
-    vec4 muv = uMirrorM * vec4(vWPos, 1.0);
-    vec2 uv = muv.xy / muv.w;
-    vec3 v = normalize(cameraPosition - vWPos);
-    float fres = pow(1.0 - clamp(v.y, 0.0, 1.0), 4.0);
-    float lod = mix(1.6 + 1.6 * mott, 2.6, pale);
-    vec2 px = exp2(lod) / vec2(textureSize(tMirror, 0));
-    vec3 r = textureLod(tMirror, uv, lod).rgb * 0.36;
-    r += textureLod(tMirror, uv + px * vec2(0.8, 0.5), lod).rgb * 0.16;
-    r += textureLod(tMirror, uv + px * vec2(-0.8, 0.5), lod).rgb * 0.16;
-    r += textureLod(tMirror, uv + px * vec2(0.5, -0.9), lod).rgb * 0.16;
-    r += textureLod(tMirror, uv + px * vec2(-0.5, -0.9), lod).rgb * 0.16;
-    r = clamp(r, 0.0, 24.0);
-    float amt = mix(0.14 + 0.62 * fres, 0.05 + 0.4 * fres, pale) * flat_ * uMirror;
-    outgoingLight = outgoingLight * (1.0 - amt * 0.7) + r * amt;
-  }
+  vec2 q = vNrm.y > 0.5 ? vWPos.xz : vec2(vWPos.x, vWPos.y);
+  cMott = fnoise(q * 1.1) * 0.5 + fnoise(q * 4.3 + 7.0) * 0.3 + fnoise(q * 17.0) * 0.2;
+  cWet = smoothstep(0.5, 0.72, fnoise(q * 0.42 + 3.0) * 0.7 + fnoise(q * 1.7) * 0.3);
+  float pore = smoothstep(0.83, 0.93, fnoise(q * 34.0)) * smoothstep(0.012, 0.003, fwidth(q.x));
+  float slab = fh(vec2(floor((vWPos.x - ${QUAY.x1.toFixed(2)}) / 3.72), 3.0));
+  diffuseColor.rgb *= (0.62 + 0.7 * cMott) * (0.9 + 0.2 * slab) * (1.0 - 0.36 * cWet) * (1.0 - 0.45 * pore);
+  // Boards, on its sides.
+  if (vNrm.y < 0.5) { float b = vWPos.y / 0.3; float w = fwidth(b); diffuseColor.rgb *= 1.0 - 0.4 * (1.0 - smoothstep(0.02, 0.05 + w, abs(fract(b) - 0.5))) * clamp(1.0 - w * 2.0, 0.0, 1.0); }
 }`,
+      rough: `roughnessFactor = mix(0.82 - 0.22 * cMott, 0.24, cWet * step(0.5, vNrm.y));`,
     },
   });
 }
 
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
+/** The new floor: the tiles, laid. */
+export class Floor {
+  readonly mesh: THREE.Mesh;
+  readonly u = {
+    tMirror: { value: null as THREE.Texture | null },
+    uMirrorM: { value: new THREE.Matrix4() },
+    uMirror: { value: 1 },
+    /** How far out it is down (m from the owner). */
+    uLaid: { value: 0 },
+  };
+  constructor() {
+    const g = new THREE.PlaneGeometry(260, 150);
+    g.rotateX(-Math.PI / 2);
+    g.translate(24.4, -0.002, 0);
+    g.deleteAttribute("uv");
+    this.mesh = new THREE.Mesh(g, this.mat());
+    this.mesh.receiveShadow = true;
+    this.mesh.renderOrder = 2;
+  }
+  private mat() {
+    return hook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0, envMapIntensity: 0.9 }), {
+      key: "pave",
+      uniforms: this.u,
+      frag: {
+        pars: /* glsl */ `
+uniform sampler2D tMirror;
+uniform mat4 uMirrorM;
+uniform float uMirror;
+uniform float uLaid;
+float fh(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float paveJ;
+${LAY_AT}`,
+        color: /* glsl */ `
+{
+  vec2 q = (vWPos.xz - vec2(${PAVE.x0.toFixed(3)}, ${PAVE.z0.toFixed(3)})) / vec2(${PAVE.w}, ${PAVE.h});
+  vec2 cell = floor(q);
+  vec2 cw = ${PAVE.z0.toFixed(3)} + vec2(0.0);
+  vec2 mid = vec2(${PAVE.x0.toFixed(3)}, ${PAVE.z0.toFixed(3)}) + (cell + 0.5) * vec2(${PAVE.w}, ${PAVE.h});
+  if (uLaid - layAt(length(mid - vec2(24.4, 3.0))) < 16.2) discard;
+  // The joints, as wide as the gap between two tiles; past a few pixels a tile they are only a tone.
+  vec2 f = abs(fract(q) - 0.5) * vec2(${PAVE.w}, ${PAVE.h});
+  vec2 w = max(fwidth(vWPos.xz), vec2(1e-5));
+  vec2 half_ = vec2(0.32, 0.22);
+  vec2 e = smoothstep(half_ - w * 0.75, half_ + w * 0.75, f);
+  vec2 fade = clamp(1.25 - w * 9.0, 0.0, 1.0);
+  paveJ = max(e.x * fade.x, e.y * fade.y);
+  paveJ = max(paveJ, 0.05 * (1.0 - fade.y));
+  float t = fh(cell);
+  diffuseColor.rgb = vec3(0.76, 0.755, 0.745) * (0.965 + 0.05 * t) * (1.0 - 0.62 * paveJ);
+}`,
+        rough: `roughnessFactor = 0.36 + 0.4 * paveJ;`,
+        end: /* glsl */ `
+if (uMirror > 0.001) {
+  vec4 muv = uMirrorM * vec4(vWPos, 1.0);
+  vec2 uv = muv.xy / muv.w;
+  vec3 v = normalize(cameraPosition - vWPos);
+  float fres = 0.05 + 0.95 * pow(1.0 - clamp(v.y, 0.0, 1.0), 4.0);
+  // Each tile lies a hair off level, so the picture in the floor breaks at the joints.
+  vec2 cellq = floor((vWPos.xz - vec2(${PAVE.x0.toFixed(3)}, ${PAVE.z0.toFixed(3)})) / vec2(${PAVE.w}, ${PAVE.h}));
+  uv += (vec2(fh(cellq + 2.0), fh(cellq + 9.0)) - 0.5) * 0.006;
+  float lod = 2.0;
+  vec2 px = exp2(lod) / vec2(textureSize(tMirror, 0));
+  vec3 r = textureLod(tMirror, uv, lod).rgb * 0.36;
+  r += textureLod(tMirror, uv + px * vec2(0.8, 0.5), lod).rgb * 0.16;
+  r += textureLod(tMirror, uv + px * vec2(-0.8, 0.5), lod).rgb * 0.16;
+  r += textureLod(tMirror, uv + px * vec2(0.5, -0.9), lod).rgb * 0.16;
+  r += textureLod(tMirror, uv + px * vec2(-0.5, -0.9), lod).rgb * 0.16;
+  r = clamp(r, 0.0, 24.0);
+  float amt = min(0.72, 0.07 + 0.62 * fres) * uMirror * (1.0 - 0.8 * paveJ);
+  outgoingLight = outgoingLight * (1.0 - amt * 0.82) + r * amt;
+}`,
+      },
+    });
+  }
+}
+
 const _p = new THREE.Vector3();
 const _v = new THREE.Vector3();
-const _one = new THREE.Vector3(1, 1, 1);
-const _X = new THREE.Vector3(1, 0, 0);
-
 /** The reflection: the scene from under the floor, a fraction of the frame's size. */
 export class Mirror {
   readonly rt: THREE.WebGLRenderTarget;
@@ -162,7 +181,6 @@ export class Mirror {
     c.lookAt(_v.x + _p.x, -_v.y - _p.y, _v.z + _p.z);
     c.updateMatrixWorld(true);
     c.projectionMatrix.copy(cam.projectionMatrix);
-    c.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
     // The mirrored picture is flipped left to right: the principal point's shift with it.
     c.projectionMatrix.elements[8] *= -1;
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();

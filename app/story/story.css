@@ -7,17 +7,22 @@
 .st {
   --st-bg: #050507;
   --st-fg: #f4f1ea;
-  --st-dim: color-mix(in oklab, var(--st-fg) 66%, transparent);
-  --st-faint: color-mix(in oklab, var(--st-fg) 40%, transparent);
+  --st-dim: color-mix(in oklab, var(--st-fg) 76%, transparent);
+  --st-faint: color-mix(in oklab, var(--st-fg) 60%, transparent);
   --st-hair: color-mix(in oklab, var(--st-fg) 16%, transparent);
-  --st-glass: color-mix(in oklab, #14141c 62%, transparent);
+  --st-glass: color-mix(in oklab, #14141c 78%, transparent);
+  /* What the controls stand on: never the picture alone, so they read over a lit screen and a dark hall. */
+  --st-pill: rgba(16, 16, 21, 0.66);
+  --st-ground: 5 5 7;
   --st-vh: 100lvh;
 }
 
 /* The new half is daylight: ink on porcelain. */
 html[data-st-light] .st {
   --st-fg: #0a0b10;
-  --st-glass: color-mix(in oklab, #ffffff 72%, transparent);
+  --st-glass: color-mix(in oklab, #ffffff 82%, transparent);
+  --st-pill: rgba(255, 255, 255, 0.7);
+  --st-ground: 240 239 236;
 }
 
 html[data-st] {
@@ -68,7 +73,7 @@ html[data-st-paper] .st-bar {
 .st-bar-title {
   font-size: 13px;
   color: currentColor;
-  opacity: 0.6;
+  opacity: 0.86;
   padding-left: 18px;
   border-left: 1px solid color-mix(in oklab, currentColor 25%, transparent);
   line-height: 1;
@@ -92,7 +97,7 @@ html[data-st-paper] .st-bar {
   font-weight: 500;
   letter-spacing: -0.005em;
   color: inherit;
-  background: color-mix(in oklab, currentColor 7%, transparent);
+  background: var(--st-pill);
   border: 1px solid color-mix(in oklab, currentColor 16%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   backdrop-filter: blur(14px) saturate(1.2);
@@ -104,7 +109,7 @@ html[data-st-paper] .st-bar {
   white-space: nowrap;
 }
 .st-chip:hover {
-  background: color-mix(in oklab, currentColor 14%, transparent);
+  background: color-mix(in oklab, currentColor 12%, var(--st-pill));
   border-color: color-mix(in oklab, currentColor 30%, transparent);
 }
 .st-chip:active {
@@ -380,13 +385,15 @@ html[data-st="nofilm"] .st-count {
 }
 .st-veil::before {
   background:
-    radial-gradient(420px 220px at 100% 0, rgba(4, 4, 6, 0.7) 0%, rgba(4, 4, 6, 0.42) 52%, transparent 100%),
-    linear-gradient(to bottom, rgba(4, 4, 6, 0.62) 0%, rgba(4, 4, 6, 0.32) 30%, transparent 50%);
+    radial-gradient(420px 170px at 0 0, rgba(4, 4, 6, 0.6) 0%, rgba(4, 4, 6, 0.34) 52%, transparent 100%),
+    radial-gradient(420px 220px at 100% 0, rgba(4, 4, 6, 0.42) 0%, rgba(4, 4, 6, 0.24) 52%, transparent 100%),
+    linear-gradient(to bottom, rgba(4, 4, 6, 0.46) 0%, rgba(4, 4, 6, 0.22) 30%, transparent 50%);
 }
 .st-veil::after {
   background:
-    radial-gradient(400px 220px at 100% 0, rgba(240, 239, 235, 0.92) 0%, rgba(240, 239, 235, 0.72) 50%, transparent 100%),
-    linear-gradient(to bottom, rgba(240, 239, 235, 0.72) 0%, rgba(240, 239, 235, 0.36) 30%, transparent 48%);
+    radial-gradient(400px 170px at 0 0, rgba(240, 239, 235, 0.7) 0%, rgba(240, 239, 235, 0.4) 52%, transparent 100%),
+    radial-gradient(400px 220px at 100% 0, rgba(240, 239, 235, 0.6) 0%, rgba(240, 239, 235, 0.4) 50%, transparent 100%),
+    linear-gradient(to bottom, rgba(240, 239, 235, 0.55) 0%, rgba(240, 239, 235, 0.26) 30%, transparent 48%);
 }
 html:not([data-st-light], [data-st-paper]) .st-veil::before,
 html[data-st-light]:not([data-st-paper]) .st-veil::after {
@@ -394,8 +401,8 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
 }
 
 /* ---- the film's words -----------------------------------------------------
-   They stand on the floor of the picture, across its lower third: what it says
-   on the left, what that means on the right. The picture has all the rest. */
+   One block in the lower left: what it says, and under it what that means.
+   The picture has all the rest, and its subjects stand clear of that corner. */
 .st-cards {
   position: fixed;
   inset: 0;
@@ -404,24 +411,29 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   color: var(--st-fg);
   transition: color 500ms ease;
 }
-/* The floor under the words, dark by night and pale by day. */
+/* The corner under the words, dark by night and pale by day; and a thin floor for the controls. */
 .st-cards::before,
 .st-cards::after {
   content: "";
   position: absolute;
-  inset: auto 0 0;
-  height: 56vh;
+  inset: 0;
   opacity: 0;
   transition: opacity 700ms ease;
 }
 .st-cards::before {
-  background: linear-gradient(to top, rgba(4, 4, 6, 0.94) 0%, rgba(4, 4, 6, 0.84) 34%, rgba(4, 4, 6, 0.5) 62%, rgba(4, 4, 6, 0) 100%);
+  background:
+    radial-gradient(74vw 74vh at 0 112%, rgba(5, 5, 7, 0.94) 0%, rgba(5, 5, 7, 0.88) 42%, rgba(5, 5, 7, 0.6) 66%, rgba(5, 5, 7, 0.2) 86%, rgba(5, 5, 7, 0) 100%);
 }
 .st-cards::after {
-  /* (And a paler corner under the title, so the line's lit rail never runs through the words.) */
   background:
-    radial-gradient(54vw 47vh at 0 100%, rgba(240, 239, 235, 0.86) 0%, rgba(240, 239, 235, 0.8) 62%, rgba(240, 239, 235, 0) 100%),
-    linear-gradient(to top, rgba(240, 239, 235, 0.9) 0%, rgba(240, 239, 235, 0.72) 34%, rgba(240, 239, 235, 0.34) 62%, rgba(240, 239, 235, 0) 100%);
+    radial-gradient(70vw 72vh at 0 112%, rgba(240, 239, 236, 0.96) 0%, rgba(240, 239, 236, 0.92) 42%, rgba(240, 239, 236, 0.62) 66%, rgba(240, 239, 236, 0.18) 87%, rgba(240, 239, 236, 0) 100%);
+}
+/* (Said in the middle, the turn has its ground in the middle.) */
+.st-cards:has(.st-card-beat[data-ch="turn"][data-on])::before {
+  background: linear-gradient(to top, rgba(5, 5, 7, 0.82) 0%, rgba(5, 5, 7, 0.62) 18%, rgba(5, 5, 7, 0) 46%);
+}
+.st-cards:has(.st-card-beat[data-ch="turn"][data-on])::after {
+  background: linear-gradient(to top, rgba(238, 237, 234, 0.9) 0%, rgba(238, 237, 234, 0.72) 18%, rgba(238, 237, 234, 0) 44%);
 }
 html:not([data-st-light]) .st-cards::before,
 html[data-st-light] .st-cards::after {
@@ -431,12 +443,8 @@ html[data-st-light] .st-cards::after {
   position: absolute;
   z-index: 1;
   left: var(--g);
-  right: var(--g);
-  bottom: 112px;
-  display: grid;
-  grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr);
-  column-gap: 5vw;
-  align-items: end;
+  bottom: 104px;
+  width: min(46vw, 760px);
   opacity: 0;
   visibility: hidden;
   transform: translateY(-18px);
@@ -474,37 +482,10 @@ html[data-st-light] .st-cards::after {
     transform: none;
   }
 }
-.st-k {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-  font-size: 14px;
-  color: var(--st-dim);
-}
-.st-card[data-on] .st-k {
-  animation: st-fade 700ms ease both;
-}
-.st-k-n {
-  font-family: var(--font-gmono), ui-monospace, monospace;
-  font-size: 12.5px;
-  color: var(--st-fg);
-}
-.st-k-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--indigo-hi);
-}
-.st-k-rule {
-  width: 28px;
-  height: 1px;
-  background: var(--st-hair);
-}
 .st-t {
   font-family: var(--display);
   font-weight: 500;
-  font-size: clamp(36px, 4.15vw, 80px);
+  font-size: clamp(34px, 3.85vw, 76px);
   line-height: 1.02;
   letter-spacing: -0.038em;
   text-wrap: balance;
@@ -513,9 +494,9 @@ html[data-st-light] .st-cards::after {
 .st-l {
   font-size: clamp(17px, 1.32vw, 21px);
   line-height: 1.46;
-  color: color-mix(in oklab, var(--st-fg) 88%, transparent);
-  max-width: 35ch;
-  padding-bottom: 0.35em;
+  color: color-mix(in oklab, var(--st-fg) 94%, transparent);
+  max-width: 40ch;
+  margin-top: clamp(14px, 1.25vw, 22px);
   text-wrap: pretty;
 }
 .st-card[data-on] .st-l {
@@ -531,60 +512,67 @@ html[data-st-light] .st-cards::after {
     transform: none;
   }
 }
-/* The one cited fact takes the line's place when its picture arrives. */
-.st-fact {
+/* The one cited fact takes the line's place when its picture arrives: same spot, so nothing else moves. */
+.st-card-b {
   display: grid;
-  grid-template-rows: 0fr;
-  max-width: 46ch;
-  opacity: 0;
-  transition:
-    grid-template-rows 800ms var(--ease-expo),
-    opacity 600ms ease 120ms;
 }
-.st-fact > * {
-  overflow: hidden;
-  min-height: 0;
+.st-card-b > * {
+  grid-area: 1 / 1;
+}
+.st-card[data-fact] .st-l {
+  animation: none;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    opacity 300ms ease,
+    transform 420ms cubic-bezier(0.5, 0, 0.8, 0.4);
+}
+.st-fact {
+  margin-top: clamp(14px, 1.25vw, 22px);
+  max-width: 44ch;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 300ms ease,
+    transform 420ms ease;
 }
 .st-card[data-fact] .st-fact {
-  grid-template-rows: 1fr auto;
   opacity: 1;
+  transform: none;
+  transition:
+    opacity 700ms ease 260ms,
+    transform 1000ms var(--ease-expo) 260ms;
 }
 .st-fact-t {
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--st-dim);
-  padding-left: 16px;
-  border-left: 1px solid color-mix(in oklab, var(--st-fg) 34%, transparent);
-}
-.st-card[data-fact] .st-fact-t {
-  margin-top: 12px;
+  font-size: clamp(16px, 1.18vw, 19px);
+  line-height: 1.46;
+  color: color-mix(in oklab, var(--st-fg) 94%, transparent);
+  text-wrap: pretty;
 }
 .st-fact-s {
-  max-height: 0;
-  padding-left: 17px;
-  font-size: 12px;
+  margin-top: 7px;
+  font-size: 13px;
   color: var(--st-dim);
 }
-.st-card[data-fact] .st-fact-s {
-  max-height: 3em;
-  margin-top: 6px;
-}
-.st-card-beat {
-  display: block;
-}
 .st-card-beat .st-t {
-  max-width: 26ch;
+  max-width: 19ch;
 }
-/* The turn is said once, large, in the middle. */
-.st-card[data-ch="turn"] {
-  display: block;
+/* The turn: said large; and its answer, in the middle. */
+.st-card-beat[data-ch="turn"] {
+  right: var(--g);
+  width: auto;
   text-align: center;
 }
-.st-card[data-ch="turn"] .st-t {
+.st-card-beat[data-ch="turn"] .st-t {
   max-width: none;
 }
+.st-card[data-ch="turn"]:not(.st-card-beat) {
+  width: 52vw;
+}
 .st-card[data-ch="turn"]:not(.st-card-beat) .st-t {
-  font-size: clamp(48px, 7.2vw, 136px);
+  max-width: 8ch;
+  font-size: clamp(48px, 6.6vw, 124px);
+  line-height: 0.96;
   letter-spacing: -0.048em;
 }
 .st-card[data-ch="turn"]:not(.st-card-beat)[data-on] .w > span {
@@ -767,6 +755,14 @@ html[data-st-hover] #st-stage {
     transform 900ms var(--ease-expo) 300ms,
     color 500ms ease;
 }
+/* Its own ground, whatever the picture is doing under it (and between the words, when theirs is gone). */
+.st-hud::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -64px calc(var(--g) * -1) -22px;
+  background: linear-gradient(to top, rgb(var(--st-ground) / 0.86) 0%, rgb(var(--st-ground) / 0.7) 42%, rgb(var(--st-ground) / 0) 100%);
+}
 html[data-st="film"] .st-hud {
   opacity: 1;
   transform: none;
@@ -788,6 +784,9 @@ html[data-st-paper] .st-hud {
   font-family: var(--font-gmono), ui-monospace, monospace;
   font-size: 11.5px;
   color: var(--st-dim);
+}
+.st-now-n:empty {
+  display: none;
 }
 .st-now-t {
   white-space: nowrap;
@@ -1160,8 +1159,11 @@ html[data-st-paper] .st-hud {
     display: block;
     bottom: 104px;
   }
-  .st-card[data-ch="turn"] {
+  .st-card-beat[data-ch="turn"] {
     text-align: left;
+  }
+  .st-card[data-ch="turn"]:not(.st-card-beat) {
+    width: auto;
   }
   .st-card[data-ch="turn"]:not(.st-card-beat) .st-t {
     font-size: clamp(40px, 12vw, 60px);
@@ -1171,9 +1173,6 @@ html[data-st-paper] .st-hud {
   }
   .st-card-beat .st-t {
     font-size: clamp(28px, 8vw, 40px);
-  }
-  .st-k {
-    margin-bottom: 14px;
   }
   .st-l {
     margin-top: 14px;
@@ -1242,8 +1241,7 @@ html[data-st-paper] .st-hud {
 
 @media (prefers-reduced-motion: reduce) {
   .st-card[data-on] .w > span,
-  .st-card[data-on] .st-l,
-  .st-card[data-on] .st-k {
+  .st-card[data-on] .st-l {
     animation: st-fade 500ms ease both;
   }
   .st-wave {

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { LIGHT, POOL_FN } from "./atmos";
 import type { GpuTimer } from "@/components/stage/gpuTimer";
 
 /**
@@ -53,6 +54,10 @@ export type Grade = {
   aperture: number;
   /** Contact shade, 0 none … 1. */
   ao: number;
+  /** Light standing in the air: how much, and the lamps' and the sun's colours in it. */
+  shafts: number;
+  lampAir: THREE.Vector3;
+  sunAir: THREE.Vector3;
 };
 
 export function makeGrade(): Grade {
@@ -79,6 +84,9 @@ export function makeGrade(): Grade {
     focus: 5,
     aperture: 0,
     ao: 0.8,
+    shafts: 1,
+    lampAir: new THREE.Vector3(),
+    sunAir: new THREE.Vector3(),
   };
 }
 
@@ -286,6 +294,85 @@ void main() {
   gl_FragColor = vec4(s / w, c.g, 0.0, 1.0);
 }`;
 
+/**
+ * LIGHT IN THE AIR: each pixel's line of sight is walked in a few steps; at
+ * each the air asks the same questions a surface does (is it under a lamp, is
+ * there a window above it, is something in the way), so beams stand under the
+ * lamps, and the wheel's spokes and the tiles cut them.
+ */
+const SHAFT_STEPS = 22;
+const SHAFTS = /* glsl */ `
+precision highp float;
+precision highp sampler2DShadow;
+#include <packing>
+uniform sampler2D tDepth;
+uniform sampler2DShadow tShadow;
+uniform mat4 uShadowM;
+uniform mat4 uCamW;
+uniform float uNear;
+uniform float uFar;
+uniform vec4 uProj;
+uniform float uTime;
+uniform vec3 uLamp;
+uniform vec3 uSun;
+uniform vec2 uClear;
+in vec2 vUv;
+${POOL_FN}
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+float smoke(vec3 p) {
+  p += vec3(uTime * 0.12, -uTime * 0.05, uTime * 0.04);
+  return 0.5 + 0.5 * sin(p.x * 0.7 + 1.7 * sin(p.y * 0.55 + p.z * 0.4)) * sin(p.y * 0.9 + 1.3 * sin(p.z * 0.5 + p.x * 0.33));
+}
+void main() {
+  float z = -perspectiveDepthToViewZ(unpackRGBAToDepth(texture(tDepth, vUv)), uNear, uFar);
+  vec3 dir = vec3((vUv * 2.0 - 1.0 + uProj.zw) / uProj.xy, -1.0);
+  vec3 eye = uCamW[3].xyz;
+  vec3 way = mat3(uCamW) * dir;
+  float len = length(way);
+  // Past the line the beams stop: everything they could light is nearer than this.
+  float far_ = min(z, 58.0 / len);
+  float j = ign(gl_FragCoord.xy + fract(floor(uTime * 24.0) * 0.618) * 61.0);
+  float dt = far_ / float(${SHAFT_STEPS});
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < ${SHAFT_STEPS}; i++) {
+    float t = (float(i) + j) * dt;
+    vec3 w = eye + way * t;
+    if (w.y > 30.0) break;
+    float d = dayAt(w);
+    float l = d < 1.0 ? lampsAt(w) : 0.0;
+    float s = d > 0.0 ? max(0.0, windowAt(w) - 0.34) : 0.0;
+    if (l + s < 0.002) continue;
+    vec4 sp = uShadowM * vec4(w, 1.0);
+    vec3 sc = sp.xyz / sp.w;
+    float lit = 1.0;
+    if (sc.x > 0.0 && sc.x < 1.0 && sc.y > 0.0 && sc.y < 1.0 && sc.z < 1.0) lit = texture(tShadow, vec3(sc.xy, sc.z - 0.001));
+    // Close to the lens the air is clear: the beams belong to the hall, not to the subject.
+    float m = (0.62 + 0.76 * smoke(w)) * smoothstep(uClear.x, uClear.y, t * len);
+    sum += (uLamp * l * (1.0 - d) + uSun * s * d) * lit * m;
+  }
+  gl_FragColor = vec4(min(sum * dt * len, vec3(8.0)), clamp(z / 70.0, 0.0, 1.0));
+}`;
+const SHAFT_BLUR = /* glsl */ `
+precision highp float;
+uniform sampler2D tSrc;
+uniform vec2 uDir;
+in vec2 vUv;
+void main() {
+  vec4 c = texture(tSrc, vUv);
+  vec3 s = c.rgb * 0.24;
+  float w = 0.24;
+  for (int i = 1; i <= 4; i++) {
+    float g = i == 1 ? 0.2 : i == 2 ? 0.14 : i == 3 ? 0.08 : 0.04;
+    for (int j = -1; j <= 1; j += 2) {
+      vec4 t = texture(tSrc, vUv + uDir * float(i * j));
+      float k = g * max(0.0, 1.0 - 0.7 * min(1.0, abs(t.a - c.a) / (0.03 + c.a * 0.4)));
+      s += t.rgb * k;
+      w += k;
+    }
+  }
+  gl_FragColor = vec4(s / w, c.a);
+}`;
+
 const COMPOSITE = /* glsl */ `
 precision highp float;
 uniform sampler2D tScene;
@@ -313,6 +400,8 @@ uniform float uPaper;
 uniform float uFXAA;
 uniform sampler2D tSoft;
 uniform sampler2D tAO;
+uniform sampler2D tShafts;
+uniform float uShafts;
 uniform float uAO;
 uniform float uDof;
 uniform float uMaxCoc;
@@ -411,6 +500,9 @@ void main() {
     float ao = texture(tAO, uv).r;
     hdr *= mix(1.0, ao, uAO * (1.0 - smoothstep(1.4, 3.0, luma(hdr))));
   }
+  if (uShafts > 0.0) {
+    hdr += texture(tShafts, uv).rgb * uShafts;
+  }
   vec3 bloom = fin(texture(tBloom, uv).rgb);
   // Give luminous customers a short lens trail. It comes from the light
   // itself, follows its colour, and never adds a white veil over the room.
@@ -504,6 +596,12 @@ export class Post {
   private aoB: THREE.WebGLRenderTarget;
   private aoMat: THREE.ShaderMaterial;
   private aoBlur: THREE.ShaderMaterial;
+  private shaftA: THREE.WebGLRenderTarget;
+  private shaftB: THREE.WebGLRenderTarget;
+  private shaftMat: THREE.ShaderMaterial;
+  private shaftBlur: THREE.ShaderMaterial;
+  /** The light whose shadows cut the beams. */
+  sun: THREE.DirectionalLight | null = null;
   private levels: number;
   private w = 1;
   private h = 1;
@@ -525,8 +623,26 @@ export class Post {
     this.aoB = half(THREE.UnsignedByteType, THREE.LinearFilter);
     this.aoMat = pass(AO, { tDepth: { value: this.depthRT.texture }, uTexel: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 160 }, uProj: { value: new THREE.Vector4() }, uRad: { value: 0.62 } });
     this.aoBlur = pass(AO_BLUR, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+    this.shaftA = half(THREE.HalfFloatType, THREE.LinearFilter);
+    this.shaftB = half(THREE.HalfFloatType, THREE.LinearFilter);
+    this.shaftMat = pass(SHAFTS, {
+      ...LIGHT,
+      tDepth: { value: this.depthRT.texture },
+      tShadow: { value: null },
+      uShadowM: { value: new THREE.Matrix4() },
+      uCamW: { value: new THREE.Matrix4() },
+      uNear: { value: 0.1 },
+      uFar: { value: 160 },
+      uProj: { value: new THREE.Vector4() },
+      uTime: { value: 0 },
+      uLamp: { value: new THREE.Vector3() },
+      uSun: { value: new THREE.Vector3() },
+      uClear: { value: new THREE.Vector2() },
+    });
+    this.shaftBlur = pass(SHAFT_BLUR, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
     this.depthCam.matrixAutoUpdate = false;
     this.depthCam.layers.set(0);
+    this.depthCam.layers.enable(3);
     this.dofDown = pass(DOF_DOWN, {
       tScene: { value: null },
       tDepth: { value: this.depthRT.texture },
@@ -606,6 +722,8 @@ export class Post {
       tSoft: { value: this.softB.texture },
       tAO: { value: this.aoA.texture },
       uAO: { value: 0 },
+      tShafts: { value: this.shaftA.texture },
+      uShafts: { value: 0 },
       uDof: { value: 0 },
       uMaxCoc: { value: 7 },
     });
@@ -639,6 +757,10 @@ export class Post {
     this.softB.setSize(hw, hh);
     this.aoA.setSize(hw, hh);
     this.aoB.setSize(hw, hh);
+    const qw = Math.max(1, Math.round(w / 4));
+    const qh = Math.max(1, Math.round(h / 4));
+    this.shaftA.setSize(qw, qh);
+    this.shaftB.setSize(qw, qh);
     (this.aoMat.uniforms.uTexel.value as THREE.Vector2).set(1 / hw, 1 / hh);
     (this.dofGather.uniforms.uTexel.value as THREE.Vector2).set(1 / hw, 1 / hh);
     // The widest circle: seven half-size pixels at 1920 wide, the same share of the frame at any size.
@@ -653,6 +775,9 @@ export class Post {
     r.setRenderTarget(target);
     r.render(this.quad, this.cam);
   }
+
+  /** Things that need their own way of drawing depth. */
+  also: THREE.Scene | null = null;
 
   /** Draw a frame: the scene into HDR, the bloom, the composite to the screen. */
   render(r: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, g: Grade, time: number) {
@@ -713,7 +838,15 @@ export class Post {
       const bg = scene.background;
       scene.background = null;
       scene.overrideMaterial = this.depthMat;
+      // (The sea only by its own depth, below: it places itself.)
+      dc.layers.disable(3);
       r.render(scene, dc);
+      dc.layers.enable(3);
+      if (this.also) {
+        // (What places itself on the graphics card draws its own depth.)
+        r.autoClear = false;
+        r.render(this.also, dc);
+      }
       scene.overrideMaterial = override;
       scene.background = bg;
       r.setClearColor(clear, alpha);
@@ -745,7 +878,35 @@ export class Post {
       this.blit(r, this.dofDown, this.softA);
       this.blit(r, this.dofGather, this.softB);
     }
+    const shadow = this.sun?.shadow.map?.depthTexture;
+    const beams = (dof || ao) && !!shadow && g.shafts > 0.001;
+    this.comp.uniforms.uShafts.value = beams ? g.shafts : 0;
     if (dof || ao) T?.end();
+    if (beams) {
+      T?.begin("shafts");
+      const pc = camera as THREE.PerspectiveCamera;
+      const e = pc.projectionMatrix.elements;
+      const u = this.shaftMat.uniforms;
+      u.tShadow.value = shadow;
+      (u.uShadowM.value as THREE.Matrix4).copy(this.sun!.shadow.matrix);
+      (u.uCamW.value as THREE.Matrix4).copy(pc.matrixWorld);
+      u.uNear.value = pc.near;
+      u.uFar.value = pc.far;
+      (u.uProj.value as THREE.Vector4).set(e[0], e[5], e[8], e[9]);
+      u.uTime.value = time;
+      (u.uLamp.value as THREE.Vector3).copy(g.lampAir);
+      (u.uSun.value as THREE.Vector3).copy(g.sunAir);
+      (u.uClear.value as THREE.Vector2).set(g.focus * 0.55 + 1.5, g.focus * 1.0 + 11);
+      this.blit(r, this.shaftMat, this.shaftA);
+      const b = this.shaftBlur.uniforms;
+      b.tSrc.value = this.shaftA.texture;
+      (b.uDir.value as THREE.Vector2).set(1 / this.shaftA.width, 0);
+      this.blit(r, this.shaftBlur, this.shaftB);
+      b.tSrc.value = this.shaftB.texture;
+      (b.uDir.value as THREE.Vector2).set(0, 1 / this.shaftA.height);
+      this.blit(r, this.shaftBlur, this.shaftA);
+      T?.end();
+    }
     T?.begin("bloom");
 
     // Bloom: down the chain…
@@ -812,6 +973,10 @@ export class Post {
     this.aoB.dispose();
     this.aoMat.dispose();
     this.aoBlur.dispose();
+    this.shaftA.dispose();
+    this.shaftB.dispose();
+    this.shaftMat.dispose();
+    this.shaftBlur.dispose();
     this.dofDown.dispose();
     this.dofGather.dispose();
     this.down.dispose();

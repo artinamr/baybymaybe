@@ -91,7 +91,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "They come in on the left. Watch where they fall off.",
     beat: "This one is Sam’s. A new deck, 20 square metres.",
     scene:
-      "A dark factory hall with one long production line. White tiles stand on a green belt, each printed with a first name and a job: a deck, a fence, a gate. Fallen tiles already lie on the floor. On the back wall, thousands of small plates turn over to spell “The quiet leak”. The camera comes down to one tile with an amber edge: Sam, new deck, 20 square metres.",
+      "A vast dark hall with one long iron production line under warm lamps. Ivory tiles ride along it, each printed with a first name and a job: a deck, a fence, a gate. Thousands of tiles that fell off before lie in drifts around it. On the back wall, small plates turn over to spell “The quiet leak”. The camera comes down to one tile with an amber edge: Sam, new deck, 20 square metres.",
     machine: "old",
   },
   {
@@ -103,7 +103,7 @@ export const CHAPTERS: StoryChapter[] = [
     fact: { text: "Google’s 2016 global data put likely abandonment at 53% when a mobile page took over three seconds.", source: "google" },
     beat: "Sam waited. 53 of these 100 didn’t.",
     scene:
-      "The belt runs up to a phone the height of a house, with a shutter where the button should be. The screen shows a spinner. The tiles queue. After three seconds they start to tip off the belt, one after another, until 53 of the hundred are on the floor and the wall reads 53%. The shutter lifts and Sam’s tile goes through.",
+      "The belt runs up to a phone the height of a house, with a steel shutter where the button should be. The screen shows a spinner, and the wall counts the seconds. The tiles queue. After three seconds they start to tip off the belt, one after another, until 53 of the hundred are down among the drifts and the wall reads 53%. The shutter lifts and Sam’s tile goes through.",
     machine: "old",
   },
   {
@@ -114,7 +114,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "It arrived at 7:40pm. By morning it’s at the bottom of the pile.",
     beat: "You reply at 9:13am. Eleven others have gone.",
     scene:
-      "The belt climbs and drops Sam’s tile into a giant red in-tray marked Inbox. The clock on the wall runs from 7:40pm through the night. Tiles keep landing on top of Sam’s, and eleven slide off the stack to the floor. At 9:13am Sam’s tile comes out of the bottom.",
+      "The belt climbs and drops Sam’s tile into a tall iron rack marked Inbox. The clock on the wall runs from 7:40pm through the night. Email after email falls out of the dark on top of Sam’s, until a red badge reads 128. Eleven tiles slide off the stack. At 9:13am Sam’s tile comes out of the bottom.",
     machine: "old",
   },
   {
@@ -125,7 +125,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "Once in the spreadsheet. Again in the quote. Again in the invoice.",
     beat: "The deck is built, and Sam has paid.",
     scene:
-      "Three giant rubber stamps stand in a row: Spreadsheet, Quote, Invoice. Each one prints Sam’s name, job and email on the tile from scratch, a line at a time. A claw carries the tile between them, and other tiles are dropped on the way. The last stamp comes down once more: Paid.",
+      "Three iron and brass presses stand in a row: Spreadsheet, Quote, Invoice. Each one prints Sam’s name, job and email on the tile from scratch, a line at a time, while the wall counts once, twice, three times. A claw carries the tile between them, and other tiles are dropped on the way. The last press comes down once more: Paid.",
     machine: "old",
   },
   {
@@ -136,7 +136,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "No thank-you. No review request. No reminder when the deck needs oiling.",
     beat: "A year on, Sam needs you and can’t remember your name.",
     scene:
-      "After the last stamp the belt carries Sam’s tile up a ramp and simply stops in mid-air. The tile teeters at the end and falls on to a heap of others, each one a finished, paid job.",
+      "After the last press the belt carries Sam’s tile up a ramp and stops in mid-air. The tile teeters at the end and falls on to a heap of others, each one a finished, paid job.",
     machine: "old",
   },
   {
@@ -147,7 +147,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "Every enquiry, quote and invoice needs you at the desk, after hours.",
     beat: "It only runs while you do.",
     scene:
-      "The camera follows the drive belts back to one person, a plain white figure, turning a tall red wheel by hand. Everything on the line moves because of that wheel. The camera pulls back until the whole hall is in view and the wall reads 11:47pm.",
+      "The camera goes back along the line to one person, a plain white figure, turning an iron wheel twice their height by hand. Everything on the line moves because of that wheel. The camera pulls back until the whole hall is in view and the wall reads 11:47pm.",
     machine: "old",
   },
   {
@@ -156,7 +156,7 @@ export const CHAPTERS: StoryChapter[] = [
     title: "Let go of the wheel.",
     beat: "Same evening. Same customers. No gaps in the line.",
     scene:
-      "The figure lets go. The wheel runs down, the lamps go out one by one, and there is silence. Then every fallen tile lifts off the floor and hangs in the dark. A wave of light spreads from the figure’s feet: the floor turns over slab by slab, the old machines go under it, the wall flips from black to white, and a new line rises, one white loop with no gaps. The clock runs back to 7:38pm.",
+      "The figure lets go. The wheel runs down, the lamps go out one by one, and there is silence. Then every fallen tile in the hall lifts at once and turns around the figure in one slow storm. Daylight spreads from their feet. The tiles come down in order, side by side, and are the new floor. The old machines go under it, the wall turns from black to white, and a new line rises: one white loop with no gaps. The clock runs back to 7:38pm.",
     machine: "none",
   },
   {
@@ -166,7 +166,7 @@ export const CHAPTERS: StoryChapter[] = [
     title: "The page opens straight away.",
     line: "One clear button and three questions. Sam’s request is sent by 7:40pm.",
     scene:
-      "The same phone, in daylight. The page is already open, with a photo of a deck and one large indigo button, which is the doorway the line runs through. Sam’s tile passes straight through it with the others and comes out marked Sent 7:40pm.",
+      "A new phone, in daylight. The page is already open, with a photo of a deck and one large indigo button, which is the doorway the line runs through. Sam’s tile passes straight through it with the others and comes out marked Sent 7:40pm.",
     machine: "new",
   },
   {

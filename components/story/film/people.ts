@@ -27,6 +27,8 @@ export type Pose = {
   hands: [End, End];
   feet: [End, End];
   visible: number;
+  /** How closed the hands are. */
+  grip: number;
 };
 
 export function newPose(): Pose {
@@ -45,6 +47,7 @@ export function newPose(): Pose {
     hands: [end(), end()],
     feet: [end(), end()],
     visible: 1,
+    grip: 0,
   };
 }
 
@@ -86,6 +89,7 @@ export function blend(a: Pose, b: Pose, k: number, out: Pose): Pose {
       else O.q = A.q ?? B.q ? (O.q ?? new THREE.Quaternion()).copy((k < 0.5 ? A.q ?? B.q : B.q ?? A.q)!) : null;
     }
   out.visible = a.visible + (b.visible - a.visible) * k;
+  out.grip = a.grip + (b.grip - a.grip) * k;
   return out;
 }
 
@@ -107,6 +111,7 @@ export function copyPose(a: Pose, o: Pose): Pose {
       o[key][i].q = a[key][i].q ? (o[key][i].q ?? new THREE.Quaternion()).copy(a[key][i].q!) : null;
     }
   o.visible = a.visible;
+  o.grip = a.grip;
   return o;
 }
 
@@ -114,6 +119,7 @@ export function copyPose(a: Pose, o: Pose): Pose {
 export function apply(fig: Figure, p: Pose) {
   fig.root.visible = p.visible > 0.01;
   if (!fig.root.visible) return;
+  fig.grip = p.grip;
   fig.rest();
   fig.place(p.root.x, p.root.y, p.root.z, p.yaw);
   fig.body(p.hipR[0], p.hipR[1], p.hipR[2], p.spine, p.chest, p.neck, p.head, p.hip);
@@ -153,7 +159,7 @@ export function stand(o: Pose, at: THREE.Vector3, yaw: number, t: number, look: 
   o.yaw = yaw;
   const br = breath(t);
   const sway = wob(t * 0.4, 7) * 0.012;
-  o.hip.set(sway, BODY.hip + 0.029, 0);
+  o.hip.set(sway, BODY.hip - 0.006, 0);
   o.hipR = [0.02, 0, sway * 0.6];
   o.spine = [-0.02, 0, -sway * 0.4];
   o.chest = [-0.02 - br * 0.01, 0, 0];
@@ -171,6 +177,7 @@ export function stand(o: Pose, at: THREE.Vector3, yaw: number, t: number, look: 
     o.feet[i].q = Figure.footQ(F.d(sg * 0.16, 0, 1), o.feet[i].q ?? new THREE.Quaternion());
   }
   o.visible = 1;
+  o.grip = 0.08;
   return o;
 }
 
@@ -254,43 +261,84 @@ export function pointAt(path: THREE.Vector3[], s: number) {
   return path[path.length - 1].clone();
 }
 
+/** The great wheel: its middle, how far out its bars are, and how many. */
+export const WHEEL = { x: 21.12, y: 2.28, z: 2.72, r: 2.92, n: 20 };
+
 /**
- * TURNING THE WHEEL. The owner stands side-on to the camera, facing the wheel
- * (+x), both hands on its handle as it goes round: the back bends as the
- * handle drops and reaches as it passes the far side. `a` is the handle's
- * angle, `grip` 1 (holding) … 0 (let go, the hands fall).
+ * TURNING THE WHEEL. It is half as tall again as the person at it, who stands
+ * at its rim (facing -x), takes a bar with one hand as it comes over, leans
+ * their weight on it all the way down, and reaches up with the other for the
+ * next. `a` is how far the wheel has turned (it comes down on this side).
  */
-export function crank(o: Pose, at: THREE.Vector3, hub: THREE.Vector3, r: number, a: number, t: number, tired: number) {
-  const yaw = Math.PI / 2;
+export function haul(o: Pose, at: THREE.Vector3, a: number, t: number, tired: number) {
+  const yaw = -Math.PI / 2;
   const F = frame(at, yaw);
   o.root.copy(at);
   o.yaw = yaw;
-  const hx = Math.cos(a);
-  const hy = Math.sin(a);
-  const reach = 0.5 + 0.5 * hx;
-  const low = 0.5 - 0.5 * hy;
+  const step = (Math.PI * 2) / WHEEL.n;
+  // Each hand has every other bar: two bars' turn from one catch to the next.
+  const from = 0.0;
+  const hold = 0.58;
+  let lean = 0;
+  let low = 0;
+  let twist = 0;
+  for (let i = 0; i < 2; i++) {
+    const c = a / (2 * step) + (i ? 0.5 : 0);
+    const f = c - Math.floor(c);
+    const bar = (ang: number, out: THREE.Vector3) => out.set(WHEEL.x + WHEEL.r * Math.cos(ang), WHEEL.y + WHEEL.r * Math.sin(ang), WHEEL.z + (i === 0 ? 0.17 : -0.17));
+    const p = _h;
+    let up: number;
+    if (f < hold) {
+      const ang = from - f * 2 * step;
+      bar(ang, p);
+      up = 1 - f / hold;
+      const k = Math.sin((f / hold) * Math.PI);
+      lean += k * 0.6;
+      low += (f / hold) * k;
+      twist += (i ? -1 : 1) * (0.5 - f / hold) * 0.5;
+    } else {
+      // Let go, back past the shoulder, up to the next one.
+      const u = (f - hold) / (1 - hold);
+      const e = u * u * (3 - 2 * u);
+      bar(from - hold * 2 * step, _h1);
+      bar(from + (1 - f) * 2 * step, _h2);
+      p.lerpVectors(_h1, _h2, e);
+      p.x += Math.sin(u * Math.PI) * 0.2;
+      p.y += Math.sin(u * Math.PI) * 0.05;
+      up = e;
+    }
+    // Fingers over the bar; the wrist goes with the arm.
+    const ang = -0.75 + up * 1.35;
+    const fx = -Math.cos(ang);
+    const fy = Math.sin(ang);
+    const fing = _h1.set(fx, fy, 0);
+    const palm = _h2.set(-fy, fx, 0);
+    o.hands[i].q = Figure.handQ(fing, palm, o.hands[i].q ?? new THREE.Quaternion());
+    fing.set(fx, fy, 0);
+    palm.set(-fy, fx, 0);
+    o.hands[i].p.copy(p).addScaledVector(fing, -0.088).addScaledVector(palm, -0.034);
+    o.hands[i].pole.copy(F.d(i === 0 ? 0.7 : -0.7, -0.8, -0.25));
+  }
   const br = 0.5 + 0.5 * Math.sin(t * 2.1);
-  o.hip.set(0.008 * wob(t, 3), BODY.hip - 0.05 - low * 0.07, -0.05 + reach * 0.08);
-  o.hipR = [0.16 + low * 0.14 + tired * 0.05, 0, 0];
-  o.spine = [0.1 + low * 0.16 + tired * 0.06, 0, 0];
-  o.chest = [0.08 + reach * 0.12 + low * 0.1 + br * 0.015, 0, 0];
-  o.neck = [0.06 + tired * 0.1, 0, 0];
-  o.head = [0.1 + tired * 0.16, 0.05 * wob(t * 0.5, 4), 0];
+  o.hip.set(0.015 * wob(t, 3), BODY.hip - 0.055 - low * 0.07, -0.02 + lean * 0.05);
+  o.hipR = [0.1 + lean * 0.1 + low * 0.1 + tired * 0.04, twist * 0.12, 0];
+  o.spine = [0.06 + lean * 0.06 + low * 0.14 + tired * 0.05, twist * 0.16, 0];
+  o.chest = [0.02 + low * 0.12 + br * 0.015, twist * 0.22, 0];
+  o.neck = [-0.06 + tired * 0.16 + low * 0.05, -twist * 0.2, 0];
+  o.head = [-0.08 + tired * 0.24, -twist * 0.2 + 0.05 * wob(t * 0.5, 4), 0];
   o.look = null;
   o.lookK = 0;
   for (let i = 0; i < 2; i++) {
     const sg = i === 0 ? 1 : -1;
-    // The handle runs along z; the left hand (+x of the figure is -z here) is nearer the wheel.
-    const z = hub.z + (i === 0 ? 0.24 : 0.42);
-    const p = new THREE.Vector3(hub.x + r * hx - 0.035, hub.y + r * hy + 0.02, z);
-    o.hands[i].p.copy(p).add(new THREE.Vector3(-0.075, 0.03, 0));
-    o.hands[i].pole.copy(F.d(sg * 0.5, -1, -0.25));
-    o.hands[i].q = Figure.handQ(F.d(0, -0.35, 1), new THREE.Vector3(0.2, -1, 0), o.hands[i].q ?? new THREE.Quaternion());
-    // A braced stance: one foot forward.
-    o.feet[i].p.copy(F.p(sg * 0.13, 0.075, i === 0 ? 0.2 : -0.3));
+    // Braced: one foot forward, against the pull.
+    o.feet[i].p.copy(F.p(sg * 0.13, 0.073, i === 0 ? 0.2 : -0.3));
     o.feet[i].pole.copy(F.d(sg * 0.15, 0.1, 1));
-    o.feet[i].q = Figure.footQ(F.d(sg * 0.2, 0, 1), o.feet[i].q ?? new THREE.Quaternion());
+    o.feet[i].q = Figure.footQ(F.d(sg * 0.25, 0, 1), o.feet[i].q ?? new THREE.Quaternion());
   }
   o.visible = 1;
+  o.grip = 0.86;
   return o;
 }
+const _h = new THREE.Vector3();
+const _h1 = new THREE.Vector3();
+const _h2 = new THREE.Vector3();

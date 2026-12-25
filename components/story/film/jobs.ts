@@ -1,10 +1,11 @@
 import * as THREE from "three";
-import { tablet } from "./model";
+import { tablet, shared } from "./model";
 import { hook } from "./mats";
 import { ATLAS, Board, FORM_LEN, JOBS, T, drawAtlas, drawSam, type SamFace } from "./faces";
 import { B, bedAt, headAt, samB, samBed, samC, samRing, samX, spacingAt } from "./script";
 import { BED_LEAN, LEAN, RING_LEN, TILE, TRAY, X, beltA, beltB, beltC, beltY, newPose, onBelt, onRing, ringS, rnd, turn, type Pose } from "./line";
 import { clamp01, lerp, range, settle, smooth, smoother } from "./ease";
+import { topAt, STORM } from "./sea";
 
 /**
  * THE JOBS: every tile is one customer's job. A hundred of them come down the
@@ -18,10 +19,12 @@ import { clamp01, lerp, range, settle, smooth, smoother } from "./ease";
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const N = 100;
 const SAM = 3;
-/** Tiles already on the floor when the film starts: this has been going on for a while. */
-const OLD = 430;
+/** Those ahead of Sam at the stamps and on the last belt. (The ones lost before them are the sea: sea.ts.) */
+const OLD = 7;
 const USERS = 10;
-const TOTAL = N + OLD + USERS;
+/** The rest of the night's email: it lands on the same pile. */
+const MAIL = 81;
+const TOTAL = N + OLD + USERS + MAIL;
 export const RING_N = 95;
 
 export type Leak = "website" | "inbox" | "admin" | "followup";
@@ -111,6 +114,16 @@ function arc(a: Pose, b: Pose, k: number, up: number, out: Pose) {
   return out;
 }
 
+/** Off the belt's end and into the inbox: over the middle first, then straight down between the rods (never through the cage). */
+function dropIn(a: Pose, b: Pose, u: number, out: Pose) {
+  arc(a, b, u, 0, out);
+  const q = 1 - Math.pow(1 - Math.min(1, u / 0.68), 1.3);
+  out.p.x = lerp(a.p.x, b.p.x, q);
+  out.p.z = lerp(a.p.z, b.p.z, q);
+  if (u < 1) out.p.y = lerp(a.p.y + Math.sin(u * Math.PI) * 0.3, b.p.y, Math.pow(u, 1.9));
+  return out;
+}
+
 /* ---- the crowd's plan ------------------------------------------------------------ */
 
 type Live = {
@@ -140,11 +153,11 @@ function plan() {
     live.push({
       x0,
       tip: t,
-      rest: { x: x0 + (rnd(i) - 0.5) * 0.7, y: 0.012 + rnd(i + 2) * 0.09, z: 0.85 + rnd(i + 7) * 1.25, yaw: (rnd(i + 5) - 0.5) * 2.4, tilt: (rnd(i + 11) - 0.5) * 0.14, roll: (rnd(i + 12) - 0.5) * 0.12, down: rnd(i + 3) < 0.22 },
+      rest: { x: x0 + (rnd(i) - 0.5) * 0.7, y: 0, z: 2.1 + rnd(i + 7) * 1.7, yaw: (rnd(i + 5) - 0.5) * 2.4, tilt: (rnd(i + 11) - 0.5) * 0.14, roll: (rnd(i + 12) - 0.5) * 0.12, down: rnd(i + 3) < 0.22 },
       run: t === Infinity ? X.lip - x0 : Infinity,
       pile: -1,
       slide: Infinity,
-      slideRest: { x: X.tray + (rnd(i + 21) - 0.5) * 2.6, y: 0.012 + rnd(i + 22) * 0.1, z: 1.35 + rnd(i + 23) * 1.3, yaw: (rnd(i + 24) - 0.5) * 2.6, tilt: (rnd(i + 25) - 0.5) * 0.14, roll: (rnd(i + 26) - 0.5) * 0.1, down: rnd(i + 27) < 0.2 },
+      slideRest: { x: X.tray + (rnd(i + 21) - 0.5) * 2.6, y: 0, z: 2.15 + rnd(i + 23) * 1.4, yaw: (rnd(i + 24) - 0.5) * 2.6, tilt: (rnd(i + 25) - 0.5) * 0.14, roll: (rnd(i + 26) - 0.5) * 0.1, down: rnd(i + 27) < 0.2 },
     });
     if (t === Infinity) live[i].pile = n++;
   }
@@ -152,18 +165,13 @@ function plan() {
 }
 const LIVE = plan();
 const PILED = LIVE.map((l, i) => ({ l, i })).filter((x) => x.l.pile >= 0);
-/** The pile: eleven of its tiles slide off in the night (from its upper half, never the lowest few). */
-{
-  const pick = PILED.filter((p) => p.l.pile > 8).sort((a, b) => rnd(a.i + 70) - rnd(b.i + 70)).slice(0, 11);
-  pick.sort((a, b) => a.l.pile - b.l.pile).forEach((p, k) => (p.l.slide = B.slip[0] + 0.1 + (k / 11) * (B.slip[1] - B.slip[0] - 0.16)));
-}
 
 /** How far the first belt has run since the gate opened (Sam rides it; then it races through the night). */
 function beltRun(P: number) {
   if (P < B.drop) return samX(P) - LIVE[SAM].x0;
   const d0 = X.lip - LIVE[SAM].x0;
   const d1 = X.lip - LIVE[N - 1].x0 + 0.5;
-  return lerp(d0, d1, Math.pow(range(P, B.drop + 0.12, B.night[1]), 1.15));
+  return lerp(d0, d1, Math.pow(range(P, B.drop + 0.12, B.night[0] + 0.66), 1.1));
 }
 /** When the belt brings tile i to the lip. */
 const ARRIVE = LIVE.map((l) => {
@@ -177,6 +185,41 @@ const ARRIVE = LIVE.map((l) => {
   }
   return b;
 });
+
+/* ---- the pile: everything that came in overnight, one on another ---- */
+
+type Heap = { at: number; level: number; slide: number; slideRest: Rest; job: boolean };
+const HEAP: Heap[] = [
+  ...PILED.map((p) => ({ at: ARRIVE[p.i], level: 0, slide: Infinity, slideRest: p.l.slideRest, job: true })),
+  ...Array.from({ length: MAIL }, (_, i) => ({
+    // A few through the evening, most of it once the belt has run dry.
+    at: lerp(B.drop + 0.3, B.night[1] + 0.02, Math.pow((i + 0.5) / MAIL, 0.62)),
+    level: 0,
+    slide: Infinity,
+    slideRest: { x: X.tray + (rnd(i + 321) - 0.5) * 4.4, y: 0, z: 2.0 + Math.pow(rnd(i + 323), 1.4) * 3.2, yaw: (rnd(i + 324) - 0.5) * 3, tilt: (rnd(i + 325) - 0.5) * 0.2, roll: (rnd(i + 326) - 0.5) * 0.16, down: rnd(i + 327) < 0.3 },
+    job: false,
+  })),
+];
+HEAP.slice()
+  .sort((a, b) => a.at - b.at)
+  .forEach((h, n) => (h.level = n));
+/** Its top goes over in the night: some of the enquiries with it. Never the lowest ones. */
+{
+  const pick = HEAP.filter((h) => h.level > (h.job ? 12 : 60))
+    .sort((a, b) => rnd(a.level + 70) - rnd(b.level + 70));
+  const go = [...pick.filter((h) => h.job).slice(0, 11), ...pick.filter((h) => !h.job).slice(0, 25)].sort((a, b) => rnd(a.level + 7) - rnd(b.level + 7));
+  // (None before it has landed.)
+  go.forEach((h, k) => (h.slide = Math.max(h.at + 0.12, B.slip[0] + 0.08 + Math.pow(k / go.length, 0.8) * (B.slip[1] - B.slip[0] - 0.14))));
+}
+PILED.forEach((p, k) => {
+  p.l.pile = k;
+  p.l.slide = HEAP[k].slide;
+});
+/** What the inbox says it holds. */
+const unreadAt = (P: number) => HEAP.reduce((n, h) => n + (P >= h.at + 0.02 ? 1 : 0), 0);
+/** The pile stands a little crooked, and leans more the higher it gets. */
+const crook = (level: number, time: number, out: THREE.Vector3) =>
+  out.set(0.05 * Math.sin(level * 0.19) + 0.045 * (rnd(level + 80) - 0.5) + 0.012 * Math.sin(time * 0.9 + level * 0.03) * (level / 60), 0, 0.035 * Math.sin(level * 0.13 + 1.2) + 0.05 * (rnd(level + 81) - 0.5));
 
 /* ---- the other tiles of the day: ahead of Sam at the stamps and on the last belt ---- */
 
@@ -201,73 +244,28 @@ const EDGE = X.end - 0.05;
 const startC = (a: { startX?: number }) => a.startX ?? X.last + 0.25;
 for (const a of AHEAD) if (a.slip === undefined) a.end = RUN.at + RUN.ramp / 2 + (EDGE - startC(a)) / RUN.v;
 
-/** The floor's older losses, laid out once. */
-function litter(): Rest[] {
-  const out: Rest[] = [];
-  const add = (i: number, x: number, z: number, y: number, tilt = 0.12) =>
-    out.push({ x, y, z, yaw: (rnd(i * 1.3 + 5) - 0.5) * 6, tilt: (rnd(i + 0.7) - 0.5) * tilt, roll: (rnd(i + 0.3) - 0.5) * tilt, down: rnd(i * 2.1) < 0.24 });
-  let i = 0;
-  // Before the gate: thickest by the phone, thinning back along the line.
-  for (; i < 130; i++) {
-    const back = Math.pow(rnd(i * 7.1), 1.7) * 17;
-    const x = 6.3 - back;
-    const near = rnd(i * 3.3 + 1);
-    const z = 0.8 + Math.pow(near, 1.5) * (2.5 - back * 0.07);
-    add(i, x, z, 0.004 + (1 - near) * 0.13 * Math.exp(-back / 6) + rnd(i) * 0.02, 0.2);
-  }
-  // Round the tray.
-  for (; i < 185; i++) {
-    const a = rnd(i * 5.3) * Math.PI;
-    const r = 1.25 + Math.pow(rnd(i * 2.9), 1.5) * 1.9;
-    add(i, X.tray + Math.cos(a) * r * 1.1, 0.35 + Math.sin(a) * r, 0.004 + rnd(i) * 0.05);
-  }
-  // Under the claws.
-  for (; i < 230; i++) {
-    const g = [31, 35, 38.1][i % 3];
-    add(i, g + (rnd(i * 4.4) - 0.5) * 1.9, 0.5 + rnd(i * 6.1) * 1.3, 0.004 + rnd(i) * 0.05);
-  }
-  // Behind the line, here and there, in the dark.
-  for (; i < 262; i++) add(i, -6 + rnd(i * 3.1) * 46, -1.9 - rnd(i * 8.3) * 1.8, 0.004 + rnd(i) * 0.03);
-  // Where the belt ends: a heap.
-  for (; i < OLD; i++) {
-    const k = (i - 262) / (OLD - 262);
-    const a = i * 2.399;
-    const r = Math.pow(rnd(i * 9.7), 0.62) * 2.35 * (1 - 0.45 * k);
-    const h = 1.05 * Math.pow(Math.max(0, 1 - r / 2.5), 1.35);
-    const lean = 0.25 + 0.5 * (r / 2.4);
-    out.push({
-      x: X.heap + Math.cos(a) * r * 1.12,
-      y: Math.max(0.004, h * (0.35 + 0.65 * k) + rnd(i) * 0.04),
-      z: 0.35 + Math.sin(a) * r * 0.86,
-      yaw: rnd(i * 1.9) * 6.28,
-      // The heap's tiles lie down its slope.
-      tilt: Math.sin(a) * lean + (rnd(i + 8) - 0.5) * 0.4,
-      roll: -Math.cos(a) * lean + (rnd(i + 9) - 0.5) * 0.4,
-      down: rnd(i * 2.7) < 0.2,
-    });
-  }
-  return out;
-}
-const LITTER = litter();
-
-/** The top of the pile of heap at Sam's landing. */
-const SAM_REST: Rest = { x: X.heap - 0.12, y: 0.98, z: 0.92, yaw: 0.32, tilt: 0.52, roll: 0.06, down: false };
+/** Where Sam's comes down, on the heap past the end. */
+const SAM_REST: Rest = { x: X.heap - 0.12, y: 0, z: 0.92, yaw: 0.32, tilt: 0.34, roll: 0.06, down: false };
 
 /** The pile's height under its nth tile (they lie a little unevenly). */
 const pileY = (n: number) => TRAY.y + 0.03 + n * (TILE.t + 0.007);
 
 /* ---- the turn: every fallen tile rises -------------------------------------------- */
 
-const cloudAt = (i: number, home: THREE.Vector3, out: THREE.Vector3) => {
-  // A slow storm round the owner, who stands clear in the middle of it: each
-  // keeps to the side it came from, near ones pass in front of the lens.
-  const side = Math.sign(home.x - X.wheel) || 1;
-  const a = (rnd(i + 31) - 0.5) * Math.PI * 0.98;
-  const r = 2.3 + Math.pow(rnd(i + 33), 0.72) * 8.4;
-  const flip = rnd(i + 37) < 0.42 ? -side : side;
-  const y = 0.45 + Math.pow(rnd(i + 35), 0.85) * 6.6;
-  return out.set(24.4 + flip * Math.cos(a) * r * 1.18, y, 0.4 + Math.sin(a) * r * 0.7);
+const cloudAt = (i: number, home: THREE.Vector3, P: number, time: number, still: boolean, out: Pose) => {
+  // The same storm as the sea's (sea.ts): the inner arms of it, along the current, faces to the light.
+  const R = STORM.r0 + 0.3 + Math.pow(rnd(i + 33), 0.8) * 6.5;
+  const t = still ? 0 : time;
+  const a = Math.atan2(home.z - 3, home.x - X.wheel) + (rnd(i + 31) - 0.5) * 2.4 + (1.1 * range(P, B.rise[0], B.settle[1]) + 0.012 * t) * (1 + 2.6 / (1 + R * 0.14));
+  const w = Math.sin(a * 3 + R * 0.4 - t * 0.5);
+  out.p.set(X.wheel + Math.cos(a) * R, STORM.y0 + (R - STORM.r0) * STORM.up + (rnd(i + 35) - 0.3) * 1.5 + w * 0.4, 3 + Math.sin(a) * R);
+  _q2.setFromAxisAngle(_yy, -a - Math.PI / 2 + (rnd(i + 55) - 0.5) * 0.5);
+  out.q.setFromAxisAngle(_xx, -(0.72 + 0.34 * w + (rnd(i + 56) - 0.5) * 0.9 + 0.2 * Math.sin(t * (0.7 + rnd(i + 57)) + i)));
+  out.q.premultiply(_q2);
+  return out;
 };
+const _xx = new THREE.Vector3(1, 0, 0);
+const _yy = new THREE.Vector3(0, 1, 0);
 
 export type Counts = {
   lost: Record<Leak, number>;
@@ -281,12 +279,12 @@ type User = { t0: number; x: number; old: boolean; lost: boolean; done: boolean;
 
 const _p = newPose();
 const _p2 = newPose();
+const _p4 = newPose();
 const _p3 = newPose();
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _one = new THREE.Vector3(1, 1, 1);
 const _s = new THREE.Vector3();
-const DRIFT = new THREE.Quaternion();
 const _frustum = new THREE.Frustum();
 const _box = new THREE.Matrix4();
 const _up = new THREE.Vector3(0, 1, 0);
@@ -315,7 +313,10 @@ export class Jobs {
   private atlas: Board;
   private tips = new Prog(N);
   private falls = new Prog(N);
-  private slides = new Prog(N);
+  private slides = new Prog(HEAP.length);
+  private rain = new Prog(MAIL);
+  /** What the inbox's number says. */
+  unread = 0;
   private ahead = new Prog(AHEAD.length);
   private users: User[] = [];
   /** Every tile's place this frame, and whether it is there at all; `cull` hands the renderer the ones that count. */
@@ -330,12 +331,17 @@ export class Jobs {
   private spawnX = 0;
 
   constructor(scene: THREE.Scene) {
+    // Each lands on what already lies there.
+    for (const l of LIVE) l.rest.y = topAt(l.rest.x, l.rest.z);
+    for (const h of HEAP) h.slideRest.y = topAt(h.slideRest.x, h.slideRest.z);
+    SAM_REST.y = topAt(SAM_REST.x, SAM_REST.z) + 0.04;
     const g = tileGeometry();
     this.atlas = new Board(ATLAS.cols * ATLAS.w, ATLAS.rows * ATLAS.h, 1);
     this.atlas.draw("a", drawAtlas);
     this.u.tFace.value = this.atlas.tex;
     for (let i = 0; i < TOTAL; i++) {
-      this.faces[i] = Math.floor(rnd(i * 1.7 + 3) * JOBS.length);
+      // (Steps through the names: no two alike stand near each other.)
+      this.faces[i] = (i * 11 + Math.floor(i / JOBS.length) * 5) % JOBS.length;
       this.tints[i] = rnd(i * 5.1 + 2);
     }
     this.aFace = new THREE.InstancedBufferAttribute(new Float32Array(TOTAL), 1).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
@@ -501,14 +507,9 @@ export class Jobs {
     /** After the silence: up off the floor, round the owner, and on to the new line (or into the wall). */
     const after = (i: number, home: Pose, ringSlot: number, out: Pose): number => {
       const k = smoother(range(P, B.rise[0] + rnd(i + 51) * 0.18, B.rise[1] - 0.14 + rnd(i + 52) * 0.14));
-      cloudAt(i, home.p, _v);
-      // Weightless: they drift and turn, on their own time.
-      const br = this.still ? 0 : 1;
-      _v.x += Math.sin(time * 0.31 + i) * 0.12 * br;
-      _v.y += Math.sin(time * 0.43 + i * 1.7) * 0.12 * br;
-      out.p.lerpVectors(home.p, _v, k);
-      _q.setFromEuler(_e.set((rnd(i + 55) - 0.5) * 1.1 + Math.sin(time * 0.2 + i) * 0.25 * br, (rnd(i + 56) - 0.5) * 1.5 + Math.sin(time * 0.17 + i * 2.1) * 0.3 * br, (rnd(i + 57) - 0.5) * 1.3));
-      out.q.slerpQuaternions(home.q, _q, k);
+      cloudAt(i, home.p, P, time, this.still, _p4);
+      out.p.lerpVectors(home.p, _p4.p, k);
+      out.q.slerpQuaternions(home.q, _p4.q, k);
       // The wave takes them, nearest the owner first.
       const d = Math.abs(out.p.x - X.wheel) / 24;
       const g = smoother(range(P, lerp(B.wave[0] + 0.06, B.settle[0], d) + rnd(i + 58) * 0.1, lerp(B.settle[0] + 0.14, B.settle[1], d)));
@@ -521,10 +522,14 @@ export class Jobs {
         out.q.slerp(_p3.q, smooth(range(kk, 0.25, 1)));
         return 1;
       }
-      // Into the wall: it was one of its plates all along.
-      out.p.lerp(_v.set(out.p.x * 1.06 - 1.5, 1 + rnd(i + 61) * 10.5, -9.8), Math.pow(g, 1.4));
-      out.q.slerp(DRIFT, g);
-      return 1 - smooth(range(g, 0.72, 1)) * 0.98;
+      // The rest come down with the sea, and lie under the new floor.
+      const a = Math.atan2(out.p.z - 3, out.p.x - X.wheel) + (rnd(i + 61) - 0.5) * 0.7;
+      const far = 4 + rnd(i + 62) * 9;
+      _v.set(X.wheel + Math.cos(a) * far * 1.5, -TILE.t * 1.7, 3 + Math.sin(a) * far * 0.8);
+      out.p.lerp(_v, g);
+      out.p.y += Math.sin(g * Math.PI) * 0.8;
+      out.q.slerp(turn(-Math.PI / 2, rnd(i + 63) * 6.28, _q), smooth(range(g, 0.2, 0.95)));
+      return 1;
     };
 
     /* the hundred */
@@ -575,27 +580,24 @@ export class Jobs {
         const u = this.falls.u[i];
         if (u > 0) {
           // Off the lip, over, and flat on the pile (which settles a step when Sam's is drawn out from under it).
-          let n = L.pile;
-          for (const q of PILED) if (q.l.pile < L.pile && P >= q.l.slide + 0.02) n--;
+          const heap = HEAP[L.pile];
           const out1 = smooth(range(P, B.out[0] + 0.1, B.out[1]));
           // The morning: they leave from the bottom, one by one, for the stamps.
           const leave = 7.66 + (L.pile - 1) * 0.1;
-          _p3.p.set(X.tray + (rnd(i + 80) - 0.5) * 0.09, pileY(n) - (TILE.t + 0.007) * out1, (rnd(i + 81) - 0.5) * 0.09);
-          turn(-Math.PI / 2, (rnd(i + 82) - 0.5) * 0.24, _p3.q);
-          arc(_p, _p3, u, 0.55 * (1 - u), _p2);
-          if (u < 1) _p2.p.y = lerp(_p.p.y + Math.sin(u * Math.PI) * 0.25, _p3.p.y, Math.pow(u, 1.9));
+          crook(heap.level, time, _p3.p);
+          _p3.p.add(_v.set(X.tray, pileY(heap.level - this.gone(heap.level, P)) - (TILE.t + 0.007) * out1, 0));
+          turn(-Math.PI / 2, (rnd(i + 82) - 0.5) * 0.3, _p3.q);
+          dropIn(_p, _p3, u, _p2);
           if (L.slide !== Infinity) {
             const s = P >= L.slide;
-            const b2 = this.slides.step(i, s, 1.0, dt, S(L.slide, 0.1));
+            const b2 = this.slides.step(L.pile, s, 1.25, dt, S(L.slide, 0.1));
             if (s) lost.inbox++;
             if (b2 && fwd) this.events.push({ type: "lost", pos: _p2.p.clone() });
-            const su = this.slides.u[i];
-            if (su > 0) slideOff(_p2, L.slideRest, su, _p2);
+            const su = this.slides.u[L.pile];
+            if (su > 0) slideOff(_p2, heap.slideRest, su, _p2);
           } else if (P > leave - 0.4) {
             // Out through the slot and on to the queue for the stamps.
-            const drop = Math.max(0, Math.floor((P - 7.66) / 0.1) + 1);
-            const lift = Math.min(L.pile - 1, Math.max(0, drop));
-            if (P < leave) _p2.p.y -= lift * (TILE.t + 0.007);
+            if (P < leave) _p2.p.y -= this.left(heap.level, P) * (TILE.t + 0.007);
             else {
               const q = (L.pile - 1) % 100;
               const stop = 26.9 - q * 0.78;
@@ -605,7 +607,7 @@ export class Jobs {
                 onBelt(xq, beltB(xq), LEAN, _p3);
                 outOfTray(k2, _p3, _p2);
                 if (k2 >= 1) setShoe(xq, beltB(xq));
-              } else _p2.p.y = Math.max(pileY(0), _p2.p.y - lift * (TILE.t + 0.007));
+              } else k = 0;
             }
           }
         } else copy(_p, _p2);
@@ -617,6 +619,43 @@ export class Jobs {
       }
       if (k <= 0 || _p2.p.x < -24) hide(i);
       else set(i, _p2, k);
+    }
+
+    /* the rest of the night's email: down out of the dark, on to the same pile */
+    this.unread = unreadAt(P);
+    for (let i = 0; i < MAIL; i++) {
+      const id = N + OLD + USERS + i;
+      const h = HEAP[PILED.length + i];
+      const on = P >= h.at;
+      this.rain.step(i, on, 1.1, dt, S(h.at, 0.15));
+      const u = this.rain.u[i];
+      if (u <= 0 || P >= B.settle[1]) {
+        hide(id);
+        continue;
+      }
+      crook(h.level, time, _p2.p);
+      const y = pileY(h.level - this.gone(h.level, P) - this.left(h.level, P)) - (TILE.t + 0.007) * smooth(range(P, B.out[0] + 0.1, B.out[1]));
+      _p2.p.add(_v.set(X.tray, y + 7.2 * (1 - u * u), 0));
+      turn(-Math.PI / 2, (rnd(i + 482) - 0.5) * 0.34, _p2.q);
+      // It comes down turning, and drops flat between the rails.
+      if (u < 1) {
+        const w = (1 - u) * (1 - u);
+        _p2.p.x += (rnd(i + 483) - 0.5) * 0.5 * w;
+        _p2.p.z += (rnd(i + 484) - 0.5) * 0.9 * w;
+        _q2.setFromEuler(_e.set((rnd(i + 485) - 0.5) * 3.4 * w, 0, (rnd(i + 486) - 0.5) * 2.6 * w));
+        _p2.q.premultiply(_q2);
+      }
+      if (h.slide !== Infinity) {
+        this.slides.step(PILED.length + i, P >= h.slide, 1.25, dt, S(h.slide, 0.1));
+        const su = this.slides.u[PILED.length + i];
+        if (su > 0) slideOff(_p2, h.slideRest, su, _p2);
+      }
+      let k = 1;
+      if (rise) {
+        copy(_p2, _p3b);
+        k = after(id, _p3b, -1, _p2);
+      }
+      set(id, _p2, k);
     }
 
     /* those ahead of Sam: they borrow the last of the older tiles' numbers */
@@ -669,21 +708,6 @@ export class Jobs {
     lost.admin += P >= 9.3 ? 2 : P >= 8.3 ? 1 : 0;
     lost.followup += P >= B.fall[0] ? 1 : 0;
 
-    /* the floor's */
-    for (let j = AHEAD.length; j < OLD; j++) {
-      const id = N + j;
-      if (!old) {
-        hide(id);
-        continue;
-      }
-      restPose(LITTER[j], _p);
-      if (rise) {
-        const k = after(id, _p, -1, _p2);
-        if (k <= 0.03) hide(id);
-        else set(id, _p2, k);
-      } else set(id, _p);
-    }
-
     this.userTiles(time, hide, set, setShoe, fwd);
     for (; shoe < 100; shoe++) {
       _m.makeScale(0, 0, 0);
@@ -710,6 +734,19 @@ export class Jobs {
     this.face.draw(JSON.stringify(fc) + bright, (c) => drawSam(c, fc, bright));
   }
   still = false;
+  /** How many have gone from under the tile at this level: over the side in the night… */
+  private gone(level: number, P: number) {
+    let n = 0;
+    for (const h of HEAP) if (h.level < level && P >= h.slide + 0.02) n++;
+    return n;
+  }
+  /** …and out through the slot in the morning. */
+  private left(level: number, P: number) {
+    if (P < 7.66) return 0;
+    let n = 0;
+    for (let k = 1; k < PILED.length; k++) if (HEAP[k].slide === Infinity && HEAP[k].level < level && P >= 7.66 + (k - 1) * 0.1) n++;
+    return n;
+  }
 
   /** Where the loop's nth tile is now (they keep to the back lane, past Sam's). */
   ringPose(n: number, time: number, out: Pose) {
@@ -743,8 +780,7 @@ export class Jobs {
       _pb.p.set(X.tray, pileY(0), 0.02);
       turn(-Math.PI / 2, -0.08, _pb.q);
       const u = range(P, B.drop, B.land);
-      arc(_pa, _pb, u, 0.3, o);
-      if (u < 1) o.p.y = lerp(_pa.p.y + Math.sin(u * Math.PI) * 0.25, _pb.p.y, Math.pow(u, 1.9));
+      dropIn(_pa, _pb, u, o);
     } else if (P < B.move[0][0] - 0.0) {
       _pb.p.set(X.tray, pileY(0), 0.02);
       turn(-Math.PI / 2, -0.08, _pb.q);
@@ -854,7 +890,7 @@ export class Jobs {
             this.counts.yoursLost++;
             if (fwd || true) this.events.push({ type: "lost", pos: _p.p.clone(), user: true });
           }
-          fallOff(_p, { x: x + (rnd(u.t0) - 0.5) * 0.6, y: 0.1, z: 1.7 + rnd(u.t0 + 1) * 0.7, yaw: rnd(u.t0 + 2) - 0.5, tilt: 0.05, roll: 0.03, down: false }, k, _p2);
+          fallOff(_p, { x: x + (rnd(u.t0) - 0.5) * 0.6, y: topAt(x, 2.2 + rnd(u.t0 + 1) * 0.8), z: 2.2 + rnd(u.t0 + 1) * 0.8, yaw: rnd(u.t0 + 2) - 0.5, tilt: 0.05, roll: 0.03, down: false }, k, _p2);
           set(id, _p2, 1 - smooth(clamp01((t - 16) / 2)));
         } else set(id, _p, 1 - smooth(clamp01((t - 16) / 2)));
       } else {
@@ -957,19 +993,18 @@ function aheadPoseAt(A: (typeof AHEAD)[number], P: number, thr: number, u: numbe
     // From where the claw had it.
     const h = A.hops[A.hops.length - 1];
     _j.carry(A.bed + A.hops.length - 1, range(thr, h, h + HOP), out);
-    const rest: Rest = { x: out.p.x + 0.25, y: 0.09, z: 1.25 + rnd(i) * 0.5, yaw: 0.5, tilt: 0.05, roll: 0.03, down: false };
+    const rest: Rest = { x: out.p.x + 0.25, y: topAt(out.p.x + 0.25, 2.1 + rnd(i) * 0.6), z: 2.1 + rnd(i) * 0.6, yaw: 0.5, tilt: 0.05, roll: 0.03, down: false };
     return slideOff(copy(out, _pb), rest, 0.22 + u * 0.78, out);
   }
   onBelt(X.end - 0.05, beltC(X.end - 0.05), LEAN, _pb);
-  const rest: Rest = { x: X.heap + (rnd(i) - 0.5) * 1.6, y: 0.75 + rnd(i + 1) * 0.2, z: 0.6 + rnd(i + 2) * 0.8, yaw: rnd(i + 3) * 2 - 1, tilt: 0.35, roll: (rnd(i + 4) - 0.5) * 0.4, down: rnd(i + 5) < 0.3 };
+  const rest: Rest = { x: X.heap + (rnd(i) - 0.5) * 1.6, y: topAt(X.heap + (rnd(i) - 0.5) * 1.6, 0.6 + rnd(i + 2) * 0.8), z: 0.6 + rnd(i + 2) * 0.8, yaw: rnd(i + 3) * 2 - 1, tilt: 0.35, roll: (rnd(i + 4) - 0.5) * 0.4, down: rnd(i + 5) < 0.3 };
   return fallOff(_pb, rest, u, out);
 }
 
 /* ---- the tile itself --------------------------------------------------------------- */
 
 function tileGeometry() {
-  const g = tablet(TILE.w, TILE.h, TILE.t, TILE.r, 0.009);
-  return g;
+  return shared(tablet(TILE.w, TILE.h, TILE.t, TILE.r, 0.009));
 }
 
 const FACE_VERT = `varying vec2 vTile;\nvarying float vFront;`;
@@ -1028,7 +1063,8 @@ float band = vFront > 0.5 ? smoothstep(-0.0135 - aa, -0.0135 + aa, sd) : 1.0;
 vec3 clayS = vFront > 0.5 ? texture2D(tFace, vec2(vTile.x, 1.0 - vTile.y)).rgb : vec3(1.0);
 diffuseColor.rgb = mix(clayS * 0.9, vec3(1.0, 0.36, 0.06), band);`,
       rough: `if (vFront > 0.5) roughnessFactor = 0.62;`,
-      lit: PRINT_LIT,
+      // (And never lost in a shadow: whatever stands over it, you can read whose it is.)
+      lit: `${PRINT_LIT}\nif (vFront > 0.5) reflectedLight.directDiffuse = max(reflectedLight.directDiffuse, diffuseColor.rgb * 0.3);`,
       emissive: `totalEmissiveRadiance += vec3(1.0, 0.34, 0.05) * band * uGlow;`,
     },
   });

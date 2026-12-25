@@ -1,7 +1,7 @@
 import { CHAPTERS, PARTS, type PartId } from "@/content/story";
 import { CARDS, FACT_DELAY, FILM_LEN, SPANS, cardOn, chapterAt } from "../timeline";
 import { film } from "../store";
-import { B } from "./script";
+import { nightAt } from "./script";
 import type { World } from "./world";
 
 /**
@@ -144,7 +144,7 @@ export class Dom {
     this.set("paper", paper, () => document.documentElement.toggleAttribute("data-st-paper", paper));
 
     // The new half is daylight: the words and controls turn to ink (and back to paper for its one night).
-    const light = P > 16.86 && !(P > B.nNight[0] && P < B.nMorning + 0.08);
+    const light = P > 16.82 && nightAt(P) < 0.5;
     this.set("light", light, () => document.documentElement.toggleAttribute("data-st-light", light));
 
     // Hover a part: what it is in your business. Only the part you moved

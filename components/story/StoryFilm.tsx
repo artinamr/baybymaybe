@@ -43,19 +43,7 @@ function Words({ text, base = 0 }: { text: string; base?: number }) {
   );
 }
 
-/** "01 Your website" → the number and the words, set apart. */
-function Kicker({ text }: { text: string }) {
-  const m = text.match(/^(\d\d)\s+(.*)$/);
-  return (
-    <p className="st-k">
-      {m ? <span className="st-k-n">{m[1]}</span> : <span className="st-k-dot" />}
-      <span className="st-k-rule" />
-      <span>{m ? m[2] : text}</span>
-    </p>
-  );
-}
-
-/** One card: what it says on the left, what that means on the right, both standing on the floor of the picture. */
+/** One card: what it says, and under it what that means. (Where we are is on the bar below it.) */
 function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
   const key = `${c.id}-${part}`;
   if (part === "beat") {
@@ -70,7 +58,6 @@ function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
   return (
     <div className="st-card" data-card={key} data-ch={c.id}>
       <div className="st-card-a">
-        {c.kicker ? <Kicker text={c.kicker} /> : null}
         <p className="st-t">
           <Words text={c.title} />
         </p>

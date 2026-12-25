@@ -176,10 +176,42 @@ export function roundRect(w: number, h: number, r: number, n = 8): [number, numb
 }
 
 /** A rounded slab w x h, `t` thick, centred, its face toward +Z (a phone, a card). */
-export function tablet(w: number, h: number, t: number, r: number, bevel = 0.004): THREE.BufferGeometry {
-  const g = slab(roundRect(w, h, r, 10), t, Math.min(bevel, t * 0.3));
+export function tablet(w: number, h: number, t: number, r: number, bevel = 0.004, corner = 10): THREE.BufferGeometry {
+  const g = slab(roundRect(w, h, r, corner), t, Math.min(bevel, t * 0.3));
   g.translate(0, 0, -t / 2);
   return g;
+}
+
+/** The same shape with its corners shared: a vertex used by several triangles is worked out once. */
+export function shared(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (g.index) return g;
+  const names = Object.keys(g.attributes);
+  const src = names.map((n) => g.getAttribute(n) as THREE.BufferAttribute);
+  const seen = new Map<string, number>();
+  const keep: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i < src[0].count; i++) {
+    let k = "";
+    for (const a of src) for (let e = 0; e < a.itemSize; e++) k += Math.round(a.array[i * a.itemSize + e] * 1e5) + ",";
+    let at = seen.get(k);
+    if (at === undefined) {
+      seen.set(k, (at = keep.length));
+      keep.push(i);
+    }
+    index.push(at);
+  }
+  const o = new THREE.BufferGeometry();
+  names.forEach((n, j) => {
+    const a = src[j];
+    const Kind = a.array.constructor as new (n: number) => Float32Array;
+    const v = new Kind(keep.length * a.itemSize);
+    keep.forEach((i, t) => {
+      for (let e = 0; e < a.itemSize; e++) v[t * a.itemSize + e] = a.array[i * a.itemSize + e];
+    });
+    o.setAttribute(n, new THREE.BufferAttribute(v, a.itemSize, a.normalized));
+  });
+  o.setIndex(index);
+  return o;
 }
 
 /**

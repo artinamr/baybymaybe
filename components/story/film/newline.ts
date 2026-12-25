@@ -1,49 +1,42 @@
 import * as THREE from "three";
-import { Batch, capsule, cutRect, sweep } from "./model";
-import { PHONE, at, block, face, phoneBack, phoneBody, phoneFace, plate, rod, turned } from "./build";
-import { P, SOFT, glow, hook } from "./mats";
-import { Kit, KIT_MATS, type Tables, type Table } from "./tables";
+import { Batch, cutRect, sweep } from "./model";
+import { P, SOFT, glow, part } from "./mats";
+import type { Stage } from "./tables";
 import { BUBBLE, Board, PAGE, SHEET, drawBubble, drawCalendar, drawDoc, drawForYou, drawPageNew, panel, type Say } from "./faces";
 import { RING_LEN, X, ringAt } from "./line";
-import { roundRect } from "./model";
 import { B } from "./script";
 import { range, smooth, smoother } from "./ease";
+import { lit, machine } from "./pack";
+import { phoneGlass } from "./oldline";
 
 /**
  * THE NEW LINE: the same business as one loop. White glaze, brushed metal and
  * a thread of indigo light, and the same things you know, working: the phone
  * with its page there at once, an answer as big as a wall, a calendar, a
  * quote and an invoice that fill themselves in, and at the bend a question a
- * year later that brings the customer round again.
+ * year later that brings the customer round again. (The pieces are modelled in
+ * tools/story3d/new.py; what they say is printed on their glaze.)
  */
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-const BW = 3.9;
-const BH = 2.34;
-const SW = 3.0;
-const SH = 2.2;
-
-/** A speech bubble's outline: a rounded sheet with a tail at the foot. */
-function bubbleOutline(w: number, h: number, r: number, tail: number): [number, number][] {
-  const pts = roundRect(w, h, r, 10);
-  // roundRect runs counter-clockwise from the top right; its foot runs from the lower left corner to the lower right.
-  const i = pts.findIndex(([x, y], k) => k > 20 && y <= -h / 2 + 1e-4 && x > -w / 2 + r - 1e-4);
-  const out = pts.slice();
-  out.splice(i + 1, 0, [tail - 0.3, -h / 2], [tail - 0.12, -h / 2 - 0.3], [tail - 0.02, -h / 2 - 0.36], [tail + 0.06, -h / 2 - 0.3], [tail + 0.24, -h / 2]);
-  return out;
-}
+/** The bubbles: where their middles are. */
+const SAY = { x: X.tray, y: 3.3, z: -1.2 };
+const SAY2 = { x: 41.05, y: 3.24, z: -1.2, k: 0.9 };
+const DESK = V(25.78, 0, 3.02);
+/** The lamp's shade, on the table (its bulb is there; a hand goes to it at six). */
+export const LAMP = V(DESK.x - 0.09, 1.25, DESK.z - 0.23);
+/** The shelf for what needs a person. */
+export const SHELF = { x: 20.7, z: 1.0, y: 1.06 };
 
 type Screen = { board: Board; mat: THREE.MeshBasicMaterial };
 
 export class NewLine {
   readonly beam: THREE.Group;
-  readonly you = new THREE.Group();
   private beamGeo: THREE.BufferGeometry[] = [];
   private posts: { m: THREE.Matrix4; s: number }[] = [];
   private postMesh: THREE.InstancedMesh;
   private light: THREE.MeshBasicMaterial;
-  private halo: THREE.MeshBasicMaterial;
   private page: Screen;
   private say: Screen;
   private say2: Screen;
@@ -53,25 +46,25 @@ export class NewLine {
   private label: Board;
   private dots: THREE.Mesh[] = [];
   private dots2: THREE.Mesh[] = [];
+  private bubbles: { g: THREE.Group; y: number; pop: number }[] = [];
   private dotMat = glow(new THREE.Color(0.105, 0.047, 0.871), 1.6);
   private lampBulb = glow(new THREE.Color(1, 0.78, 0.52), 1);
   /** 0..1 the lamp beside the owner. */
   lamp = 1;
-  readonly tray: Table[] = [];
 
-  constructor(scene: THREE.Scene, tables: Tables) {
-    const screen = (w: number, h: number, s: number): Screen => {
+  constructor(scene: THREE.Scene, stage: Stage) {
+    const screen = (w: number, h: number, s: number, print = true): Screen => {
       const board = new Board(w, h, s);
-      return { board, mat: new THREE.MeshBasicMaterial({ map: board.tex, toneMapped: false }) };
+      // Printed on the glaze: only the ink is there, the light on it is the glaze's own.
+      return { board, mat: new THREE.MeshBasicMaterial({ map: board.tex, toneMapped: false, transparent: print, depthWrite: !print }) };
     };
-    this.page = screen(PAGE.w, PAGE.h, 2.4);
-    this.say = screen(BUBBLE.w, BUBBLE.h, 1.6);
-    this.say2 = screen(BUBBLE.w, BUBBLE.h, 1.6);
-    this.cal = screen(SHEET.w, SHEET.h, 1.5);
-    this.quote = screen(SHEET.w, SHEET.h, 1.5);
-    this.invoice = screen(SHEET.w, SHEET.h, 1.5);
+    this.page = screen(PAGE.w, PAGE.h, 2.8, false);
+    this.say = screen(BUBBLE.w, BUBBLE.h, 1.8);
+    this.say2 = screen(BUBBLE.w, BUBBLE.h, 1.8);
+    this.cal = screen(SHEET.w, SHEET.h, 1.7);
+    this.quote = screen(SHEET.w, SHEET.h, 1.7);
+    this.invoice = screen(SHEET.w, SHEET.h, 1.7);
     this.light = glow(new THREE.Color(0.105, 0.047, 0.871), 3.2);
-    this.halo = glow(new THREE.Color(0.105, 0.047, 0.871), 1.5);
 
     /* the loop itself: a white beam with a thread of light along each edge */
     this.beam = new THREE.Group();
@@ -97,142 +90,88 @@ export class NewLine {
       this.beamGeo.push(g);
     };
     const white = new Batch().add(sweep(path, right, up, cutRect(1.02, 0.15, 0.03, -0.075), false), null, 1, P.porcelain).build();
-    put(white, KIT_MATS.paint);
+    put(white, part(0.26));
+    const groove = part(0.32, 1);
     for (const s of [-1, 1]) {
       put(sweep(path.map((p, i) => p.clone().addScaledVector(right[i], s * 0.511)), right, up, cutRect(0.012, 0.032, 0.002, -0.075), false), this.light, true);
       // A fine groove in the top, where the tiles' feet run.
-      put(new Batch().add(sweep(path.map((p, i) => p.clone().addScaledVector(right[i], s * 0.2)), right, up, cutRect(0.05, 0.006, 0.001, 0.001), false), null, 1, P.alu).build(), KIT_MATS.metal);
+      put(new Batch().add(sweep(path.map((p, i) => p.clone().addScaledVector(right[i], s * 0.2)), right, up, cutRect(0.05, 0.006, 0.001, 0.001), false), null, 1, P.alu).build(), groove);
     }
     scene.add(this.beam);
 
-    /* its posts */
-    const pk = new Batch();
-    pk.add(rod(0.036, 1, 18), null, 1, P.alu);
-    const post = pk.build();
+    /* its legs */
     const spots: { m: THREE.Matrix4; s: number }[] = [];
-    for (let s = 1.6; s < RING_LEN; s += 3.38) {
+    const dir = V(0, 0, 0);
+    for (let s = 1.6; s < RING_LEN; s += 4.6) {
       const p = V(0, 0, 0);
-      ringAt(s, p);
-      spots.push({ m: new THREE.Matrix4().compose(V(p.x, 0, p.z), new THREE.Quaternion(), V(1, p.y - 0.14, 1)), s: s / RING_LEN });
+      ringAt(s, p, dir);
+      const q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(-dir.z, dir.x));
+      spots.push({ m: new THREE.Matrix4().compose(V(p.x, 0, p.z), q, V(1.15, p.y - 0.14, 1)), s: s / RING_LEN });
     }
     this.posts = spots;
-    this.postMesh = new THREE.InstancedMesh(post, KIT_MATS.metal, spots.length);
-    this.postMesh.castShadow = true;
+    const post = machine("post");
+    this.postMesh = new THREE.InstancedMesh(post.geometry, post.material, spots.length);
+    this.postMesh.castShadow = this.postMesh.receiveShadow = true;
     this.postMesh.frustumCulled = false;
     this.beam.add(this.postMesh);
 
     /* the website */
-    const gate = tables.list.find((t) => t.x0 === 5.5)!;
-    this.fill(gate, (k, g) => {
-      const m = at(X.gate, PHONE.h / 2 + 0.02, 0, 0, -Math.PI / 2, 0);
-      k.metal.add(phoneBody(0.16), m, (p) => 0.7 + 0.3 * Math.min(1, p.y / 0.8), [0.8, 0.805, 0.82]);
-      phoneBack(k, m, 0.16, [0.8, 0.805, 0.82], [0.03, 0.03, 0.036]);
-      k.paint.add(block(0.7, 0.03, 2.3, 0.012), at(X.gate, 0.016, 0), 0.9, P.porcelain);
-      const s = new THREE.Mesh(phoneFace(), this.page.mat);
-      s.applyMatrix4(at(X.gate - 0.083, PHONE.h / 2 + 0.02, 0, 0, -Math.PI / 2, 0));
-      g.add(s);
-    });
+    stage.add(X.gate, machine("nphone"), phoneGlass(this.page.mat));
 
-    /* the assistant */
-    const bubble = (g: THREE.Group, k: Kit, x: number, y: number, z: number, w: number, tail: number, scr: Screen, dots: THREE.Mesh[]) => {
-      const sc = w / BW;
-      const h = BH * sc;
-      const m = at(x, y, z);
-      k.paint.add(plate(bubbleOutline(w, h, 0.42 * sc, tail), [], 0.24, 0.06, 5), m, 1, P.porcelain);
-      const edge = new THREE.Mesh(plate(bubbleOutline(w + 0.05, h + 0.05, 0.445 * sc, tail), [], 0.03, 0.006, 1), this.halo);
-      edge.applyMatrix4(at(x, y, z - 0.1));
-      edge.layers.set(SOFT);
-      g.add(edge);
-      const pad = 0.1 * sc;
-      const f = new THREE.Mesh(face(roundRect(w - pad * 2, h - pad * 2, 0.33 * sc, 10), [], w - pad * 2, h - pad * 2), scr.mat);
-      f.applyMatrix4(at(x, y, z + 0.1215));
-      g.add(f);
+    /* the assistant, and the follow-up inside the bend */
+    const print = (scr: Screen, w: number, h: number, z: number) => {
+      const m = new THREE.Mesh(panel(w, h), scr.mat);
+      m.position.z = z;
+      m.layers.set(SOFT);
+      return m;
+    };
+    const bubble = (at: { x: number; y: number; z: number; k?: number }, scr: Screen, dots: THREE.Mesh[]) => {
+      const g = new THREE.Group();
+      const body = machine("bubble");
+      body.material = lit();
+      g.add(body, print(scr, 4.5, 2.7, 0.224));
       for (let i = 0; i < 3; i++) {
-        const o = new THREE.Mesh(new THREE.SphereGeometry(0.15 * sc, 28, 20), this.dotMat);
-        o.position.set(x + (i - 1) * 0.52 * sc, y, z + 0.17);
+        const o = new THREE.Mesh(new THREE.SphereGeometry(0.19, 32, 24), this.dotMat);
+        o.position.set((i - 1) * 0.62, 0, 0.26);
         g.add(o);
         dots.push(o);
       }
-      // It stands on one slim post.
-      k.metal.add(rod(0.03, y - h / 2 + 0.2, 16), at(x + (tail > 0 ? -1 : 1) * w * 0.3, 0, z), 1, P.alu);
-      k.metal.add(turned([[0.0, 0], [0.24, 0], [0.24, 0.012], [0.03, 0.03], [0.0, 0.03]], 40), at(x + (tail > 0 ? -1 : 1) * w * 0.3, 0, z), 0.9, P.alu);
+      g.position.set(at.x, at.y, at.z);
+      g.scale.setScalar(at.k ?? 1);
+      this.bubbles.push({ g, y: at.y, pop: 0 });
+      stage.add(at.x, g);
     };
-    const tray = tables.list.find((t) => t.x0 === 14.5)!;
-    this.fill(tray, (k, g) => bubble(g, k, X.tray, 3.02, -1.12, BW, 0.35, this.say, this.dots));
+    bubble(SAY, this.say, this.dots);
+    bubble(SAY2, this.say2, this.dots2);
 
     /* the shelf where it leaves what needs a person */
-    this.label = new Board(300, 84, 1.6);
-    this.label.draw("l", (c) => drawForYou(c, 300, 84));
-    this.fill(tables.list.find((t) => t.x0 === 19)!, (k, g) => {
-      k.metal.add(rod(0.03, 0.98, 16), at(SHELF.x, 0, SHELF.z), 1, P.alu);
-      k.metal.add(turned([[0.0, 0], [0.22, 0], [0.22, 0.012], [0.03, 0.03], [0.0, 0.03]], 40), at(SHELF.x, 0, SHELF.z), 0.9, P.alu);
-      k.paint.add(block(0.94, 0.05, 0.34, 0.016), at(SHELF.x, 1.0, SHELF.z), 1, P.porcelain);
-      k.paint.add(block(0.94, 0.2, 0.03, 0.01), at(SHELF.x, 0.91, SHELF.z + 0.165), 1, P.porcelain);
-      const m = new THREE.Mesh(panel(0.56, 0.157), hook(new THREE.MeshStandardMaterial({ map: this.label.tex, roughness: 0.4 }), { key: "sign" }));
-      m.position.set(SHELF.x, 0.905, SHELF.z + 0.182);
-      g.add(m);
-    });
+    this.label = new Board(300, 60, 2);
+    this.label.draw("l", (c) => drawForYou(c, 300, 60));
+    const shelf = machine("shelf");
+    shelf.position.set(SHELF.x, 0, SHELF.z);
+    const tag = new THREE.Mesh(panel(0.9, 0.18), new THREE.MeshBasicMaterial({ map: this.label.tex, transparent: true, depthWrite: false, toneMapped: false }));
+    tag.position.set(SHELF.x, 0.92, SHELF.z + 0.278);
+    tag.layers.set(SOFT);
+    stage.add(SHELF.x, shelf, tag);
 
     /* the platform: three sheets */
-    [
-      [this.cal, 26.5],
-      [this.quote, 31],
-      [this.invoice, 35.5],
-    ].forEach(([scr, x0], i) => {
-      const x = X.beds[i];
-      this.fill(tables.list.find((t) => t.x0 === x0)!, (k, g) => {
-        const m = at(x, 2.92, -1.14, -0.045, 0, 0);
-        k.paint.add(plate(roundRect(SW, SH, 0.16, 8), [], 0.14, 0.04, 4), m, 1, P.porcelain);
-        const f = new THREE.Mesh(face(roundRect(SW - 0.1, SH - 0.1, 0.12, 8), [], SW - 0.1, SH - 0.1), (scr as Screen).mat);
-        f.applyMatrix4(at(0, 0, 0.0715).premultiply(m));
-        g.add(f);
-        for (const s of [-1, 1]) {
-          k.metal.add(rod(0.026, 1.95, 16), at(x + s * 1.12, 0, -1.2), 1, P.alu);
-          k.metal.add(turned([[0.0, 0], [0.17, 0], [0.17, 0.012], [0.03, 0.026], [0.0, 0.026]], 36), at(x + s * 1.12, 0, -1.2), 0.9, P.alu);
-        }
-      });
+    [this.cal, this.quote, this.invoice].forEach((scr, i) => {
+      const s = machine("sheet");
+      s.position.set(X.beds[i], 0, -1.2);
+      const lean = new THREE.Group();
+      lean.position.set(X.beds[i], 1.21 + 1.62, -1.2);
+      lean.rotation.x = -0.05;
+      lean.add(print(scr, 3.3, 2.42, 0.0875));
+      stage.add(X.beds[i], s, lean);
     });
 
-    /* the follow-up, inside the bend */
-    this.fill(tables.list.find((t) => t.x0 === 38.5)!, (k, g) => bubble(g, k, 41.05, 3.0, -1.12, 3.5, 0.55, this.say2, this.dots2));
-
-    /* where the wheel was: a table, a lamp, a stool, nothing to turn */
-    this.fill(tables.list.find((t) => t.x0 === 23.5 && t.x1 === 26.5 && t.group.position.z > 1)!, (k, g) => {
-      const x = 25.55;
-      const z = 3.05;
-      k.metal.add(turned([[0.0, 0], [0.27, 0], [0.27, 0.012], [0.035, 0.035], [0.03, 0.7], [0.08, 0.72], [0.0, 0.72]], 44), at(x, 0, z), 1, P.alu);
-      k.paint.add(turned([[0.0, 0.715], [0.44, 0.715], [0.452, 0.728], [0.452, 0.742], [0.44, 0.752], [0.0, 0.752]], 64), at(x, 0, z), 1, P.porcelain);
-      // A laptop, closed. A cup.
-      k.metal.add(block(0.36, 0.018, 0.25, 0.007), at(x - 0.08, 0.763, z + 0.1, 0, 0.3, 0), 1, [0.62, 0.625, 0.64]);
-      k.paint.add(turned([[0.0, 0], [0.032, 0], [0.04, 0.03], [0.043, 0.085], [0.039, 0.085], [0.034, 0.02], [0.0, 0.016]], 28), at(x + 0.26, 0.752, z + 0.16), 1, [0.09, 0.045, 0.6]);
-      // The lamp: a slim arm, a small shade.
-      k.metal.add(turned([[0.0, 0], [0.085, 0], [0.085, 0.012], [0.012, 0.02], [0.0, 0.02]], 32), at(x + 0.12, 0.752, z - 0.2), 1, P.alu);
-      k.metal.add(rod(0.009, 0.46, 12), at(x + 0.12, 0.76, z - 0.2), 1, P.alu);
-      k.metal.add(rod(0.009, 0.24, 12), at(x + 0.12, 1.21, z - 0.2, 0, 0, Math.PI / 2), 1, P.alu);
-      k.paint.add(turned([[0.02, 0.1], [0.045, 0.095], [0.1, 0.0], [0.094, 0.0], [0.042, 0.084], [0.0, 0.088]], 36), at(x - 0.12, 1.12, z - 0.2), 1, P.porcelain);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), this.lampBulb);
-      bulb.position.set(x - 0.12, 1.14, z - 0.2);
-      bulb.layers.set(SOFT);
-      g.add(bulb);
-      // A stool, pushed in.
-      k.paint.add(turned([[0.0, 0.0], [0.19, 0.0], [0.2, 0.02], [0.2, 0.045], [0.18, 0.06], [0.0, 0.06]], 40), at(x + 0.62, 0.46, z + 0.3), 1, P.porcelain);
-      for (let i = 0; i < 3; i++) {
-        const a = (i / 3) * Math.PI * 2 + 0.5;
-        k.metal.add(capsule(0.47, 0.012, 0.012, 10), at(x + 0.62 + Math.cos(a) * 0.17, 0.012, z + 0.3 + Math.sin(a) * 0.17, Math.sin(a) * -0.14, 0, Math.cos(a) * 0.14), 1, P.alu);
-      }
-    });
-  }
-
-  private fill(t: Table, fn: (k: Kit, g: THREE.Group) => void) {
-    const g = (t.neu.children[0] as THREE.Group).children[0] as THREE.Group;
-    const k = new Kit();
-    fn(k, g);
-    for (const key of ["paint", "metal", "matte"] as const) {
-      if (k[key].empty) continue;
-      const m = new THREE.Mesh(k[key].build(), KIT_MATS[key]);
-      m.castShadow = m.receiveShadow = true;
-      g.add(m);
-    }
+    /* where the wheel was: a table, a lamp, a chair, nothing to turn */
+    const desk = machine("desk");
+    desk.position.copy(DESK);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 18, 14), this.lampBulb);
+    bulb.position.copy(LAMP);
+    bulb.layers.set(SOFT);
+    stage.add(DESK.x, desk, bulb);
   }
 
   reprint() {
@@ -261,11 +200,10 @@ export class NewLine {
     }
     if (P < B.wave[0]) return;
 
-    for (const s of [this.page, this.say, this.say2, this.cal, this.quote, this.invoice]) s.mat.color.setScalar(white);
+    this.page.mat.color.setScalar(white);
     // The light in the beam breathes, and runs a little brighter as Sam's tile passes each station.
     const br = 1 + 0.12 * Math.sin(time * 1.1);
     this.light.color.setRGB(0.105, 0.047, 0.871).multiplyScalar(3.0 * br);
-    this.halo.color.setRGB(0.105, 0.047, 0.871).multiplyScalar(1.5 + 0.5 * Math.sin(time * 1.6));
 
     this.page.board.draw(P > B.nTap && P < B.nPass + 0.1 ? "p1" : "p0", (c) => drawPageNew(c, P > B.nTap && P < B.nPass + 0.1 ? 1 : 0));
 
@@ -301,13 +239,9 @@ export class NewLine {
     d.forEach((o, i) => {
       o.visible = on;
       const k = Math.max(0, Math.sin(time * 4.2 - i * 0.85));
-      o.position.y = 3.02 + 0.13 * k;
+      o.position.y = 0.16 * k;
       o.scale.setScalar(0.86 + 0.2 * k);
     });
   }
 }
 const _m = new THREE.Matrix4();
-
-/** The shelf for what needs a person. */
-export const SHELF = { x: 20.7, z: 0.98, y: 1.03 };
-export type { Table };

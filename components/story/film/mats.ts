@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { LAMPS } from "./line";
+import { AIR_FN, LIGHT, POOL_FN } from "./atmos";
 
 /**
  * THE FACTORY'S MATERIALS AND ITS LIGHT.
@@ -37,62 +37,7 @@ export const P: Record<string, [number, number, number]> = {
   inkpart: [0.02, 0.021, 0.026],
 };
 
-/** Shared by every material (and written once a frame by the world). */
-export const LIGHT = {
-  uDay: { value: 0 },
-  /** The turn's daylight spreads over the floor from the owner: how far it has got (m), and whether it is on its way (1) or done (0). */
-  uDayR: { value: 0 },
-  uSpread: { value: 0 },
-  uPools: { value: LAMPS.map((l) => new THREE.Vector4(l.x, l.z, l.r, 0)) },
-  uFill: { value: 0 },
-  /** The way to the sun: its light comes in through the roof (a sawtooth's long windows), so it lies in slanted panes. */
-  uSunDir: { value: new THREE.Vector3(-0.46, 0.78, 0.41) },
-};
-
-const POOL_GLSL = /* glsl */ `
-uniform float uDay;
-uniform float uDayR;
-uniform float uSpread;
-uniform float uFill;
-uniform vec3 uSunDir;
-uniform vec4 uPools[${LAMPS.length}];
-varying vec3 vWPos;
-float dayAt(vec3 w) {
-  float d = length(w.xz - vec2(24.4, 3.0)) + w.y * 0.5;
-  return mix(uDay, smoothstep(0.0, 1.0, (uDayR - d) / 8.0), uSpread);
-}
-/** Is the sun on this point? Follow its light back up to the roof and see if there is glass there. */
-float windowAt(vec3 w) {
-  float up = 21.0 - w.y;
-  vec2 q = w.xz + uSunDir.xz * (up / max(uSunDir.y, 0.2));
-  float soft_ = 0.16 + 0.022 * up;
-  float sx = abs(fract(q.x / 8.0 + 0.56) - 0.5) * 8.0;
-  float m = 1.0 - smoothstep(2.35 - soft_, 2.35 + soft_, sx);
-  // The glazing bars: one down the middle, one every couple of metres.
-  float bar = min(abs(sx), (0.5 - abs(fract(q.y / 2.4) - 0.5)) * 2.4);
-  m *= 0.5 + 0.5 * smoothstep(0.0, 0.1 + soft_, bar);
-  // Thin cloud: no two panes quite as bright.
-  m *= 0.86 + 0.14 * sin(q.x * 0.31 + sin(q.y * 0.17) * 1.3);
-  return 0.2 + 1.0 * m;
-}
-float poolMask(vec3 w) {
-  // (By day the lamps are out, by night there is no window: only one of the two is worked out, but in the turn.)
-  float d = dayAt(w);
-  if (d >= 1.0) return windowAt(w);
-  float m = uFill;
-  // A lamp's cone is narrower near the lamp: the pool widens to the floor.
-  float up = clamp(w.y / 5.0, 0.0, 1.0);
-  for (int i = 0; i < ${LAMPS.length}; i++) {
-    if (uPools[i].w <= 0.0) continue;
-    vec2 p = w.xz - uPools[i].xy;
-    float r = uPools[i].z * (1.12 - 0.62 * up);
-    float q = dot(p, p) / (r * r);
-    m += uPools[i].w * (exp(-q * 1.5) * 0.92 + 0.08 * exp(-q * 0.28));
-  }
-  if (d <= 0.0) return min(m, 1.6);
-  return mix(min(m, 1.6), windowAt(w), d);
-}
-`;
+export { LIGHT };
 
 // A light found dark at a pixel is skipped there (three shades every light everywhere).
 if (!THREE.ShaderChunk.lights_fragment_begin.includes("if ( directLight.visible ) RE_Direct")) {
@@ -106,16 +51,16 @@ if (!LIGHTS.includes("poolMask")) throw new Error("story: three's light loop has
 const SPREAD = /* glsl */ `
 {
   float sp = mix(1.0, 0.05 + 0.95 * dayAt(vWPos), uSpread);
-  reflectedLight.indirectDiffuse *= sp;
-  reflectedLight.indirectSpecular *= sp;
+  reflectedLight.indirectDiffuse *= sp * uShade;
+  reflectedLight.indirectSpecular *= sp * uShade;
 }`;
 
 type Hook = {
-  /** Baked occlusion in `aAO`. */
-  ao?: boolean;
+  /** Baked occlusion in `aAO` (or, "attr", written to vAO by `vert.begin`). */
+  ao?: boolean | "attr";
   uniforms?: Record<string, THREE.IUniform>;
   vert?: { pars?: string; begin?: string; normal?: string };
-  frag?: { pars?: string; color?: string; rough?: string; emissive?: string; lit?: string; end?: string };
+  frag?: { pars?: string; color?: string; rough?: string; metal?: string; emissive?: string; lit?: string; end?: string };
   key?: string;
 };
 
@@ -124,9 +69,9 @@ export function hook<M extends THREE.MeshStandardMaterial>(m: M, h: Hook = {}): 
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, LIGHT, h.uniforms ?? {});
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vWPos;\n${h.ao ? "attribute float aAO;\nvarying float vAO;" : ""}\n${h.vert?.pars ?? ""}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 vWPos;\n${h.ao === true ? "attribute float aAO;" : ""}\n${h.ao ? "varying float vAO;" : ""}\n${h.vert?.pars ?? ""}`)
       .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${h.vert?.normal ?? ""}`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${h.ao ? "vAO = aAO;" : ""}\n${h.vert?.begin ?? ""}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${h.ao === true ? "vAO = aAO;" : ""}\n${h.vert?.begin ?? ""}`)
       .replace(
         "#include <project_vertex>",
         `#include <project_vertex>
@@ -139,9 +84,10 @@ export function hook<M extends THREE.MeshStandardMaterial>(m: M, h: Hook = {}): 
 }`
       );
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", `#include <common>\n${POOL_GLSL}\n${h.ao ? "varying float vAO;" : ""}\n${h.frag?.pars ?? ""}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 vWPos;\n${POOL_FN}\n${AIR_FN}\n${h.ao ? "varying float vAO;" : ""}\n${h.frag?.pars ?? ""}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${h.frag?.color ?? ""}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${h.frag?.rough ?? ""}`)
+      .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\n${h.frag?.metal ?? ""}`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${h.frag?.emissive ?? ""}`)
       .replace("#include <lights_fragment_begin>", LIGHTS)
       .replace(
@@ -151,10 +97,17 @@ export function hook<M extends THREE.MeshStandardMaterial>(m: M, h: Hook = {}): 
 ${SPREAD}
 reflectedLight.indirectDiffuse *= vAO;
 reflectedLight.indirectSpecular *= mix(1.0, vAO, 0.7);
-reflectedLight.directDiffuse *= mix(1.0, vAO, 0.35);`
+reflectedLight.directDiffuse *= mix(1.0, vAO, 0.35);
+${h.frag?.lit ?? ""}`
           : `#include <aomap_fragment>\n${SPREAD}\n${h.frag?.lit ?? ""}`
       )
-      .replace("#include <opaque_fragment>", `${h.frag?.end ?? ""}\n#include <opaque_fragment>`);
+      .replace("#include <opaque_fragment>", `${h.frag?.end ?? ""}
+{
+  vec4 air = airTo(cameraPosition, vWPos);
+  outgoingLight = mix(outgoingLight, air.rgb, air.a);
+}
+#include <opaque_fragment>`)
+      .replace("#include <fog_fragment>", "");
   };
   m.customProgramCacheKey = () => `factory-${h.ao ? 1 : 0}-${h.key ?? ""}`;
   return m;
@@ -172,9 +125,30 @@ export function glow(color: THREE.ColorRepresentation, k = 1) {
   return m;
 }
 
-/** The figure's skin (figure.ts): a soft satin. */
-export function satinMat(color: THREE.ColorRepresentation, rough = 0.5, metal = 0) {
-  return hook(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { ao: true });
+/** Alone in the light (the turn): the figure's own key. */
+export const KEY = { value: 0 };
+/** The figure's skin (figure.ts): plaster. Its lights hold short of white, and its shade stays open (some sky from above, some warmth off the floor), so it is all form. */
+export function plasterMat(color: THREE.ColorRepresentation, rough = 0.6) {
+  return hook(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 }), {
+    ao: true,
+    key: "plaster",
+    uniforms: { uKey: KEY },
+    frag: {
+      pars: "uniform float uKey;",
+      lit: /* glsl */ `{
+  reflectedLight.directDiffuse *= 1.0 + 1.6 * uKey;
+  float e = max(reflectedLight.directDiffuse.r, 1e-4) / max(diffuseColor.r, 0.02);
+  vec3 wn = inverseTransformDirection(normal, viewMatrix);
+  float dk = 1.0 - dayAt(vWPos);
+  // (By day everything round it is white: it may go nearly as bright.)
+  float knee = mix(0.86, 0.4, dk);
+  reflectedLight.directDiffuse *= min(1.0, (knee + (e - knee) * 0.26) / max(e, 1e-4));
+  vec3 open_ = mix(vec3(0.085, 0.068, 0.052), vec3(0.085, 0.092, 0.11), 0.5 + 0.5 * wn.y) + uKey * 0.16 * (0.6 + 0.4 * wn.z);
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * open_ * dk * vAO;
+  reflectedLight.directSpecular *= 0.35;
+}`,
+    },
+  });
 }
 
 /** What the lens, the occlusion and the reflection skip: glass, light, beams. */

@@ -1,32 +1,35 @@
 import * as THREE from "three";
 import { text, type Ctx } from "./ui";
-import { hook } from "./mats";
-import { LAMPS, rnd } from "./line";
+import { AIR_FN, LIGHT, POOL_FN } from "./atmos";
+import { LAMPS } from "./line";
 
 /**
- * THE WALL: the factory's back wall is twenty thousand small plates, each on
- * its own pin, dark on one face and pale on the other. Turn them and they
- * make a picture: the time, a number, a moon. It is a display with weight
- * (each plate is a sprung thing that takes its moment to come round), so any
- * change runs across it as a wave, and scrubbing back plays it back.
+ * THE WALL: the far end of the hall is a hundred and fifteen metres of small
+ * plates, seventy thousand of them, each on its own pin, dark on one face and
+ * pale on the other. Turn them and they make a picture: the time, a number, a
+ * moon. It is a display with weight (each plate is a sprung thing that takes
+ * its moment to come round), so any change runs across it as a wave.
  *
- * At night the wall is dark and its pictures pale. The turn sends one wave
- * out from the owner that leaves every plate pale side out: day. After it the
- * dark faces, out of sight, take the brand's indigo, and draw in that.
+ * It costs one flat card. The plates' springs are worked out on the graphics
+ * card, a pixel to a plate; the card's shader then finds, for every point of
+ * the picture, which plate the eye meets there and how it is turned.
+ *
+ * At night the wall is dark and its pictures pale. The turn sends one wave out
+ * from the owner that leaves every plate pale side out: day. After it the dark
+ * faces, out of sight, take the brand's indigo, and draw in that.
  */
 
-export const PITCH = 0.27;
-export const COLS = 342;
-export const ROWS = 60;
-const X0 = -23.5;
-const Y0 = 0.1;
-export const WALL_Z = -10;
+export const PITCH = 0.24;
+export const COLS = 480;
+export const ROWS = 170;
+/** Past its ends the wall goes on, with nothing to say (columns). */
+const PAST = 260;
+const X0 = 24.4 - (COLS * PITCH) / 2;
+const Y0 = -2.6;
+export const WALL_Z = -36;
 const N = COLS * ROWS;
-/** The picture is drawn this many times larger, then averaged down to one value a plate. */
+/** The picture is printed across the plates this many times finer than they are; averaged down, it says which of them must turn. */
 const OVER = 4;
-
-export const wallX = (col: number) => X0 + (col + 0.5) * PITCH;
-export const wallY = (row: number) => Y0 + (row + 0.5) * PITCH;
 
 /** Ripples that can be running over the wall at once. */
 const RIPS = 14;
@@ -38,212 +41,319 @@ export type Pen = {
   /** Text centred on (x, y), `h` metres tall (its capitals). */
   text: (s: string, x: number, y: number, h: number, weight?: number) => void;
   disc: (x: number, y: number, r: number, on?: boolean) => void;
-  star: (x: number, y: number, r: number) => void;
-  rect: (x: number, y: number, w: number, h: number) => void;
-  check: (x: number, y: number, s: number) => void;
 };
 
-/** The plates are drawn a block at a time, so a close shot draws only the blocks in it, and a still block is left alone. */
-const BLOCK = { c: 18, r: 30 };
-const BC = COLS / BLOCK.c;
-const BLOCKS = BC * (ROWS / BLOCK.r);
-const PER = BLOCK.c * BLOCK.r;
-const blockOf = (r: number, c: number) => Math.floor(r / BLOCK.r) * BC + Math.floor(c / BLOCK.c);
-
-/** The plates' layer: the camera and the mirror see it; the depth pass does not. */
-export const PLATES = 2;
+const SIZE = `vec2(${COLS}.0, ${ROWS}.0)`;
+const QUAD = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 export class Wall {
   readonly group = new THREE.Group();
-  /** Each block's turns (all in one array, a block after another), which plate each entry is, and whether anything in the block moves. */
-  private turns = new Float32Array(N * 2);
-  private angles: THREE.InstancedBufferAttribute[] = [];
-  private plate = new Int32Array(N);
-  private awake = new Uint8Array(BLOCKS).fill(1);
-  private cur = new Float32Array(N);
-  private vel = new Float32Array(N);
-  private pic = new Float32Array(N);
-  private base = new Uint8Array(N);
-  private wait = new Float32Array(N);
-  private kick = new Float32Array(N);
+  private pic: THREE.DataTexture;
+  private data = new Uint8Array(N);
+  /** What is printed on the plates' other faces: this picture, and the last one (it goes as they turn back). */
+  private prints: THREE.DataTexture[] = [];
+  private printData: Uint8Array[] = [];
+  private a: THREE.WebGLRenderTarget;
+  private b: THREE.WebGLRenderTarget;
+  private sim: THREE.ShaderMaterial;
+  private simScene = new THREE.Scene();
+  private simCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private big: HTMLCanvasElement;
-  private small: HTMLCanvasElement;
   private pen: Pen;
-  private smallCtx: Ctx;
   private key = "";
-  private waveK = 0;
+  private owed = 0;
+  private snap = true;
+  private changed = 0;
+  private since = 1e9;
   /** How much of the wall is moving (0..1), for the score. */
   activity = 0;
   readonly u = {
-    uDark: { value: new THREE.Color(0.016, 0.0165, 0.021) },
-    uPale: { value: new THREE.Color(0.78, 0.72, 0.6) },
+    tState: { value: null as THREE.Texture | null },
+    tPrint: { value: null as THREE.Texture | null },
+    tWas: { value: null as THREE.Texture | null },
+    uWas: { value: 0 },
+    uDark: { value: new THREE.Color(0.017, 0.018, 0.022) },
+    uPale: { value: new THREE.Color(0.86, 0.79, 0.68) },
+    uInk: { value: new THREE.Color(0.105, 0.047, 0.871) },
+    /** The letters' own light by night. */
     uGlow: { value: 0 },
-    /** The indigo faces' own light (the moon, on the new line's one night). */
+    /** The indigo's own light (the new line's one night). */
     uMoon: { value: 0 },
-    uWash: { value: 0 },
-    uDayK: { value: 0 },
+    /** Light down the wall from the roof, and up it from the lamps. */
+    uTopL: { value: new THREE.Color(0, 0, 0) },
+    uLampL: { value: new THREE.Color(0, 0, 0) },
+    /** The day: how far its wave has got, and the sky and the sun's colours. */
+    uWave: { value: 0 },
+    uSky: { value: new THREE.Color(0.7, 0.72, 0.76) },
+    uSun: { value: new THREE.Color(1, 0.97, 0.92) },
+  };
+  private s = {
+    tPrev: { value: null as THREE.Texture | null },
+    tPic: { value: null as THREE.Texture | null },
+    uDt: { value: 0 },
+    uSnap: { value: 1 },
+    uFresh: { value: 0 },
+    uFrom: { value: new THREE.Vector2(24, 0.014) },
     uTime: { value: 0 },
     uBreath: { value: 1 },
-    /** Each ripple: where it starts (x, y), how far its front has got, how strong; and its width and reach. */
+    uStir: { value: new THREE.Vector4(0, 0, 0, 0) },
     uRipA: { value: Array.from({ length: RIPS }, () => new THREE.Vector4(0, 0, 0, 0)) },
     uRipB: { value: Array.from({ length: RIPS }, () => new THREE.Vector2(1, 1)) },
-    /** How many are running (they come first in the two lists). */
     uRipN: { value: 0 },
   };
   private rips = Array.from({ length: RIPS }, () => ({ x: 0, y: 0, width: 1, fade: 1, age: 1e9, speed: 14, max: 0 }));
+  private amps = new Float32Array(RIPS);
   private rip = 0;
-  private back: THREE.MeshStandardMaterial;
 
   constructor() {
-    const g = new THREE.BoxGeometry(PITCH * 0.93, PITCH * 0.93, 0.02);
-    g.deleteAttribute("uv");
-    const mat = hook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.0, envMapIntensity: 2.4 }), {
-      key: "wall",
-      uniforms: this.u,
-      vert: {
-        pars: `attribute vec2 aTurn;
-attribute vec3 aSeat;
+    this.pic = new THREE.DataTexture(this.data, COLS, ROWS, THREE.RedFormat, THREE.UnsignedByteType);
+    this.pic.minFilter = this.pic.magFilter = THREE.NearestFilter;
+    this.pic.unpackAlignment = 1;
+    this.pic.needsUpdate = true;
+    this.s.tPic.value = this.pic;
+    for (let i = 0; i < 2; i++) {
+      const d = new Uint8Array(N * OVER * OVER);
+      const t = new THREE.DataTexture(d, COLS * OVER, ROWS * OVER, THREE.RedFormat, THREE.UnsignedByteType);
+      t.minFilter = t.magFilter = THREE.LinearFilter;
+      t.unpackAlignment = 1;
+      t.needsUpdate = true;
+      this.printData.push(d);
+      this.prints.push(t);
+    }
+    this.u.tPrint.value = this.prints[0];
+    this.u.tWas.value = this.prints[1];
+    const rt = () => new THREE.WebGLRenderTarget(COLS, ROWS, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+    this.a = rt();
+    this.b = rt();
+    // x: how far round (turns of half a circle); y: how fast; z: how long it still waits; w: what else is moving it (radians).
+    this.sim = new THREE.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: this.s,
+      vertexShader: QUAD,
+      fragmentShader: /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tPrev;
+uniform sampler2D tPic;
+uniform float uDt;
+uniform float uSnap;
+uniform float uFresh;
+uniform vec2 uFrom;
 uniform float uTime;
 uniform float uBreath;
+uniform vec4 uStir;
 uniform vec4 uRipA[${RIPS}];
 uniform vec2 uRipB[${RIPS}];
 uniform int uRipN;
-varying float vFace;
-varying float vEdge;
-float plateAngle() {
-  float a = aTurn.x * 3.14159265 + aSeat.z;
-  vec2 cr = (aSeat.xy - vec2(${X0.toFixed(2)}, ${Y0.toFixed(2)})) / ${PITCH.toFixed(3)};
-  // A slow swell passes over it, so the light on it is never quite still.
-  a += uBreath * 0.035 * sin(cr.x * 0.09 - uTime * 0.55 + sin(cr.y * 0.21 + uTime * 0.2) * 1.4);
-  a += aTurn.y * 0.9 * sin(uTime * 9.0 - (cr.x + cr.y) * 0.5);
-  // What happens on the line runs out over the wall: a front of plates turning over and back.
+float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+void main() {
+  ivec2 c = ivec2(gl_FragCoord.xy);
+  vec4 s = texelFetch(tPrev, c, 0);
+  float cover = texelFetch(tPic, c, 0).r;
+  // Any plate a letter touches turns over; the letter's edge is printed on it.
+  float on = step(0.012, cover);
+  vec2 w = vec2(${X0.toFixed(3)}, ${Y0.toFixed(3)}) + (vec2(c) + 0.5) * ${PITCH.toFixed(3)};
+  float r = h1(vec2(c));
+  if (uFresh > 0.5 && abs(on - s.x) > 0.01) s.z = abs(w.x - uFrom.x) * uFrom.y + r * 0.2 + max(0.0, 12.0 - w.y) * 0.012;
+  float d = length(w - uStir.xy);
+  s.y += uStir.w * exp(-d * d / (uStir.z * uStir.z)) * (0.6 + 0.8 * r);
+  if (uSnap > 0.5) s = vec4(on, 0.0, 0.0, 0.0);
+  else {
+    s.z = max(0.0, s.z - uDt);
+    float g = s.z > 0.0 ? s.x : on;
+    // A touch under critical: it comes round, goes a hair past, and sits.
+    for (int i = 0; i < 2; i++) {
+      s.y += ((g - s.x) * 100.0 - 12.5 * s.y) * uDt * 0.5;
+      s.x += s.y * uDt * 0.5;
+    }
+  }
+  // A slow swell passes over it, so the light on it is never quite still; each sits a hair off true.
+  float a = (r - 0.5) * 0.07;
+  a += uBreath * (0.075 * sin(w.x * 0.21 - uTime * 0.5 + sin(w.y * 0.17 + uTime * 0.23) * 1.7) + 0.05 * sin(w.x * 0.09 + w.y * 0.32 + uTime * 0.37));
   for (int i = 0; i < ${RIPS}; i++) {
     if (i >= uRipN) break;
-    float d = length(aSeat.xy - uRipA[i].xy);
-    float f = (d - uRipA[i].z + aSeat.z * 9.0) / uRipB[i].x;
-    a += 3.14159265 * uRipA[i].w * exp(-f * f) * exp(-d / uRipB[i].y);
+    float e = length(w - uRipA[i].xy);
+    float f = (e - uRipA[i].z + (r - 0.5) * 0.7) / uRipB[i].x;
+    a += 3.14159265 * uRipA[i].w * exp(-f * f) * exp(-e / uRipB[i].y);
   }
-  return a;
+  s.w = a;
+  gl_FragColor = s;
 }`,
-        normal: `float wa = plateAngle();
-float wc = cos(wa), ws = sin(wa);
-vFace = objectNormal.z;
-vEdge = abs(objectNormal.z);
-objectNormal = vec3(objectNormal.x, objectNormal.y * wc - objectNormal.z * ws, objectNormal.y * ws + objectNormal.z * wc);`,
-        begin: `transformed = vec3(transformed.x, transformed.y * wc - transformed.z * ws, transformed.y * ws + transformed.z * wc);`,
-      },
-      frag: {
-        pars: `uniform vec3 uDark;\nuniform vec3 uPale;\nuniform float uGlow;\nuniform float uMoon;\nuniform float uWash;\nuniform float uDayK;\nvarying float vFace;\nvarying float vEdge;`,
-        // The front (+z) face is dark, the back pale.
-        color: `float pale = step(vFace, -0.5);
-diffuseColor.rgb = mix(uDark, uPale, pale);
-if (vEdge < 0.5) diffuseColor.rgb = mix(uDark * (1.0 - uDayK), uPale, mix(0.18, 0.82, uDayK));`,
-        rough: `roughnessFactor = mix(0.36, 0.62, pale);`,
-        emissive: `totalEmissiveRadiance += uPale * uGlow * pale + vec3(0.42, 0.3, 1.0) * uMoon * (1.0 - pale) * step(0.5, vEdge);
-if (uWash > 0.0) {
-  // The lamps' spill: each plate sits a hair off true, so each takes the light a little differently.
-  float lit = 0.35 + 0.65 * clamp(0.5 + normal.y * 5.0, 0.0, 1.0);
-  float wash = 0.0;
-  for (int i = 0; i < ${LAMPS.length}; i++) {
-    vec2 d = (vWPos.xy - vec2(uPools[i].x, 4.6)) / vec2(5.5, 4.2);
-    wash += uPools[i].w * exp(-dot(d, d));
-  }
-  totalEmissiveRadiance += vec3(1.0, 0.8, 0.62) * wash * lit * uWash * mix(1.0, 3.0, pale);
-}`,
-      },
     });
-    const m = new THREE.Matrix4();
-    for (let b = 0; b < BLOCKS; b++) {
-      const r0 = Math.floor(b / BC) * BLOCK.r;
-      const c0 = (b % BC) * BLOCK.c;
-      const bg = new THREE.BufferGeometry();
-      bg.setIndex(g.index);
-      bg.setAttribute("position", g.getAttribute("position"));
-      bg.setAttribute("normal", g.getAttribute("normal"));
-      const mesh = new THREE.InstancedMesh(bg, mat, PER);
-      const seat = new Float32Array(PER * 3);
-      for (let j = 0; j < PER; j++) {
-        const r = r0 + Math.floor(j / BLOCK.c);
-        const c = c0 + (j % BLOCK.c);
-        const i = r * COLS + c;
-        this.plate[b * PER + j] = i;
-        m.makeTranslation(wallX(c), wallY(r), WALL_Z);
-        mesh.setMatrixAt(j, m);
-        seat[j * 3] = wallX(c);
-        seat[j * 3 + 1] = wallY(r);
-        // Each sits a hair off true.
-        seat[j * 3 + 2] = (rnd(i) - 0.5) * 0.075;
-      }
-      // x: how far round it is (0 dark side out, 1 pale); y: how hard the pointer has stirred it.
-      const turn = new THREE.InstancedBufferAttribute(this.turns.subarray(b * PER * 2, (b + 1) * PER * 2), 2);
-      turn.setUsage(THREE.DynamicDrawUsage);
-      this.angles.push(turn);
-      bg.setAttribute("aTurn", turn);
-      bg.setAttribute("aSeat", new THREE.InstancedBufferAttribute(seat, 3));
-      const w = (BLOCK.c * PITCH) / 2;
-      const h = (BLOCK.r * PITCH) / 2;
-      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(X0 + c0 * PITCH + w, Y0 + r0 * PITCH + h, WALL_Z), Math.hypot(w, h) + PITCH);
-      mesh.receiveShadow = false;
-      // The lens takes its depth from the wall behind the plates: their gaps are not corners to shade.
-      mesh.layers.set(PLATES);
-      // Drawn after what stands in front of it (nothing hidden is shaded).
-      mesh.renderOrder = 3;
-      this.group.add(mesh);
+    const tri = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sim);
+    tri.frustumCulled = false;
+    this.simScene.add(tri);
+
+    const W = COLS * PITCH;
+    const H = ROWS * PITCH;
+    const mat = new THREE.ShaderMaterial({
+      toneMapped: false,
+      uniforms: { ...LIGHT, ...this.u },
+      vertexShader: `varying vec3 vW; varying vec2 vC; void main() { vC = vec2(mix(-${PAST}.0, ${COLS + PAST}.0, uv.x), uv.y * ${ROWS}.0); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+      fragmentShader: /* glsl */ `
+varying vec3 vW;
+varying vec2 vC;
+uniform sampler2D tState;
+uniform sampler2D tPrint;
+uniform sampler2D tWas;
+uniform float uWas;
+uniform vec3 uDark;
+uniform vec3 uPale;
+uniform vec3 uInk;
+uniform float uGlow;
+uniform float uMoon;
+uniform vec3 uTopL;
+uniform vec3 uLampL;
+uniform float uWave;
+uniform vec3 uSky;
+uniform vec3 uSun;
+${POOL_FN}
+${AIR_FN}
+float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+const float A = 0.482;
+/** A plate's edge: exact when close; from far off only as dark as the gap is wide (no moire). */
+float edge(float d, float w, float half_) {
+  float c = clamp((A - d) / w + 0.5, 0.0, 1.0);
+  return d <= half_ ? 1.0 - (1.0 - c) * min(1.0, 2.0 * max(half_ - A, 0.0) / w) : c;
+}
+/** How much of this point a plate in row j covers, how far it stands out, and its turn. */
+vec3 meet(vec2 q, float j, float slope, vec2 px, out float ang, out float pale, out float day, out float pr) {
+  vec2 cell = vec2(floor(q.x), floor(q.y) + j);
+  vec4 s = texelFetch(tState, ivec2(clamp(cell, vec2(0.0), ${SIZE} - 1.0)), 0);
+  vec2 c = vec2(${X0.toFixed(3)}, ${Y0.toFixed(3)}) + (cell + 0.5) * ${PITCH.toFixed(3)};
+  // The day's wave: past it, the ground is pale and the picture dark.
+  float r = h1(cell);
+  float dd = (uWave - length((c - vec2(24.4, 2.0)) * vec2(1.0, 1.15)) + r * 2.4) / 9.0;
+  day = smoothstep(0.0, 1.0, dd);
+  float flip = day * day * (3.0 - 2.0 * day);
+  ang = 3.14159265 * (s.x + flip) + s.w;
+  float ca = cos(ang), sa = sin(ang);
+  float y0 = q.y - (floor(q.y) + j + 0.5);
+  float k = ca - slope * sa;
+  float ak = max(abs(k), 0.035);
+  float t = y0 / (k < 0.0 ? -ak : ak);
+  float w = max(px.y / ak, 1e-4);
+  float cov = edge(abs(t), w, 0.5 / ak);
+  float gx = edge(abs(fract(q.x) - 0.5), px.x, 0.5);
+  pale = k < 0.0 ? 1.0 : 0.0;
+  // The letter, where it crosses this plate. (One only passing round shows its whole other face.)
+  vec2 at = vec2(q.x, floor(q.y) + j + 0.5 + clamp(k < 0.0 ? -t : t, -0.5, 0.5)) / ${SIZE};
+  pr = max(textureLod(tPrint, at, 0.0).r, textureLod(tWas, at, 0.0).r * uWas);
+  pr = max(pr, 1.0 - smoothstep(0.35, 0.65, s.x));
+  return vec3(cov * gx, t * sa, t);
+}
+vec3 shade(float ang, float pale, float day, float pr, vec3 rd, vec2 cell) {
+  float ca = cos(ang), sa = sin(ang);
+  vec3 n = vec3(0.0, -sa, ca) * (pale > 0.5 ? -1.0 : 1.0);
+  float r = h1(cell + 3.1);
+  // A picture by day is the other face, in the brand's colour.
+  float pn = max(pr, smoothstep(0.0, 0.3, day));
+  vec3 night = pale > 0.5 ? mix(uDark, uPale, pn) : uDark;
+  const vec3 clay = vec3(0.8, 0.795, 0.78);
+  vec3 light = pale > 0.5 ? clay : mix(clay, uInk, pr);
+  vec3 alb = mix(night, light, step(0.5, day)) * (0.96 + 0.08 * r + pr * (0.02 - 0.05 * r));
+  vec3 rfl = reflect(rd, n);
+  float fr = 0.04 + 0.96 * pow(clamp(1.0 + dot(rd, n), 0.0, 1.0), 5.0);
+  // Night: a cold light falls down it from the roof, the lamps' warmth comes up it from the line.
+  vec3 c = vec3(0.0);
+  if (day < 1.0) {
+    float top = smoothstep(2.0, 30.0, vW.y);
+    vec3 top_ = uTopL * (0.22 + 1.5 * top * top);
+    float lamp = 0.0;
+    for (int i = 0; i < ${LAMPS.length}; i++) {
+      vec2 d = (vW.xy - vec2(uPools[i].x + (uPools[i].x - 24.0) * 0.35, 1.0)) / vec2(8.5, 9.0);
+      lamp += uPools[i].w * exp(-dot(d, d));
     }
-    this.back = hook(new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9 }), {});
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(COLS * PITCH + 60, ROWS * PITCH + 30), this.back);
-    back.position.set(X0 + (COLS * PITCH) / 2, Y0 + (ROWS * PITCH) / 2, WALL_Z - 0.2);
-    back.renderOrder = 4;
-    this.group.add(back);
+    vec3 low = uLampL * lamp;
+    float dt_ = max(0.0, dot(n, normalize(vec3(0.0, 0.86, 0.5))));
+    float dl = max(0.0, dot(n, normalize(vec3(0.0, -0.32, 0.94))));
+    c = alb * (top_ * (0.18 + dt_) + low * (0.25 + dl) + 0.05);
+    float sh = pale > 0.5 ? mix(1.0, 0.25, pn) : 1.0;
+    float gt = max(0.0, dot(rfl, normalize(vec3(0.12, 0.62, 0.78))));
+    float gLow = max(0.0, dot(rfl, normalize(vec3(-0.1, -0.05, 1.0))));
+    float g8 = gt * gt; g8 *= g8; g8 *= g8;
+    float l8 = gLow * gLow; l8 *= l8; l8 *= l8;
+    c += sh * (top_ * g8 * 0.2 + low * l8 * 0.13);
+    c += pale * pr * uPale * uGlow * (0.94 + 0.06 * r) * (0.55 + 0.45 * clamp(abs(ca) * 1.2, 0.0, 1.0));
+  }
+  if (day > 0.0) {
+    float sky = 0.62 + 0.38 * n.y + 0.1 * n.z;
+    vec3 L = uSunDir;
+    float su = max(0.0, dot(n, normalize(vec3(L.x, L.y, max(L.z, 0.25)))));
+    float win = windowAt(vec3(vW.x, vW.y, ${WALL_Z.toFixed(1)}));
+    vec3 d = alb * (uSky * sky + uSun * su * win);
+    d += fr * uSky * 0.35;
+    if (pale < 0.5) d += uInk * uMoon * pr;
+    // A sheen where a plate turns the window back at you.
+    float gl = max(0.0, dot(rfl, normalize(vec3(L.x * 0.6, 0.42, 0.8))));
+    gl *= gl; gl *= gl; gl *= gl;
+    d += uSun * gl * gl * 0.3;
+    // The ink is ink: no light on it washes it out.
+    if (pale < 0.5) d = mix(d, uInk * (0.62 + 0.5 * su * win + 0.12 * sky + uMoon * 0.5), pr);
+    c = mix(c, d, day);
+  }
+  return c;
+}
+void main() {
+  vec3 rd = normalize(vW - cameraPosition);
+  float slope = rd.y / min(rd.z, -0.05);
+  vec2 px = max(fwidth(vC), vec2(1e-4));
+  vec2 q = vC;
+  // What is behind the plates: a dark cavity, a little light in it when they turn.
+  vec3 back = mix(vec3(0.0016, 0.0018, 0.0024) + uTopL * 0.004, uSky * 1.02, smoothstep(0.0, 12.0, uWave - length((vW.xy - vec2(24.4, 2.0)))));
+  // The day comes through them edge on, as each turns.
+  float front = uWave - length((vW.xy - vec2(24.4, 2.0)) * vec2(1.0, 1.15)) - 4.5;
+  back += vec3(9.0, 8.2, 7.2) * exp(-front * front / 9.0);
+  vec3 col = back;
+  vec3 A0, B0, C0;
+  float an0, an1, an2, p0, p1, p2, d0, d1, d2, r0, r1, r2;
+  A0 = meet(q, 0.0, slope, px, an0, p0, d0, r0);
+  B0 = meet(q, 1.0, slope, px, an1, p1, d1, r1);
+  C0 = meet(q, -1.0, slope, px, an2, p2, d2, r2);
+  vec2 cell = floor(q);
+  // By day the letters are ink: no pale lines between their plates, and little of the air over them.
+  float ink = textureLod(tPrint, q / ${SIZE}, 0.0).r * smoothstep(0.5, 1.0, d0) * (1.0 - p0);
+  col = mix(col, uInk * 0.55, ink);
+  vec3 c0 = shade(an0, p0, d0, r0, rd, cell);
+  vec3 c1 = B0.x > 0.0 ? shade(an1, p1, d1, r1, rd, cell + vec2(0.0, 1.0)) : vec3(0.0);
+  vec3 c2 = C0.x > 0.0 ? shade(an2, p2, d2, r2, rd, cell - vec2(0.0, 1.0)) : vec3(0.0);
+  // The furthest back first.
+  col = mix(col, c1, B0.y < A0.y ? B0.x : 0.0);
+  col = mix(col, c2, C0.y < A0.y ? C0.x : 0.0);
+  col = mix(col, c0, A0.x);
+  col = mix(col, c1, B0.y >= A0.y ? B0.x : 0.0);
+  col = mix(col, c2, C0.y >= A0.y ? C0.x : 0.0);
+  // It goes up out of sight.
+  col = mix(col, uAirHi, smoothstep(17.0, 34.0, vW.y));
+  vec4 air = airTo(cameraPosition, vW);
+  air.a *= 1.0 - 0.72 * ink;
+  gl_FragColor = vec4(mix(col, air.rgb, air.a), 1.0);
+}`,
+    });
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(W + 2 * PAST * PITCH, H), mat);
+    card.position.set(X0 + W / 2, Y0 + H / 2, WALL_Z);
+    card.renderOrder = 4;
+    this.group.add(card);
 
     this.big = document.createElement("canvas");
     this.big.width = COLS * OVER;
     this.big.height = ROWS * OVER;
-    this.small = document.createElement("canvas");
-    this.small.width = COLS;
-    this.small.height = ROWS;
-    const ctx = this.big.getContext("2d")!;
-    this.smallCtx = this.small.getContext("2d", { willReadFrequently: true })!;
-    const px = (x: number) => ((x - X0) / PITCH) * OVER;
-    const py = (y: number) => (ROWS - (y - Y0) / PITCH) * OVER;
+    const ctx = this.big.getContext("2d", { willReadFrequently: true })!;
+    const pxx = (x: number) => ((x - X0) / PITCH) * OVER;
+    const pyy = (y: number) => (ROWS - (y - Y0) / PITCH) * OVER;
     const k = OVER / PITCH;
     this.pen = {
       ctx,
       text: (s, x, y, h, weight = 600) => {
         // Inter's capitals are 0.727 of its size.
         const size = (h * k) / 0.727;
-        text(ctx, s, px(x), py(y) + (h * k) / 2, { size, weight, color: "#fff", align: "center", track: -size * 0.02 });
+        text(ctx, s, pxx(x), pyy(y) + (h * k) / 2, { size, weight, color: "#fff", align: "center", track: -size * 0.03 });
       },
       disc: (x, y, r, on = true) => {
         ctx.beginPath();
-        ctx.arc(px(x), py(y), r * k, 0, Math.PI * 2);
+        ctx.arc(pxx(x), pyy(y), r * k, 0, Math.PI * 2);
         ctx.fillStyle = on ? "#fff" : "#000";
         ctx.fill();
-      },
-      star: (x, y, r) => {
-        ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const a = -Math.PI / 2 + (i * Math.PI) / 5;
-          const rr = (i % 2 ? 0.44 : 1) * r * k;
-          ctx.lineTo(px(x) + Math.cos(a) * rr, py(y) + Math.sin(a) * rr);
-        }
-        ctx.closePath();
-        ctx.fillStyle = "#fff";
-        ctx.fill();
-      },
-      rect: (x, y, w, h) => {
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(px(x - w / 2), py(y + h / 2), w * k, h * k);
-      },
-      check: (x, y, s) => {
-        ctx.beginPath();
-        ctx.moveTo(px(x - s * 0.5), py(y));
-        ctx.lineTo(px(x - s * 0.12), py(y - s * 0.38));
-        ctx.lineTo(px(x + s * 0.52), py(y + s * 0.42));
-        ctx.strokeStyle = "#fff";
-        ctx.lineWidth = s * k * 0.17;
-        ctx.lineCap = "square";
-        ctx.stroke();
       },
     };
   }
@@ -256,78 +366,70 @@ if (uWash > 0.0) {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, this.big.width, this.big.height);
     draw(this.pen);
-    const s = this.smallCtx;
-    s.imageSmoothingEnabled = true;
-    s.imageSmoothingQuality = "high";
-    s.drawImage(this.big, 0, 0, COLS, ROWS);
-    const d = s.getImageData(0, 0, COLS, ROWS).data;
-    for (let r = 0; r < ROWS; r++)
-      for (let c = 0; c < COLS; c++) {
-        const i = r * COLS + c;
-        // At a letter's edge a plate stops part of the way round: it shows as much of its pale face as the letter covers of it.
-        const cover = Math.min(1, d[((ROWS - 1 - r) * COLS + c) * 4] / 235);
-        const on = cover < 0.36 ? 0 : cover > 0.74 ? 1 : 1 - Math.acos(cover) / Math.PI;
-        if (Math.abs(on - this.pic[i]) > 0.01) {
-          this.pic[i] = on;
-          this.awake[blockOf(r, c)] = 1;
-          this.wait[i] = Math.abs(wallX(c) - from) * spread + rnd(i + 9) * 0.16 + (ROWS - r) * 0.004;
-        }
+    // The last picture stays on its plates while they turn back.
+    this.prints.reverse();
+    this.printData.reverse();
+    const W = COLS * OVER;
+    const H = ROWS * OVER;
+    const src = ctx.getImageData(0, 0, W, H).data;
+    const out = this.printData[0];
+    const sum = new Uint16Array(N);
+    for (let y = 0; y < H; y++) {
+      const to = (H - 1 - y) * W;
+      const row = Math.floor((H - 1 - y) / OVER) * COLS;
+      for (let x = 0, i = y * W * 4; x < W; x++, i += 4) {
+        const v = src[i];
+        out[to + x] = v;
+        if (v) sum[row + ((x / OVER) | 0)] += v;
       }
+    }
+    let n = 0;
+    for (let i = 0; i < N; i++) {
+      const v = Math.ceil(sum[i] / (OVER * OVER));
+      if (v > 3 !== this.data[i] > 3) n++;
+      this.data[i] = v;
+    }
+    this.prints[0].needsUpdate = true;
+    this.u.tPrint.value = this.prints[0];
+    this.u.tWas.value = this.prints[1];
+    this.u.uWas.value = 1;
+    this.pic.needsUpdate = true;
+    this.s.uFresh.value = 1;
+    this.s.uFrom.value.set(from, spread);
+    this.changed = n / N;
+    this.since = 0;
   }
 
-  /** The turn's wave: how far it has got from (24, 1) over the wall, 0 none … 1 all of it. */
+  /** The turn's wave: how far it has got from the owner over the wall (0 none … 1 all of it). */
   wave(k: number) {
-    if (k === this.waveK) return;
-    this.waveK = k;
-    const R = k * 50;
-    for (let r = 0; r < ROWS; r++)
-      for (let c = 0; c < COLS; c++) {
-        const i = r * COLS + c;
-        const d = Math.hypot(wallX(c) - 24.4, (wallY(r) - 1) * 1.25) + rnd(i + 3) * 1.6;
-        const b = k >= 1 || (k > 0 && d < R) ? 1 : 0;
-        if (b !== this.base[i]) {
-          this.base[i] = b;
-          this.awake[blockOf(r, c)] = 1;
-          this.wait[i] = 0;
-        }
-      }
+    this.u.uWave.value = k >= 1 ? 1000 : k <= 0 ? -100 : k * 92;
   }
 
   /** The pointer passes over the wall: the plates under it stir. */
   stir(x: number, y: number, v: number) {
-    const R = 1.5;
-    const c0 = Math.max(0, Math.floor((x - R - X0) / PITCH));
-    const c1 = Math.min(COLS - 1, Math.ceil((x + R - X0) / PITCH));
-    const r0 = Math.max(0, Math.floor((y - R - Y0) / PITCH));
-    const r1 = Math.min(ROWS - 1, Math.ceil((y + R - Y0) / PITCH));
-    for (let r = r0; r <= r1; r++)
-      for (let c = c0; c <= c1; c++) {
-        const q = 1 - Math.hypot(wallX(c) - x, wallY(r) - y) / R;
-        if (q <= 0) continue;
-        this.kick[r * COLS + c] = Math.max(this.kick[r * COLS + c], q * q * v);
-        this.awake[blockOf(r, c)] = 1;
-      }
+    this.s.uStir.value.set(x, y, 2.6, v * 2.4);
   }
 
   /** Something has happened at (x, y): send it out over the wall. */
   ripple(r: Ripple) {
     const i = this.rip;
     this.rip = (i + 1) % RIPS;
-    const speed = r.speed ?? 13;
-    const reach = r.reach ?? 11;
-    this.rips[i] = { x: r.x, y: r.y, width: r.width ?? 1.05, fade: Number.isFinite(reach) ? reach : 1e6, age: -(r.delay ?? 0), speed, max: Number.isFinite(reach) ? reach * 3.4 : 170 };
+    const speed = r.speed ?? 20;
+    const reach = r.reach ?? 20;
+    this.rips[i] = { x: r.x, y: r.y, width: r.width ?? 1.6, fade: Number.isFinite(reach) ? reach : 1e6, age: -(r.delay ?? 0), speed, max: Number.isFinite(reach) ? reach * 3.4 : 220 };
     this.amps[i] = r.amp;
   }
-  private amps = new Float32Array(RIPS);
   /** Stop them all (a jump along the film). */
   calm() {
     this.rips.forEach((r) => (r.age = 1e9));
   }
 
   update(dt: number, time: number, snap: boolean, breath: number) {
-    this.u.uTime.value = time;
-    this.u.uBreath.value = breath;
+    this.s.uTime.value = time;
+    this.s.uBreath.value = breath;
     const step = Math.min(dt, 1 / 30);
+    this.owed = Math.min(0.05, this.owed + step);
+    this.snap ||= snap;
     let running = 0;
     let n = 0;
     for (let i = 0; i < RIPS; i++) {
@@ -336,66 +438,33 @@ if (uWash > 0.0) {
       const far = r.age * r.speed;
       if (r.age <= 0 || far >= r.max) continue;
       // It comes up as it starts and dies away at the end of its reach.
-      this.u.uRipA.value[n].set(r.x, r.y, far, this.amps[i] * Math.min(1, r.age * 9) * Math.min(1, (r.max - far) / 4));
-      this.u.uRipB.value[n++].set(r.width, r.fade);
+      this.s.uRipA.value[n].set(r.x, r.y, far, this.amps[i] * Math.min(1, r.age * 9) * Math.min(1, (r.max - far) / 4));
+      this.s.uRipB.value[n++].set(r.width, r.fade);
       running += 0.05 * this.amps[i];
     }
-    this.u.uRipN.value = n;
-    this.activity = Math.min(0.2, running);
-    let moving = 0;
-    for (let b = 0; b < BLOCKS; b++) if (snap || this.awake[b]) moving += this.block(b, step, snap);
-    this.activity += moving / N;
+    this.s.uRipN.value = n;
+    this.since += step;
+    this.u.uWas.value = snap ? 0 : 1 - Math.min(1, Math.max(0, (this.since - 0.7) / 0.5));
+    this.activity = Math.min(0.2, running) + this.changed * 2.4 * Math.exp(-this.since * 2.6);
   }
 
-  /** Move one block's plates on; how many of them are on their way. */
-  private block(b: number, step: number, snap: boolean) {
-    const a = this.turns;
-    let moving = 0;
-    let awake = 0;
-    const w = 11;
-    for (let e = b * PER; e < (b + 1) * PER; e++) {
-      const i = this.plate[e];
-      // Pale side out: 1. A picture is the other face from its ground.
-      const g = this.base[i] ? 1 - this.pic[i] : this.pic[i];
-      if (snap) {
-        this.cur[i] = g;
-        this.vel[i] = 0;
-        this.wait[i] = 0;
-        this.kick[i] = 0;
-      } else if (this.wait[i] > 0) {
-        this.wait[i] -= step;
-        awake++;
-      } else {
-        const d = g - this.cur[i];
-        if (Math.abs(d) > 0.0005 || Math.abs(this.vel[i]) > 0.002) {
-          // A touch under critical: it comes round, goes a hair past, and sits.
-          this.vel[i] += (w * w * d - 1.25 * w * this.vel[i]) * step;
-          this.cur[i] += this.vel[i] * step;
-          awake++;
-          if (Math.abs(d) > 0.02) moving++;
-        }
-      }
-      if (this.kick[i] > 0) {
-        this.kick[i] = this.kick[i] < 0.004 ? 0 : this.kick[i] * Math.exp(-step * 2.6);
-        awake++;
-      }
-      a[e * 2] = this.cur[i];
-      a[e * 2 + 1] = this.kick[i];
-    }
-    this.angles[b].needsUpdate = true;
-    this.awake[b] = awake ? 1 : 0;
-    return moving;
-  }
-
-  colours(day: number, glow: number, waveDone: boolean, moon = 0) {
-    this.u.uMoon.value = moon;
-    const k = day;
-    this.u.uPale.value.setRGB(0.78 + 0.08 * k, 0.72 + 0.135 * k, 0.6 + 0.245 * k);
-    if (waveDone) this.u.uDark.value.setRGB(0.09, 0.043, 0.76);
-    else this.u.uDark.value.setRGB(0.0165, 0.017, 0.0215);
-    this.u.uGlow.value = glow;
-    this.u.uWash.value = 0.011 * (1 - k);
-    this.u.uDayK.value = k;
-    this.back.color.setRGB(0.003 + 0.7 * k, 0.003 + 0.695 * k, 0.0035 + 0.68 * k);
+  /** Move the plates on (once a frame, before the picture is drawn). */
+  step(gl: THREE.WebGLRenderer) {
+    this.s.uDt.value = this.owed;
+    this.s.uSnap.value = this.snap ? 1 : 0;
+    this.s.tPrev.value = this.a.texture;
+    const was = gl.getRenderTarget();
+    const auto = gl.shadowMap.autoUpdate;
+    gl.shadowMap.autoUpdate = false;
+    gl.setRenderTarget(this.b);
+    gl.render(this.simScene, this.simCam);
+    gl.setRenderTarget(was);
+    gl.shadowMap.autoUpdate = auto;
+    [this.a, this.b] = [this.b, this.a];
+    this.u.tState.value = this.a.texture;
+    this.owed = 0;
+    this.snap = false;
+    this.s.uFresh.value = 0;
+    this.s.uStir.value.w = 0;
   }
 }

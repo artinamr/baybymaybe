@@ -54,7 +54,7 @@ export const B = {
   nSent: 19.2,
   nReply: 20.14,
   nPick: 20.72,
-  nNight: [20.96, 21.12] as const,
+  nNight: [20.94, 21.22] as const,
   nAsk: 21.2,
   nMorning: 21.62,
   nBook: 21.96,
@@ -68,7 +68,9 @@ export const B = {
   nBooked: 25.34,
   nSix: 26.4,
   nLamp: 26.66,
-  nLeave: [26.74, 27.62] as const,
+  nLeave: [26.74, 28.9] as const,
+  /** On the way out they stop and look up at the clock. */
+  nPause: [27.5, 27.88] as const,
   end: [28.3, 29.5] as const,
 };
 
@@ -189,3 +191,6 @@ export function samNear(P: number): [number, number, number] {
 }
 
 export { bedAt };
+
+/** The new place's one night (0..1): the lights go down for 3:12am, and come up on the morning. */
+export const nightAt = (P: number) => smooth(range(P, B.nNight[0], B.nNight[1])) * (1 - smooth(range(P, B.nMorning - 0.02, B.nMorning + 0.22)));

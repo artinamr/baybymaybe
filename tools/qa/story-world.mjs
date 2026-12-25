@@ -1,6 +1,7 @@
 // The story film's hall, built in Node without a browser or a GPU, for the
 // checks that need its places and movements, not its picture (story-camera,
 // story-flow, story-pops). Not a tool of its own.
+import { readFile } from "node:fs/promises";
 import { createJiti } from "jiti";
 
 // Canvases (the tiles' print, the boards, the wall's pictures) draw nothing here: a silent stand-in is enough.
@@ -33,8 +34,12 @@ export const { cameraSmooth, newCam } = await film("camera.ts");
 // The rooms the materials reflect are drawn on the GPU: not needed here.
 THREE.PMREMGenerator.prototype.fromScene = () => ({ texture: new THREE.Texture(), dispose() {} });
 
+// The models come off the disk instead of the network.
+globalThis.fetch = async (url) => new Response(await readFile(new URL(`public${String(url)}`, root)));
+
 /** The film's world, `W` x `H`, on a stand-in renderer (it only sets flags on it while it builds). */
 export async function buildWorld(W = 1440, H = 900) {
+  await (await film("pack.ts")).loadModels();
   const { World } = await film("world.ts");
   const gl = { shadowMap: { enabled: false, type: 0 }, getContext: () => ({}), capabilities: { maxSamples: 4 }, extensions: { has: () => false }, getRenderTarget: () => null, setRenderTarget() {} };
   const world = new World(gl, { phone: W < 600, quality: 1, reduced: false });
