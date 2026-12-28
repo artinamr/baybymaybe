@@ -20,7 +20,7 @@ import camera as CAM
 
 FPS = 60
 END = 160
-FAST = 24      # pixels a sixtieth of a second: above this every picture is rendered
+FAST = 12      # pixels a sixtieth of a second: above this every picture is rendered
 # Where something in the picture moves fast by itself: (from, to, one in so many)
 MUST = [
     (-4.0, 0.0, 1),        # the way in

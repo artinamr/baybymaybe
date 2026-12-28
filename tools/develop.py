@@ -61,6 +61,8 @@ if __name__ == "__main__":
     import keep
 
     fs = [f + ".png" for f in keep.names(src) if lo <= when(f) <= hi]
+    if os.environ.get("ONLY_NEW"):
+        fs = [f for f in fs if not os.path.exists(os.path.join(out, f[:-4] + ".jpg"))]
 
     def one(f):
         a = develop(read16(os.path.join(src, f)), when(f[:-4]))

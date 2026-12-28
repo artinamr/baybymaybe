@@ -5,6 +5,10 @@ on:
     paths: ["farm/job.json"]
 permissions:
   contents: read
+# (The real render: one run at a time, the next one waits for it. Tests run beside it.)
+concurrency:
+  group: ${{ github.ref == 'refs/heads/farm/final' && 'film-final' || github.run_id }}
+  cancel-in-progress: false
 jobs:
   plan:
     runs-on: ubuntu-latest

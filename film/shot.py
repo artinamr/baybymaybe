@@ -59,8 +59,14 @@ if "door" in A:
 
     todo = [(f"{i:05d}", i) for i in parse(A["door"], int)]
 elif "plan" in A:
+    # (A line is a sixtieth's number, or a name and its moment.)
     n0, n1 = (int(round(float(A.get(k, d)) * 60)) for k, d in (("from", 0), ("to", 160)))
-    todo = [(f"{f:05d}", f / 60) for f in map(int, open(A["plan"]).read().split()) if n0 <= f < n1 or f == n1 == 9600]
+    todo = []
+    for q in map(str.split, open(A["plan"])):
+        if len(q) == 2:
+            todo.append((q[0], round(float(q[1]) * 60) / 60))
+        elif q and (n0 <= int(q[0]) < n1 or int(q[0]) == n1 == 9600):
+            todo.append((f"{int(q[0]):05d}", int(q[0]) / 60))
 elif "times" in A:
     todo = [(f"{int(round(t * 1000)):06d}".replace("-", "n"), t) for t in parse(A["times"], float)]
 else:
@@ -95,7 +101,11 @@ st.file_format = "OPEN_EXR_MULTILAYER"
 st.color_depth = "16"
 st.exr_codec = "DWAA"
 print(f"BUILT {time.time() - s0:.1f}s, {len(todo)} frames", flush=True)
+MOST = float(A.get("most", 1e9)) * 60       # most=318: after so many minutes no new picture is begun
 for name, t in todo:
+    if time.time() - s0 > MOST:
+        print("time is up", flush=True)
+        break
     done = os.path.join(OUT, name + (".png" if PLATES else ".jpg"))
     if os.path.exists(done) or os.path.exists(done[:-4] + ".jxl"):
         continue
@@ -157,4 +167,6 @@ for name, t in todo:
         if DEPTH:
             C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
     print(f"FRAME {name} t={t:.2f} render {b - a:.1f}s finish {time.time() - b:.1f}s", flush=True)
+    if PLATES:
+        open(os.path.join(OUT, "shard%s.log" % A.get("deal", "").split("/")[0]), "a").write(f"took {time.time() - a:.1f} {name}\n")
 print(f"DONE {len(todo)} in {time.time() - s0:.0f}s", flush=True)
