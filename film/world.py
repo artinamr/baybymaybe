@@ -129,6 +129,11 @@ class World:
             self.lost_pose(t)
         if self.person:
             self.person_pose(t)
+        if self.new:
+            on = t >= 92.6
+            self.new.show(on)
+            if on:
+                self.new.pose(t)
         self.sam_pose(t)
         self.light(t)
 
