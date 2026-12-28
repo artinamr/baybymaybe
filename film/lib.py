@@ -95,78 +95,74 @@ def rounded_rect(w, h, r, seg=8):
     return np.array(pts)
 
 
-def slab(name, w, h, d, r=0.05, bevel=0.012, seg=8, bseg=4, crown=0.0, mats=(), side_mat=0):
+def slab(name, w, h, d, r=0.05, bevel=0.012, seg=8, bseg=4, crown=0.0, mats=(), side_mat=0, crown_steps=5):
     """
     A slab with rounded corners and a rounded edge, face in the XZ plane
     looking to -Y (towards the camera), centred. `crown` swells the face a
     little, the way a glazed tile does. UV: the face is 0..1 on both sides.
+    Its normals are worked out, not averaged, so the face is truly flat.
     """
-    prof = []  # (inset, y)
-    for i in range(bseg + 1):
-        a = (math.pi / 2) * i / bseg
-        prof.append((bevel * (1 - math.sin(a)), -d / 2 + bevel * (1 - math.cos(a)) if False else -d / 2 + bevel * (1 - math.cos(a))))
-    # front rounding goes from the face (inset=bevel) to the side (inset=0)
-    front = [(bevel * (1 - math.sin(math.pi / 2 * i / bseg)), -d / 2 + bevel * (1 - math.cos(math.pi / 2 * i / bseg))) for i in range(bseg + 1)]
-    back = [(ins, -y) for ins, y in reversed(front)]
-    rings = front + back
-    verts, faces, uv, mi = [], [], [], []
-    n = None
-    for ins, y in rings:
-        o = rounded_rect(w - 2 * ins, h - 2 * ins, max(r - ins, 1e-4), seg)
-        n = len(o)
-        for x, z in o:
+    arc = np.linspace(0, math.pi / 2, bseg + 1)
+    front = [(bevel * (1 - math.sin(a)), -d / 2 + bevel * (1 - math.cos(a)), math.sin(a), -math.cos(a)) for a in arc]
+    rings = front + [(ins, -y, o, -n) for ins, y, o, n in reversed(front)]
+    verts, normals, faces, mi = [], [], [], []
+    out = rounded_rect(1, 1, 0.25, seg)  # (only for the directions of the corners)
+    ang = np.concatenate([np.radians(a0 + 90 * np.arange(seg + 1) / seg) for a0 in (0, 90, 180, 270)])
+    n = len(out)
+    for ins, y, o, ny in rings:
+        for (x, z), a in zip(rounded_rect(w - 2 * ins, h - 2 * ins, max(r - ins, 1e-4), seg), ang):
             verts.append((x, y, z))
+            normals.append((o * math.cos(a), ny, o * math.sin(a)))
     R = len(rings)
-
-    def uvof(x, z):
-        return (x / w + 0.5, z / h + 0.5)
-
     for i in range(R - 1):
         for j in range(n):
             a, b = i * n + j, i * n + (j + 1) % n
-            c, e = a + n, b + n
-            f = (a, b, e, c)
-            faces.append(f)
+            faces.append((a, a + n, b + n, b))
             mi.append(side_mat)
-            for k in f:
-                uv.append(uvof(verts[k][0], verts[k][2]))
-    # caps: rings shrinking to the middle, so the crown has points to lift
+
     def cap(base, sgn):
         prev = list(range(base, base + n))
-        steps = 5 if crown else 1
-        ring0 = [verts[k] for k in prev]
+        ring0 = np.array([verts[k] for k in prev])
+        steps = crown_steps if crown else 1
+        rad = np.hypot(ring0[:, 0], ring0[:, 2])
+
+        def slope(k1):
+            t = 2 * crown * k1 / rad
+            v = np.stack([ring0[:, 0] / rad * t, np.full(n, -sgn * 1.0), ring0[:, 2] / rad * t], 1)
+            return v / np.linalg.norm(v, axis=1, keepdims=True)
+
+        for k, v in zip(prev, slope(1.0)):
+            normals[k] = tuple(v)
         for s in range(1, steps + 1):
-            t = s / steps
+            k1 = 1 - s / steps
+            lift = crown * (1 - k1 * k1)
             if s == steps:
                 ci = len(verts)
-                y0 = ring0[0][1]
-                verts.append((0, y0 + sgn * -1 * crown if False else y0 - sgn * 0 + (-crown if sgn > 0 else crown), 0))
+                verts.append((0, ring0[0][1] - sgn * lift, 0))
+                normals.append((0, -sgn, 0))
                 for j in range(n):
-                    f = (prev[(j + 1) % n], prev[j], ci) if sgn > 0 else (prev[j], prev[(j + 1) % n], ci)
-                    faces.append(f)
+                    q = (prev[j], prev[(j + 1) % n], ci)
+                    faces.append(q if sgn > 0 else q[::-1])
                     mi.append(0)
-                    for k in f:
-                        uv.append(uvof(verts[k][0], verts[k][2]))
             else:
-                cur = []
-                k1 = 1 - t
-                lift = crown * (1 - k1 * k1)
-                for x, y, z in ring0:
-                    cur.append(len(verts))
-                    verts.append((x * k1, y + (-lift if sgn > 0 else lift), z * k1))
+                cur = list(range(len(verts), len(verts) + n))
+                verts.extend((x * k1, y - sgn * lift, z * k1) for x, y, z in ring0)
+                normals.extend(map(tuple, slope(k1)))
                 for j in range(n):
-                    a, b = prev[j], prev[(j + 1) % n]
-                    c, e = cur[j], cur[(j + 1) % n]
-                    f = (b, a, c, e) if sgn > 0 else (a, b, e, c)
-                    faces.append(f)
+                    j2 = (j + 1) % n
+                    q = (prev[j], prev[j2], cur[j2], cur[j])
+                    faces.append(q if sgn > 0 else q[::-1])
                     mi.append(0)
-                    for k in f:
-                        uv.append(uvof(verts[k][0], verts[k][2]))
                 prev = cur
 
     cap(0, 1)
     cap((R - 1) * n, -1)
-    me = mesh_from(name, verts, faces, uv, True, mats, mi)
+    V = np.array(verts)
+    loops = np.concatenate([np.asarray(f) for f in faces])
+    uv = np.stack([V[loops, 0] / w + 0.5, V[loops, 2] / h + 0.5], 1)
+    me = mesh_from(name, V, faces, uv, True, mats, mi)
+    if len(me.vertices) == len(normals):
+        me.normals_split_custom_set_from_vertices(normals)
     return me
 
 
@@ -807,3 +803,162 @@ def device_gpu(kind):
 
 def argv():
     return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+
+
+# --------------------------------------------------------------------------
+# shapes that follow a path, and gears
+# --------------------------------------------------------------------------
+class Path:
+    """A smooth way through points (x, z) in the line's plane, by arc length."""
+
+    def __init__(self, pts, n=600, closed=False, y=0.0):
+        P = np.asarray(pts, float)
+        m = len(P)
+        if closed:
+            Q = np.concatenate([P[-1:], P, P[:2]])
+        else:
+            Q = np.concatenate([2 * P[:1] - P[1:2], P, 2 * P[-1:] - P[-2:-1]])
+        out = []
+        segs = m if closed else m - 1
+        for i in range(segs):
+            p0, p1, p2, p3 = Q[i], Q[i + 1], Q[i + 2], Q[i + 3]
+            d1 = max(np.linalg.norm(p1 - p0) ** 0.5, 1e-6)
+            d2 = max(np.linalg.norm(p2 - p1) ** 0.5, 1e-6)
+            d3 = max(np.linalg.norm(p3 - p2) ** 0.5, 1e-6)
+            m1 = ((p1 - p0) / d1 - (p2 - p0) / (d1 + d2) + (p2 - p1) / d2) * d2
+            m2 = ((p2 - p1) / d2 - (p3 - p1) / (d2 + d3) + (p3 - p2) / d3) * d2
+            t = np.linspace(0, 1, 40, endpoint=False)[:, None]
+            h = t * t * t
+            s = t * t
+            out.append((2 * h - 3 * s + 1) * p1 + (h - 2 * s + t) * m1 + (-2 * h + 3 * s) * p2 + (h - s) * m2)
+        out = np.concatenate(out + ([P[:1]] if closed else [P[-1:]]))
+        L_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))])
+        self.len = float(L_[-1])
+        self.closed = closed
+        s = np.linspace(0, self.len, n)
+        self.s = s
+        self.p = np.stack([np.interp(s, L_, out[:, k]) for k in range(out.shape[1])], 1)
+        d = np.gradient(self.p, s, axis=0)
+        self.t = d / np.linalg.norm(d, axis=1, keepdims=True)
+
+    def at(self, s):
+        s = np.asarray(s, float)
+        if self.closed:
+            s = np.mod(s, self.len)
+        return np.stack([np.interp(s, self.s, self.p[:, k]) for k in range(self.p.shape[1])], -1)
+
+    def dir(self, s):
+        s = np.asarray(s, float)
+        if self.closed:
+            s = np.mod(s, self.len)
+        v = np.stack([np.interp(s, self.s, self.t[:, k]) for k in range(self.t.shape[1])], -1)
+        return v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+
+def sweep(name, path, profile, y=0.0, step=0.25, mats=(), hard=35, caps=True):
+    """
+    A profile (closed list of (y, up) points) drawn along a Path in XZ. Only as
+    many rings as the bends need.
+    """
+    prof = np.asarray(profile, float)
+    k = len(prof)
+    keep = [0]
+    last = path.t[0]
+    acc = 0.0
+    for i in range(1, len(path.s)):
+        acc = path.s[i] - path.s[keep[-1]]
+        if np.dot(last, path.t[i]) < math.cos(math.radians(2.2)) or acc > max(step, 4.0) or i == len(path.s) - 1:
+            keep.append(i)
+            last = path.t[i]
+    P, Tn = path.p[keep], path.t[keep]
+    up = np.stack([-Tn[:, 1], Tn[:, 0]], 1)
+    n = len(keep)
+    V = np.zeros((n, k, 3))
+    V[:, :, 0] = P[:, None, 0] + up[:, None, 0] * prof[None, :, 1]
+    V[:, :, 2] = P[:, None, 1] + up[:, None, 1] * prof[None, :, 1]
+    V[:, :, 1] = y + prof[None, :, 0]
+    V = V.reshape(-1, 3)
+    faces = []
+    for i in range(n - 1 if not path.closed else n - 1):
+        for j in range(k):
+            a, b = i * k + j, i * k + (j + 1) % k
+            faces.append((a, b, b + k, a + k))
+    if caps and not path.closed:
+        faces.append(list(range(k))[::-1])
+        faces.append([(n - 1) * k + j for j in range(k)])
+    me = mesh_from(name, V, faces, None, True, mats)
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    autosmooth(me, hard)
+    return me
+
+
+def circle(r, n=64, cx=0.0, cy=0.0, a0=0.0):
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False) + a0
+    return np.stack([cx + r * np.cos(a), cy + r * np.sin(a)], 1)
+
+
+def gear(teeth, r, depth=0.09, inner=False, flank=0.30):
+    """A gear's outline: involute-looking teeth on a pitch radius r."""
+    pts = []
+    ro, ri = (r + depth * 0.45, r - depth * 0.55)
+    p = 2 * np.pi / teeth
+    for i in range(teeth):
+        a = i * p
+        for da, rr in ((-0.5, ri), (-0.5 + flank * 0.55, ri), (-0.5 + flank * 0.85, r), (-0.5 + flank * 1.12, ro), (0.5 - flank * 1.12, ro), (0.5 - flank * 0.85, r), (0.5 - flank * 0.55, ri)):
+            pts.append(((rr) * math.cos(a + da * p), (rr) * math.sin(a + da * p)))
+    return np.array(pts)
+
+
+def bolts(name, pts, r=0.035, h=0.03, axis="-Y", mat=None, coll=None, hexed=True):
+    """Bolt heads at points, facing an axis: one mesh, many places."""
+    if hexed:
+        body = lathe("bolt", [(0.0, h), (r * 0.62, h), (r * 0.86, h * 0.86), (r * 0.98, h * 0.5), (r, 0.0)], 6, smooth=False)
+        washer = lathe("washer", [(r * 1.5, h * 0.24), (r * 1.62, h * 0.12), (r * 1.62, 0)], 20)
+        me = join("bolt", [(body, T(0, 0, h * 0.2)), (washer, T())])
+    else:  # a rivet
+        me = lathe("rivet", [(1e-4, h), (r * 0.38, h * 0.95), (r * 0.72, h * 0.72), (r * 0.94, h * 0.34), (r, 0.0)], 14)
+    R = {"-Y": Rx(90), "Y": Rx(-90), "Z": T(), "-Z": Rx(180), "X": Ry(90), "-X": Ry(-90)}[axis]
+    me.transform(R)
+    if mat:
+        me.materials.clear()
+        me.materials.append(mat)
+    c = Copies(name, me, len(pts), coll)
+    q = np.tile([1.0, 0, 0, 0], (len(pts), 1))
+    c.set(pos=np.asarray(pts, float), rot=q)
+    return c
+
+
+def smoothstep(x, a=0.0, b=1.0):
+    t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def ease(x, a=0.0, b=1.0, p=2.0):
+    """In and out, p sets how sharply."""
+    t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
+    return np.where(t < 0.5, 0.5 * (2 * t) ** p, 1 - 0.5 * (2 - 2 * t) ** p)
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def workbench(res=(480, 270)):
+    """A fast grey picture, for judging movement."""
+    sc = bpy.context.scene
+    sc.render.engine = "BLENDER_WORKBENCH"
+    sc.render.resolution_x, sc.render.resolution_y = res
+    sc.render.resolution_percentage = 100
+    sh = sc.display.shading
+    sh.light = "STUDIO"
+    sh.color_type = "MATERIAL"
+    sh.show_cavity = True
+    sh.show_shadows = True
+    sc.display.render_aa = "5"
+    return sc

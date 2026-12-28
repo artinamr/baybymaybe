@@ -1,0 +1,95 @@
+"""
+RENDER FRAMES OF THE FILM. The same on the laptop and in the cloud:
+
+    shot.py -- out=DIR w=1920 spp=48 frames=0:4800:1        (film frames, 30 a second)
+    shot.py -- out=DIR w=480 spp=3 times=0:79:0.5           (seconds)
+
+out: <frame>.jpg (graded, to look at), or with plates=1 <frame>.png (16 bit,
+log, before the grade) and <frame>.z.png (depth, a quarter size).
+"""
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import numpy as np
+
+import camera as CAM
+import comp as C
+import lib as L
+import look
+import timeline as TM
+import world as WD
+
+A = dict(a.split("=", 1) for a in L.argv())
+OUT = A["out"]
+W = int(A.get("w", 960))
+SPP = int(A.get("spp", 16))
+PLATES = A.get("plates", "0") == "1"
+THR = float(A.get("thr", 0.03 if SPP > 8 else 0.2))
+os.makedirs(OUT, exist_ok=True)
+
+
+def parse(s, f):
+    out = []
+    for p in s.split(","):
+        q = p.split(":")
+        if len(q) == 1:
+            out.append(f(q[0]))
+        else:
+            a, b, st = f(q[0]), f(q[1]), f(q[2]) if len(q) > 2 else f(1)
+            out += [a + st * i for i in range(int(np.ceil((b - a) / st - 1e-9)))]
+    return out
+
+
+if "times" in A:
+    todo = [(f"{int(round(t * 1000)):06d}", t) for t in parse(A["times"], float)]
+else:
+    todo = [(f"{f:05d}", f / TM.FPS) for f in parse(A["frames"], int)]
+if "deal" in A:  # deal=3/20: every 20th, from the 3rd
+    i, n = map(int, A["deal"].split("/"))
+    todo = todo[i::n]
+
+s0 = time.time()
+L.reset()
+w = WD.World(tuple(A["parts"].split(","))) if "parts" in A else WD.World()
+sc = L.cycles((W, W * 9 // 16), SPP, threshold=THR, device=A.get("device", "CPU"))
+if A.get("device", "CPU") != "CPU":
+    print("GPU", L.device_gpu(A["device"]))
+look.passes()
+st = sc.render.image_settings
+st.media_type = "MULTI_LAYER_IMAGE"
+st.file_format = "OPEN_EXR_MULTILAYER"
+st.color_depth = "16"
+st.exr_codec = "DWAA"
+print(f"BUILT {time.time() - s0:.1f}s, {len(todo)} frames", flush=True)
+for name, t in todo:
+    done = os.path.join(OUT, name + (".png" if PLATES else ".jpg"))
+    if os.path.exists(done):
+        continue
+    a = time.time()
+    w.pose(t)
+    e, l, f = CAM.at(t)
+    cam = L.camera(tuple(e), tuple(l), f)
+    exr = os.path.join(OUT, name + ".exr")
+    sc.render.filepath = exr
+    bpy.ops.render.render(write_still=True)
+    b = time.time()
+    img = C.read(exr)
+    key = next(k for k in img if k.lower() == "combined")
+    dk = next(k for k in img if k.lower() in ("depth", "z"))
+    rgb, z = img[key][..., :3], img[dk][..., 0]
+    os.remove(exr)
+    bpy.context.view_layer.update()
+    cm = C.Cam(cam, rgb.shape[1], rgb.shape[0])
+    x = C.air(rgb, z, cm, look.lamps_of(w.hall), w.sun, seed=t, low=max(2, W // 240), **w.air)
+    x = C.halation(x)
+    if PLATES:
+        C.write(done + ".tmp.png", C.log(x, **C.plate_gain(w.grade)), 16)
+        os.replace(done + ".tmp.png", done)
+        C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
+    else:
+        C.write(done, C.film(x, **w.grade), quality=92)
+    print(f"FRAME {name} t={t:.2f} render {b - a:.1f}s finish {time.time() - b:.1f}s", flush=True)
+print(f"DONE {len(todo)} in {time.time() - s0:.0f}s", flush=True)

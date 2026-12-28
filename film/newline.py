@@ -1,0 +1,1397 @@
+"""
+THE NEW LINE: the same evening, on a line with no gaps. One white band runs
+overhead in a loop, a thread of indigo light along its top, and the jobs float
+on it. Four things stand beside it, each the real thing at giant size: a phone
+whose button is the doorway, an answer in a speech bubble, three sheets that
+fill themselves in, and at the bend a question a year later.
+
+One family: a white core inside a polished clear shell, porcelain where it has
+to carry something, and indigo only as light. What is written sits under the
+glass; the words are masks drawn once (prints_new.py) and shown by numbers.
+
+    line = NewLine()          builds everything (its own collection)
+    line.pose(t)              all of it, for the moment t (seconds of film)
+    line.rise(k)              0..1: up out of the floor (pose does this from t)
+    line.show(on)
+    ribbon(s) flow(t) sam_s(t) sam_at(t) night_at(t)   where things are
+    AREAS                     corner points of each station, for hovering
+"""
+import math
+import os
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+import lib as L
+import mats as M
+import prints_new as PN
+import tile as TL
+from lib import Rx, Ry, Rz, S, T
+
+TEX = os.path.join(L.HERE, "tex")
+NEW = os.path.join(TEX, "new")
+
+# --------------------------------------------------------------------------
+# where things are (metres)
+# --------------------------------------------------------------------------
+FLOOR = 0.9
+LINE_Y = 0.75
+RIDE = 3.62                          # the middle of a tile on the line
+GAP = 0.018                          # it floats this far over the band
+TOP = RIDE - TL.H / 2 - GAP          # the band's top
+BAND_W, BAND_H = 0.42, 0.07
+X0, X1 = -46.0, 26.0                 # the straights
+WIDE = 5.2                           # from the front run to the back one
+BACK_Y = LINE_Y + WIDE
+
+PHONE_X = -20.0
+SAY_X, SAY_Y = -9.0, 2.42
+SHEET_X, SHEET_Y = (7.5, 13.0, 18.5), 2.35
+SAY2_X, SAY2_Y = 24.0, 3.35
+SHELF_X, SHELF_Y = -6.92, 0.02
+
+# --------------------------------------------------------------------------
+# when things happen (seconds of film)
+# --------------------------------------------------------------------------
+B = dict(
+    rise=(93.0, 98.0),
+    think=106.6,        # three lights breathe in the glass: it is thinking
+    reply=108.9,        # the words come up
+    times=109.0,        # the three lights go down and become three times
+    pick=112.2,         # Sam takes Wednesday
+    night=(113.6, 117.0),
+    ask=113.95,
+    answer=114.85,
+    hand=1.35,          # seconds Aroha's tile takes to leave the line for the shelf
+    fill=(120.85, 124.25, 127.65),
+    stamp=(122.45, 125.95, 129.45),   # Booked, Accepted, Paid online
+    review=131.7,
+    stars=(133.1, 133.62, 134.14, 134.66, 135.18),
+    thanks=135.75,
+    year=(136.9, 138.3),
+    remind=138.35,
+    booked=140.0,
+)
+
+
+# --------------------------------------------------------------------------
+# the path
+# --------------------------------------------------------------------------
+def _bend():
+    """
+    A half turn drawn like a good road: the curve comes on and goes off
+    gradually, so nothing on it is ever jerked round. (Close to a half circle
+    of radius 2.6 m; it is the same width across.)
+    """
+    u = np.linspace(0, 1, 4001)
+    f = 0.34
+    k = L.smoothstep(u, 0, f) * (1 - L.smoothstep(u, 1 - f, 1))
+    th = np.concatenate([[0], np.cumsum((k[1:] + k[:-1]) / 2)])
+    th *= math.pi / th[-1]
+    du = u[1]
+    mid = lambda v: np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2) * du])
+    x, y = mid(np.cos(th)), mid(np.sin(th))
+    A = WIDE / y[-1]
+    return A, u * A, x * A, y * A, th
+
+
+ARC, _bs, _bx, _by, _bt = _bend()
+RUN = X1 - X0
+LOOP = 2 * RUN + 2 * ARC
+COUNT = 100
+PITCH = LOOP / COUNT                 # about 1.62 m from tile to tile
+
+
+def ribbon(s):
+    """
+    A point on the loop, s metres along it from x = -46 on the front run (it
+    wraps): the middle of a tile there (n,3) and which way the line runs
+    (radians from +X, turning left).
+    """
+    s = np.mod(np.asarray(s, float), LOOP)
+    b1 = np.clip(s - RUN, 0, ARC)
+    b2 = np.clip(s - 2 * RUN - ARC, 0, ARC)
+    x = X0 + np.clip(s, 0, RUN) + np.interp(b1, _bs, _bx) - np.clip(s - RUN - ARC, 0, RUN) - np.interp(b2, _bs, _bx)
+    y = LINE_Y + np.interp(b1, _bs, _by) - np.interp(b2, _bs, _by)
+    h = np.interp(b1, _bs, _bt) + np.interp(b2, _bs, _bt)
+    return np.stack([x, y, np.full_like(x, RIDE)], -1), h
+
+
+def s_at(x):
+    """How far along the front run a place x is."""
+    return x - X0
+
+
+# The line's speed, metres a second. It is one band, so everything on it keeps
+# pace with Sam: brisk through the night, slow at the bend.
+_V = [(94.2, 0.0), (97.6, 1.28), (112.6, 1.28), (115.4, 1.875), (119.0, 1.875), (121.0, 1.62), (129.0, 1.62), (132.6, 0.48), (139.8, 0.48), (142.4, 1.10), (400.0, 1.10)]
+_tg = np.arange(90.0, 200.0, 0.005)
+
+
+def _speed(t):
+    v = np.zeros_like(t)
+    for (a, va), (b, vb) in zip(_V, _V[1:]):
+        m = (t >= a) & (t <= b)
+        v[m] = va + (vb - va) * L.smoothstep(t[m], a, b)
+    return v
+
+
+_vg = _speed(_tg)
+_fg = np.concatenate([[0], np.cumsum((_vg[1:] + _vg[:-1]) / 2) * 0.005])
+_fg -= np.interp(98.0, _tg, _fg)
+SAM0 = s_at(-27.13)                  # where Sam's tile is at t = 98
+
+
+def flow(t):
+    """Metres the line has run since t = 98."""
+    t = np.asarray(t, float)
+    return np.interp(t, _tg, _fg) + np.maximum(t - _tg[-1], 0) * 1.10
+
+
+def speed(t):
+    return np.interp(np.asarray(t, float), _tg, _vg)
+
+
+def sam_s(t):
+    """Where Sam's tile is, metres along the loop."""
+    return SAM0 + flow(t)
+
+
+def sam_at(t):
+    """Sam's tile at t: its middle (x, y, z) and its heading."""
+    p, h = ribbon(sam_s(t))
+    return p, h
+
+
+def night_at(t):
+    """0..1: how far it is 3:12am (the hall's light goes down with this)."""
+    a, b = B["night"]
+    return L.smoothstep(t, a, a + 0.75) * (1 - L.smoothstep(t, b - 0.05, b + 0.85))
+
+
+# --------------------------------------------------------------------------
+# shapes
+# --------------------------------------------------------------------------
+def _fix(me, N):
+    """Give a mesh exact normals, one for each corner point."""
+    me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), dtype=bool))
+    N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-12)
+    me.normals_split_custom_set_from_vertices(N.tolist())
+    me.update()
+    return me
+
+
+def _raw(name, V, F, mats=(), mi=None):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in np.asarray(V, float).tolist()], [], F)
+    for m in mats:
+        me.materials.append(m)
+    if mi is not None:
+        me.polygons.foreach_set("material_index", np.asarray(mi, dtype=np.int32))
+    return me
+
+
+def _area(p):
+    x, z = p[:, 0], p[:, 1]
+    return 0.5 * float(np.sum(x * np.roll(z, -1) - np.roll(x, -1) * z))
+
+
+def corner(P, A, C, r, seg=12, k=1.42):
+    """A corner whose curve comes on gradually (as on a good phone), about radius r."""
+    a, c = A - P, C - P
+    la, lc = np.linalg.norm(a), np.linalg.norm(c)
+    a, c = a / la, c / lc
+    half = math.acos(np.clip(np.dot(a, c), -1, 1)) / 2
+    t = r / math.tan(half)
+    q = min(t * k, la * 0.499, lc * 0.499)
+    p0, p5 = P + a * q, P + c * q
+    m = 0.46
+    p1, p2 = P + a * q * (1 - m), P + a * q * (1 - m * 1.86)
+    p4, p3 = P + c * q * (1 - m), P + c * q * (1 - m * 1.86)
+    u = np.linspace(0, 1, seg + 1)[:, None]
+    v = 1 - u
+    return v ** 5 * p0 + 5 * v ** 4 * u * p1 + 10 * v ** 3 * u ** 2 * p2 + 10 * v ** 2 * u ** 3 * p3 + 5 * v * u ** 4 * p4 + u ** 5 * p5
+
+
+def outline(pts, radii, seg=12):
+    """A polygon with each corner softened by its own radius, anticlockwise."""
+    P = np.asarray(pts, float)
+    n = len(P)
+    if _area(P) < 0:
+        P = P[::-1]
+        radii = list(radii)[::-1]
+    out = [corner(P[i], P[i - 1], P[(i + 1) % n], radii[i], seg) for i in range(n)]
+    out = np.concatenate(out)
+    d = np.linalg.norm(out - np.roll(out, 1, 0), axis=1)
+    return out[d > 1e-5]
+
+
+def rrect(w, h, r, cx=0.0, cz=0.0, seg=12):
+    a, b = w / 2, h / 2
+    return outline([(cx - a, cz - b), (cx + a, cz - b), (cx + a, cz + b), (cx - a, cz + b)], [r] * 4, seg)
+
+
+def _normals(p):
+    """Outward normals of an anticlockwise loop (into the hole, for a clockwise one)."""
+    a = p - np.roll(p, 1, 0)
+    b = np.roll(p, -1, 0) - p
+    a /= np.linalg.norm(a, axis=1, keepdims=True) + 1e-12
+    b /= np.linalg.norm(b, axis=1, keepdims=True) + 1e-12
+    t = a + b
+    t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12
+    return np.stack([t[:, 1], -t[:, 0]], 1)
+
+
+def plate(name, loops, depth, bevel=0.02, bseg=5, mats=(), y=0.0, back=None):
+    """
+    A flat thing with thickness: loops[0] is its outline (x, z), the rest are
+    holes. It faces -Y, its middle at y, and every edge is rolled over with
+    exact normals, so the flats stay flat in a reflection. Materials: face,
+    side, back (the last one given serves for the rest).
+    """
+    loops = [np.asarray(l, float) for l in loops]
+    loops = [l if (_area(l) > 0) == (i == 0) else l[::-1] for i, l in enumerate(loops)]
+    bb = bevel if back is None else back
+    V, N, F, MI = [], [], [], []
+    caps = ([], [])
+    base = 0
+    n_m = max(len(mats), 1)
+    im = lambda i: min(i, n_m - 1)
+    for p in loops:
+        n = len(p)
+        q = _normals(p)
+        rings = []
+        for i in range(bseg + 1):
+            a = math.pi / 2 * i / bseg
+            rings.append((bevel * (1 - math.sin(a)), y - depth / 2 + bevel * (1 - math.cos(a)), math.sin(a), -math.cos(a)))
+        for i in range(bseg, -1, -1):
+            a = math.pi / 2 * i / bseg
+            rings.append((bb * (1 - math.sin(a)), y + depth / 2 - bb * (1 - math.cos(a)), math.sin(a), math.cos(a)))
+        for ins, yy, ns, ny in rings:
+            o = p - q * ins
+            V.append(np.stack([o[:, 0], np.full(n, yy), o[:, 1]], 1))
+            N.append(np.stack([q[:, 0] * ns, np.full(n, ny), q[:, 1] * ns], 1))
+        R = len(rings)
+        j = np.arange(n)
+        j1 = (j + 1) % n
+        for i in range(R - 1):
+            f = np.stack([base + i * n + j, base + (i + 1) * n + j, base + (i + 1) * n + j1, base + i * n + j1], 1)
+            F += f.tolist()
+            MI += [im(1)] * n
+        caps[0].append((base, p - q * bevel))
+        caps[1].append((base + (R - 1) * n, p - q * bb))
+        base += R * n
+    from mathutils.geometry import tessellate_polygon
+
+    for side, cap in enumerate(caps):
+        idx = np.concatenate([b + np.arange(len(p)) for b, p in cap])
+        pts = np.concatenate([p for _, p in cap])
+        tri = tessellate_polygon([[Vector((a, b, 0)) for a, b in p] for _, p in cap])
+        for a, b, c in tri:
+            pa, pb, pc = pts[a], pts[b], pts[c]
+            ar = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0])
+            if abs(ar) < 1e-12:
+                continue
+            # Seen from -Y, x runs right and z up: an anticlockwise face looks at us.
+            f = [int(idx[a]), int(idx[b]), int(idx[c])]
+            if (ar > 0) == (side == 1):
+                f = f[::-1]
+            F.append(f)
+            MI.append(im(0) if side == 0 else im(2))
+    return _fix(_raw(name, np.concatenate(V), F, mats, MI), np.concatenate(N))
+
+
+def loft(name, P, H, sec, secn, mats=(), closed=True):
+    """A section (left, up) with its normals, carried along places P with headings H."""
+    P, H, sec, secn = (np.asarray(v, float) for v in (P, H, sec, secn))
+    n, k = len(P), len(sec)
+    left = np.stack([-np.sin(H), np.cos(H), np.zeros(n)], 1)
+    V = P[:, None, :] + left[:, None, :] * sec[None, :, 0, None]
+    V[:, :, 2] += sec[None, :, 1]
+    N = left[:, None, :] * secn[None, :, 0, None]
+    N[:, :, 2] += secn[None, :, 1]
+    N = np.broadcast_to(N, V.shape).reshape(-1, 3).copy()
+    F = []
+    m = n if closed else n - 1
+    for j in range(k):
+        j1 = (j + 1) % k
+        if np.linalg.norm(sec[j] - sec[j1]) < 1e-6:
+            continue
+        i = np.arange(m)
+        i1 = (i + 1) % n
+        F.append(np.stack([i * k + j, i1 * k + j, i1 * k + j1, i * k + j1], 1))
+    F = np.concatenate(F)
+    V = V.reshape(-1, 3)
+    a, b, c = V[F[0, 0]], V[F[0, 1]], V[F[0, 2]]
+    if np.dot(np.cross(b - a, c - a), N[F[0, 0]]) < 0:
+        F = F[:, ::-1]
+    return _fix(_raw(name, V, F.tolist(), mats), N)
+
+
+def round_section(w, h, r, seg=6, groove=None):
+    """A flat bar's section, top at 0, with a groove (width, depth) in its top."""
+    p, n = [], []
+
+    def arc(cx, cz, a0):
+        for i in range(seg + 1):
+            a = math.radians(a0 + 90 * i / seg)
+            p.append((cx + r * math.cos(a), cz + r * math.sin(a)))
+            n.append((math.cos(a), math.sin(a)))
+
+    arc(w / 2 - r, -r, 0)  # top left... going anticlockwise seen from ahead
+    if groove:
+        g, d = groove
+        for a, b, na, nb in ((g / 2, 0, 0, 1), (g / 2, 0, -1, 0), (g / 2, -d, -1, 0), (g / 2, -d, 0, 1), (-g / 2, -d, 0, 1), (-g / 2, -d, 1, 0), (-g / 2, 0, 1, 0), (-g / 2, 0, 0, 1)):
+            p.append((a, b))
+            n.append((na, nb))
+    arc(-w / 2 + r, -r, 90)
+    arc(-w / 2 + r, -h + r, 180)
+    arc(w / 2 - r, -h + r, 270)
+    return np.array(p), np.array(n)
+
+
+def blade(name, h, mats=()):
+    """
+    What holds the band up: a fin, thin as a hand from the front, waisted, its
+    head opening out to meet the band. Its foot is at z = 0.
+    """
+    z = np.concatenate([np.linspace(0, h - 0.5, 14, endpoint=False), np.linspace(h - 0.5, h, 14)])
+    u = z / h
+    wy = 0.165 + 0.055 * (1 - u) ** 2.2 + 0.155 * np.clip((u - 0.80) / 0.20, 0, 1) ** 2.2   # across the line
+    wx = 0.030 + 0.006 * (1 - u) ** 2 + 0.018 * np.clip((u - 0.86) / 0.14, 0, 1) ** 2.4        # along it
+    a = np.linspace(0, 2 * math.pi, 40, endpoint=False)
+    c, s = np.cos(a), np.sin(a)
+    e = 2 / 3.2
+    qx, qy = np.sign(c) * np.abs(c) ** e, np.sign(s) * np.abs(s) ** e
+    V = np.stack([wx[:, None] * qx[None] * 0.75, wy[:, None] * qy[None], np.broadcast_to(z[:, None], (len(z), len(a)))], -1)
+    n, k = V.shape[:2]
+    F = []
+    j = np.arange(k)
+    for i in range(n - 1):
+        F += np.stack([i * k + j, i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j], 1).tolist()
+    F.append((np.arange(k) + (n - 1) * k).tolist())
+    me = _raw(name, V.reshape(-1, 3), F, mats)
+    me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), dtype=bool))
+    me.set_sharp_from_angle(angle=math.radians(50))
+    return me
+
+
+def star_mesh(name="star", across=0.62, thick=0.105, mats=()):
+    """A solid star: a flat, slightly swelling face, and a soft shoulder that meets in ridges along each arm."""
+    R = across / (2 * math.sin(math.radians(72)))
+    v = []
+    for i in range(10):
+        a = math.pi / 2 + i * math.pi / 5
+        r = R * 1.035 if i % 2 == 0 else R * 0.505
+        v.append((r * math.cos(a), r * math.sin(a)))
+    P = outline(v, [0.020, 0.030] * 5, 10)
+    # Radius of the outline in each direction.
+    k = 320
+    th = math.pi / 2 + np.arange(k) * 2 * math.pi / k
+    ang = np.unwrap(np.arctan2(P[:, 1], P[:, 0]))
+    rad = np.hypot(P[:, 0], P[:, 1])
+    o = np.argsort(ang)
+    ang, rad = ang[o], rad[o]
+    ang = np.concatenate([ang - 2 * math.pi, ang, ang + 2 * math.pi])
+    rad = np.tile(rad, 3)
+    Rd = np.interp(np.mod(th - ang[len(P)], 2 * math.pi) + ang[len(P)], ang, rad)
+    q = np.concatenate([1 - np.linspace(0, 1, 26) ** 1.7 * 0.62, np.linspace(0.38, 0, 9)[1:]])
+    XY = np.stack([q[:, None] * Rd[None] * np.cos(th)[None], q[:, None] * Rd[None] * np.sin(th)[None]], -1)
+    pts = XY.reshape(-1, 2)
+    a, b = P, np.roll(P, -1, 0)
+    ab = b - a
+    d = np.full(len(pts), 9.0)
+    for i in range(len(a)):
+        t = np.clip(((pts - a[i]) @ ab[i]) / (ab[i] @ ab[i]), 0, 1)
+        d = np.minimum(d, np.hypot(*(pts - a[i] - t[:, None] * ab[i]).T))
+    d = d.reshape(len(q), k)
+    d[0] = 0
+    w, side = 0.052, 0.010
+    e = np.clip(d / w, 0, 1)
+    z = side + (thick / 2 - side) * (1 - (1 - e) ** 1.75) ** (1 / 1.75) + 0.016 * L.smoothstep(d, 0, 0.17)
+    m = len(q)
+    V, F = [], []
+    for sgn in (-1, 1):
+        base = len(V) * k
+        for i in range(m):
+            V.append(np.stack([XY[i, :, 0], sgn * z[i], XY[i, :, 1]], 1))
+        j = np.arange(k)
+        for i in range(m - 1):
+            f = np.stack([base + i * k + j, base + i * k + (j + 1) % k, base + (i + 1) * k + (j + 1) % k, base + (i + 1) * k + j], 1)
+            F += (f if sgn < 0 else f[:, ::-1]).tolist()
+    j = np.arange(k)
+    f = np.stack([j, m * k + j, m * k + (j + 1) % k, (j + 1) % k], 1)
+    F += f.tolist()
+    me = _raw(name, np.concatenate(V), F, mats)
+    import bmesh
+
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), dtype=bool))
+    return me
+
+
+MARK = (
+    "M1024.1 223.099C1072.41 249.214 1124.15 274.149 1173.05 299.761C1308.95 370.927 1447.09 439.725 1582.27 512.166C1567.47 521.965 1538.01 537.433 1521.83 546.624L1398.95 616.541L1024.55 830.086C1016.42 828.418 909.427 765.123 891.335 754.789L465.643 512.402C522.324 481.003 585.352 449.565 643.049 419.672L1024.1 223.099Z",
+    "M453.078 529.795C463.966 534.464 495.273 553.41 507.546 560.424L620.202 624.726L1013.4 848.933L1013.37 1505.9L1013.39 1702.25C1013.39 1738.89 1013.9 1776.85 1013.15 1813.41C1008.48 1805.57 998.714 1781.58 994.795 1772.55L958.748 1689.47L836.979 1408.55L453.078 529.795Z",
+    "M1593.57 530.024L1594.27 530.56C1593.53 536.483 1566.1 595.725 1561.63 605.867L1465.4 825.407L1035.78 1812.2L1034.6 1811.5L1034.66 848.827L1593.57 530.024Z",
+)
+
+
+def mark_loops(h):
+    """The maker's mark, h metres tall, about its own middle."""
+    import re
+
+    out = []
+    for d in MARK:
+        pts, cur = [], None
+        for c, a in re.findall(r"([MCLZ])([^MCLZ]*)", d):
+            v = [float(x) for x in a.split()]
+            if c == "M" or c == "L":
+                cur = np.array(v)
+                pts.append(cur)
+            elif c == "C":
+                for k in range(0, len(v), 6):
+                    p1, p2, p3 = (np.array(v[k + i:k + i + 2]) for i in (0, 2, 4))
+                    for t in np.linspace(0, 1, 7)[1:]:
+                        pts.append((1 - t) ** 3 * cur + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3)
+                    cur = p3
+        p = np.array(pts)
+        p = p[np.linalg.norm(p - np.roll(p, 1, 0), axis=1) > 4]
+        out.append(np.stack([(p[:, 0] - 1023.5), 1018 - p[:, 1]], 1) * (h / 1590.0))
+    return out
+
+
+# --------------------------------------------------------------------------
+# materials
+# --------------------------------------------------------------------------
+# Indigo as the film's own curve will show it: this much light reads as #5B3DF0.
+INDIGO = (0.040, 0.0, 1.30)
+DEEP = (0.020, 0.004, 0.40)          # the same glass, unlit
+INK = (0.010, 0.010, 0.014)
+WHITE = (0.84, 0.832, 0.812)
+
+
+class Lit(L.Mat):
+    """A material with numbers in it that Python turns, and a few flat shapes worked out exactly."""
+
+    def __init__(self, name):
+        super().__init__(name)
+        self.v = {}
+
+    def value(self, name, v=0.0):
+        n = self.node("ShaderNodeValue")
+        n.outputs[0].default_value = v
+        self.v[name] = n.outputs[0]
+        return n.outputs[0]
+
+    def set(self, **kw):
+        for k, v in kw.items():
+            o = self.v[k]
+            v = float(v)
+            if o.default_value != v:
+                o.default_value = v
+
+    def big(self, a, b):
+        return self.math("MAXIMUM", a, b)
+
+    def small(self, a, b):
+        return self.math("MINIMUM", a, b)
+
+    def abs(self, a):
+        return self.math("ABSOLUTE", a)
+
+    def exp(self, a):
+        return self.math("EXPONENT", a)
+
+    def hyp(self, a, b):
+        return self.math("SQRT", self.add(self.mul(a, a), self.mul(b, b)))
+
+    def step(self, a, edge, w=0.002):
+        """0 below the edge, 1 above it, over a width too small to see."""
+        return self.math("MULTIPLY_ADD", self.sub(a, edge), 0.5 / w, 0.5, clamp=True)
+
+    def capsule(self, x, z, half, r):
+        """Distance to a pill lying along x (negative inside)."""
+        return self.sub(self.hyp(self.big(self.sub(self.abs(x), half), 0.0), z), r)
+
+    def rbox(self, x, z, hw, hh, r):
+        qx, qz = self.sub(self.abs(x), hw - r), self.sub(self.abs(z), hh - r)
+        return self.sub(self.add(self.hyp(self.big(qx, 0.0), self.big(qz, 0.0)), self.small(self.big(qx, qz), 0.0)), r)
+
+    def crisp(self, v, lo=0.36, hi=0.64):
+        """A mask's soft edge drawn tight again: type stays sharp however close the lens is."""
+        return self.ramp(v, 0, 1, lo, hi, smooth=True)
+
+    def tone(self, k, color):
+        n = self.node("ShaderNodeVectorMath", operation="SCALE")
+        n.inputs[0].default_value = color
+        self.put(n.inputs["Scale"], k)
+        return n.outputs[0]
+
+    def sum(self, a, b):
+        n = self.node("ShaderNodeVectorMath", operation="ADD")
+        self.put(n.inputs[0], a)
+        self.put(n.inputs[1], b)
+        return n.outputs[0]
+
+
+def dark(mat, how="NONE"):
+    """Its glow is too small to be worth aiming rays at."""
+    mat.cycles.emission_sampling = how
+    return mat
+
+
+def porcelain(name="nl.porcelain", color=WHITE, rough=0.40):
+    """Unglazed porcelain, ground smooth: a dry white that rolls light softly round an edge."""
+    m = L.Mat(name)
+    P = m.coord("Position")
+    n = m.noise(1.7, 5, 0.6, vec=P)
+    g = m.noise(210, 2, 0.6, vec=P)
+    c = m.mix(m.ramp(n, 0, 1, 0.3, 0.75), tuple(v * 0.965 for v in color), color)
+    m.bsdf(c, m.ramp(n, rough - 0.05, rough + 0.06, 0.3, 0.7), spec=0.5, normal=m.bump(g, 0.05, 0.0012), sheen=0.0)
+    return m.done()
+
+
+def clear(name="nl.clear", rough=0.0, tint=(0.962, 0.985, 0.978)):
+    """
+    Polished clear glass. Light passes straight through it to what is inside
+    (no caustics to wait for); the eye sees it bend and shine.
+    """
+    m = L.Mat(name)
+    g = m.bsdf(tint, rough, trans=1.0, ior=1.47)
+    lp = m.node("ShaderNodeLightPath")
+    t = m.node("ShaderNodeBsdfTransparent")
+    m.put(t.inputs[0], (0.985, 0.992, 0.99))
+    x = m.node("ShaderNodeMixShader")
+    m.put(x.inputs[0], m.math("MAXIMUM", lp.outputs["Is Shadow Ray"], lp.outputs["Is Diffuse Ray"]))
+    m.nt.links.new(g.outputs[0], x.inputs[1])
+    m.nt.links.new(t.outputs[0], x.inputs[2])
+    m.surface(x.outputs[0])
+    return m.done()
+
+
+def metal(name="nl.metal", color=(0.80, 0.775, 0.735), rough=0.24, grain=(1, 1, 60)):
+    """Titanium, blasted fine and brushed one way."""
+    m = L.Mat(name)
+    n = m.noise(3.0, 3, 0.6, vec=m.scaled(m.coord(), grain))
+    m.bsdf(color, m.ramp(n, rough - 0.035, rough + 0.05, 0.3, 0.7), 1.0)
+    return m.done()
+
+
+def gold(name="nl.gold"):
+    """Satin gold: solid, warm, blasted so fine that it glows at the edges and mirrors nothing."""
+    m = L.Mat(name)
+    n = m.noise(160, 2, 0.6)
+    m.bsdf((0.87, 0.565, 0.205), m.ramp(n, 0.25, 0.33, 0.35, 0.65), 1.0, normal=m.bump(n, 0.035, 0.0008))
+    return m.done()
+
+
+def _front(m):
+    """1 on the face that looks at us, 0 on the sides and the back."""
+    n = m.node("ShaderNodeTexCoord")
+    return m.ramp(m.xyz(n.outputs["Normal"])[1], 1, 0, -0.95, -0.6)
+
+
+def _words(m, x, z, art, area, u, out, delay=0.17, lines=None):
+    """
+    Words that come up through the glass: far inside they are a soft shadow,
+    and they sharpen as they reach the surface, a line at a time. `u` is
+    seconds since they were sent for, `out` 0..1 sinks them again.
+    area = (x0, z0, w, h) metres. Returns the ink, 0..1.
+    """
+    x0, z0, w, h = area
+    uv = m.vec(m.math("DIVIDE", m.sub(x, x0), w), m.math("DIVIDE", m.sub(z, z0), h), 0)
+    sharp = m.crisp(m.image(os.path.join(NEW, art + ".png"), uv, data=True, ext="CLIP"))
+    sf = m.image(os.path.join(NEW, art + "-soft.png"), uv, data=True, interp="Linear", ext="CLIP")
+    near, far, _ = m.rgb(sf)
+    # Which line of type this is (0 at the top), from the heights between lines.
+    q = 0.0
+    for edge in lines or ():
+        q = m.add(q, m.step(m.sub(z0 + edge, z), 0.0)) if not isinstance(q, float) else m.step(m.sub(z0 + edge, z), 0.0)
+    wait = m.add(m.mul(q, delay), m.mul(m.math("DIVIDE", m.sub(x, x0), w), 0.16))
+    p = m.mul(m.math("DIVIDE", m.sub(u, wait), 0.62, clamp=True), m.sub(1.0, out))
+    k0 = m.ramp(p, 0, 1, 0.42, 0.90, smooth=True)
+    k1 = m.mul(m.ramp(p, 0, 0.85, 0.15, 0.50, smooth=True), m.ramp(p, 1, 0, 0.60, 0.95, smooth=True))
+    k2 = m.mul(m.ramp(p, 0, 0.8, 0.0, 0.30, smooth=True), m.ramp(p, 1, 0, 0.35, 0.70, smooth=True))
+    return m.big(m.mul(sharp, k0), m.big(m.mul(near, k1), m.mul(far, k2)))
+
+
+# --------------------------------------------------------------------------
+# the line
+# --------------------------------------------------------------------------
+class NewLine:
+    def __init__(self, coll=None, gain=1.0, tiles=True):
+        """`gain` scales everything that shines, if the hall is exposed differently."""
+        self.c = coll or L.collection("newline")
+        self.gain = gain
+        self.tiles = tiles
+        self.m = {}
+        tt = np.linspace(98, 110, 6001)
+        self.t_door = float(np.interp(s_at(PHONE_X), sam_s(tt), tt))   # Sam's tile is in the doorway
+        self.up = {}          # stations: name -> (object, how far down it hides, k from, k to)
+        self.shut = []        # the slides that close the floor behind them
+        self.k = None
+        self.materials()
+        self.band()
+        self.phone()
+        self.bubble()
+        self.shelf()
+        self.sheets()
+        self.bubble2()
+        self.jobs()
+        self.pose(100.0)
+
+    # ------------------------------------------------------------------
+    def materials(self):
+        self.por = porcelain()
+        self.cle = clear()
+        self.sat = clear("nl.satin", 0.16)
+        self.met = metal()
+        self.stl = metal("nl.steel", (0.62, 0.61, 0.60), 0.2)
+        self.gap = L.flat("nl.gap", (0.012, 0.012, 0.014), 0.7)
+
+    def lit(self, name):
+        self.m[name] = Lit("nl." + name)
+        return self.m[name]
+
+    def rig(self, name, at):
+        """An empty that a whole station hangs on, so it can come up out of the floor as one."""
+        e = bpy.data.objects.new("nl." + name, None)
+        e.location = at
+        L.link(e, self.c)
+        return e
+
+    def add(self, name, me, parent=None, at=(0, 0, 0), mat=None, turn=None):
+        o = L.obj("nl." + name, me, self.c, mat)
+        o.location = at
+        if turn is not None:
+            o.rotation_euler = turn
+        if parent is not None:
+            o.parent = parent
+        return o
+
+    def inlay(self, name, x, y, w, d, slot=None, turn=0.0, doors=None, lid=0.022):
+        """
+        What a station stands in: a low porcelain plate let into the floor, with
+        a slot the thing slides through. `doors` = (half width left open): two
+        slides that close the rest of the slot once it is through.
+        """
+        me = plate("inlay", [rrect(w, d, 0.09)] + ([rrect(slot[0], slot[1], slot[2] if len(slot) > 2 else 0.012, seg=5)] if slot else []), 0.12, 0.010, 3, (self.por,))
+        e = self.rig(name + ".foot", (x, y, FLOOR + lid - 0.06))
+        e.rotation_euler = (0, 0, turn)
+        self.add(name + ".plate", me, e, turn=(math.radians(-90), 0, 0))
+        if slot:
+            # Under the slot: dark, so the gap round the thing reads as a gap.
+            self.add(name + ".well", L.box("well", slot[0] + 0.05, slot[1] + 0.05, 0.02, 0, 1, (self.gap,)), e, (0, 0, -0.055))
+        if doors is not None:
+            hw = slot[0] / 2
+            ln = hw - doors
+            for sgn in (-1, 1):
+                o = self.add(name + ".slide", plate("slide", [rrect(ln - 0.004, slot[1] - 0.008, 0.006, seg=3)], 0.02, 0.003, 2, (self.por,)), e, turn=(math.radians(-90), 0, 0))
+                self.shut.append((o, sgn, doors + ln / 2, ln, name))
+        return e
+
+    # ------------------------------------------------------------------
+    def band(self):
+        """The band itself, its thread of light, and the fins that hold it."""
+        # Rings every 0.55 m on the straights, closer round the bends.
+        s = [np.arange(0, RUN, 0.55), RUN + np.linspace(0, ARC, 72, endpoint=False), RUN + ARC + np.arange(0, RUN, 0.55), 2 * RUN + ARC + np.linspace(0, ARC, 72, endpoint=False)]
+        s = np.concatenate(s)
+        p, h = ribbon(s)
+        p[:, 2] = TOP
+        self.bs, self.bx = s, p[:, 0].copy()
+        sec, nn = round_section(BAND_W, BAND_H, 0.026, 6, groove=(0.026, 0.009))
+        me = loft("band", p, h, sec, nn, (self.por,))
+        self.bandk = len(sec)
+        self.bando = self.add("band", me)
+        self.bandv = np.array([v.co[:] for v in me.vertices])
+        # The thread: a bead of glass lying in the groove, standing a little proud of it.
+        a = np.linspace(0, math.pi, 9)
+        q = np.stack([0.0068 * np.cos(a), -0.006 + 0.0125 * np.sin(a)], 1)
+        qn = np.stack([np.cos(a), np.sin(a)], 1)
+        q = np.concatenate([q, [(-0.0068, -0.0085), (0.0068, -0.0085)]])
+        qn = np.concatenate([qn, [(0, -1), (0, -1)]])
+        me = loft("thread", p, h, q, qn)
+        at = me.attributes.new("far", "FLOAT", "POINT")
+        at.data.foreach_set("value", np.repeat(np.abs(self.bx) / 49.0, len(q)).astype(np.float32))
+        self.threadk = len(q)
+        m = self.lit("thread")
+        on = m.value("on", 1.0)
+        far = m.attr("far", "GEOMETRY")
+        lit = m.ramp(m.sub(on, far), 0, 1, 0.0, 0.03, smooth=True)
+        m.bsdf(DEEP, 0.2, emit=INDIGO, emit_strength=m.mul(lit, m.value("glow", 2.4)))
+        me.materials.append(dark(m.done()))
+        self.threado = self.add("thread", me)
+        self.threadv = np.array([v.co[:] for v in me.vertices])
+        # The fins: between the stations, never in front of one.
+        front = [-42.5, -34.5, -27.2, -13.7, -4.4, 2.0, 10.25, 15.75, 21.55]
+        back = [-42.5, -32.0, -22.5, -13.0, -3.5, 6.0, 15.75, 24.6]
+        self.fs = np.concatenate([[s_at(x) for x in front], [RUN + ARC / 2], [2 * RUN + ARC - (x - X0) for x in back], [LOOP - ARC / 2]])
+        fp, fh = ribbon(self.fs)
+        self.fp, self.fh = fp, fh
+        self.finh = TOP - BAND_H - FLOOR + 0.02
+        n = len(fp)
+        self.fins = L.Copies("nl.fins", blade("fin", self.finh, (self.por,)), n, self.c)
+        foot = plate("finfoot", [rrect(0.20, 0.62, 0.09)], 0.05, 0.010, 3, (self.por,))
+        foot.transform(Rx(-90))
+        self.feet = L.Copies("nl.feet", foot, n, self.c)
+        ring = plate("fingap", [rrect(0.066, 0.46, 0.03)], 0.004, 0.001, 1, (self.gap,))
+        ring.transform(Rx(-90))
+        self.gaps = L.Copies("nl.gaps", ring, n, self.c)
+        pad = L.box("pad", 0.05, 0.16, 0.012, 0.003, 2, (self.stl,))
+        self.pads = L.Copies("nl.pads", pad, n, self.c)
+
+    # ------------------------------------------------------------------
+    def phone(self):
+        """
+        The website: a phone the height of a house, its page already open. The
+        button is the doorway: a lit tunnel of indigo glass, right through.
+        """
+        W, H, D = 5.4, 11.0, 0.42
+        z0 = 0.02                                   # its foot, over the plate
+        e = self.rig("phone", (PHONE_X, LINE_Y, FLOOR + z0))
+        e.rotation_euler = (0, 0, math.radians(-90))  # its screen looks up the line, to -X
+        self.phone_e = e
+        cz = H / 2
+        dz = RIDE - (FLOOR + z0)                    # the doorway's middle
+        dw, dh, dr = 2.6, 1.3, 0.34
+        body = rrect(W, H, 0.75, 0, cz, 20)
+        door = lambda g: rrect(dw + 2 * g, dh + 2 * g, dr + g, 0, dz, 12)
+
+        # The frame, with the hairlines a real one has where its aerials are.
+        m = L.Mat("nl.frame")
+        x, _, z = m.xyz(m.coord())
+        n = m.noise(2.0, 3, 0.6, vec=m.scaled(m.coord(), (40, 40, 0.7)))
+        band = lambda v, c, w=0.022: m.math("LESS_THAN", m.math("ABSOLUTE", m.sub(v, c)), w)
+        lines = m.math("MAXIMUM", band(z, 0.98), band(z, H - 0.98))
+        lines = m.math("MAXIMUM", lines, m.math("MAXIMUM", band(x, 1.62), band(x, -1.62)))
+        m.bsdf(m.mix(lines, (0.82, 0.795, 0.755), (0.62, 0.60, 0.575)), m.mixf(lines, m.ramp(n, 0.19, 0.27, 0.3, 0.7), 0.42), m.sub(1.0, lines))
+        frame = m.done()
+        self.add("phone.body", plate("phone", [body, door(0.055)], D - 0.03, 0.045, 6, (frame,)), e)
+
+        # The front: one sheet of black glass with the page alight behind it.
+        g = 0.034
+        inner = rrect(W - 2 * g, H - 2 * g, 0.75 - g, 0, cz, 20)
+        self.add("phone.front", plate("phone.front", [inner, door(0.05)], 0.05, 0.020, 5, (self.page_mat(H, dz), M_black(), M_black())), e, (0, -D / 2 + 0.024, 0))
+        # The back: white glass, and what a good back has on it.
+        wm = L.Mat("nl.backglass")
+        wm.bsdf((0.83, 0.822, 0.80), 0.5, spec=0.5, coat=1.0, coat_rough=0.02)
+        self.add("phone.back", plate("phone.back", [inner, door(0.05)], 0.05, 0.020, 5, (wm.done(),)), e, (0, D / 2 - 0.024, 0), turn=None)
+
+        # The button: a cushion of indigo glass, standing proud of the page.
+        bw, bh = PN.BUTTON
+        self.btn_z = dz + 0.27
+        cush = rrect(bw, bh, 0.60, 0, self.btn_z, 16)
+        self.btn = self.add("phone.button", plate("button", [cush, door(0.0)], 0.13, 0.055, 8, (self.button_mat(dz, dw, dh, dr),)), e, (0, -D / 2 - 0.02, 0))
+        self.btn_y = -D / 2 - 0.02
+        # The tunnel behind it.
+        lm = self.lit("tunnel")
+        _, yy, _ = lm.xyz(lm.coord())
+        deep = lm.ramp(yy, 1.0, 0.45, -0.21, 0.20, smooth=True)
+        lm.bsdf(DEEP, 0.16, coat=1.0, coat_rough=0.03, emit=INDIGO, emit_strength=lm.mul(deep, lm.value("glow", 1.6)))
+        self.add("phone.tunnel", plate("tunnel", [door(0.056), door(0.0)], D - 0.02, 0.018, 4, (lm.done(),)), e, (0, 0.012, 0))
+        ring = plate("doorring", [door(0.13), door(0.004)], 0.05, 0.016, 5, (self.met,))
+        self.add("phone.ring", ring, e, (0, D / 2 + 0.004, 0))
+
+        # The side button (on the side we see), and two on the other.
+        for sgn, zc, ln in ((1, 7.55, 1.16), (-1, 8.35, 0.62), (-1, 7.45, 0.62), (-1, 9.35, 0.34)):
+            o = self.add("phone.key", plate("key", [rrect(0.125, ln, 0.06, 0, 0, 8)], 0.06, 0.018, 4, (self.met,)), e, (sgn * (W / 2 + 0.004), 0, zc))
+            o.rotation_euler = (0, 0, math.radians(90 * sgn))
+
+        # The camera: one plateau, two big lenses.
+        cx, cz2 = 1.38, H - 1.38                    # seen from behind it is on the left
+        yb = D / 2
+        plat = plate("plateau", [rrect(2.12, 2.12, 0.62, 0, 0, 16)], 0.11, 0.045, 7, (wm.done(),))
+        self.add("phone.plateau", plat, e, (cx, yb + 0.035, cz2))
+        rim = [(0.0, 0.0), (0.40, 0.0), (0.418, -0.004), (0.43, -0.018), (0.43, -0.085), (0.402, -0.098), (0.372, -0.098), (0.360, -0.088), (0.352, -0.05)]
+        lens = L.lathe("lensring", [(r, -h) for r, h in rim[1:]], 96, "Y", (self.met,))
+        gl = L.Mat("nl.lens")
+        gx, _, gz = gl.xyz(gl.coord())
+        rr = gl.math("SQRT", gl.add(gl.mul(gx, gx), gl.mul(gz, gz)))
+        c = gl.mix(gl.ramp(rr, 1, 0, 0.05, 0.17, smooth=True), (0.004, 0.004, 0.006), (0.012, 0.02, 0.06))
+        c = gl.mix(gl.math("LESS_THAN", gl.math("ABSOLUTE", gl.sub(rr, 0.215)), 0.012), c, (0.05, 0.05, 0.055))
+        gl.bsdf(c, 0.25, coat=1.0, coat_rough=0.0, coat_tint=(0.75, 0.82, 1.0))
+        dome = L.lathe("lensglass", [(0.0001, 0.082), (0.10, 0.080), (0.20, 0.073), (0.30, 0.060), (0.356, 0.046)], 96, "Y", (gl.done(),))
+        for lx, lz in ((-0.46, 0.46), (0.46, -0.46)):
+            self.add("phone.lensring", lens, e, (cx + lx, yb + 0.09, cz2 + lz))
+            self.add("phone.lens", dome, e, (cx + lx, yb + 0.09, cz2 + lz))
+        fl = L.lathe("flash", [(0.0001, 0.02), (0.10, 0.018), (0.125, 0.008), (0.13, 0.0)], 48, "Y", (L.flat("nl.flash", (0.85, 0.78, 0.60), 0.25, coat=1.0, coat_rough=0.05),))
+        self.add("phone.flash", fl, e, (cx + 0.46, yb + 0.09, cz2 + 0.46))
+        # The maker's mark, let into the glass.
+        for i, p in enumerate(mark_loops(1.02)):
+            self.add("phone.mark", plate("mark", [p], 0.012, 0.003, 2, (self.met,)), e, (0, yb + 0.004, 7.05))
+        self.inlay("phone", PHONE_X, LINE_Y, W + 0.5, D + 0.44, (W + 0.05, D + 0.05, 0.02), math.radians(-90), doors=2.16)
+        self.up["phone"] = (e, FLOOR + z0, H + 0.12, 0.30, 0.90)
+
+    def page_mat(self, H, dz):
+        m = self.lit("page")
+        x, _, z = m.xyz(m.coord())
+        w, h = PN.SCREEN
+        zc = H / 2
+        U = m.add(m.math("DIVIDE", x, w), 0.5)
+        V = m.add(m.math("DIVIDE", m.sub(z, zc), h), 0.5)
+        uv = m.vec(U, V, 0)
+        ink = m.crisp(m.image(os.path.join(NEW, "page-ink.png"), uv, data=True, ext="CLIP"))
+        ph = PN.PHOTO_H / PN.PAGE_H
+        pv = m.math("DIVIDE", m.sub(V, 1 - ph), ph)
+        photo = m.image(os.path.join(NEW, "deck.jpg"), m.vec(U, pv, 0), ext="EXTEND")
+        top = m.step(V, 1 - ph, 0.0003)
+        # The photo goes a little darker at the very top, so the name stands on it.
+        shade = m.ramp(pv, 1.0, 0.62, 0.66, 1.0, smooth=True)
+        photo = m.mix(1.0, photo, m.vec(shade, shade, shade), "MULTIPLY")
+        paper = m.mix(ink, (0.93, 0.925, 0.905), (0.006, 0.006, 0.009))
+        photo = m.mix(ink, photo, (1.0, 1.0, 1.0))
+        c = m.mix(top, paper, photo)
+        # The screen's own corners, the black round it, and the island.
+        edge = m.rbox(x, m.sub(z, zc), w / 2, h / 2, 0.60)
+        on = m.ramp(edge, 1, 0, -0.003, 0.003)
+        isl = m.capsule(x, m.sub(z, zc + h / 2 - 0.405), 0.60, 0.205)
+        on = m.mul(on, m.ramp(isl, 0, 1, -0.002, 0.002))
+        m.bsdf((0.004, 0.004, 0.005), 0.4, spec=0.0, coat=1.0, coat_rough=0.0, emit=c, emit_strength=m.mul(on, m.value("glow", 2.7)))
+        return m.done()
+
+    def button_mat(self, dz, dw, dh, dr):
+        m = self.lit("button")
+        x, _, z = m.xyz(m.coord())
+        d = m.rbox(x, m.sub(z, dz), dw / 2, dh / 2, dr)
+        near = m.exp(m.mul(m.big(d, 0.0), -5.2))                # brightest at the doorway's lip
+        w, h = PN.LABEL
+        zc = dz + dh / 2 + 0.405
+        uv = m.vec(m.add(m.math("DIVIDE", x, w), 0.5), m.add(m.math("DIVIDE", m.sub(z, zc), h), 0.5), 0)
+        ink = m.mul(m.crisp(m.image(os.path.join(NEW, "button.png"), uv, data=True, ext="CLIP")), _front(m))
+        g = m.mul(m.add(0.62, m.mul(near, 0.95)), m.value("glow", 1.0))
+        col = m.mix(ink, m.tone(g, INDIGO), m.tone(m.value("label", 2.6), (1.0, 0.99, 0.97)))
+        m.bsdf(m.mix(ink, DEEP, (0.8, 0.8, 0.8)), 0.35, spec=0.0, coat=1.0, coat_rough=0.035, emit=col, emit_strength=1.0)
+        return m.done()
+
+    # ------------------------------------------------------------------
+    def bubble(self):
+        """The assistant: white glass, 5.6 m across, with its answer inside it."""
+        W, z0, z1 = 5.6, 4.20, 6.68
+        self.say_box = (W, z0, z1)
+        e = self.rig("say", (SAY_X, SAY_Y, 0))
+        # The words' area sits with even room round it.
+        self.say_area = (-PN.SAY["w"] / 2, z0 + 0.17, PN.SAY["w"], PN.SAY["h"])
+        shell, core = self.glass_slab("say", e, self.speech(W, z0, z1, 0.52, tail=(-1.72, 0.46, 0.34)), 0.34, self.say_mat())
+        self.stem("say", e, 0.0, z0, 0.40)
+        self.inlay("say", SAY_X, SAY_Y, W + 0.44, 0.80, (W + 0.05, 0.39, 0.02), doors=0.225)
+        self.up["say"] = (e, 0.0, z1 - FLOOR + 0.06, 0.26, 0.80)
+
+    def speech(self, W, z0, z1, r, tail):
+        """A speech bubble's outline: tail = (where it leaves, how wide, how long); it leans towards the line's start."""
+        x, w, ln = tail
+        a = W / 2
+        pts = [(-a, z0), (x - w * 0.5, z0), (x - w * 0.62, z0 - ln), (x + w * 0.62, z0), (a, z0), (a, z1), (-a, z1)]
+        return outline(pts, [r, 0.10, 0.055, 0.30, r, r, r], 14)
+
+    def glass_slab(self, name, e, shape, depth, core_mat, rim=0.040, skin=0.013, shell=None):
+        """The family's glass: a white core inside a clear shell, polished all round."""
+        n = _normals(shape if _area(shape) > 0 else shape[::-1])
+        shape = shape if _area(shape) > 0 else shape[::-1]
+        inner = shape - n * rim
+        sh = self.add(name + ".shell", plate(name + ".shell", [shape], depth, min(rim * 0.92, depth * 0.45), 8, (shell or self.cle,)), e)
+        co = self.add(name + ".core", plate(name + ".core", [inner], depth - 2 * skin, 0.012, 3, (core_mat,)), e)
+        return sh, co
+
+    def stem(self, name, e, x, z0, w):
+        """One porcelain blade, from the floor into the glass."""
+        h = z0 - FLOOR + 0.02
+        me = plate(name + ".stem", [rrect(w, h + 1.0, 0.03, 0, FLOOR - 1.0 + (h + 1.0) / 2, 6)], 0.085, 0.030, 5, (self.por,))
+        self.add(name + ".stem", me, e, (x, 0, 0))
+        me = plate(name + ".collar", [rrect(w + 0.05, 0.05, 0.02, 0, 0, 5)], 0.135, 0.012, 3, (self.stl,))
+        self.add(name + ".collar", me, e, (x, 0, z0 - 0.018))
+
+    def say_mat(self):
+        m = self.lit("say")
+        x, _, z = m.xyz(m.coord())
+        A = self.say_area
+        reply = _words(m, x, z, "say-reply", A, m.value("reply", -9), m.value("reply_out"), lines=(1.80, 1.36))
+        night = _words(m, x, z, "say-night", A, m.value("night", -9), m.value("night_out"), delay=0.45, lines=(1.76, 1.24, 0.66))
+        ink = m.big(reply, night)
+        # Three lights that breathe while it thinks, then go down and open out into the three times.
+        cz, gapx, half, r, e = (m.value(k, v) for k, v in (("cz", 5.4), ("gap", 0.5), ("half", 0.0), ("r", 0.13), ("soft", 0.02)))
+        ring = m.value("ring")
+        fill = line = halo = None
+        for i in (-1, 0, 1):
+            d = m.capsule(m.sub(x, m.mul(gapx, i)), m.sub(z, cz), half, r)
+            lv = m.value(f"l{i + 1}", 1.0)
+            f = m.mul(m.math("DIVIDE", m.sub(e, d), m.mul(e, 2.0), clamp=True), lv)
+            o = m.mul(m.ramp(m.abs(m.add(d, 0.0065)), 1, 0, 0.0052, 0.0072), ring)
+            h = m.mul(m.exp(m.mul(m.big(d, 0.0), -13.0)), lv)
+            fill = f if fill is None else m.big(fill, f)
+            line = o if line is None else m.big(line, o)
+            halo = h if halo is None else m.big(halo, h)
+        x0, z0, w, h = A
+        uv = m.vec(m.math("DIVIDE", m.sub(x, x0), w), m.math("DIVIDE", m.sub(z, z0), h), 0)
+        lab = m.mul(m.crisp(m.image(os.path.join(NEW, "say-pills.png"), uv, data=True, ext="CLIP")), m.value("labels"))
+        # (Dark type on white; white type where the light is full behind it.)
+        ink = m.big(ink, m.mul(lab, m.sub(1.0, fill)))
+        ind = m.mul(m.big(fill, line), m.sub(1.0, m.mul(lab, fill)))
+        f = _front(m)
+        ink, ind, halo = m.mul(ink, f), m.mul(ind, f), m.mul(halo, f)
+        base = m.mix(ind, m.mix(ink, WHITE, INK), DEEP)
+        light = m.mul(m.sub(1.0, m.big(ink, ind)), m.value("white"))
+        glow = m.add(m.mul(ind, m.value("bright", 1.0)), m.mul(m.mul(halo, m.sub(1.0, ink)), m.value("halo", 0.0)))
+        em = m.sum(m.tone(light, (1.0, 0.965, 0.915)), m.tone(glow, INDIGO))
+        # The core's edge carries a line of the same light, seen through the polished rim.
+        side = m.mul(m.sub(1.0, f), m.value("rim", 0.0))
+        em = m.sum(em, m.tone(side, INDIGO))
+        m.bsdf(base, 0.6, spec=0.0, emit=em, emit_strength=1.0)
+        return m.done()
+
+    # ------------------------------------------------------------------
+    def shelf(self):
+        """Beside it, one small glass shelf for what needs a person."""
+        w, d, t = 1.12, 0.66, 0.026
+        e = self.rig("shelf", (SHELF_X, SHELF_Y, 0))
+        z = TOP
+        top = plate("shelf", [rrect(w, d, 0.05, 0, 0, 6)], t, 0.006, 3, (self.cle,))
+        self.add("shelf.top", top, e, (0, 0, z - t / 2), turn=(math.radians(-90), 0, 0))
+        lw, lh = w, 0.205
+        lip = plate("shelf.lip", [rrect(lw, lh, 0.05, 0, 0, 6)], t, 0.006, 3, (self.cle,))
+        self.add("shelf.lip", lip, e, (0, -d / 2 + t / 2, z - t - lh / 2 - 0.001))
+        m = self.lit("foryou")
+        x, _, zz = m.xyz(m.coord())
+        pw, ph = PN.SHELF["w"], PN.SHELF["h"]
+        a = m.crisp(m.image(os.path.join(NEW, "foryou.png"), m.vec(m.add(m.math("DIVIDE", x, pw), 0.5), m.add(m.math("DIVIDE", zz, ph), 0.5), 0), data=True, ext="CLIP"))
+        m.bsdf((0.05, 0.05, 0.055), 0.6, spec=0.0, alpha=a, emit=(1.0, 0.94, 0.86), emit_strength=m.value("glow", 0.0))
+        lab = L.mesh_from("foryou", [(-pw / 2, 0, -ph / 2), (pw / 2, 0, -ph / 2), (pw / 2, 0, ph / 2), (-pw / 2, 0, ph / 2)], [[0, 1, 2, 3]], None, False, (dark(m.done()),))
+        self.add("shelf.words", lab, e, (0, -d / 2 + t / 2, z - t - lh / 2))
+        # A thread of light where the two panes meet: it lights the words, and the tile above.
+        tm = self.lit("shelfthread")
+        tm.bsdf((0.6, 0.58, 0.55), 0.3, emit=(1.0, 0.86, 0.70), emit_strength=tm.value("glow", 0.0))
+        self.add("shelf.thread", L.box("shelfthread", w - 0.10, 0.007, 0.007, 0.002, 1, (tm.done(),)), e, (0, -d / 2 + 0.034, z + 0.0035))
+        l = L.light("nl.shelf.light", "AREA", (0, -d / 2 + 0.02, z + 0.02), 0.0, L.kelvin(3600), w - 0.12, 0.02, look=(0, 0.10, z + 0.34), coll=self.c, spread=130)
+        l.parent = e
+        l.visible_camera = l.visible_glossy = False
+        self.shelf_light = l
+        fin = blade("shelffin", z - t - FLOOR + 0.02, (self.por,))
+        self.add("shelf.fin", fin, e, (0, 0.03, FLOOR - 0.02))
+        foot = plate("shelffoot", [rrect(0.20, 0.62, 0.09)], 0.05, 0.010, 3, (self.por,))
+        self.add("shelf.foot", foot, None, (SHELF_X, SHELF_Y + 0.03, FLOOR + 0.022 - 0.025), turn=(math.radians(-90), 0, 0))
+        self.up["shelf"] = (e, 0.0, z - FLOOR + 0.05, 0.36, 0.78)
+
+    # ------------------------------------------------------------------
+    def sheets(self):
+        """The platform: three tall sheets of white glass that fill themselves in."""
+        W, D, z1 = PN.SHEET["w"], 0.055, 6.76
+        z0 = FLOOR - 0.06
+        self.sheet_box = (W, D, z1)
+        shape = outline([(-W / 2, z0), (W / 2, z0), (W / 2, z1), (-W / 2, z1)], [0.01, 0.01, 0.13, 0.13], 10)
+        for i, (key, x) in enumerate(zip(("booking", "quote", "invoice"), SHEET_X)):
+            e = self.rig(key, (x, SHEET_Y, 0))
+            self.glass_slab(key, e, shape, D, self.sheet_mat(key, W, z1), rim=0.016, skin=0.009)
+            self.inlay(key, x, SHEET_Y, W + 0.34, 0.42, (W + 0.03, D + 0.03, 0.008))
+            self.up[key] = (e, 0.0, z1 - FLOOR + 0.05, 0.16 + 0.07 * i, 0.66 + 0.07 * i)
+
+    def sheet_mat(self, key, W, z1):
+        m = self.lit(key)
+        x, _, z = m.xyz(m.coord())
+        h = PN.SHEET["h"]
+        z0 = z1 - 0.10 - h                          # the foot of what is printed
+        uv = m.vec(m.add(m.math("DIVIDE", x, W), 0.5), m.math("DIVIDE", m.sub(z, z0), h), 0)
+        ink = m.crisp(m.image(os.path.join(NEW, f"sheet-{key}.png"), uv, data=True, ext="CLIP"))
+        at = m.value("line", 9.0)                   # the line of light's height
+        done = m.step(z, at, 0.004)
+        # The badge: a pill of light that runs open from its left end.
+        bw, bh = PN.BADGE[key], PN.BADGE_H
+        bx = -W / 2 + 0.25 + bw / 2
+        bz = z0 + 0.38
+        d = m.capsule(m.sub(x, bx), m.sub(z, bz), bw / 2 - bh / 2, bh / 2)
+        k = m.value("badge", 0.0)
+        area = m.ramp(d, 1, 0, 0.018, 0.022)
+        body = m.mul(m.ramp(d, 1, 0, -0.0012, 0.0012), m.step(m.add(bx - bw / 2 - 0.02, m.mul(k, bw + 0.04)), x, 0.03))
+        word = m.mul(ink, m.mul(area, body))
+        ink = m.mul(ink, m.sub(1.0, area))
+        if key == "booking":
+            cw = (W - 0.5) / 5
+            dot = m.ramp(m.hyp(m.sub(x, -W / 2 + 0.25 + 2 * cw + 0.055 + 0.052), m.sub(z, z0 + 0.905)), 1, 0, 0.050, 0.0525)
+            body = m.big(body, m.mul(dot, m.ramp(k, 0, 1, 0.5, 0.9)))
+        f = _front(m)
+        ink = m.mul(m.mul(ink, done), f)
+        body, word = m.mul(body, f), m.mul(word, f)
+        # Fresh ink is still light; it cools to black behind the line.
+        fresh = m.mul(ink, m.exp(m.mul(m.big(m.sub(z, at), 0.0), -3.4)))
+        run = m.mul(m.ramp(m.abs(m.sub(z, at)), 1, 0, 0.0055, 0.0085), f)
+        near = m.mul(m.exp(m.mul(m.abs(m.sub(z, at)), -16.0)), f)
+        ind = m.mul(body, m.sub(1.0, word))
+        base = m.mix(ink, WHITE, INK)
+        base = m.mix(m.big(ind, m.big(run, m.mul(near, 0.35))), base, DEEP)
+        g = m.add(m.mul(ind, m.value("bright", 1.0)), m.add(m.mul(fresh, 1.5), m.add(m.mul(run, 4.5), m.mul(near, 0.55))))
+        em = m.sum(m.tone(m.mul(g, m.value("glow", 1.0)), INDIGO), m.tone(m.add(m.mul(word, 1.7), m.mul(run, 1.4)), (1.0, 0.98, 0.95)))
+        m.bsdf(base, 0.6, spec=0.0, emit=em, emit_strength=1.0)
+        return m.done()
+
+    # ------------------------------------------------------------------
+    def bubble2(self):
+        """
+        The follow-up, inside the bend. A ledge runs across its foot, open at
+        the top like a letter rack; five gold stars come up out of it.
+        """
+        W, z0, z1 = 3.62, 4.20, 7.02
+        self.say2_box = (W, z0, z1)
+        self.ledge = z0 + 0.74
+        e = self.rig("say2", (SAY2_X, SAY2_Y, 0))
+        self.say2_e = e
+        A = PN.SAY2
+        self.say2_area = (-A["w"] / 2, self.ledge + 0.70, A["w"], A["h"])
+        shape = self.speech(W, z0, z1, 0.46, tail=(-0.92, 0.42, 0.32))
+        self.glass_slab("say2", e, shape, 0.20, self.say2_mat())
+        # The ledge's front: the bubble's own foot again, cut off straight, standing 0.15 m forward.
+        r = 0.46
+        a = W / 2
+        cut = outline([(-a, z0), (a, z0), (a, self.ledge), (-a, self.ledge)], [r, r, 0.035, 0.035], 14)
+        m = self.lit("ledge")
+        f = _front(m)
+        m.bsdf(WHITE, 0.6, spec=0.0, emit=INDIGO, emit_strength=m.mul(m.sub(1.0, f), m.value("rim", 0.0)))
+        o = self.glass_slab("ledge", e, cut, 0.055, m.done(), rim=0.022, skin=0.010)
+        self.ledge_y = -0.10 - 0.135 - 0.0275
+        for q in o:
+            q.location = (0, self.ledge_y, 0)
+        # What closes the pocket: its floor and two cheeks, set in from the edge.
+        cheek = plate("cheek", [rrect(0.06, self.ledge - z0 - 0.50, 0.012, 0, 0, 3)], 0.137, 0.004, 2, (self.por,))
+        for s in (-1, 1):
+            self.add("ledge.cheek", cheek, e, (s * (W / 2 - 0.075), -0.10 - 0.0675, z0 + 0.46 + (self.ledge - z0 - 0.50) / 2))
+        self.add("ledge.floor", L.box("ledge.floor", W - 1.0, 0.137, 0.03, 0.004, 2, (self.por,)), e, (0, -0.10 - 0.0675, z0 + 0.05))
+        self.stem("say2", e, 0.0, z0, 0.34)
+        self.inlay("say2", SAY2_X, SAY2_Y - 0.07, W + 0.40, 0.90, (W + 0.05, 0.46, 0.02), doors=0.19)
+        self.up["say2"] = (e, 0.0, z1 - FLOOR + 0.06, 0.38, 0.88)
+        # The stars.
+        g = gold()
+        me = star_mesh("star", 0.62, 0.105, (g,))
+        self.star_y = -0.10 - 0.0675
+        self.star_x = [(i - 2) * 0.655 for i in range(5)]
+        self.star_up = self.ledge + 0.236            # its middle, standing: two points still in the ledge
+        self.stars = [self.add(f"star{i}", me, e) for i in range(5)]
+
+    def say2_mat(self):
+        m = self.lit("say2")
+        x, _, z = m.xyz(m.coord())
+        A = self.say2_area
+        rev = _words(m, x, z, "say-review", A, m.value("review", -9), m.value("review_out"), lines=(0.70,))
+        yr = _words(m, x, z, "say-year", A, m.value("year", -9), m.value("year_out"), lines=(0.86, 0.475))
+        ink = m.big(rev, yr)
+        cz = m.value("cz", self.ledge + 1.3)
+        fill = halo = None
+        for i in (-1, 0, 1):
+            d = m.capsule(m.sub(x, 0.44 * i), m.sub(z, cz), 0.0, 0.115)
+            lv = m.value(f"l{i + 1}", 1.0)
+            f = m.mul(m.ramp(d, 1, 0, -0.02, 0.02), lv)
+            h = m.mul(m.exp(m.mul(m.big(d, 0.0), -13.0)), lv)
+            fill = f if fill is None else m.big(fill, f)
+            halo = h if halo is None else m.big(halo, h)
+        f = _front(m)
+        ink, ind, halo = m.mul(ink, f), m.mul(fill, f), m.mul(halo, f)
+        base = m.mix(ind, m.mix(ink, WHITE, INK), DEEP)
+        light = m.mul(m.sub(1.0, m.big(ink, ind)), m.value("white"))
+        glow = m.add(m.mul(ind, m.value("bright", 1.0)), m.mul(halo, m.value("halo", 0.0)))
+        em = m.sum(m.tone(light, (1.0, 0.965, 0.915)), m.tone(glow, INDIGO))
+        em = m.sum(em, m.tone(m.mul(m.sub(1.0, f), m.value("rim", 0.0)), INDIGO))
+        m.bsdf(base, 0.6, spec=0.0, emit=em, emit_strength=1.0)
+        return m.done()
+
+    # ------------------------------------------------------------------
+    def jobs(self):
+        """The tiles on the line: Sam's, Aroha's, and everyone else's."""
+        ch = dark(M.china("china.new", old=0.0))
+        n = self.n = COUNT - 1
+        self.j = np.arange(1, COUNT)
+        rng = np.random.default_rng(21)
+        # Whose they are: nobody twice in a row, and not Aroha near her own.
+        order = np.concatenate([rng.permutation(np.arange(1, 32)) for _ in range(4)])[:n]
+        self.tid = order.astype(float)
+        self.ttone = 0.45 + 0.5 * rng.random(n)
+        self.line = L.Copies("nl.jobs", TL.mesh("job", [ch]), n, self.c)
+        # Which slot reaches the shelf in time for the answer.
+        want = B["answer"] + 0.55
+        s = s_at(SHELF_X - 1.18)
+        k = (s - sam_s(want)) / PITCH
+        self.aj = int(round(k)) % COUNT
+        t = np.linspace(want - 2, want + 2, 4001)
+        d = np.mod(sam_s(t) + self.aj * PITCH - s + LOOP / 2, LOOP) - LOOP / 2
+        self.at = float(np.interp(0, d, t))         # when hers leaves the line
+        if self.tiles:
+            self.sam = self.add("sam", TL.sam_mesh(self.sam_mat(), "nl.sam", dark(M.amber("nl.amber", 1.3), "FRONT")))
+            self.aroha = self.add("aroha", TL.mesh("aroha", [self.aroha_mat()]))
+
+    def _face(self, m):
+        """The clay and glaze of a tile, a little newer than the old ones."""
+        c, r, gl = M._china(m)
+        return m.mix(0.55, c, (0.86, 0.80, 0.69)), r, gl
+
+    def sam_mat(self):
+        """Name and job as before; the foot of the face changes, from its leading edge back."""
+        m = self.lit("sam")
+        c, r, gl = self._face(m)
+        u, v, _ = m.xyz(m.coord("UV"))
+        a, b = PN.FOOT
+        v1, v0 = 1 - a / 711, 1 - b / 711
+        foot = m.mul(m.step(v, v0, 0.001), m.step(v1, v, 0.001))
+        n = len(PN.FACES)
+        q = m.math("DIVIDE", m.sub(v, v0), v1 - v0)
+        q = m.ramp(q, 0.006, 0.994)
+        img = os.path.join(NEW, "sam-foot.png")
+
+        def strip(key):
+            i = m.value(key, 0.0)
+            vv = m.math("DIVIDE", m.add(m.sub(n - 1, i), q), n)
+            return m.sub(1.0, m.image(img, m.vec(u, vv, 0), data=True, ext="EXTEND"))
+
+        wipe = m.value("wipe", 0.0)                 # 0 the old words, 1 the new ones
+        edge = m.sub(1.03, m.mul(wipe, 1.06))
+        new = m.step(u, edge, 0.006)
+        ink = m.mixf(new, strip("was"), strip("now"))
+        head = m.sub(1.0, m.image(os.path.join(TEX, "sam-job.png"), m.coord("UV"), data=True, ext="EXTEND"))
+        ink = m.mixf(foot, head, ink)
+        tick = m.mul(m.mul(foot, m.step(0.158, u, 0.001)), m.mixf(new, m.value("wastick"), m.value("nowtick")))
+        g = m.node("ShaderNodeTexCoord")
+        face = m.ramp(m.xyz(g.outputs["Normal"])[1], 1, 0, -0.9, -0.6)
+        ink = m.mul(ink, face)
+        spark = m.mul(m.mul(m.mul(foot, face), m.ramp(m.abs(m.sub(u, edge)), 1, 0, 0.0, 0.012)), m.ramp(m.abs(m.sub(wipe, 0.5)), 1, 0, 0.44, 0.5))
+        col = m.mix(m.mul(tick, 1.0), (0.012, 0.011, 0.012), (0.035, 0.004, 0.62))
+        m.bsdf(m.mix(m.mul(ink, 0.95), c, col), r, coat=0.6, coat_rough=0.07, coat_normal=gl, normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=INDIGO, emit_strength=m.mul(spark, 2.5))
+        return dark(m.done())
+
+    def aroha_mat(self):
+        m = L.Mat("nl.aroha")
+        c, r, gl = self._face(m)
+        ink = m.sub(1.0, m.image(os.path.join(NEW, "aroha.png"), m.coord("UV"), data=True, ext="EXTEND"))
+        g = m.node("ShaderNodeTexCoord")
+        ink = m.mul(ink, m.ramp(m.xyz(g.outputs["Normal"])[1], 1, 0, -0.9, -0.6))
+        m.bsdf(m.mix(m.mul(ink, 0.95), c, (0.012, 0.011, 0.012)), r, coat=0.55, coat_rough=0.08, coat_normal=gl)
+        return m.done()
+
+    # ------------------------------------------------------------------
+    # moving
+    # ------------------------------------------------------------------
+    def show(self, on):
+        self.c.hide_render = not on
+        self.c.hide_viewport = not on
+
+    def lift(self, x):
+        """How far up (0..1) the band is over a place x, for the rise's own number."""
+        a = 0.03 + 0.36 * (np.abs(x) / 49.0) ** 0.85
+        u = np.clip((self.k - a) / 0.30, 0, 1)
+        return u * u * u * (u * (6 * u - 15) + 10)
+
+    LOW = FLOOR - 0.078                             # the band's top, asleep under the floor
+
+    def rise(self, k):
+        """
+        0..1. The band lies in the floor, a tile flat on every place. It swells
+        up from the middle and the swell runs out to both ends, the fins
+        sliding up under it, each tile standing up as it is lifted. Meanwhile
+        the glass comes up through its slots, the phone last and tallest; each
+        seats with a small drop, the slots close, and the light runs along the
+        thread.
+        """
+        k = float(np.clip(k, 0, 1))
+        if self.k == k:
+            return
+        was, self.k = self.k, k
+        # The band and its thread.
+        z = (self.LOW - TOP) * (1 - self.lift(self.bx))
+        for o, V, n in ((self.bando, self.bandv, self.bandk), (self.threado, self.threadv, self.threadk)):
+            A = V.copy()
+            A[:, 2] += np.repeat(z, n)
+            o.data.vertices.foreach_set("co", A.astype(np.float32).ravel())
+            o.data.update()
+        # The fins, under it.
+        f = (self.LOW - TOP) * (1 - self.lift(self.fp[:, 0]))
+        n = len(self.fp)
+        q = L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), self.fh)
+        at = lambda zz: np.stack([self.fp[:, 0], self.fp[:, 1], zz], 1)
+        self.fins.set(pos=at(TOP - BAND_H - self.finh + f - 0.004), rot=q)
+        self.pads.set(pos=at(TOP - BAND_H - 0.003 + f), rot=q)
+        seat = L.smoothstep(k, 0.0, 0.05)
+        self.feet.set(pos=at(np.full(n, FLOOR - 0.045 + 0.042 * seat)), rot=q)
+        self.gaps.set(pos=at(np.full(n, FLOOR - 0.045 + 0.042 * seat + 0.0245)), rot=q)
+        # The stations: up, a finger past, and down on to their seats.
+        self.seat = {}
+        for name, (e, z0, deep, a, b) in self.up.items():
+            u = np.clip((k - a) / (b - a), 0, 1)
+            w = np.clip(u / 0.90, 0, 1)
+            up = float(w ** 3 * (w * (6 * w - 15) + 10))
+            past = 0.022 * float(np.sin(np.pi * np.clip((u - 0.78) / 0.22, 0, 1)) ** 1.5)
+            e.location.z = z0 - deep * (1 - up) + past
+            self.seat[name] = float(u)
+        for o, sgn, x, ln, name in self.shut:
+            u = float(L.smoothstep(k, self.up[name][4] - 0.015, self.up[name][4] + 0.085))
+            o.location = (sgn * (x + ln * 0.985 * (1 - u)), 0, 0.0485)
+        self.m["thread"].set(on=1.1 * float(L.smoothstep(k, 0.84, 1.0)))
+        self.wake = float(L.smoothstep(k, 0.90, 0.985))
+
+    def words(self, t):
+        """What Sam's tile says: the old words, the new ones, and how far they have changed."""
+        F = PN.FACES.index
+        door = PHONE_X - 0.21
+        steps = [("sent", None), ("wed", B["pick"] + 0.15), ("accepted", B["stamp"][1] + 0.1), ("paid", B["stamp"][2] + 0.1), ("stars", B["thanks"]), ("booked", B["booked"])]
+        was, now, w = "time", "time", 1.0
+        for key, at in steps:
+            if at is None:
+                # The doorway changes them as the tile goes through, a letter at a time.
+                x = float(sam_at(t)[0][0])
+                k = np.clip((x + TL.W / 2 - door) / TL.W, 0, 1)
+            else:
+                k = float(L.smoothstep(t, at, at + 0.42))
+            if k > 0:
+                was, now, w = now, key, float(k)
+        ticks = lambda s: 1.0 if s in ("sent", "wed", "accepted", "paid", "booked") else 0.0
+        return F(was), F(now), w, ticks(was), ticks(now)
+
+    def pose(self, t, rise=None):
+        """Everything, for the moment t. (`rise` overrides how far up it all is.)"""
+        t = float(t)
+        g = self.gain
+        a, b = B["rise"]
+        self.rise((t - a) / (b - a) if rise is None else rise)
+        night = float(night_at(t))
+        wake = self.wake
+        ss = lambda x0, x1: float(L.smoothstep(t, x0, x1))
+        m = self.m
+
+        # --- light in the glass ------------------------------------------------
+        m["thread"].set(glow=g * (2.4 - 1.5 * night))
+        pressed = math.exp(-((t - self.t_door) / 0.42) ** 2)
+        m["page"].set(glow=g * wake * (2.7 - 2.45 * night))
+        m["button"].set(glow=g * wake * (1.0 + 0.35 * pressed - 0.72 * night), label=g * wake * (2.6 - 2.2 * night))
+        m["tunnel"].set(glow=g * wake * (1.6 + 1.3 * pressed - 1.2 * night))
+        self.btn.location.y = self.btn_y + 0.022 * pressed
+
+        # --- the assistant -----------------------------------------------------
+        r = B["reply"]
+        go = ss(B["times"], B["times"] + 0.95)       # dots -> pills
+        sink = ss(113.35, 113.85)
+        idle = ss(118.2, 119.4)
+        dots = (1 - go) if t < 113 else idle
+        br = [0.5 + 0.5 * math.sin(2 * math.pi * (t / 1.32 - i * 0.17)) for i in range(3)]
+        lv = [0.30 + 0.70 * q ** 1.6 for q in br]
+        quiet = 0.55 if t > 113 or t < B["think"] else 1.0
+        lv = [v * quiet for v in lv]
+        pick = ss(B["pick"], B["pick"] + 0.34)
+        z0 = self.say_area[1]
+        if t < 113.9:
+            m["say"].set(cz=L.lerp(z0 + 1.06, z0 + PN.PILL_Z, go), gap=L.lerp(0.50, PN.PILLS[2][0], go), half=L.lerp(0.0, PN.PILLS[0][1] / 2 - PN.PILL_H / 2, ss(B["times"] + 0.25, B["times"] + 1.05)), r=L.lerp(0.125, PN.PILL_H / 2, ss(B["times"] + 0.2, B["times"] + 1.0)),
+                         soft=L.lerp(0.030, 0.0014, go))
+            open_ = ss(B["times"] + 0.35, B["times"] + 0.95)
+            m["say"].set(ring=open_ * (1 - sink), labels=ss(B["times"] + 0.75, B["times"] + 1.15) * (1 - sink), halo=0.30 * (1 - go) * g,
+                         l0=lv[0] * (1 - open_), l1=max(lv[1] * (1 - open_), pick * (1 - sink)), l2=lv[2] * (1 - open_))
+        else:
+            m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=0.125, soft=0.030, ring=0.0, labels=0.0, halo=0.30 * idle * g, l0=lv[0] * idle, l1=lv[1] * idle, l2=lv[2] * idle)
+        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * (0.05 + 2.35 * night), bright=g * (1.0 + 0.25 * night), rim=g * (0.55 + 0.35 * dots))
+        # --- the shelf ----------------------------------------------------------
+        lit = ss(self.at - 0.2, self.at + 0.9) * (1 - ss(B["night"][1] + 0.4, B["night"][1] + 1.6))
+        m["foryou"].set(glow=g * lit * 1.9)
+        m["shelfthread"].set(glow=g * lit * 1.6)
+        self.shelf_light.data.energy = 5.5 * g * lit
+        self.shelf_light.hide_render = lit < 0.002
+
+        # --- the platform --------------------------------------------------------
+        top = self.sheet_box[2]
+        for key, a0, b0 in zip(("booking", "quote", "invoice"), B["fill"], B["stamp"]):
+            u = max(0.0, t - a0)
+            fall = 2.15 * (u - 0.22 * (1 - math.exp(-u / 0.22)))
+            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=g, glow=g)
+
+        # --- the follow-up -------------------------------------------------------
+        r = B["review"]
+        away = ss(B["year"][0], B["year"][0] + 0.55)
+        still = 1 - ss(r - 0.45, r + 0.05)
+        l = [v * still for v in lv]
+        m["say2"].set(review=t - r, review_out=away, year=t - B["remind"], year_out=0.0, white=g * (0.05 + 0.5 * night), bright=g, rim=g * (0.55 + 0.35 * still), halo=0.30 * still * g, l0=l[0], l1=l[1], l2=l[2])
+        m["ledge"].set(rim=g * 0.55)
+        hide = self.ledge - 0.30
+        for i, o in enumerate(self.stars):
+            u = t - B["stars"][i]
+            v = t - (B["year"][0] + 0.10 + 0.07 * (4 - i))
+            up = self.settle(u) * (1 - float(L.ease(v, 0, 0.55, 2.4)))
+            o.location = (self.star_x[i], self.star_y, L.lerp(hide, self.star_up, up))
+            o.rotation_euler = (math.radians(-1.6 * (1 - min(1, max(0, u) / 0.7))) if u < 0.7 else 0, 0, 0)
+            o.hide_render = up <= 0.0
+
+        # --- the jobs --------------------------------------------------------------
+        if not self.tiles:
+            return
+        s = sam_s(t) + self.j * PITCH
+        p, h = ribbon(s)
+        P, Q = self.stand(p, h)
+        size = np.ones((self.n, 3))
+        k = self.aj - 1
+        AP, AQ = P[k].copy(), Q[k].copy()
+        size[k] = 0.0
+        u = t - self.at
+        if u > 0:
+            D = 2 * 1.18 / float(speed(self.at))
+            w = min(1.0, u / D)
+            x0 = SHELF_X - 1.18
+            v = float(speed(self.at))
+            AP[0] = x0 + v * D * (w - w * w / 2)
+            e = w * w * w * (w * (6 * w - 15) + 10)
+            AP[1] = LINE_Y + (SHELF_Y - LINE_Y) * e
+            sit = float(L.smoothstep(u, D * 0.92, D + 0.45))
+            AP[2] = RIDE - (GAP - 0.001) * sit
+            AQ = np.array([1.0, 0, 0, 0])
+        self.line.set(pos=P, rot=Q, size=size, id=self.tid, tone=self.ttone, glow=np.zeros(self.n))
+        self.aroha.location = AP
+        self.aroha.rotation_mode = "QUATERNION"
+        self.aroha.rotation_quaternion = AQ
+        p, h = ribbon(np.array([sam_s(t)]))
+        P, Q = self.stand(p, h)
+        self.sam.location = P[0]
+        self.sam.rotation_mode = "QUATERNION"
+        self.sam.rotation_quaternion = Q[0]
+        i, j, w, q0, q1 = self.words(t)
+        m["sam"].set(was=i, now=j, wipe=w, wastick=q0, nowtick=q1)
+
+    def settle(self, u):
+        """Up fast, a little past, and down on to its seat: something with weight."""
+        if u <= 0:
+            return 0.0
+        a = 0.40
+        if u < a:
+            w = u / a
+            return 1.045 * (1 - (1 - w) ** 2.6)
+        v = u - a
+        # It drops the last of it and stops, with one small knock.
+        d = 0.045 * max(0.0, 1 - (v / 0.13) ** 2) if v < 0.13 else 0.010 * math.sin(min(1, (v - 0.13) / 0.12) * math.pi)
+        return 1.0 + d
+
+    def stand(self, p, h):
+        """Tiles on the band: upright, or (while it is still down) lying on it, print up."""
+        up = self.lift(p[:, 0])
+        th = -math.pi / 2 * (1 - L.smoothstep(up, 0.10, 0.72))
+        z = self.LOW + (TOP - self.LOW) * up
+        P = p.copy()
+        P[:, 2] = z + GAP + TL.H / 2 * np.cos(th) + TL.D / 2 * np.abs(np.sin(th))
+        q = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (len(p), 1)), h), L.quat_axis(np.tile([1.0, 0, 0], (len(p), 1)), th))
+        return P, q
+
+
+def M_black():
+    m = bpy.data.materials.get("nl.blackglass")
+    return m or L.flat("nl.blackglass", (0.004, 0.004, 0.005), 0.4, coat=1.0, coat_rough=0.0, spec=0.0)
+
+
+def _areas():
+    """World corners of each station (front face, then back), for hovering."""
+    out = {}
+
+    def box(name, x0, x1, y0, y1, z0, z1):
+        out[name] = [(x, y, z) for y in (y0, y1) for z in (z0, z1) for x in (x0, x1)]
+
+    box("site", PHONE_X - 0.25, PHONE_X + 0.21, LINE_Y - 2.7, LINE_Y + 2.7, FLOOR, FLOOR + 11.02)
+    box("reply", SAY_X - 2.8, SAY_X + 2.8, SAY_Y - 0.17, SAY_Y + 0.17, 3.86, 6.68)
+    box("shelf", SHELF_X - 0.58, SHELF_X + 0.58, SHELF_Y - 0.35, SHELF_Y + 0.33, 3.12, 3.90)
+    for k, x in zip(("booking", "quote", "invoice"), SHEET_X):
+        box(k, x - 1.45, x + 1.45, SHEET_Y - 0.03, SHEET_Y + 0.03, 3.4, 6.76)
+    box("followup", SAY2_X - 1.81, SAY2_X + 1.81, SAY2_Y - 0.30, SAY2_Y + 0.10, 3.88, 7.02)
+    return out
+
+
+AREAS = _areas()

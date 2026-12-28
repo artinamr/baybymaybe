@@ -1,0 +1,225 @@
+"""
+FINISHING A FRAME. Cycles gives the surfaces; the air is worked out here, from
+the depth, with no noise in it: every lamp's light standing in the haze, the
+sun's blades coming through the roof, both stopped exactly where something
+stands in front. Then exposure and a film curve.
+"""
+import math
+
+import numpy as np
+
+LUM = np.array([0.2126, 0.7152, 0.0722], np.float32)
+
+
+def read(path):
+    """A multilayer EXR as {channel group: array (h, w, c)}."""
+    import OpenImageIO as oiio
+
+    f = oiio.ImageInput.open(path)
+    if not f:
+        raise RuntimeError(oiio.geterror())
+    out = {}
+    while True:
+        s = f.spec()
+        a = f.read_image(f.current_subimage(), 0, 0, s.nchannels, "float").reshape(s.height, s.width, s.nchannels)
+        groups = {}
+        for i, n in enumerate(s.channelnames):
+            g, _, c = n.rpartition(".")
+            groups.setdefault(g, []).append((("RGBAXYZV".find(c.upper()) if len(c) == 1 else 9), i))
+        for g, idx in groups.items():
+            out[g.split(".")[-1] if g else s.getattribute("name") or "image"] = a[:, :, [i for _, i in sorted(idx)]]
+        if not f.seek_subimage(f.current_subimage() + 1, 0):
+            break
+    f.close()
+    return out
+
+
+def write(path, a, bits=8, quality=95):
+    import OpenImageIO as oiio
+
+    h, w = a.shape[:2]
+    c = 1 if a.ndim == 2 else a.shape[2]
+    a = a.reshape(h, w, c)
+    if bits == 8:
+        rng = np.random.default_rng(1)
+        q = np.clip(a * 255 + rng.random(a.shape, dtype=np.float32), 0, 255).astype(np.uint8)
+        s = oiio.ImageSpec(w, h, c, "uint8")
+    elif bits == 16:
+        q = np.clip(a * 65535 + 0.5, 0, 65535).astype(np.uint16)
+        s = oiio.ImageSpec(w, h, c, "uint16")
+    else:
+        q = a.astype(np.float16)
+        s = oiio.ImageSpec(w, h, c, "half")
+        s.attribute("compression", "dwaa:60")
+    if path.endswith(".jpg"):
+        s.attribute("CompressionQuality", quality)
+    s.attribute("oiio:ColorSpace", "sRGB")
+    o = oiio.ImageOutput.create(path)
+    o.open(path, s)
+    o.write_image(np.ascontiguousarray(q))
+    o.close()
+
+
+# --------------------------------------------------------------------------
+# the air
+# --------------------------------------------------------------------------
+class Cam:
+    """The camera's rays, taken from Blender's own camera."""
+
+    def __init__(self, cam, w, h):
+        M = np.array(cam.matrix_world)
+        self.o = M[:3, 3].astype(np.float32)
+        self.R = M[:3, :3].astype(np.float32)
+        self.w, self.h = w, h
+        t = math.tan(cam.data.angle_x / 2)
+        self.tx, self.ty = t, t * h / w
+
+    def rays(self, nx, ny):
+        """Directions scaled so that 1 is one metre of camera depth."""
+        x = ((np.arange(nx) + 0.5) / nx * 2 - 1) * self.tx
+        y = -((np.arange(ny) + 0.5) / ny * 2 - 1) * self.ty
+        X, Y = np.meshgrid(x, y)
+        d = np.stack([X, Y, -np.ones_like(X)], -1).astype(np.float32)
+        return d @ self.R.T
+
+
+def air(rgb, z, cam, lamps=(), sun=None, sigma=0.012, ambient=(0.0, 0.0, 0.0), low=8, slices=72, far=95.0, seed=0.0, wisps=0.35):
+    """
+    rgb (h,w,3) linear, z (h,w) camera depth in metres.
+    lamps: dicts(pos, rgb, power, half (deg, the shade's opening), soft)
+    sun: dict(dir (towards the sun), rgb, power, gate(P)->0..1)
+    """
+    h, w = z.shape
+    ny, nx = h // low, w // low
+    D = cam.rays(nx, ny)  # (ny,nx,3)
+    L = np.linalg.norm(D, axis=-1)
+    # Slices packed near the lens, where parallax and lamps need them.
+    e = np.linspace(0, 1, slices + 1, dtype=np.float32) ** 1.7 * far
+    m = (e[1:] + e[:-1]) / 2
+    dz = np.diff(e)
+    acc = np.zeros((slices + 1, ny, nx, 3), np.float32)
+    amb = np.asarray(ambient, np.float32)
+    for k in range(slices):
+        P = cam.o + D * m[k]
+        rho = sigma * (0.55 + 0.45 * np.exp(-np.maximum(P[..., 2], 0) / 9.0))
+        if wisps:
+            a = np.sin(P[..., 0] * 0.31 + 1.7 * np.sin(P[..., 2] * 0.42 + seed * 0.11) + seed * 0.17) * np.sin(P[..., 1] * 0.37 + 1.3 * np.sin(P[..., 0] * 0.23 - seed * 0.07))
+            b = np.sin(P[..., 0] * 0.83 + P[..., 2] * 0.71 - seed * 0.23 + 2.1) * np.sin(P[..., 1] * 0.77 + P[..., 2] * 0.35 + 0.6)
+            rho = rho * (1 + wisps * (0.65 * a + 0.35 * b))
+        S = np.broadcast_to(amb, P.shape).copy()
+        for l in lamps:
+            if l["power"] <= 0:
+                continue
+            v = P - np.asarray(l["pos"], np.float32)
+            d2 = np.sum(v * v, -1) + 0.02
+            d = np.sqrt(d2)
+            c = -v[..., 2] / d  # straight down is 1
+            c0 = math.cos(math.radians(l.get("half", 56)))
+            g = np.clip((c - c0) / (1 - c0) * l.get("soft", 3.0), 0, 1)
+            g = g * g * (3 - 2 * g)
+            # (Light heading for the lens scatters more.)
+            cosv = np.sum(v * -D, -1) / (d * L)
+            ph = 0.75 + 0.55 * np.clip(cosv, 0, 1) ** 3
+            S += (l["power"] * g * ph / d2)[..., None] * np.asarray(l["rgb"], np.float32)
+        if sun is not None and sun["power"] > 0:
+            g = sun["gate"](P)
+            cosv = np.sum(np.asarray(sun["dir"], np.float32) * D, -1) / L
+            ph = 0.55 + 0.9 * np.clip(cosv * 0.5 + 0.5, 0, 1) ** 4
+            S += (sun["power"] * g * ph)[..., None] * np.asarray(sun["rgb"], np.float32)
+        acc[k + 1] = acc[k] + S * (rho * dz[k] * L)[..., None]
+    # Read it back at every pixel's own depth.
+    zz = np.clip(z, 0, far * 0.999)
+    kf = (zz / far) ** (1 / 1.7) * slices
+    k0 = np.clip(kf.astype(np.int32), 0, slices - 1)
+    fk = (kf - k0)[..., None]
+    X = (np.arange(w) + 0.5) / low - 0.5
+    Y = (np.arange(h) + 0.5) / low - 0.5
+    x0 = np.clip(np.floor(X).astype(np.int32), 0, nx - 2)
+    y0 = np.clip(np.floor(Y).astype(np.int32), 0, ny - 2)
+    fx = np.clip(X - x0, 0, 1).astype(np.float32)[None, :, None]
+    fy = np.clip(Y - y0, 0, 1).astype(np.float32)[:, None, None]
+    x0 = np.broadcast_to(x0[None, :], (h, w))
+    y0 = np.broadcast_to(y0[:, None], (h, w))
+    out = 0
+    for dk, wk in ((0, 1 - fk), (1, fk)):
+        a = acc[k0 + dk, y0, x0] * (1 - fx) + acc[k0 + dk, y0, x0 + 1] * fx
+        b = acc[k0 + dk, y0 + 1, x0] * (1 - fx) + acc[k0 + dk, y0 + 1, x0 + 1] * fx
+        out = out + wk * (a * (1 - fy) + b * fy)
+    trans = np.exp(-sigma * 0.8 * zz)[..., None]
+    return rgb * trans + out
+
+
+def halation(rgb, amount=0.035, at=1.2):
+    """What a real lens does round a naked bulb, and only there."""
+    h, w = rgb.shape[:2]
+    hot = np.clip(rgb - at, 0, 12)
+    k = 4
+    s = hot[: h // k * k, : w // k * k].reshape(h // k, k, w // k, k, 3).mean((1, 3))
+    acc = 0
+    for r, g in ((2, 0.5), (6, 0.3), (18, 0.2)):
+        b = s
+        for _ in range(3):
+            b = _box(_box(b, r, 0), r, 1)
+        acc = acc + b * g
+    up = np.repeat(np.repeat(acc, k, 0), k, 1)
+    up = _box(_box(up, 2, 0), 2, 1)
+    out = rgb.copy()
+    out[: up.shape[0], : up.shape[1]] += up * amount * 4
+    return out
+
+
+def _box(a, r, ax):
+    n = a.shape[ax]
+    p = np.concatenate([np.repeat(np.take(a, [0], ax), r + 1, ax), a, np.repeat(np.take(a, [n - 1], ax), r, ax)], ax)
+    c = np.cumsum(p, ax, dtype=np.float64)
+    i = np.arange(n)
+    return ((np.take(c, i + 2 * r + 1, ax) - np.take(c, i, ax)) / (2 * r + 1)).astype(np.float32)
+
+
+# --------------------------------------------------------------------------
+# the curve
+# --------------------------------------------------------------------------
+_IN = np.array([[0.842479062253094, 0.0784335999999992, 0.0792237451477643], [0.0423282422610123, 0.878468636469772, 0.0791661274605434], [0.0423756549057051, 0.0784336, 0.879142973793104]], np.float32)
+_OUT = np.linalg.inv(_IN).astype(np.float32)
+
+
+def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1)):
+    """Linear light to a display picture (0..1, sRGB): AgX's curve, then a look."""
+    x = np.maximum(rgb * np.asarray(tint, np.float32) * 2.0 ** ev, 0) @ _IN.T
+    x = np.clip(np.log2(np.maximum(x, 1e-10)), -12.47393, 4.026069)
+    x = (x + 12.47393) / (4.026069 + 12.47393)
+    x2 = x * x
+    x4 = x2 * x2
+    y = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232
+    y = np.clip(y, 0, 1)
+    y = y ** contrast
+    l = (y @ LUM)[..., None]
+    y = l + (y - l) * sat
+    y = y @ _OUT.T
+    y = np.clip(y, 0, 1)
+    if toe:
+        y = y + toe * (1 - y) ** 6
+    return y
+
+
+def log(rgb, ev=0.0, tint=(1, 1, 1)):
+    """What the farm sends back: the curve's own input, before contrast and colour are decided (0..1)."""
+    x = np.maximum(rgb * np.asarray(tint, np.float32) * 2.0 ** ev, 0) @ _IN.T
+    x = np.clip(np.log2(np.maximum(x, 1e-10)), -12.47393, 4.026069)
+    return (x + 12.47393) / (4.026069 + 12.47393)
+
+
+def plate_gain(grade):
+    return dict(ev=0.0, tint=(1, 1, 1))
+
+
+NEAR, FAR = 0.7, 90.0
+
+
+def depth_code(z, w):
+    """Depth as a picture a video can carry: 1 at the lens, 0 far away, even steps in 1/z."""
+    k = z.shape[1] // w
+    h = z.shape[0] // k
+    a = z[: h * k, : w * k].reshape(h, k, w, k)
+    a = a.min((1, 3)) * 0.5 + np.median(a.transpose(0, 2, 1, 3).reshape(h, w, k * k), -1) * 0.5 if k > 1 else z
+    return np.clip((1 / np.clip(a, NEAR, FAR) - 1 / FAR) / (1 / NEAR - 1 / FAR), 0, 1) ** 0.5

@@ -1,0 +1,254 @@
+"""THE SLOW PHONE: cast iron and glass, the height of a house, a shutter where its button should be."""
+import math
+import os
+
+import bpy
+import numpy as np
+
+import crowd as CR
+import lib as L
+import mats as M
+import tile as TL
+import timeline as TM
+from lib import Rx, Ry, Rz, S, T
+
+PX, PY_ = TM.PHONE_X, TM.LINE_Y
+W, H, D = 6.9, 13.2, 0.62
+SW, SH = 6.2, 12.4
+Z0 = TM.DECK
+ZC = Z0 + H / 2
+GATE = (2.55, 1.42, 2.12)  # width, height, sill (z)
+TURN = Rz(-90)  # the page looks down the line at whoever is coming
+
+
+def lit_page():
+    """The glass: the page, lit from behind; a spinner that turns; the seconds counted under it."""
+    m = L.Mat("oldpage")
+    o = m.coord("Object")
+    x, _, z = m.xyz(o)
+    uv = m.vec(m.add(m.math("DIVIDE", x, SW), 0.5), m.add(m.math("DIVIDE", z, SH), 0.5), 0)
+    page = m.image(os.path.join(M.PRINT, "phone-old.png"), uv, interp="Cubic", ext="EXTEND")
+    # the spinner, turned by a number set each frame
+    ang = m.node("ShaderNodeValue")
+    ang.name = "spin"
+    r = 1.05
+    zs = 0.35
+    dx, dz = m.math("DIVIDE", x, 2 * r), m.math("DIVIDE", m.sub(z, zs), 2 * r)
+    rot = m.node("ShaderNodeVectorRotate", rotation_type="Z_AXIS")
+    m.put(rot.inputs["Vector"], m.vec(dx, dz, 0))
+    m.put(rot.inputs["Angle"], ang.outputs[0])
+    off = m.node("ShaderNodeVectorMath", operation="ADD")
+    m.put(off.inputs[0], rot.outputs[0])
+    off.inputs[1].default_value = (0.5, 0.5, 0)
+    sp = m.image(os.path.join(M.PRINT, "spinner.png"), off.outputs[0], data=True, interp="Cubic", ext="CLIP")
+    # the seconds, in the middle of it
+    dig = m.node("ShaderNodeValue")
+    dig.name = "sec"
+    sw, sh = 0.62, 0.93
+    u = m.add(m.math("DIVIDE", x, sw), 0.5)
+    v = m.add(m.math("DIVIDE", m.sub(z, zs - 0.02), sh), 0.5)
+    inside = m.mul(m.mul(m.math("GREATER_THAN", u, 0), m.math("LESS_THAN", u, 1)), m.mul(m.math("GREATER_THAN", v, 0), m.math("LESS_THAN", v, 1)))
+    d = m.image(os.path.join(M.PRINT, "seconds.png"), m.vec(m.math("DIVIDE", m.add(dig.outputs[0], m.ramp(u, 0.01, 0.99)), 6), v, 0), data=True, interp="Cubic", ext="EXTEND")
+    c = m.mix(m.mul(sp, 0.93), page, (0.02, 0.02, 0.028))
+    c = m.mix(m.mul(m.mul(d, inside), 0.95), c, (0.02, 0.02, 0.028))
+    # An old backlight: a little uneven, dimmer at the edges.
+    n = m.noise(0.22, 3, 0.5)
+    ex = m.ramp(m.math("ABSOLUTE", x), 1.0, 0.80, SW * 0.36, SW * 0.5)
+    k = m.mul(m.ramp(n, 0.9, 1.08, 0.3, 0.7), ex)
+    st = m.node("ShaderNodeValue")
+    st.name = "light"
+    st.outputs[0].default_value = 1.0
+    m.bsdf((0.01, 0.01, 0.011), 0.08, coat=0.6, coat_rough=0.04, emit=c, emit_strength=m.mul(k, st.outputs[0]))
+    return m.done()
+
+
+class Phone:
+    def __init__(self):
+        c = self.c = L.collection("oldphone")
+        lac, br, st = M.lacquer("phoneiron", (0.006, 0.0062, 0.0075), 0.25, 0.2), M.brass(), M.steel()
+        gw, gh, gz = GATE
+        gzc = gz + gh / 2 - ZC
+        gate = [(x, z + gzc) for x, z in L.rounded_rect(gw, gh, 0.16, 8)][::-1]
+        body = L.extrude("body", L.rounded_rect(W, H, 0.95, 28), D, 0.085, 6, [gate], [lac])
+        base = T(PX, PY_, ZC) @ TURN
+        parts = [(body, T())]
+        # A raised iron bezel round the glass, bolted on.
+        parts.append((L.extrude("bez", L.rounded_rect(W - 0.10, H - 0.10, 0.90, 28), 0.09, 0.02, 3, [[tuple(p) for p in L.rounded_rect(SW, SH, 0.62, 24)][::-1]], [lac]), T(0, -D / 2 - 0.03, 0)))
+        parts.append((L.extrude("inl", L.rounded_rect(SW + 0.07, SH + 0.07, 0.65, 24), 0.05, 0.008, 2, [[tuple(p) for p in L.rounded_rect(SW - 0.02, SH - 0.02, 0.61, 24)][::-1]], [br]), T(0, -D / 2 - 0.055, 0)))
+        frame = L.join("phoneframe", parts)
+        o = L.obj("phone.frame", frame, c)
+        o.matrix_world = base
+        self.page = lit_page()
+        glass = L.extrude("glass", L.rounded_rect(SW, SH, 0.62, 24), 0.03, 0.006, 2, [gate], [self.page])
+        o = L.obj("phone.glass", glass, c)
+        o.matrix_world = base @ T(0, -D / 2 - 0.022, 0)
+        # Round the doorway: a brass threshold.
+        gr = L.extrude("gr", L.rounded_rect(gw + 0.16, gh + 0.16, 0.22, 10), 0.10, 0.018, 3, [[tuple(p) for p in L.rounded_rect(gw, gh, 0.16, 8)][::-1]], [br])
+        o = L.obj("phone.gatering", gr, c)
+        o.matrix_world = base @ T(0, -D / 2 - 0.05, gzc)
+        o = L.obj("phone.gatering2", gr, c)
+        o.matrix_world = base @ T(0, D / 2 + 0.03, gzc)
+        # Its back: ribs, like the bed of a machine, and a boss for the camera.
+        ribs = []
+        for x in (-2.1, 0.0, 2.1):
+            z0 = -H / 2 + 0.55 if x else gzc + gh / 2 + 0.3
+            ribs.append((L.box("rib", 0.12, 0.17, H / 2 - 0.55 - z0, 0.03, 3), T(x, D / 2 + 0.07, (H / 2 - 0.55 + z0) / 2)))
+        for z in (-1.9, 1.0, 3.9):
+            ribs.append((L.box("rib", W - 0.9, 0.17, 0.12, 0.03, 3), T(0, D / 2 + 0.07, z)))
+        ribs.append((L.lathe("cam", [(0.001, 0.30), (0.30, 0.30), (0.34, 0.27), (0.36, 0.20), (0.50, 0.17), (0.56, 0.12), (0.58, 0.0)], 72), T(-2.1, D / 2, H / 2 - 1.55) @ Rx(-90)))
+        rm = L.join("ribs", ribs)
+        rm.materials.clear()
+        rm.materials.append(lac)
+        L.autosmooth(rm, 40)
+        o = L.obj("phone.ribs", rm, c)
+        o.matrix_world = base
+        o = L.obj("phone.lens", L.lathe("lens", [(0.001, 0.315), (0.20, 0.31), (0.235, 0.29), (0.24, 0.25)], 64, mats=[L.flat("lensglass", (0.004, 0.005, 0.008), 0.04, spec=0.8, coat=1.0, coat_rough=0.02)]), c)
+        o.matrix_world = base @ T(-2.1, D / 2, H / 2 - 1.55) @ Rx(-90)
+        # Bolts all the way round.
+        out = L.rounded_rect(W - 0.30, H - 0.30, 0.83, 28)
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([out, out[:1]]), axis=0), axis=1))])
+        s = np.linspace(0, d[-1], 84, endpoint=False)
+        q = np.vstack([out, out[:1]])
+        bx, bz = np.interp(s, d, q[:, 0]), np.interp(s, d, q[:, 1])
+        for nme, y, ax in (("front", -D / 2 - 0.075, "-Y"), ("back", D / 2, "Y")):
+            b = L.bolts("phone.bolts." + nme, [(x, y, z) for x, z in zip(bx, bz)], 0.038, 0.03, ax, st if y > 0 else br, c)
+            b.ob.matrix_world = base
+        # The shutter: curved steel slats in a slot, lifted by a chain.
+        k = 15
+        pitch = gh / (k - 1)
+        a = np.linspace(0, math.pi, 9)
+        prof = [(-0.012 - 0.022 * math.sin(q), pitch * (0.5 - q / math.pi)) for q in a] + [(0.004, -pitch / 2), (0.004, pitch / 2)]
+        slat = L.extrude("slat", [(y, z) for y, z in prof], gw - 0.02, 0, 1, (), [self.shutter_mat()], axis="X")
+        self.slats = L.Copies("phone.slats", slat, k + 1, c)
+        self.slats.ob.matrix_world = base
+        self.k, self.pitch, self.gzc, self.gh = k, pitch, gzc, gh
+        bar = L.box("bar", gw - 0.02, 0.09, 0.09, 0.015, 3, [br])
+        self.bar = L.obj("phone.bar", bar, c)
+        self.base = base
+        # What the page throws on the queue.
+        l = L.light("phone.glow", "AREA", (PX - D / 2 - 0.12, PY_, ZC), 0.0, (1.0, 0.975, 0.93), SW * 0.95, SH * 0.95, coll=c, spread=170)
+        l.rotation_mode = "XYZ"
+        l.rotation_euler = (0, math.radians(90), 0)
+        l.data.size, l.data.size_y = SH * 0.95, SW * 0.95
+        l.visible_camera = False
+        l.visible_glossy = False
+        self.glow = l.data
+        self.platform(c)
+        # The queue.
+        self.q = CR.Crowd()
+        z = np.load(os.path.join(L.HERE, "data", "crowd.npz"))
+        self.fp, self.fr, self.ft0, self.ft1 = z["pos"].astype(float), z["rot"].astype(float), float(z["t0"]), float(z["t1"])
+        n = self.q.n
+        self.sam = self.q.sam
+        self.tiles = L.Copies("queue", TL.mesh("queuetile", [M.china("china.new", old=0.10)]), n, c)
+        self.shoes = L.Copies("queue.shoes", TL.shoe("qshoe"), n, c)
+
+    def shutter_mat(self):
+        m = L.Mat("shutter")
+        n = m.noise(3, 7, 0.6)
+        s = m.noise(2, 4, 0.6, vec=m.scaled(m.coord(), (90, 2, 2)))
+        c = m.mix(n, (0.20, 0.195, 0.19), (0.36, 0.35, 0.335))
+        m.bsdf(c, m.add(m.ramp(n, 0.28, 0.5, 0.3, 0.7), m.mul(m.sub(s, 0.5), 0.15)), 0.9)
+        return m.done()
+
+    def platform(self, c):
+        """Where they wait: eight strips of belt side by side, brass between them."""
+        F0, F1 = TM.FORECOURT
+        ln, w = F1 - F0 - 0.05, CR.EDGE * 2
+        xc = (F0 + F1) / 2
+        lac, br = M.lacquer(), M.brass()
+        L.obj("pf.frame", L.box("pf", ln, w, 0.24, 0.02, 3, [lac]), c).location = (xc, PY_, TM.BELT - 0.135)
+        for j in range(CR.LANES):
+            y = PY_ + (j - (CR.LANES - 1) / 2) * CR.LP
+            L.obj("pf.belt", L.box("pb", ln - 0.12, CR.LP - 0.07, 0.03, 0.006, 2, [M.leather("beltleather")]), c).location = (xc, y, TM.BELT - 0.015)
+        for j in range(CR.LANES + 1):
+            y = PY_ + (j - CR.LANES / 2) * CR.LP
+            L.obj("pf.strip", L.box("ps", ln - 0.12, 0.022, 0.018, 0.004, 2, [br]), c).location = (xc, y, TM.BELT - 0.004)
+        for s in (-1, 1):
+            L.obj("pf.edge", L.box("pe", ln, 0.05, 0.30, 0.012, 3, [lac]), c).location = (xc, PY_ + s * (w / 2 - 0.02), TM.BELT - 0.16)
+            pts = [(x, PY_ + s * (w / 2 + 0.006), TM.BELT - 0.13) for x in np.arange(F0 + 0.3, F1 - 0.1, 0.42)]
+            L.bolts("pf.bolts", pts, 0.02, 0.016, "-Y" if s < 0 else "Y", br, c)
+        import oldline as OL
+
+        leg = OL.leg_mesh(TM.BELT - 0.25 - TM.DECK, 0.72, 0.42)
+        for x in np.arange(F0 + 0.7, F1, 2.4):
+            for y in (PY_ - 2.35, PY_ + 1.0):
+                L.obj("pf.leg", leg, c).location = (x, y, TM.DECK)
+        L.obj("pf.beam", L.box("pbm", ln - 0.3, 0.14, 0.2, 0.012, 2, [lac]), c).location = (xc, PY_ + 3.0, TM.BELT - 0.34)
+
+    # ------------------------------------------------------------------
+    def lift(self, t):
+        """How far the shutter is up (m)."""
+        u = np.clip((t - 25.9) / 1.0, 0, 1)
+        up = self.gh * 1.02 * float(L.ease(u, 0, 1, 2.6))
+        jerk = 0.10 * float(np.clip((t - 25.5) / 0.12, 0, 1)) if t < 25.9 else 0.10 * (1 - float(np.clip((t - 25.9) / 0.4, 0, 1)))
+        return max(up, jerk) if t > 25.5 else 0.0
+
+    def pose(self, t):
+        nt = self.page.node_tree.nodes
+        nt["spin"].outputs[0].default_value = -(math.floor(t * 10) / 12) * 2 * math.pi  # it steps, as they do
+        s = np.clip(t - 17.4, 0, 5) if t < 25.9 else 5
+        nt["sec"].outputs[0].default_value = math.floor(float(s))
+        nt["light"].outputs[0].default_value = 0.95
+        self.glow.energy = 520.0
+        up = self.lift(t)
+        z = self.gzc - self.gh / 2 + (np.arange(self.k + 1) + 0.5) * self.pitch + up
+        self.slats.set(pos=np.stack([np.zeros(self.k + 1), np.full(self.k + 1, -0.12), z], 1), rot=np.tile([1.0, 0, 0, 0], (self.k + 1, 1)), size=np.repeat((z < self.gzc + self.gh / 2 + 0.25).astype(float)[:, None], 3, 1))
+        self.bar.matrix_world = self.base @ T(0, -0.12, self.gzc - self.gh / 2 + 0.045 + up)
+        self.queue(t)
+
+    def queue(self, t):
+        q = self.q
+        p, yaw = q.stand(t)
+        r = CR.qz(yaw)
+        on = np.ones(q.n)
+        shoe = np.ones(q.n)
+        sp, sr = p.copy(), r.copy()
+        sp[:, 2] = TM.BELT
+        # Coming in: off the single line, fanning out to a place, turning to face the page.
+        e = np.clip((t - (q.arrive - 2.2)) / 2.6, 0, 1)
+        k = e * e * (3 - 2 * e)
+        x0 = TM.FORECOURT[0] - 0.8 - 0.0 * q.seat[:, 0]
+        late = e < 1
+        p[late, 0] = (x0 + (p[:, 0] - x0) * k)[late]
+        ky = np.clip((e - 0.15) / 0.75, 0, 1)
+        ky = ky * ky * (3 - 2 * ky)
+        p[late, 1] = (TM.LINE_Y + (p[:, 1] - TM.LINE_Y) * ky)[late]
+        r2 = CR.qz(yaw * np.clip((e - 0.25) / 0.6, 0, 1) ** 1.0)
+        r[late] = r2[late]
+        sp[:, :2], sr = p[:, :2], r.copy()
+        on[e <= 0] = 0
+        shoe[e <= 0] = 0
+        # Over the edge.
+        g = q.go
+        off = t >= q.off[g]
+        if off.any():
+            f = np.clip((t - self.ft0) * 60, 0, len(self.fp) - 1.001)
+            i = int(f)
+            u = f - i
+            a, b = self.fp[i], self.fp[min(i + 1, len(self.fp) - 1)]
+            m = g[off]
+            p[m] = (a + (b - a) * u)[off]
+            r[m] = L.slerp(self.fr[i], self.fr[min(i + 1, len(self.fr) - 1)], u)[off]
+            shoe[m] = 0
+        on[self.sam] = 0  # (Sam's is its own tile)
+        # Once the way is open the rest go in, front row first.
+        w = np.clip(t - (26.9 + 0.55 * q.seat[:, 0] + 0.16 * np.abs(q.seat[:, 1] - 3.0)), 0, None)
+        stay = ~np.isfinite(q.when)
+        go = stay & (w > 0)
+        adv = 0.5 * 2.2 * np.minimum(w, 0.8) ** 2 + 1.76 * np.clip(w - 0.8, 0, None)
+        gate = PX - 0.6
+        fx = np.minimum(p[:, 0] + adv, 99)
+        fr = np.clip(adv / np.maximum(gate - q.x - 0.4, 0.3), 0, 1)
+        fr = fr * fr * (3 - 2 * fr)
+        p[go, 0] = fx[go]
+        p[go, 1] = (p[:, 1] + (TM.LINE_Y - p[:, 1]) * fr)[go]
+        gone = go & (p[:, 0] > PX + 1.5)
+        on[gone] = 0
+        sp[:, :2] = np.where(go[:, None], p[:, :2], sp[:, :2])
+        shoe[gone] = 0
+        self.tiles.set(pos=p, rot=r, size=np.repeat(on[:, None], 3, 1), id=q.id, tone=0.55 + 0.45 * q.tone, glow=np.zeros(q.n))
+        self.shoes.set(pos=sp, rot=sr, size=np.repeat(shoe[:, None], 3, 1))
+
+    def show(self, on):
+        self.c.hide_render = not on
