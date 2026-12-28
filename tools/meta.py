@@ -68,7 +68,7 @@ mid = lambda k: np.mean(NL.AREAS[k], 0)
 FOCUS = [
     (0, 9.4, (0, 6, 7)), (11.4, 14.8, osam), (16, 21, (-20.5, 0.75, 4.5)), (23.4, 26.6, osam), (29.4, 32.4, osam), (33.4, 41, (-8.8, 0.75, 6)), (43, 64, osam), (65.5, 68, osam),
     (72, 95, (0, -1.6, 3)), (95.6, 98.6, (0, 6, 5)), (100, 106, nsam), (108.4, 112.6, tuple(mid("reply"))), (114.6, 117, tuple(mid("shelf"))),
-    (120.6, 122.6, tuple(mid("booking"))), (124.4, 125.8, tuple(mid("quote"))), (127.8, 129.6, tuple(mid("quote"))), (132.4, 141, tuple(mid("followup"))), (145.4, 150.8, (0.45, -2.2, 2.1)), (153.6, 160, (0, 13, 5)),
+    (120.6, 122.6, tuple(mid("booking"))), (124.4, 125.8, tuple(mid("quote"))), (127.8, 129.6, tuple(mid("quote"))), (132.4, 141, tuple(mid("followup"))), (145.4, 150.8, (0.45, -2.2, 2.1)), (153.6, 156.5, (0, 13, 5)), (157.2, 160, (0, 13, 3.4)),
 ]
 
 
@@ -124,7 +124,7 @@ def main():
         parallax=[[0, 1], [160, 1]],
         creep=[[0, 1], [160, 1]],
         spots=spots(),
-        paper=[29.05, 29.6],
+        paper=[29.15, 29.6],
         depth=dict(near=0.7, far=90.0, curve="log"),
         camera=camera(), up="z")
     json.dump(m, open(out, "w"), separators=(",", ":"))

@@ -452,7 +452,11 @@ def loft(name, P, H, sec, secn, mats=(), closed=True):
 
 
 def round_section(w, h, r, seg=6, groove=None):
-    """A flat bar's section, top at 0, with a groove (width, depth) in its top."""
+    """
+    A flat bar's section, top at 0, with a groove (width, depth) in its top. Its
+    underside is one plain face with soft edges: we walk out under it at six
+    o'clock, and anything cut into it is finer than a pixel from there.
+    """
     p, n = [], []
 
     def arc(cx, cz, a0):
@@ -601,7 +605,8 @@ DEEP = (0.012, 0.003, 0.17)          # the same glass, unlit
 INK = (0.0014, 0.0014, 0.0020)
 WHITE = (0.875, 0.868, 0.852)        # one white: paper, glass, enamel, porcelain
 PALE = (0.26, 0.26, 0.27)            # a form not yet filled in
-CLAY = (0.33, 0.29, 0.245)           # the bare body of a tile, where its glaze stops
+LOW_SUN = (0.0399, 0.9946, 0.0958)   # towards the evening sun, through the door (evening.SUN)
+CLAY = (0.29, 0.25, 0.21)            # the bare body of a tile, where its glaze stops
 OWN = 0.05                           # white glass is never quite unlit: this much light of its own
 
 
@@ -720,26 +725,44 @@ def gold(name="nl.gold", rough=0.30):
     return m.done()
 
 
-def rimmed(mat, w=0.0105):
+def rimmed(mat, w=0.012):
     """
     A fine line of bare clay round both faces of a tile, where the glaze stops
     short of the edge, as a potter leaves it. So a white tile in full sun, before
-    a white wall in full sun, is still seen to be a tile. (Worked into any
-    material that has one principled shader; what it was stays as it was.)
+    a white wall in full sun, is still seen to be a tile. At six o'clock, with
+    the low sun behind it, that thin edge lets a little of it through ("warm"):
+    most for a tile we see right before the sun, none outside the door's beam.
+    (Worked into any material that has one principled shader; what it was stays
+    as it was.) Returns the material with its numbers.
     """
-    if mat.get("rimmed"):
-        return mat
-    mat["rimmed"] = True
     m = Lit.__new__(Lit)
     m.m, m.nt, m.v, m._co = mat, mat.node_tree, {}, {}
-    s = next(n for n in m.nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
-    was = s.links[0].from_socket
+    if "warm" in m.nt.nodes:
+        m.v["warm"] = m.nt.nodes["warm"].outputs[0]
+        return m
+    b = next(n for n in m.nt.nodes if n.type == "BSDF_PRINCIPLED")
+    link = lambda q: q.links[0].from_socket if q.links else (tuple(q.default_value)[:3] if q.type == "RGBA" else q.default_value)
+    was, em, col = link(b.inputs["Base Color"]), link(b.inputs["Emission Strength"]), link(b.inputs["Emission Color"])
     u, v, _ = m.xyz(m.coord("UV"))
     d = m.rbox(m.mul(m.sub(u, 0.5), TL.W), m.mul(m.sub(v, 0.5), TL.H), TL.W / 2, TL.H / 2, 0.058)
     g = m.node("ShaderNodeTexCoord")
     face = m.ramp(m.abs(m.xyz(g.outputs["Normal"])[1]), 0, 1, 0.10, 0.30)
-    m.put(s, m.mix(m.mul(m.step(d, -w, 0.0007), face), was, CLAY))
-    return mat
+    rim = m.mul(m.step(d, -w, 0.0007), face)
+    m.put(b.inputs["Base Color"], m.mix(rim, was, CLAY))
+    m.value("warm", 0.0)
+    m.v["warm"].node.name = "warm"
+    geo = m.node("ShaderNodeNewGeometry")
+    dot = m.node("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+    m.put(dot.inputs[0], geo.outputs["Incoming"])
+    dot.inputs[1].default_value = [-c for c in LOW_SUN]
+    x, y, _ = m.xyz(geo.outputs["Position"])
+    beam = m.ramp(m.abs(m.add(x, m.mul(m.sub(15.0, y), LOW_SUN[0]))), 1, 0, 3.9, 4.4, smooth=True)
+    look = m.pow(m.big(dot.outputs["Value"], 0.0), 24.0)
+    k = m.mul(m.mul(m.mul(rim, beam), m.add(0.22, m.mul(look, 1.5))), m.v["warm"])
+    lit = m.math("GREATER_THAN", k, 0.0)
+    m.put(b.inputs["Emission Color"], m.mix(lit, col, (1.0, 0.46, 0.15)))
+    m.put(b.inputs["Emission Strength"], m.add(em, k))
+    return m
 
 
 def _front(m):
@@ -1216,7 +1239,7 @@ class NewLine:
         d = m.capsule(m.sub(x, bx), m.sub(z, bz), bw / 2 - bh / 2, bh / 2)
         k = m.value("badge", 0.0)
         area = m.ramp(d, 1, 0, 0.018, 0.022)
-        body = m.mul(m.ramp(d, 1, 0, -0.0012, 0.0012), m.step(m.add(bx - bw / 2 - 0.02, m.mul(k, bw + 0.04)), x, 0.03))
+        body = m.mul(m.ramp(d, 1, 0, -0.0012, 0.0012), m.step(m.add(bx - bw / 2 - 0.02, m.mul(k, bw + 0.04)), x, 0.004))
         word = m.mul(ink, m.mul(area, body))
         ink = m.mul(ink, m.sub(1.0, area))
         if key == "booking":
@@ -1330,7 +1353,8 @@ class NewLine:
     # ------------------------------------------------------------------
     def jobs(self):
         """The tiles on the line: Sam's, Aroha's, and everyone else's."""
-        ch = dark(rimmed(M.china("china.new", old=0.0)))
+        self.m["jobs"] = rimmed(M.china("china.new", old=0.0))
+        ch = dark(self.m["jobs"].m)
         n = self.n = COUNT - 1
         self.j = np.arange(1, COUNT)
         rng = np.random.default_rng(21)
@@ -1402,7 +1426,7 @@ class NewLine:
         ink = m.mul(m.mixf(m.step(u, edge, 0.006), art("aroha-day"), art("aroha")), face)
         spark = m.mul(m.mul(face, m.ramp(m.abs(m.sub(u, edge)), 1, 0, 0.0, 0.012)), m.ramp(m.abs(m.sub(wipe, 0.5)), 1, 0, 0.44, 0.5))
         m.bsdf(m.mix(spark, m.mix(m.mul(ink, 0.95), c, (0.012, 0.011, 0.012)), DEEP), r, coat=0.55, coat_rough=0.08, coat_normal=gl, emit=INDIGO, emit_strength=m.mul(spark, 1.15))
-        return dark(rimmed(m.done()))
+        return dark(rimmed(m.done()).m)
 
     # ------------------------------------------------------------------
     # moving
@@ -1611,6 +1635,7 @@ class NewLine:
             AP[2] = RIDE - (GAP - 0.001) * sit
             AQ = np.array([1.0, 0, 0, 0])
         self.line.set(pos=P, rot=Q, size=size, id=self.tid, tone=self.ttone, glow=np.zeros(self.n))
+        m["jobs"].set(warm=ss(150.9, 154.2))        # as the great door opens
         m["aroha"].set(wipe=ss(B["ask"], B["ask"] + 0.55))
         self.aroha.location = AP
         self.aroha.rotation_mode = "QUATERNION"

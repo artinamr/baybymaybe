@@ -62,6 +62,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 libice6 > /dev/null
       - name: Render
         shell: bash
+        env:
+          FILM_STRICT: "1"
         run: |
           case "$RUNNER_OS" in Windows) BL=blender/blender.exe ;; macOS) BL=blender/Blender.app/Contents/MacOS/Blender ;; *) BL=blender/blender ;; esac
           "$BL" -b --factory-startup -noaudio --python-exit-code 1 -P film/shot.py -- out=out deal=${{ matrix.i }}/${{ matrix.n }} ${{ needs.plan.outputs.args }} 2>&1 | grep -vE "^(Fra:|Saved|Time:|$)" | tail -60

@@ -416,11 +416,11 @@ class Fig:
         return np.degrees([elbow, pro, math.asin(np.clip(f @ N, -1, 1)) - math.asin(np.clip(v @ N, -1, 1)) * 0, -math.atan2(f @ T, f @ v)])
 
     # --- hands
-    def fingers(self, s, curl, thumb=(0, 0, 0, 0), spread=0.0):
-        """curl: one row (knuckle, middle, end) of degrees for all four fingers, or four rows from the first finger to the little one."""
+    def fingers(self, s, curl, thumb=(0, 0, 0, 0), spread=0.0, lay=0.0):
+        """curl: one row (knuckle, middle, end) of degrees for all four fingers, or four rows from the first finger to the little one. lay: the thumb laid in beside the hand."""
         h, g, r = self.g.hand[s], self.g, math.radians
         C = np.broadcast_to(np.asarray(curl, float), (4, 3))
-        self.now["h" + s] = np.array([*C.reshape(-1), *thumb, spread], float)
+        self.now["h" + s] = np.array([*C.reshape(-1), *thumb, spread, lay], float)
         for k in range(4):
             f = k + 2
             j = [g.H(f"f{f}{m}_{s}") for m in (1, 2, 3)] + [g.tail[g.i[f"f{f}3_{s}"]]]
@@ -434,7 +434,8 @@ class Fig:
         j = [g.H(f"f1{m}_{s}") for m in (1, 2, 3)] + [g.tail[g.i[f"f13_{s}"]]]
         # The thumb: first swung in front of the palm (the fourth number), then bent across it.
         ax = unit(cross(unit(j[3] - j[0]), unit(h["N"] * 0.75 - h["T"] * 0.65)))
-        self.L[g.i[f"f11_{s}"]] = about(cross(h["T"], h["N"]), r(thumb[3])) @ about(ax, r(thumb[0]))
+        along = unit(g.H(f"f31_{s}") - g.H(f"hand_{s}"))
+        self.L[g.i[f"f11_{s}"]] = about(unit(cross(unit(j[3] - j[0]), along)), r(lay)) @ about(cross(h["T"], h["N"]), r(thumb[3])) @ about(ax, r(thumb[0]))
         self.L[g.i[f"f12_{s}"]] = about(ax, r(thumb[1]))
         self.L[g.i[f"f13_{s}"]] = about(ax, r(thumb[2]))
 
@@ -559,8 +560,9 @@ GRIP = np.array([[21, 46, 30], [36, 50, 33], [41, 41, 27], [34, 28, 18]], float)
 GRIP_THUMB = (1, 2, 0, 47)
 OPEN = np.array([[4, 14, 8], [6, 16, 9], [8, 17, 10], [10, 16, 9]], float)
 OPEN_THUMB = (-14, 2, 4, 14)
-EASE = np.array([[14, 24, 12], [20, 28, 15], [25, 30, 17], [29, 30, 17]], float)      # hanging, at ease
-EASE_THUMB = (2, 8, 10, 14)
+EASE = np.array([[-2, 18, 9], [3, 24, 12], [8, 28, 15], [12, 29, 16]], float)      # hanging, at ease: each finger a little more curled than the one before
+EASE_THUMB = (0, 10, 14, -6)
+LAY = 27.0             # the thumb beside the first finger, not out in front of the palm
 
 
 def hold(f, s, k, spread=(3.0, -5.0)):
@@ -681,7 +683,7 @@ def _build(S):
     for s in "rl":
         h = S["h" + s]
         f.arm_by(s, S["a" + s])
-        f.fingers(s, h[:12].reshape(4, 3), h[12:16], h[16])
+        f.fingers(s, h[:12].reshape(4, 3), h[12:16], h[16], h[17])
         f.foot(s, S["f" + s])
     return f
 
@@ -735,8 +737,8 @@ def _path(t, T, V):
     return (2 * u ** 3 - 3 * u * u + 1) * V[i] + (u ** 3 - 2 * u * u + u) * h[i] * m[i] + (-2 * u ** 3 + 3 * u * u) * V[i + 1] + (u ** 3 - u * u) * h[i] * m[i + 1]
 
 
-def _hand(curl, thumb, spread=0.0):
-    return np.array([*np.broadcast_to(np.asarray(curl, float), (4, 3)).reshape(-1), *thumb, spread], float)
+def _hand(curl, thumb, spread=0.0, lay=0.0):
+    return np.array([*np.broadcast_to(np.asarray(curl, float), (4, 3)).reshape(-1), *thumb, spread, lay], float)
 
 
 STAND_Z = FLOOR + 0.028 + 0.902      # the pelvis over two nearly straight legs
@@ -766,7 +768,7 @@ def _watch_state(t):
         nk=np.array([16.0 + 0.7 * b, 1.0, 1.5 + 1.0 * sway]),
         ar=np.array([-1.5 + 1.5 * b, 5.0, 4.0 - 0.6 * b, 8.5 + 0.7 * b, 8.0, 17.0 + 1.2 * b, 30.0, 5.0, 3.0]),
         al=np.array([-2.5 + 1.5 * b, 6.5, 0.5 - 0.6 * b, 10.0 + 0.7 * b, 5.0, 21.0 + 1.2 * b, 24.0, 7.0, 2.0]),
-        hr=_hand(EASE, EASE_THUMB, 1.0), hl=_hand(EASE * [1.1, 1.1, 1], EASE_THUMB, 0.5), **_feet(AWAY))
+        hr=_hand(EASE, EASE_THUMB, 1.0, LAY), hl=_hand(EASE + [1.5, 2, 1], EASE_THUMB, 0.5, LAY + 2), **_feet(AWAY))
 
 
 def _sky_state(t):
@@ -782,7 +784,7 @@ def _sky_state(t):
         nk=np.array([-37.0 + nod, 1.0 + 0.10 * turn, 2 + 0.55 * turn]),
         ar=np.array([1.0 + 1.3 * b, -4.0, -7.0 + 1.5 * sway, 19.0 + 0.8 * b, -4.0, 20.0 + 1.5 * b, -44.0 - 3 * sway, -7.0, 4.0]),
         al=np.array([0.5 + 1.3 * b, -5.0, -10.0 - 1.5 * sway, 17.5 + 0.8 * b, -3.0, 24.0 + 1.5 * b, -36.0 + 3 * sway, -5.0, 3.0]),
-        hr=_hand(EASE * [0.62, 0.75, 0.9], (-6, 4, 6, 10), 3.5), hl=_hand(EASE * [0.75, 0.85, 0.9], (-4, 5, 7, 11), 2.5), **_feet(AWAY))
+        hr=_hand(EASE + [-4, -5, -2], (-3, 6, 8, 0), 3.5, LAY - 10), hl=_hand(EASE + [-2, -3, -1], (-2, 7, 9, 0), 2.5, LAY - 7), **_feet(AWAY))
 
 
 STAND_CYCLE = 12.4     # the weight goes from one leg to the other and back
@@ -801,7 +803,7 @@ def _stand_state(t, dx=0.0):
         nk=np.array([-13.0 + 2.0 * math.sin(TAU * t / STAND_CYCLE + 4.0), -1.6 * w + 0.12 * look, 1 + 0.75 * look]),
         ar=np.array([-1.0 + 1.1 * b - 0.8 * w, 3.0, 3.0 + 1.5 * w, 8.5 + 0.5 * b - 1.0 * w, 6.0, 15.0 + 0.8 * b + 2 * w, 26.0, 3.0, 3.0]),
         al=np.array([-1.0 + 1.1 * b + 0.8 * w, 4.0, 1.0 + 1.5 * w, 9.5 + 0.5 * b + 1.0 * w, 4.0, 18.0 + 0.8 * b - 2 * w, 22.0, 5.0, 2.0]),
-        hr=_hand(EASE, EASE_THUMB, 1.0), hl=_hand(EASE * [1.1, 1.05, 1], EASE_THUMB, 0.5), **_feet(AWAY, dx)))
+        hr=_hand(EASE, EASE_THUMB, 1.0, LAY), hl=_hand(EASE + [1.5, 1.5, 1], EASE_THUMB, 0.5, LAY + 2), **_feet(AWAY, dx)))
 
 
 def let_go(theta, u):
@@ -828,7 +830,7 @@ def let_go(theta, u):
         mid = np.array([1, 4, 50, 17, 10, 70, 2, 10, 5.0])
         low = b + np.array([-1.5, 2, 9, 3, 4, 17, -4, 6, 0])
         S["a" + s] = _path(t, [0.06, 0.42, 0.72, 1.18, 1.62, 1.95, LETGO_TIME - 0.10], [a, off, up, mid, low, b + np.array([0, 0, -4.0, 0, 0, -3, 0, -2, 0]), b])
-        S["h" + s] = _path(t, [0.0, 0.26, 0.75, 1.5, LETGO_TIME - 0.10], [A["h" + s], _hand(OPEN * 0.5, OPEN_THUMB, 6.0), _hand(OPEN * [1.7, 1.5, 1.4], OPEN_THUMB, 3.0), _hand(EASE * 0.85, EASE_THUMB, 1.5), B["h" + s]])
+        S["h" + s] = _path(t, [0.0, 0.26, 0.75, 1.5, LETGO_TIME - 0.10], [A["h" + s], _hand(OPEN * 0.5, OPEN_THUMB, 6.0, 5), _hand(OPEN * [1.4, 1.4, 1.4], OPEN_THUMB, 3.0, 14), _hand(EASE + [-2, -3, -1], EASE_THUMB, 1.5, LAY - 3), B["h" + s]])
     # half a step back
     a, b = A["fl"], B["fl"]
     v = soft(T, 0.92, 1.50)
@@ -862,11 +864,11 @@ def look_down(t):
     A, D = _sky_state(U + t - 2.0), _stand_state(t - (OFF["stand"] - OFF["down"]))
     b = math.sin(TAU * t / 4.1)
     floor = dict(A, p=np.array([0.036, -2.335, STAND_Z - 0.020, -2, 3.0, -1.0]), sp=np.array([13.0 - b, 0.6, 1.0]), nk=np.array([33.0, 0, 3.0]),
-                 ar=np.array([-1, 5, 9, 13, 6, 24, 4, 2, 3.0]), al=np.array([-1.5, 6, 5, 14, 5, 28, 6, 3, 2.0]), hr=_hand(EASE * 0.85, EASE_THUMB, 2.0), hl=_hand(EASE * 0.9, EASE_THUMB, 1.5))
+                 ar=np.array([-1, 5, 9, 13, 6, 24, 4, 2, 3.0]), al=np.array([-1.5, 6, 5, 14, 5, 28, 6, 3, 2.0]), hr=_hand(EASE + [-1, -2, -1], EASE_THUMB, 2.0, LAY - 2), hl=_hand(EASE + [-0.5, -1, 0], EASE_THUMB, 1.5, LAY - 1))
     turn = 26 * soft(t, 2.75, 3.5)
     hands = dict(floor, sp=np.array([9.5 - b, 0.4, 0.5]), nk=np.array([30.0, 0, -1.0]),
                  ar=np.array([0, 5, 15, 5, 24, 82, -76 + turn, 10, -2.0]), al=np.array([-0.5, 6, 11, 6, 22, 88, -70 + turn * 0.8, 12, -2.0]),
-                 hr=_hand(EASE * [0.7, 0.9, 1.0], (-8, 6, 8, 8), 3.0), hl=_hand(EASE * [0.85, 1.0, 1.0], (-6, 6, 8, 9), 2.0))
+                 hr=_hand(EASE + [-4, -3, 0], (-4, 8, 10, -3), 3.0, LAY - 7), hl=_hand(EASE + [-2, 0, 0], (-3, 8, 10, -3), 2.0, LAY - 5))
     S = _to(A, floor, {"": smooth(t, 0.1, 1.25), "nk": smooth(t, 0.0, 1.05), "fr": 0.0, "fl": 0.0})
     S["nk"] = S["nk"] + np.array([0, 0, 1.0]) * (9 * math.sin(TAU * (t - 0.9) / 2.2)) * soft(t, 0.9, 1.2) * soft(t, 2.1, 1.7)
     S = _to(S, hands, {"": smooth(t, 1.55, 2.6), "ar": smooth(t, 1.45, 2.55), "al": smooth(t, 1.65, 2.75), "fr": 0.0, "fl": 0.0})
@@ -1092,26 +1094,51 @@ def act(t):
     """Everything the person does, from the first frame to the last; t is the film's time in seconds."""
     import timeline as TM
 
-    if t < TM.LET_GO:
-        return helm(float(TM.wheel(t)))
     T = t - TM.LET_GO
-    if T < LETGO_TIME:
-        return let_go(float(TM.wheel(TM.LET_GO)), T / LETGO_TIME)
-    if T < OFF["look"]:
-        return watch(T - LETGO_TIME)
-    if T < OFF["down"]:
-        return look_up(T - OFF["look"])
-    if T < OFF["stand"]:
-        return look_down(T - OFF["down"])
     a, b = LAMP_AT - PRESS, LAMP_AT - PRESS + LAMP_TIME
-    if t < a:
+    if T < 0:
+        p = helm(float(TM.wheel(t)))
+    elif T < LETGO_TIME:
+        p = let_go(float(TM.wheel(TM.LET_GO)), T / LETGO_TIME)
+    elif T < OFF["look"]:
+        p = watch(T - LETGO_TIME)
+    elif T < OFF["down"]:
+        p = look_up(T - OFF["look"])
+    elif T < OFF["stand"]:
+        p = look_down(T - OFF["down"])
+    elif t < a:
         # (the last few seconds bring the weight round to where the lamp's step starts)
         p = stand(T - OFF["stand"])
         k = soft(t, a - 2.2, a)
-        return mix(p, stand(0.0), k) if k > 0 else p
-    if t < WALK_AT:
-        return lamp_off((t - a) / LAMP_TIME)
-    return walk(walked(t))
+        if k > 0:
+            p = mix(p, stand(0.0), k)
+    elif t < WALK_AT:
+        p = lamp_off((t - a) / LAMP_TIME)
+    else:
+        p = walk(walked(t))
+    # the folds: simulated in one piece from the wheel to standing, and in one piece from the lamp to the way out
+    if 0 <= T < 0.7:
+        k = soft(T, 0.0, 0.7)
+        p.cloth = [("helm", (float(TM.wheel(TM.LET_GO)) / math.pi) % 1.0, 1 - k), ("off", T, k)]
+    elif 0.7 <= T < OFF["stand"]:
+        p.cloth = [("off", T, 1.0)]
+    elif OFF["stand"] <= T and t < END_AT:
+        k = soft(T, OFF["stand"], OFF["stand"] + 0.95)
+        p.cloth = [("off", T, 1 - k), ("stand", ((T - OFF["stand"]) / STAND_CYCLE) % 1.0, k)]
+    elif t >= END_AT:
+        k = soft(t, END_AT, END_AT + 1.8)
+        p.cloth = [("stand", ((T - OFF["stand"]) / STAND_CYCLE) % 1.0, 1 - k), ("end", t, k)]
+    return p
+
+
+END_AT = 146.1         # the last piece takes over while they still stand easy
+
+
+def _when(s):
+    """The film time at which they have walked s metres."""
+    a = 1.15
+    T = math.sqrt(max(s, 0.0) / PACE * 2 * a)
+    return WALK_AT + (T if T < a else s / PACE + a / 2)
 
 
 # --------------------------------------------------------------------------
@@ -1121,64 +1148,94 @@ _figure = {}
 
 
 def figure():
-    """The parts at rest: name -> dict of V (points), F (faces), I and W (which bones, how much)."""
+    """The parts at rest: name -> dict of V (points), F (faces), I and W (which bones, how much), and what else a part has."""
     if not _figure:
         z = np.load(os.path.join(DATA, "figure.npz"))
         for k in z.files:
             a, b = k.rsplit("_", 1)
             _figure.setdefault(a, {})[b] = z[k]
         for q in _figure.values():
-            q["V"], q["I"], q["W"] = q["V"].astype(float), q["I"].astype(int), q["W"].astype(float)
+            for k, t in (("V", float), ("I", int), ("W", float), ("J", int), ("N", int), ("O", float)):
+                if k in q:
+                    q[k] = q[k].astype(t)
     return _figure
 
 
+def shapes(P, folds):
+    """Where every part is in this pose: name -> (n,3)."""
+    d = dual(*globals_of(P))
+    out = {}
+    for name, q in figure().items():
+        if "J" in q:
+            # (sewn on: rides on points of the clothes, O metres out)
+            x, n = out["cloth"], q["N"]
+            u = np.cross(x[n[:, 0]] - x[n[:, 1]], x[n[:, 2]] - x[n[:, 3]])
+            out[name] = x[q["J"]] + u / np.linalg.norm(u, axis=1, keepdims=True) * q["O"][:, None]
+        else:
+            v = folds.at(P.cloth, q["V"]) if name == "cloth" else q["V"]
+            out[name] = carry(blend(d, q["I"], q["W"]), v)
+    return out
+
+
 class Folds:
-    """How the clothes hang, simulated beforehand: a mean, a set of shapes and how much of each at every moment of every action."""
+    """How the clothes hang, simulated beforehand: a mean, a set of shapes, and how much of each at every moment of every piece."""
 
     def __init__(self):
         f = os.path.join(DATA, "folds.npz")
-        self.takes = {}
+        self.takes, self.span = {}, {}
         if not os.path.exists(f):
             return
         z = np.load(f)
-        self.B = z["B"].astype(np.float32) * z["scale"][:, None].astype(np.float32)          # (shapes, 3 * points)
+        self.B = [(z[k], z["s" + k[1:]].astype(np.float32)) for k in ("B0", "B1") if k in z.files]
         self.mean = z["mean"].astype(np.float32)
         for k in z.files:
             if k.startswith("c_"):
                 self.takes[k[2:]] = z[k].astype(float)
+                self.span[k[2:]] = tuple(z["t_" + k[2:]].tolist())
 
     def _at(self, name, x):
-        """The weights of the shapes at x in an action (0..1 through it; a cycle goes round)."""
+        """The weights of the shapes at x: a piece runs from its first to its last moment, a cycle goes round."""
         C = self.takes[name]
         n = len(C)
-        if name in ("helm", "stand", "walk"):
-            y = (x % 1.0) * n
+        a, b = self.span[name]
+        turn = name in ("helm", "stand")
+        if turn:
+            y = ((x - a) / (b - a)) % 1.0 * n
             i = int(y) % n
             q = [C[(i + o) % n] for o in (-1, 0, 1, 2)]
+            u = y - int(y)
         else:
-            y = min(max(x, 0.0), 1.0) * (n - 1)
+            y = min(max((x - a) / (b - a), 0.0), 1.0) * (n - 1)
             i = min(int(y), n - 2)
             q = [C[min(max(i + o, 0), n - 1)] for o in (-1, 0, 1, 2)]
-        u = y - int(y) if name in ("helm", "stand", "walk") else y - i
+            u = y - i
         a, b, c, d = q
         return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)))
 
     def at(self, cloth, hung):
-        """The clothes' points at rest, for a pose's folds [(action, where in it, how much)]; `hung` stands in where nothing was simulated."""
+        """The clothes' points at rest, for a pose's folds [(piece, where in it, how much)]; `hung` stands in where nothing was simulated."""
         whole = sum(w for _, _, w in cloth) or 1.0
         c, s = 0.0, 0.0
         for n, x, w in cloth:
+            n, x = FOLD[n](x) if n in FOLD else (n, x)
             if n in self.takes and w > 1e-4:
-                c = c + self._at(n, FOLD_X[n](x)) * (w / whole)
+                c = c + self._at(n, x) * (w / whole)
                 s += w / whole
         if s < 1e-4:
             return hung
-        v = (self.mean * np.float32(s) + c.astype(np.float32) @ self.B).reshape(-1, 3).astype(float)
+        c = c.astype(np.float32)
+        v, i = self.mean * np.float32(s), 0
+        for B, k in self.B:
+            for j in range(0, len(B), 32):
+                m = len(B[j:j + 32])
+                v = v + (c[i:i + m] * k[j:j + 32]) @ B[j:j + 32].astype(np.float32)
+                i += m
+        v = v.reshape(-1, 3).astype(float)
         return v if s > 1 - 1e-4 else v + hung * (1 - s)
 
 
-# where an action's folds are, from what its poses say about themselves
-FOLD_X = {"helm": lambda x: x, "off": lambda x: x / OFF["stand"], "stand": lambda x: x, "lamp": lambda x: x, "walk0": lambda x: x, "walk": lambda x: x}
+# the lamp and the walk on their own (not through act) borrow the folds of the film's own ending
+FOLD = {"lamp": lambda x: ("end", LAMP_AT - PRESS + x * LAMP_TIME), "walk0": lambda x: ("end", _when(x * WALK0)), "walk": lambda x: ("end", _when(WALK0 + 2 * STEP * (1 + x)))}
 
 
 class Person:
@@ -1191,20 +1248,24 @@ class Person:
         self.bpy = bpy
         self.c = L.collection("person", coll)
         self.parts, self.folds = figure(), Folds()
-        cloth, skin = self._cloth(L), self._skin(L)
-        mats = {"cloth": cloth, "belt": cloth, "boots": self._boot(L), "hands": skin, "head": skin}
+        cloth, skin, knit = self._cloth(L), self._skin(L), self._knit(L)
+        mats = {"cloth": cloth, "pockets": cloth, "belt": self._belt(L), "boots": self._boot(L), "hands": skin, "head": skin, "collar": knit, "cuffs": knit}
+        mats["loops"] = mats["belt"]
         self.obs = {}
         for name, q in self.parts.items():
-            me = L.mesh_from("person " + name, q["V"], q["F"], mats=[mats.get(name, cloth)])
+            me = L.mesh_from("person " + name, q["V"], q["F"], uvs=q["U"].reshape(-1, 2) if "U" in q else None, mats=[mats[name]])
             a = me.attributes.new("rest", "FLOAT_VECTOR", "POINT")          # the grain stays with the figure as it moves
             a.data.foreach_set("vector", q["V"].astype(np.float32).ravel())
+            for k, n in (("S", "seam"), ("H", "hem")):
+                if k in q:
+                    me.attributes.new(n, "FLOAT", "POINT").data.foreach_set("value", q[k].astype(np.float32))
             ob = L.obj("person " + name, me, self.c)
-            if name in ("cloth", "hands"):
+            if name in ("cloth", "hands", "pockets"):
                 m = ob.modifiers.new("smooth", "SUBSURF")
-                m.levels, m.render_levels = 1, 1
+                m.levels, m.render_levels = 1, 2 if name == "hands" else 1
             if name == "cloth":
                 m = ob.modifiers.new("thickness", "SOLIDIFY")
-                m.thickness, m.offset, m.use_rim = 0.0014, -1.0, True
+                m.thickness, m.offset, m.use_rim = 0.0016, -1.0, True
             self.obs[name] = ob
         self.pose(helm(0.0))
 
@@ -1214,43 +1275,76 @@ class Person:
 
     def pose(self, P):
         """Put the figure in this pose."""
-        d = dual(*globals_of(P))
-        for name, q in self.parts.items():
-            v = self.folds.at(P.cloth, q["V"]) if name == "cloth" else q["V"]
-            x = carry(blend(d, q["I"], q["W"]), v)
+        for name, x in shapes(P, self.folds).items():
             me = self.obs[name].data
             me.vertices.foreach_set("co", x.astype(np.float32).ravel())
             me.update()
 
-    # ---- white plaster, three ways
+    # ---- white plaster, by what it was cast from
     @staticmethod
-    def _rest(m):
-        return m.node("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="rest").outputs["Vector"]
+    def _at(m, name, vec=False):
+        return m.node("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name=name).outputs["Vector" if vec else "Fac"]
+
+    @staticmethod
+    def _line(m, x, at, wide):
+        """1 on a line at x = at, 0 a little beside it."""
+        return m.ramp(m.math("ABSOLUTE", m.sub(x, at)), 1.0, 0.0, 0.0, wide, smooth=True)
 
     def _cloth(self, L):
+        """Matt, finely woven, sewn: laps and stitching along the seams, a turned-up hem, a little dust in the deep folds."""
         m = L.Mat("person cloth")
-        v = self._rest(m)
-        fine, soft_ = m.noise(900, 3, 0.6, vec=v), m.noise(38, 4, 0.55, vec=v)
-        deep = m.ramp(m.ao(0.045, 6, only_local=True), 0.62, 1.0, 0.25, 0.92)
-        tone = m.mul(deep, m.ramp(soft_, 0.955, 1.0, 0.3, 0.7))
-        col = m.mix(tone, (0.42, 0.385, 0.335), (0.80, 0.785, 0.755))
-        n = m.bump(m.add(m.mul(fine, 0.35), m.mul(soft_, 0.65)), 0.22, 0.0012)
-        m.bsdf(col, m.ramp(fine, 0.66, 0.80), normal=n, spec=0.35, sss=0.06, sss_radius=(1.0, 0.75, 0.55), sss_scale=0.004)
+        v, s, h = self._at(m, "rest", True), self._at(m, "seam"), self._at(m, "hem")
+        uv = m.coord("UV")
+        # threads of uneven thickness, both ways
+        warp, weft = m.noise(1.0, 2, 0.5, vec=m.scaled(uv, (850, 42, 1))), m.noise(1.0, 2, 0.5, vec=m.scaled(uv, (42, 850, 1)))
+        weave = m.add(m.mul(warp, 0.5), m.mul(weft, 0.5))
+        rough_ = m.noise(34, 3, 0.55, vec=v)
+        # the lap of a felled seam: one edge on the seam, the other 8 mm away, a row of stitches along each
+        lap = m.mul(m.ramp(s, 0, 1, 0.0, 0.0009, smooth=True), m.ramp(s, 1, 0, 0.0076, 0.0088, smooth=True))
+        sew = m.add(self._line(m, s, 0.0018, 0.0011), self._line(m, s, 0.0066, 0.0011))
+        # the cloth is drawn up a little beside its seams
+        near = m.ramp(m.math("ABSOLUTE", s), 1, 0, 0.002, 0.022, smooth=True)
+        pucker = m.mul(near, m.sub(m.noise(115, 1, 0.4, vec=v), 0.5))
+        turn = m.ramp(h, 1, 0, 0.0205, 0.0220, smooth=True)
+        hemmed = self._line(m, h, 0.0190, 0.0012)
+        hgt = m.add(m.add(m.mul(lap, 0.00075), m.mul(turn, 0.00065)), m.mul(m.add(sew, hemmed), -0.00050))
+        hgt = m.add(hgt, m.add(m.mul(pucker, 0.0016), m.add(m.mul(weave, 0.00016), m.mul(rough_, 0.0011))))
+        n = m.bump(hgt, 1.0, 1.0)
+        deep = m.ramp(m.ao(0.05, 5, only_local=True), 0.0, 1.0, 0.18, 0.80)
+        tone = m.mul(deep, m.sub(1.0, m.mul(m.add(sew, hemmed), 0.10)))
+        col = m.mix(tone, (0.47, 0.435, 0.385), m.mix(rough_, (0.785, 0.770, 0.738), (0.815, 0.800, 0.772)))
+        m.bsdf(col, m.ramp(weave, 0.70, 0.86, 0.3, 0.7), normal=n, spec=0.30, sheen=0.05, sheen_rough=0.5)
+        return m.done()
+
+    def _knit(self, L):
+        """Ribbed bands at the neck and the wrists."""
+        m = L.Mat("person knit")
+        x, _, _ = m.xyz(m.coord("UV"))
+        rib = m.math("SINE", m.mul(x, 2 * math.pi * 132))
+        n = m.bump(m.add(m.mul(rib, 0.00042), m.mul(m.noise(420, 2, 0.5, vec=self._at(m, "rest", True)), 0.00022)), 1.0, 1.0)
+        m.bsdf(m.mix(m.ramp(rib, 0, 1, -1.0, 0.4), (0.62, 0.595, 0.55), (0.80, 0.785, 0.755)), 0.80, normal=n, spec=0.28)
+        return m.done()
+
+    def _belt(self, L):
+        m = L.Mat("person belt")
+        v = self._at(m, "rest", True)
+        g_ = m.noise(230, 4, 0.6, vec=v)
+        m.bsdf(m.mix(m.ramp(m.ao(0.02, 4), 0, 1, 0.2, 0.85), (0.44, 0.41, 0.36), (0.775, 0.760, 0.728)), m.ramp(g_, 0.46, 0.60), normal=m.bump(m.mul(g_, 0.00025), 1.0, 1.0), spec=0.40)
         return m.done()
 
     def _skin(self, L):
+        """A touch smoother than the clothes: satin porcelain."""
         m = L.Mat("person skin")
-        v = self._rest(m)
-        soft_ = m.noise(26, 3, 0.5, vec=v)
-        n = m.bump(m.noise(420, 2, 0.5, vec=v), 0.05, 0.0006)
-        m.bsdf(m.mix(soft_, (0.775, 0.760, 0.730), (0.82, 0.806, 0.778)), m.ramp(soft_, 0.40, 0.48), normal=n, spec=0.42, sss=0.10, sss_radius=(1.0, 0.7, 0.5), sss_scale=0.006)
+        v = self._at(m, "rest", True)
+        soft_ = m.noise(24, 3, 0.5, vec=v)
+        n = m.bump(m.mul(m.noise(380, 2, 0.5, vec=v), 0.00006), 1.0, 1.0)
+        m.bsdf(m.mix(soft_, (0.785, 0.770, 0.740), (0.825, 0.811, 0.784)), m.ramp(soft_, 0.36, 0.44), normal=n, spec=0.45, sss=0.12, sss_radius=(1.0, 0.7, 0.5), sss_scale=0.005)
         return m.done()
 
     def _boot(self, L):
         m = L.Mat("person boots")
-        v = self._rest(m)
-        soft_ = m.noise(30, 4, 0.55, vec=v)
-        deep = m.ramp(m.ao(0.03, 6), 0.55, 1.0, 0.2, 0.9)
-        n = m.bump(m.add(m.mul(m.noise(520, 3, 0.6, vec=v), 0.4), m.mul(soft_, 0.6)), 0.18, 0.0012)
-        m.bsdf(m.mix(m.mul(deep, m.ramp(soft_, 0.93, 1.0, 0.3, 0.7)), (0.40, 0.365, 0.315), (0.775, 0.76, 0.73)), m.ramp(soft_, 0.50, 0.62), normal=n, spec=0.38)
+        v = self._at(m, "rest", True)
+        soft_ = m.noise(28, 4, 0.55, vec=v)
+        n = m.bump(m.add(m.mul(m.noise(480, 3, 0.6, vec=v), 0.00016), m.mul(soft_, 0.0012)), 1.0, 1.0)
+        m.bsdf(m.mix(m.ramp(m.ao(0.03, 5), 0, 1, 0.2, 0.85), (0.43, 0.395, 0.345), (0.775, 0.76, 0.73)), m.ramp(soft_, 0.46, 0.60), normal=n, spec=0.40)
         return m.done()

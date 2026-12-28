@@ -271,7 +271,9 @@ class World:
         if self.drive:
             self.drive.pose(t)
         if self.old:
-            self.old.pose(t, hide=(self.SM.SLOT_A, self.SM.SLOT_B, self.SM.SLOT_B + 1, self.SM.SLOT_B + 2))
+            self.old.pose(t, hide=(1000, self.SM.SLOT_A, self.SM.SLOT_B, self.SM.SLOT_B + 1, self.SM.SLOT_B + 2))   # (1000: Sam's place on the climbing belt)
+            if self.PR is not None and 45 < t < 57:
+                self.PR.rattle(self.old, t)   # the blow goes through every tile on the line
         if self.phone:
             on = t < 47 or 66 < t < 97
             self.phone.show(on)

@@ -317,28 +317,31 @@ def sheets():
     L, R = 0.25, W - 0.25
 
     def base(title):
-        """The sheet, and beside it its empty form: what stands there before anything is filled in."""
+        """
+        The sheet, and beside it its empty form: what stands there before
+        anything is filled in. (The ink is a cut heavier: the sun eats small type.)
+        """
         s, f = Sheet(W, H, SHEET["ppm"]), Sheet(W, H, SHEET["ppm"])
         for q in (s, f):
             q.text(L - 0.012, 2.335, title, 0.330, SEMI, -0.030)
-            q.text(R, 2.335, "Your Business", 0.092, TMED, -0.006, "r")
+            q.text(R, 2.335, "Your Business", 0.094, TSEMI if q is s else TMED, -0.006, "r")
             q.rule(L, R, 2.165, 0.0075)
         for i, (k, v) in enumerate(ROWS):
             z = 1.945 - i * 0.232
             for q in (s, f):
-                q.text(L, z, k, 0.092, TREG, -0.002)
-                q.rule(L, R, z - 0.080, 0.0032)
+                q.text(L, z, k, 0.094, TMED if q is s else TREG, -0.002)
+                q.rule(L, R, z - 0.080, 0.0046)
             s.text(L + 0.44, z, v, s.fit(v, 0.140, MED, -0.012, R - L - 0.44), MED, -0.012)
         return s, f
 
     def lines(s, f, rows):
         for i, (a, b) in enumerate(rows):
             z = 1.100 - i * 0.232
-            s.text(L, z, a, 0.108, TREG, -0.006)
-            s.text(R, z, b, 0.108, TREG, -0.006, "r")
+            s.text(L, z, a, 0.112, TMED, -0.008)
+            s.text(R, z, b, 0.112, TMED, -0.008, "r")
             if i < len(rows) - 1:
                 for q in (s, f):
-                    q.rule(L, R, z - 0.080, 0.0032)
+                    q.rule(L, R, z - 0.080, 0.0046)
         for q in (s, f):
             q.rule(L, R, z - 0.080, 0.0075)
 
@@ -359,9 +362,9 @@ def sheets():
     for i, d in enumerate(("Mon", "Tue", "Wed", "Thu", "Fri")):
         x = L + i * cw
         for q in (s, f):
-            q.text(x + (0 if i == 0 else 0.055), 1.085, d, 0.092, TSEMI if i == 2 and q is s else TREG, -0.002)
+            q.text(x + (0 if i == 0 else 0.055), 1.085, d, 0.094, TREG if q is f else TSEMI if i == 2 else TMED, -0.002)
             if i:
-                q.rule(x, x + 0.0028, 0.99, 0.36)
+                q.rule(x, x + 0.0040, 0.99, 0.36)
     foot(s, "booking", "Booked", "Wed 2pm", 0.300)
     save(s, f, "booking")
 

@@ -3,6 +3,7 @@ RENDER FRAMES OF THE FILM. The same on the laptop and in the cloud:
 
     shot.py -- out=DIR w=1920 spp=48 frames=0:4800:1        (film frames, 30 a second)
     shot.py -- out=DIR w=480 spp=3 times=0:79:0.5           (seconds)
+    shot.py -- out=DIR w=1920 plan=film/plan.txt from=10 to=43.5   (the list tools/plan.py wrote: 60 a second)
 
 out: <frame>.jpg (graded, to look at), or with plates=1 <frame>.png (16 bit,
 log, before the grade) and <frame>.z.png (depth, a quarter size).
@@ -44,7 +45,10 @@ def parse(s, f):
     return out
 
 
-if "times" in A:
+if "plan" in A:
+    n0, n1 = (int(round(float(A.get(k, d)) * 60)) for k, d in (("from", 0), ("to", 160)))
+    todo = [(f"{f:05d}", f / 60) for f in map(int, open(A["plan"]).read().split()) if n0 <= f < n1 or f == n1 == 9600]
+elif "times" in A:
     todo = [(f"{int(round(t * 1000)):06d}", t) for t in parse(A["times"], float)]
 else:
     todo = [(f"{f:05d}", f / TM.FPS) for f in parse(A["frames"], int)]

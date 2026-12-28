@@ -1062,10 +1062,10 @@ def TYPE(name="press.type"):
     near = m.ramp(ao.outputs["AO"], 1, 0, 0.42, 0.98)
     dirt = m.math("MAXIMUM", m.mul(near, m.ramp(rag, 0.25, 0.95, 0.36, 0.60)), m.ramp(m.add(m.mul(n, 0.5), m.mul(rag, 0.5)), 0, 0.26, 0.50, 0.68))
     dirt = m.sub(m.math("MAXIMUM", dirt, m.mul(cave, 0.7)), m.mul(wear, 0.8))
-    c = m.mix(m.ramp(n, 0, 1, 0.3, 0.7), (0.76, 0.565, 0.275), (0.88, 0.690, 0.375))
+    c = m.mix(m.ramp(n, 0, 1, 0.3, 0.7), (0.78, 0.600, 0.310), (0.89, 0.720, 0.420))
     c = m.mix(dirt, c, (0.046, 0.036, 0.027))
-    r = m.mixf(dirt, m.add(m.ramp(rag, 0.25, 0.34, 0.3, 0.7), m.mul(m.sub(cut, 0.5), 0.10)), 0.46)
-    m.bsdf(c, r, m.mixf(dirt, 1.0, 0.75), normal=m.bump(cut, 0.030, 0.0008), aniso=0.62, tangent=_brushed(m, (0.0, 0.0, 1.0)))
+    r = m.mixf(dirt, m.add(m.ramp(rag, 0.150, 0.235, 0.3, 0.7), m.mul(m.sub(cut, 0.5), 0.045)), 0.42)
+    m.bsdf(c, r, m.mixf(dirt, 1.0, 0.75), normal=m.bump(cut, 0.014, 0.0006), aniso=0.45, tangent=_brushed(m, (0.0, 0.0, 1.0)))
     return m.done()
 
 
@@ -1511,8 +1511,8 @@ def _toothed(P, w, mat, e=0.0012):
     return g.at(Rz(90))
 
 
-def rack_geo(z0, z1, w, m, mat):
-    """A rack with its teeth towards +Y; a tooth stands level with the pinion's middle. Origin on the pitch line, level with it."""
+def rack_geo(z0, z1, z2, w, m, mat):
+    """A rack with its teeth towards +Y, cut from z0 to z1, plain bar from there to z2. A tooth stands level with the pinion's middle. Origin on the pitch line, level with it."""
     p = math.pi * m
     t = math.tan(math.radians(20))
     top, bot = m, -1.25 * m
@@ -1521,7 +1521,7 @@ def rack_geo(z0, z1, w, m, mat):
     for k in range(k0, k1 + 1):
         c = k * p
         P += [(bot, c - p / 4 - 1.25 * m * t), (top, c - p / 4 + m * t), (top, c + p / 4 - m * t), (bot, c + p / 4 + 1.25 * m * t)]
-    P += [(bot, z1), (-0.062, z1)]
+    P += [(bot, z2), (-0.062, z2)]
     return _toothed(np.array(P), w, mat, 0.0015)
 
 
@@ -1645,7 +1645,7 @@ def body_geo():
     # The liner's work on the front portal: a gold line, and an ivory hair inside it.
     y = FY - WEB - 0.0007
     for lev, w, m, sd in ((-0.0500, 0.0085, GOLD(), 3), (-0.0665, 0.0030, IVORY(), 5)):
-        P.append(ribbon(contours(stripe2, -1.80, 1.80, 0.92, 7.40, 0.012, lev), w, y, m, sd))
+        P.append(ribbon(contours(stripe2, -1.80, 1.80, 0.92, 7.40, 0.007, lev), w, y, m, sd))
 
     # Stays between the portals, and the nuts that draw them up.
     a, b = FY + FLG, RY - FLG
@@ -1681,7 +1681,9 @@ def body_geo():
     P.append((oil_cup(0.024), T(0, 1.66, ZC + 0.168)))
     # The bridge's bolts into the front portal's back are out of sight; its bushes for the two rack rods are not.
     for sx in (-1, 1):
-        P.append((collar(0.0455, 0.076, BRIDGE_Z - 0.235, BRIDGE_Z + 0.222, "Z", br, 0.006), T(sx * RX, CY, 0)))
+        # (The rod runs in the upper bush; the lower one lets the bar of the rack up into the iron.)
+        P.append((collar(0.0455, 0.076, BRIDGE_Z - 0.020, BRIDGE_Z + 0.222, "Z", br, 0.006), T(sx * RX, CY, 0)))
+        P.append((collar(0.0550, 0.078, BRIDGE_Z - 0.235, BRIDGE_Z - 0.090, "Z", br, 0.006), T(sx * RX, CY, 0)))
 
     # The anvil's face: a ground steel plate let into its head.
     face = plate(1.06, 0.70, 0.108, 0.030, 0.007, 6, STEEL("press.ground", "XZ", 0.17, 1.0))
@@ -1704,7 +1706,7 @@ def body_geo():
         P += [(ob, T(s * 1.05, PY, PZ + 0.126)), (og, T(s * 1.05, PY, PZ + 0.126))]
         # Bolts through the bracket's flange, seen past the column's edge.
         # The brass slipper the rack runs against.
-        P.append((plate(0.094, 0.186, 0.064, 0.008, 0.004, 3, br), T(s * RX, 0.2165, SHOE_Z)))
+        P.append((plate(0.094, 0.186, 0.073, 0.008, 0.004, 3, br), T(s * RX, 0.2210, SHOE_Z)))
         for q in (-0.055, 0.055):
             P.append((stud(0.026, st, st), T(s * RX, 0.111, SHOE_Z + q) @ Rx(90) @ Rz(300 * q)))
         P.append((stud(0.036, st, st), T(s * 1.12, 0.113, SHOE_Z) @ Rx(90) @ Rz(12)))
@@ -1767,9 +1769,14 @@ def ribbon(lines, w, y, mat, seed=1, hand=0.10):
     for P in lines:
         # Even steps along it, as many as its bends need.
         d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.concatenate([P, P[:1]]), axis=0), axis=1))])
-        n = max(24, int(d[-1] / 0.020))
-        s = np.linspace(0, d[-1], n, endpoint=False)
         Q = np.concatenate([P, P[:1]])
+        tq = np.diff(Q, axis=0)
+        bend = np.abs((np.diff(np.unwrap(np.arctan2(tq[:, 1], tq[:, 0])), append=np.nan)))
+        bend = np.nan_to_num(bend, nan=0.0)
+        # (Steps as short as the bend is sharp: 5 degrees each, and never more than 40 mm.)
+        g = np.concatenate([[0], np.cumsum(np.maximum(np.diff(d) / 0.040, np.convolve(bend, [0.25, 0.5, 0.25], "same") / math.radians(5.0)))])
+        n = max(24, int(g[-1]))
+        s = np.interp(np.linspace(0, g[-1], n, endpoint=False), g, d)
         P = np.stack([np.interp(s, d, Q[:, 0]), np.interp(s, d, Q[:, 1])], 1)
         t = np.roll(P, -1, 0) - np.roll(P, 1, 0)
         t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
@@ -1790,8 +1797,8 @@ def ribbon(lines, w, y, mat, seed=1, hand=0.10):
     return Geo(np.concatenate(V), F, np.full(len(F), 4), np.tile([0, -1.0, 0], (4 * len(F), 1)), None, None, None, [mat])
 
 
-LAMP_AT = Matrix.Translation((0.915, -0.690, 3.305))
-LAMP_AIM = (0.0, 0.42, 2.80)
+LAMP_AT = Matrix.Translation((1.020, -0.485, 3.215))
+LAMP_AIM = (0.0, 0.50, 2.690)
 
 
 def _lamp_turn():
@@ -1809,7 +1816,7 @@ def lamp_geo():
     P = [(turn([(0, 0), (0.072, 0), (0.072, 0.010), (0.050, 0.020), (0.024, 0.030), (0.020, 0.062), (0, 0.062)], 0.004, 40, mat=br), T(COLX, fy, SIDE_Z) @ Rx(90))]
     for a in (30, 150, 270):
         P.append((stud(0.017, st, st), T(COLX + 0.056 * math.cos(math.radians(a)), fy - 0.010, SIDE_Z + 0.056 * math.sin(math.radians(a))) @ Rx(90)))
-    a, b = np.array([COLX, fy - 0.075, SIDE_Z]), np.array([1.235, -0.575, 3.500])
+    a, b = np.array([COLX, fy - 0.075, SIDE_Z]), np.array([1.300, -0.610, 3.500])
     M_ = _lamp_turn()
     n = np.array(M_ @ Matrix.Translation((0, 0, -0.178)).to_translation())
     for p in (a, b):
@@ -1817,12 +1824,17 @@ def lamp_geo():
         P.append((turn([(0, 0), (0.011, 0), (0.011, 0.010), (0.004, 0.014), (0, 0.014)], 0.002, 18, mat=br), T(*(p + np.array([0, -0.024, 0]))) @ Rx(90)))
     P.append((take(L.tube("arm", [a, a + (b - a) * 0.5, b], 0.0105, 14), br, 50), T()))
     P.append((take(L.tube("arm", [b, b + (n - b) * 0.45 + np.array([0, 0, 0.012]), n], 0.0095, 14), br, 50), T()))
-    # The shade looks along +Z of its own.
-    bowl = [(0.0435 + 0.1025 * math.sin(q) ** 0.92, 0.052 - 0.152 * math.cos(q)) for q in np.linspace(0.10, math.pi / 2, 20)]
-    sh = [(0.026, -0.165), (0.040, -0.160), (0.0435, -0.150), (0.0435, -0.108)] + bowl + [(0.1505, 0.0535), (0.1525, 0.0580), (0.1505, 0.0625), (0.1465, 0.0632)]
-    ins = [(0.1465, 0.0632)] + [(a - 0.0032, b + 0.0012) for a, b in bowl[::-1]] + [(0, -0.0985)]
-    P.append((turn(sh, 0.003, 72, mat=en, k=2), M_))
-    P.append((turn(ins, 0.002, 72, mat=M.white_enamel(), k=2), M_))
+    # The shade looks along +Z of its own: a spun cone that opens a little faster towards its mouth, a neck
+    # with two cooling slots, and the white of its inside carried over the rolled lip.
+    r_ = lambda z: 0.0480 + 0.104 * ((z + 0.090) / 0.140) ** 1.22
+    cone = [(r_(z), z) for z in np.linspace(-0.086, 0.046, 15)]
+    neck = [(0.024, -0.166), (0.0305, -0.163), (0.0305, -0.150), (0.0285, -0.149), (0.0285, -0.145), (0.0305, -0.144), (0.0305, -0.134), (0.0285, -0.133), (0.0285, -0.129), (0.0305, -0.128), (0.0305, -0.112), (0.0340, -0.101)]
+    P.append((turn(neck + cone + [(0.1530, 0.0480)], 0.0012, 80, mat=en, k=2), M_))
+    lip = [(0.1530, 0.0475), (0.1590, 0.0490), (0.1615, 0.0530), (0.1600, 0.0575), (0.1555, 0.0590), (0.1510, 0.0560)]
+    ins = [(q - 0.0034, z + 0.0020) for q, z in cone[::-1]] + [(0.036, -0.089), (0, -0.090)]
+    P.append((turn(lip + ins, 0.0015, 80, mat=M.white_enamel(), k=2), M_))
+    for z, w in ((0.0290, 0.0036), (-0.0760, 0.0026)):
+        P.append((turn([(r_(z - w / 2) - 0.0004, z - w / 2), (r_(z - w / 2) + 0.0006, z - w / 2), (r_(z + w / 2) + 0.0006, z + w / 2), (r_(z + w / 2) - 0.0004, z + w / 2)], 0.0002, 80, mat=GOLD(), k=1), M_))
     P.append((turn([(0, -0.186), (0.022, -0.186), (0.024, -0.182), (0.024, -0.164), (0, -0.164)], 0.002, 28, mat=br), M_))
     P.append((turn([(0.017, -0.095), (0.017, -0.070), (0, -0.070)], 0.002, 24, mat=br), M_))
     P.append((turn([(0.0, -0.072), (0.014, -0.070), (0.017, -0.055), (0.030, -0.030), (0.033, -0.010), (0.024, 0.012), (0, 0.022)][0:], 0.012, 28, mat=BULB()), M_))
@@ -1901,15 +1913,16 @@ COLLAR = Y_TOP - 0.105 - 0.104      # the top of the collars the springs stand o
 def racks_geo():
     """Both racks with their rods and nuts, as they hang at rest. Origin on the pinions' level, in the rod's plane."""
     st, br = STEEL("press.rack", "Z", 0.17, 0.92), BRASS()
-    rk = rack_geo(-0.105, 0.640, 0.076, MOD_, STEEL("press.teeth", "Z", 0.20, 0.85))
+    # One forging: the bar still fills its shoe when the die is right down, and only then does the rod begin.
+    rk = rack_geo(-0.105, 0.545, 0.842, 0.076, MOD_, STEEL("press.teeth", "Z", 0.20, 0.85))
     P = []
     z0 = -PZ
     for s in (-1, 1):
         X = T(s * RX, 0, 0)
         P.append((rk, T(s * RX, PY - RP - CY, 0)))
-        P.append((plate(0.088, 0.115, 0.098, 0.012, 0.008, 4, st), T(s * RX, 0.012, 0.660)))
-        P.append((rod(0.045, 0.700, Y_TOP + 0.335 + z0, "Z", st, 0.007, 44), X))
-        P.append((collar(0.044, 0.070, COLLAR - 0.022 + z0, COLLAR + z0, "Z", st, 0.005), X))
+        P.append((turn([(0, 0), (0.0525, 0), (0.0525, 0.012), (0.0452, 0.034), (0, 0.034)], 0.004, 44, mat=st), T(s * RX, 0, 0.840)))
+        P.append((rod(0.045, 0.850, Y_TOP + 0.335 + z0, "Z", st, 0.007, 44), X))
+        P.append((collar(0.044, 0.070, COLLAR - 0.0195 + z0, COLLAR + z0, "Z", st, 0.005), X))
         # Two nuts, one locked on the other.
         P.append((turn([(0.044, 0), (0.074, 0), (0.074, 0.010), (0.044, 0.010)], 0.003, 44, mat=st), T(s * RX, 0, Y_TOP + 0.1105 + z0)))
         P.append((nut(0.124, 0.060, br), T(s * RX, 0, Y_TOP + 0.1205 + z0) @ Rz(12 * s)))

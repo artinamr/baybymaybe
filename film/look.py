@@ -258,13 +258,13 @@ def at(t, w):
     r.sun.data.angle = math.radians(1.0)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
-    r.sky.data.energy = 12000.0 * day * (1 - dark) * (1 - 0.70 * late) + 60.0 * dark
+    r.sky.data.energy = 12000.0 * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
-    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 2.05 * (1 - 0.6 * late), q))
+    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 2.05 * (1 - 0.45 * late), q))
     # --- the finishes ------------------------------------------------------------------------
     M.turn(ss(t, 89.6, 95.2) if t < 100 else 1.0)
     M.shed(ss(t, 87.2, 89.4))
