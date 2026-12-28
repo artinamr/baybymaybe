@@ -68,18 +68,47 @@ export const events = {
   },
 };
 
-/** The audio context, made inside the click that asked for sound (browsers only allow it there). */
+/** The audio context: made behind the door, asleep, or in the click that asks for sound (which is what may wake it). */
 export const audio: { ctx: AudioContext | null } = { ctx: null };
 
+function context(): AudioContext | null {
+  if (audio.ctx) return audio.ctx;
+  const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  return AC ? (audio.ctx = new AC({ latencyHint: "interactive" })) : null;
+}
+
+/** In a click: sound. */
 export function unlockAudio(): AudioContext | null {
   try {
+    const ctx = context();
+    if (ctx?.state === "suspended") void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Behind the door. The first context of a page opens the way to the loudspeaker, and some browsers hold the page up
+ * for it, a quarter of a second or more: right in the click that starts the film. A blink of silence, loaded and never
+ * played, opens it beforehand and beside the page. Then the context is made, and stays asleep until a click wants it.
+ */
+export async function readyAudio(): Promise<AudioContext | null> {
+  try {
     if (!audio.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return null;
-      audio.ctx = new AC({ latencyHint: "interactive" });
+      const hush = new Audio(`data:audio/wav;base64,UklGRmQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAAAACA${"gICA".repeat(21)}`);
+      hush.preload = "auto";
+      await new Promise<void>((done) => {
+        hush.oncanplaythrough = hush.onerror = () => done();
+        setTimeout(done, 900);
+        hush.load();
+      });
     }
-    if (audio.ctx.state === "suspended") void audio.ctx.resume();
-    return audio.ctx;
+    // (The door was passed meanwhile: then the click has made it, if it was asked for.)
+    if (audio.ctx || film.started) return audio.ctx;
+    const ctx = context();
+    void ctx?.suspend().catch(() => {});
+    return ctx;
   } catch {
     return null;
   }

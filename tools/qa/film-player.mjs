@@ -98,7 +98,23 @@ async function film(page, P = 0.32, more = "") {
           r(window.__number());
         };
       });
+    // Nothing in the picture? A numbered film says so by its numbers; in any other, somewhere along five lines
+    // across it there is something brighter than black.
+    window.__blank = () => {
+      if (S.numbered) return window.__number() < 0;
+      const c = p.context;
+      const [w, h] = [c.canvas.width, c.canvas.height];
+      const px = new Uint8Array(w * 4);
+      let top = 0;
+      for (let i = 1; i < 6 && top < 16; i++) {
+        c.readPixels(0, Math.round((h * i) / 6), w, 1, c.RGBA, c.UNSIGNED_BYTE, px);
+        for (let k = 0; k < px.length; k += 28) top = Math.max(top, px[k], px[k + 1], px[k + 2]);
+      }
+      return top < 16;
+    };
   });
+  await page.waitForFunction(() => /^(film|tape)$/.test(window.__story.state().kind) && !window.__story.state().fading, { timeout: 60000, polling: 50 });
+  await page.evaluate(async () => (window.__story.numbered = (await window.__seen()) >= 0));
 }
 // (All of the film here, which the player itself would only fetch as it goes.)
 const all = async (page, s = 90) => {
@@ -294,10 +310,11 @@ const run = {
       return [out, S.state()];
     });
     const [list, s] = r;
-    const squares = list.every((x) => x.n >= 0);
-    const off = list.map((x) => Math.abs((squares ? x.n : x.shown) - x.wanted));
+    const numbered = await page.evaluate(() => window.__story.numbered);
+    const off = list.map((x) => Math.abs((numbered ? x.n : x.shown) - x.wanted));
     console.log(`  ${what(s)}`);
-    ok(squares, `the squares can be read at every rest${squares ? "" : ` (not at ${list.filter((x) => x.n < 0).map((x) => x.P).join(", ")})`}`);
+    if (numbered) ok(list.every((x) => x.n >= 0), `its number can be read at every rest${list.every((x) => x.n >= 0) ? "" : ` (not at ${list.filter((x) => x.n < 0).map((x) => x.P).join(", ")})`}`);
+    else console.log("  (no numbers in this film: which picture is up is taken at the player's word)");
     ok(off.every((d) => d <= 1.01) && list.every((x) => x.kind === "film"), `${list.length} rests: on the screen within one frame of the wanted one (worst ${q(off, 1).toFixed(2)}; ${list.filter((_, i) => off[i] > 1.01).map((x) => `P ${x.P}: ${x.n} for ${x.wanted.toFixed(1)}`).join(", ") || "none off"})`);
     ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
     await browser.close();
@@ -378,7 +395,7 @@ const run = {
         S.jump(P);
         let land = 0;
         p.probe = () => {
-          if (window.__number() < 0) blank++;
+          if (window.__blank()) blank++;
         };
         for (;;) {
           await window.__raf();
@@ -496,7 +513,7 @@ const run = {
       window.__empty = 0;
       window.__story.player.probe = () => {
         window.__n[0]++;
-        if (window.__number() < 0) window.__n[1]++;
+        if (window.__blank()) window.__n[1]++;
       };
     });
     for (let i = 0; i < 14; i++) {
@@ -517,7 +534,7 @@ const run = {
       window.__story.player.probe = () => {
         window.__n[0]++;
         window.__kinds.add(window.__story.state().kind);
-        if (window.__number() < 0) window.__n[1]++;
+        if (window.__blank()) window.__n[1]++;
       };
     });
     const cdp = await page.createCDPSession();
@@ -762,7 +779,9 @@ const run = {
       await sleep(3000);
       const r = await page.evaluate(() => {
         const v = document.querySelector(".st-film video");
-        return { st: document.documentElement.dataset.st, video: !!v, at: v?.currentTime, wanted: window.__story?.state().t };
+        // (The video begins where the coded film does: with the way in, before the film's own nought.)
+        const doc = window.__story?.reel.doc;
+        return { st: document.documentElement.dataset.st, video: !!v, at: v?.currentTime, wanted: window.__story?.state().t + (doc?.lead ?? 0) / doc?.fps };
       });
       ok(r.video && Math.abs(r.at - r.wanted) < 0.1, `no WebGL: the video on the page, at ${r.at?.toFixed(2)} s for ${r.wanted?.toFixed(2)}`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);

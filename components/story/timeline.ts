@@ -50,9 +50,10 @@ export const GROUND = 0.42;
 export const CARDS: Card[] = [
   { id: "open", part: "main", in: 1.7, out: 2.18 },
   { id: "open", part: "beat", in: 2.23, out: 2.64 },
-  { id: "website", part: "main", in: 2.78, out: 3.93 },
+  // (One of the hall's lamps goes by behind the words, here and at the inbox.)
+  { id: "website", part: "main", in: 2.78, out: 3.93, ground: 0.67 },
   { id: "website", part: "beat", in: 4.03, out: 4.65 },
-  { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.5 },
+  { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.67 },
   { id: "inbox", part: "beat", in: 7.15, out: 7.6, ground: 0.56 },
   // (A beat for each press, up as its stamp comes down, and gone before the camera moves on to the next.)
   { id: "admin", part: "main", in: 8.0, out: 8.6, ground: 0.3 },
@@ -63,17 +64,19 @@ export const CARDS: Card[] = [
   { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.68 },
   // (The clock on the wall comes down through this corner between the two.)
   { id: "you", part: "main", in: 13.6, out: 14.08, ground: 0.5 },
-  { id: "you", part: "beat", in: 14.5, out: 15.0 },
-  { id: "turn", part: "main", in: 15.13, out: 15.73 },
+  { id: "you", part: "beat", in: 14.5, out: 14.97 },
+  // (While the hands come off the wheel, close by; and gone before something bright goes by behind it.)
+  { id: "turn", part: "main", in: 15.29, out: 15.59 },
   { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.25 },
   // (Gone before the page's own large words come up behind it.)
   { id: "new-website", part: "main", in: 18.34, out: 18.64 },
   { id: "new-ai", part: "main", in: 19.8, out: 20.67 },
-  { id: "new-ai", part: "beat", in: 20.93, out: 21.3 },
+  // (At the lower left: up there the names go by. Gone before the tray it talks about comes past.)
+  { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.5 },
   { id: "new-platform", part: "main", in: 21.87, out: 23.65 },
-  { id: "new-followup", part: "main", in: 23.9, out: 25.6 },
+  { id: "new-followup", part: "main", in: 23.95, out: 25.6 },
   // (Gone, its last third of a second too, before the line comes up behind it.)
-  { id: "new-you", part: "main", in: 26.15, out: 27.03 },
+  { id: "new-you", part: "main", in: 26.28, out: 27.03 },
 ];
 
 /** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */
@@ -104,7 +107,8 @@ const STOPS: [number, number][] = [
   [8.48, 3.2], [9.2, 2.2], [9.84, 2.4], [10.25, 3.0],
   [11.6, 3.8], [12.62, 3.8],
   [13.9, 4.6], [14.88, 3.2],
-  [15.38, 4.0], [15.76, 2.2], [17.21, 2.6], [17.98, 4.0],
+  // (The open hands; then the whole hall standing still, just before the tiles begin to tremble.)
+  [15.38, 4.0], [16.05, 2.2], [17.21, 2.6], [17.98, 4.0],
   [18.45, 4.8], [19.01, 1.8],
   // (20.27: the reply in the picture wants reading too.)
   [20.27, 5.6], [21.17, 3.8],

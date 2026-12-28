@@ -1,6 +1,6 @@
 import type { Tally } from "./tally";
 import { range } from "./ease";
-import { B, LAMPS_ON, SECONDS, UNDO } from "./script";
+import { B, BOARD_WAKES, LAMPS_ON, SECONDS, UNDO } from "./script";
 
 /**
  * THE SCORE, made live (Web Audio: no files, nothing licensed). Half of the
@@ -74,8 +74,77 @@ function teeth(t: number): number {
 /** Notes of the current chord's scale for the bells and ticks (pentatonic over the root). */
 const PENTA = [0, 2, 4, 7, 9];
 
+/**
+ * The pad is the air in the room, and stays under what happens in it: these two hold it there (tools/qa/film-sound.mjs
+ * plays the whole score into a file, and says what can be heard over it and what can't).
+ */
+const PAD = 0.27;
+const SUB = 0.065;
+
+/** The rate most loudspeakers run at, and how long the room rings. */
+const RATE = 48000;
+const RINGS = 4.6;
+
+/**
+ * How strong a band of the noise comes out (its peaks): a narrow one lets very little of it through, and more of it low
+ * down, where the noise is. Whatever is struck out of noise is made up for by this, so that its `v` is what is heard.
+ */
+function through(f: number, q: number): number {
+  const x = f / 229;
+  const low = 3.2 / (1 + x * x);
+  return 1.4 * Math.hypot(0.55 + low, low * x) * Math.sqrt((Math.PI * f) / (q * RATE));
+}
+
+/** Two seconds of noise, and the room: a cathedral's echo, two channels, darker as it fades. */
+class Air {
+  readonly noise: Float32Array;
+  readonly room: Float32Array[];
+  private work: Generator<undefined, void>;
+  private done = false;
+  constructor(readonly rate = RATE) {
+    this.noise = new Float32Array(rate * 2);
+    this.room = [0, 1].map(() => new Float32Array(Math.floor(rate * RINGS)));
+    this.work = this.make();
+  }
+
+  /** Some of it: for as many milliseconds. True once all of it is there. */
+  some(ms: number): boolean {
+    const t0 = performance.now();
+    while (!this.done && performance.now() - t0 < ms) this.done = !!this.work.next().done;
+    return this.done;
+  }
+
+  private *make(): Generator<undefined, void> {
+    const { rate, noise } = this;
+    let b = 0;
+    for (let i = 0; i < noise.length; i++) {
+      const w = Math.random() * 2 - 1;
+      b = 0.97 * b + 0.03 * w;
+      noise[i] = w * 0.55 + b * 3.2;
+      if (!(i & 4095)) yield;
+    }
+    for (const [ch, d] of this.room.entries()) {
+      let lp = 0;
+      for (let i = 0; i < d.length; i++) {
+        const t = i / rate;
+        const w = Math.random() * 2 - 1;
+        // The longer it rings, the more it is filtered.
+        lp += (w - lp) * (1 - (0.06 + 0.9 * Math.min(1, t / RINGS)));
+        d[i] = lp * Math.exp(-t * (6.9 / RINGS)) * (t < 0.012 ? t / 0.012 : 1) * 0.9;
+        if (!(i & 4095)) yield;
+      }
+      // A few early reflections.
+      for (let k = 0; k < 6; k++) {
+        const at = Math.floor(rate * (0.019 + k * 0.023 + ch * 0.007));
+        if (at < d.length) d[at] += (0.5 - k * 0.06) * (Math.random() > 0.5 ? 1 : -1);
+      }
+    }
+  }
+}
+
 export class Score {
   private ctx: AudioContext | null = null;
+  private airs: Air | null = null;
   private on = false;
   private master!: GainNode;
   private bus!: GainNode;
@@ -114,10 +183,24 @@ export class Score {
   private heartAcc = 0;
   private loops: (OscillatorNode | AudioBufferSourceNode)[] = [];
 
+  /** Behind the door: some of what is dear to make, for `ms`. True once there is no more of it. */
+  prepare(ms: number): boolean {
+    return !!this.ctx || (this.airs ??= new Air()).some(ms);
+  }
+
   attach(ctx: AudioContext) {
     if (this.ctx) return;
     this.ctx = ctx;
     const c = ctx;
+    // (What was made ahead does for a card that runs a little slower, too; for one that runs at twice the rate it is made again.)
+    const made = this.airs && c.sampleRate <= RATE && c.sampleRate > RATE * 0.9 ? this.airs : new Air(c.sampleRate);
+    made.some(Infinity);
+    this.airs = null;
+    const buffer = (d: Float32Array[]) => {
+      const b = c.createBuffer(d.length, d[0].length, c.sampleRate);
+      d.forEach((x, ch) => b.getChannelData(ch).set(x));
+      return b;
+    };
     this.master = c.createGain();
     this.master.gain.value = 0;
     const comp = c.createDynamicsCompressor();
@@ -135,22 +218,14 @@ export class Score {
     this.bus.connect(this.duck);
     // The room.
     const conv = c.createConvolver();
-    conv.buffer = this.impulse(4.6);
+    conv.buffer = buffer(made.room);
     this.rev = c.createGain();
     this.rev.gain.value = 1;
     const revOut = c.createGain();
     revOut.gain.value = 0.55;
     this.rev.connect(conv).connect(revOut).connect(this.duck);
     // Noise, for everything that hisses, rolls and clicks.
-    const n = c.sampleRate * 2;
-    this.noise = c.createBuffer(1, n, c.sampleRate);
-    const d = this.noise.getChannelData(0);
-    let b = 0;
-    for (let i = 0; i < n; i++) {
-      const w = Math.random() * 2 - 1;
-      b = 0.97 * b + 0.03 * w;
-      d[i] = w * 0.55 + b * 3.2;
-    }
+    this.noise = buffer([made.noise]);
 
     // The pad.
     this.padF = c.createBiquadFilter();
@@ -179,10 +254,22 @@ export class Score {
       a.detune.value = -7 + i;
       bo.detune.value = 6 - i;
       const g = c.createGain();
-      g.gain.value = 0.06 / (1 + i * 0.12);
+      const v = 0.06 / (1 + i * 0.12);
+      g.gain.value = v;
       a.connect(g);
-      bo.connect(g);
+      // (The last one has a second an octave up: a shimmer, not a whistle.)
+      const top = c.createGain();
+      top.gain.value = i === 5 ? 0.2 : 1;
+      bo.connect(top).connect(g);
       g.connect(this.padF);
+      // Each comes and goes by itself, so slowly that the chord only seems to breathe.
+      const swell = c.createOscillator();
+      swell.frequency.value = 0.037 + i * 0.013;
+      const by = c.createGain();
+      by.gain.value = v * 0.45;
+      swell.connect(by).connect(g.gain);
+      swell.start();
+      this.loops.push(swell);
       a.frequency.value = mtof(38 + i * 5);
       bo.frequency.value = mtof(38 + i * 5);
       a.start();
@@ -244,32 +331,6 @@ export class Score {
     return { src, bp, g };
   }
 
-  /** A cathedral, generated: decaying noise, two channels, darker as it fades. */
-  private impulse(seconds: number) {
-    const c = this.ctx!;
-    const len = Math.floor(c.sampleRate * seconds);
-    const buf = c.createBuffer(2, len, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      let lp = 0;
-      for (let i = 0; i < len; i++) {
-        const t = i / c.sampleRate;
-        const w = Math.random() * 2 - 1;
-        // The longer it rings, the more it is filtered.
-        const k = 0.06 + 0.9 * Math.min(1, t / seconds);
-        lp += (w - lp) * (1 - k);
-        const env = Math.exp(-t * (6.9 / seconds)) * (t < 0.012 ? t / 0.012 : 1);
-        d[i] = lp * env * 0.9;
-      }
-      // A few early reflections.
-      for (let k = 0; k < 6; k++) {
-        const at = Math.floor(c.sampleRate * (0.019 + k * 0.023 + ch * 0.007));
-        if (at < len) d[at] += (0.5 - k * 0.06) * (Math.random() > 0.5 ? 1 : -1);
-      }
-    }
-    return buf;
-  }
-
   setOn(on: boolean) {
     this.on = on;
     this.heard(on);
@@ -327,18 +388,18 @@ export class Score {
   private fallTone(pan: number, big = false) {
     const c = this.ctx!;
     const t = c.currentTime;
-    const f0 = big ? 520 : 600 + Math.random() * 520;
+    const f0 = big ? 520 : 380 + Math.random() * 300;
     const dur = big ? 2.6 : 1.3 + Math.random() * 0.5;
     const o = c.createOscillator();
     o.type = "sine";
     o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(f0 / (big ? 8 : 5), t + dur);
+    o.frequency.exponentialRampToValueAtTime(f0 / (big ? 8 : 3), t + dur);
     const o2 = c.createOscillator();
     o2.type = "triangle";
     o2.frequency.setValueAtTime(f0 * 1.5, t);
-    o2.frequency.exponentialRampToValueAtTime((f0 * 1.5) / 6, t + dur);
+    o2.frequency.exponentialRampToValueAtTime((f0 * 1.5) / (big ? 6 : 3), t + dur);
     const g = c.createGain();
-    const v = big ? 0.2 : 0.05;
+    const v = big ? 0.15 : 0.022;
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(v, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
@@ -422,8 +483,9 @@ export class Score {
     bp.frequency.value = f;
     bp.Q.value = q;
     const g = c.createGain();
-    g.gain.setValueAtTime(v, t);
-    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    const all = v / through(f, q);
+    g.gain.setValueAtTime(all, t);
+    g.gain.exponentialRampToValueAtTime(all * 0.005, t + dur);
     const p = this.pan(pan);
     src.connect(bp).connect(g).connect(p).connect(this.bus);
     if (wet) {
@@ -433,6 +495,29 @@ export class Score {
     }
     src.start(t, Math.random() * 1.5);
     src.stop(t + dur + 0.02);
+  }
+
+  /** A tile on a tile: fired clay, struck. Four of a plate's own notes, the higher the sooner gone, and the touch itself. */
+  private clink(f: number, v: number, pan = 0, when = 0, wet = 0.5, ring = 1) {
+    const c = this.ctx!;
+    const t = c.currentTime + when;
+    const p = this.pan(pan);
+    p.connect(this.bus);
+    const s = c.createGain();
+    s.gain.value = wet;
+    p.connect(s).connect(this.rev);
+    for (const [r, a, d] of [[1, 0.5, 0.13], [1.53, 0.32, 0.09], [2.47, 0.22, 0.055], [3.9, 0.12, 0.03]]) {
+      const o = c.createOscillator();
+      o.frequency.value = f * r * (0.99 + Math.random() * 0.02);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(v * a, t + 0.001);
+      g.gain.exponentialRampToValueAtTime(v * a * 0.004, t + d * ring);
+      o.connect(g).connect(p);
+      o.start(t);
+      o.stop(t + d * ring + 0.01);
+    }
+    this.click(Math.min(9000, f * 3.4), 1.6, v * 0.5, 0.012, pan, when, wet * 0.5);
   }
 
   /** Metal: a few inharmonic partials, struck. */
@@ -457,6 +542,31 @@ export class Score {
       o.stop(t + dur);
     }
     this.click(base * 6, 1, v * 0.8, 0.05, pan, 0, 0.3);
+  }
+
+  /** A press comes down: its weight, the iron, the paper under it, and the iron going back up. (`v`: 1 for the three; Paid is more.) */
+  private stamp(pan: number, v = 1) {
+    const c = this.ctx!;
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(47, t + 0.13);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5 * v, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.42);
+    o.connect(g).connect(this.bus);
+    const s = c.createGain();
+    s.gain.value = 0.35;
+    g.connect(s).connect(this.rev);
+    o.start(t);
+    o.stop(t + 0.45);
+    this.click(230, 1.1, 0.42 * v, 0.1, pan, 0, 0.5);
+    this.clang(93 / Math.sqrt(v), 0.13 * v, 0.55, pan);
+    this.click(1500, 1.4, 0.2 * v, 0.035, pan, 0, 0.4);
+    this.click(620, 6, 0.08, 0.05, pan, 0.34, 0.5);
+    this.click(1900, 7, 0.05, 0.03, pan, 0.37, 0.5);
   }
 
   /** A press's blow backwards: it swells out of nothing, and stops dead where the blow was. A mark comes off again. */
@@ -562,7 +672,7 @@ export class Score {
     bp.frequency.exponentialRampToValueAtTime(500, t + seconds);
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(v, t + seconds * 0.4);
+    g.gain.exponentialRampToValueAtTime(v / through(1600, 1.4), t + seconds * 0.4);
     g.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
     const p = this.pan(pan);
     src.connect(bp).connect(g).connect(p).connect(this.bus);
@@ -580,16 +690,22 @@ export class Score {
     this.bell(root + 7, 0.2, v * 0.8, 1.6, 0.11);
   }
 
-  /** A finger on glass. */
+  /** A finger on glass: the pad of it, and the nail. */
   private tap() {
-    this.click(1800, 3, 0.07, 0.02, 0.1, 0, 0.15);
+    this.click(330, 1.6, 0.12, 0.05, 0.1, 0, 0.3);
+    this.click(1900, 2.2, 0.16, 0.018, 0.1, 0.004, 0.3);
   }
 
-  /** On the way in (`t`: seconds since it began): the other lamps come on, each with its switch. */
-  before(t: number) {
+  /**
+   * On the way in (`t`: seconds since it began; `left`: until the film's own nought): the other lamps come on, each with
+   * its switch, and a wave of flaps goes over the empty board, from its left to its right.
+   */
+  before(t: number, left: number) {
     const was = this.wayT;
     this.wayT = t;
     if (!this.ctx || !this.on || t <= was || t - was > 0.5) return;
+    const x = (left + BOARD_WAKES.from) / (BOARD_WAKES.from - BOARD_WAKES.to);
+    this.flaps(x, t - was);
     const { from, to, count } = LAMPS_ON;
     for (let i = 0; i < count; i++) {
       const at = from + (i / (count - 1)) * (to - from);
@@ -601,6 +717,19 @@ export class Score {
     }
   }
   private wayT = 0;
+  private flapsT = 0;
+
+  /** The wave over the empty board, `x` of the way across it: light, and quick, a flap or two at a time, where it is. */
+  private flaps(x: number, dt: number) {
+    if (x <= 0 || x >= 1) return void (this.flapsT = 0);
+    // (It comes in, and it goes out.)
+    const v = Math.min(1, x * 5, (1 - x) * 4);
+    this.flapsT += dt * 44;
+    while (this.flapsT > 1) {
+      this.flapsT -= 1;
+      this.click(2700 + Math.random() * 2900, 8, (0.05 + 0.045 * Math.random()) * v, 0.015, -0.85 + 1.7 * x + (Math.random() - 0.5) * 0.24, Math.random() * 0.02, 0.35);
+    }
+  }
 
   /* ---- the frame -------------------------------------------------------------- */
 
@@ -632,8 +761,8 @@ export class Score {
       this.padF.Q.setTargetAtTime(mood.q ?? 0.7, t, 1.2);
       // The turn: everything stops, at once.
       const silent = m === "silence";
-      this.padG.gain.setTargetAtTime(mood.vol * 0.9, t, silent ? 0.03 : m === "indigo" ? 0.08 : 1.4);
-      this.subG.gain.setTargetAtTime(mood.sub * 0.16, t, silent ? 0.03 : 1.5);
+      this.padG.gain.setTargetAtTime(mood.vol * PAD, t, silent ? 0.03 : m === "indigo" ? 0.08 : 1.4);
+      this.subG.gain.setTargetAtTime(mood.sub * SUB, t, silent ? 0.03 : 1.5);
       this.mood = m;
       this.pulseAcc = 0;
       if (m === "open") this.theme(false, true);
@@ -660,8 +789,8 @@ export class Score {
     // The board: its flaps, as many as are turning.
     const act = tally.rustle;
     this.roll.bp.frequency.setTargetAtTime(2100 + 1500 * act, t, 0.08);
-    this.roll.g.gain.setTargetAtTime(act * 0.1, t, 0.04);
-    if (act > 0.01 && Math.random() < dt * 60 * act) this.click(2400 + Math.random() * 3200, 9, 0.03 + 0.04 * act, 0.016, (Math.random() - 0.5) * 1.5, 0, 0.35);
+    this.roll.g.gain.setTargetAtTime(act * 0.13, t, 0.04);
+    if (act > 0.01 && Math.random() < dt * 60 * act) this.click(2400 + Math.random() * 3200, 7, 0.04 + 0.05 * act, 0.018, (Math.random() - 0.5) * 1.5, 0, 0.35);
 
     // The wheel's ratchet, tooth by tooth.
     const tooth = Math.floor(teeth(T));
@@ -697,7 +826,7 @@ export class Score {
     this.wind.bp.frequency.setTargetAtTime(320 + 420 * up + 260 * down + 90 * Math.sin(t * 1.7), t, 0.2);
     this.windPan.pan.setTargetAtTime(Math.sin(t * 1.1) * 0.8 * up, t, 0.15);
     const clay = (up * 10 + down * 26) * moving;
-    if (clay > 0 && Math.random() < dt * clay) this.click(1300 + Math.random() * 2600, 12, 0.03 + 0.05 * down, 0.04, (Math.random() - 0.5) * 1.8, 0, 0.6);
+    if (clay > 0 && Math.random() < dt * clay) this.clink(620 + Math.random() * 1500, (0.03 + 0.04 * down) * (0.5 + Math.random()), (Math.random() - 0.5) * 1.8, 0, 0.6, 0.8);
     // The rise before the day: it climbs as they do, whatever the pace, and stops as day breaks.
     const k = inW(B.rise, B.day) ? range(P, B.rise, B.day) : 0;
     const v = k * k * (0.3 + 0.7 * moving);
@@ -710,7 +839,7 @@ export class Score {
     const mail = tally.unread;
     if (fwd && mail > this.lastMail && t - this.mailT > 0.035) {
       this.mailT = t;
-      this.click(900 + Math.random() * 700, 8, 0.07, 0.04, (Math.random() - 0.5) * 0.4, 0, 0.35);
+      this.clink(1050 + Math.random() * 500, 0.055 + 0.03 * Math.random(), (Math.random() - 0.5) * 0.4, 0, 0.35, 0.5);
     }
     this.lastMail = mail;
 
@@ -728,14 +857,14 @@ export class Score {
           this.lastLost = t;
           this.fallTone(e.pan);
           // China on stone, when it gets there.
-          this.click(1900 + Math.random() * 900, 12, 0.1, 0.05, e.pan, 0.62, 0.5);
+          this.clink(780 + Math.random() * 520, 0.06 + 0.04 * Math.random(), e.pan, 0.55 + Math.random() * 0.2, 0.7);
         }
       } else if (e.type === "kept") {
         if (this.bellsThisSec < 4) {
           this.bellsThisSec++;
           const root = MOODS[this.mood]?.notes[0] ?? 41;
           const note = root + 36 + PENTA[Math.floor(Math.random() * PENTA.length)] + (Math.random() < 0.3 ? 12 : 0);
-          this.bell(note, e.pan, 0.06);
+          this.bell(note, e.pan, 0.036);
         }
       } else if (e.type === "second") {
         // The slow page counts: dry, and at three, when the first of them turns away, a little lower.
@@ -751,37 +880,40 @@ export class Score {
 
     /* the old way */
     if (crossed(B.tap)) this.tap();
-    // The shutter sticks, and then it goes up.
-    if (crossed(B.stuck)) this.clang(96, 0.05, 0.3, 0.2);
+    // The shutter sticks: it jerks, and its slats knock. Then it goes up, slat after slat, quicker and quicker, and stops against its box.
+    if (crossed(B.stuck)) {
+      this.clang(148, 0.13, 0.35, 0.2);
+      for (let i = 0; i < 4; i++) this.click(720 - i * 60, 3, 0.16 - i * 0.03, 0.035, 0.2, 0.012 + i * 0.045, 0.5);
+    }
     if (crossed(B.open)) {
-      this.whoosh(0.9, 0.2, 0.08);
-      for (let i = 0; i < 9; i++) this.click(900 + i * 90, 8, 0.08, 0.025, 0.2, i * 0.075, 0.3);
+      this.clang(170, 0.05, 0.6, 0.2);
+      for (let i = 0; i < 15; i++) this.click(560 + i * 45, 2.4, 0.13, 0.03, 0.2, 0.66 * (i / 15) ** 0.7, 0.45);
+    }
+    if (crossed(B.up)) {
+      this.clang(120, 0.16, 0.4, 0.2);
+      this.click(160, 1.3, 0.3, 0.09, 0.2, 0, 0.5);
     }
     if (crossed(B.land)) {
-      this.click(240, 2, 0.3, 0.09, 0.1, 0, 0.35);
-      this.click(1500, 9, 0.12, 0.05, 0.1, 0, 0.5);
+      this.click(240, 2, 0.3, 0.09, 0.1, 0, 0.4);
+      this.clink(860, 0.2, 0.1, 0, 0.5);
     }
     if (crossed(B.out)) this.whoosh(0.7, 0.2, 0.05);
     // The presses: a blow, and the iron going back up.
     B.stamp.forEach((s, i) => {
       if (!crossed(s)) return;
-      const pan = -0.15 + i * 0.15;
-      this.click(110, 1.2, 0.5, 0.12, pan, 0, 0.35);
-      this.clang(52, 0.07, 0.5, pan);
-      this.click(1300, 4, 0.12, 0.03, pan, 0, 0.35);
-      this.click(620, 6, 0.06, 0.05, pan, 0.34, 0.4);
+      this.stamp(-0.15 + i * 0.15);
     });
     for (const [a, z] of B.move) {
       if (crossed(a)) this.whoosh(0.8, 0.1, 0.05);
-      if (crossed(z)) this.click(1500, 9, 0.1, 0.05, 0.2, 0, 0.45);
+      if (crossed(z)) this.clink(980, 0.08, 0.2, 0, 0.45, 0.7);
     }
-    if (crossed(B.paid)) {
-      this.clang(70, 0.16, 0.6, 0.1);
-      this.click(120, 1.2, 0.5, 0.12, 0.1);
-    }
+    if (crossed(B.paid)) this.stamp(0.1, 1.3);
     if (crossed(B.fall[0])) this.fallTone(0.2, true);
     if (crossed(B.fall[1])) {
-      for (let i = 0; i < 7; i++) this.click(1100 + Math.random() * 1900, 10, 0.12 - i * 0.012, 0.05, 0.2, i * 0.06 + Math.random() * 0.03, 0.6);
+      // (Sam's: it comes down on the others, turns over, and lies.)
+      this.click(200, 1.5, 0.22, 0.1, 0.15, 0, 0.6);
+      this.clink(690, 0.26, 0.15, 0, 0.8);
+      for (let i = 0; i < 7; i++) this.clink(760 + Math.random() * 700, 0.12 - i * 0.013, 0.2, 0.07 + i * 0.075 + Math.random() * 0.03, 0.7, 0.8);
     }
 
     // The clock: through the night, faster as the hours fly; 3am.
@@ -797,6 +929,8 @@ export class Score {
 
     /* the turn */
     if (crossed(B.handsOff)) this.theme(false, true);
+    // (One more email, and one more: far off, and left. The last of them comes down on a pile that nobody is at.)
+    B.oneMore.forEach((x, i) => crossed(x) && this.clink(1050 + 110 * (i % 3), 0.075, -0.7, 0, 0.9, 0.7));
     for (let i = 0; i < 12; i++)
       if (crossed(B.lampsOut[0] + Math.pow(i / 11, 0.9) * (B.lampsOut[1] - B.lampsOut[0]))) {
         this.click(320, 3, 0.34, 0.05, i % 2 ? 0.5 : -0.5, 0, 0.8);
@@ -816,10 +950,10 @@ export class Score {
     for (const k of [B.nTap, B.nPick, ...B.nStamp, B.nBooked]) if (crossed(k)) this.tap();
     for (const k of [B.nSent, ...B.nFill]) if (crossed(k)) this.whoosh(0.7, 0.2, 0.035);
     if (crossed(B.nReply)) this.ping(true, 0.06);
-    if (crossed(B.nAsk)) this.ping(false, 0.04);
-    if (crossed(B.nAnswer)) this.ping(true, 0.045);
+    if (crossed(B.nAsk)) this.ping(false, 0.055);
+    if (crossed(B.nAnswer)) this.ping(true, 0.05);
     if (crossed(B.nStamp[2])) this.ping(true, 0.07);
-    if (crossed(B.nReview)) this.ping(false, 0.045);
+    if (crossed(B.nReview)) this.ping(false, 0.055);
     B.nStars.forEach((s, i) => crossed(s) && this.bell(74 + PENTA[i], 0.2, 0.06, 1.8));
     if (crossed(B.nThanks) || crossed(B.nRemind)) this.ping(true, 0.05);
     // The lamp clicks off, and the door rolls back.

@@ -20,14 +20,17 @@ export function at(t: number): number {
 
 /** On the way in (seconds from its beginning): the other lamps come on, one after another, from the middle out. */
 export const LAMPS_ON = { from: 0.91, to: 2.51, count: 11 };
+/** ...and the empty board wakes: a wave of flaps runs over it from the left (seconds before the film's own nought). */
+export const BOARD_WAKES = { from: 1.75, to: 0.35 };
 
 export const SECONDS = {
   // THE WEBSITE: a phone for a gate, a page that will not load.
   /** The page starts to load, and its seconds are counted (COUNTS.page). */
   tap: 16.2,
-  /** The shutter sticks, then goes up. */
+  /** The shutter sticks, then goes up, and is up. */
   stuck: 25.5,
   open: 25.9,
+  up: 26.57,
 
   // THE INBOX: over the top of the climb, down into the tray, the night, the morning.
   drop: 32.35,
@@ -53,6 +56,8 @@ export const SECONDS = {
   /** The wheel has run down. */
   still: 84.6,
   lampsOut: [82.0, 84.5],
+  /** The email never stops: every second or so another comes down on the pile, all the while the owner turns the wheel. */
+  oneMore: [77.24, 78.31, 79.43, 80.5, 81.64, 82.97],
   /** The fallen tiles tremble, and lift. */
   tremble: 85.9,
   rise: 87.0,
@@ -70,13 +75,13 @@ export const SECONDS = {
   nNight: [113.6, 118.0],
   nAsk: 113.95,
   nAnswer: 114.85,
-  nFill: [120.85, 124.25, 127.65],
-  nStamp: [122.45, 125.95, 129.45],
+  nFill: [120.95, 124.35, 127.75],
+  nStamp: [122.55, 126.0, 129.5],
   nReview: 131.7,
-  nStars: [133.1, 133.62, 134.14, 134.66, 135.18],
-  nThanks: 135.75,
+  nStars: [133.2, 133.72, 134.24, 134.76, 135.28],
+  nThanks: 135.9,
   nRemind: 138.35,
-  nBooked: 140.0,
+  nBooked: 140.25,
   nLamp: 150.0,
   /** The great door rolls back. */
   nDoor: [150.6, 154.4],

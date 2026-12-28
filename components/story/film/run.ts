@@ -1,5 +1,5 @@
 import { FILM_LEN, RESTS } from "../timeline";
-import { audio, cmd, events, film } from "../store";
+import { audio, cmd, events, film, readyAudio } from "../store";
 import { Score } from "./audio";
 import { Clock } from "./clock";
 import { Dom } from "./dom";
@@ -103,7 +103,7 @@ export function run(stage: HTMLElement): () => void {
       if (way < 0) {
         player.frame({ dt, now, time, P: 0, t: way, going: true, hand, freeze: false });
         tally.t = player.t;
-        score.before(way + player.reel.before);
+        score.before(way + player.reel.before, way);
         score.update(0, tally, dt);
         return;
       }
@@ -168,6 +168,17 @@ export function run(stage: HTMLElement): () => void {
       root.removeAttribute("data-st-in");
     }),
   ];
+
+  // The sound, got ready behind the door, a few milliseconds at a time and while there is nothing else to do: the click
+  // that asks for it, and the way in that begins with it, are held up by none of it. (What is not done by then is done there.)
+  const idle = (fn: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 40));
+  const late = () => stop.signal.aborted || film.started;
+  const tune = () => {
+    if (late()) return;
+    if (!score.prepare(3)) return void idle(tune);
+    void readyAudio().then((ctx) => ctx && idle(() => late() || score.attach(ctx)));
+  };
+  if (AT === null) idle(tune);
 
   film.progress = Math.max(film.progress, 0.05);
   loadReel(stop.signal)
