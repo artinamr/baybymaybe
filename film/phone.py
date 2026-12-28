@@ -32,7 +32,7 @@ def lit_page():
     ang = m.node("ShaderNodeValue")
     ang.name = "spin"
     r = 1.05
-    zs = 0.35
+    zs = -1.12       # (clear of the page's own shapes above it, and of the words below)
     dx, dz = m.math("DIVIDE", x, 2 * r), m.math("DIVIDE", m.sub(z, zs), 2 * r)
     rot = m.node("ShaderNodeVectorRotate", rotation_type="Z_AXIS")
     m.put(rot.inputs["Vector"], m.vec(dx, dz, 0))

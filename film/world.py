@@ -265,6 +265,7 @@ class World:
                 self.new.pose(t)
         self.sam_pose(t)
         self.hall.open_door(self.evening.pose(t))
+        self.hall.flex(3, 1 - ss(t, 29.2, 29.7) * (1 - ss(t, 32.35, 32.75)))     # (it would hang across Sam's name)
         self.light(t)
 
     def pose_old(self, t):
@@ -347,3 +348,9 @@ class World:
         import look
 
         self.grade, self.sun, self.air = look.at(t, self)
+        if t < 0 or getattr(self, "at_door", False):
+            import door
+
+            # (Pictures are dealt out in any order: leaving the door puts back what it changed.)
+            self.at_door = t < 0
+            door.light(self, min(t, 0.0)) if t < 0 else door.leave(self)

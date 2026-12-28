@@ -30,12 +30,13 @@ def page():
     # the bar that has stopped
     d.rectangle((0, 160 * k, W, 166 * k), fill=(222, 221, 217))
     d.rectangle((0, 160 * k, int(W * 0.23), 166 * k), fill=(70, 70, 78))
-    # where the page would be
-    g = (231, 230, 226)
-    d.rounded_rectangle((28 * k, 196 * k, 592 * k, 520 * k), 16 * k, fill=g)
-    for i, w in enumerate((430, 500, 330)):
-        d.rounded_rectangle((28 * k, (556 + i * 46) * k, (28 + w) * k, (582 + i * 46) * k), 13 * k, fill=g)
-    text(d, (310 * k, 960 * k), "Still loading", font("Medium", 40 * k), (60, 60, 66), -0.015, "ms")
+    # where the page would be: a picture, a line or two, and nothing in them
+    g = (229, 228, 224)
+    d.rounded_rectangle((28 * k, 196 * k, 592 * k, 452 * k), 18 * k, fill=g)
+    for i, w in enumerate((410, 286)):
+        d.rounded_rectangle((28 * k, (484 + i * 42) * k, (28 + w) * k, (508 + i * 42) * k), 12 * k, fill=g)
+    # (the spinner turns below that, on clear glass: phone.py)
+    text(d, (310 * k, 940 * k), "Still loading", font("Medium", 42 * k), (52, 52, 58), -0.015, "ms")
     im.save(os.path.join(OUT, "phone-old.png"))
 
 

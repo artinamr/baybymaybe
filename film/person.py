@@ -675,6 +675,66 @@ def _state(f):
     return S
 
 
+CLEAR = 0.007          # metres of air between a hanging hand and the trousers
+_beside = {}
+
+
+def _hand_and_leg(s):
+    """A hundred points of a hand, and the outside of the trouser leg beside it, as it hangs on the average (points at rest, bones, weights)."""
+    if s not in _beside:
+        fg, g, k = figure(), rig(), (1 if s == "r" else -1)
+        q = fg["hands"]
+        b = [i for i, n in enumerate(g.names) if n.endswith("_" + s) and (n.startswith(("hand", "meta", "fore2")) or (n[0] == "f" and n[1].isdigit()))]
+        j = np.where((np.isin(q["I"], b) * q["W"]).sum(1) > 0.7)[0]
+        # (spread evenly: each next one is the furthest from those there are)
+        v = q["V"][j]
+        pick, d = [0], np.linalg.norm(v - v[0], axis=1)
+        for _ in range(99):
+            pick.append(int(d.argmax()))
+            d = np.minimum(d, np.linalg.norm(v - v[pick[-1]], axis=1))
+        j = j[pick]
+        hand = q["V"][j], q["I"][j], q["W"][j]
+        q = fg["cloth"]
+        f = os.path.join(DATA, "folds.npz")
+        V = np.load(f)["mean"].reshape(-1, 3).astype(float) if os.path.exists(f) else q["V"]
+        n = np.zeros_like(V)
+        A = q["F"]
+        c = np.cross(V[A[:, 2]] - V[A[:, 0]], V[A[:, 3]] - V[A[:, 1]])
+        for i in range(4):
+            np.add.at(n, A[:, i], c)
+        j = np.where((V[:, 0] * k > 0.03) & (V[:, 2] > 0.45) & (V[:, 2] < 0.985) & (n[:, 0] * k > 0.12 * np.linalg.norm(n, axis=1)))[0][::4]
+        _beside[s] = hand, (V[j], q["I"][j], q["W"][j])
+    return _beside[s]
+
+
+def _into(f, s):
+    """How far a hanging hand is into the trouser leg beside it, straight sideways, in metres (minus: clear of it by so much; well clear is -1)."""
+    k = 1 if s == "r" else -1
+    R, t = globals_of(f.done())
+    D = dual(R, t)
+    (hv, hi, hw), (cv, ci, cw) = _hand_and_leg(s)
+    h = carry(blend(D, hi, hw), hv)
+    a = R[rig().i["pelvis"]][:, 0].copy()
+    a[2] = 0
+    a = unit(a)
+    b = np.array([-a[1], a[0], 0.0])
+    c = carry(blend(D, ci, cw), cv)
+    hx, hy, cx, cy = k * (h @ a), h @ b, k * (c @ a), c @ b
+    if hx.min() > cx.max() + 0.10 or h[:, 2].min() > c[:, 2].max() + 0.05:
+        return -1.0
+    w = np.exp(-((hy[:, None] - cy) ** 2 + (h[:, 2, None] - c[:, 2]) ** 2) / (2 * 0.013 ** 2))
+    much = w.sum(1)
+    n = (w @ cx) / np.maximum(much, 1e-9) - hx - 0.02 * np.minimum(0.35 / np.maximum(much, 1e-6), 50)
+    m = n.max()
+    return max(-1.0, float(m + 0.003 * math.log(np.exp((n - m) / 0.003).sum() / 6)))
+
+
+def _give(n, w=0.010):
+    """The way to go for so much too near: none while it is clear, all of it when it is not, eased between."""
+    y = n + CLEAR
+    return 0.0 if y <= -w else y if y >= w else (y + w) ** 2 / (4 * w)
+
+
 def _build(S):
     f = Fig()
     f.pelvis(S["p"][:3], *S["p"][3:])
@@ -685,6 +745,15 @@ def _build(S):
         f.arm_by(s, S["a" + s])
         f.fingers(s, h[:12].reshape(4, 3), h[12:16], h[16], h[17])
         f.foot(s, S["f" + s])
+    # a hanging arm gives way to the leg beside it
+    for s in "rl":
+        a = S["a" + s].copy()
+        for _ in range(3):
+            d = _give(_into(f, s))
+            if d <= 0:
+                break
+            a[3] += math.degrees(d / 0.66)
+            f.arm_by(s, a)
     return f
 
 
@@ -766,8 +835,8 @@ def _watch_state(t):
         p=np.array([0.034 + 0.006 * sway, -2.338, STAND_Z - 0.015 + 0.001 * b, -2.0, -0.5, -1.6 - 0.5 * sway]),
         sp=np.array([12.5 - 1.3 * b, 1.6 + 0.5 * sway, 2.0]),
         nk=np.array([16.0 + 0.7 * b, 1.0, 1.5 + 1.0 * sway]),
-        ar=np.array([-1.5 + 1.5 * b, 5.0, 4.0 - 0.6 * b, 8.5 + 0.7 * b, 8.0, 17.0 + 1.2 * b, 30.0, 5.0, 3.0]),
-        al=np.array([-2.5 + 1.5 * b, 6.5, 0.5 - 0.6 * b, 10.0 + 0.7 * b, 5.0, 21.0 + 1.2 * b, 24.0, 7.0, 2.0]),
+        ar=np.array([-1.5 + 1.5 * b, 5.0, 4.0 - 0.6 * b, 14.6 + 0.7 * b + 0.9 * sway, 8.0, 17.0 + 1.2 * b, 24.0, 5.0, 3.0]),
+        al=np.array([-2.5 + 1.5 * b, 6.5, 0.5 - 0.6 * b, 12.2 + 0.7 * b, 5.0, 21.0 + 1.2 * b, 22.0, 7.0, 2.0]),
         hr=_hand(EASE, EASE_THUMB, 1.0, LAY), hl=_hand(EASE + [1.5, 2, 1], EASE_THUMB, 0.5, LAY + 2), **_feet(AWAY))
 
 
@@ -801,8 +870,8 @@ def _stand_state(t, dx=0.0):
         p=np.array([0.0425 + dx + 0.078 * w, -2.345, z, -2 + 1.5 * w, 0.5, -3.6 * w]),
         sp=np.array([4.0 - 1.0 * b, 4.6 * w, 1.5 - 1.5 * w + 0.08 * look]),
         nk=np.array([-13.0 + 2.0 * math.sin(TAU * t / STAND_CYCLE + 4.0), -1.6 * w + 0.12 * look, 1 + 0.75 * look]),
-        ar=np.array([-1.0 + 1.1 * b - 0.8 * w, 3.0, 3.0 + 1.5 * w, 8.5 + 0.5 * b - 1.0 * w, 6.0, 15.0 + 0.8 * b + 2 * w, 26.0, 3.0, 3.0]),
-        al=np.array([-1.0 + 1.1 * b + 0.8 * w, 4.0, 1.0 + 1.5 * w, 9.5 + 0.5 * b + 1.0 * w, 4.0, 18.0 + 0.8 * b - 2 * w, 22.0, 5.0, 2.0]),
+        ar=np.array([-1.0 + 1.1 * b - 0.8 * w, 3.0, 3.0 + 1.5 * w, 11.2 + 0.5 * b - 1.0 * w, 6.0, 15.0 + 0.8 * b + 2 * w, 26.0, 3.0, 3.0]),
+        al=np.array([-1.0 + 1.1 * b + 0.8 * w, 4.0, 1.0 + 1.5 * w, 10.3 + 0.5 * b + 1.0 * w, 4.0, 18.0 + 0.8 * b - 2 * w, 22.0, 5.0, 2.0]),
         hr=_hand(EASE, EASE_THUMB, 1.0, LAY), hl=_hand(EASE + [1.5, 1.5, 1], EASE_THUMB, 0.5, LAY + 2), **_feet(AWAY, dx)))
 
 
@@ -1238,6 +1307,9 @@ class Folds:
 FOLD = {"lamp": lambda x: ("end", LAMP_AT - PRESS + x * LAMP_TIME), "walk0": lambda x: ("end", _when(x * WALK0)), "walk": lambda x: ("end", _when(WALK0 + 2 * STEP * (1 + x)))}
 
 
+CREASE = 0.0007        # metres: how deep the small creases in the cloth are
+
+
 class Person:
     """The figure in the scene. pose() takes any Pose, in any order; no picture depends on the one before."""
 
@@ -1309,6 +1381,11 @@ class Person:
         hemmed = self._line(m, h, 0.0190, 0.0012)
         hgt = m.add(m.add(m.mul(lap, 0.00075), m.mul(turn, 0.00065)), m.mul(m.add(sew, hemmed), -0.00050))
         hgt = m.add(hgt, m.add(m.mul(pucker, 0.0016), m.add(m.mul(weave, 0.00016), m.mul(rough_, 0.0011))))
+        # the short creases that stay in worn cotton, more of them in some places than in others
+        crease = lambda q: m.ramp(m.math("ABSOLUTE", m.sub(q, 0.5)), 1, 0, 0.0, 0.10, smooth=True)
+        where = m.ramp(m.noise(8.5, 2, 0.5, vec=v), 0.15, 1, 0.40, 0.62, smooth=True)
+        worn = m.add(m.mul(crease(m.noise(23, 2, 0.5, vec=v)), 0.6), m.mul(crease(m.noise(41, 1, 0.5, vec=m.scaled(v, 1.0, (3.1, 1.7, 0.4)))), 0.4))
+        hgt = m.add(hgt, m.mul(m.mul(worn, where), CREASE))
         n = m.bump(hgt, 1.0, 1.0)
         deep = m.ramp(m.ao(0.05, 5, only_local=True), 0.0, 1.0, 0.18, 0.80)
         tone = m.mul(deep, m.sub(1.0, m.mul(m.add(sew, hemmed), 0.10)))

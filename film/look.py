@@ -29,11 +29,12 @@ def lerp(a, b, k):
     return a + (b - a) * k
 
 
+_DAY = dict(cev=-0.80, ccontrast=1.43, csat=1.18, shade=(0.925, 0.978, 1.11), sun=(1.022, 1.0, 0.966))
 GRADES = {
-    "night": dict(ev=0.95, contrast=1.42, sat=1.04, tint=(0.95, 1.0, 1.08), clean=0.0, cev=-0.55, ccontrast=1.24, csat=1.10),
-    "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, cev=-0.36, ccontrast=1.28, csat=1.13),
+    "night": dict(ev=1.12, contrast=1.60, sat=1.10, tint=(0.95, 1.0, 1.08), clean=0.0, **_DAY),
+    "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, **_DAY),
     # Twelve past three in the morning, in the white hall: moonlight on china.
-    "small": dict(ev=-0.10, contrast=1.52, sat=1.12, tint=(0.90, 0.97, 1.13), clean=0.0, cev=-0.36, ccontrast=1.28, csat=1.13),
+    "small": dict(ev=-0.10, contrast=1.52, sat=1.12, tint=(0.90, 0.97, 1.13), clean=0.0, **_DAY),
 }
 SUN_E = 8.25      # the evening sun at full strength
 
@@ -299,7 +300,8 @@ def lamps_of(hall):
         p = l["pool"].energy
         if p > 1:
             m = l["e"].matrix_world @ bpy_vec((0, 0, -0.02))
-            out.append(dict(pos=tuple(m), rgb=l["pool"].color[:], power=p / 1900 * 3.0, half=57, soft=3.2))
+            ax = l["e"].matrix_world.to_3x3() @ bpy_vec((0, 0, -1))
+            out.append(dict(pos=tuple(m), axis=tuple(ax), rgb=l["pool"].color[:], power=p / 1900 * 3.0, half=57, soft=3.2))
     return out
 
 

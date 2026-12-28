@@ -114,7 +114,7 @@ def air(rgb, z, cam, lamps=(), sun=None, sigma=0.012, ambient=(0.0, 0.0, 0.0), l
             v = P - np.asarray(l["pos"], np.float32)
             d2 = np.sum(v * v, -1) + 0.02
             d = np.sqrt(d2)
-            c = -v[..., 2] / d  # straight down is 1
+            c = np.sum(v * np.asarray(l.get("axis", (0, 0, -1)), np.float32), -1) / d  # straight out of the shade is 1
             c0 = math.cos(math.radians(l.get("half", 56)))
             g = np.clip((c - c0) / (1 - c0) * l.get("soft", 3.0), 0, 1)
             g = g * g * (3 - 2 * g)
@@ -153,7 +153,9 @@ def air(rgb, z, cam, lamps=(), sun=None, sigma=0.012, ambient=(0.0, 0.0, 0.0), l
 def halation(rgb, amount=0.035, at=1.2):
     """What a real lens does round a naked bulb, and only there."""
     h, w = rgb.shape[:2]
-    hot = np.clip(rgb - at, 0, 12)
+    # (Measured on how bright it is, not on each colour by itself: warm light would glow red.)
+    y = rgb @ np.array([0.2126, 0.7152, 0.0722], rgb.dtype)
+    hot = np.clip(rgb * (np.clip(y - at, 0, 12) / np.maximum(y, 1e-4))[..., None], 0, 16)
     k = 4
     s = hot[: h // k * k, : w // k * k].reshape(h // k, k, w // k, k, 3).mean((1, 3))
     acc = 0
@@ -184,12 +186,20 @@ _IN = np.array([[0.842479062253094, 0.0784335999999992, 0.0792237451477643], [0.
 _OUT = np.linalg.inv(_IN).astype(np.float32)
 
 
-def _clean(rgb, contrast=1.0, sat=1.0, knee=0.70, top=1.9):
+def _clean(rgb, contrast=1.0, sat=1.0, knee=0.70, top=1.9, split=None):
     """
     The day's curve: light goes to the picture nearly as it is, so white is white
     and indigo stays indigo; only the brightest part bends over towards white.
+    `split`: the colour of the shade and the colour of the sun (what a painter
+    does to white: cool where the sky lights it, warm where the sun does).
     """
     x = np.maximum(rgb, 0)
+    if split is not None:
+        l = (x @ LUM)[..., None]
+        u = np.clip((l - split[2]) / (split[3] - split[2]), 0, 1)
+        u = u * u * (3 - 2 * u)
+        y = x * (np.float32(split[0]) * (1 - u) + np.float32(split[1]) * u)
+        x = y * (l / np.maximum((y @ LUM)[..., None], 1e-6))
     if contrast != 1.0:
         l = np.maximum((x @ LUM)[..., None], 1e-6)
         x = x * (l / 0.30) ** (contrast - 1.0)
@@ -205,10 +215,12 @@ def _clean(rgb, contrast=1.0, sat=1.0, knee=0.70, top=1.9):
     return np.where(y <= 0.0031308, y * 12.92, 1.055 * np.power(np.maximum(y, 1e-8), 1 / 2.4) - 0.055)
 
 
-def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.0, cev=0.0, ccontrast=1.12, csat=1.08):
+def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.0, cev=0.0, ccontrast=1.12, csat=1.08, shade=(1, 1, 1), sun=(1, 1, 1)):
     """Linear light to a display picture (0..1, sRGB): AgX's curve, then a look; `clean` crosses over to the day's own curve."""
+    e = 2.0 ** cev
+    split = (shade, sun, 0.25 * e, 1.10 * e)
     if clean >= 1:
-        return _clean(rgb * np.asarray(tint, np.float32) * 2.0 ** cev, ccontrast, csat)
+        return _clean(rgb * np.asarray(tint, np.float32) * e, ccontrast, csat, split=split)
     x = np.maximum(rgb * np.asarray(tint, np.float32) * 2.0 ** ev, 0) @ _IN.T
     x = np.clip(np.log2(np.maximum(x, 1e-10)), -12.47393, 4.026069)
     x = (x + 12.47393) / (4.026069 + 12.47393)
@@ -224,7 +236,7 @@ def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.
     if toe:
         y = y + toe * (1 - y) ** 6
     if clean > 0:
-        y = y * (1 - clean) + _clean(rgb * np.asarray(tint, np.float32) * 2.0 ** cev, ccontrast, csat) * clean
+        y = y * (1 - clean) + _clean(rgb * np.asarray(tint, np.float32) * e, ccontrast, csat, split=split) * clean
     return y
 
 

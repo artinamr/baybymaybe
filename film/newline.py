@@ -600,7 +600,7 @@ def mark_loops(h):
 # --------------------------------------------------------------------------
 # Indigo as the day's own curve shows it: this much light reads as #5B3DF0, and a
 # third more as #6B4BFF, the palest it may be.
-INDIGO = (0.1686, 0.086, 1.2621)
+INDIGO = (0.2727, 0.1386, 1.6199)
 DEEP = (0.012, 0.003, 0.17)          # the same glass, unlit
 INK = (0.0014, 0.0014, 0.0020)
 WHITE = (0.875, 0.868, 0.852)        # one white: paper, glass, enamel, porcelain
@@ -608,6 +608,7 @@ PALE = (0.26, 0.26, 0.27)            # a form not yet filled in
 LOW_SUN = (0.0399, 0.9946, 0.0958)   # towards the evening sun, through the door (evening.SUN)
 CLAY = (0.29, 0.25, 0.21)            # the bare body of a tile, where its glaze stops
 OWN = 0.05                           # white glass is never quite unlit: this much light of its own
+ASKED = 0.62                         # how bright Aroha's question is, in the night
 
 
 class Lit(L.Mat):
@@ -1425,7 +1426,10 @@ class NewLine:
         edge = m.sub(1.03, m.mul(wipe, 1.06))
         ink = m.mul(m.mixf(m.step(u, edge, 0.006), art("aroha-day"), art("aroha")), face)
         spark = m.mul(m.mul(face, m.ramp(m.abs(m.sub(u, edge)), 1, 0, 0.0, 0.012)), m.ramp(m.abs(m.sub(wipe, 0.5)), 1, 0, 0.44, 0.5))
-        m.bsdf(m.mix(spark, m.mix(m.mul(ink, 0.95), c, (0.012, 0.011, 0.012)), DEEP), r, coat=0.55, coat_rough=0.08, coat_normal=gl, emit=INDIGO, emit_strength=m.mul(spark, 1.15))
+        # (In the dark her question lights up, as a phone does when a message comes in the night.)
+        glow = m.mul(m.mul(m.value("lamp", 0.0), face), m.sub(1.0, m.mul(ink, 0.94)))
+        m.bsdf(m.mix(spark, m.mix(m.mul(ink, 0.95), c, (0.012, 0.011, 0.012)), DEEP), r, coat=0.55, coat_rough=0.08, coat_normal=gl,
+               emit=m.mix(spark, (1.0, 0.90, 0.76), INDIGO), emit_strength=m.add(m.mul(spark, 1.15), glow))
         return dark(rimmed(m.done()).m)
 
     # ------------------------------------------------------------------
@@ -1636,7 +1640,7 @@ class NewLine:
             AQ = np.array([1.0, 0, 0, 0])
         self.line.set(pos=P, rot=Q, size=size, id=self.tid, tone=self.ttone, glow=np.zeros(self.n))
         m["jobs"].set(warm=ss(150.9, 154.2))        # as the great door opens
-        m["aroha"].set(wipe=ss(B["ask"], B["ask"] + 0.55))
+        m["aroha"].set(wipe=ss(B["ask"], B["ask"] + 0.55), lamp=ASKED * ss(B["ask"] - 0.05, B["ask"] + 0.60) * (1 - ss(116.9, 118.2)))
         self.aroha.location = AP
         self.aroha.rotation_mode = "QUATERNION"
         self.aroha.rotation_quaternion = AQ

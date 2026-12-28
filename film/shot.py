@@ -23,7 +23,7 @@ import look
 import timeline as TM
 import world as WD
 
-A = dict(a.split("=", 1) for a in L.argv())
+A = dict(a.split("=", 1) for a in L.argv() if "=" in a)
 OUT = os.path.abspath(A["out"])
 W = int(A.get("w", 960))
 SPP = int(A.get("spp", 16))
@@ -45,11 +45,15 @@ def parse(s, f):
     return out
 
 
-if "plan" in A:
+if "door" in A:
+    import door as DR
+
+    todo = [(f"{i:05d}", i) for i in parse(A["door"], int)]
+elif "plan" in A:
     n0, n1 = (int(round(float(A.get(k, d)) * 60)) for k, d in (("from", 0), ("to", 160)))
     todo = [(f"{f:05d}", f / 60) for f in map(int, open(A["plan"]).read().split()) if n0 <= f < n1 or f == n1 == 9600]
 elif "times" in A:
-    todo = [(f"{int(round(t * 1000)):06d}", t) for t in parse(A["times"], float)]
+    todo = [(f"{int(round(t * 1000)):06d}".replace("-", "n"), t) for t in parse(A["times"], float)]
 else:
     todo = [(f"{f:05d}", f / TM.FPS) for f in parse(A["frames"], int)]
 # To try a framing: cams=149.01@ex,ey,ez,ax,ay,az,fov/150.01@...
@@ -76,8 +80,14 @@ for name, t in todo:
     if os.path.exists(done):
         continue
     a = time.time()
-    w.pose(t)
-    e, l, f = CAM.at(t)
+    if "door" in A:
+        w.pose(DR.T0)
+        DR.pose(w, t)
+        t = DR.T0
+        e, l, f = CAM.at(t)
+    else:
+        w.pose(t)
+        e, l, f = CAM.at(t)
     if name in TRY:
         c = TRY[name]
         e, l, f = c[:3], c[3:6], c[6]
@@ -112,7 +122,7 @@ for name, t in todo:
     bpy.context.view_layer.update()
     cm = C.Cam(cam, rgb.shape[1], rgb.shape[0])
     x = C.air(rgb, z, cm, look.lamps_of(w.hall), w.sun, seed=t, low=max(2, W // 240), **w.air)
-    x = C.halation(x, at=1.2 + 3.8 * w.grade.get("clean", 0.0))
+    x = C.halation(x, at=2.4 + 2.6 * w.grade.get("clean", 0.0))
     if PLATES:
         C.write(done + ".tmp.png", C.log(x, **C.plate_gain(w.grade)), 16)
         os.replace(done + ".tmp.png", done)

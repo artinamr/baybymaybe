@@ -277,6 +277,11 @@ class Hall:
                 if o.type != "LIGHT":
                     o.hide_render = gone
 
+    def flex(self, i, k):
+        """How thick one lamp's flex is drawn (0 not at all): out of the way while it would cross a name."""
+        o = next(o for o in self.lampo[i]["e"].children if ".flex" in o.name)
+        o.scale = (max(k, 1e-3), max(k, 1e-3), 1.0)
+
     def swing_lamps(self, deg):
         """Swing each on its flex (degrees, along the line)."""
         deg = np.broadcast_to(np.asarray(deg, float), (len(self.lampo),))
