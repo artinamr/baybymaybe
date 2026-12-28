@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 01:05 NZDT)
+# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 01:00 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -78,10 +78,13 @@ Meaning: where the old line dropped its customers on a heap (x 27.75, y 1.5) the
 ## Out now
 - r1: 47 moments of the whole film at final quality, log plates (how good, and how long one takes: about 7 minutes each). `python tools/farm.py get r1`.
 
-## If everything was stopped in the middle
-1. `git fetch` in C:/Nerodyn/wt/farm and C:/Nerodyn/wt/story; the newest state is on farm/film and story/film, and every quarter of an hour also on the branches save/film and save/story (what was in the folders at that moment, half finished or not; `git diff farm/film save/film` shows it).
-2. Read this file, then `save/player.md` and `save/person.md`.
-3. Look at the pinned plan: tree and biggest moments, then everything in motion, then the final drawing.
+## STOPPED ON PURPOSE on 29 Dec 2026, about 01:00 NZDT (the owner switched the laptop off for the night). Going on:
+1. In the same conversation; the owner writes "continue". Read this file, then `save/player.md` and `save/person.md`.
+2. `git fetch` in C:/Nerodyn/wt/farm and C:/Nerodyn/wt/story: farm/film and story/film are the newest state (save/film and save/story are automatic copies of the folders, possibly half finished).
+3. Start again in the background: `python tools/save.py --auto 15` (from C:/Nerodyn/wt/farm) and `python tools/farm.py get r1` (the 47 full-quality moments: drawn online while the laptop was off, kept there 10 days, until about 7 January).
+4. Ask the owner once to keep the laptop plugged in, and ask the app to keep it awake.
+5. The two helpers (player, person) go on where their notes stop. If they can't be woken, start new ones with their notes as the brief.
+6. Then the next step: write `film/sims/tree/prune.py` (parts.npz -> film/data/tree.npz: turn 105 degrees, scale 0.62, cut what is in the jobs' way and before the bubble, drop what hangs on nothing, close the cuts, fewer triangles in trunk and limbs), then `film/tree.py`, then stills at 101, 105, 133.6, 137, 141 s.
 
 ## Older notes that still hold
 - `film/flow.py` knows where every tile of the old line is at any moment; belts are closed loops; the in-tray empties while the page is stuck, then fills all night (127 emails), eleven slide off, Sam's comes out at the bottom at 9:13.

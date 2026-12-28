@@ -1,7 +1,7 @@
 # The person of the film: how they are made, how far it is, how to go on
 
 Written so that somebody who has never seen this work can carry on. Kept up to date at every natural stop.
-Last written: 29 December 2026, 00:50 (NZDT). See "Where it stands" for what is finished and what is not.
+Last written: 29 December 2026, 00:58 (NZDT), at the stop for the night. Nothing is running. See "Where it stands" for what is finished and what is not.
 
 ## What this is
 
@@ -119,31 +119,44 @@ Then tell the coordinator the time. Never commit from here.
 
 Blender only through `python tools/bl.py`, one at a time. **Never run `python -` with a heredoc: it hangs.** Write a file.
 
-## Where it stands
+## Where it stands (29 December, 00:58, everything stopped)
 
-Finished and in the film: the set published on 28 December at 22:16 (accepted: "excellent"). It is complete and safe to
-render from.
+**In the film's folder** (`C:/Nerodyn/wt/farm/film/person.py` + `data/person/`): the set published on 28 December at 22:16.
+Whole, checked, accepted ("excellent"). Safe to render from. Nothing newer has been published, nothing is half copied.
 
-In work in `lab/` (NOT published yet), all of it acting: a living base for the lamp, first steps without a hop, boots that roll
-on their own soles (feet neither slide nor sink), no more dead stops while standing, knees that do not lock in the pulls,
-and the letting go rebuilt for the close-up camera (80.7 to 83.0 s): fingers open one after another, the right arm falls
-first, the left is left hanging in the air and follows about half a second later, the head goes down with the breath, weight
-on the right foot before the left steps back.
+**In work, whole but NOT published: `C:/Nerodyn/story-film/person/lab/`** (these five belong together):
+`person.py` (00:24), `data/person/moves.npz` (00:26), `folds.npz` (00:47), `figure.npz` and `rig.npz` (unchanged). The clothes in
+`folds.npz` were simulated with exactly this `person.py`. The acting (`person.py`, `moves.npz`, `rig.npz`) is also in
+git's folder (`film/sims/person/lab`, `kept`); `folds.npz` (41 MB) is only on this laptop and can be made again with
+`python make.py from=B` (25 minutes).
 
-Half done:
-1. The clothes of the new acting are simulated and packed in `lab/` (29 December, 00:48; A, E, steps, bake; B and S are older
-   and fit, but get one more run at the very end so that everything is of one piece).
-2. Being looked at in motion from the film's own camera now.
+What is new in it against the film's set: a living base for the lamp, first steps without a hop, boots that roll on their own
+soles (feet neither slide nor sink), no dead stops while standing, knees that do not lock in the pulls, and the letting go
+rebuilt for the close-up camera (80.7 to 83.0 s): fingers open one after another, the right arm falls first, the left hangs in the
+air and follows about half a second later, the head goes down with the breath, the weight goes to the right foot before the left
+steps back.
 
-Known weak places: see the end of this file.
+Checked with numbers and good: joins 0.19 mm at most, grip -4.3 mm palm and -0.5 to -0.9 mm fingers, feet at most 3.7 mm a step,
+nothing in the floor, hands through the wheel nowhere, head never still for more than about a second, folds without jumps.
+
+Not done yet:
+1. Looked at in the film's own light: only nine frames so far, 80.5 to 81.3 s, in `out/person/motion/go/` (they look good).
+2. The speed curves of the whole film with this acting (stopped half way; nothing written).
+3. The strips, the 1920 frames, publishing, the report.
 
 ## Next steps, in order
 
-1. `python make.py from=B` with the final acting (one consistent run), then the checks above.
-2. Strips of every third picture from the film's camera (4 to 10, 72 to 80, 80.5 to 87.5, 148.5 to 156 s), and large frames
-   (1920) of the letting go. Every shot looked at with the person at least 700 px tall, and at 60 a second.
-3. Mend what shows, simulate again, publish all five files together, tell the coordinator the time.
-4. `gather.py`, this file brought up to date.
+1. The rest of the letting go, every third frame (pictures that are there are skipped; about 20 s each). From `C:/Nerodyn/wt/farm` in Git Bash:
+
+       NEWP=C:/Nerodyn/story-film/person/lab FILM_STRICT=1 python tools/bl.py C:/Nerodyn/story-film/person/dev/shot_next.py -- out=C:/Nerodyn/story-film/out/person/motion/go w=1440 spp=12 frames=2415:2521:3 part=0.36,0.04,1,1 parts=hall,board,drive,person < /dev/null
+
+   then side by side: `python dev/strip_jpg.py C:/Nerodyn/story-film/out/person/motion/go C:/Nerodyn/story-film/out/person/motion/go-strip.png 6 0.5 0,0,1,1 2415 2520 3`
+2. `NEW=C:/Nerodyn/story-film/person/lab python dev/motion_num.py C:/Nerodyn/story-film/person/work/motion6.npz` (4 minutes), then `motion_look.py` on it: every corner in the curves.
+3. The same strips for 4 to 10, 72 to 80, 81 to 87.5 and 148.5 to 156 s (`motion.py`, or `shot_next.py` with `part=`). Every shot
+   with the person at least 700 px tall: 73 to 75.5, 80.5 to 84, 87 to 89.5, 145.5 to 151.5, 158.5 to 160 s; the fast moments at 60 a second.
+4. Mend what shows; `python make.py from=B` once more at the very end so that all clothes are of one piece; the checks above.
+5. Copy the five files from `lab` to `next`, `publish.py`, `in_place.py`; tell the coordinator the time, with the strips and the 1920 frames.
+6. `gather.py`, this file brought up to date.
 
 ## Weak places
 
