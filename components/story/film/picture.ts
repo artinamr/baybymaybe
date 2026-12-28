@@ -60,7 +60,7 @@ export class Picture {
   private vao: WebGLVertexArrayObject;
   private src: WebGLTexture;
   private planeTex: { t: [WebGLTexture, WebGLTexture, WebGLTexture]; w: number; h: number } | null = null;
-  private keeps: { t: WebGLTexture; f: WebGLFramebuffer }[] = [];
+  private keeps: { t: WebGLTexture; f: WebGLFramebuffer; w: number; h: number }[] = [];
   private kept = 0;
   private near: { t: WebGLTexture; f: WebGLFramebuffer };
   private slide: { t: WebGLTexture; f: WebGLFramebuffer };
@@ -79,8 +79,8 @@ export class Picture {
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly doc: FilmDoc,
-    /** How many frames are kept, and how large (a frame of another size is made to fit). */
-    private o: { slots: number; size: [number, number] }
+    /** How many frames are kept, how large they are to begin with, and the largest one is kept at. */
+    private o: { slots: number; size: [number, number]; most: [number, number] }
   ) {
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
     if (!gl) throw new Error("no WebGL2");
@@ -136,10 +136,29 @@ export class Picture {
     while (n-- > 0 && this.slots.length < this.o.slots) this.slots.push(this.room(...this.o.size));
     return this.slots.length >= this.o.slots;
   }
+  /** One of them fewer. */
+  scrap(s: Slot) {
+    this.slots.splice(this.slots.indexOf(s), 1);
+    this.empty(s);
+    this.gl.deleteFramebuffer(s.fd);
+    this.gl.deleteTexture(s.d);
+  }
+  private empty(s: Slot) {
+    const gl = this.gl;
+    for (const f of [s.fy, s.fc]) gl.deleteFramebuffer(f);
+    for (const t of [s.y, s.c]) gl.deleteTexture(t);
+  }
+  /** A slot takes the size of the film that goes into it (it may change midway: see Player). */
+  private suit(s: Slot, film: Layout) {
+    const w = Math.min(film.size[0], this.o.most[0]);
+    const h = Math.min(film.size[1], this.o.most[1]);
+    if (s.w === w && s.h === h) return;
+    this.empty(s);
+    Object.assign(s, this.sheets(w, h));
+  }
   /** Bytes in textures. */
   get memory() {
-    const s = this.slots[0];
-    return s ? this.slots.length * (s.w * s.h * 1.5 + 480 * 270) : 0;
+    return this.slots.reduce((n, s) => n + s.w * s.h * 1.5 + 480 * 270, 0);
   }
 
   /* ---- making things -------------------------------------------------------- */
@@ -165,15 +184,18 @@ export class Picture {
   }
   private target(format: number, w: number, h: number) {
     const t = this.texture(format, Math.round(w), Math.round(h));
-    return { t, f: this.frameOf(t) };
+    return { t, f: this.frameOf(t), w, h };
   }
   /** Textures for one frame. */
   room(w: number, h: number): Slot {
+    const d = this.texture(this.gl.R8, 480, 270);
+    return { ...this.sheets(w, h), d, fd: this.frameOf(d) };
+  }
+  private sheets(w: number, h: number) {
     const gl = this.gl;
     const y = this.texture(gl.R8, w, h);
     const c = this.texture(gl.RG8, w >> 1, h >> 1);
-    const d = this.texture(gl.R8, 480, 270);
-    return { y, c, d, fy: this.frameOf(y), fc: this.frameOf(c), fd: this.frameOf(d), w, h };
+    return { y, c, fy: this.frameOf(y), fc: this.frameOf(c), w, h };
   }
 
   private make(key: string, vert: string, frag: string) {
@@ -252,6 +274,7 @@ export class Picture {
   frame(to: Slot, from: VideoFrame | HTMLVideoElement, film: Layout | null) {
     if (this.gone) return;
     const gl = this.gl;
+    if (film) this.suit(to, film);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.src);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, from as unknown as TexImageSource);
@@ -262,6 +285,7 @@ export class Picture {
   planes(to: Slot, data: Uint8Array, at: PlaneLayout[], w: number, h: number, full: boolean, film: Layout) {
     if (this.gone) return;
     const gl = this.gl;
+    this.suit(to, film);
     const cw = (w + 1) >> 1;
     const ch = (h + 1) >> 1;
     if (this.planeTex && (this.planeTex.w !== w || this.planeTex.h !== h)) {
@@ -352,8 +376,13 @@ export class Picture {
     this.pair(u, l);
     this.bind(5, l.a.d, u.uD0);
     this.bind(6, l.b.d, u.uD1);
-    const to = this.keeps[1 - this.kept];
-    this.pass(to.f, ...this.o.size, u);
+    let to = this.keeps[1 - this.kept];
+    if (to.w < l.a.w) {
+      gl.deleteFramebuffer(to.f);
+      gl.deleteTexture(to.t);
+      to = this.keeps[1 - this.kept] = this.target(gl.RGBA8, l.a.w, l.a.h);
+    }
+    this.pass(to.f, to.w, to.h, u);
     this.kept = 1 - this.kept;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return true;
@@ -440,8 +469,8 @@ export class Picture {
     this.bind(8, this.slide.t, u.uSlide);
     gl.uniform4f(u.uView, v.cx, v.cy, v.hx, v.hy);
     gl.uniform2f(u.uSize, l.a.w, l.a.h);
-    // How many of the canvas's pixels one of the film's takes.
-    const scale = this.w / (2 * v.hx * this.o.size[0]);
+    // How many of the canvas's pixels one of the film's takes. (A stand-in stays soft: there is nothing in it to sharpen.)
+    const scale = this.w / (2 * v.hx * (this.stand.includes(l.a) ? this.doc.size[0] : l.a.w));
     gl.uniform1f(u.uSharp, 0.16 + 0.34 * Math.min(1, Math.max(0, (scale - 0.95) / 0.7)));
     gl.uniform2f(u.uGive, gx, gy);
     gl.uniform1f(u.uStill, STILL);

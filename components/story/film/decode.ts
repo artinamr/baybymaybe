@@ -262,13 +262,23 @@ export class Projector {
     this.dec?.flush().catch(() => {});
   }
 
+  /** Fewer textures from now on (larger ones). */
+  trim(most: number) {
+    while (this.pic.slots.length > most) {
+      const s = this.free.pop() ?? this.least(-1);
+      if (!s) return;
+      this.pic.scrap(s);
+    }
+  }
+
   /** A texture for this picture: a free one, or that of the one that matters least (none, if this one does). */
   private place(f: number): Slot | null {
     if (this.held.has(f) || this.landing.has(f)) return null;
-    const s = this.free.pop();
-    if (s) return s;
+    return this.free.pop() ?? this.least(this.cost(f) + 0.5);
+  }
+  /** The texture of the picture that costs the most, if that is more than `most`. */
+  private least(most: number): Slot | null {
     let worst = -1;
-    let most = this.cost(f) + 0.5;
     for (const k of this.held.keys()) {
       if (k === this.pins[0] || k === this.pins[1]) continue;
       const c = this.cost(k);
@@ -330,8 +340,17 @@ export class Projector {
           if (epoch === this.epoch) this.pump();
         });
     } else {
-      this.pic.frame(slot, frame, this.shelf.stream);
-      frame.close();
+      try {
+        this.pic.frame(slot, frame, this.shelf.stream);
+      } catch {
+        // A browser that decodes, but won't hand what it has decoded to the card: another way, or the plain video.
+        this.free.push(slot);
+        this.errors++;
+        this.onFail();
+        return;
+      } finally {
+        frame.close();
+      }
       this.held.set(f, slot);
       this.onPicture();
     }

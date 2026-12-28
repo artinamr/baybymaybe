@@ -70,6 +70,8 @@ const EASE = 1.25;
 /** Seconds the film may run dry before the lighter one takes over; and the decoder of a card be behind. */
 const DRY = 4;
 const LAME = 8;
+/** Frames kept as textures: of the whole film, of the lighter one, on a phone (about 220, 145 and 60 MB). */
+const RING = { full: 68, light: 96, phone: 40 };
 
 /** A phone; and what a machine can hold. */
 export function machine() {
@@ -101,8 +103,9 @@ export class Player {
   /** The lighter film is enough here (a small window, a phone, a thin line). */
   private light: boolean | null = null;
   private weighed = false;
-  /** Another stream being got ready, because this one can't keep up. */
-  private next: { choice: Choice; shelf: Shelf } | null = null;
+  /** Another stream being got ready, because this one can't keep up (`alone`: on a thin line), or the window has grown. */
+  private next: { choice: Choice; shelf: Shelf; alone: boolean } | null = null;
+  private grown = 0;
   private abort = new AbortController();
   private closed = false;
   private down = false;
@@ -190,9 +193,10 @@ export class Player {
     const lighter = doc.streams.find((s) => s.size[0] < doc.size[0]);
     this.light ??= !!lighter && this.modest();
     // (A phone keeps small frames, whichever film they come from.)
-    const size: [number, number] = (this.light || this.o.phone ? lighter?.size : null) ?? (this.o.phone ? [1280, 720] : doc.size);
+    const { phone } = this.o;
+    const most: [number, number] = phone ? (lighter?.size ?? [1280, 720]) : doc.size;
     try {
-      this.pic = new Picture(this.canvas, doc, { slots: this.o.phone ? 40 : this.light ? 96 : 68, size });
+      this.pic = new Picture(this.canvas, doc, { slots: RING[phone ? "phone" : this.light ? "light" : "full"], size: (this.light && lighter?.size) || most, most });
     } catch {
       return this.openTape(true);
     }
@@ -515,6 +519,7 @@ export class Player {
       const behind = push && ready < lead / 3;
       const here = behind && shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4)));
       this.keepUp(dt, here, behind && !here);
+      this.outgrow(dt);
       if (kind === "film" || kind === "still") proj!.pin(i0, j0);
 
       // A cut (a jump; the film taking over from its stand-in): what was there dissolves into what comes.
@@ -660,11 +665,25 @@ export class Player {
     let i = lame && !stream.hard && !this.o.codec ? this.choices.findIndex((c) => c.hard && c.stream.size[0] <= stream.stream.size[0]) : -1;
     if (i < 0) i = this.lighter();
     this.short = this.dry = 0;
-    if (i < 0) return;
+    if (i >= 0) this.ask(i, arid);
+  }
+  /** The window has grown past what the lighter film can fill (and has kept its size a while): the whole one, if the line can bring it. */
+  private outgrow(dt: number) {
+    if (!this.light || this.next || this.modest()) this.grown = 0;
+    else if ((this.grown += dt) > 1) {
+      this.grown = -15;
+      const { rate } = this.shelf!;
+      const now = this.stream!;
+      const more = (c: Choice) => c.stream.size[0] > now.stream.size[0] && (c.hard || !now.hard) && rate > 2 * EASE * this.pull(c.stream);
+      const i = this.choices.findIndex(more);
+      if (i >= 0) this.ask(i, false);
+    }
+  }
+  private ask(i: number, alone: boolean) {
     const choice = this.choices.splice(i, 1)[0];
-    this.next = { choice, shelf: this.shelve(choice.stream) };
+    this.next = { choice, shelf: this.shelve(choice.stream), alone };
     // (All of a thin line for the one that is to come.)
-    if (arid) this.shelf!.pause(true);
+    if (alone) this.shelf!.pause(true);
   }
   /** ...once enough of it is here. */
   private hand(x: number) {
@@ -675,8 +694,13 @@ export class Player {
     if (!shelf.spans(Math.round(f - fps), Math.round(f + 1.5 * fps))) return;
     this.shelf!.close();
     this.shelf = shelf;
+    this.choices.push(this.stream!);
     this.stream = choice;
     this.next = null;
+    if (choice.stream.size[0] === this.reel.doc.size[0] && this.light) {
+      this.light = false;
+      this.proj!.trim(RING.full);
+    }
     this.proj!.change(shelf);
   }
 
@@ -761,7 +785,7 @@ export class Player {
 
   /** The tab is hidden, or back. */
   pause(on: boolean) {
-    this.shelf?.pause(on);
+    this.shelf?.pause(on || !!this.next?.alone);
     if (on) this.tape?.stop();
   }
 

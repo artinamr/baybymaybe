@@ -9,7 +9,7 @@
 //   alive   at rest the film breathes: its value and its speed are continuous, and so is leaving it
 //   black   never an empty picture: the window given other sizes, leaps, the shutter of every frame checked
 //   first   a first visit at 20 Mbit/s: the door, the first picture, the first scroll
-//   lean    which of the film's two sizes: by the window, by the line at the door, by a line that dies midway
+//   lean    which of the film's two sizes: by the window (and one that grows), by the line at the door, by a line that dies midway
 //   fall    what is left when the browser has less: the video alone, no graphics, reduced motion
 // Without a part all of them run, one after another. PASS or FAIL for each; exits 1 on a FAIL.
 // (The film's small sums, the living rest's curve and the counters: tools/qa/film-units.mjs.)
@@ -435,6 +435,33 @@ const run = {
         return ok(true, "this film has the one size");
       }
       ok(size === (full ? Math.max(...sizes) : Math.min(...sizes)), `a window of ${w}x${h} at ${d}: ${name}, ${size} wide`);
+      if (!full) {
+        // It grows: the whole film takes over, and nobody sees how.
+        await page.evaluate(() => {
+          window.__kinds = {};
+          const f = () => {
+            requestAnimationFrame(f);
+            const { kind } = window.__story.state();
+            window.__kinds[kind] = (window.__kinds[kind] ?? 0) + 1;
+          };
+          requestAnimationFrame(f);
+        });
+        const t0 = Date.now();
+        await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
+        while (Date.now() - t0 < 12000 && (await wide(page))[1] !== Math.max(...sizes)) await sleep(100);
+        const took = (Date.now() - t0) / 1000;
+        await sleep(1500);
+        for (let i = 0; i < 25; i++) {
+          await page.mouse.wheel({ deltaY: 160 });
+          await sleep(60);
+        }
+        const [now, big] = await wide(page);
+        const { kinds, mem, off } = await page.evaluate(() => {
+          const s = window.__story.state();
+          return { kinds: window.__kinds, mem: s.memory.textures, off: Math.abs(s.wanted - s.shown) };
+        });
+        ok(big === Math.max(...sizes) && !kinds.none && mem < 2.6e8, `the window grows to 1920x1080: ${now} after ${took.toFixed(1)} s, ${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(", ")}, ${(mem / 1e6).toFixed(0)} MB of textures, ${off.toFixed(2)} of a frame off`);
+      }
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }
@@ -495,6 +522,23 @@ const run = {
       }
       const off = out.map(([n, w]) => (n < 0 ? 0 : Math.abs(n - w)));
       ok(Math.max(...off) <= 3, `the video alone: within ${Math.max(...off).toFixed(1)} frames after a leap`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
+    // A browser that decodes, but whose card won't take the pictures: the video through the card.
+    {
+      const { browser, page, errs } = await open();
+      await page.evaluateOnNewDocument(() => {
+        const was = WebGL2RenderingContext.prototype.texImage2D;
+        WebGL2RenderingContext.prototype.texImage2D = function (...a) {
+          if (a.some((x) => x instanceof VideoFrame)) throw new TypeError("no VideoFrame here");
+          return was.apply(this, a);
+        };
+      });
+      await film(page, 4.28);
+      await sleep(1500);
+      const s = await page.evaluate(() => window.__story.state());
+      ok(s.codec === "tape" && s.kind === "tape" && Math.abs(s.shown - s.wanted) <= 3, `decoded pictures the card won't take: ${s.codec}, within ${Math.abs(s.shown - s.wanted).toFixed(1)} frames`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }

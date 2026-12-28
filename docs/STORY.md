@@ -191,7 +191,8 @@ Rules it keeps:
   graphics card decodes it, else H.264. The line is timed on the first few
   hundred kilobytes: too slow for the full size, and the lighter one starts
   instead. If the film runs dry later on, or the decoder can't keep up, the
-  lighter one takes over where the reader is.
+  lighter one takes over where the reader is; and a window that grows past
+  what the lighter one can fill gets the whole film.
 - **Only what is needed is fetched**: round the playhead first, then 45
   seconds of film ahead. Not everyone stays to the end.
 - Without WebCodecs the plain video goes through the same shader; without
