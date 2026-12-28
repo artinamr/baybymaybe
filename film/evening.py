@@ -17,7 +17,7 @@ import mats as M
 from lib import Rx, Ry, Rz, S, T
 
 FLOOR = 0.9
-SUN_P = 19.0                          # the low sun, through the door
+SUN_P = L.K("evsun", 17.0)                          # the low sun, through the door
 TX, TY = 1.25, -2.05                 # the table (0.05 m clear of the person's way out)
 LX, LY = 1.075, -2.095               # the lamp on it (person.SWITCH: the knob on its top)
 RISE = (95.4, 97.4)
@@ -80,10 +80,10 @@ class Evening:
         op = L.Mat("ev.opal")
         self.opal = op.node("ShaderNodeValue")
         self.opal.outputs[0].default_value = 4.0
-        op.bsdf((0.88, 0.86, 0.82), 0.22, coat=0.6, coat_rough=0.05, sss=0.0, emit=L.kelvin(2750), emit_strength=self.opal.outputs[0])
+        op.bsdf((0.88, 0.86, 0.82), 0.22, coat=0.6, coat_rough=0.05, sss=0.0, emit=(1.0, 0.70, 0.36), emit_strength=self.opal.outputs[0])        # (opal glass over a warm bulb: gold, not pink)
         add("ldome", L.lathe("ld", dome + inner, 128, mats=[op.done()]), (x, y, 0))
         self.knob = add("lknob", L.lathe("lk", [(0.011, 1.064), (0.0135, 1.067), (0.0145, 1.075), (0.0125, 1.083), (0.007, 1.087), (1e-3, 1.0875)], 40, mats=[br]), (x, y, 0))
-        self.lampl = L.light("ev.lamp", "POINT", (x, y, 0.925), 26, L.kelvin(2750), 0.05, coll=c)
+        self.lampl = L.light("ev.lamp", "POINT", (x, y, 0.925), 26, (1.0, 0.68, 0.36), 0.05, coll=c)
         self.lampl.parent = e
         # The laptop, shut: two thin slabs of aluminium with the hairline between them.
         al = M.steel("ev.alu", (0.72, 0.715, 0.71), 0.32)
@@ -145,6 +145,7 @@ class Evening:
         s.surface(em.outputs[0])
         o = L.obj("ev.sky", L.box("es", 2 * hw, 0.5, z1 - z0, mats=[s.done()]), c)
         o.location = (0, FAR + 0.25, (z0 + z1) / 2)
+        o.visible_shadow = False         # (it is a picture of the evening: the sun's light comes through it)
         # Its light, coming in at the door: low, warm, straight down the hall.
         self.sun = L.light("ev.sun", "SUN", (0, 60, 20), 1.0, L.kelvin(3300), 0.9, coll=c)
         self.sun_d = np.array(SUN) / np.linalg.norm(SUN)

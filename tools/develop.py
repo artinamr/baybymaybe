@@ -30,9 +30,7 @@ def lin(p):
 
 
 def grade_at(t):
-    g = look.grade(look.s5(t, 88.8, 93.6), look.night_at(t))
-    g["ev"] += 0.45 * look.ss(t, 88.9, 89.9) * (1 - look.ss(t, 90.8, 91.9))
-    return g
+    return look.grade_at(t)
 
 
 def read16(path):

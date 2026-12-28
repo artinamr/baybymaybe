@@ -15,7 +15,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = "C:/Nerodyn/Story film pictures"
 STILLS, FILM = f"{HOME}/Checking (stills)", f"{HOME}/Final film, every frame"
-PLATES = "C:/Nerodyn/story-film/final/plates"
+PLATES, LOOK = "C:/Nerodyn/story-film/final/plates", "C:/Nerodyn/story-film/final/look"
 
 
 def stills(src, name):
@@ -33,9 +33,22 @@ def stills(src, name):
 
 
 def film():
+    """Every plate that is there and not yet in the folder: developed at full size; and a small copy of each for looking a stretch through (final/look)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from PIL import Image
+
     os.makedirs(FILM, exist_ok=True)
+    os.makedirs(LOOK, exist_ok=True)
     r = subprocess.run([sys.executable, os.path.join(HERE, "develop.py"), PLATES, FILM], env={**os.environ, "ONLY_NEW": "1"}, capture_output=True, text=True, encoding="utf8")
     print((r.stdout.strip().splitlines() or r.stderr.strip().splitlines() or ["?"])[-1], "new in", FILM)
+
+    def small(f):
+        Image.open(os.path.join(FILM, f)).resize((640, 360), Image.LANCZOS).save(os.path.join(LOOK, f), quality=90)
+
+    there = set(os.listdir(LOOK))
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(small, [f for f in os.listdir(FILM) if f.endswith(".jpg") and f not in there]))
 
 
 if __name__ == "__main__":

@@ -1687,7 +1687,7 @@ def figure():
             a, b = k.rsplit("_", 1)
             _figure.setdefault(a, {})[b] = z[k]
         for q in _figure.values():
-            for k, t in (("V", float), ("I", int), ("W", float), ("J", int), ("N", int), ("O", float)):
+            for k, t in (("V", float), ("I", int), ("W", float), ("J", int), ("N", int), ("O", float), ("V2", float), ("I2", int), ("W2", float)):
                 if k in q:
                     q[k] = q[k].astype(t)
     return _figure
@@ -1706,7 +1706,18 @@ def shapes(P, folds):
         else:
             v = folds.at(P.cloth, q["V"]) if name == "cloth" else q["V"]
             out[name] = carry(blend(d, q["I"], q["W"]), v)
+        if "V2" in q:
+            down = np.repeat(cuffs_down(P.cloth), len(q["V"]) // 2)[:, None]
+            out[name] += (carry(blend(d, q["I2"], q["W2"]), q["V2"]) - out[name]) * down
     return out
+
+
+def cuffs_down(cloth):
+    """How far the knitted cuffs have come down the forearms, right and left (0 to 1): pushed up at the wheel, down with the sleeves once each arm hangs."""
+    k, whole = np.zeros(2), sum(w for _, _, w in cloth) or 1.0
+    for n, x, w in cloth:
+        k += w / whole * (np.zeros(2) if n in ("helm", "start") else np.array([smooth(x, 1.35, 2.25), smooth(x, 1.75, 2.65)]) if n == "off" else np.ones(2))
+    return k
 
 
 class Folds:

@@ -297,8 +297,8 @@ def bark_mat(part):
     _, r, _ = m.rgb(m.image(p % "arm", uv, data=True))
     n = m.normal_map(m.image(p % "nor_gl", uv, data=True), 1.0)
     h = m.node("ShaderNodeHueSaturation")
-    m.put(h.inputs["Saturation"], L.K("bark.sat", 0.72))
-    m.put(h.inputs["Value"], L.K("bark.val", 1.25))
+    m.put(h.inputs["Saturation"], L.K("bark.sat", 0.64))
+    m.put(h.inputs["Value"], L.K("bark.val", 1.80))
     m.put(h.inputs["Color"], c)
     m.bsdf(h.outputs[0], m.ramp(r, 0.55, 0.95), normal=n, spec=0.35)
     return m.done()
@@ -308,7 +308,8 @@ def cut_mat():
     """Where a limb was taken off, years ago: weathered as dark as the bark."""
     m = L.Mat("bark.cut")
     n = m.noise(16, 5, 0.6)
-    m.bsdf(m.mix(n, (0.055, 0.043, 0.033), (0.125, 0.100, 0.078)), 0.85, spec=0.2)
+    k = L.K("bark.val", 1.80) / 1.25
+    m.bsdf(m.mix(n, (0.055 * k, 0.043 * k, 0.033 * k), (0.125 * k, 0.100 * k, 0.078 * k)), 0.85, spec=0.2)
     return m.done()
 
 

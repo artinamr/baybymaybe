@@ -1,8 +1,8 @@
 {
- "id": "g1",
+ "id": "g2",
  "shards": 10,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=640 spp=8 z=1 frames=3840:4410"
+ "args": "w=640 spp=8 z=1 frames=2700:4800"
 }

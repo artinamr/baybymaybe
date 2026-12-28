@@ -276,7 +276,7 @@ def _china(m, fresh=0.0):
     SHED.append(m.shed)
     # By day each is its own white: chalk, oyster, a few of them stone. (What a wall of handmade tiles has, and a painted one has not.)
     v = m.add(tone, m.mul(m.sub(n, 0.5), 0.35))
-    lo, md, hi = L.K("tile.lo", (0.635, 0.606, 0.560)), L.K("tile.md", (0.735, 0.712, 0.668)), L.K("tile.hi", (0.805, 0.788, 0.748))
+    lo, md, hi = L.K("tile.lo", (0.715, 0.692, 0.655)), L.K("tile.md", (0.775, 0.756, 0.718)), L.K("tile.hi", (0.822, 0.808, 0.775))
     day = m.mix(m.ramp(v, 0, 1, 0.02, 0.36), lo, md)
     day = m.mix(m.ramp(v, 0, 1, 0.36, 0.98), day, hi)
     warm = m.mix(m.shed.outputs[0], warm, day)

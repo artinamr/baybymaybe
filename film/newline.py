@@ -623,7 +623,7 @@ WHITE = (0.875, 0.868, 0.852)        # one white: paper, glass, enamel, porcelai
 PALE = (0.26, 0.26, 0.27)            # a form not yet filled in
 LOW_SUN = (0.0399, 0.9946, 0.0958)   # towards the evening sun, through the door (evening.SUN)
 CLAY = (0.45, 0.395, 0.335)            # the bare body of a tile, where its glaze stops
-OWN = 0.05                           # white glass is never quite unlit: this much light of its own
+OWN = L.K("own", 0.05)                # white glass is never quite unlit: this much light of its own
 ASKED = 0.62                         # how bright Aroha's question is, in the night
 
 
@@ -1363,6 +1363,14 @@ class NewLine:
         # Whose they are: nobody twice in a row, and not Aroha near her own.
         order = np.concatenate([rng.permutation(np.arange(1, 32)) for _ in range(4)])[:n]
         self.tid = order.astype(float)
+        # A year on it is other people's turn (see `year_turn`): nobody who stood there before stands there still.
+        k = sam_s(137.0) + self.j * PITCH
+        arc = np.mod(k - s_at(12.0), LOOP)
+        self.seen_turn = arc < 23.8                    # from the left of the wide picture to the end of the bend
+        self.turn_t = np.where(self.seen_turn, 136.55 + arc / 11.0, 137.0)
+        new = np.setdiff1d(np.arange(1, 32), self.tid[self.seen_turn])
+        self.tid2 = self.tid.copy()
+        self.tid2[self.seen_turn] = np.random.default_rng(4).permutation(new)[: self.seen_turn.sum()]
         self.ttone = 0.45 + 0.5 * rng.random(n)
         self.line = L.Copies("nl.jobs", TL.mesh("job", [ch]), n, self.c)
         # Which slot reaches the shelf in time for the answer.
@@ -1643,6 +1651,9 @@ class NewLine:
         k = self.aj - 1
         AP, AQ = P[k].copy(), Q[k].copy()
         size[k] = 0.0
+        who, w = self.year_turn(t)
+        if w is not None:
+            Q = L.quat_mul(Q, L.quat_axis(np.tile([0, 0, 1.0], (self.n, 1)), 2 * math.pi * w))
         u = t - self.at
         if u > 0:
             D = 2 * 1.18 / float(speed(self.at))
@@ -1657,7 +1668,7 @@ class NewLine:
             AQ = np.array([1.0, 0, 0, 0])
         c = self.come(P[:, 0], t)
         P[:, 2] -= 0.016 * (1 - np.clip(c / 0.4, 0, 1))           # (a blank tile of the floor, until its name comes up)
-        self.line.set(pos=P, rot=Q, size=size, id=self.tid + 0.45 * (1 - np.clip((c - 0.25) / 0.75, 0, 1)), tone=self.ttone, glow=np.zeros(self.n))
+        self.line.set(pos=P, rot=Q, size=size, id=who + 0.45 * (1 - np.clip((c - 0.25) / 0.75, 0, 1)), tone=self.ttone, glow=np.zeros(self.n))
         m["jobs"].set(warm=ss(150.9, 154.2))        # as the great door opens
         m["aroha"].set(wipe=ss(B["ask"], B["ask"] + 0.55), lamp=ASKED * ss(B["ask"] - 0.05, B["ask"] + 0.60) * (1 - ss(116.9, 118.2)))
         self.aroha.location = AP
@@ -1684,6 +1695,19 @@ class NewLine:
         # It drops the last of it and stops, with one small knock.
         d = 0.045 * max(0.0, 1 - (v / 0.13) ** 2) if v < 0.13 else 0.010 * math.sin(min(1, (v - 0.13) / 0.12) * math.pi)
         return 1.0 + d
+
+    def year_turn(self, t):
+        """
+        The year of everyone else: a wave goes down the line, each tile turns once round itself and comes
+        back with another name. Returns whose each is, and how far round it has gone (None: nobody turns).
+        """
+        T, D = self.turn_t, 0.58
+        if t <= T.min():
+            return self.tid, None
+        who = np.where(t > T + np.where(self.seen_turn, D / 2, 0.0), self.tid2, self.tid)
+        u = np.clip((t - T) / D, 0, 1) * self.seen_turn
+        e = u * u * u * (u * (6 * u - 15) + 10)
+        return who, (e if ((e > 0) & (e < 1)).any() else None)
 
     def stand(self, p, h):
         """Jobs over the band, whichever way it is turned; until it reaches them they lie in the floor."""

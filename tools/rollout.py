@@ -30,7 +30,7 @@ ROOT = "C:/Nerodyn/story-film/final"
 STATE = os.path.join(ROOT, "state.json")
 MACHINES = 10
 MINUTES = 318                  # a machine takes no new picture after this long
-GUESS = 6.5                    # minutes a picture, until it is known
+GUESS = 7.0                    # minutes a picture, until it is known
 HOW = "w=1920 spp=14 ss=1.5 plates=1 z=1"
 
 
@@ -161,8 +161,8 @@ def bring(s, i):
     save(s)
     left = names - set(good)
     print(i, "back:", len(good), "good,", len(bad), "bad,", len(left), "not drawn this time,", f"{rate(s):.1f} min a picture", flush=True)
-    # A small graded copy to look at, and the plates made small on the disk.
-    for tool, *arg in (("develop.py", os.path.join(ROOT, "plates"), os.path.join(ROOT, "look"), "360"), ("keep.py", os.path.join(ROOT, "plates"))):
+    # Every picture at full quality into the owner's folder (and a small copy to look at), and the plates made small on the disk.
+    for tool, *arg in (("gallery.py", "film"), ("keep.py", os.path.join(ROOT, "plates"))):
         q = subprocess.run([sys.executable, os.path.join(HERE, tool), *arg], capture_output=True, text=True, encoding="utf8", env={**os.environ, "ONLY_NEW": "1"})
         print(" ", tool, (q.stdout.strip().splitlines() or q.stderr.strip().splitlines() or ["?"])[-1][:200], flush=True)
 
@@ -212,6 +212,10 @@ def again(a, b):
     n = 0
     for f in have():
         if re.fullmatch(r"\d{5}", f) and int(a) <= int(f) < int(b):
+            import gallery
+            p = os.path.join(gallery.FILM, f + ".jpg")
+            if os.path.exists(p):
+                os.remove(p)       # (it is made again from the new plate)
             for d, e in (("plates", ".jxl"), ("plates", ".png"), ("plates", ".z.png"), ("look", ".jpg")):
                 p = os.path.join(ROOT, d, f + e)
                 if os.path.exists(p):

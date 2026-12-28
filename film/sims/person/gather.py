@@ -11,7 +11,8 @@ MAKE = """make common view wheel_start nets measure body hand savegrip gripper g
 opt_helm way_check way_fit way_fit2 strip start_lab start_fit fall chain first_step splice bake publish in_place gather cam_table""".split()
 LOOK = """close_strip open_check fall_near reach_lg kinks arm_way feet_slide motion motion_strip motion_num motion_look speed_plot head_px head_still give_all give_num
 joins join_num tremble grip_check reach_check letgo_check cloth_jumps clear_need check_acts check_all sizes seen close crops sheet_of shot_next helm_legs lamp_num legs_num
-hand_way ankle_now foot_look away_num closure keys_of strip_jpg same_npz""".split()
+hand_way ankle_now foot_look away_num closure keys_of strip_jpg same_npz
+px_jolts camcorner through inside tall bell cuff_see hang_num waist waist_see crop_big pair mats_try zoom""".split()
 C = ["cloth.c", "cloth2.dll", "rast.c", "rast.dll", "build.py", "stub/corecrt.h", "stub/malloc.h"]
 files = {f + ".py": ROOT + "dev/" + f + ".py" for f in MAKE + LOOK}
 files.update({"c/" + f: ROOT + "dev/c/" + f for f in C})

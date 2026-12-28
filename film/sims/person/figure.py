@@ -84,7 +84,10 @@ if os.path.exists(WORK + "head.npz"):
 part("collar", *DT.collar(), U=DT.loft.uv.astype(np.float32))
 a = DT.cuff("R"); ua = DT.loft.uv
 c = DT.cuff("L"); uc = DT.loft.uv
-part("cuffs", np.concatenate([a[0], c[0]]), np.concatenate([a[1], c[1] + len(a[0])]), np.concatenate([a[2], c[2]]), U=np.concatenate([ua, uc]).astype(np.float32))
+# (and as they lie when the arms hang: come down to their full length; the ribs as far apart as the collar's, 76 round the arm)
+a2, c2 = DT.cuff("R", True), DT.cuff("L", True)
+i2, w2 = top(np.concatenate([a2[2], c2[2]]), 6)
+part("cuffs", np.concatenate([a[0], c[0]]), np.concatenate([a[1], c[1] + len(a[0])]), np.concatenate([a[2], c[2]]), U=(np.concatenate([ua, uc]) * [76 / 132, 1]).astype(np.float32), V2=np.concatenate([a2[0], c2[0]]).astype(np.float32), I2=i2.astype(np.uint8), W2=np.asarray(w2, np.float32))
 part("loops", *DT.loops(None))
 os.makedirs(OUTD, exist_ok=True)
 flat = {f"{a}_{b}": v for a, q in parts.items() for b, v in q.items()}

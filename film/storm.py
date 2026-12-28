@@ -183,10 +183,12 @@ class Storm:
         cy = np.concatenate([fy, np.full(nw, WALL_Y - TL.D / 2 - 0.004), uy])[:n]
         cz = np.concatenate([np.full(nf, FLOOR - TL.D / 2), WZ, np.full(nu, FLOOR - 0.10 - 0.05 * rng.random(nu))])[:n]
         m = len(cx)
-        tilt = L.quat_axis(np.concatenate([rng.normal(size=(m, 2)), np.zeros((m, 1))], 1), np.radians(np.abs(rng.normal(0, 0.42, m))))
+        # (By hand, but never so far askew that an edge goes down under the joint beside it.)
+        askew = lambda v: 0.50 * np.tanh(np.abs(v) / 0.50)
+        tilt = L.quat_axis(np.concatenate([rng.normal(size=(m, 2)), np.zeros((m, 1))], 1), np.radians(askew(rng.normal(0, 0.42, m))))
         flat = np.tile(TL.FLAT_DOWN, (m, 1))
         # (Blank side out: the back of a tile is +Y; turned round it faces the room.)
-        turned = L.quat_mul(L.quat_axis(np.concatenate([rng.normal(size=(m, 1)), np.zeros((m, 1)), rng.normal(size=(m, 1))], 1), np.radians(np.abs(rng.normal(0, 0.42, m)))), np.tile(L.quat_axis([0, 0, 1.0], math.pi), (m, 1)))
+        turned = L.quat_mul(L.quat_axis(np.concatenate([rng.normal(size=(m, 1)), np.zeros((m, 1)), rng.normal(size=(m, 1))], 1), np.radians(askew(rng.normal(0, 0.42, m)))), np.tile(L.quat_axis([0, 0, 1.0], math.pi), (m, 1)))
         self.floor_n = nf
         cq = np.where((self.kind == 1)[:, None], turned, L.quat_mul(tilt, flat))
         # Those the round of deck lies over go in under it, from the side.

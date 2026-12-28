@@ -29,20 +29,33 @@ def lerp(a, b, k):
     return a + (b - a) * k
 
 
-_DAY = dict(cev=-0.80, ccontrast=1.43, csat=1.18, shade=(0.940, 0.982, 1.085), sun=(1.022, 1.0, 0.966))
+# After that night the day has to feel like a relief: white is white, the shade is the sky's, the sun is gold.
+_DAY = dict(cev=-0.18, ccontrast=1.34, csat=1.18, shade=(0.880, 0.972, 1.150), sun=(1.022, 1.0, 0.966), knee=0.55, white=5.0)
+# And at the end of it, with the great door open, the hall sinks into its own dusk and the evening is outside.
+_LATE = dict(cev=-0.68, ccontrast=1.42, csat=1.18, shade=(0.800, 0.962, 1.300), sun=(1.022, 1.0, 0.966), knee=0.62, white=5.0)
 GRADES = {
     "night": dict(ev=1.50, contrast=1.68, sat=1.14, tint=(0.95, 1.0, 1.08), clean=0.0, **_DAY),
     "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, **_DAY),
     # Twelve past three in the morning, in the white hall: moonlight on china.
-    "small": dict(ev=-0.10, contrast=1.52, sat=1.12, tint=(0.90, 0.97, 1.13), clean=0.0, **_DAY),
+    "small": dict(ev=0.0, contrast=2.0, sat=1.18, tint=(0.84, 0.97, 1.20), clean=0.0, **_DAY),
+    "late": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, **_LATE),
 }
 SUN_E = 8.25      # the evening sun at full strength
 
 
-def grade(k, dark=0.0):
+def grade(k, dark=0.0, late=0.0):
     mix = lambda a, b, k: {q: tuple(lerp(x, y, k) for x, y in zip(a[q], b[q])) if isinstance(a[q], tuple) else lerp(a[q], b[q], k) for q in a}
     g = mix(GRADES["night"], GRADES["day"], k)
+    if late > 0:
+        g = mix(g, GRADES["late"], late)
     return mix(g, GRADES["small"], dark) if dark > 0 else g
+
+
+def grade_at(t):
+    """The colours of the picture at t: the same for the laptop, the farm and the pictures developed later."""
+    g = grade(s5(t, 88.8, 93.6), night_at(t), s5(t, 150.0, 155.0))
+    g["ev"] += 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))      # (in the eye of it there is only the moon: the lens opens a little)
+    return g
 
 
 # --------------------------------------------------------------------------
@@ -144,6 +157,24 @@ def sun_rgb(t):
 OPEN = (1, 1, 1, 1, 1, 0, 0, 0, 0, 0)     # which louvres stand open, out from the middle
 
 
+SWING = L.K("yswing", 0.30)       # how much the lean of the light changes in the year (0.98 of its height across, in December)
+
+
+def year_span():
+    import newline as NL
+
+    return NL.B["year"][0] - 0.35, NL.B["year"][1] + 0.40
+
+
+def year_at(t):
+    """The year in the new hall: (how far the sun has gone, 0 December .. 1 June .. 0 December; how fast time runs, 0..1)."""
+    a, b = year_span()
+    if not a < t < b:
+        return 0.0, 0.0
+    # (While days go by in every frame, the sun is not in one place but in many: its light is soft.)
+    return 0.5 - 0.5 * math.cos(2 * math.pi * (t - a) / (b - a)), s5(t, a, a + 1.0) * (1 - s5(t, b - 1.15, b))
+
+
 def sun_at(t):
     """(towards the sun, its colour, strength)"""
     if t < 98:
@@ -155,17 +186,16 @@ def sun_at(t):
         # The days that follow: a little higher, further round.
         k = s5(t, 117.0, 131.0)
         az, el, kel, e = lerp(66, 50, k), lerp(33, 38, k), lerp(4300, 4700, k), SUN_E
-        # And the year (tree.py): one slow swing over and back, as the sun really goes. High and white
-        # in summer, low and gold in autumn, low and pale in winter; nothing in it flashes.
-        import newline as NL
-
-        a, b = NL.B["year"]
-        u = (t - (a - 0.35)) / (b - a + 0.75)
-        if 0 < u < 1:
-            u -= 0.85 * math.sin(2 * math.pi * u) / (2 * math.pi)      # (it sets off and comes to rest gently)
-            U = (0.0, 0.10, 0.36, 0.62, 0.82, 1.0)
-            f = lambda *v: float(L.spline(np.array(U), np.array(v, float), u))
-            az, el, kel, e = f(50, 41, -6, -34, 8, 50), f(38, 44, 57, 35, 27, 38), f(4700, 4800, 5400, 3900, 5600, 4700), SUN_E * f(1, 1, 1.02, 1, 0.80, 1)
+        # And the year (tree.py): over and back once, as the sun really goes. High in December; low, gold and
+        # straight on in June. (The light goes over the wall evenly, and is soft while it goes.)
+        u, _ = year_at(t)
+        if u > 0:
+            el = 38 - 11 * u
+            az = math.degrees(math.asin((0.980 - SWING * u) * math.tan(math.radians(el))))
+            e = SUN_E * (1 - 0.05 * u)
+            gold = tuple(lerp(np.array(sun_rgb(t)), np.array((1.0, 0.80, 0.55)), u))
+            a, b = math.radians(az), math.radians(el)
+            return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), gold, e
     else:
         k = s5(t, 142.0, 152.0)
         az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k - 0.53 * s5(t, 150.4, 155.0))
@@ -189,6 +219,37 @@ def night_blades(x):
 
 LAMP_K = np.ones(len(H.LAMPS))
 LAMP_K[-1] = 0.42        # (the one over the heap hangs close)
+
+
+def roof_at(t, bx, sd, dark=0.0):
+    """How far each louvre is turned, in degrees: 0 shut; `edge` is on edge to the sun, wide open."""
+    n = len(bx)
+    pat = np.array(OPEN, float)[np.arange(n) % len(OPEN)]
+    edge = math.degrees(math.atan2(sd[2], -sd[0]))
+    # Over the tree the roof goes with the sun: whichever louvres it has to be, it stands in the
+    # light. While the story is there, the wall to its left (the bubble, the words) is in the shade.
+    # (In the year the louvres keep still, or every edge of the light would go in jumps: the light
+    # wanders, and over the tree they stand open as far as it goes.)
+    y, _ = year_at(t)
+    q = -0.980 if y > 0 else sd[0] / sd[2]
+    x = bx - (28.5 + q * (H.ROOF - 8.6))            # (from the middle of the crown, along the light)
+    gap = lambda a, b: np.clip((np.minimum(x - a, b - x) + 0.76) / 1.3, 0, 1)
+    pat = np.maximum(pat, gap(-8.6, 6.0))
+    k = s5(t, 127.5, 131.0) * (1 - s5(t, 145.0, 149.4))
+    if k > 0:
+        want = np.zeros(n)
+        for a, b in ((-60.0, -41.0), (-34.0, -26.0), (-15.0, -12.6), (-8.6, 6.0), (12.0, 15.0), (22.0, 40.0)):
+            want = np.maximum(want, gap(a, b))
+        a, b = (year_span()[i] for i in (0, 1))
+        w = s5(t, a, a + 1.3) * (1 - s5(t, b - 1.3, b))
+        far = SWING * (H.ROOF - 8.6)
+        want = lerp(want, np.maximum(np.where(np.abs(x - 6 - far / 2) < 9, 0, want), np.maximum(gap(-8.6, 6.0 + far), gap(22.0, 40.0))), w)
+        pat = lerp(pat, want, k)
+    go = np.clip((t - (87.7 + 0.030 * np.abs(bx))) / 1.5, 0, 1)
+    go = go * go * (3 - 2 * go)
+    if dark > 0:
+        edge = lerp(edge, 24.0, dark)
+    return night_blades(bx) * (1 - go) + go * (2.0 + (edge - 2.0) * pat * pat * (3 - 2 * pat))
 
 
 def lamps_at(t):
@@ -273,31 +334,14 @@ def at(t, w):
     r.key.hide_render = k < 1e-3
     # --- the louvres: night, a crack; then they open, from the middle out --------------
     sd, warm, e = sun_at(t)
-    n = len(h.blade_x)
-    pat = np.array(OPEN, float)[np.floor(np.abs(h.blade_x) / h.blade_w + 0.001).astype(int) % 10 if False else np.arange(n) % len(OPEN)]
-    edge = math.degrees(math.atan2(sd[2], -sd[0]))
-    # Over the tree the roof goes with the sun: whichever louvres it has to be, it stands in the
-    # light. While the story is there, the wall to its left (the bubble, the words) is in the shade.
-    x = h.blade_x - (28.5 + sd[0] / sd[2] * (H.ROOF - 8.6))            # (from the middle of the crown, along the light)
-    gap = lambda a, b: np.clip((np.minimum(x - a, b - x) + 0.76) / 1.3, 0, 1)
-    pat = np.maximum(pat, gap(-8.6, 6.0))
-    k = s5(t, 127.5, 131.0) * (1 - s5(t, 142.0, 145.0))
-    if k > 0:
-        want = np.zeros(n)
-        for a, b in ((-60.0, -41.0), (-34.0, -26.0), (-15.0, -12.6), (-8.6, 6.0), (12.0, 15.0), (22.0, 40.0)):
-            want = np.maximum(want, gap(a, b))
-        pat = lerp(pat, want, k)
-    go = np.clip((t - (87.7 + 0.030 * np.abs(h.blade_x))) / 1.5, 0, 1)
-    go = go * go * (3 - 2 * go)
-    if dark > 0:
-        edge = lerp(edge, 24.0, dark)
-    h.open_roof(night_blades(h.blade_x) * (1 - go) + go * (2.0 + (edge - 2.0) * pat * pat * (3 - 2 * pat)))
+    h.open_roof(roof_at(t, h.blade_x, sd, dark))
     # --- the sun -------------------------------------------------------------------------
     e = e * (1 - dark)
     r.aim(r.sun, sd)
     r.sun.data.energy = e
     r.sun.data.color = warm
-    r.sun.data.angle = math.radians(1.0)
+    disc = 1.0 + 4.0 * year_at(t)[1]
+    r.sun.data.angle = math.radians(disc)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
     r.sky.data.energy = L.K("sky", 7000.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
@@ -313,15 +357,12 @@ def at(t, w):
     M.turn(ss(t, 89.6, 95.2) if t < 100 else 1.0)
     M.shed(ss(t, 87.2, 89.4))
     # --- the air ------------------------------------------------------------------------------
-    g = grade(day, dark)
-    # (In the eye of it there is only the moon: the lens opens a little.)
-    open_ = 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))
-    g["ev"] += open_
-    air = dict(sigma=lerp(0.010, 0.0032, day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.0055, 0.006, 0.0078)), q)))
+    g = grade_at(t)
+    air = dict(sigma=lerp(0.010, L.K("dair", 0.0032), day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.0055, 0.006, 0.0078)), q)))
     # (The sun's and the moon's, each as strong as it is: one goes as the other comes.)
     shaft = []
     if e > 0.02:
-        shaft.append(dict(dir=tuple(sd), rgb=warm, power=e / SUN_E * lerp(0.50, 0.11, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0)))
+        shaft.append(dict(dir=tuple(sd), rgb=warm, power=e / SUN_E * lerp(0.50, L.K("dshaft", 0.11), ss(t, 93.0, 98.0)), gate=gate(h, sd, disc)))
     if r.moon.data.energy > 0.02:
         shaft.append(dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55)))
     ev = w.evening

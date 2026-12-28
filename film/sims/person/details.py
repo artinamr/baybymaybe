@@ -89,8 +89,11 @@ def collar():
     return V, F, np.tile(W, (len(prof), 1))
 
 
-def cuff(sd):
-    """A knitted cuff pushed up the forearm: 32 mm, a little loose at the end."""
+LONG = 0.080                     # metres: the knitted cuff at its full length
+
+
+def cuff(sd, down=False):
+    """A knitted cuff: pushed up the forearm (32 mm of it, a little loose at the end), or come down to its full length, as it is when the arm hangs."""
     s = sd.lower()
     E0, W0 = g.H(f"fore1_{s}"), g.H(f"hand_{s}")
     l2 = np.linalg.norm(W0 - E0)
@@ -98,7 +101,12 @@ def cuff(sd):
     m = 240
     r_ = BW[:, [g.i[f"fore1_{s}"], g.i[f"fore2_{s}"], g.i[f"arm2_{s}"]]].sum(1) > 0.9
     rings, Ws = [], []
-    for along, off in ((-0.0040, 0.0042), (-0.0036, 0.0062), (0.0030, 0.0072), (0.0120, 0.0066), (0.0220, 0.0060), (0.0290, 0.0058), (0.0318, 0.0048), (0.0312, 0.0034), (0.0280, 0.0028), (0.0120, 0.0028), (0.0000, 0.0030)):
+    prof = [(-0.0040, 0.0042), (-0.0036, 0.0062), (0.0030, 0.0072), (0.0075, 0.0069), (0.0120, 0.0066), (0.0170, 0.0063), (0.0220, 0.0060), (0.0258, 0.0059), (0.0290, 0.0058), (0.0318, 0.0048), (0.0312, 0.0034), (0.0280, 0.0028), (0.0120, 0.0028), (0.0000, 0.0030)]
+    if down:
+        # (the ends keep their roundness; between them it lies in a few soft waves)
+        far = lambda x: x if x < 0.004 else LONG - (0.0318 - x) if x > 0.0275 else np.interp(x, [0.004, 0.0275], [0.004, LONG - 0.0045])
+        prof = [(far(x), w + (0.0003 * np.sin(far(x) * 2 * np.pi / 0.031) if 0.004 < x < 0.0275 and w > 0.004 else 0.0) - (0.0006 if x > 0.0275 else 0.0)) for x, w in prof]
+    for along, off in prof:
         c = E0 + d2 * (l2 * GM.CUFF + along)
         R = GM.ring_at(c, d2, off, near=0.09, up=np.array([0, 0, 1.0]))
         R = GM.on_ring(R, np.arange(m) / m)
@@ -109,7 +117,7 @@ def cuff(sd):
 
 
 def loops(belt):
-    """Six belt loops and a plain buckle."""
+    """Six belt loops, a plain buckle, and the shirt's tail inside the belt."""
     rt = G["belt_t"]
     c = rt.mean(0)
     zt = rt[0, 2]
@@ -167,6 +175,21 @@ def loops(belt):
     r = 0.0022
     q = np.stack([p + pts + r * (np.cos(b) * o + np.sin(b) * np.array([0, 1.0, 0])) for b in np.arange(M) * 2 * np.pi / M])
     v, f = loft(q)
+    V.append(v); F.append(f + n)
+    # the shirt's tail: from its held edge down into the trousers, so that nobody looks into an empty shirt from above
+    n += len(v)
+    rs = G["belt_s"]
+    line = ((1.0505, 0.0, -0.0012), (1.0465, 0.0, -0.0004), (1.0410, 0.12, 0.0), (1.0350, 0.38, 0.0), (1.0300, 0.72, 0.0), (1.0265, 1.0, 0.0002), (1.0200, 1.0, 0.0010))
+    r = []
+    for z, k, w in line:
+        q = rs[:, :2] * (1 - k) + rt[:, :2] * k
+        o = q - q.mean(0)
+        r.append(np.c_[q + o / np.linalg.norm(o, axis=1, keepdims=True) * w, np.full(len(q), z)])
+    v, f = loft(np.array(r), close=False)
+    # (its good side is up and out)
+    p, u = v[f].mean(1), np.cross(v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]])
+    if u[:, 2].sum() < 0:
+        f = f[:, ::-1]
     V.append(v); F.append(f + n)
     V, F = np.concatenate(V), np.concatenate(F)
     return V, F, belt_weights(len(V))

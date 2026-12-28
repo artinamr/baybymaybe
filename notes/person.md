@@ -1,7 +1,7 @@
 # The person of the film: how they are made, how far it is, how to go on
 
 Written so that somebody who has never seen this work can carry on. Kept up to date at every natural stop.
-Last written: 29 December 2026, 00:58 (NZDT), at the stop for the night. Nothing is running. See "Where it stands" for what is finished and what is not.
+Last written: 29 December 2026, 12:05 (NZDT), in the middle of the day's work. See "Where it stands" for what is finished and what is not.
 
 ## What this is
 
@@ -16,7 +16,7 @@ At render time the film only needs these five files (all in `C:/Nerodyn/wt/farm/
 | `person.py` | the class `Person`, the skinning (numpy only) and ALL the acting (hand written, every pose is a function of time) |
 | `data/person/rig.npz` | 74 bones, the place of a bar in the closed hand (8 KB) |
 | `data/person/moves.npz` | tables the acting uses: `helm` (the body's way through one pull), `start` (the lunge the film opens with), `fall_r`, `fall_l` (how each arm falls after letting go) |
-| `data/person/figure.npz` | every part's points, faces and weights: clothes, pockets, belt, boots, hands, head, collar, cuffs, loops (4 MB) |
+| `data/person/figure.npz` | every part's points, faces and weights: clothes, pockets, belt, boots, hands, head, collar, cuffs, loops (4 MB). The cuffs are in it twice: pushed up on the forearm (`V`) and come down (`V2`, `I2`, `W2`); `cuffs_down` in `person.py` says which when |
 | `data/person/folds.npz` | the simulated folds of the clothes for every moment, packed into 400 shapes (41 MB) |
 
 They belong together: **always publish all five at once** (`publish.py`), never one alone. If `person.py` moves the body
@@ -88,6 +88,12 @@ A was begun from the end of B, S from the beginning of E: run B before A and E b
 `python make.py list` shows the times; go on with `python make.py from=<first step that is missing>`. Long steps (A 7.5
 minutes, E 4, S 5, B 2, bake 2) have to begin again from their own beginning. Their words are in `work/final/log/`.
 
+**The knitted cuffs.** The sleeve's end is held by a ring at 0.36 of the forearm (`garments.CUFF`). At the wheel the cuff is the short band that shows there. When
+an arm hangs, the blouse of the sleeve falls 50 to 65 mm past that ring and hid the cuff, so the sleeve ended like a bell; now a second, long shape of the cuff
+(`details.cuff(sd, down=True)`, to 84 mm past the ring) takes over while the arm falls (81 + 1.35 to 2.25 s right, 1.75 to 2.65 s left) and about 28 mm of it show.
+**The shirt's tail.** From above (89.6 to 95 s) one could look between belt and shirt into the hollow clothes; a strip from the shirt's held edge down inside the
+belt closes it (in `details.loops`). `inside.py` counts such places. **Seams**: the drawn seam line is only allowed where a seam is sewn (point attribute "sewn").
+
 The numbers that only live in `person.py` (found with `grip_fit.py`, `way_fit.py`, `way_fit2.py`, `start_lab.py`): the
 closed hand, the open hand, `OUT` and `LIFT` (the hands' way back round the wheel), `LUNGE`.
 
@@ -115,48 +121,42 @@ Then tell the coordinator the time. Never commit from here.
 | hands in the trousers | `give_all.py t0 t1 0.0333` | under 4 mm |
 | folds that jump | `cloth_jumps.py a:b ...` | nothing over the walk's own |
 | quick strips without Blender | `close_strip.py motion/x.png t0 t1 every across x0,y0,x1,y1 scale` (the film's own camera out of `work/cam.npz`; renew that with `tools/bl.py dev/cam_table.py` if `film/camera.py` changes) | look |
+| what moves by how many pixels from one film frame to the next, in the film's own camera | `px_jolts.py t0 t1` | no single high value |
+| skin through cloth, looks into empty clothes | `through.py t0 t1 step`, `inside.py t0 t1 step` | nothing over about 0.5 % of the figure |
+| how high the person stands in the 1920 picture | `tall.py t0 t1 step` | (to know where to look large) |
+| one moment large, 2880 wide, with other surfaces | `tools/bl.py dev/close.py -- out=DIR w=2880 spp=40 parts=.. shots=81.4@0.60:0.36:0.98:0.95,149.9@all mat=skin2` (`mats_try.py` holds the tries) | look |
+| before and after side by side | `pair.py out.png scale x0,y0,x1,y1 a.png b.png "a" "b"`, `crop_big.py` | look |
 | the real thing in motion | `tools/bl.py dev/motion.py -- out=DIR from= to= h=720 parts=hall,board,drive,person` with `NEWP=<lab>` from `C:/Nerodyn/wt/farm` | look |
 
-Blender only through `python tools/bl.py`, one at a time. **Never run `python -` with a heredoc: it hangs.** Write a file.
+Blender only through `python tools/bl.py`, one at a time. **Never run `python -` in any form: it hangs and burns a processor core until it is stopped.** Write a file.
 
-## Where it stands (29 December, 00:58, everything stopped)
+## Where it stands (29 December, 12:05)
 
-**In the film's folder** (`C:/Nerodyn/wt/farm/film/person.py` + `data/person/`): the set published on 28 December at 22:16.
-Whole, checked, accepted ("excellent"). Safe to render from. Nothing newer has been published, nothing is half copied.
+**In the film's folder** (`C:/Nerodyn/wt/farm/film/person.py` + `data/person/`): still the set published on 28 December at 22:16.
+Whole, checked, accepted ("excellent"). Safe to render from.
 
-**In work, whole but NOT published: `C:/Nerodyn/story-film/person/lab/`** (these five belong together):
-`person.py` (00:24), `data/person/moves.npz` (00:26), `folds.npz` (00:47), `figure.npz` and `rig.npz` (unchanged). The clothes in
-`folds.npz` were simulated with exactly this `person.py`. The acting (`person.py`, `moves.npz`, `rig.npz`) is also in
-git's folder (`film/sims/person/lab`, `kept`); `folds.npz` (41 MB) is only on this laptop and can be made again with
-`python make.py from=B` (25 minutes).
+**In work, NOT published: `C:/Nerodyn/story-film/person/lab/`** (these five belong together). New against the film's set:
 
-What is new in it against the film's set: a living base for the lamp, first steps without a hop, boots that roll on their own
-soles (feet neither slide nor sink), no dead stops while standing, knees that do not lock in the pulls, and the letting go
-rebuilt for the close-up camera (80.7 to 83.0 s): fingers open one after another, the right arm falls first, the left hangs in the
-air and follows about half a second later, the head goes down with the breath, the weight goes to the right foot before the left
-steps back.
+- from yesterday: a living base for the lamp, first steps without a hop, boots that roll on their own soles, no dead stops while standing, knees that do not lock in
+  the pulls, and the letting go rebuilt for the close-up camera (fingers open one after another, the right arm falls first, the left hangs in the air and follows
+  half a second later, the head goes down with the breath, the weight goes to the right foot before the left steps back);
+- today: the wrist no longer kicks when the hand comes to rest on the lamp (149.5 s; 34 to 9 m/s2); no more crack-like false seam lines over the shirt; the
+  knitted cuffs show under the hanging sleeves; the slit between belt and shirt is closed.
 
-Checked with numbers and good: joins 0.19 mm at most, grip -4.3 mm palm and -0.5 to -0.9 mm fingers, feet at most 3.7 mm a step,
-nothing in the floor, hands through the wheel nowhere, head never still for more than about a second, folds without jumps.
+The clothes of 146 to 160.3 s were simulated again today with the mended wrist (`make.py from=E to=splice`, 11:52), then `make.py only=bake` (running at the time of writing).
 
-Not done yet:
-1. Looked at in the film's own light: only nine frames so far, 80.5 to 81.3 s, in `out/person/motion/go/` (they look good).
-2. The speed curves of the whole film with this acting (stopped half way; nothing written).
-3. The strips, the 1920 frames, publishing, the report.
+Looked at large in the film's own light and good: the letting go 80.5 to 84.0, the looks up and down and the rising 85.2 to 98.4, the lamp 149 to 151, the walk 151.5 to 156.5.
 
 ## Next steps, in order
 
-1. The rest of the letting go, every third frame (pictures that are there are skipped; about 20 s each). From `C:/Nerodyn/wt/farm` in Git Bash:
+1. The checks of the table above once more on the new `folds.npz`; the speed curves of the whole film (`motion_num.py`, `motion_look.py`, `speed_plot.py`).
+2. Large and in motion, still to be looked at: 146.4 to 151.2, 157.6 to 160.3, 72.6 to 75.6 (`look_i.sh` draws them into `out/person/motion/{lamp,far,pull}-big`).
+3. The strips for 4 to 10, 72 to 80, 81 to 87.5, 148.5 to 156 s, and 1920 frames at final quality.
+4. Copy the five files from `lab` to `next`, `publish.py`, `in_place.py`; tell the coordinator the time and what changed.
+5. `gather.py`, this file brought up to date.
 
-       NEWP=C:/Nerodyn/story-film/person/lab FILM_STRICT=1 python tools/bl.py C:/Nerodyn/story-film/person/dev/shot_next.py -- out=C:/Nerodyn/story-film/out/person/motion/go w=1440 spp=12 frames=2415:2521:3 part=0.36,0.04,1,1 parts=hall,board,drive,person < /dev/null
-
-   then side by side: `python dev/strip_jpg.py C:/Nerodyn/story-film/out/person/motion/go C:/Nerodyn/story-film/out/person/motion/go-strip.png 6 0.5 0,0,1,1 2415 2520 3`
-2. `NEW=C:/Nerodyn/story-film/person/lab python dev/motion_num.py C:/Nerodyn/story-film/person/work/motion6.npz` (4 minutes), then `motion_look.py` on it: every corner in the curves.
-3. The same strips for 4 to 10, 72 to 80, 81 to 87.5 and 148.5 to 156 s (`motion.py`, or `shot_next.py` with `part=`). Every shot
-   with the person at least 700 px tall: 73 to 75.5, 80.5 to 84, 87 to 89.5, 145.5 to 151.5, 158.5 to 160 s; the fast moments at 60 a second.
-4. Mend what shows; `python make.py from=B` once more at the very end so that all clothes are of one piece; the checks above.
-5. Copy the five files from `lab` to `next`, `publish.py`, `in_place.py`; tell the coordinator the time, with the strips and the 1920 frames.
-6. `gather.py`, this file brought up to date.
+Proposed to the coordinator, not in the film: a hand-finished plaster for head and hands (`mats_try.py`, `mat=skin2`; pictures in `out/person/propose/`). Tried and advised against:
+a heavier weave (threads near the size of a pixel would shimmer), a light edge (no visible gain in the full frame), ears (a blank head with ears turns uncanny, and the rule says blank).
 
 ## Weak places
 
