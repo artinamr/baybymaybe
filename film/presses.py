@@ -280,7 +280,7 @@ def plate(w, h, d, r=0.02, e=0.006, seg=6, mat=None):
     return flatbar(L.rounded_rect(w, h, max(r, 1e-4), seg), d, e, 3, mat, (w, h))
 
 
-def nut(af, h, mat, seg=48):
+def nut(af, h, mat, seg=30):
     """A hexagon nut or bolt head, sat on the XY plane, its corners turned off at 30 degrees."""
     a = np.linspace(0, 2 * np.pi, seg, endpoint=False) + math.pi / seg * 0
     R = af / 2 / np.cos((a + math.pi / 6) % (math.pi / 3) - math.pi / 6)
@@ -298,9 +298,10 @@ def stud(af, mat, washer=None, th=None, tall=1.0):
     """A nut on its washer with the end of its stud showing."""
     h = af * 0.62 * tall
     w = 0.12 * af
-    p = [(turn([(0, 0), (af * 0.80, 0), (af * 0.80, w), (af * 0.3, w)], 0.05 * af, 40, mat=washer or mat), T()), (nut(af, h, mat), T(0, 0, w))]
+    sg = 40 if af > 0.09 else (30 if af > 0.045 else 20)
+    p = [(turn([(af * 0.76, 0), (af * 0.80, w * 0.2), (af * 0.80, w), (af * 0.3, w)], [0, 0, 0.05 * af, 0], sg, mat=washer or mat), T()), (nut(af, h, mat, 30 if af > 0.045 else 18), T(0, 0, w))]
     q = af * 0.29
-    p.append((turn([(q, w + h - 0.002), (q, w + h + 0.20 * af), (0, w + h + 0.20 * af)], 0.05 * af, 28, mat=th or mat), T()))
+    p.append((turn([(q, w + h - 0.002), (q, w + h + 0.20 * af), (0, w + h + 0.20 * af)], 0.05 * af, max(12, sg // 2), mat=th or mat, k=2), T()))
     return join(p)
 
 
@@ -380,40 +381,33 @@ def _drawing(name, f, args):
     g = globals()
     c = sorted((k, repr(v)) for k, v in g.items() if k.isupper() and isinstance(v, (int, float, tuple, list)))
     cl = [repr(q.cell_contents) for q in (f.__closure__ or ())]
-    src = inspect.getsource(f) + "".join(inspect.getsource(g[k]) for k in ("U", "I", "rect", "block", "drum", "bar2", "pour"))
+    src = inspect.getsource(f) + "".join(inspect.getsource(g[k]) for k in ("U", "I", "rect", "block", "drum", "bar2", "pour", "_thin", "_fill"))
     return name + "-" + hashlib.sha1(repr((src, c, cl, args)).encode()).hexdigest()[:12]
 
 
-def _corners(V, F3, F4, N, A, flat):
+def _corners(V, F, N, A, flat):
     """A Geo from a casting's points: rounded corners take the points' normals, flats their own."""
-    nl, al, o = [], [], 0
-    for F in (F3, F4):
-        m = F.shape[1]
-        P = V[F]
-        nf = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
-        if m == 4:
-            nf = nf + np.cross(P[:, 2] - P[:, 0], P[:, 3] - P[:, 0])
-        nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12)
-        ok = flat[o:o + len(F)]
-        o += len(F)
-        q, w = N[F].copy(), A[F].copy()
-        q[ok == 1] = nf[ok == 1][:, None]
-        w[ok > 0] = 0
-        nl.append(q.reshape(-1, 3))
-        al.append(w.reshape(-1, 2))
-    return Geo(V, np.concatenate([F3.ravel(), F4.ravel()]), np.concatenate([np.full(len(F3), 3), np.full(len(F4), 4)]), np.concatenate(nl), np.concatenate(al))
+    P = V[F]
+    nf = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12)
+    q, w = N[F].copy(), A[F].copy()
+    q[flat == 1] = nf[flat == 1][:, None]
+    w[flat > 0] = 0
+    return Geo(V, F.ravel(), np.full(len(F), 3), q.reshape(-1, 3), w.reshape(-1, 2))
 
 
-def pour(name, f, lo, hi, h, eps=0.0008):
+def pour(name, f, lo, hi, h, faces, eps=0.0008):
     """
-    A casting from its distance field: meshed on a grid of h, then every point
-    put exactly on the surface it describes. Kept in film/data, so the same
-    drawing is only ever poured once.
+    A casting from its distance field: meshed fine, on a grid of h; every true
+    plane found and set aside; the roundings and fillets between them thinned
+    to about `faces` triangles, long ones along each edge; every point then put
+    exactly on the surface it stands for, and the planes closed again. Kept in
+    film/data, so the same drawing is only ever poured once.
     """
-    key = _drawing(name, f, (h, eps, tuple(lo), tuple(hi)))
+    key = _drawing(name, f, (h, faces, eps, tuple(lo), tuple(hi)))
     if key in CAST:
         c = CAST[key]
-        return _corners(c["V"], c["T"], c["Q"], c["N"].astype(np.float32) / 32000.0, c["A"].astype(np.float32) / 255.0, c["f"])
+        return _corners(c["V"], c["T"], c["N"].astype(np.float32) / 32000.0, c["A"].astype(np.float32) / 255.0, c["f"])
     import openvdb as vdb
 
     lo, hi = np.asarray(lo, float) - 2.5 * h, np.asarray(hi, float) + 2.5 * h
@@ -439,6 +433,7 @@ def pour(name, f, lo, hi, h, eps=0.0008):
     g = vdb.FloatGrid(band)
     g.copyFromArray(A)
     pts, tri, quad = g.convertToPolygons(0.0, 0.0)
+    del A, B, g
     V = (lo + pts * h).astype(np.float32)
     E = np.array([[1, -1, -1], [-1, -1, 1], [-1, 1, -1], [1, 1, 1]], np.float32)
 
@@ -450,79 +445,126 @@ def pour(name, f, lo, hi, h, eps=0.0008):
             s += v
         return G / (4 * e), s
 
-    for _ in range(3):
-        G, _s = probe(V)
-        d = f(V[:, 0], V[:, 1], V[:, 2])
-        st = d[:, None] * G / np.maximum(np.sum(G * G, 1), 0.3)[:, None]
-        ln = np.linalg.norm(st, axis=1, keepdims=True)
-        V = V - st * np.minimum(1, h / np.maximum(ln, 1e-9))
+    def settle(V, n=3):
+        """Newton's way onto the surface."""
+        for _ in range(n):
+            G, _s = probe(V)
+            d = f(V[:, 0], V[:, 1], V[:, 2])
+            st = d[:, None] * G / np.maximum(np.sum(G * G, 1), 0.3)[:, None]
+            ln = np.linalg.norm(st, axis=1, keepdims=True)
+            V = V - st * np.minimum(1, h / np.maximum(ln, 1e-9))
+        return V
+
+    def look(V):
+        N, _s = probe(V)
+        return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+
+    V = settle(V)
+    N = look(V)
+    q = np.asarray(quad, np.int32).reshape(-1, 4)
+    F = np.concatenate([np.asarray(tri, np.int32).reshape(-1, 3), q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
+    nf = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    if np.sum(nf * N[F[:, 0]]) < 0:
+        F = F[:, ::-1].copy()
+    V, N, F, plane = _thin(V, N, F, faces, settle, look)
     e2 = 0.004
-    N, _s = probe(V)
-    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     _g, s = probe(V, e2)
     # The field's own curvature: 1/radius on an outside edge, less than nothing in a fillet.
     k = (s - 4 * f(V[:, 0], V[:, 1], V[:, 2])) / (2 * e2 * e2)
-    we, ca = np.clip((k - 8) / 34, 0, 1), np.clip((-k - 6) / 24, 0, 1)
-    out, flat = [], []
-    for F, m in ((tri, 3), (quad, 4)):
-        F = np.asarray(F, np.int32).reshape(-1, m)
-        if not len(F):
-            out.append(F)
-            continue
-        P = V[F]
-        nf = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
-        if m == 4:
-            nf = nf + np.cross(P[:, 2] - P[:, 0], P[:, 3] - P[:, 0])
-        if np.sum(nf * N[F[:, 0]]) < 0:
-            F = F[:, ::-1].copy()
-            P, nf = V[F], -nf
-        nf = nf / np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12)
-        # A face that lies in a flat is shaded flat right up to its corners, however soon the fillet starts.
-        c = P.mean(1, keepdims=True)
-        g1, _s = probe((c + (P - c) * 0.62).reshape(-1, 3))
-        g1 /= np.maximum(np.linalg.norm(g1, axis=1, keepdims=True), 1e-9)
-        flat.append((np.sum(g1.reshape(-1, m, 3) * nf[:, None], -1) > math.cos(math.radians(0.7))).all(1))
-        out.append(F)
-    W = np.stack([we, ca], 1).astype(np.float32)
-    T3, Q4, fl = _flats(V, out[0], out[1], N, flat[0] if len(out[0]) else np.zeros(0, bool), flat[-1])
-    used = np.zeros(len(V), bool)
-    used[T3.ravel()] = used[Q4.ravel()] = True
-    to = np.cumsum(used) - 1
-    V, N, W, T3, Q4 = V[used], N[used], W[used], to[T3].astype(np.int32), to[Q4].astype(np.int32)
-    CAST[key] = dict(V=V, T=T3, Q=Q4, N=np.round(N * 32000).astype(np.int16), A=np.round(W * 255).astype(np.uint8), f=fl)
+    W = np.stack([np.clip((k - 8) / 34, 0, 1), np.clip((-k - 6) / 24, 0, 1)], 1).astype(np.float32)
+    fl = np.where(plane, 2, 0).astype(np.uint8)
+    # What was left among the roundings but is flat all the same is shaded flat up to its corners.
+    r = np.flatnonzero(~plane)
+    P = V[F[r]]
+    nf = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-12)
+    c = P.mean(1, keepdims=True)
+    g1 = look((c + (P - c) * 0.62).reshape(-1, 3)).reshape(-1, 3, 3)
+    fl[r[(np.sum(g1 * nf[:, None], -1) > math.cos(math.radians(0.7))).all(1)]] = 1
+    CAST[key] = dict(V=V.astype(np.float32), T=F.astype(np.int32), N=np.round(N * 32000).astype(np.int16), A=np.round(W * 255).astype(np.uint8), f=fl)
     _NEW.append(name)
-    return _corners(V, T3, Q4, N, W, fl)
+    return _corners(V, F, N, W, fl)
 
 
-def _flats(V, T3, Q4, N, ft, fq, tol=1.2e-4):
-    """
-    Every true plane among the faces, however many cells it was cut into, made
-    of as few triangles as its outline allows. The points along its outline
-    stay, so nothing opens. Returns triangles, quads and a flag for each:
-    0 rounded, 1 near enough flat, 2 part of a merged plane.
-    """
+def _twins(F, n):
+    """For every directed edge of some triangles, the one that runs back along it (-1 at an open border)."""
+    a, b = F.ravel().astype(np.int64), np.roll(F, -1, 1).ravel().astype(np.int64)
+    key = np.minimum(a, b) * n + np.maximum(a, b)
+    o = np.argsort(key, kind="stable")
+    same = key[o][1:] == key[o][:-1]
+    t = np.full(len(a), -1)
+    e0, e1 = o[:-1][same], o[1:][same]
+    t[e0], t[e1] = e1, e0
+    return a, b, t
+
+
+def _loops(a, b):
+    """Directed edges joined end to end into closed rings."""
+    nxt = {}
+    for i, k in zip(a.tolist(), b.tolist()):
+        nxt.setdefault(i, []).append(k)
+    out = []
+    while nxt:
+        st = next(iter(nxt))
+        ln, cur = [st], nxt[st].pop()
+        if not nxt[st]:
+            del nxt[st]
+        while cur != st and cur in nxt:
+            ln.append(cur)
+            w = nxt[cur].pop()
+            if not nxt[cur]:
+                del nxt[cur]
+            cur = w
+        if len(ln) > 2:
+            out.append(np.array(ln))
+    return out
+
+
+def _fill(p, sizes):
+    """Triangles filling closed rings (points p, one ring after another), whatever lies inside an odd number of them."""
     from mathutils import Vector
-    from mathutils.geometry import tessellate_polygon
+    from mathutils.geometry import delaunay_2d_cdt
 
-    F = np.concatenate([np.concatenate([T3, T3[:, :1]], 1), Q4]).astype(np.int64)
+    e, o = [], 0
+    for k in sizes:
+        i = np.arange(k)
+        e.append(np.stack([o + i, o + (i + 1) % k], 1))
+        o += k
+    e = np.concatenate(e)
+    vs, _e, fs, back, _oe, _of = delaunay_2d_cdt([Vector(q) for q in p.tolist()], e.tolist(), [], 0, 1e-9)
+    back = np.array([b[0] if b else -1 for b in back])
+    vs = np.array([tuple(q) for q in vs])
+    t = np.array([f for f in fs if len(f) == 3], int).reshape(-1, 3)
+    c = vs[t].mean(1)
+    a, b = p[e[:, 0]], p[e[:, 1]]
+    odd = np.zeros(len(t), bool)
+    for s in range(0, len(t), 2000):
+        x, y = c[s:s + 2000, 0:1], c[s:s + 2000, 1:2]
+        up = (a[:, 1] > y) != (b[:, 1] > y)
+        d = np.where(b[:, 1] == a[:, 1], 1.0, b[:, 1] - a[:, 1])
+        odd[s:s + 2000] = (np.sum(up & (x < (b[:, 0] - a[:, 0]) * (y - a[:, 1]) / d + a[:, 0]), 1) % 2) == 1
+    t = back[t[odd]]
+    return t[(t >= 0).all(1)]
+
+
+def _thin(V, N, F, faces, settle, look):
+    """
+    Fewer triangles, the same casting. True planes are taken out whole, what is
+    left is thinned by Blender's own edge collapse, and each plane is closed
+    again from the border that remains. Returns points, normals, triangles and
+    which of them lie in a plane.
+    """
     P = V[F].astype(float)
-    nf = np.cross(P[:, 2] - P[:, 0], P[:, 3] - P[:, 1])
-    nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-15)
+    nf = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
+    ar = np.linalg.norm(nf, axis=1) / 2
+    nf /= np.maximum(2 * ar, 1e-15)[:, None]
     c0 = math.cos(math.radians(0.12))
     ok = (np.sum(N[F].astype(float) * nf[:, None], -1) > c0).all(1)
     m = len(F)
-    a, b = F.ravel(), np.roll(F, -1, 1).ravel()
-    f = np.repeat(np.arange(m), 4)
-    real = a != b
-    a, b, f = a[real], b[real], f[real]
-    key = np.minimum(a, b) * len(V) + np.maximum(a, b)
-    o = np.argsort(key, kind="stable")
-    same = key[o][1:] == key[o][:-1]
-    e0, e1 = o[:-1][same], o[1:][same]
-    twin = np.full(len(a), -1)
-    twin[e0], twin[e1] = e1, e0
-    j = ok[f[e0]] & ok[f[e1]] & (np.sum(nf[f[e0]] * nf[f[e1]], 1) > c0)
-    x, y = f[e0][j], f[e1][j]
+    _a, _b, tw = _twins(F, len(V))
+    f = np.repeat(np.arange(m), 3)
+    j = (tw >= 0) & ok[f] & ok[f[tw]] & (np.sum(nf[f] * nf[f[tw]], 1) > c0)
+    x, y = f[j], f[tw[j]]
     lab = np.arange(m)
     while True:
         k = np.minimum(lab[x], lab[y])
@@ -535,65 +577,91 @@ def _flats(V, T3, Q4, N, ft, fq, tol=1.2e-4):
             break
         lab = new
     lab = np.where(ok, lab, -1)
-    gone = np.zeros(m, bool)
-    outer = (twin < 0) | (lab[f] != lab[f[twin]])
+    # Which of them are worth taking out: true, and not small.
     order = np.argsort(lab, kind="stable")
     ids, first, cnt = np.unique(lab[order], return_index=True, return_counts=True)
-    eo = np.argsort(lab[f], kind="stable")
-    elab = lab[f][eo]
-    tris = []
+    planes, area = {}, {}
     for g, s0, c in zip(ids, first, cnt):
-        if g < 0 or c < 6:
+        i = order[s0:s0 + c]
+        if g < 0 or c < 24:
+            lab[i] = -1
             continue
-        idx = order[s0:s0 + c]
-        n = nf[idx].mean(0)
+        n = (nf[i] * ar[i, None]).sum(0)
         n /= np.linalg.norm(n)
-        q = V[np.unique(F[idx])].astype(float)
-        d = (q - q.mean(0)) @ n
-        if np.ptp(d) > tol:
+        d = V[np.unique(F[i])].astype(float) @ n
+        if np.ptp(d) > 1.5e-4:
+            lab[i] = -1
             continue
-        es = eo[np.searchsorted(elab, g):np.searchsorted(elab, g, "right")]
-        es = es[outer[es]]
-        nxt = {}
-        for i, k in zip(a[es].tolist(), b[es].tolist()):
-            nxt.setdefault(i, []).append(k)
-        loops = []
-        while nxt:
-            st = next(iter(nxt))
-            ln, cur = [st], nxt[st].pop()
-            if not nxt[st]:
-                del nxt[st]
-            while cur != st and cur in nxt:
-                ln.append(cur)
-                w = nxt[cur].pop()
-                if not nxt[cur]:
-                    del nxt[cur]
-                cur = w
-            if len(ln) > 2:
-                loops.append(ln)
+        planes[g], area[g] = (n, float(d.mean())), float(ar[i].sum())
+    # Two planes that meet in a bare corner, with no rounding between: the smaller stays with the roundings.
+    for g in sorted(planes, key=area.get, reverse=True):
+        if g not in planes:
+            continue
+        e = np.flatnonzero(lab[f] == g)
+        for q in np.unique(lab[f[tw[e][tw[e] >= 0]]]).tolist():
+            if q >= 0 and q != g and q in planes:
+                lab[lab == q] = -1
+                del planes[q]
+    rest = F[lab < 0]
+    used, inv = np.unique(rest, return_inverse=True)
+    me = L.mesh_from("thin", V[used], inv.reshape(-1, 3).astype(np.int32), None, True)
+    ob = L.obj("thin", me)
+    md = ob.modifiers.new("d", "DECIMATE")
+    md.ratio = min(1.0, faces / len(rest))
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    m2 = ev.to_mesh()
+    m2.calc_loop_triangles()
+    V2, F2 = np.zeros(len(m2.vertices) * 3, np.float32), np.zeros(len(m2.loop_triangles) * 3, np.int32)
+    m2.vertices.foreach_get("co", V2)
+    m2.loop_triangles.foreach_get("vertices", F2)
+    V2, F2 = V2.reshape(-1, 3), F2.reshape(-1, 3)
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    a, b, tw = _twins(F2, len(V2))
+    e = tw < 0
+    rings = _loops(b[e], a[e])  # (as the planes see them)
+    edge = np.zeros(len(V2), bool)
+    edge[a[e]] = edge[b[e]] = True
+    V3 = V2.copy()
+    V3[~edge] = settle(V2[~edge], 3)
+    N3 = look(V3)
+    # Planes that are one and the same in space are closed together.
+    same = {}
+    for g, (n, d) in planes.items():
+        for q in same:
+            if np.dot(q[0], n) > 0.999999 and abs(q[1] - d) < 2e-4:
+                same[q].append(g)
+                break
+        else:
+            same[(tuple(n), d)] = [g]
+    keys = list(same)
+    nn, dd = np.array([k[0] for k in keys]), np.array([k[1] for k in keys])
+    mine = {i: [] for i in range(len(keys))}
+    for r in rings:
+        dev = np.abs(V3[r].astype(float) @ nn.T - dd).max(0) + 1e-3 * (1 - (N3[r].astype(float) @ nn.T).mean(0))
+        mine[int(np.argmin(dev))].append(r)
+    tris = []
+    for i, rs in mine.items():
+        n, d = nn[i], dd[i]
+        if not rs:
+            continue
         u = np.cross(n, [0.0, 0.0, 1.0] if abs(n[2]) < 0.9 else [1.0, 0.0, 0.0])
         u /= np.linalg.norm(u)
         v = np.cross(n, u)
-        flat2 = [[Vector((float(V[i] @ u), float(V[i] @ v), 0.0)) for i in ln] for ln in loops]
-        al = np.array([i for ln in loops for i in ln])
-        t = tessellate_polygon(flat2)
-        if not t:
-            continue
-        t = al[np.array(t)]
-        p = V[t].astype(float)
+        al = np.concatenate(rs)
+        V3[al] -= ((V3[al].astype(float) @ n - d)[:, None] * n).astype(np.float32)
+        N3[al] = n
+        t = al[_fill(np.stack([V3[al].astype(float) @ u, V3[al].astype(float) @ v], 1), [len(q) for q in rs])]
+        p = V3[t].astype(float)
         cr = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
-        # (It must cover exactly what it replaces.)
-        p4 = P[idx]
-        want = 0.5 * np.linalg.norm(np.cross(p4[:, 2] - p4[:, 0], p4[:, 3] - p4[:, 1]), axis=1).sum()
-        if abs(0.5 * np.linalg.norm(cr, axis=1).sum() - want) > 2e-3 * want + 1e-7:
-            continue
-        t = np.where((cr @ n < 0)[:, None], t[:, ::-1], t)
-        tris.append(t)
-        gone[idx] = True
-    k3 = ~gone[:len(T3)]
-    k4 = ~gone[len(T3):]
-    new = np.concatenate(tris).astype(np.int32) if tris else np.zeros((0, 3), np.int32)
-    return np.concatenate([T3[k3], new]), Q4[k4], np.concatenate([ft[k3].astype(np.uint8), np.full(len(new), 2, np.uint8), fq[k4].astype(np.uint8)])
+        want = sum(area[g] for g in same[keys[i]])
+        got = 0.5 * np.linalg.norm(cr, axis=1).sum()
+        if abs(got - want) > 0.03 * want + 1e-4:
+            print(f"    a plane did not close: {got:.4f} of {want:.4f} m2, n {np.round(n, 2)}", flush=True)
+        tris.append(np.where((cr @ n < 0)[:, None], t[:, ::-1], t))
+    T = np.concatenate(tris) if tris else np.zeros((0, 3), int)
+    return V3, N3, np.concatenate([F2, T]), np.concatenate([np.zeros(len(F2), bool), np.ones(len(T), bool)])
 
 
 def cast_load():
@@ -604,7 +672,7 @@ def cast_load():
     try:
         z = np.load(p)
         for i, k in enumerate(z["keys"]):
-            CAST[str(k)] = {q: z[f"{i}.{q}"] for q in "VTQNAf"}
+            CAST[str(k)] = {q: z[f"{i}.{q}"] for q in "VTNAf"}
     except (OSError, KeyError, ValueError):
         CAST.clear()
 
@@ -1309,9 +1377,9 @@ def sam_print(t):
 USED = {}
 
 
-def cast(name, f, lo, hi, h, mat):
-    USED.setdefault(name, set()).add(_drawing(name, f, (h, 0.0008, tuple(lo), tuple(hi))))
-    return pour(name, f, lo, hi, h).of(mat)
+def cast(name, f, lo, hi, h, mat, faces):
+    USED.setdefault(name, set()).add(_drawing(name, f, (h, faces, 0.0008, tuple(lo), tuple(hi))))
+    return pour(name, f, lo, hi, h, faces).of(mat)
 
 
 def rod(r, a, b, axis, mat, e=0.004, seg=40):
@@ -1502,20 +1570,19 @@ def relief(rings, top, tall, inked, metal, e=0.0011, run=0.0022):
 
 # ---- what stands still, and is the same three times
 MOD_ = 2 * RP / NT
-H_BIG, H_MID, H_FINE = 0.016, 0.011, 0.008
 
 
 def body_geo():
     """Everything on a press that never moves and is alike on all three."""
     en, st, br, ir = ENAMEL(), STEEL(along="Z"), BRASS(), IRON()
     P = []
-    front = cast("portal", portal_f, (-2.0, -0.36, 0.88), (2.0, 0.36, 7.40), H_BIG, en)
+    front = cast("portal", portal_f, (-2.0, -0.36, 0.88), (2.0, 0.36, 7.40), 0.0125, en, 64000)
     P += [(front, T(0, FY, 0)), (front, T(0, RY, 0) @ Rz(180))]
-    P.append(cast("bridge", bridge_f, (-1.55, -0.08, 3.70), (1.55, 1.58, 5.98), 0.0125, en))
-    P.append(cast("rear", rear_f, (-1.68, 1.44, 5.40), (1.36, 2.56, 6.12), 0.0125, en))
-    P.append(cast("anvil", anvil_f, (-1.42, 0.88, 2.26), (1.42, 1.60, 3.05), 0.0135, en))
-    P.append(cast("bracket", bracket_f, (-1.54, -0.10, 2.70), (1.54, 0.66, 3.40), 0.0095, en))
-    P.append(cast("side", side_f, (-1.62, -0.10, 0.88), (1.62, 1.60, 1.82), 0.0165, en))
+    P.append(cast("bridge", bridge_f, (-1.55, -0.08, 3.70), (1.55, 1.58, 5.98), 0.0110, en, 30000))
+    P.append(cast("rear", rear_f, (-1.68, 1.44, 5.40), (1.36, 2.56, 6.12), 0.0120, en, 18000))
+    P.append(cast("anvil", anvil_f, (-1.42, 0.88, 2.26), (1.42, 1.60, 3.05), 0.0125, en, 15000))
+    P.append(cast("bracket", bracket_f, (-1.54, -0.10, 2.70), (1.54, 0.66, 3.40), 0.0085, en, 26000))
+    P.append(cast("side", side_f, (-1.62, -0.10, 0.88), (1.62, 1.60, 1.82), 0.0150, en, 13000))
 
     # The liner's work on the front portal: a gold line, and an ivory hair inside it.
     y = FY - WEB - 0.0007
@@ -1708,7 +1775,7 @@ def wheel_geo():
     """The flywheel on its shaft. Origin on the shaft, at the wheel's middle."""
     en, st = ENAMEL(), STEEL(along="Y")
     R = WHEEL_R
-    w = cast("wheel", wheel_f(R, 0.185, 0.105, 0.215, 0.150, 6, 0.42, 0.074, 0.048, 0.070, 0.044, 0.0, 0.018, 0.050), (-R, -0.16, -R), (R, 0.16, R), 0.0145, en)
+    w = cast("wheel", wheel_f(R, 0.185, 0.105, 0.215, 0.150, 6, 0.42, 0.074, 0.048, 0.070, 0.044, 0.0, 0.018, 0.050), (-R, -0.16, -R), (R, 0.16, R), 0.0115, en, 30000)
     P = [w]
     # The tread and the two lips of the rim are turned bright.
     P.append(turn([(R - 0.020, -0.1062), (R - 0.003, -0.1062), (R + 0.0022, -0.100), (R + 0.0022, 0.100), (R - 0.003, 0.1062), (R - 0.020, 0.1062)], 0.002, 180, "Y", STEEL("press.tread", "Y", 0.15, 1.05)))
@@ -1730,7 +1797,7 @@ def wheel_geo():
 def crank_geo():
     """The crank, its pin straight up. Origin on the main shaft, in the disc's middle plane (y = 0.42)."""
     en, st = ENAMEL(), STEEL(along="Y")
-    c = cast("crank", crank_f, (-0.42, -0.08, -0.42), (0.42, 0.08, 0.42), 0.0085, en)
+    c = cast("crank", crank_f, (-0.42, -0.08, -0.42), (0.42, 0.08, 0.42), 0.0075, en, 13000)
     P = [c, collar(0.408, 0.4172, -0.052, 0.052, "Y", STEEL("press.tread", "Y", 0.15, 1.05), 0.004, 120)]
     P += [band(0.373, 0.379, -0.0607, GOLD(), 120)]
     P.append(rod(0.079, -0.074, 0.430, "Y", st, 0.006, 56))
@@ -1747,7 +1814,7 @@ def crank_geo():
 def rod_geo():
     """The connecting rod, standing on its lower pin."""
     st, br = STEEL("press.rod", "Z", 0.17, 0.95), BRASS()
-    r = cast("rod", rod_f, (-0.18, -0.07, -0.13), (0.18, 0.07, LROD + 0.18), 0.0075, st)
+    r = cast("rod", rod_f, (-0.18, -0.07, -0.13), (0.18, 0.07, LROD + 0.18), 0.0062, st, 13000)
     P = [r, (collar(0.0625, 0.101, -0.0585, 0.0585, "Y", br, 0.004), T(0, 0, LROD)), collar(0.0405, 0.067, -0.0525, 0.0525, "Y", br, 0.004)]
     n = stud(0.040, st, st)
     for s in (-1, 1):
@@ -1760,7 +1827,7 @@ def rod_geo():
 def yoke_geo():
     """The yoke. Origin on its pin, in the rod's plane."""
     en, st, br = ENAMEL(), STEEL(along="Y"), BRASS()
-    y = cast("yoke", yoke_f, (-0.72, -0.11, -0.16), (0.72, 0.11, 0.16), 0.0085, en)
+    y = cast("yoke", yoke_f, (-0.72, -0.11, -0.16), (0.72, 0.11, 0.16), 0.0072, en, 14000)
     P = [y, rod(0.0400, -0.118, 0.118, "Y", st, 0.004, 40)]
     P.append((turn([(0, 0), (0.066, 0), (0.066, 0.010), (0.058, 0.016), (0, 0.016)], 0.004, 40, mat=br), T(0, -0.100, 0) @ Rx(90)))
     P.append((stud(0.030, st, None), T(0, -0.116, 0) @ Rx(90)))
@@ -1798,7 +1865,7 @@ def spring_geo():
 def rocker_geo():
     """What the die is carried by, as it stands at the blow. Origin on the rocker shaft."""
     en, st = ENAMEL(), STEEL(along="X")
-    r = cast("rocker", rocker_f, (-0.48, -0.16, -0.66), (0.48, 0.18, 0.13), 0.0095, en)
+    r = cast("rocker", rocker_f, (-0.48, -0.16, -0.66), (0.48, 0.18, 0.13), 0.0078, en, 17000)
     P = [r, rod(0.060, -1.235, 1.235, "X", st, 0.006, 48)]
     pin = involute(NT, MOD_, 0.156, STEEL("press.teeth", "Z", 0.20, 0.85))
     for s in (-1, 1):
@@ -1887,7 +1954,7 @@ def drum_geo():
 def pulley_geo(R, name):
     """A flat-belt pulley on X, its arms swept, its face crowned and bright."""
     f = wheel_f(R, 0.052, 0.098, 0.098, 0.125, 5, 0.40, 0.040, 0.026, 0.034, 0.022, 0.0, 0.010, 0.026)
-    w = cast(name, f, (-R, -0.13, -R), (R, 0.13, R), 0.0125, IRON())
+    w = cast(name, f, (-R, -0.13, -R), (R, 0.13, R), 0.0095, IRON(), 10000)
     P = [(w, Rz(-90))]
     P.append(turn([(R - 0.012, -0.0985), (R - 0.001, -0.0985), (R + 0.0015, -0.095), (R + 0.0050, 0), (R + 0.0015, 0.095), (R - 0.001, 0.0985), (R - 0.012, 0.0985)], 0.0015, 128, "X", STEEL("press.face", "X", 0.16, 0.9)))
     P.append((stud(0.028, STEEL(along="Z"), None), T(0.070, 0, 0.096)))

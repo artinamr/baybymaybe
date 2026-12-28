@@ -26,6 +26,9 @@ X0, X1 = -58.0, 58.0
 BAY = 7.6
 DOOR_W, DOOR_H = 8.4, 8.6
 
+SOUTH_Y = -29.4
+ISLE, ISLE_Y = 1.02, -2.38   # the round of deck that stays, under the person
+
 LAMPS = [(-44.0, 6.6), (-36.5, 6.6), (-16.4, 6.6), (-10.9, 6.6), (-8.4, 12.0), (-5.4, 6.6), (0.0, 7.5), (5.4, 6.6), (10.9, 6.6), (16.4, 6.6), (22.0, 6.6), (28.5, 8.6)]
 
 
@@ -42,7 +45,7 @@ class Hall:
     # ------------------------------------------------------------------
     def floor_and_deck(self):
         c = self.c
-        f = L.obj("floor", L.box("floor", X1 - X0, 60, 0.2, mats=[M.floor()]), c)
+        f = L.obj("floor", L.box("floor", X1 - X0, 60, 0.2, mats=[M.floor()]), L.collection("oldfloor", c))
         f.location = (0, -12, -0.1)
         self.floor = f
         d = L.collection("deck", c)
@@ -73,6 +76,21 @@ class Hall:
         m = M.wall()
         h = ROOF + 1
         side = (X1 - X0 - DOOR_W) / 2
+        o = L.obj("wall.south", L.box("wall.south", X1 - X0, 0.5, h, mats=[m]), c)
+        o.location = (0, SOUTH_Y - 0.25, h / 2)
+        # Under the old floor: the pit it goes down into (built, but never seen, until it does).
+        p = L.collection("pit", c)
+        self.pit = p
+        pm = M.wall("pitwall", 0.86, False)
+        for nme, sx, sy, x, y in (("n", X1 - X0, 0.5, 0, WALL_Y + 0.25), ("s", X1 - X0, 0.5, 0, SOUTH_Y - 0.25), ("e", 0.5, 46, X1, -7), ("w", 0.5, 46, X0, -7)):
+            L.obj("pit." + nme, L.box("pit." + nme, sx, sy, 20, mats=[pm]), p).location = (x, y, -10.02)
+        # What the person stands on: a column of the old deck, left behind.
+        isl = L.lathe("island", [(1e-3, 0.0), (ISLE, 0.0), (ISLE, -0.10)], 96, mats=[M.planks()], smooth=False)
+        drum = L.lathe("islanddrum", [(ISLE - 0.02, -0.10), (ISLE - 0.02, -0.16), (ISLE - 0.10, -0.20), (0.42, -0.32), (0.34, -0.55), (0.34, -20.0)], 96, mats=[M.lacquer()])
+        for me in (isl, drum):
+            o = L.obj(me.name, me, p)
+            o.location = (0.0, ISLE_Y, DECK)
+        p.hide_render = True
         for s in (-1, 1):
             o = L.obj("wall", L.box("wall", side, 0.5, h, mats=[m]), c)
             o.location = (s * (DOOR_W / 2 + side / 2), WALL_Y + 0.25, h / 2)
@@ -87,7 +105,7 @@ class Hall:
         """Laced steel columns: two channels held together by riveted diagonals."""
         c = L.collection("columns", self.c)
         self.cols = c
-        lac = M.lacquer("column", (0.010, 0.0105, 0.012), 0.22, 0.3, False)
+        lac = M.lacquer("column", (0.010, 0.0105, 0.012), 0.22, 0.3, False, True)
         H = 13.6
         ch = [(-0.05, -0.17), (0.05, -0.17), (0.05, -0.145), (-0.026, -0.145), (-0.026, 0.145), (0.05, 0.145), (0.05, 0.17), (-0.05, 0.17)]
         chan = L.extrude("chan", ch, H, 0.004, 1, axis="Z")
@@ -121,7 +139,7 @@ class Hall:
     def roof(self):
         """Trusses across, and between them long louvres that turn to let the evening in."""
         c = L.collection("roof", self.c)
-        lac = M.lacquer("column", (0.010, 0.0105, 0.012), 0.22, 0.3, False)
+        lac = M.lacquer("column", (0.010, 0.0105, 0.012), 0.22, 0.3, False, True)
         depth = 44.0
         yc = WALL_Y - depth / 2
         z0, z1 = ROOF - 2.4, ROOF - 0.5
@@ -136,14 +154,14 @@ class Hall:
         tr = L.join("truss", parts)
         tr.materials.clear()
         tr.materials.append(lac)
-        xs = np.arange(-7, 8) * BAY
+        xs = np.array([s * (BAY * (i + 0.5) + 0.9) for i in range(7) for s in (-1, 1)])  # over the columns
         cp = L.Copies("trusses", tr, len(xs), c)
         cp.set(pos=np.stack([xs, np.zeros(len(xs)), np.zeros(len(xs))], 1), rot=np.tile([1.0, 0, 0, 0], (len(xs), 1)))
         # The louvres: five blades a bay, each the depth of the hall.
         self.blade_w = BAY / 5
         prof = [(-0.5, 0.0), (-0.42, 0.05), (0.0, 0.085), (0.42, 0.05), (0.5, 0.0), (0.42, -0.012), (-0.42, -0.012)]
         prof = [(x * self.blade_w * 1.05, z) for x, z in prof]
-        blade = L.extrude("blade", prof, depth, 0.004, 1, axis="Y", mats=[M.lacquer("blade", (0.02, 0.02, 0.022), 0.2, 0.7)])
+        blade = L.extrude("blade", prof, depth, 0.004, 1, axis="Y", mats=[M.lacquer("blade", (0.02, 0.02, 0.022), 0.2, 0.7, True, True)])
         xs = np.arange(-7 * 5, 7 * 5) * self.blade_w + self.blade_w / 2
         self.blade_x = xs
         self.blades = L.Copies("louvres", blade, len(xs), c)
@@ -153,6 +171,7 @@ class Hall:
     def open_roof(self, deg):
         """Turn the louvres: degrees for each blade (0 shut, 90 on edge)."""
         n = len(self.blade_x)
+        self.blade_deg = np.broadcast_to(np.asarray(deg, float), (n,)).copy()
         a = np.radians(np.broadcast_to(np.asarray(deg, float), (n,)))
         q = np.stack([np.cos(a / 2), np.zeros(n), np.sin(a / 2), np.zeros(n)], 1)
         self.blades.set(pos=np.stack([self.blade_x, np.full(n, self.blade_y), np.full(n, ROOF)], 1), rot=q)
@@ -161,9 +180,9 @@ class Hall:
     def door(self):
         """Two leaves of riveted plate, taller than a house, on rollers."""
         c = L.collection("door", self.c)
-        lac = M.lacquer("doorframe", (0.010, 0.010, 0.012), 0.5, 0.5)
+        lac = M.lacquer("doorframe", (0.010, 0.010, 0.012), 0.5, 0.5, True, True)
         w, h = DOOR_W / 2, DOOR_H
-        parts = [(L.box("p", w, 0.06, h, 0.006, 1, [M.plate()]), T(0, 0, h / 2))]
+        parts = [(L.box("p", w, 0.06, h, 0.006, 1, [M.plate("doorplate", day=True)]), T(0, 0, h / 2))]
         for x in (-w / 2 + 0.14, 0.0, w / 2 - 0.14):
             parts.append((L.box("st", 0.24, 0.12, h, 0.014, 2, [lac]), T(x, -0.05, h / 2)))
         for z in (0.16, h * 0.27, h * 0.5, h * 0.75, h - 0.16):
@@ -222,6 +241,7 @@ class Hall:
                     o.visible_shadow = False
             s = L.light(f"lamp{i}.pool", "SPOT", (0, 0, 0.02), 1900, warm, 0.10, spot=112, blend=0.55, coll=c)
             s.parent = e
+            e["z0"] = z
             # (What the shade throws back up on itself and the air round it.)
             g = L.light(f"lamp{i}.fill", "POINT", (0, 0, -0.06), 60, warm, 0.09, coll=c)
             g.parent = e
@@ -238,6 +258,17 @@ class Hall:
             for o in l["e"].children:
                 if o.type == "LIGHT":
                     o.hide_render = hidden
+
+    def raise_lamps(self, up):
+        """Drawn up on their flexes, metres each; past the roof they are gone."""
+        up = np.broadcast_to(np.asarray(up, float), (len(self.lampo),))
+        for l, u in zip(self.lampo, up):
+            z = l["z"] + float(u)
+            l["e"].location[2] = z
+            gone = z > ROOF - 0.8
+            for o in l["e"].children:
+                if o.type != "LIGHT":
+                    o.hide_render = gone
 
     def swing_lamps(self, deg):
         """Swing each on its flex (degrees, along the line)."""

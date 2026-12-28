@@ -1,0 +1,294 @@
+"""
+THE STORM. Every job the line ever dropped lifts off the floor, goes round the
+person once in a slow hurricane, and comes down in order: the floor of the new
+hall, laid from their feet outward, and then its back wall.
+
+Pure numpy, a pure function of t. Each tile knows where it lay and which place
+it will take; its way between them is worked out backwards from that place, so
+it arrives over it already moving with the wind and settles without a turn.
+
+    s = Storm(pos, rot, id, tone)
+    p, q, size, clean = s.at(t)
+    s.blow(eye)        keeps the lens clear
+"""
+import math
+
+import numpy as np
+
+import lib as L
+import tile as TL
+
+CX, CY = 0.0, -2.35          # the person: the eye of it
+FLOOR = 0.9
+WALL_Y = 15.0
+DOOR = (4.75, 9.2)           # half its width and its height, with the frame
+SHAKE = 85.9                 # they start to tremble
+LIFT = 87.0                  # and to rise
+LAY = 90.9                   # the first is laid at the person's feet
+PX, PY = TL.W + 0.008, TL.H + 0.008
+SPIN = 5.2                   # metres a second, everywhere: the arms wind up by themselves
+
+
+def s5(u):
+    u = np.clip(u, 0, 1)
+    return u * u * u * (u * (u * 6 - 15) + 10)
+
+
+def ss(u, a=0.0, b=1.0):
+    u = np.clip((u - a) / (b - a), 0, 1)
+    return u * u * (3 - 2 * u)
+
+
+# --------------------------------------------------------------------------
+# the wind's own coordinates: rings that are round near the person and stretch
+# to the shape of the hall further out
+# --------------------------------------------------------------------------
+def _ry(q, up):
+    a = np.where(up, 12.3, 25.0)
+    return a * np.tanh(q / a)
+
+
+def ring(q, th, up=None):
+    s = np.sin(th)
+    return CX + q * np.cos(th), CY + _ry(q, s > 0) * s
+
+
+def unring(x, y):
+    """The ring a place is on, and the angle."""
+    dx, dy = x - CX, y - CY
+    lo, hi = np.full(np.shape(dx), 1e-3), np.full(np.shape(dx), 400.0)
+    up = dy > 0
+    for _ in range(44):
+        m = (lo + hi) / 2
+        f = (dx / m) ** 2 + (dy / np.maximum(_ry(m, up), 1e-6)) ** 2
+        lo, hi = np.where(f > 1, m, lo), np.where(f > 1, hi, m)
+    q = (lo + hi) / 2
+    # (Past the last ring that fits, the hall's edge: held there.)
+    q = np.minimum(q, 75.0)
+    return q, np.arctan2(dy / _ry(q, up), dx / q)
+
+
+def front(q):
+    """When the floor is laid at ring q: slowly round the feet, then away to the walls."""
+    return LAY + 2.35 * (1 - np.exp(-q / 9.0)) + 1.75 * q / 56.0
+
+
+def pair(A, B):
+    """
+    One of B for each of A, near it: both clouds halved again and again along
+    their longer side, and the halves matched. (Close to the least total way.)
+    """
+    out = np.empty(len(A), int)
+    todo = [(np.arange(len(A)), np.arange(len(B)))]
+    while todo:
+        a, b = todo.pop()
+        if len(a) <= 2:
+            out[a] = b
+            continue
+        k = int(np.argmax(np.ptp(A[a], axis=0) + np.ptp(B[b], axis=0)))
+        h = len(a) // 2
+        a, b = a[np.argpartition(A[a, k], h)], b[np.argpartition(B[b, k], h)]
+        todo += [(a[:h], b[:h]), (a[h:], b[h:])]
+    return out
+
+
+# --------------------------------------------------------------------------
+class Storm:
+    def __init__(self, pos, rot, id=None, tone=None, seed=5):
+        n = self.n = len(pos)
+        rng = np.random.default_rng(seed)
+        self.p0, self.q0 = np.asarray(pos, float), np.asarray(rot, float)
+        self.id = rng.integers(0, 32, n) if id is None else np.asarray(id)
+        self.tone = rng.random(n) if tone is None else np.asarray(tone, float)
+        # --- the places --------------------------------------------------------
+        nx, ny = int(114 / PX), int(43.0 / PY)
+        X, Y = np.meshgrid((np.arange(nx) - nx / 2 + 0.5) * PX, WALL_Y - 0.03 - (np.arange(ny) + 0.5) * PY)
+        fx, fy = X.ravel(), Y.ravel()
+        nf = len(fx)
+        # The wall: laid like the floor, up to the roof, round the door.
+        wx = (np.arange(nx) - nx / 2 + 0.5) * PX
+        wz = FLOOR + (np.arange(int(17.7 / PY)) + 0.5) * PY
+        WX, WZ = np.meshgrid(wx, wz)
+        WX, WZ = WX.ravel(), WZ.ravel()
+        ok = ~((np.abs(WX) < DOOR[0] + PX / 2) & (WZ < DOOR[1] + PY / 2))
+        WX, WZ = WX[ok], WZ[ok]
+        nw = len(WX)
+        # What is over lies under the floor, a second layer (the first to be laid).
+        nu = max(0, n - nf - nw)
+        k = rng.choice(nf, nu, replace=nu > nf)
+        ux, uy = fx[k] + PX * 0.5 * (1 - 2 * (rng.random(nu) < 0.5)), fy[k] + PY * 0.5
+        self.kind = np.concatenate([np.zeros(nf, int), np.ones(nw, int), np.full(nu, 2)])[:n]
+        cx = np.concatenate([fx, WX, ux])[:n]
+        cy = np.concatenate([fy, np.full(nw, WALL_Y - TL.D / 2 - 0.004), uy])[:n]
+        cz = np.concatenate([np.full(nf, FLOOR - TL.D / 2), WZ, np.full(nu, FLOOR - 0.10 - 0.05 * rng.random(nu))])[:n]
+        m = len(cx)
+        tilt = L.quat_axis(np.concatenate([rng.normal(size=(m, 2)), np.zeros((m, 1))], 1), np.radians(np.abs(rng.normal(0, 0.42, m))))
+        flat = np.tile(TL.FLAT_DOWN, (m, 1))
+        # (Blank side out: the back of a tile is +Y; turned round it faces the room.)
+        turned = L.quat_mul(L.quat_axis(np.concatenate([rng.normal(size=(m, 1)), np.zeros((m, 1)), rng.normal(size=(m, 1))], 1), np.radians(np.abs(rng.normal(0, 0.42, m)))), np.tile(L.quat_axis([0, 0, 1.0], math.pi), (m, 1)))
+        self.floor_n = nf
+        cq = np.where((self.kind == 1)[:, None], turned, L.quat_mul(tilt, flat))
+        cz = cz + np.where(self.kind == 0, rng.normal(0, 0.0014, m), 0)
+        # --- when each is laid -----------------------------------------------------
+        dy = cy - CY
+        q, th = unring(cx, CY + np.where(dy > 0, 11.0 * np.tanh(dy / 11.0), 21.0 * np.tanh(dy / 21.0)))
+        far, an = np.hypot(cx - CX, dy), np.arctan2(dy, cx - CX)
+        sw = np.mod(3 * an / (2 * np.pi) + 1.15 * np.log1p(far), 1.0)     # the front comes round in three tongues
+        b = front(far) + 0.42 * sw * ss(far, 0.6, 4.0) + rng.uniform(0, 0.10, m)
+        b = np.where(self.kind == 2, b - 0.32, b)
+        wr = np.hypot(cx * 0.8, (cz - 4.0) * 1.0)
+        b = np.where(self.kind == 1, 93.5 + 3.0 * (wr / 48.0) ** 0.75 + 0.35 * np.mod(2 * np.arctan2(cz - 4.0, cx) / (2 * np.pi) + 0.6 * np.log1p(wr), 1.0) + rng.uniform(0, 0.12, m), b)
+        # --- which tile takes which place: the one that lies where the wind will want it --
+        qc, tc = q, th
+        eye = 7.4
+        qo = np.sqrt(eye ** 2 + (0.92 * qc) ** 2)
+        # (A wall tile's ring is the one that passes in front of its place.)
+        qw = np.sqrt(eye ** 2 + 1.05 * cx ** 2) + 1.5
+        qo = np.where(self.kind == 1, qw, qo)
+        tc = np.where(self.kind == 1, np.arccos(np.clip((cx - CX) / qw, -1, 1)), tc)
+        w = SPIN / (qo + 1.5)
+        # Where the wind has it as it lifts: each tile takes the nearest of those.
+        ox, oy = ring(qo, tc - w * (b - (LIFT + 1.9)))
+        pick = pair(self.p0[:, :2] * (1.0, 1.3), np.stack([ox, oy * 1.3], 1))
+        g = lambda v: v[pick]
+        self.kind, self.b = g(self.kind), g(b)
+        self.p1, self.q1 = np.stack([g(cx), g(cy), g(cz)], 1), g(cq)
+        self.qo, self.tc, self.w = g(qo), g(tc), g(w)
+        self.wr = g(wr)
+        # --- when each rises: from the person outward, the top ones first ------------------
+        gx, gy = np.round(self.p0[:, 0] / 1.2).astype(int), np.round(self.p0[:, 1] / 1.2).astype(int)
+        cell = (gx - gx.min()) * 4096 + (gy - gy.min())
+        top = np.zeros(cell.max() + 1)
+        np.maximum.at(top, cell, self.p0[:, 2])
+        deep = np.clip((top[cell] - self.p0[:, 2]) / 0.9, 0, 1.6)
+        d0 = np.hypot(self.p0[:, 0] - CX, self.p0[:, 1] - CY)
+        self.a = LIFT + 1.30 * (d0 / 50.0) ** 0.8 + 0.55 * deep + rng.uniform(0, 0.42, n)
+        self.up_t = 1.9 + 0.7 * rng.random(n)
+        # --- its own height, sway, roll -------------------------------------------------------
+        u = rng.random(n)
+        self.h = 2.2 + 12.6 * u ** 1.05
+        self.sway = rng.uniform(0, 2 * np.pi, (n, 3))
+        self.jit = rng.normal(0, 1, (n, 3))
+        self.ph = rng.uniform(0, 2 * np.pi, n)
+        self.dn = 2.15 + 0.55 * rng.random(n)
+        self.dn = np.where(self.kind == 2, self.dn - 0.3, self.dn)
+
+    # ----------------------------------------------------------------------
+    def wind(self, t):
+        """Where the wind has each tile at t (n,3), and which way it is going."""
+        qo, w = self.qo, self.w
+        left = self.b - t
+        th = self.tc - w * left
+        # Five arms: the tiles crowd together in them.
+        n = 5
+        arm = n * th + 2.4 * np.log(qo) + 0.45 * t
+        k = 0.80 * ss(t, LIFT + 0.4, LIFT + 2.4)
+        th2 = th + k * np.sin(arm) / n
+        # The eye narrows and the whole thing sinks as it is used up.
+        s = np.sin(self.sway[:, 0] + 0.7 * t)
+        q = qo * (1 + 0.035 * s)
+        x, y = ring(q, th2)
+        z = self.h * (0.62 + 0.38 * ss(t, LIFT + 0.6, LIFT + 3.4)) + 0.35 * np.sin(self.sway[:, 1] + 0.9 * t)
+        z = z * (0.80 + 0.20 * np.clip(qo / 22.0, 0, 1)) + 0.9 * np.cos(arm) * k
+        # (Nothing flies into the board, or through the wall.)
+        y = np.where(z > 8.6, np.minimum(y, 10.4 + 1.2 * np.tanh((y - 10.4) / 3)), np.minimum(y, 13.6))
+        return np.stack([x, y, np.clip(z, 1.35, 16.2)], 1), th2, arm
+
+    def facing(self, t, th, arm):
+        """Along the wind, and all of them rolling together, in waves: a shoal that turns."""
+        c, s = np.cos(th), np.sin(th)
+        yaw = np.arctan2(c, -s)                      # the way it flies
+        roll = 1.15 * t + 1.4 * np.sin(arm * 0.4 + 0.8 * t) + 0.55 * self.jit[:, 0] + 0.16 * self.p1[:, 2] + 0.055 * self.qo
+        pitch = 0.20 * self.jit[:, 1] + 0.12 * np.sin(self.sway[:, 2] + 1.3 * t)
+        Z = np.tile([0, 0, 1.0], (self.n, 1))
+        q = L.quat_mul(L.quat_axis(Z, yaw), L.quat_axis(np.tile([1.0, 0, 0], (self.n, 1)), roll))
+        return L.quat_mul(q, L.quat_axis(np.tile([0, 0, 1.0], (self.n, 1)), pitch))
+
+    def at(self, t, eye=None):
+        n = self.n
+        p, q = self.p0.copy(), self.q0.copy()
+        # 1. They tremble.
+        e = ss(t, SHAKE, LIFT) * (t < self.a)
+        if e.max() > 0:
+            f = 9.0 + 3.0 * self.jit[:, 0]
+            hop = np.abs(np.sin(f * (t - SHAKE) * 2.1 + self.ph))
+            p[:, 2] += 0.022 * e * hop
+            q = L.quat_mul(L.quat_axis(self.jit + 1e-6, 0.030 * e * np.sin(f * 1.7 * (t - SHAKE) + self.ph)), q)
+        # 2. They rise into the wind.
+        W, th, arm = self.wind(t)
+        F = self.facing(t, th, arm)
+        u = np.clip((t - self.a) / self.up_t, 0, 1)
+        w1 = u * u * (3 - 2 * u) * (0.35 + 0.65 * u)          # it takes hold slowly
+        lift = self.p0.copy()
+        lift[:, 2] += 2.6 * u * u
+        P = lift + (W - lift) * w1[:, None]
+        m = u > 0
+        p[m] = P[m]
+        q[m] = L.slerp(q[m], F[m], ss(u, 0.04, 0.85)[m])
+        # 3. They come down to their places.
+        d = self.dn
+        v = np.clip((t - (self.b - d)) / d, 0, 1)
+        m = v > 0
+        if m.any():
+            wall = self.kind == 1
+            hover = self.p1.copy()
+            hover[:, 2] += np.where(wall, 0.0, 0.42)
+            hover[:, 1] -= np.where(wall, 0.55, 0.0)
+            w2 = s5(np.clip(v / 0.90, 0, 1))
+            w2 = 1 - (1 - w2) ** 1.25
+            D = p + (hover - p) * w2[:, None]
+            last = np.clip((v * d - (d - 0.20)) / 0.20, 0, 1)
+            D += (self.p1 - hover) * (last * last)[:, None]
+            p[m] = D[m]
+            q[m] = L.slerp(q[m], self.q1[m], ss(v, 0.30, 0.90)[m])
+        done = t >= self.b
+        p[done], q[done] = self.p1[done], self.q1[done]
+        if eye is not None:
+            p = self.clear(p, np.asarray(eye, float), done | (t < self.a))
+        return p, q
+
+    def clear(self, p, eye, still, r=2.7):
+        """They part round the lens."""
+        d = p - eye
+        k = np.linalg.norm(d, axis=1)
+        push = r * np.exp(-((k / r) ** 2) * 1.1) * ~still
+        return p + d / np.maximum(k, 1e-3)[:, None] * push[:, None]
+
+    def flowing(self, t):
+        return LIFT < t < float(self.b.max())
+
+
+END = 97.6                   # everything has landed
+
+
+# --------------------------------------------------------------------------
+# the works go down
+# --------------------------------------------------------------------------
+SINK = (88.5, 92.1)
+DEPTH = 17.5
+
+
+def sink(t):
+    """How far the old works have gone down (metres)."""
+    u = np.clip((t - SINK[0]) / (SINK[1] - SINK[0]), 0, 1)
+    return DEPTH * float(s5(u ** 0.94))
+
+
+if __name__ == "__main__":
+    import time
+
+    rng = np.random.default_rng(1)
+    n = 36000
+    P = np.stack([rng.uniform(-56, 56, n), np.where(rng.random(n) < 0.55, rng.uniform(-22, -4, n), rng.uniform(3, 14.5, n)), rng.uniform(0.05, 1.8, n)], 1)
+    Q = L.quat_axis(rng.normal(size=(n, 3)), rng.uniform(0, 3, n))
+    a = time.time()
+    s = Storm(P, Q)
+    print("kinds", np.bincount(s.kind), "built", round(time.time() - a, 2), "last laid", s.b.max().round(2), "wall", s.b[s.kind == 1].min().round(2), s.b[s.kind == 1].max().round(2))
+    prev = None
+    for t in np.arange(86, 98, 0.5):
+        a = time.time()
+        p, q = s.at(t)
+        dt = time.time() - a
+        p2, _ = s.at(t + 1 / 60)
+        v = np.linalg.norm(p2 - p, axis=1) * 60
+        print(f"{t:5.1f} {dt * 1000:4.0f} ms  z {p[:, 2].min():5.2f}..{p[:, 2].max():5.2f}  y {p[:, 1].min():6.1f}..{p[:, 1].max():5.1f}  speed mean {v.mean():5.1f} 99% {np.percentile(v, 99):5.1f} max {v.max():5.1f}  laid {(t >= s.b).mean():.2f}")

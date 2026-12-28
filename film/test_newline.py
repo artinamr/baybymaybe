@@ -22,10 +22,10 @@ import lib as L
 # the hall by day: a stand-in for the lead's
 # --------------------------------------------------------------------------
 # az: from straight behind the camera (0) round to the line's start (90); el: up.
-RIG = dict(az=62.0, el=30.0, k=(1.0, 0.72, 0.45), e=17.0, soft=1.2, sky=8500.0, skyc=(0.42, 0.66, 1.0), world=0.6, air=0.07, sigma=0.002, amb=0.01, open=(1, 1, 1, 1, 1, 0, 0, 0, 0, 0))
+RIG = dict(az=62.0, el=30.0, k=(1.0, 0.72, 0.45), e=22.0, soft=1.2, sky=4800.0, skyc=(0.42, 0.66, 1.0), world=0.32, air=0.07, sigma=0.002, amb=0.01, open=(1, 1, 1, 1, 1, 0, 0, 0, 0, 0))
 
 
-DAY = dict()                          # what I would change in the day grade
+DAY = dict(ev=0.25, contrast=1.5, sat=1.05, tint=(0.965, 1.0, 1.055))                          # what I would change in the day grade
 
 
 def colour(k):
@@ -187,7 +187,8 @@ def views(N):
         "close": (123.4, lambda t: ((6.6, -0.75, 5.0), (7.35, 2.35, 5.15), 46)),
         "stars": (136.2, lambda t: ((22, -8, 4.5), (23.7, 3.3, 4.9), 40)),
         "wide": (124.0, lambda t: ((0, -24, 4), (0, 6, 5.4), 62)),
-        "rise": (95.6, lambda t: ((-14, -17, 3.4), (-2, 3, 5.0), 60)),
+        "rise": (95.6, lambda t: ((-13, -15.5, 3.2), (-3, 4, 4.4), 62)),
+        "near": (94.6, lambda t: ((-1.5, -5.2, 2.6), (1.8, 1.2, 1.9), 52)),
         "bend": (133.0, lambda t: ((19.5, -4.2, 5.2), (25.5, 3.6, 4.2), 52)),
         "thread": (107.0, lambda t: ((-14.6, -0.55, 3.95), (-9.0, 1.2, 3.75), 40)),
         "shelf": (115.9, lambda t: ((-7.6, -2.6, 3.9), (-6.95, 0.05, 3.5), 38)),

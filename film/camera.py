@@ -79,6 +79,58 @@ key(77.6, (0.0, -22.6, 4.0), (0, 6.0, 6.4), 52)
 key(80.4, (0.0, -23.6, 4.1), (0, 6.0, 6.4), 52)
 
 
+# --- the turn --------------------------------------------------------------------------
+# Creeping in on the person as the lamps go; low behind them as the tiles tremble; then
+# round and up through the eye of the storm until we look straight down on them, and back
+# out and down to where the film began, by daylight. (The climb is worked out in `eye_of`.)
+key(83.6, (0.0, -21.0, 3.7), (0, 4.0, 5.4), 52)
+key(86.0, (0.0, -10.6, 2.35), (0, 0.4, 3.5), 54)
+key(87.6, (0.0, -7.6, 1.75), (0, -0.6, 3.6), 58)
+TURN = (88.0, 95.0)     # between these the climb takes over, blended in and out
+key(95.6, (0.0, -14.6, 12.4), (0, -0.6, 3.6), 62)
+key(97.2, (0.0, -22.6, 5.6), (0, 4.6, 5.9), 55)
+key(98.6, (0.0, -24.2, 4.3), (0, 6.0, 6.5), 52)
+
+
+def nsam(t):
+    import newline as NL
+
+    p = np.array(NL.sam_at(t)[0], float).reshape(-1)[:3]
+    return p
+
+
+# --- the page that is already open ---------------------------------------------------------
+key(100.2, (-23.5, -11.0, 4.5), (-24.0, 0.75, 4.3), 50)
+rel(101.4, (-3.1, -3.4, 0.75), (3.4, 0.05, 0.9), 54, nsam)
+rel(102.6, (-3.05, -0.74, 0.40), (4.4, 0.06, 0.42), 54, nsam)
+rel(104.2, (-3.0, -0.70, 0.36), (4.4, 0.04, 0.20), 54, nsam)
+rel(105.6, (-2.9, -0.72, 0.38), (4.4, 0.3, 0.34), 53, nsam)
+rel(106.8, (-1.6, -3.0, 0.55), (3.4, 0.8, 0.8), 50, nsam)
+# --- the reply ------------------------------------------------------------------------------
+key(108.6, (-10.1, -7.9, 4.25), (-10.0, 2.0, 4.75), 42)
+key(112.6, (-9.0, -7.7, 4.25), (-9.0, 2.2, 4.70), 41)
+key(114.6, (-8.0, -3.6, 4.05), (-7.4, 0.6, 3.85), 42)
+key(116.6, (-7.7, -2.9, 3.95), (-7.0, 0.3, 3.62), 41)
+# --- once --------------------------------------------------------------------------------------
+rel(119.4, (0.6, -6.6, 1.05), (2.6, 1.2, 1.0), 48, nsam)
+rel(121.4, (-0.3, -6.4, 1.1), (0.9, 1.6, 1.28), 47, nsam)
+rel(125.0, (-0.6, -6.4, 1.1), (0.6, 1.6, 1.30), 46, nsam)
+rel(128.8, (-0.6, -6.4, 1.1), (0.5, 1.6, 1.30), 46, nsam)
+# --- a year on ------------------------------------------------------------------------------------
+key(131.6, (21.6, -7.4, 4.5), (22.9, 2.4, 4.75), 43)
+key(136.4, (22.4, -7.6, 4.5), (23.6, 2.6, 4.85), 41)
+key(138.4, (20.0, -11.6, 5.2), (22.2, 3.0, 5.4), 48)
+key(140.8, (22.6, -7.4, 4.5), (24.4, 2.8, 4.7), 42)
+# --- six o'clock --------------------------------------------------------------------------------------
+key(143.4, (12.0, -12.6, 4.4), (4.0, 1.6, 4.2), 50)
+key(146.0, (2.0, -9.6, 2.7), (0.1, -0.6, 2.9), 46)
+key(149.6, (1.5, -7.6, 2.35), (0.35, -1.6, 2.15), 44)
+key(152.0, (0.4, -10.4, 2.6), (0.0, 2.0, 3.2), 46)
+key(155.0, (0.0, -13.2, 2.9), (0.0, 9.0, 4.3), 46)
+key(158.0, (0.0, -10.6, 3.4), (0.0, 15.0, 5.0), 40)
+key(160.0, (0.0, -7.6, 3.9), (0.0, 15.0, 5.4), 34)
+
+
 def _tan(T, V):
     """Fritsch and Butland's monotone tangents, for keys at uneven times."""
     h = np.diff(T)[:, None]
@@ -115,7 +167,46 @@ _G = np.exp(-((_W / 0.20) ** 2))
 _G /= _G.sum()
 
 
+def _s5(u):
+    u = min(1.0, max(0.0, u))
+    return u * u * u * (u * (u * 6 - 15) + 10)
+
+
+def _ss(u):
+    u = min(1.0, max(0.0, u))
+    return u * u * (3 - 2 * u)
+
+
+PERSON = np.array([0.0, -2.30, 2.25])
+
+
+def eye_of(t):
+    """The climb: once round the person and up through the eye, until we look straight down."""
+    u = (t - 87.6) / (91.8 - 87.6)
+    go = _ss(u)
+    k = _s5(u)
+    # round: a whole turn, with the wind
+    th = math.radians(-90 + 360 * _s5((t - 88.0) / (93.2 - 88.0)))
+    # out: near at first, drawn in over them at the top
+    r = 5.3 + 0.5 * math.sin(math.pi * go) - 4.95 * _s5((t - 89.0) / (91.9 - 89.0))
+    z = 1.75 + 14.9 * _s5((t - 87.9) / (92.4 - 87.9))
+    # and away again, backwards and down
+    b = _s5((t - 92.9) / (96.6 - 92.9))
+    r = r + 21.0 * b * b
+    z = z - 10.5 * b
+    eye = np.array([PERSON[0] + r * math.cos(th), PERSON[1] + r * math.sin(th), z])
+    # looking up at first, then at them, then at their feet
+    look = PERSON + np.array([0, 0, 1.4 * (1 - _ss((t - 87.8) / 1.6)) - 1.0 * _ss((t - 90.6) / 1.4)])
+    look = look + np.array([0.0, 3.0 * b, 2.6 * b])
+    fov = 58 + 26 * _ss((t - 88.0) / 3.4) - 24 * _ss((t - 93.2) / 3.0)
+    return np.array([*eye, *look, fov])
+
+
 def at(t):
     """eye, look-at, field of view."""
     v = sum(g * raw(t + w) for w, g in zip(_W, _G))
+    if TURN[0] - 0.6 < t < TURN[1] + 1.4:
+        k = _s5((t - (TURN[0] - 0.6)) / 1.5) * (1 - _s5((t - (TURN[1] - 0.6)) / 2.0))
+        if k > 0:
+            v = v + (eye_of(t) - v) * k
     return v[0:3], v[3:6], float(v[6])

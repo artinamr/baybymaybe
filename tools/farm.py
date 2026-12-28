@@ -44,6 +44,7 @@ def get(i, wait=True):
     d = os.path.join(OUT, i)
     got = set()
     t0 = time.time()
+    over = False
     while True:
         a = json.loads(sh("gh", "api", f"repos/{REPO}/actions/runs/{rid}/artifacts?per_page=100").stdout or "{}").get("artifacts", [])
         for x in a:
@@ -59,7 +60,11 @@ def get(i, wait=True):
                 os.replace(os.path.join(tmp, f), os.path.join(d, f))
             got.add(x["name"])
         s = json.loads(sh("gh", "run", "view", str(rid), "--repo", REPO, "--json", "status,conclusion").stdout or "{}")
-        if s.get("status") == "completed" and len(got) >= len(a):
+        if s.get("status") == "completed" and not over:
+            over = True   # (one more look: the last pieces arrive as it ends)
+            time.sleep(4)
+            continue
+        if over and len(got) >= len(a):
             print(i, s["conclusion"], len(got), "parts", len(os.listdir(d)) if os.path.isdir(d) else 0, "files", f"{time.time() - t0:.0f}s")
             return
         if not wait:

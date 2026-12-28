@@ -54,6 +54,21 @@ BOARD = [
     (59.0, "", 0),
     (64.6, "A YEAR LATER", 0),
     (70.0, "11:47 PM", 0),
+    # The turn: the clock runs back, and the board has turned its flaps to their white side.
+    (90.6, "10:52 PM", 1),
+    (93.4, "9:36 PM", 1),
+    (94.3, "8:41 PM", 1),
+    (95.1, "8:05 PM", 1),
+    (95.9, "7:38 PM", 1),
+    (103.6, "7:40 PM", 1),
+    (108.8, "7:41 PM", 1),
+    (113.7, "3:12 AM", 1),
+    (118.6, "", 1),
+    (121.0, "ONCE", 1),
+    (129.4, "PAID", 1),
+    (132.4, "", 1),
+    (137.2, "ONE YEAR ON", 1),
+    (143.6, "6:00 PM", 1),
 ]
 
 
@@ -112,12 +127,112 @@ class World:
         self.shoe = L.obj("sam.shoe", TL.shoe("samshoe"), c)
         self.shoe.rotation_mode = "QUATERNION"
 
+        self.rig_works()
+        self.storm = None
+
+    # ------------------------------------------------------------------
+    def rig_works(self):
+        """Everything of the old works hangs on one frame, so it can go down like a stage lift."""
+        e = self.works = bpy.data.objects.new("works", None)
+        L.link(e, L.collection("works"))
+        cs = [m.c for k, m in self.o.items() if k in ("drive", "old", "phone", "inbox", "presses")]
+        cs += [self.hall.deck, bpy.data.collections["oldfloor"]]
+        self.old_c = cs
+        for c in cs:
+            for ob in c.all_objects:
+                if ob.parent is None and ob is not e:
+                    ob.parent = e
+        self.isle_cut()
+
+    def isle_cut(self):
+        """The round of deck the person stands on has the deck's own grain."""
+        for ob in self.hall.pit.objects:
+            if ob.name.startswith("island") and "drum" not in ob.name:
+                top = next(o for o in self.hall.deck.objects if o.name.startswith("deck.top"))
+                d = np.array(ob.location) - np.array(top.location)
+                me = ob.data
+                v = np.zeros(len(me.vertices) * 3, np.float32)
+                me.vertices.foreach_get("co", v)
+                v = v.reshape(-1, 3) + d.astype(np.float32)
+                me.vertices.foreach_set("co", v.ravel())
+                ob.location = top.location
+                me.update()
+
+    # ------------------------------------------------------------------
+    def start_storm(self):
+        """Every tile in the hall, as it lies or stands when the wind comes."""
+        import storm as ST
+
+        P, Q, I, N, T = [], [], [], [], []
+
+        def take(cp, hide=None):
+            n, me = cp.n, cp.me
+            p, q, z = np.zeros(n * 3, np.float32), np.zeros(n * 4, np.float32), np.zeros(n * 3, np.float32)
+            i, k = np.zeros(n, np.float32), np.zeros(n, np.float32)
+            me.vertices.foreach_get("co", p)
+            me.attributes["rot"].data.foreach_get("value", q)
+            me.attributes["size"].data.foreach_get("vector", z)
+            me.attributes["id"].data.foreach_get("value", i)
+            me.attributes["tone"].data.foreach_get("value", k)
+            on = z.reshape(-1, 3)[:, 0] > 0.5
+            P.append(p.reshape(-1, 3)[on]), Q.append(q.reshape(-1, 4)[on]), I.append(i[on]), N.append(k[on])
+            T.append(cp)
+
+        take(self.lost.tiles)
+        take(self.lost.heap)
+        if self.old:
+            take(self.old.riders.tiles)
+        if self.inbox:
+            take(self.inbox.tiles)
+        if self.phone and hasattr(self.phone, "tiles"):
+            take(self.phone.tiles)
+        self.taken = T
+        self.storm = ST.Storm(np.concatenate(P), np.concatenate(Q), np.concatenate(I), np.concatenate(N))
+        self.flock = L.Copies("storm", TL.mesh("storm", [M.china()]), self.storm.n, L.collection("storm"))
+        self.flock.set(id=self.storm.id, tone=self.storm.tone, glow=np.zeros(self.storm.n))
+        print("storm", self.storm.n, "tiles", flush=True)
+
     # ------------------------------------------------------------------
     def pose(self, t):
+        import storm as ST
+
         T = TM
-        o = self.o
         self.board.pose(t)
-        old = t < 96.0
+        blow = t >= ST.SHAKE
+        old = t < ST.SINK[1] + 0.05
+        if blow and self.storm is None and self.lost:
+            self.pose_old(ST.SHAKE)
+            bpy.context.view_layer.update()
+            self.start_storm()
+        if old:
+            self.pose_old(t)
+        for c in self.old_c:
+            c.hide_render = not old
+        if not old and self.phone:
+            self.phone.show(False)
+        d = ST.sink(t)
+        self.works.location = (0, 0, -d)
+        self.hall.pit.hide_render = not (d > 0 and t < 96.0)
+        if self.storm:
+            for cp in self.taken:
+                cp.ob.hide_render = blow
+            self.flock.ob.hide_render = not blow
+            if blow:
+                import camera as CAM
+
+                p, q = self.storm.at(t, CAM.at(t)[0] if t < 97 else None)
+                self.flock.set(pos=p, rot=q)
+        if self.person:
+            self.person_pose(t)
+        if self.new:
+            on = t >= 92.7
+            self.new.show(on)
+            if on:
+                self.new.pose(t)
+        self.sam_pose(t)
+        self.light(t)
+
+    def pose_old(self, t):
         if self.drive:
             self.drive.pose(t)
         if self.old:
@@ -131,35 +246,29 @@ class World:
             self.inbox.pose(t)
         if self.presses:
             self.presses.pose(t)
-        if self.lost:
-            self.lost_pose(t)
-        if self.person:
-            self.person_pose(t)
-        if self.new:
-            on = t >= 92.6
-            self.new.show(on)
-            if on:
-                self.new.pose(t)
-        self.sam_pose(t)
-        self.light(t)
-
-    def lost_pose(self, t):
-        pass
 
     def person_pose(self, t):
         import person as PE
 
-        self.person.pose(PE.helm(float(TM.wheel(t))))
+        if t < TM.LET_GO or not hasattr(PE, "let_go"):
+            self.person.pose(PE.helm(float(TM.wheel(t))))
+            return
+        self.person.pose(PE.at(t) if hasattr(PE, "at") else PE.helm(float(TM.wheel(t))))
 
     def sam_pose(self, t):
-        if t < 98:
+        import storm as ST
+
+        on = True
+        if t < ST.SHAKE:
             p, q = self.SM.at(t)
-            on = True
             if self.PR is not None:
                 dz, rock = self.PR.hop(t, float(p[0])) if 45 < t < 57 else (0.0, 0.0)
                 p = p + np.array([0, 0, dz])
                 if rock:
                     q = L.quat_mul(np.array([math.cos(rock / 2), 0, math.sin(rock / 2), 0]), q)
+        else:
+            p, q, on = self.sam_storm(t)
+        self.sam.hide_render = not on
         self.sam.location, self.sam.rotation_quaternion = p, q
         # Its shoe: under it wherever a belt carries it.
         s = t < 32.3 or 43.0 < t < 62.0
@@ -168,6 +277,36 @@ class World:
             up = L.quat_rot(q, np.array([0, 0, 1.0]))
             self.shoe.location = p - up * 0.275
             self.shoe.rotation_quaternion = q
+
+    def sam_storm(self, t):
+        """Sam's goes up with the rest, passes close by the lens, and comes down where the new line will lift it."""
+        import storm as ST
+
+        p0, q0 = self.SM.at(ST.SHAKE)
+        end = 95.4
+        if self.new is None or t >= end:
+            return p0, q0, False
+        import newline as NL
+
+        P1, H1 = NL.sam_at(end)
+        P1 = np.array(P1, float).reshape(-1)[:3]
+        a = ST.LIFT + 0.5
+        # A wide spiral in to the person, once round, and away to the left end of the line.
+        u = np.clip((t - a) / (end - a), 0, 1)
+        k0, k1 = float(ST.ss(u, 0.0, 0.34)), float(ST.s5((u - 0.62) / 0.38))
+        r = 8.6 - 2.6 * math.sin(math.pi * np.clip((u - 0.15) / 0.55, 0, 1))
+        th = math.radians(-20 + 400 * u)
+        z = 3.4 + 7.0 * u
+        W = np.array([ST.CX + r * math.cos(th), ST.CY + r * math.sin(th), z])
+        up = np.array([p0[0], p0[1], p0[2] + 3.0 * float(ST.ss(u, 0, 0.25))])
+        p = up + (W - up) * k0
+        land = np.array([P1[0], P1[1], 0.92 + 1.6 * (1 - k1)])
+        p = p + (land - p) * k1
+        yaw = math.atan2(math.cos(th), -math.sin(th))
+        q = L.quat_mul(L.quat_axis([0, 0, 1.0], np.array(yaw)), L.quat_axis([1.0, 0, 0], np.array(1.2 * (t - a))))
+        q = L.slerp(np.asarray(q0, float), q, k0)
+        q = L.slerp(q, TL.FLAT_UP, float(ST.ss(u, 0.66, 0.94)))
+        return p, q, True
 
     # ------------------------------------------------------------------
     def light(self, t):

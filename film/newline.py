@@ -125,7 +125,7 @@ def s_at(x):
 
 # The line's speed, metres a second. It is one band, so everything on it keeps
 # pace with Sam: brisk through the night, slow at the bend.
-_V = [(94.2, 0.0), (97.6, 1.28), (112.6, 1.28), (115.4, 1.875), (119.0, 1.875), (121.0, 1.62), (129.0, 1.62), (132.6, 0.48), (139.8, 0.48), (142.4, 1.10), (400.0, 1.10)]
+_V = [(95.4, 0.0), (98.3, 1.28), (112.6, 1.28), (115.4, 1.875), (119.0, 1.875), (121.0, 1.62), (129.0, 1.62), (132.6, 0.48), (139.8, 0.48), (142.4, 1.10), (400.0, 1.10)]
 _tg = np.arange(90.0, 200.0, 0.005)
 
 
@@ -442,7 +442,7 @@ def blade(name, h, mats=()):
     """
     z = np.concatenate([np.linspace(0, h - 0.5, 14, endpoint=False), np.linspace(h - 0.5, h, 14)])
     u = z / h
-    wy = 0.165 + 0.055 * (1 - u) ** 2.2 + 0.155 * np.clip((u - 0.80) / 0.20, 0, 1) ** 2.2   # across the line
+    wy = 0.118 + 0.050 * (1 - u) ** 2.2 + 0.072 * np.clip((u - 0.78) / 0.22, 0, 1) ** 2.2   # across the line
     wx = 0.030 + 0.006 * (1 - u) ** 2 + 0.018 * np.clip((u - 0.86) / 0.14, 0, 1) ** 2.4        # along it
     a = np.linspace(0, 2 * math.pi, 40, endpoint=False)
     c, s = np.cos(a), np.sin(a)
@@ -792,9 +792,7 @@ class NewLine:
         self.bs, self.bx = s, p[:, 0].copy()
         sec, nn = round_section(BAND_W, BAND_H, 0.026, 6, groove=(0.026, 0.009))
         me = loft("band", p, h, sec, nn, (self.por,))
-        self.bandk = len(sec)
-        self.bando = self.add("band", me)
-        self.bandv = np.array([v.co[:] for v in me.vertices])
+        self.bando, self.bandq = self.add("band", me), sec
         # The thread: a bead of glass lying in the groove, standing a little proud of it.
         a = np.linspace(0, math.pi, 9)
         q = np.stack([0.0068 * np.cos(a), -0.006 + 0.0125 * np.sin(a)], 1)
@@ -804,7 +802,7 @@ class NewLine:
         me = loft("thread", p, h, q, qn)
         at = me.attributes.new("far", "FLOAT", "POINT")
         at.data.foreach_set("value", np.repeat(np.abs(self.bx) / 49.0, len(q)).astype(np.float32))
-        self.threadk = len(q)
+        self.threadq = q
         m = self.lit("thread")
         on = m.value("on", 1.0)
         far = m.attr("far", "GEOMETRY")
@@ -812,7 +810,21 @@ class NewLine:
         m.bsdf(DEEP, 0.2, emit=INDIGO, emit_strength=m.mul(lit, m.value("glow", 2.4)))
         me.materials.append(dark(m.done()))
         self.threado = self.add("thread", me)
-        self.threadv = np.array([v.co[:] for v in me.vertices])
+        # The slot it comes up through: two porcelain lips on the floor that close behind it.
+        self.bh = h
+        lip, ln = round_section(0.078, 0.009, 0.004, 3)
+        self.lips = []
+        for sgn in (-1, 1):
+            q = lip.copy()
+            q[:, 0] += sgn * (0.046 + 0.039)
+            P = p.copy()
+            P[:, 2] = FLOOR + 0.009
+            me = loft("lip", P, h, q, ln, (self.por,))
+            self.lips.append((self.add("lip", me), np.array([v.co[:] for v in me.vertices]), len(q), sgn))
+        P = p.copy()
+        P[:, 2] = FLOOR + 0.0015
+        self.slot = self.add("slot", loft("slot", P, h, np.array([(0.05, 0.0), (-0.05, 0.0), (-0.05, -0.001), (0.05, -0.001)]), np.array([(0, 1), (0, 1), (0, -1), (0, -1)]), (self.gap,)))
+        self.xy = p[:, :2].copy()
         # The fins: between the stations, never in front of one.
         front = [-42.5, -34.5, -27.2, -13.7, -4.4, 2.0, 10.25, 15.75, 21.55]
         back = [-42.5, -32.0, -22.5, -13.0, -3.5, 6.0, 15.75, 24.6]
@@ -822,10 +834,10 @@ class NewLine:
         self.finh = TOP - BAND_H - FLOOR + 0.02
         n = len(fp)
         self.fins = L.Copies("nl.fins", blade("fin", self.finh, (self.por,)), n, self.c)
-        foot = plate("finfoot", [rrect(0.20, 0.62, 0.09)], 0.05, 0.010, 3, (self.por,))
+        foot = plate("finfoot", [rrect(0.20, 0.52, 0.09)], 0.05, 0.010, 3, (self.por,))
         foot.transform(Rx(-90))
         self.feet = L.Copies("nl.feet", foot, n, self.c)
-        ring = plate("fingap", [rrect(0.066, 0.46, 0.03)], 0.004, 0.001, 1, (self.gap,))
+        ring = plate("fingap", [rrect(0.066, 0.352, 0.03)], 0.004, 0.001, 1, (self.gap,))
         ring.transform(Rx(-90))
         self.gaps = L.Copies("nl.gaps", ring, n, self.c)
         pad = L.box("pad", 0.05, 0.16, 0.012, 0.003, 2, (self.stl,))
@@ -1067,7 +1079,7 @@ class NewLine:
         self.shelf_light = l
         fin = blade("shelffin", z - t - FLOOR + 0.02, (self.por,))
         self.add("shelf.fin", fin, e, (0, 0.03, FLOOR - 0.02))
-        foot = plate("shelffoot", [rrect(0.20, 0.62, 0.09)], 0.05, 0.010, 3, (self.por,))
+        foot = plate("shelffoot", [rrect(0.20, 0.52, 0.09)], 0.05, 0.010, 3, (self.por,))
         self.add("shelf.foot", foot, None, (SHELF_X, SHELF_Y + 0.03, FLOOR + 0.022 - 0.025), turn=(math.radians(-90), 0, 0))
         self.up["shelf"] = (e, 0.0, z - FLOOR + 0.05, 0.36, 0.78)
 
@@ -1301,42 +1313,61 @@ class NewLine:
 
     def lift(self, x):
         """How far up (0..1) the band is over a place x, for the rise's own number."""
-        a = 0.03 + 0.36 * (np.abs(x) / 49.0) ** 0.85
+        c = 0.10
+        a = 0.03 + 0.36 * (np.sqrt((np.asarray(x) / 49.0) ** 2 + c * c) - c) / (math.sqrt(1 + c * c) - c)
         u = np.clip((self.k - a) / 0.30, 0, 1)
         return u * u * u * (u * (6 * u - 15) + 10)
 
-    LOW = FLOOR - 0.078                             # the band's top, asleep under the floor
+    REST = FLOOR - BAND_W / 2 - 0.03                # the band's middle, asleep: on edge in its slot
+
+    def carried(self, x):
+        """The band over a place x: its middle's height, and how it is turned (-90 degrees on edge, 0 flat)."""
+        z = L.lerp(self.REST, TOP - BAND_H / 2, self.lift(x))
+        return z, -math.pi / 2 * (1 - L.smoothstep(z, 1.30, TOP - BAND_H / 2 - 0.05))
 
     def rise(self, k):
         """
-        0..1. The band lies in the floor, a tile flat on every place. It swells
-        up from the middle and the swell runs out to both ends, the fins
-        sliding up under it, each tile standing up as it is lifted. Meanwhile
-        the glass comes up through its slots, the phone last and tallest; each
-        seats with a small drop, the slots close, and the light runs along the
-        thread.
+        0..1. The jobs lie in the floor, print up, a hair from a long slot. Out
+        of the slot comes the band, on edge, like a blade; it lifts from the
+        middle of the hall outwards, and as it goes up it turns flat, so every
+        job it takes with it stands up. The slot closes under it. Meanwhile
+        the glass comes up through its own slots, the phone last and tallest;
+        each goes a finger past its seat and drops on to it. Then the light
+        runs out along the thread.
         """
         k = float(np.clip(k, 0, 1))
         if self.k == k:
             return
-        was, self.k = self.k, k
-        # The band and its thread.
-        z = (self.LOW - TOP) * (1 - self.lift(self.bx))
-        for o, V, n in ((self.bando, self.bandv, self.bandk), (self.threado, self.threadv, self.threadk)):
+        self.k = k
+        z, a = self.carried(self.bx)
+        left = np.stack([-np.sin(self.bh), np.cos(self.bh)], 1)
+        c, sn = np.cos(a)[:, None], np.sin(a)[:, None]
+        for o, q in ((self.bando, self.bandq), (self.threado, self.threadq)):
+            u, v = q[None, :, 0], q[None, :, 1] + BAND_H / 2
+            l2, v2 = u * c - v * sn, u * sn + v * c
+            A = np.empty((len(z), q.shape[0], 3), np.float32)
+            A[:, :, :2] = self.xy[:, None] + left[:, None] * l2[:, :, None]
+            A[:, :, 2] = z[:, None] + v2
+            o.data.vertices.foreach_set("co", A.ravel())
+            o.data.update()
+        # Its slot closes once it is well clear.
+        shut = L.smoothstep(z, 1.7, 3.0)
+        for o, V, n, sgn in self.lips:
             A = V.copy()
-            A[:, 2] += np.repeat(z, n)
+            A[:, :2] -= np.repeat(left * (sgn * 0.0455 * shut)[:, None], n, 0)
             o.data.vertices.foreach_set("co", A.astype(np.float32).ravel())
             o.data.update()
+        self.slot.hide_render = bool(shut.min() > 0.999)
         # The fins, under it.
-        f = (self.LOW - TOP) * (1 - self.lift(self.fp[:, 0]))
+        z, a = self.carried(self.fp[:, 0])
+        under = z - np.abs(np.sin(a)) * BAND_W / 2 - np.cos(a) * BAND_H / 2
         n = len(self.fp)
         q = L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), self.fh)
         at = lambda zz: np.stack([self.fp[:, 0], self.fp[:, 1], zz], 1)
-        self.fins.set(pos=at(TOP - BAND_H - self.finh + f - 0.004), rot=q)
-        self.pads.set(pos=at(TOP - BAND_H - 0.003 + f), rot=q)
-        seat = L.smoothstep(k, 0.0, 0.05)
-        self.feet.set(pos=at(np.full(n, FLOOR - 0.045 + 0.042 * seat)), rot=q)
-        self.gaps.set(pos=at(np.full(n, FLOOR - 0.045 + 0.042 * seat + 0.0245)), rot=q)
+        self.fins.set(pos=at(under - self.finh - 0.004), rot=q)
+        self.pads.set(pos=at(under - 0.003), rot=q)
+        self.feet.set(pos=at(np.full(n, FLOOR + 0.0)), rot=q)
+        self.gaps.set(pos=at(np.full(n, FLOOR + 0.0245)), rot=q)
         # The stations: up, a finger past, and down on to their seats.
         self.seat = {}
         for name, (e, z0, deep, a, b) in self.up.items():
@@ -1490,13 +1521,17 @@ class NewLine:
         return 1.0 + d
 
     def stand(self, p, h):
-        """Tiles on the band: upright, or (while it is still down) lying on it, print up."""
-        up = self.lift(p[:, 0])
-        th = -math.pi / 2 * (1 - L.smoothstep(up, 0.10, 0.72))
-        z = self.LOW + (TOP - self.LOW) * up
+        """Jobs over the band, whichever way it is turned; until it reaches them they lie in the floor."""
+        z, a = self.carried(p[:, 0])
+        d = BAND_H / 2 + GAP + TL.H / 2
         P = p.copy()
-        P[:, 2] = z + GAP + TL.H / 2 * np.cos(th) + TL.D / 2 * np.abs(np.sin(th))
-        q = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (len(p), 1)), h), L.quat_axis(np.tile([1.0, 0, 0], (len(p), 1)), th))
+        out = -np.sin(a) * d
+        P[:, 0] -= np.sin(h) * out
+        P[:, 1] += np.cos(h) * out
+        lie = FLOOR + 0.0025 - TL.D / 2
+        u = (z + d * np.cos(a) - lie) / 0.022
+        P[:, 2] = lie + 0.022 * np.logaddexp(0.0, u)
+        q = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (len(p), 1)), h), L.quat_axis(np.tile([1.0, 0, 0], (len(p), 1)), a))
         return P, q
 
 

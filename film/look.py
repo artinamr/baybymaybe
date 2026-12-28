@@ -1,4 +1,4 @@
-"""THE LIGHT: night, the turn, the evening. And the one way a frame is rendered."""
+"""THE LIGHT: night, the turn, the evening. at(t, world) sets every lamp, the moon, the sun, the sky and the louvres."""
 import math
 import os
 import time
@@ -7,49 +7,236 @@ import bpy
 import numpy as np
 
 import comp as C
+import hall as H
 import lib as L
-
+import mats as M
+import timeline as TM
 
 MOON = (-0.52, -0.40, 0.75)  # towards the moon
 
 
-def night(hall, board, lamps=1.0, moon=1.0):
-    hall.light_lamps(lamps)
-    board.lit(1.0)
-    L.sky_color((0.035, 0.05, 0.085), 0.10 * moon)
-    # The louvres never close quite true: the moon comes through in blades.
-    hall.open_roof(24)
-    c = bpy.data.collections.get("night")
-    if c is None:
-        c = L.collection("night")
-        L.light("moon", "SUN", (0, 0, 40), 2.6, L.kelvin(7800), 0.55, look=tuple(-40 * v + (40 if i == 2 else 0) for i, v in enumerate(MOON)), coll=c)
-        L.light("moon.wall", "AREA", (0, 8.5, 17.6), 700, L.kelvin(8600), 60, 4, look=(0, 15, 5), coll=c, spread=140)
-        L.light("moon.back", "AREA", (6, 10.5, 17.8), 900, L.kelvin(8200), 60, 3, look=(0, -8, 0), coll=c, spread=110)
-    bpy.data.lights["moon"].energy = 2.6 * moon
+def ss(t, a, b):
+    u = min(1.0, max(0.0, (t - a) / (b - a)))
+    return u * u * (3 - 2 * u)
+
+
+def s5(t, a, b):
+    u = min(1.0, max(0.0, (t - a) / (b - a)))
+    return u * u * u * (u * (u * 6 - 15) + 10)
+
+
+def lerp(a, b, k):
+    return a + (b - a) * k
 
 
 GRADES = {
     "night": dict(ev=0.95, contrast=1.42, sat=1.04, tint=(0.95, 1.0, 1.08)),
-    "day": dict(ev=0.0, contrast=1.16, sat=1.08),
+    "day": dict(ev=0.42, contrast=1.30, sat=1.10, tint=(1.0, 1.0, 1.0)),
 }
 
 
-def at(t, w):
-    """The light at t: (grade, sun, air). The old world's is here; the turn and the evening follow."""
-    h = w.hall
-    lamps = 1.0
-    # Through the one long night the moon goes over, and a grey morning comes in.
-    import timeline as TM
+def grade(k):
+    a, b = GRADES["night"], GRADES["day"]
+    return {q: tuple(lerp(x, y, k) for x, y in zip(a[q], b[q])) if isinstance(a[q], tuple) else lerp(a[q], b[q], k) for q in a}
 
+
+# --------------------------------------------------------------------------
+# the lights that are always there, whatever their strength
+# --------------------------------------------------------------------------
+class Rig:
+    def __init__(self, hall):
+        c = self.c = L.collection("light")
+        self.hall = hall
+        self.moon = L.light("moon", "SUN", (0, 0, 40), 2.6, L.kelvin(7800), 0.55, look=(0, 0, 0), coll=c)
+        self.mwall = L.light("moon.wall", "AREA", (0, 8.5, 17.6), 700, L.kelvin(8600), 60, 4, look=(0, 15, 5), coll=c, spread=140)
+        self.mback = L.light("moon.back", "AREA", (6, 10.5, 17.8), 900, L.kelvin(8200), 60, 3, look=(0, -8, 0), coll=c, spread=110)
+        self.sun = L.light("sun", "SUN", (0, 0, 40), 1.0, (1, 1, 1), 1.0, look=(0, 0, 0), coll=c)
+        # The evening sky, through the roof.
+        self.sky = L.light("sky.top", "AREA", (0, -7, 18.3), 1.0, (1, 1, 1), 112, 42, look=(0, -7, 0), coll=c, spread=150)
+        for o in (self.mwall, self.mback, self.sky):
+            o.visible_camera = False
+            o.visible_glossy = False
+        self.world()
+
+    def world(self):
+        w = L.sky_color((1, 1, 1), 1.0)
+        nt = w.node_tree
+        self.bg = next(n for n in nt.nodes if n.type == "BACKGROUND")
+        tc, sx = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeSeparateXYZ")
+        cr = nt.nodes.new("ShaderNodeValToRGB")
+        nt.links.new(tc.outputs["Generated"], sx.inputs[0])
+        nt.links.new(sx.outputs[2], cr.inputs[0])
+        nt.links.new(cr.outputs[0], self.bg.inputs[0])
+        self.ramp = cr.color_ramp.elements
+
+    def sky_is(self, low, high, strength):
+        self.ramp[0].position, self.ramp[0].color = 0.05, (*low, 1)
+        self.ramp[1].position, self.ramp[1].color = 0.70, (*high, 1)
+        self.bg.inputs[1].default_value = float(strength)
+
+    def aim(self, o, d):
+        from mathutils import Vector
+
+        o.rotation_mode = "QUATERNION"
+        o.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
+
+
+_rig = None
+
+
+def rig(hall):
+    global _rig
+    if _rig is None or _rig.hall is not hall:
+        _rig = Rig(hall)
+    return _rig
+
+
+# --------------------------------------------------------------------------
+# where the light gets in: exact, for the shafts in the air
+# --------------------------------------------------------------------------
+def gate(hall, d, soft=0.6):
+    """P -> 0..1: does light from direction d reach P between the louvres? (soft: degrees across the disc)"""
+    d = np.asarray(d, np.float32)
+    a = np.radians(hall.blade_deg)
+    h = 0.525 * hall.blade_w
+    half = np.abs(h * (np.cos(a) + np.sin(a) * d[0] / d[2])).astype(np.float32)
+    x0, w, n = hall.blade_x[0], hall.blade_w, len(a)
+    pen = math.radians(soft)
+
+    def g(P):
+        u = np.maximum(H.ROOF - P[..., 2], 0.0) / d[2]
+        x = P[..., 0] + d[0] * u
+        y = P[..., 1] + d[1] * u
+        i = np.clip(np.round((x - x0) / w).astype(np.int32), 0, n - 1)
+        out = np.ones_like(x)
+        e = 0.03 + u * pen
+        for j in (-1, 0, 1):
+            k = np.clip(i + j, 0, n - 1)
+            f = np.abs(x - (x0 + k * w)) - half[k]
+            v = np.clip(f / e + 0.5, 0, 1)
+            out = out * v * v * (3 - 2 * v)
+        out = np.where((y > H.WALL_Y - 44) & (y < H.WALL_Y) & (np.abs(x) < 53), out, 0)
+        return np.where(P[..., 2] < H.ROOF, out, 0).astype(np.float32)
+
+    return g
+
+
+# --------------------------------------------------------------------------
+# the sun, through the evening: it comes back up as the clock goes back
+# --------------------------------------------------------------------------
+OPEN = (1, 1, 1, 1, 1, 0, 0, 0, 0, 0)     # which louvres stand open, out from the middle
+
+
+def sun_at(t):
+    """(towards the sun, kelvin, strength)"""
+    if t < 98:
+        k = s5(t, 88.0, 97.4)
+        az, el, kel, e = lerp(80, 60, k), lerp(9, 31, k), lerp(2900, 4500, k), 15.0 * s5(t, 87.6, 92.0)
+    elif t < 118:
+        az, el, kel, e = 60, 31, 4500, 15.0
+    elif t < 137.0:
+        # The days that follow: a little higher, further round.
+        k = s5(t, 117.0, 131.0)
+        az, el, kel, e = lerp(66, 50, k), lerp(33, 38, k), lerp(4700, 4900, k), 15.0
+    elif t < 140.2:
+        # A year in two breaths: three suns go over.
+        u = (t - 137.0) / 3.2
+        w = (3 * s5(u, 0, 1)) % 1.0 if u < 1 else 0.0
+        az, el, kel, e = lerp(88, -10, w), 14 + 46 * math.sin(math.pi * (0.12 + 0.76 * w)), 4600, 15.0 * (0.25 + 0.75 * math.sin(math.pi * min(1, max(0, w))) ** 0.6)
+        k = ss(t, 137.0, 137.3) * (1 - ss(t, 139.8, 140.2))
+        az, el, e = lerp(50, az, k), lerp(38, el, k), lerp(15.0, e, k)
+    else:
+        k = s5(t, 141.0, 152.0)
+        az, el, kel, e = lerp(50, 62, k), lerp(38, 25, k), lerp(4900, 3900, k), lerp(15.0, 13.0, k)
+    a, b = math.radians(az), math.radians(el)
+    return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), kel, e
+
+
+def lamps_at(t):
+    """Each lamp's brightness, and how far it has been drawn up."""
+    X = np.array([l[0] for l in H.LAMPS])
+    far = np.abs(X) / 45.0
+    if t < 82.0:
+        return np.ones(len(X)), np.zeros(len(X))
+    # From the far ends in, one by one; the one over the person last of all.
+    order = np.argsort(np.argsort(-np.abs(X)))
+    off = 82.0 + 2.5 * (order / (len(X) - 1)) ** 0.9
+    off[np.argmin(np.abs(X))] = 88.7
+    k = np.clip((t - off) / 0.30, 0, 1)
+    # (A filament: it drops at once, then the last of it goes.)
+    v = np.where(k <= 0, 1.0, (1 - k) ** 2.2)
+    up = 13.5 * np.clip((t - np.maximum(off + 0.5, 86.6 + 0.5 * far)) / 2.4, 0, 1) ** 2 * (3 - 2 * np.clip((t - np.maximum(off + 0.5, 86.6 + 0.5 * far)) / 2.4, 0, 1))
+    return v, up
+
+
+def night_at(t):
+    """0..1: 3:12 in the morning, in the new hall."""
+    return s5(t, 113.6, 114.7) * (1 - s5(t, 116.9, 118.2))
+
+
+def at(t, w):
+    """The light at t: (grade, sun for the air, air)."""
+    h = w.hall
+    r = rig(h)
+    day = s5(t, 88.2, 93.5)                     # how far it has gone from night to day
+    dark = night_at(t)
+    # --- lamps -----------------------------------------------------------------
+    v, up = lamps_at(t)
+    h.light_lamps(v)
+    h.raise_lamps(up)
+    h.lampc.hide_render = t > 92
+    w.board.lit(1.0 if t < 88 else lerp(1.0, 0.25, day) + 0.5 * dark)
+    # --- the moon: through the one long night it goes over ----------------------
     k = float(TM._night(t)) if t < 44 else (1.0 - min(1.0, max(0.0, (t - 58) / 8.0)))
     a = math.radians(-34 * math.sin(math.pi * k) * (1 if t < 44 else 0))
     d = MOON
     m = (d[0] * math.cos(a) - d[1] * math.sin(a), d[0] * math.sin(a) + d[1] * math.cos(a), d[2])
-    night(h, w.board, lamps, 1.0)
-    sun = bpy.data.objects["moon"]
-    sun.rotation_mode = "QUATERNION"
-    sun.rotation_quaternion = bpy_vec(m).to_track_quat("Z", "Y")
-    return GRADES["night"], None, dict(sigma=0.010, ambient=(0.006, 0.009, 0.015))
+    moon = 1.0 - ss(t, 88.4, 91.0) if t < 100 else 0.55 * dark
+    r.aim(r.moon, m)
+    # (With the lamps out the eye opens up: the moonlight is all there is.)
+    wide = ss(t, 82.4, 85.4) * (1 - ss(t, 88.4, 90.5))
+    r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide)
+    r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide)
+    r.mback.data.energy = 900 * moon * (1 + 1.2 * wide)
+    for o in (r.moon, r.mwall, r.mback):
+        o.hide_render = moon < 1e-3
+    # --- the louvres: night, a crack; then they open, from the middle out --------------
+    sd, kel, e = sun_at(t)
+    n = len(h.blade_x)
+    pat = np.array(OPEN, float)[np.floor(np.abs(h.blade_x) / h.blade_w + 0.001).astype(int) % 10 if False else np.arange(n) % len(OPEN)]
+    edge = math.degrees(math.atan2(sd[2], -sd[0]))
+    go = np.clip((t - (87.7 + 0.030 * np.abs(h.blade_x))) / 1.5, 0, 1)
+    go = go * go * (3 - 2 * go)
+    if dark > 0:
+        edge = lerp(edge, 24.0, dark)
+    h.open_roof(24.0 * (1 - go) + go * np.where(pat > 0.5, edge, 2.0))
+    # --- the sun -------------------------------------------------------------------------
+    e = e * (1 - dark)
+    r.aim(r.sun, sd)
+    r.sun.data.energy = e
+    r.sun.data.color = L.kelvin(kel)
+    r.sun.data.angle = math.radians(1.0)
+    r.sun.hide_render = e < 0.01
+    r.sky.data.energy = 2400.0 * day * (1 - dark) + 45.0 * dark
+    r.sky.data.color = tuple(lerp(np.array((0.55, 0.74, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
+    r.sky.hide_render = r.sky.data.energy < 0.5
+    q = day * (1 - dark)
+    lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
+    hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
+    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 0.42, q))
+    # --- the finishes ------------------------------------------------------------------------
+    M.turn(ss(t, 89.6, 95.2) if t < 100 else 1.0)
+    M.shed(ss(t, 87.2, 89.4))
+    # --- the air ------------------------------------------------------------------------------
+    g = grade(day * (1 - 0.55 * dark))
+    air = dict(sigma=lerp(0.010, 0.0045, day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.030, 0.031, 0.034)), q)))
+    if e > 0.05 and e > 6 * r.moon.data.energy * 0.3:
+        shaft = dict(dir=tuple(sd), rgb=L.kelvin(kel), power=e / 15.0 * lerp(0.62, 0.30, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0))
+    elif r.moon.data.energy > 0.05:
+        shaft = dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55))
+    else:
+        shaft = None
+    return g, shaft, air
 
 
 def passes():
@@ -72,6 +259,20 @@ def bpy_vec(v):
     from mathutils import Vector
 
     return Vector(v)
+
+
+# --------------------------------------------------------------------------
+# single stills, for the tests
+# --------------------------------------------------------------------------
+def night(hall, board, lamps=1.0, moon=1.0):
+    r = rig(hall)
+    hall.light_lamps(lamps)
+    board.lit(1.0)
+    r.sky_is((0.035, 0.05, 0.085), (0.035, 0.05, 0.085), 0.10 * moon)
+    hall.open_roof(24)
+    r.aim(r.moon, MOON)
+    r.moon.data.energy = 2.6 * moon
+    r.sun.hide_render = r.sky.hide_render = True
 
 
 def render(out, w, spp, cam, hall, grade="night", h=None, sun=None, sigma=0.010, ambient=(0.006, 0.009, 0.015), seed=0.0, keep=False, threshold=0.03, **kw):
