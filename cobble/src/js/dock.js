@@ -89,7 +89,7 @@ addEventListener("wheel", stop, { passive: true });
 addEventListener("touchmove", stop, { passive: true });
 addEventListener("keydown", (e) => { if (/^(Arrow|Page|Home|End)/.test(e.key) || (e.key === " " && e.target === document.body)) stop(); });
 
-const seat = () => ({ x: clamp(left + shown * width, wide.matches ? left : 25, page.vw - 25), y: page.dockTop + (wide.matches ? 1 : -1), shy: true });
+const seat = () => ({ x: clamp(left + shown * width, wide.matches ? left : 25, page.vw - 25), y: page.dockTop + (wide.matches ? 1 : -1), shy: true, cover: true });
 /** With an answer open he sits on the answer, in the nearest spot where he covers nothing. He
  *  looks for one when the answer comes and when the page has changed, not while you scroll. */
 const panel = $("[data-panel]");

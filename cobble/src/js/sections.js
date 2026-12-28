@@ -8,7 +8,7 @@ import { apply } from "./ask.js";
 import { cut, onCut } from "./edits.js";
 import { again as remeasure, onMeasure, page } from "./page.js";
 import { hull, outline, pebble, world } from "./physics.js";
-import { avoid, mood, sit } from "./rider.js";
+import { avoid, mood, near, sit } from "./rider.js";
 import { PARTS } from "./say.js";
 
 /** Call fn once, the first time this much of an element is on screen. */
@@ -91,11 +91,10 @@ function price() {
   const on = () => { ride = 1; clearTimeout(timer); timer = setTimeout(() => { ride = 0; wake(); }, 2600); wake(); };
   n.addEventListener("input", () => { put(); on(); });
   n.addEventListener("pointerdown", on);
-  sit("slider", 2, () => {
-    if (!ride || box.closest("[hidden]")) return null;
-    const r = n.getBoundingClientRect();
-    if (r.top < 60 || r.bottom > page.dockTop) return null;
-    return { x: r.left + 22 + (r.width - 44) * ((n.value - 1) / 59), y: r.top + r.height / 2 - 16, s: 0.86, mood: "focused" };
+  sit("slider", 2, (leaving) => {
+    if ((!ride && !leaving) || box.closest("[hidden]")) return null;
+    const r = n.getBoundingClientRect(), y = r.top + r.height / 2 - 16;
+    return near(y, 0.86) ? { x: r.left + 22 + (r.width - 44) * ((n.value - 1) / 59), y, s: 0.86, mood: "focused", page: true } : null;
   });
 }
 
@@ -214,7 +213,7 @@ export function startSections() {
   sit("code", 1, () => {
     if (!code.offsetParent) return null;
     const r = code.getBoundingClientRect();
-    return r.top > 84 && r.top + r.width * 0.6 < page.dockTop ? { x: r.left + r.width / 2, y: r.top + 2, s: 1.3, mood: "happy" } : null;
+    return near(r.top + 2, 1.3) ? { x: r.left + r.width / 2, y: r.top + 2, s: 1.3, mood: "happy", page: true } : null;
   });
   once($("#end"), 0.5, () => mood("wow", 1600));
 }

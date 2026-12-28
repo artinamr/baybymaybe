@@ -12,7 +12,7 @@ import { clock, onMeasure, page } from "./page.js";
 import { hull, outline, pebble, radius, world } from "./physics.js";
 import { cut } from "./edits.js";
 import { arrive, leave, played, playing } from "./reel.js";
-import { HOP, mood, sit } from "./rider.js";
+import { avoid, HOP, mood, near as inSight, sit } from "./rider.js";
 import { onTheme, theme } from "./theme.js";
 
 const root = document.documentElement;
@@ -97,6 +97,8 @@ function lay() {
   const d = $("[data-device]").getBoundingClientRect();
   g.phone = [d.left + d.width / 2, d.top + y + d.height / 2, d.width / 2, d.height / 2];
   g.says = says.map((el) => el.offsetWidth); g.quote = says[9].offsetHeight;
+  const from = pin.getBoundingClientRect().top;
+  g.first = g.film ? linesOf(beats[0]).map((b) => [b.left - 6, b.top - from - 4, b.right + 6, b.bottom - from + 4]) : [];
   if (was.w !== g.w || !pile) { heap(!pile && !root.classList.contains("seen") && scrollY < innerHeight * 0.5, Boolean(pile)); g.list = cut.list.join(); }
   else {
     const d = g.ground - was.ground, list = cut.list.join();
@@ -376,7 +378,7 @@ function frame(now, dt) {
   if (++same > 3) return false;
 
   // The raw side: from the pile to the queue, then through the line
-  let n = 0;
+  let n = 0, across = false;
   const w = raws[0].w, h = g.rowH;
   for (let i = raws.length - 1; i >= 0; i--) {
     const r = raws[i], x1 = g.cx + r.x + w / 2 - s;
@@ -390,8 +392,12 @@ function frame(now, dt) {
     if (work && q < 0.02) continue;
     if (!b) { const x = x1 + (1 - e) * g.w * 0.7; if (x - w / 2 < g.w && q > 0.2) stone(n++, i, x, g.rowYc, w, h, 0, -1e5, 0); continue; }
     if (b.x > 5e4 && q <= 0) continue;
-    const upright = Math.round(b.a / 6.28319) * 6.28319, k = mix(g.sw, w, e);
-    stone(n++, i, mix(b.x, x1, e), mix(b.y, g.rowYc, e) - Math.sin(Math.PI * e) * h * 0.34, k, (k * 184) / 252, mix(b.a, upright, e), -1e5, 0);
+    const upright = Math.round(b.a / 6.28319) * 6.28319, k = mix(g.sw, w, e), a = mix(b.a, upright, e);
+    const cx = mix(b.x, x1, e), cy = mix(b.y, g.rowYc, e) - Math.sin(Math.PI * e) * h * 0.34;
+    stone(n++, i, cx, cy, k, (k * 184) / 252, a, -1e5, 0);
+    // The film's first words wait until the stones on their way to the queue are clear of them.
+    const c = Math.abs(Math.cos(a)), t = Math.abs(Math.sin(a)), dx = (k / 2) * (c + t * 0.73), dy = (k / 2) * (t + c * 0.73), at = cy + top - pinTop;
+    across ||= g.first.some((b) => meets(b, cx - dx, at - dy, cx + dx, at + dy));
   }
 
   // The finished side
@@ -419,6 +425,7 @@ function frame(now, dt) {
   });
   const u = { line: g.cx, s, rowY: g.rowYc, fringe: h * 0.52, cell: g.cell, round: 0 };
   R.fall({ ...u, ground: g.ground - Math.min(0, top), pace: h * PACE, show: q >= 1 ? 1 : 0, right: g.w, accent: colours.accent, muted: colours.muted });
+  if (__DEV__) film.drawn = { n, top, stones: data.stones };
   R.draw("stones", clips, data.stones, n, { ...u, round: 0 });
   R.draw("shots", shots, data.shots, m, { ...u, round: Math.min(10, h * 0.055) });
 
@@ -429,7 +436,7 @@ function frame(now, dt) {
     put(el, "opacity", (1 - span(open, 0.72, 1)).toFixed(3));
   });
   const b2 = raws[4].x - h * 0.12, b3 = raws[10].x - h * 0.1;
-  setBeat(q < 0.35 ? -1 : open > 0.02 ? 4 : s < 0 ? 0 : s < b2 ? 1 : s < b3 ? 2 : 3);
+  setBeat(q < 0.35 || across ? -1 : open > 0.02 ? 4 : s < 0 ? 0 : s < b2 ? 1 : s < b3 ? 2 : 3);
   speak([(span(q, 0.35, 1) + span(s, -h, 0)) / 2, span(s, 0, b2), span(s, b2, b3), span(s, b3, total), span(p, 0.855, 0.95)][beat]);
   flag(nums, "data-on", s > -h * 0.3 && open < 0.02);
   const a = clock(sec), b = left > 0 ? (left === 20 ? "20 clips" : `${left} to go`) : "";
@@ -458,20 +465,27 @@ function seats() {
   const live = () => R && root.classList.contains("live") && !reel.hidden && scrollY < g.bottom;
   const queue = () => (g.film ? (g.intro ? span(scrollY, g.howTop - innerHeight * 0.9, g.howTop - innerHeight * 0.06) : 1) : 0);
   // One seat for the whole ride: on the pile, down to the ground as the stones leave, up with
-  // the line, and onto the phone.
+  // the line, and onto the phone, until it has gone off the screen with him.
   sit("stage", 1, () => {
     if (!live()) return null;
     const q = queue(), top = stageTop(), floor = g.ground + top, size = g.big ? 1.12 : 1;
+    const here = (seat) => (inSight(seat.y, seat.s) ? seat : null);
     if (q <= 0.42) {
-      if (work || !cob || cob.x > 5e4 || !g.intro || Math.abs(top) > innerHeight * 0.35) return null;
-      const c = Math.cos(cob.a), s = Math.sin(cob.a), k = smooth(span(q, 0.03, 0.4));
-      return { x: mix(cob.x - s * cob.foot, g.cx, k), y: mix(cob.y + c * cob.foot + top, floor, k), r: cob.a * (1 - k), s: mix(cob.size, size, k), mood: cob.hold || cob.fly ? "wow" : "happy" };
+      if (work || !g.intro) return null;
+      // With no place for him on the pile he comes up with the line, from where it starts.
+      if (!cob) return q > 0.15 ? here({ x: g.cx, y: floor, s: size, shy: true, between: true, mood: "happy", page: top !== 0 }) : null;
+      if (cob.x > 5e4) return null;
+      // The pile stays while the page moves on behind it, so there he ducks behind his stone.
+      const c = Math.cos(cob.a), s = Math.sin(cob.a), k = smooth(span(q, 0.03, 0.4)), shy = scrollY > g.top + 4 && !cob.hold;
+      return here({ shy, between: k > 0 && k < 1, x: mix(cob.x - s * cob.foot, g.cx, k), y: mix(cob.y + c * cob.foot + top, floor, k), r: cob.a * (1 - k), s: mix(cob.size, size, k), mood: cob.hold || cob.fly ? "wow" : "happy", page: top !== 0 });
     }
-    if (!g.film || top < -innerHeight * 0.12) return null;
+    if (!g.film) return null;
     const rise = smooth(span(q, 0.42, 1)), line = pinTop() + g.cutTop + (1 - rise) * (g.ground - g.cutTop + 20), o = film.open;
-    if (o <= 0) return { x: g.cx, y: Math.min(floor, line), s: size, mood: film.s > raws[4].x - g.rowH * 0.5 && film.s < raws[9].x ? "focused" : "neutral" };
-    return { x: g.cx + (g.big ? 0 : (g.gateW / 2 - 52) * o), y: mix(g.cutTop, g.rowY - g.gateH / 2 + 2, o) + pinTop(), s: size, mood: "happy" };
+    if (o <= 0) return here({ x: g.cx, y: Math.min(floor, line), s: size, mood: film.s > raws[4].x - g.rowH * 0.5 && film.s < raws[9].x ? "focused" : "neutral", page: line < floor && pinTop() !== 0 });
+    return here({ x: g.cx + (g.big ? 0 : (g.gateW / 2 - 52) * o), y: mix(g.cutTop, g.rowY - g.gateH / 2 + 2, o) + pinTop(), s: size, mood: "happy", page: pinTop() !== 0 });
   });
+  // The film's first words come up as he goes to the line, and he keeps clear of them.
+  avoid(() => { const q = live() ? queue() : 0; return q > (cob ? 0.3 : 0.1) && q < 1 ? g.first.map(([l, t, r, b]) => [l, t + pinTop(), r, b + pinTop(), 14]) : []; });
 }
 
 // ---- hands on --------------------------------------------------------------------------------------------------

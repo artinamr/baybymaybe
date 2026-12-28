@@ -507,6 +507,126 @@ await test("on the pile he leaves the reel on the app’s screen alone, on any p
   }
 });
 
+await test("an answer over the pile doesn’t bury him, and nothing you do half way loses him", {}, async () => {
+  for (const [w, h, small] of [[390, 664, true], [820, 1180, true], [1280, 720, false]]) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: small, hasTouch: small });
+    await c.addInitScript(() => { window.drawAnyway = true; });
+    const q = await c.newPage();
+    await q.goto(BASE, { waitUntil: "load" });
+    await q.waitForSelector("canvas[data-ready]", { state: "attached" });
+    await q.waitForTimeout(2600);
+    const send = (t) => q.evaluate((t) => { const i = document.querySelector("#q"); i.readOnly = false; i.value = t; document.querySelector("[data-form]").requestSubmit(); }, t);
+    const him = () => q.evaluate(() => {
+      const el = document.querySelector("[data-rider]"), r = el.getBoundingClientRect(), k = r.width / 214, panel = document.querySelector("[data-panel]"), b = panel.hidden ? null : panel.getBoundingClientRect(), dock = document.querySelector("[data-dock]").getBoundingClientRect().top;
+      const cut = Number(/\+ ([\d.]+)px/.exec(el.style.clipPath)?.[1] ?? 0) * (r.width / el.offsetWidth), beside = !b || r.left + 14 * k >= b.right || r.left + 200 * k <= b.left;
+      return el.hidden ? 0 : Math.round(Math.min(r.top + 184 * k - cut, dock, beside ? 1e9 : b.top) - (r.top + 40 * k));
+    });
+    assert.ok(await him() > 25, `he isn’t on the pile at ${w} by ${h}`);
+    await send("is it free?");
+    await q.waitForTimeout(1500);
+    assert.ok(await him() > 25, `the answer hides him at ${w} by ${h}: ${await him()}px of him shows`);
+    // Less motion half way through a move, then a jump half way through another.
+    await q.evaluate(() => document.querySelector("[data-panel] .x").click());
+    await q.waitForTimeout(40);
+    await q.emulateMedia({ reducedMotion: "reduce" });
+    await q.waitForTimeout(500);
+    await q.emulateMedia({ reducedMotion: "no-preference" });
+    await q.evaluate(() => scrollTo({ top: document.querySelector("#end").getBoundingClientRect().top + scrollY - 100, behavior: "instant" }));
+    await q.waitForTimeout(500);
+    await send("who made this?");
+    await q.waitForTimeout(50);
+    await q.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await q.waitForTimeout(40);
+    await q.evaluate(() => document.querySelector("[data-panel] .x")?.click());      // the jump may have closed it already
+    await q.waitForTimeout(1600);
+    assert.ok(await him() > 25, `he never came back at ${w} by ${h}: ${await him()}px of him shows`);
+    await c.close();
+  }
+});
+
+await test("he leaves with what he sits on, and never comes back across the page", {}, async () => {
+  for (const [w, h, small] of [[390, 664, true], [1366, 650, false]]) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: small, hasTouch: small });
+    await c.addInitScript(() => { window.drawAnyway = true; });
+    const q = await c.newPage();
+    await q.goto(BASE, { waitUntil: "load" });
+    await q.waitForSelector("canvas[data-ready]", { state: "attached" });
+    await q.waitForTimeout(900);
+    const { seen, over } = await q.evaluate(async (words) => {
+      const lines = eval(words), main = document.querySelector("#main"), rider = document.querySelector("[data-rider]"), dock = document.querySelector("[data-dock]"), over = {};
+      const frame = () => new Promise(requestAnimationFrame), wait = (ms) => new Promise((r) => setTimeout(r, ms)), foot = (s) => document.querySelector(s).getBoundingClientRect().bottom + scrollY - innerHeight, end = document.documentElement.scrollHeight - innerHeight;
+      let seen = 0;
+      // Past the phone at the end of the film, and past the end of the page: down, and back up.
+      for (const [a, b] of [[foot("#how") - 150, foot("#how") + 1100], [document.querySelector("#end").getBoundingClientRect().top + scrollY - innerHeight - 50, end]]) for (const [from, to] of [[a, b], [b, a]]) {
+        let y = from, last;
+        scrollTo({ top: from, behavior: "instant" });
+        await wait(700);
+        last = performance.now();
+        while (y !== to) {
+          await frame();
+          const now = performance.now(), dt = Math.min(60, now - last), step = dt * 1.1;
+          last = now;
+          y = to > from ? Math.min(to, y + step) : Math.max(to, y - step);
+          scrollTo({ top: y, behavior: "instant" });
+          if (rider.hidden) continue;
+          const r = rider.getBoundingClientRect(), k = r.width / 214, cut = Number(/\+ ([\d.]+)px/.exec(rider.style.clipPath)?.[1] ?? 0) * (r.width / rider.offsetWidth);
+          const him = { left: r.left + 22 * k, right: r.left + 192 * k, top: Math.max(0, r.top + 42 * k), bottom: Math.min(r.top + 184 * k - cut, dock.getBoundingClientRect().top) };
+          if (him.bottom - him.top < 4) continue;
+          seen++;
+          const on = (n) => Math.min(n.right, him.right) - Math.max(n.left, him.left) > 3 && Math.min(n.bottom - (n.t ? n.height * 0.16 : 0), him.bottom) - Math.max(n.top + (n.t ? n.height * 0.2 : 0), him.top) > 3;
+          const what = [...[...main.querySelectorAll("img, video, .sv")].filter((e) => e.checkVisibility() && on(e.getBoundingClientRect())).map((e) => e.className || e.alt), ...lines(document.body).map((l) => ({ ...l, height: l.bottom - l.top })).filter(on).map((l) => l.t)];
+          for (const it of what) over[it] = (over[it] ?? 0) + dt;
+        }
+      }
+      return { seen, over: Object.entries(over).map(([it, ms]) => [it, Math.round(ms)]).filter(([, ms]) => ms > 90) };
+    }, words);
+    assert.ok(seen > 25, `you saw him in ${seen} frames at ${w} by ${h}`);
+    assert.deepEqual(over, [], `at ${w} by ${h}`);
+    await c.close();
+  }
+});
+
+await test("the film’s first words wait until the stones on their way to the queue are clear of them", {}, async (_, context) => {
+  const eye = await context.newPage();                          // looks at the pictures
+  for (const [w, h, small] of [[375, 553, true], [390, 664, true], [1440, 900, false], [1536, 730, false]]) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: small, hasTouch: small });
+    await c.addInitScript(() => { window.drawAnyway = true; });
+    const q = await c.newPage();
+    await q.goto(BASE, { waitUntil: "load" });
+    await q.waitForSelector("canvas[data-ready]", { state: "attached" });
+    await q.waitForTimeout(3000);
+    await q.addStyleTag({ content: ".beats{visibility:hidden!important}" });
+    let y = await q.evaluate(() => document.querySelector("#how").getBoundingClientRect().top + scrollY - innerHeight * 0.7), at = 0;
+    for (let i = 0; i < 90 && at < 7; i++, y += 7) {
+      const rows = await q.evaluate(async (y) => {
+        scrollTo({ top: y, behavior: "instant" });
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        const beat = document.querySelector('.beat[data-beat="0"][data-on]'), r = document.createRange();
+        if (!beat) return null;
+        const walk = document.createTreeWalker(beat, NodeFilter.SHOW_TEXT), out = [];
+        while (walk.nextNode()) if (walk.currentNode.data.trim()) { r.selectNodeContents(walk.currentNode); for (const b of r.getClientRects()) if (b.width > 1) out.push({ x: b.left, y: b.top + b.height * 0.2, width: b.width, height: b.height * 0.6 }); }
+        return out;
+      }, y);
+      if (!rows) continue;
+      at++;
+      for (const clip of rows) {
+        if (clip.y + clip.height > h - 90) continue;             // still behind the timeline
+        const shot = (await q.screenshot({ clip })).toString("base64");
+        const dark = await eye.evaluate(async (src) => {
+          const img = new Image(); img.src = `data:image/png;base64,${src}`; await img.decode();
+          const v = Object.assign(document.createElement("canvas"), { width: img.width, height: img.height }), x = v.getContext("2d"); x.drawImage(img, 0, 0);
+          const d = x.getImageData(0, 0, v.width, v.height).data; let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (d[i] < 215) n++;                // paper and orange dots have more red in them
+          return (100 * n) / (d.length / 4);
+        }, shot);
+        assert.ok(dark < 1, `a stone covers ${Math.round(dark)}% of a line, ${at} steps after the words come in at ${w} by ${h}`);
+      }
+    }
+    assert.ok(at === 7, `the words never came at ${w} by ${h}`);
+    await c.close();
+  }
+});
+
 await test("while the line sweeps, he keeps off the old page and the new one", {}, async (p) => {
   const small = await browser.newContext({ ...phone, viewport: { width: 390, height: 664 } });
   await small.addInitScript(() => { window.drawAnyway = true; });
