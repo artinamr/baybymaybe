@@ -542,6 +542,36 @@ const run = {
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }
+    // The system takes the decoder back, again and again (it does, in a tab nobody looks at): the film goes on as it was.
+    {
+      const { browser, page, errs } = await open();
+      await page.evaluateOnNewDocument(() => {
+        window.__decs = [];
+        const Was = window.VideoDecoder;
+        window.VideoDecoder = class extends Was {
+          constructor(o) {
+            super(o);
+            window.__decs.push([this, o]);
+          }
+        };
+      });
+      await film(page, 4.28);
+      const was = await page.evaluate(() => window.__story.state().codec);
+      for (let i = 0; i < 12; i++) {
+        await page.evaluate(() => {
+          const [d, o] = window.__decs.at(-1);
+          d.close();
+          o.error(new DOMException("Codec reclaimed due to inactivity.", "QuotaExceededError"));
+        });
+        await sleep(120);
+      }
+      await page.evaluate(() => window.__story.jump(9.58));
+      await sleep(1500);
+      const s = await page.evaluate(() => window.__story.state());
+      ok(s.codec === was && s.kind === "film" && Math.abs(s.shown - s.wanted) < 1, `the decoder taken back twelve times: ${was}, then ${s.codec}, ${Math.abs(s.shown - s.wanted).toFixed(2)} of a frame off`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
     // No graphics at all: the video as it is.
     {
       const { browser, page, errs } = await open(["--disable-gpu", "--disable-3d-apis"]);

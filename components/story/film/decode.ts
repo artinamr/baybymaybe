@@ -30,6 +30,9 @@ export class Projector {
   private bufs: Uint8Array<ArrayBuffer>[] = [];
   private epoch = 0;
   private closed = false;
+  /** Failures since it last ran well for a while. */
+  private strikes = 0;
+  private well = 0;
 
   private x = 0;
   private dir = 0;
@@ -73,21 +76,27 @@ export class Projector {
     this.run = -1;
     this.dec = new VideoDecoder({
       output: (f) => (epoch === this.epoch && !this.closed ? this.take(f) : f.close()),
-      error: () => epoch === this.epoch && !this.closed && this.failed(),
+      error: (e) => epoch === this.epoch && !this.closed && (e.name === "QuotaExceededError" ? this.shut() : this.failed()),
     });
     this.dec.configure({ codec: this.shelf.stream.codec, codedWidth, codedHeight, optimizeForLatency: false });
   }
 
-  /** The decoder gave up (a bad moment, or the system took it back): a new one, a few times; then someone else must play the film. */
-  private failed() {
-    this.errors++;
+  /** (Where the system takes back a decoder that has stood idle, in a hidden tab, that is all: `want` opens the next one.) */
+  private shut() {
     try {
       if (this.dec && this.dec.state !== "closed") this.dec.close();
     } catch {
       /* already gone */
     }
     this.dec = null;
-    if (this.errors > 4) {
+  }
+
+  /** The decoder gave up: a new one, a few times; then someone else must play the film. */
+  private failed() {
+    this.errors++;
+    this.well = 0;
+    this.shut();
+    if (++this.strikes > 4) {
       this.onFail();
       return;
     }
@@ -102,13 +111,9 @@ export class Projector {
   /** Another stream of the same film: what is decoded stays. */
   change(shelf: Shelf) {
     this.shelf = shelf;
-    this.errors = 0;
+    this.strikes = this.well = 0;
     this.busy = this.quick = 0;
-    try {
-      if (this.dec && this.dec.state !== "closed") this.dec.close();
-    } catch {
-      /* already gone */
-    }
+    this.shut();
     this.open();
     this.pump();
   }
@@ -155,6 +160,7 @@ export class Projector {
     this.dir = dir;
     this.back = 1.3 + 6.7 * Math.min(1, speed / (1.8 * this.fps));
     this.leap = speed > 6 * this.fps ? speed * 0.05 : 0;
+    if (!this.dec && !this.closed && this.strikes < 5) this.open();
     this.pump();
     this.unstick();
   }
@@ -299,6 +305,7 @@ export class Projector {
     if (i >= 0) this.inside.splice(0, i + 1);
     const now = (this.lastOut = performance.now());
     this.out++;
+    if (this.strikes && ++this.well > 90) this.strikes = this.well = 0;
     // (Only while it has plenty to do: that is its pace, not ours.)
     if (this.busyFrom && this.inside.length > this.queue / 2) {
       this.busy += now - this.busyFrom;
@@ -361,12 +368,7 @@ export class Projector {
   close() {
     this.closed = true;
     this.epoch++;
-    try {
-      if (this.dec && this.dec.state !== "closed") this.dec.close();
-    } catch {
-      /* already gone */
-    }
-    this.dec = null;
+    this.shut();
     this.held.clear();
     this.free.length = 0;
     this.bufs.length = 0;
