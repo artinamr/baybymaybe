@@ -1,12 +1,17 @@
+import type { Counts } from "./tally";
 import type { PartId } from "@/content/story";
 import { early } from "../store";
 import { Track, road, type Curve } from "./curve";
+import { range, smooth } from "./ease";
 
 /**
  * THE REEL: what public/story/film.json says about the footage (tools/film/
  * encode.py writes it). Times are seconds of film; `map` ties them to the
  * scroll (P, screens), straight from key to key (its corners are rounded
  * here). Positions are parts of the picture, 0..1 from its top left corner.
+ *
+ * Before the film's first picture come those of THE WAY IN, from the start
+ * screen to where the film begins: their seconds count down to nought.
  */
 export type Depth = { y: number; w: number; h: number; rows: number; near: number; far: number; curve: "log" | "inverse" | "linear" };
 
@@ -26,11 +31,35 @@ export type Stream = Layout & {
   chunks: [string, number, number][];
 };
 
+/** THE START SCREEN: the hall with its one lamp at every angle of its swing (door.ts). */
+export type DoorDoc = {
+  /** So many pictures, evenly from `-reach` to `reach` degrees; the middle one hangs straight. */
+  count: number;
+  reach: number;
+  /** Which of them each picture of the stream is: the coarse steps come first. */
+  order: number[];
+  focus: [number, number];
+  /** The lamp itself on each: its middle, and how a metre along it and a metre up it lie there [u, v, ux, vx, uy, vy]. */
+  track?: number[][] | null;
+  /** One beside each of the film's own, by the same name. */
+  streams: Stream[];
+};
+
+/** THE SHARP STILLS (sharp.ts): their size, and [the picture of the film it is, file, bytes, how many pixels the film moves there from one picture to the next]. */
+export type RestDoc = { size: [number, number]; items: [number, string, number, number][] };
+
 export type FilmDoc = {
   v: number;
   id: string;
   fps: number;
+  /** All of them, those of the way in too. */
   frames: number;
+  /** How many of them come before the film; how many of those (the last ones) are the way in; and whether they have their depth with them. */
+  lead?: number;
+  way?: number;
+  deep?: boolean;
+  door?: DoorDoc | null;
+  rest?: RestDoc | null;
   /** The picture, in the top left of the coded frame. */
   size: [number, number];
   coded: [number, number];
@@ -46,6 +75,8 @@ export type FilmDoc = {
   creep: number[][];
   /** Where the picture turns to the page's paper (P). */
   paper: [number, number];
+  /** When things are counted in the picture (seconds), if the footage says so itself. */
+  counts?: Counts;
   /** Parts you can point at: [t, x0, y0, x1, y1]. */
   spots?: { part: PartId; keys: number[][] }[];
   /** Takes back the lift the shadows were given for the encoder (evenly sampled). */
@@ -67,12 +98,15 @@ export class Reel {
   private gives: Track;
   private creeps: Track;
   private spots: { part: PartId; t: Track }[];
-  /** Seconds. */
+  /** Seconds: of the film; of the way in before it. */
   readonly length: number;
+  readonly before: number;
 
   constructor(readonly doc: FilmDoc) {
     this.map = road(doc.map);
-    this.length = (doc.frames - 1) / doc.fps;
+    const lead = doc.lead ?? 0;
+    this.length = (doc.frames - lead - 1) / doc.fps;
+    this.before = (doc.way ?? lead) / doc.fps;
     this.focus = new Track(doc.focus);
     this.lamps = new Track(doc.lamp);
     this.dusts = new Track(doc.dust);
@@ -88,15 +122,33 @@ export class Reel {
   P(t: number) {
     return this.map.back(t);
   }
+  /** A second of film as a place among the stream's pictures, and back. */
+  frame(t: number) {
+    return t * this.doc.fps + (this.doc.lead ?? 0);
+  }
+  time(x: number) {
+    return (x - (this.doc.lead ?? 0)) / this.doc.fps;
+  }
   /** Seconds of film to a screen of scroll there. */
   pace(P: number) {
     return this.map.slope(P);
   }
   focusX(t: number) {
-    return this.focus.at(t, 0);
+    return this.look(t, 0);
   }
   focusY(t: number) {
-    return this.focus.at(t, 1);
+    return this.look(t, 1);
+  }
+  /** (On the way in it goes over from the start screen's to the film's.) */
+  private look(t: number, i: 0 | 1) {
+    const door = this.doc.door?.focus;
+    const at = this.focus.at(t, i);
+    if (t >= 0 || !door || !this.before || this.focus.from < 0) return at;
+    return door[i] + (at - door[i]) * smooth(range(t, -this.before, 0));
+  }
+  /** What needs to know how near things are (0..1): the way in's pictures may not say, so it comes in with the film. */
+  deep(t: number) {
+    return !this.before || this.doc.deep ? 1 : smooth(range(t, 0, 1.4));
   }
   lamp(t: number) {
     return this.lamps.at(t);
@@ -144,6 +196,10 @@ export async function loadReel(signal: AbortSignal): Promise<Reel> {
     s.size ??= doc.size;
     s.coded ??= doc.coded;
     s.depth = doc.depth ? { ...doc.depth, ...s.depth } : null;
+  }
+  for (const s of doc.door?.streams ?? []) {
+    s.coded ??= s.size;
+    s.depth = null;
   }
   return new Reel(doc);
 }

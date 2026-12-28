@@ -1,6 +1,6 @@
 import type { Tally } from "./tally";
 import { range } from "./ease";
-import { B, SECONDS } from "./script";
+import { B, LAMPS_ON, SECONDS } from "./script";
 
 /**
  * THE SCORE, made live (Web Audio: no files, nothing licensed). Half of the
@@ -19,6 +19,7 @@ import { B, SECONDS } from "./script";
  *   lost      a falling tone for every customer who leaves
  *   ticks     the clock, faster as the hours fly past
  *   mail      a tile on the pile for every email the badge counts
+ *   seconds   the slow page's own count, and each minute of the clock on the wall
  *   presses   iron coming down on paper
  *   storm     every fallen tile going round you, then laid down
  *   turn      the lamps out one by one; silence; a rise; a sub-bass hit as
@@ -546,6 +547,23 @@ export class Score {
     this.click(1800, 3, 0.07, 0.02, 0.1, 0, 0.15);
   }
 
+  /** On the way in (`t`: seconds since it began): the other lamps come on, each with its switch. */
+  before(t: number) {
+    const was = this.wayT;
+    this.wayT = t;
+    if (!this.ctx || !this.on || t <= was || t - was > 0.5) return;
+    const { from, to, count } = LAMPS_ON;
+    for (let i = 0; i < count; i++) {
+      const at = from + (i / (count - 1)) * (to - from);
+      if (was >= at || t < at) continue;
+      const side = (i % 2 ? 0.12 : -0.12) * (1 + i * 0.6);
+      const far = 1 - 0.05 * i;
+      this.click(290, 3, 0.36 * far, 0.06, side, 0, 0.9);
+      this.click(1900, 8, 0.09 * far, 0.03, side, 0.012, 0.7);
+    }
+  }
+  private wayT = 0;
+
   /* ---- the frame -------------------------------------------------------------- */
 
   update(P: number, tally: Tally, dt: number) {
@@ -681,6 +699,13 @@ export class Score {
           const note = root + 36 + PENTA[Math.floor(Math.random() * PENTA.length)] + (Math.random() < 0.3 ? 12 : 0);
           this.bell(note, e.pan, 0.06);
         }
+      } else if (e.type === "second") {
+        // The slow page counts: dry, and at three, when the first of them turns away, a little lower.
+        if (e.n) this.click(e.n < 3 ? 2700 : 2100, 11, 0.1, 0.035, e.pan, 0, 0.4);
+      } else if (e.type === "minute") {
+        // One flap of the clock on the wall.
+        this.click(1700, 5, 0.05, 0.03, e.pan, 0, 0.55);
+        this.click(640, 4, 0.05, 0.03, e.pan, 0.02, 0.5);
       }
     }
 

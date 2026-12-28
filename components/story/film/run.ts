@@ -5,13 +5,14 @@ import { Clock } from "./clock";
 import { Dom } from "./dom";
 import { Player, machine, type Hand } from "./player";
 import { loadReel } from "./reel";
-import { Tally } from "./tally";
+import { Tally, follow } from "./tally";
 
 /**
  * THE FILM on the page: one canvas, and the frame loop in which the clock,
  * the picture, the words and the sound move together. The picture itself was
  * shot beforehand (public/story/, docs/STORY.md); the player shows the right
- * frame of it for where you have scrolled to.
+ * frame of it for where you have scrolled to. Before that there is the start
+ * screen, and the way in from it, which plays by itself.
  *
  * Look-dev: `?at=<P>` lands there in silence, `&freeze=1` holds everything
  * still, `&hud=0` leaves the picture alone; `?codec=av1|h264|tape` says what
@@ -41,6 +42,9 @@ export function run(stage: HTMLElement): () => void {
   let time = 0;
   let dpr = 0;
   let begun = false;
+  /** Seconds of film before its first picture, on the way in (none: the scroll has the film). */
+  let way: number | null = null;
+  const root = document.documentElement;
 
   const size = () => {
     dpr = window.devicePixelRatio || 1;
@@ -59,16 +63,20 @@ export function run(stage: HTMLElement): () => void {
   };
 
   const start = () => {
-    if (begun || !film.ready) return;
+    if (begun || !film.ready || !player) return;
     begun = true;
-    clock.start(stage);
+    const { before } = player.reel;
+    // (No journey for a reader who asked for less motion, nor to a place that was asked for.)
+    way = before && !film.reduced && AT === null ? -before : null;
+    root.toggleAttribute("data-st-in", way !== null);
+    clock.start(stage, way !== null);
     if (AT !== null) requestAnimationFrame(() => clock.jump(Number(AT) || 0));
     else {
       window.scrollTo(0, 0);
       // It moves off by itself, to its first composed frame.
-      requestAnimationFrame(() => clock.goto(RESTS[1]));
+      if (way === null) requestAnimationFrame(() => clock.goto(RESTS[1]));
     }
-    if (!HUD) document.documentElement.setAttribute("data-st-clean", "");
+    if (!HUD) root.setAttribute("data-st-clean", "");
     if (film.sound && audio.ctx) cmd.sound(true);
   };
 
@@ -83,15 +91,30 @@ export function run(stage: HTMLElement): () => void {
     if (canvas.style.visibility && player.frames) canvas.style.visibility = "";
     time += dt;
     if (!film.started || !begun) {
-      // The door is up: the film's first moments idle behind it.
-      const st = document.documentElement.dataset.st;
-      if (st === "door" || st === "wait") player.frame({ dt, now, time, P: 0, hand, freeze: FREEZE });
+      // The door is up, and the hall behind it (or the film's first moments, idling).
+      const st = root.dataset.st;
+      const { before } = player.reel;
+      if (st === "door" || st === "wait") player.frame({ dt, now, time, P: 0, t: before ? -before : null, going: false, hand, freeze: FREEZE });
       return;
+    }
+    if (way !== null) {
+      // The way in: once the lamp hangs straight, a second to a second. The scroll takes over from it in its stride.
+      if (player.away) way = Math.min(0, way + dt * (1 - film.wait));
+      if (way < 0) {
+        player.frame({ dt, now, time, P: 0, t: way, going: true, hand, freeze: false });
+        tally.t = player.t;
+        score.before(way + player.reel.before);
+        score.update(0, tally, dt);
+        return;
+      }
+      way = null;
+      clock.roll(RESTS[1], (1 - film.wait) / player.reel.pace(0));
+      root.removeAttribute("data-st-in");
     }
     clock.update(dt, now);
     const P = clock.Ps;
     // Past the film (the offer, the words, the footer cover it) nothing is drawn.
-    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, hand, freeze: FREEZE });
+    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE });
     tally.hover = player.under(hand);
     tally.t = player.t;
     tally.paper = player.paper;
@@ -141,12 +164,15 @@ export function run(stage: HTMLElement): () => void {
     events.on("reading", () => {
       clock.stop();
       begun = false;
+      way = null;
+      root.removeAttribute("data-st-in");
     }),
   ];
 
   film.progress = Math.max(film.progress, 0.05);
   loadReel(stop.signal)
     .then(async (reel) => {
+      follow(reel.doc.counts);
       if (stop.signal.aborted) return;
       const p = (player = new Player(canvas, stage, reel, { phone, threads, reduced: film.reduced, codec: q.get("codec"), set: q.get("set"), scale: Number(q.get("scale")) || 0 }));
       p.failed = () => fail();
@@ -164,6 +190,7 @@ export function run(stage: HTMLElement): () => void {
       (window as unknown as { __story?: object }).__story = {
         jump: (P: number) => clock.jump(P),
         frames: () => p.frames,
+        way: () => way,
         state: () => ({ P: film.P, Ps: film.Ps, playing: film.playing, sound: film.sound, rests: RESTS, lost: tally.lost, kept: tally.kept, hover: tally.hover, ...p.state() }),
         player: p,
         reel,
@@ -182,6 +209,7 @@ export function run(stage: HTMLElement): () => void {
     score.dispose();
     player?.close();
     canvas.remove();
+    root.removeAttribute("data-st-in");
     delete (window as unknown as { __story?: object }).__story;
   };
 }

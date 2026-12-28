@@ -1,5 +1,59 @@
 import type { Picture, Slot } from "./picture";
+import type { Layout } from "./reel";
 import type { Shelf } from "./shelf";
+
+/**
+ * A decoder's picture into its textures, whichever way it came: at once, if
+ * the card takes it as it is; its three planes one by one, if the processor
+ * decoded it. It is handed back to the decoder either way.
+ */
+export class Intake {
+  private bufs: Uint8Array<ArrayBuffer>[] = [];
+  private closed = false;
+
+  constructor(private pic: Picture) {}
+
+  /** `done("in")`: it is there. `"lost"`: it went astray. `"no"`: this browser won't hand its pictures to the card at all. */
+  take(slot: Slot, frame: VideoFrame, film: Layout, done: (how: "in" | "lost" | "no") => void) {
+    if (frame.format !== "I420") {
+      let how: "in" | "no" = "in";
+      try {
+        this.pic.frame(slot, frame, film);
+      } catch {
+        how = "no";
+      }
+      frame.close();
+      return done(how);
+    }
+    const size = frame.allocationSize();
+    const seen = frame.visibleRect;
+    const w = seen?.width ?? frame.codedWidth;
+    const h = seen?.height ?? frame.codedHeight;
+    const full = !!frame.colorSpace?.fullRange;
+    let buf = this.bufs.pop();
+    if (!buf || buf.length < size) buf = new Uint8Array(size);
+    const data = buf;
+    frame
+      .copyTo(data)
+      .then(
+        (at) => {
+          if (this.closed) return "lost" as const;
+          this.pic.planes(slot, data, at, w, h, full, film);
+          return "in" as const;
+        },
+        () => "lost" as const
+      )
+      .then((how) => {
+        frame.close();
+        if (this.bufs.length < 6 && !this.closed) this.bufs.push(data);
+        done(how);
+      });
+  }
+  close() {
+    this.closed = true;
+    this.bufs.length = 0;
+  }
+}
 
 /**
  * THE PROJECTOR: decides which pictures are decoded, and keeps the decoded
@@ -16,18 +70,22 @@ import type { Shelf } from "./shelf";
 
 /** Microseconds a frame: only the number a picture is known by. */
 const STEP = 1000;
+/** How many times quicker than the film plays it works while nothing presses (flat out, the card would be late with the screen). */
+const CALM = 1.5;
 
 export class Projector {
   private dec: VideoDecoder | null = null;
   private held = new Map<number, Slot>();
   private free: Slot[];
+  /** Textures it has the use of (the start screen borrows some). */
+  private all: number;
   /** Handed to the decoder and not back yet, in order. */
   private inside: number[] = [];
   /** ...and those on their way into a texture. */
   private landing = new Set<number>();
   /** The next picture a decoder that simply goes on would take (-1: it needs a key frame). */
   private run = -1;
-  private bufs: Uint8Array<ArrayBuffer>[] = [];
+  private intake: Intake;
   private epoch = 0;
   private closed = false;
   /** Failures since it last ran well for a while. */
@@ -43,6 +101,10 @@ export class Projector {
   private fps: number;
   /** Shown right now: never thrown out. */
   private pins: [number, number] = [-1, -1];
+  /** Enough lies ready: no hurry, only as many pictures as there are in the purse. */
+  private easy = false;
+  private purse = 0;
+  private asked = 0;
 
   /* for the record */
   out = 0;
@@ -65,6 +127,8 @@ export class Projector {
     private queue: number
   ) {
     this.free = pic.slots.slice();
+    this.all = this.free.length;
+    this.intake = new Intake(pic);
     this.fps = pic.doc.fps;
     this.open();
   }
@@ -154,12 +218,19 @@ export class Projector {
     return n;
   }
 
-  /** Once a frame: where the playhead is (in frames), which way it goes, how fast (film frames a second), and what is on the screen. */
-  want(x: number, dir: number, speed: number) {
+  /**
+   * Once a frame: where the playhead is (in frames), which way it goes, how fast (film frames a second); and
+   * how many pictures ready in a row are enough not to hurry (none: always as fast as it can).
+   */
+  want(x: number, dir: number, speed: number, enough = 0) {
+    const now = performance.now();
+    this.purse = Math.min(2, this.purse + ((now - this.asked) / 1000) * CALM * this.fps);
+    this.asked = now;
     this.x = x;
     this.dir = dir;
     this.back = 1.3 + 6.7 * Math.min(1, speed / (1.8 * this.fps));
     this.leap = speed > 6 * this.fps ? speed * 0.05 : 0;
+    this.easy = enough > 0 && speed < 1.3 * this.fps && this.ready(dir, enough) >= enough;
     if (!this.dec && !this.closed && this.strikes < 5) this.open();
     this.pump();
     this.unstick();
@@ -181,7 +252,7 @@ export class Projector {
     const s = this.dir < 0 ? -1 : 1;
     let a = s > 0 ? Math.floor(this.x) : Math.ceil(this.x);
     let b = a - s;
-    for (let n = this.pic.slots.length - 3; n > 0; ) {
+    for (let n = this.all - 3; n > 0; ) {
       const inA = a >= 0 && a <= last;
       const inB = b >= 0 && b <= last;
       if (!inA && !inB) return -1;
@@ -223,7 +294,7 @@ export class Projector {
     // From the key frame. Going back, only once there is room for all that comes out before the one we are after
     // (or it would have to be decoded again), unless that one is needed now.
     if (this.cost(m) > 14) {
-      const room = ((this.pic.slots.length - 3) * this.back) / (1 + this.back);
+      const room = ((this.all - 3) * this.back) / (1 + this.back);
       if (this.cost(key) > room) return -1;
     }
     return key;
@@ -232,7 +303,7 @@ export class Projector {
   pump() {
     const dec = this.dec;
     if (!dec || this.closed || dec.state !== "configured") return;
-    while (this.inside.length + this.landing.size < this.queue) {
+    while (this.inside.length + this.landing.size < this.queue && !(this.easy && this.purse < 1)) {
       const f = this.next();
       if (f < 0) return;
       const data = this.shelf.unit(f);
@@ -240,6 +311,7 @@ export class Projector {
       if (!this.inside.length) this.busyFrom = 0;
       this.inside.push(f);
       this.run = f + 1;
+      this.purse = Math.max(0, this.purse - 1);
       try {
         dec.decode(new EncodedVideoChunk({ type: f % this.shelf.stream.gop === 0 ? "key" : "delta", timestamp: f * STEP, data }));
       } catch {
@@ -271,10 +343,21 @@ export class Projector {
   /** Fewer textures from now on (larger ones). */
   trim(most: number) {
     while (this.pic.slots.length > most) {
-      const s = this.free.pop() ?? this.least(-1);
+      const s = this.lend();
       if (!s) return;
       this.pic.scrap(s);
     }
+  }
+  /** One of its textures for something else: a free one, or that of the picture that matters least. */
+  lend(): Slot | null {
+    const s = this.free.pop() ?? this.least(-1);
+    if (s) this.all--;
+    return s;
+  }
+  /** ...and back again. */
+  give(s: Slot) {
+    this.free.push(s);
+    this.all++;
   }
 
   /** A texture for this picture: a free one, or that of the one that matters least (none, if this one does). */
@@ -319,49 +402,24 @@ export class Projector {
       this.pump();
       return;
     }
-    if (frame.format === "I420") {
-      // Decoded by the processor: its three planes go up as they are.
-      this.landing.add(f);
-      const epoch = this.epoch;
-      const film = this.shelf.stream;
-      const size = frame.allocationSize();
-      let buf = this.bufs.pop();
-      if (!buf || buf.length < size) buf = new Uint8Array(size);
-      const data = buf;
-      frame
-        .copyTo(data)
-        .then((at) => {
-          this.landing.delete(f);
-          if (this.closed) return;
-          this.pic.planes(slot, data, at, frame.codedWidth, frame.codedHeight, !!frame.colorSpace?.fullRange, film);
-          this.held.set(f, slot);
-          this.onPicture();
-        })
-        .catch(() => {
-          this.landing.delete(f);
-          if (!this.closed) this.free.push(slot);
-        })
-        .finally(() => {
-          frame.close();
-          if (this.bufs.length < 6) this.bufs.push(data);
-          if (epoch === this.epoch) this.pump();
-        });
-    } else {
-      try {
-        this.pic.frame(slot, frame, this.shelf.stream);
-      } catch {
-        // A browser that decodes, but won't hand what it has decoded to the card: another way, or the plain video.
-        this.free.push(slot);
+    this.landing.add(f);
+    const epoch = this.epoch;
+    let direct = true;
+    this.intake.take(slot, frame, this.shelf.stream, (how) => {
+      this.landing.delete(f);
+      if (this.closed) return;
+      if (how === "in") {
+        this.held.set(f, slot);
+        this.onPicture();
+      } else this.free.push(slot);
+      if (how === "no") {
+        // It decodes, but won't hand what it has decoded to the card: another way, or the plain video.
         this.errors++;
         this.onFail();
-        return;
-      } finally {
-        frame.close();
-      }
-      this.held.set(f, slot);
-      this.onPicture();
-    }
-    this.pump();
+      } else if (!direct && epoch === this.epoch) this.pump();
+    });
+    direct = false;
+    if (!this.closed && epoch === this.epoch) this.pump();
   }
 
   /** The textures are gone (the card was reset): so is everything in them. */
@@ -371,6 +429,6 @@ export class Projector {
     this.shut();
     this.held.clear();
     this.free.length = 0;
-    this.bufs.length = 0;
+    this.intake.close();
   }
 }

@@ -104,6 +104,19 @@ void main() {
   o = vec4(s / 16.0);
 }`;
 
+/** A sharp still, a few rows at a time, into textures like the film's own. */
+export const FROM_STILL = (colour: boolean) => /* glsl */ `${HEAD}
+uniform sampler2D uSrc;
+uniform vec4 uTo;
+uniform float uRow; // where these rows begin
+out vec4 o;
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, gl_FragCoord.y - uRow);
+  vec3 a = ${colour ? "texture(uSrc, p * uTo.zw).rgb" : "texelFetch(uSrc, ivec2(p), 0).rgb"};
+  float y = dot(a, vec3(0.2126, 0.7152, 0.0722));
+  ${colour ? "o = vec4((a.b - y) / 1.8556 + 0.50196, (a.r - y) / 1.5748 + 0.50196, 0.0, 1.0);" : "o = vec4(y);"}
+}`;
+
 /** One small picture off a sheet, made large softly (cubic B-spline in four taps). */
 export const FROM_SHEET = (colour: boolean) => /* glsl */ `${HEAD}
 uniform sampler2D uSrc;
@@ -135,14 +148,36 @@ uniform sampler2D uY0, uC0, uY1, uC1, uWas;
 uniform vec2 uMix; // the second picture's share; the share of the picture there was before a cut
 `;
 
+/**
+ * The lamp of the start screen, between two pictures of it. The hall's light and shadows are soft, and simply fade
+ * from the one into the other; the lamp is small and bright, and would be seen twice. So each picture gives its lamp
+ * to where the lamp is now: round it (its shade, and the cable it hangs on) both are read from where it was in them.
+ * The rows: a point of the picture in metres from the lamp's middle; and such a point back on each picture.
+ */
+const HANG = /* glsl */ `
+uniform vec3 uHang[6];
+uniform float uWide; // metres round the lamp that go with it, less and less (none: there is no lamp)
+void hang(inout vec2 s0, inout vec2 s1) {
+  if (uWide <= 0.0) return;
+  vec3 s = vec3(s0, 1.0);
+  vec3 q = vec3(dot(uHang[0], s), dot(uHang[1], s), 1.0);
+  float shade = (1.0 - smoothstep(0.66, 0.66 + uWide, abs(q.x))) * smoothstep(-0.42 - uWide, -0.42, q.y) * (1.0 - smoothstep(0.62, 0.62 + uWide, q.y));
+  float cable = (1.0 - smoothstep(0.03, 0.03 + 0.7 * uWide, abs(q.x))) * smoothstep(0.3, 0.6, q.y);
+  float w = max(shade, cable);
+  s0 = mix(s0, vec2(dot(uHang[2], q), dot(uHang[3], q)), w);
+  s1 = mix(s1, vec2(dot(uHang[4], q), dot(uHang[5], q)), w);
+}
+`;
+
 /** What is on the screen, kept as one picture (its depth beside it), to fade from when the film cuts. */
-export const KEEP = /* glsl */ `${HEAD}${YCC}${PAIR}
+export const KEEP = /* glsl */ `${HEAD}${YCC}${PAIR}${HANG}
 uniform sampler2D uD0, uD1;
 uniform vec4 uTo;
 out vec4 o;
 void main() {
-  vec2 s = gl_FragCoord.xy * uTo.zw;
-  vec3 c = mix(rgb(texture(uY0, s).r, texture(uC0, s).rg), rgb(texture(uY1, s).r, texture(uC1, s).rg), uMix.x);
+  vec2 s = gl_FragCoord.xy * uTo.zw, s0 = s, s1 = s;
+  hang(s0, s1);
+  vec3 c = mix(rgb(texture(uY0, s0).r, texture(uC0, s0).rg), rgb(texture(uY1, s1).r, texture(uC1, s1).rg), uMix.x);
   float d = mix(texture(uD0, s).r, texture(uD1, s).r, uMix.x);
   o = mix(vec4(c, d), texture(uWas, s), uMix.y);
 }`;
@@ -242,8 +277,9 @@ void main() {
  * reader's hand; the paper at the end; grain, and a dither that no gradient
  * bands under.
  */
-export const SHOW = /* glsl */ `${HEAD}${YCC}${PAIR}${CURVE}
-uniform sampler2D uN, uSlide, uBlue;
+export const SHOW = /* glsl */ `${HEAD}${YCC}${PAIR}${HANG}${CURVE}
+uniform sampler2D uN, uSlide, uBlue, uY2, uC2;
+uniform vec4 uFine;   // the sharp still's share, its pixels, how much sharper it is drawn
 uniform vec4 uTo;     // the canvas, and one over it
 uniform vec4 uView;   // centre and half size of the window, in the picture
 uniform vec2 uSize;   // the picture's pixels
@@ -257,15 +293,15 @@ out vec4 o;
 
 // Catmull-Rom in five taps, kept within what its neighbours say, and drawn a little sharper where there is
 // little contrast to begin with.
-float light(sampler2D t, vec2 s) {
-  vec2 p = s * uSize;
+float light(sampler2D t, vec2 s, vec2 size, float sharp) {
+  vec2 p = s * size;
   vec2 c = floor(p - 0.5) + 0.5;
   vec2 f = p - c;
   vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
   vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
   vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
   vec2 w3 = f * f * (-0.5 + 0.5 * f);
-  vec2 wm = w1 + w2, k = 1.0 / uSize;
+  vec2 wm = w1 + w2, k = 1.0 / size;
   vec2 a = (c - 1.0) * k, m = (c + w2 / wm) * k, z = (c + 2.0) * k;
   float n = textureLod(t, vec2(m.x, a.y), 0.0).r, w = textureLod(t, vec2(a.x, m.y), 0.0).r;
   float i = textureLod(t, m, 0.0).r;
@@ -274,7 +310,7 @@ float light(sampler2D t, vec2 s) {
   float v = (n * kn + w * kw + i * ki + e * ke + u * ku) / (kn + kw + ki + ke + ku);
   float lo = min(i, min(min(n, w), min(e, u))), hi = max(i, max(max(n, w), max(e, u)));
   float room = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, 0.004), 0.0, 1.0));
-  v += (v - 0.25 * (n + w + e + u)) * uSharp * room;
+  v += (v - 0.25 * (n + w + e + u)) * sharp * room;
   return clamp(v, lo - 0.03 * room, hi + 0.03 * room);
 }
 
@@ -282,11 +318,21 @@ void main() {
   vec2 q = vec2(gl_FragCoord.x, uTo.y - gl_FragCoord.y) * uTo.zw;
   vec2 s = uView.xy + (q * 2.0 - 1.0) * uView.zw;
   if (uGive != vec2(0.0)) s -= uGive * (textureLod(uSlide, q, 0.0).r - uStill);
-  float y = light(uY0, s);
-  vec2 c = textureLod(uC0, s, 0.0).rg;
-  if (uMix.x > 0.0) {
-    y = mix(y, light(uY1, s), uMix.x);
-    c = mix(c, textureLod(uC1, s, 0.0).rg, uMix.x);
+  vec2 s0 = s, s1 = s;
+  hang(s0, s1);
+  float y = 0.0;
+  vec2 c = vec2(0.0);
+  if (uFine.x < 1.0) {
+    y = light(uY0, s0, uSize, uSharp);
+    c = textureLod(uC0, s0, 0.0).rg;
+    if (uMix.x > 0.0) {
+      y = mix(y, light(uY1, s1, uSize, uSharp), uMix.x);
+      c = mix(c, textureLod(uC1, s1, 0.0).rg, uMix.x);
+    }
+  }
+  if (uFine.x > 0.0) {
+    y = mix(y, light(uY2, s, uFine.yz, uFine.w), uFine.x);
+    c = mix(c, textureLod(uC2, s, 0.0).rg, uFine.x);
   }
   vec3 a = rgb(y, c);
   if (uMix.y > 0.0) a = mix(a, textureLod(uWas, s, 0.0).rgb, uMix.y);

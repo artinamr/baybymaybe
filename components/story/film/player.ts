@@ -2,13 +2,15 @@ import type { PartId } from "@/content/story";
 import { film } from "../store";
 import { FILM_LEN } from "../timeline";
 import { Camera, type Step } from "./camera";
-import { Creep, share } from "./creep";
+import { Creep, Lean, share } from "./creep";
 import { Projector } from "./decode";
+import { Door } from "./door";
 import { clamp01, range, smooth, spring } from "./ease";
 import { Motes } from "./motes";
 import { ONE, Picture, blueNoise, type Look, type Slot } from "./picture";
 import { Posters } from "./posters";
 import type { Reel, Stream } from "./reel";
+import { Stills } from "./sharp";
 import { Shelf } from "./shelf";
 import { Tape } from "./tape";
 
@@ -23,6 +25,10 @@ import { Tape } from "./tape";
  * It never shows black and never stops the page: when the film can't keep up
  * it holds the clock back a little (`film.wait`), then lets the small
  * stand-in pictures carry on until the film itself is there again.
+ *
+ * Before the film there is the start screen (door.ts: the lamp under the
+ * reader's hand), and the way in, which plays by itself (`Now.t`: film time
+ * below nought).
  */
 
 export type Hand = {
@@ -43,12 +49,15 @@ export type Now = {
   now: number;
   time: number;
   P: number;
+  /** Film time, while it is not the scroll that says it (the start screen, the way in); and whether the film was asked for. */
+  t: number | null;
+  going: boolean;
   hand: Hand;
   /** Look-dev: nothing moves by itself. */
   freeze: boolean;
 };
 
-type Kind = "none" | "film" | "still" | "poster" | "tape";
+type Kind = "none" | "film" | "still" | "poster" | "tape" | "door";
 type Choice = { stream: Stream; hard: boolean };
 
 /** Seconds of film the machine must decode in one before the processor is given the job. */
@@ -57,6 +66,13 @@ const QUICK = 3.75;
 const QUEUE = 14;
 /** Seconds a cut takes to dissolve. */
 const FADE = 0.12;
+/** ...and the lamp's finer pictures, as they come, take the place of the coarser ones. */
+const FINER = 0.35;
+/** A sharp still comes over the film's own picture, once that stands; and is gone when it moves on. */
+const CLEAR = 0.25;
+const UNCLEAR = 0.12;
+/** The picture is drawn at least this wide (the canvas's pixels) before a still has anything to add to it. */
+const WIDE = 2000;
 /** Seconds of film that should lie ready in the way it runs; with less the clock is held back. */
 const LEAD = 0.2;
 /** Past this pace (seconds of film in one) not every picture can be shown. */
@@ -70,8 +86,11 @@ const EASE = 1.25;
 /** Seconds the film may run dry before the lighter one takes over; and the decoder of a card be behind. */
 const DRY = 4;
 const LAME = 8;
-/** Frames kept as textures: of the whole film, of the lighter one, on a phone (about 220, 145 and 60 MB). */
-const RING = { full: 68, light: 96, phone: 40 };
+/**
+ * Frames kept as textures: of the whole film, of the lighter one, on a phone (about 235, 145 and 60 MB). (While the
+ * start screen is up its lamp has most of them: 65, on a phone 33.)
+ */
+const RING = { full: 72, light: 96, phone: 40 };
 
 /** A phone; and what a machine can hold. */
 export function machine() {
@@ -95,9 +114,20 @@ export class Player {
   private tapes: Slot[] = [];
   private tapeAt = 0;
   private motes: Motes | null = null;
+  private door: Door | null = null;
+  /** The start screen is behind us: the way in may run. */
+  away = false;
+  private fine = 0;
+  /** Where the hand was, across the window (none: it wasn't there). */
+  private swept: number | null = null;
   private cam: Camera | null = null;
   private step: Step = { m: new Float64Array(12), tx: 0.62 };
   private creep = new Creep();
+  private lean = new Lean();
+  private stills: Stills | null = null;
+  /** The still at this rest, and how much of it is seen. */
+  private pin = -1;
+  private clear = 0;
   private choices: Choice[] = [];
   private stream: Choice | null = null;
   /** The lighter film is enough here (a small window, a phone, a thin line). */
@@ -132,6 +162,7 @@ export class Player {
   private kind: Kind = "none";
   private at = 0;
   private was = 0;
+  private fade = FADE;
   private fresh = false;
   private looks: Look[] = [];
   private li = 0;
@@ -160,7 +191,7 @@ export class Player {
   ahead = 45;
   /** The second of film on the screen. */
   get t() {
-    return Math.max(0, this.x) / this.reel.doc.fps;
+    return this.reel.time(Math.max(0, this.x));
   }
   /** How much of the page's paper lies over the picture (0..1). */
   paper = 0;
@@ -427,14 +458,17 @@ export class Player {
     const still = this.o.reduced || n.freeze;
 
     // Where the film is: the clock's place, and the drift of a rest on top of it.
-    const t0 = reel.t(n.P);
+    const t0 = n.t ?? reel.t(n.P);
     const pace = dt > 0 ? (t0 - this.t0) / dt : 0;
     if (Math.abs(t0 - this.t0) > 1.5) this.creep.cut();
     this.t0 = t0;
     const moving = Math.abs(pace) > 0.03;
-    const drift = still || this.mode !== "film" ? 0 : this.creep.step(dt, moving, reel.creep(t0), t0, reel.length - t0);
-    const t = Math.min(reel.length, Math.max(0, t0 + drift));
-    const x = t * fps;
+    // (On the start screen the lamp is what lives. Where there is a sharp still of a rest, the film stands on that very picture.)
+    const pin = (this.pin = n.t === null ? (this.stills?.at(reel.frame(t0)) ?? -1) : -1);
+    const stand = pin >= 0 ? reel.time(this.stills!.frame(pin)) - t0 : null;
+    const drift = still || this.mode !== "film" || n.t !== null ? 0 : this.creep.step(dt, moving, reel.creep(t0), t0, reel.length - t0, stand);
+    const t = Math.min(reel.length, Math.max(-reel.before, t0 + drift));
+    const x = reel.frame(t);
     const from = this.x < 0 ? x : this.x;
     const gone = x - from;
     this.since += dt * 1000;
@@ -447,8 +481,9 @@ export class Player {
     else if (Math.abs(this.v) > 0.5) this.dir = Math.sign(this.v);
     this.x = x;
 
+    if (this.mode !== "film") this.away = n.going;
     if (this.mode === "bare") {
-      this.tape!.follow(t, this.v / fps, n.now);
+      this.tape!.follow(x / fps, this.v / fps, n.now);
       this.tape!.el.style.objectPosition = `${(reel.focusX(t) * 100).toFixed(1)}% ${(reel.focusY(t) * 100).toFixed(1)}%`;
       this.at = this.tape!.shown * fps;
       this.kind = "tape";
@@ -465,9 +500,10 @@ export class Player {
     let kind: Kind = "none";
     let at = x;
     let hold = 0;
+    const lamp = this.mode === "film" && n.t !== null ? this.hall(n) : null;
     if (this.mode === "tape") {
       const tape = this.tape!;
-      tape.follow(t, this.v / fps, n.now);
+      tape.follow(x / fps, this.v / fps, n.now);
       if (tape.fresh && tape.el.readyState >= 2) {
         tape.fresh = false;
         this.tapeAt = 1 - this.tapeAt;
@@ -481,9 +517,11 @@ export class Player {
       const shelf = this.shelf!;
       const proj = this.proj;
       const speed = Math.abs(this.v);
-      shelf.tick(x, this.dir, film.started ? this.ahead : 10);
-      this.posters?.tick(x);
-      proj?.want(x, this.dir, speed);
+      const wide = n.going || !this.door || this.door.full;
+      shelf.tick(x, this.dir, n.t === null || n.going ? this.ahead : wide ? 12 : 5);
+      this.posters?.tick(x, wide);
+      // (Before the film begins there is no hurry at all: the lamp is swinging, or the words are leaving.)
+      proj?.want(x, this.dir, speed, n.t !== null ? 3 : Math.ceil(this.lead * 1.5));
       if (this.next) this.hand(x);
 
       const i = Math.min(frames - 1, Math.floor(x + 1e-3));
@@ -496,7 +534,13 @@ export class Player {
       const { lead } = this;
       const ready = proj ? proj.ready(this.dir, lead) : 0;
       const landing = this.since < Infinity;
-      if (a && b && (this.kind !== "poster" || ready >= lead * 0.66 || !push)) {
+      const finer = !!lamp && this.kind === "door" && this.door!.finest !== this.fine;
+      if (lamp) {
+        ({ a, b, mix } = lamp);
+        kind = "door";
+        this.late = 0;
+        this.fine = this.door!.finest;
+      } else if (a && b && (this.kind !== "poster" || ready >= lead * 0.66 || !push)) {
         kind = "film";
         mix = j === i ? 0 : share(f, this.v);
         at = i + mix;
@@ -514,7 +558,7 @@ export class Player {
           at = i0 = j0 = any;
         } else if (this.posters?.has(x)) kind = "poster";
       }
-      if (push) {
+      if (push && kind !== "door") {
         hold = kind === "poster" ? 0.62 : clamp01((lead - ready) / (lead * 0.75));
         if (speed > FAST * fps) hold = 0;
       }
@@ -525,9 +569,12 @@ export class Player {
       if (kind === "film" || kind === "still") proj!.pin(i0, j0);
 
       // A cut (a jump; the film taking over from its stand-in): what was there dissolves into what comes.
-      const leap = landing || soft(kind) !== soft(this.kind) || Math.abs(at - this.at) > Math.abs(gone) + (kind === "poster" ? 0.75 * fps : Math.max(1.5, 0.06 * fps));
+      const leap = landing || finer || soft(kind) !== soft(this.kind) || Math.abs(at - this.at) > Math.abs(gone) + (kind === "poster" ? 0.75 * fps : Math.max(1.5, 0.06 * fps));
       if (kind !== "none") {
-        if (leap && this.kind !== "none" && !n.freeze && pic.keep()) this.was = 1;
+        if (leap && this.kind !== "none" && !n.freeze && pic.keep()) {
+          this.was = 1;
+          this.fade = finer ? FINER : FADE;
+        }
         this.since = Infinity;
       }
       if (kind === "poster") {
@@ -540,7 +587,7 @@ export class Player {
       }
     }
     this.brake(dt, hold);
-    this.was = n.freeze ? 0 : Math.max(0, this.was - dt / FADE);
+    this.was = n.freeze ? 0 : Math.max(0, this.was - dt / this.fade);
     if (kind === "none" || !a || !b) return;
     this.kind = kind;
     this.at = at;
@@ -552,18 +599,22 @@ export class Player {
     l.mix = mix;
     l.was = smooth(this.was);
     l.plain = kind === "tape";
+    l.wide = lamp?.hang ? lamp.wide : 0;
+    if (lamp?.hang) l.hang.set(lamp.hang);
     l.fx = reel.focusX(t);
     l.fy = reel.focusY(t);
-    this.reach(n, l, t);
+    this.sharpen(n, l, x, !moving && Math.abs(pull) < 0.0015);
+    this.reach(n, l, t, moving);
     const { paper } = reel.doc;
     // (All of it before the last picture is drawn: the page's own paper comes up over it.)
     l.paper = this.paper = smooth(range(n.P, paper[0], Math.min(paper[1], FILM_LEN - 0.06)));
-    l.dust = reel.dust(t);
+    // (Where the pictures begin to say how near things are, the dust is out of sight.)
+    l.dust = reel.dust(t) * (t < 0.5 && reel.deep(0) < 1 ? smooth(Math.abs(t) * 2) : 1);
     l.time = n.time;
     l.still = still;
     if (this.motes && l.dust > 0.001 && !(still && this.fresh)) {
-      const held = this.cam && Math.abs(gone) < fps * 0.5;
-      const cam = this.cam ? this.cam.step(held ? from / fps : t, t, this.step) : null;
+      const held = Math.abs(gone) < fps * 0.5;
+      const cam = this.cam && t >= this.cam.from ? this.cam.step(held ? reel.time(from) : t, t, this.step) : null;
       const at = pic.view;
       this.motes.step(
         n.freeze ? 0.016 : dt,
@@ -580,8 +631,80 @@ export class Player {
     if (film.started && dt > 0 && !n.freeze) this.watch(dt);
   }
 
+  /** At rest, on a large screen: the sharp still of the picture that stands there, if there is one and it has come. */
+  private sharpen(n: Now, l: Look, x: number, rest: boolean) {
+    const { dt } = n;
+    const { rest: doc, fps } = this.reel.doc;
+    const large = !!doc && this.kind !== "tape" && this.pic!.across > WIDE && !this.o.phone && !spare().save && !spare().thin;
+    if (large && !this.stills) this.stills = new Stills(this.pic!, doc);
+    else if (!large && this.stills) {
+      this.stills.close();
+      this.stills = null;
+    }
+    const { stills, shelf, stream } = this;
+    l.fine = null;
+    if (!stills) return void (this.clear = l.clear = 0);
+    // (Fetched when the film has what it needs for a while, and only down a line with room to spare.)
+    const ample = !!shelf && !!stream && n.going && shelf.rate > 2 * EASE * this.pull(stream.stream) && shelf.ahead(x, this.dir) >= Math.min(8, (this.dir < 0 ? x : this.reel.doc.frames - 1 - x) / fps - 0.1);
+    stills.tick(x, this.dir, ample && Math.abs(this.v) < 2 * fps);
+    const i = this.pin >= 0 ? this.pin : stills.at(x, 12);
+    const fine = i >= 0 ? stills.get(i) : null;
+    if (!fine) return void (this.clear = l.clear = 0);
+    const on = rest && this.pin >= 0 && this.kind === "film" && !this.was && this.at === stills.frame(i);
+    this.clear = n.freeze ? (on ? 1 : 0) : clamp01(this.clear + (on ? dt / CLEAR : -dt / UNCLEAR));
+    // (It is of one picture only. The further the film has gone from it, the less it may be seen.)
+    const gone = (Math.abs(x - stills.frame(i)) * stills.stride(i)) / 2;
+    if (!on) this.clear = Math.min(this.clear, clamp01(1 - gone));
+    l.fine = fine;
+    l.clear = smooth(this.clear);
+  }
+
+  /** The start screen: the lamp swings under the reader's hand, until the film is asked for. (None: it isn't there, or not yet.) */
+  private hall(n: Now): ReturnType<Door["pair"]> {
+    const { proj, lead } = this;
+    const { door: doc } = this.reel.doc;
+    if (!proj || this.away) return null;
+    const name = this.stream!.stream.name;
+    const stream = !this.door && !n.going && !n.freeze && !this.o.reduced && doc?.streams.find((s) => s.name === name);
+    if (stream) {
+      try {
+        this.door = new Door(this.pic!, proj, doc!, stream, this.o.phone ? 2 : 1);
+      } catch {
+        /* it hangs still */
+      }
+    }
+    const { door } = this;
+    if (door) {
+      door.tick();
+      if (door.ready) door.sway.step(n.dt, this.sweep(n), this.side(n));
+      if (n.going) door.leave();
+    }
+    // The lamp is straight, and enough of the way in lies ready: off it goes.
+    if (n.going && (!door?.ready || door.sway.settled) && proj.ready(1, lead) >= lead * 0.66) {
+      door?.close();
+      this.door = null;
+      this.away = true;
+    }
+    return this.door?.pair() ?? null;
+  }
+  /** How far the hand has swept since the last frame, in windows. */
+  private sweep({ hand }: Now): number {
+    const at = hand.has || hand.touch ? hand.cx / this.cw : null;
+    const by = at !== null && this.swept !== null ? at - this.swept : 0;
+    this.swept = at;
+    return by;
+  }
+  /** Which side of the lamp it is on (-1..1). */
+  private side({ hand }: Now): number | null {
+    if (!hand.has && !hand.touch) return null;
+    const { track, count, focus } = this.reel.doc.door!;
+    const v = this.view();
+    const lamp = ((track?.[count >> 1][0] ?? focus[0]) - v.cx) / v.hx / 2 + 0.5;
+    return Math.max(-1, Math.min(1, (hand.cx / this.cw - lamp) * 2));
+  }
+
   /** The reader's hand: the lamp follows it with a little weight, and the room gives way under it. */
-  private reach(n: Now, l: Look, t: number) {
+  private reach(n: Now, l: Look, t: number, moving: boolean) {
     const { hand, dt } = n;
     const on = hand.has || hand.touch;
     const x = clamp01(hand.cx / this.cw);
@@ -603,12 +726,13 @@ export class Player {
     }
     l.lx = this.hx.x;
     l.ly = this.hy.x;
-    l.lamp = this.reel.lamp(t) * smooth(this.hold);
+    const deep = this.reel.deep(t);
+    l.lamp = this.reel.lamp(t) * smooth(this.hold) * deep;
     if (this.o.reduced) {
       l.px = l.py = 0;
       return;
     }
-    const give = this.reel.give(t);
+    const give = this.reel.give(t) * deep;
     const tx = hand.has ? (x * 2 - 1) * give : 0;
     const ty = hand.has ? (y * 2 - 1) * give : 0;
     if (n.freeze) {
@@ -618,8 +742,10 @@ export class Player {
       spring(this.px, tx, 3.6, dt);
       spring(this.py, ty, 3.6, dt);
     }
-    l.px = this.px.x;
-    l.py = this.py.x;
+    // (At rest the picture leans by itself as well, the less the more the hand has it.)
+    const [sx, sy] = n.freeze ? [0, 0] : this.lean.step(dt, moving || n.t !== null);
+    l.px = this.px.x + sx * give * (1 - Math.min(1, Math.abs(this.px.x)));
+    l.py = this.py.x + sy * give * (1 - Math.min(1, Math.abs(this.py.x)));
   }
 
   private brake(dt: number, to: number) {
@@ -629,14 +755,14 @@ export class Player {
 
   private look(i: number): Look {
     const s = this.pic!.stand[0];
-    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false });
+    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0 });
   }
 
   /** The part of the picture under the hand. */
   under(hand: Hand): PartId | null {
     if (!hand.has || this.x < 0) return null;
     const v = this.view();
-    return this.reel.spot(this.x / this.reel.doc.fps, v.cx + ((hand.cx / this.cw) * 2 - 1) * v.hx, v.cy + ((hand.cy / this.ch) * 2 - 1) * v.hy);
+    return this.reel.spot(this.t, v.cx + ((hand.cx / this.cw) * 2 - 1) * v.hx, v.cy + ((hand.cy / this.ch) * 2 - 1) * v.hy);
   }
   private view() {
     if (this.pic) return this.pic.view;
@@ -646,7 +772,7 @@ export class Player {
     const p = W / H;
     const hx = 0.5 * Math.min(1, w / p);
     const hy = 0.5 * Math.min(1, p / w);
-    const t = this.x / this.reel.doc.fps;
+    const { t } = this;
     return { cx: hx + (1 - 2 * hx) * this.reel.focusX(t), cy: hy + (1 - 2 * hy) * this.reel.focusY(t), hx, hy };
   }
 
@@ -722,6 +848,8 @@ export class Player {
     const { doc } = this.reel;
     if (!doc.tape) return this.fall(new Error("nothing here can play the film"));
     this.mode = bare ? "bare" : "tape";
+    this.door?.close();
+    this.door = null;
     this.shelf?.close();
     this.proj?.close();
     this.shelf = null;
@@ -755,6 +883,10 @@ export class Player {
   private lost = (e: Event) => {
     e.preventDefault();
     this.down = true;
+    this.door?.close();
+    this.door = null;
+    this.stills?.close();
+    this.stills = null;
     this.proj?.close();
     this.proj = null;
     this.posters?.close();
@@ -794,10 +926,9 @@ export class Player {
   /* ---- for the record -------------------------------------------------------------------- */
 
   state() {
-    const { fps } = this.reel.doc;
     const { shelf, proj, pic } = this;
     return {
-      t: this.x / fps,
+      t: this.reel.time(this.x),
       wanted: this.x,
       shown: this.at,
       kind: this.kind,
@@ -819,6 +950,10 @@ export class Player {
       memory: { film: shelf?.memory ?? 0, textures: pic?.memory ?? 0 },
       canvas: [this.canvas.width, this.canvas.height],
       cost: this.cost,
+      door: this.door ? { angle: this.door.sway.a, speed: this.door.sway.v, level: this.door.finest, full: this.door.full } : null,
+      away: this.away,
+      lean: [this.lean.at[0], this.lean.at[1]],
+      still: this.stills ? { at: this.pin, px: this.pin >= 0 ? this.stills.stride(this.pin) : 0, clear: this.clear, here: this.stills.here, memory: this.stills.memory, fetched: this.stills.fetched } : null,
     };
   }
   /** Pixels of what is on the screen (for the checks). */
@@ -841,6 +976,8 @@ export class Player {
     this.canvas.removeEventListener("webglcontextrestored", this.found);
     this.next?.shelf.close();
     this.shelf?.close();
+    this.door?.close();
+    this.stills?.close();
     this.proj?.close();
     this.posters?.close();
     this.tape?.close();

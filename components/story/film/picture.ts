@@ -1,5 +1,5 @@
 import type { FilmDoc, Layout } from "./reel";
-import { DUST_F, DUST_V, FROM_SHEET, FULL, GLOW, KEEP, NEAR, SHOW, SLIDE, SOFTEN, TO_COLOUR, TO_DEPTH, TO_LIGHT } from "./glsl";
+import { DUST_F, DUST_V, FROM_SHEET, FROM_STILL, FULL, GLOW, KEEP, NEAR, SHOW, SLIDE, SOFTEN, TO_COLOUR, TO_DEPTH, TO_LIGHT } from "./glsl";
 import { MOTE_FLOATS, type Motes } from "./motes";
 
 /**
@@ -11,6 +11,9 @@ import { MOTE_FLOATS, type Motes } from "./motes";
 
 /** One decoded frame. */
 export type Slot = { y: WebGLTexture; c: WebGLTexture; d: WebGLTexture; fy: WebGLFramebuffer; fc: WebGLFramebuffer; fd: WebGLFramebuffer; w: number; h: number };
+
+/** A sharp still (sharp.ts): light and colour, as a frame has them. */
+export type Fine = Pick<Slot, "y" | "c" | "fy" | "fc" | "w" | "h">;
 
 export type Look = {
   /** The two film frames, and the second one's share. */
@@ -36,6 +39,12 @@ export type Look = {
   still: boolean;
   /** Its shadows were never lifted (the tape). */
   plain: boolean;
+  /** The start screen's lamp, between the two pictures (door.ts), and how much round it goes with it (0: there is none). */
+  hang: Float32Array;
+  wide: number;
+  /** The sharp still over them, and how much of it is seen. */
+  fine: Fine | null;
+  clear: number;
 };
 
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
@@ -68,6 +77,8 @@ export class Picture {
   private curve: WebGLTexture | null = null;
   private blue: WebGLTexture;
   private dust: { vao: WebGLVertexArrayObject; at: WebGLBuffer; n: number } | null = null;
+  /** A few rows of a sharp still, on their way. */
+  private rows: { t: WebGLTexture; w: number; h: number } | null = null;
   private drawn: Look | null = null;
   private air: Motes | null = null;
   private gone = false;
@@ -128,6 +139,10 @@ export class Picture {
     this.make("glow", FULL, GLOW);
     this.make("soften", FULL, SOFTEN);
     this.make("show", FULL, SHOW);
+    if (doc.rest) {
+      this.make("stillY", FULL, FROM_STILL(false));
+      this.make("stillC", FULL, FROM_STILL(true));
+    }
     this.make("dust", DUST_V, DUST_F);
   }
 
@@ -143,7 +158,7 @@ export class Picture {
     this.gl.deleteFramebuffer(s.fd);
     this.gl.deleteTexture(s.d);
   }
-  private empty(s: Slot) {
+  private empty(s: Fine) {
     const gl = this.gl;
     for (const f of [s.fy, s.fc]) gl.deleteFramebuffer(f);
     for (const t of [s.y, s.c]) gl.deleteTexture(t);
@@ -190,6 +205,40 @@ export class Picture {
   room(w: number, h: number): Slot {
     const d = this.texture(this.gl.R8, 480, 270);
     return { ...this.sheets(w, h), d, fd: this.frameOf(d) };
+  }
+  /** ...and for a sharp still; its rows from `row` on; and let go of. */
+  fine(w: number, h: number): Fine {
+    return this.sheets(w, h);
+  }
+  strip(to: Fine, img: ImageBitmap, row: number, n: number) {
+    if (this.gone) return;
+    const gl = this.gl;
+    const { w } = to;
+    if (!this.rows || this.rows.w !== w || this.rows.h < n) {
+      if (this.rows) gl.deleteTexture(this.rows.t);
+      this.rows = { t: this.texture(gl.RGBA8, w, n), w, h: n };
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.rows.t);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, row);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, n, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    for (const [key, f, k] of [
+      ["stillY", to.fy, 1],
+      ["stillC", to.fc, 2],
+    ] as const) {
+      const u = this.use(key);
+      this.bind(0, this.rows.t, u.uSrc);
+      gl.uniform1f(u.uRow, row / k);
+      gl.uniform4f(u.uTo, w / k, n / k, k / w, k / this.rows.h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.viewport(0, row / k, w / k, n / k);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  drop(s: Fine) {
+    if (!this.gone) this.empty(s);
   }
   private sheets(w: number, h: number) {
     const gl = this.gl;
@@ -396,6 +445,10 @@ export class Picture {
     this.bind(4, this.keeps[this.kept].t, u.uWas);
     if (u.uMix) this.gl.uniform2f(u.uMix, l.mix, l.was);
     if (u.uLifted) this.gl.uniform1f(u.uLifted, this.curve && !l.plain ? 1 : 0);
+    if (u.uWide) {
+      this.gl.uniform1f(u.uWide, l.wide);
+      if (l.wide) this.gl.uniform3fv(u["uHang[0]"], l.hang);
+    }
     this.bind(7, this.curve, u.uCurve);
   }
 
@@ -412,6 +465,11 @@ export class Picture {
     const my = v.hy + 1.05 * GIVE;
     v.cx = Math.min(1 - mx, Math.max(mx, l.fx));
     v.cy = Math.min(1 - my, Math.max(my, l.fy));
+  }
+
+  /** The whole picture's width as it is drawn, in the canvas's pixels. */
+  get across() {
+    return this.w / (2 * this.view.hx);
   }
 
   /** Draw it (`to`: somewhere else than on the screen). */
@@ -470,8 +528,12 @@ export class Picture {
     gl.uniform4f(u.uView, v.cx, v.cy, v.hx, v.hy);
     gl.uniform2f(u.uSize, l.a.w, l.a.h);
     // How many of the canvas's pixels one of the film's takes. (A stand-in stays soft: there is nothing in it to sharpen.)
-    const scale = this.w / (2 * v.hx * (this.stand.includes(l.a) ? this.doc.size[0] : l.a.w));
-    gl.uniform1f(u.uSharp, 0.16 + 0.34 * Math.min(1, Math.max(0, (scale - 0.95) / 0.7)));
+    const sharp = (w: number) => 0.16 + 0.34 * Math.min(1, Math.max(0, (this.across / w - 0.95) / 0.7));
+    gl.uniform1f(u.uSharp, sharp(this.stand.includes(l.a) ? this.doc.size[0] : l.a.w));
+    const fine = l.clear > 0 ? l.fine : null;
+    this.bind(9, (fine ?? l.a).y, u.uY2);
+    this.bind(10, (fine ?? l.a).c, u.uC2);
+    gl.uniform4f(u.uFine, fine ? l.clear : 0, fine?.w ?? 1, fine?.h ?? 1, fine ? sharp(fine.w) : 0);
     gl.uniform2f(u.uGive, gx, gy);
     gl.uniform1f(u.uStill, STILL);
     gl.uniform4f(u.uLamp, l.lx, l.ly, depth ? l.lamp : 0, shape);

@@ -3,6 +3,9 @@ import { FILM_LEN, RESTS, capAt, dwellAt, travelDuration } from "../timeline";
 import { events, film } from "../store";
 import { spring } from "./ease";
 
+/** How closely the film follows the page. */
+const WEIGHT = 4.2;
+
 /**
  * THE FILM'S CLOCK. The page scrolls (Lenis smooths the wheel); P is how many
  * screens down the film's track you are, and the film runs on Ps, which
@@ -16,6 +19,8 @@ import { spring } from "./ease";
  * it travels from one composed frame to the next and holds on each long
  * enough to read. The arrow keys, space and page keys step between frames;
  * a drag on the picture scrolls it. Any input of yours stops the playing.
+ * (The way in from the start screen plays by itself: until it is over the page
+ * is held, and then the film goes on from it at the speed it had.)
  * When the footage can't keep up, the picture asks the clock to wait a little
  * (film.wait): the film slows, it never tears.
  */
@@ -32,12 +37,17 @@ export class Clock {
   private touching = false;
   private offs: (() => void)[] = [];
   private top = 0;
+  /** The way in is playing: nothing moves the page. */
+  private held = false;
 
-  start(stage: HTMLElement) {
+  start(stage: HTMLElement, held = false) {
     const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false });
     this.lenis = lenis;
     this.measure();
+    this.held = held;
+    if (held) lenis.stop();
     const touched = () => {
+      if (this.held) return;
       this.lastInput = performance.now();
       this.gliding = false;
       if (film.playing) this.pause();
@@ -54,7 +64,7 @@ export class Clock {
       this.touching = false;
     };
     const key = (e: KeyboardEvent) => {
-      if (!film.started || this.P > FILM_LEN + 0.2) return;
+      if (!film.started || this.held || this.P > FILM_LEN + 0.2) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.closest("input, textarea, select, dialog") || t.isContentEditable)) return;
       const next = ["ArrowDown", "ArrowRight", "PageDown"].includes(e.key) || (e.key === " " && !t?.closest("button, a"));
@@ -77,7 +87,7 @@ export class Clock {
     };
     // A drag on the picture scrolls the film (a mouse; touch scrolls natively).
     const down = (e: PointerEvent) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || this.held) return;
       this.drag = { y: e.clientY, moved: false };
       if (e.pointerType === "mouse") stage.setPointerCapture?.(e.pointerId);
     };
@@ -118,6 +128,34 @@ export class Clock {
       window.removeEventListener("resize", resize);
       lenis.destroy();
     });
+  }
+
+  /**
+   * The way in is over: the film goes on from its first picture, at the speed the way in had (`v` screens a
+   * second), to its first composed frame. Nothing stops or starts on the seam.
+   */
+  roll(to: number, v: number) {
+    const lenis = this.lenis;
+    if (!lenis || !this.held) return;
+    this.held = false;
+    lenis.start();
+    // (The page a little ahead of the film, as it is whenever the film runs.)
+    const from = Math.min(to * 0.5, (2 * v) / WEIGHT);
+    lenis.scrollTo(this.y(from), { immediate: true, force: true });
+    this.P = from;
+    this.sp.x = this.Ps = 0;
+    this.sp.v = v;
+    const far = to - from;
+    const duration = Math.min(4, Math.max(1, far / v));
+    const s = (v * duration) / far;
+    this.gliding = true;
+    lenis.scrollTo(this.y(to), {
+      duration,
+      easing: (t: number) => s * t * (1 - t) * (1 - t) + t * t * (3 - 2 * t),
+      force: true,
+      onComplete: () => (this.gliding = false),
+    });
+    this.lastInput = performance.now();
   }
 
   /** The film's track: where it starts on the page, and how tall a screen is. */
@@ -175,7 +213,7 @@ export class Clock {
       this.sp.v = 0;
     } else {
       const x0 = this.sp.x;
-      spring(this.sp, target, 4.2, dt);
+      spring(this.sp, target, WEIGHT, dt);
       const vmax = capAt(x0) * (1 - film.wait);
       const dx = this.sp.x - x0;
       if (Math.abs(dx) > vmax * dt) {

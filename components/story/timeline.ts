@@ -40,7 +40,7 @@ export function chapterAt(P: number): number {
 export type Card = { id: ChapterId; part: "main" | "beat"; in: number; out: number; ground?: number };
 
 /** Enough where the picture is calm. A card over something busier, or brighter, asks for more. */
-export const GROUND = 0.5;
+export const GROUND = 0.42;
 
 /**
  * The cards' windows. The main card arrives once its picture has opened and
@@ -52,17 +52,17 @@ export const CARDS: Card[] = [
   { id: "open", part: "beat", in: 2.23, out: 2.64 },
   { id: "website", part: "main", in: 2.78, out: 3.93 },
   { id: "website", part: "beat", in: 4.03, out: 4.65 },
-  { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.64 },
-  { id: "inbox", part: "beat", in: 7.24, out: 7.78, ground: 0.64 },
-  { id: "admin", part: "main", in: 8.0, out: 9.84 },
+  { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.5 },
+  { id: "inbox", part: "beat", in: 7.24, out: 7.78, ground: 0.56 },
+  { id: "admin", part: "main", in: 8.0, out: 9.84, ground: 0.66 },
   { id: "admin", part: "beat", in: 10.0, out: 10.54 },
   { id: "followup", part: "main", in: 10.73, out: 11.79 },
-  { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.72 },
-  { id: "you", part: "main", in: 13.4, out: 14.24 },
+  { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.68 },
+  { id: "you", part: "main", in: 13.4, out: 14.24, ground: 0.5 },
   { id: "you", part: "beat", in: 14.44, out: 15.0 },
   { id: "turn", part: "main", in: 15.13, out: 15.73 },
   { id: "turn", part: "beat", in: 17.51, out: 17.97, ground: 0.9 },
-  { id: "new-website", part: "main", in: 18.34, out: 18.9 },
+  { id: "new-website", part: "main", in: 18.34, out: 18.9, ground: 0.48 },
   { id: "new-ai", part: "main", in: 19.8, out: 20.67 },
   { id: "new-ai", part: "beat", in: 20.93, out: 21.3 },
   { id: "new-platform", part: "main", in: 21.87, out: 23.65 },

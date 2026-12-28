@@ -33,6 +33,8 @@ export type ShelfOptions = {
   budget: number;
   /** The visitor saves data: only what is needed soon. */
   spare: boolean;
+  /** Never before anything else that is on its way. */
+  quiet?: boolean;
 };
 
 export class Shelf {
@@ -181,7 +183,7 @@ export class Shelf {
       else return;
     }
     if (!this.room(next.bytes, nextFar)) return;
-    void this.fetch(next, near && nextFar < 6);
+    void this.fetch(next, near && nextFar < 6 && !this.o.quiet);
   }
 
   /** Make room for so many bytes by letting go of what is farther than `d`. */

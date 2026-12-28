@@ -28,6 +28,10 @@ export class Camera {
     const buf = await res.arrayBuffer();
     return buf.byteLength === doc.camera.keys * 36 ? new Camera(buf, doc.camera.keys, doc.camera.up) : null;
   }
+  /** The first moment it knows of. */
+  get from() {
+    return this.k[0];
+  }
   /** Which way is up in the room (the dust falls the other way). */
   get zUp() {
     return this.up === "z";

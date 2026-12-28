@@ -21,6 +21,9 @@ if (typeof window !== "undefined") {
 
 type Phase = "door" | "wait" | "film" | "read" | "nofilm";
 
+/** The hall behind the door, before any script has run (written beside the footage by tools/film/encode.py). */
+const STILL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/door/`;
+
 /** A line's words as spans, so they can land one after another. */
 function Words({ text, base = 0 }: { text: string; base?: number }) {
   const words = text.split(" ");
@@ -75,8 +78,9 @@ function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
 const byId = Object.fromEntries(CHAPTERS.map((c) => [c.id, c])) as Record<string, StoryChapter>;
 
 /**
- * THE STORY'S PAGE, ITS LIVE PART: the door (sound or silence, and the film
- * arriving behind it), the film's stage, its words (drawn over the picture,
+ * THE STORY'S PAGE, ITS LIVE PART: the door (sound or silence, and behind it
+ * the hall, whose lamp swings with the reader's hand; first a still of it,
+ * then the film's canvas), the film's stage, its words (drawn over the picture,
  * hidden from screen readers: the transcript below carries them), the
  * controls, the scroll the film runs on, and the offer at the end.
  */
@@ -103,7 +107,7 @@ export function StoryFilm() {
     if (film.reduced) root.setAttribute("data-reduced", "");
     const offs = [
       events.on("ready", () => {
-        // The first pictures are here: the door turns to glass over them.
+        // The first pictures are here: the still gives way to the same picture, alive.
         document.documentElement.toggleAttribute("data-st-lit", true);
         if (wantRef.current !== null) {
           setPhase("film");
@@ -193,6 +197,16 @@ export function StoryFilm() {
     <>
       {/* THE DOOR */}
       <section className="st-door" aria-labelledby="st-title" data-phase={phase}>
+        <div className="st-still" aria-hidden>
+          <picture>
+            <source
+              type="image/avif"
+              srcSet={`${STILL}1280.avif 1280w, ${STILL}1920.avif 1920w`}
+              sizes="(max-width: 760px), (max-aspect-ratio: 4/5) max(102vw, 120vh), max(102vw, 182vh)"
+            />
+            <img src={`${STILL}1600.jpg`} alt="" width={1920} height={1080} fetchPriority="high" />
+          </picture>
+        </div>
         <div className="st-door-in">
           <p className="st-door-k">{DOOR.kicker}</p>
           <h1 id="st-title" className="st-door-t">

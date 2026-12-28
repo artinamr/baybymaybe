@@ -17,6 +17,37 @@ export const CREEP_REACH = 0.5;
 /** Seconds for one breath: there, back, and there again. */
 export const CREEP_TURN = 15;
 
+/**
+ * ...and the camera breathes with it: the picture leans a little, near against
+ * far, as it does under the reader's hand (parts of what the hand does), each
+ * way in its own time. Where the film stands, this is what lives.
+ */
+export const LEAN: [number, number] = [0.5, 0.34];
+const LEAN_TURN: [number, number] = [11.3, 17.1];
+
+export class Lean {
+  private x = { x: 0, v: 0 };
+  private y = { x: 0, v: 0 };
+  private t = 0;
+  private still = 0;
+
+  get at(): [number, number] {
+    return [this.x.x, this.y.x];
+  }
+
+  /** One frame: how far it leans, across and down. */
+  step(dt: number, moving: boolean): [number, number] {
+    this.t += dt;
+    this.still = moving ? 0 : this.still + dt;
+    const on = smooth((this.still - CREEP_WAIT) / 3);
+    const w = moving ? 2.4 : 1.8;
+    const wave = (i: 0 | 1) => on * LEAN[i] * Math.sin((2 * Math.PI * this.t) / LEAN_TURN[i] + i);
+    spring(this.x, wave(0), w, dt);
+    spring(this.y, wave(1), w, dt);
+    return this.at;
+  }
+}
+
 /** Seconds one picture takes to give way to the next, when the film goes too slowly to show each of them once. */
 export const CHANGE = 0.04;
 
@@ -54,13 +85,14 @@ export class Creep {
   /**
    * One frame. `moving`: the film itself is on its way somewhere. `reach`: how
    * much of the drift this moment of the film allows (0..1). `before`, `after`:
-   * seconds of film there are on each side.
+   * seconds of film there are on each side. `stand`: it stays just there (as
+   * far from where the film is: a hair), for there is a still of that picture.
    */
-  step(dt: number, moving: boolean, reach = 1, before = Infinity, after = Infinity): number {
+  step(dt: number, moving: boolean, reach = 1, before = Infinity, after = Infinity, stand: number | null = null): number {
     this.still = moving ? 0 : this.still + dt;
     const on = this.still - CREEP_WAIT;
-    let to = 0;
-    if (on > 0 && reach > 0) {
+    let to = moving ? 0 : (stand ?? 0);
+    if (stand === null && on > 0 && reach > 0) {
       const lo = -Math.min(CREEP_REACH * reach, before);
       const hi = Math.min(CREEP_REACH * reach, after);
       to = smooth(on / 3) * ((lo + hi) / 2 + ((hi - lo) / 2) * Math.sin((2 * Math.PI * on) / CREEP_TURN));
