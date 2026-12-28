@@ -455,6 +455,40 @@ await test("he never stands in front of a word, a picture or a button", {}, asyn
   await small.close();
 });
 
+await test("he hops up onto the pile under the words, not across them", {}, async () => {
+  for (const [w, h] of [[360, 640], [390, 664], [390, 693], [430, 760], [1280, 720], [1366, 650], [1440, 900]]) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 });
+    await c.addInitScript(() => {
+      window.drawAnyway = true;
+      window.seen = { frames: 0, over: [] };
+      const look = () => {
+        requestAnimationFrame(look);
+        const rider = document.querySelector("[data-rider]");
+        if (!rider || rider.hidden) return;
+        const r = rider.getBoundingClientRect(), k = r.width / 214, him = [r.left + 26 * k, r.top + 40 * k, r.left + 188 * k, r.top + 180 * k], walk = document.createRange();
+        seen.frames++;
+        for (const el of document.querySelectorAll(".intro :is(.lede, .get > *)")) {
+          walk.selectNodeContents(el);
+          for (const b of el.matches(".btn,.qr") ? [el.getBoundingClientRect()] : walk.getClientRects()) {
+            const x = Math.min(him[2], b.right) - Math.max(him[0], b.left), y = Math.min(him[3], b.bottom - b.height * 0.16) - Math.max(him[1], b.top + b.height * 0.2);
+            if (b.width > 1 && x > 2 && y > 2) seen.over.push(`${el.textContent.trim().slice(0, 20)} (${Math.round(y)}px)`);
+          }
+        }
+      };
+      requestAnimationFrame(look);
+    });
+    const q = await c.newPage();
+    await q.goto(BASE, { waitUntil: "load" });
+    await q.waitForSelector("canvas[data-ready]", { state: "attached" });
+    await q.waitForTimeout(3300);
+    const { frames, over } = await q.evaluate(() => window.seen);
+    assert.ok(frames > 20, `he was only there for ${frames} frames at ${w} by ${h}`);
+    assert.ok(await q.evaluate(() => document.querySelector("[data-rider]").getBoundingClientRect().bottom < document.querySelector("[data-dock]").getBoundingClientRect().top - 40), `he never got up there at ${w} by ${h}`);
+    assert.deepEqual([...new Set(over)], [], `at ${w} by ${h}`);
+    await c.close();
+  }
+});
+
 await test("on the pile he leaves the reel on the app’s screen alone, on any phone, tablet or desk", {}, async () => {
   for (const [w, h, small] of [[390, 664, true], [390, 844, true], [412, 915, true], [440, 870, true], [600, 900, true], [768, 1024, true], [1440, 900, false], [2560, 1300, false]]) {
     const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: small, hasTouch: small });

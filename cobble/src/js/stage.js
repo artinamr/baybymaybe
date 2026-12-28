@@ -12,7 +12,7 @@ import { clock, onMeasure, page } from "./page.js";
 import { hull, outline, pebble, radius, world } from "./physics.js";
 import { cut } from "./edits.js";
 import { arrive, leave, played, playing } from "./reel.js";
-import { mood, sit } from "./rider.js";
+import { HOP, mood, sit } from "./rider.js";
 import { onTheme, theme } from "./theme.js";
 
 const root = document.documentElement;
@@ -113,7 +113,8 @@ function lay() {
 
 /** The words and the button in the first screen: nothing in the pile may lie on them, and
  *  the dots stay under them. */
-let words = [], moved = false, app = [0, 0, 0, 0];
+let words = [], moved = false, shown = [];
+const REEL = [[0.21, 0.25, 0.79, 0.288], [0.13, 0.29, 0.87, 0.329], [0, 0.338, 1, 0.661]];     // its title, two lines, and its picture
 function read() {
   const r = document.createRange(), y = scrollY - g.top, was = words;
   words = g.intro ? $$(".h1 .ln, .lede, .get > *", intro).flatMap((el) => {
@@ -121,9 +122,9 @@ function read() {
     const b = (el.matches(".btn,.qr") ? el : r).getBoundingClientRect();
     return b.width ? [[b.left - 6, b.top + y - 4, b.right + 6, b.bottom + y + 3]] : [];
   }) : [];
-  // The reel's title and picture on the app's screen: stones may lie there, he doesn't sit there.
+  // The reel on the app's screen: stones may lie on it, he doesn't sit in front of it.
   const v = $(".live-reel").getBoundingClientRect();
-  app = [v.left, v.top + y + v.height * 0.25, v.right, v.top + y + v.height * 0.67];
+  shown = REEL.map(([l, t, r, b]) => [v.left + v.width * l, v.top + y + v.height * t, v.left + v.width * r, v.top + y + v.height * b]);
   moved = words.length !== was.length || words.some((b, i) => b.some((v, k) => Math.abs(v - was[i][k]) > 3));
   // The dots pile up like a hill (gl.js): as high as they can be under every line of text.
   const x = g.w * (g.big ? 0.62 : 0.5), spread = g.w * 0.34;
@@ -145,7 +146,8 @@ function mound(fill, open) {
 }
 const meets = ([l, t, r, b], x0, y0, x1, y1) => x1 > l && x0 < r && y1 > t && y0 < b;
 const over = (...box) => words.some((w) => meets(w, ...box));
-const covers = (b) => { const xs = b.wp.map((p) => p[0]), ys = b.wp.map((p) => p[1]); return over(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); };
+const hides = (pts) => { const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); return over(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); };
+const covers = (b) => hides(b.wp);
 
 /** The film's strip: raw clips with pauses between them, and what each one becomes. */
 function strip() {
@@ -206,10 +208,21 @@ function readCells(bitmap) {
 
 // ---- the pile ------------------------------------------------------------------------------------
 const COB = [[30, 160], [13, 150], [8, 135], [13, 92], [27, 46], [44, 26], [70, 13], [112, 7], [150, 14], [173, 30], [187, 74], [194, 135], [189, 152], [170, 160]];
+/** Where a thrown stone is, u of the way there, and how it is turned. */
+const flight = ({ from, x, y, a, up, spin }, u) => { const e = 1 - (1 - u) ** 1.7; return [mix(from, x, e), y - up * 4 * u * (1 - u) * (1.25 - 0.25 * u), a + spin * (1 - e)]; };
+/** Would it pass in front of the words on its way? */
+const crosses = ({ pts, fly }) => {
+  for (let u = 0.04; u < 1; u += 0.04) {
+    const [x, y, a] = flight(fly, u), c = Math.cos(a), s = Math.sin(a);
+    if (hides(pts.map(([i, j]) => [x + i * c - j * s, y + i * s + j * c]))) return true;
+  }
+  return false;
+};
 /** The pile is solved first, out of sight, one layer let down onto the last: thin on the left,
  *  deeper on the right. A stone that would lie on the words is left out, and comes in later
  *  with the queue. Then every stone is thrown in from the right, lands exactly where it will
- *  rest, and is handed to the physics as it lands. */
+ *  rest, and is handed to the physics as it lands. He watches from the playhead, and hops up
+ *  as the stone he is going to sit on comes down. */
 const WHO = [[0, 7, 14, 1, 8, 15, 2, 9, 16, 3, 10, 17, 4, 11, 18, 5, 12, 19, 6, 13], [0, 5, 12, 2, 10, 17, 1, 7, 15, 3, 19]];
 let bodyOf = [], work = null, toss = false;
 function heap(tossed, now) {
@@ -248,20 +261,26 @@ function heap(tossed, now) {
     // where we want him. Where there is no such place he waits on the playhead.
     const tops = pile.bodies.map((b) => b.wp.reduce((p, q) => (q[1] < p[1] ? q : p)));
     const cost = ([x, y]) => Math.abs(x - want) + (g.ground - y) * 0.3;
-    const [spot] = tops.filter(([x, y]) => x > 120 * u && x < g.w - 104 * u && ![...words, app].some((b) => meets(b, x - 104 * u, y - 176 * u, x + 104 * u, y))
+    const clear = (x, y, k = u) => ![...words, ...shown].some((b) => meets(b, x - 104 * k, y - 176 * k, x + 104 * k, y));
+    const places = tops.filter(([x, y]) => x > 120 * u && x < g.w - 104 * u && clear(x, y)
       && tops.every(([ox, oy]) => oy >= y - 6 * u || Math.abs(ox - x) > 100 * u + w * 0.42)).sort((p, q) => cost(p) - cost(q));
-    if (spot) {
-      cob = pile.add({ pts: hull(COB.map(([px, py]) => [(px - 101) * u, (py - 112) * u])), x: spot[0], y: spot[1] - 50 * u, upright: 160, density: 0.8 });
-      cob.size = size; cob.foot = 48 * u;
+    for (const [x, y] of places) {
+      const c = pile.add({ pts: hull(COB.map(([px, py]) => [(px - 101) * u, (py - 112) * u])), x, y: y - 50 * u, upright: 160, density: 0.8 });
       yield* rest();
+      if (clear(c.x, c.y + 48 * u, u * 0.88)) { cob = Object.assign(c, { size, foot: 48 * u }); break; }
+      pile.take(c);                                  // he slid off to where he is in the way: the next one
     }
+    const near = cob ? pile.bodies.filter((b) => b !== cob && Math.abs(b.x - cob.x) < w * 1.3 && b.y - cob.y < h * 1.8) : [];
     pile.bodies.forEach((b, n) => {
       Object.assign(b, { vx: 0, vy: 0, w: 0 });
       if (!tossed) return;
       const far = 1 - clamp(b.x / g.w);
-      b.fly = { x: b.x, y: b.y, a: b.a, from: g.w + w * 1.2, up: h * (mix(1.35, 0.55, Math.min(1, far * 1.5)) + rnd() * 0.25), spin: b === cob ? 0.9 : 1.6 + rnd() * 2.4, t0: 0.05 + n * 0.036, t: 0.5 + far * 0.2 };
       b.on = false;
+      if (b === cob) { b.fly = { x: b.x, y: b.y, a: b.a, from: b.x, up: 0, spin: 0, t0: Math.max(0.05, ...near.map((o) => o.fly.t0 + o.fly.t + 0.06 - HOP)), t: HOP }; return; }
+      b.fly = { x: b.x, y: b.y, a: b.a, from: g.w + w * 1.2, up: h * (mix(1.35, 0.55, Math.min(1, far * 1.5)) + rnd() * 0.25), spin: 1.6 + rnd() * 2.4, t0: 0.05 + n * 0.036, t: 0.5 + far * 0.2 };
+      for (let i = 0; i < 12 && crosses(b); i++) b.fly.up *= 0.8;       // as high as it goes without passing the words
     });
+    if (tossed) mood("wow", 900);
     pile.onHit = null;
     born = seconds; toss = tossed; ready = !tossed; work = null;
     pile.wake();
@@ -277,13 +296,13 @@ function throwIn() {
     air = true;
     if (u < 0) { b.x = 1e5; continue; }
     if (u < 1) {
-      const e = 1 - (1 - u) ** 1.7;
-      b.x = mix(f.from, f.x, e); b.y = f.y - f.up * 4 * u * (1 - u) * (1.25 - 0.25 * u); b.a = f.a + f.spin * (1 - e);
+      [b.x, b.y, b.a] = flight(f, u);
       continue;
     }
     // Down. The ones around it feel it.
     Object.assign(b, { x: f.x, y: f.y, a: f.a, vx: 0, vy: 90, w: 0, on: true, fly: null });
     pile.place(b);
+    if (b === cob) mood("wow", 600);
     if (f.y > g.ground - g.sw * 0.6) ripple(f.x, 0.55);
     for (const o of pile.bodies) if (o.on && o !== b && Math.abs(o.x - b.x) < g.sw * 1.4 && Math.abs(o.y - b.y) < g.sw * 1.3) { o.vy -= 70; o.w += (o.x < b.x ? -1 : 1) * 0.5; }
     pile.wake();
@@ -350,7 +369,7 @@ function frame(now, dt) {
   if (work) { const t = performance.now(); while (work && performance.now() - t < 5) work.next(); }
   const air = !work && toss && throwIn(), moving = work ? true : pile.tick(dt) || air;
   if (toss && !work && !air) toss = false;
-  if (!ready && !work && !(cob ?? pile.bodies.at(-1))?.fly) { ready = true; if (cob) mood("wow", 1300); }
+  if (!work && !air) ready = true;
   const busy = moving || seconds - hits[hitAt * 4 + 1] < 0.8 || seconds - born < 1.3 || playing();
   if (busy || y !== drawnAt) same = 0;
   drawnAt = y;

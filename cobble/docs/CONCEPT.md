@@ -32,7 +32,7 @@ the order the brand rules ask for.
 | **The orange line** | An edit is happening here, now. It cuts the headline, it makes the reel, it sweeps the page when you ask |
 | **Dots** | What got cut. It breaks into dots, falls, and becomes the glow on the floor (the brand's dither, but now it is *made of* something) |
 | **The timeline at the bottom** | This page, as a video: a clip per section, sized by how long it takes to play |
-| **The mascot** | Starts as one stone in the pile, then sits on the playhead and rides it (brand rule K2: he sits on a progress bar and moves with the fill). He never stands in front of a word, a picture or a button: he ducks, or finds a gap |
+| **The mascot** | Waits on the playhead, hops up onto the pile when the clips land, and rides the playhead from there on (brand rule K2: he sits on a progress bar and moves with the fill). He never stands in front of a word, a picture or a button: he ducks, or finds a gap |
 
 ## The page clock is real
 
