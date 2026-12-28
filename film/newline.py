@@ -596,11 +596,12 @@ def mark_loops(h):
 # --------------------------------------------------------------------------
 # Indigo as the day's own curve shows it: this much light reads as #5B3DF0, and a
 # third more as #6B4BFF, the palest it may be.
-INDIGO = (0.188, 0.092, 1.458)
+INDIGO = (0.1686, 0.086, 1.2621)
 DEEP = (0.012, 0.003, 0.17)          # the same glass, unlit
 INK = (0.0014, 0.0014, 0.0020)
 WHITE = (0.875, 0.868, 0.852)        # one white: paper, glass, enamel, porcelain
 PALE = (0.26, 0.26, 0.27)            # a form not yet filled in
+CLAY = (0.33, 0.29, 0.245)           # the bare body of a tile, where its glaze stops
 OWN = 0.05                           # white glass is never quite unlit: this much light of its own
 
 
@@ -717,6 +718,28 @@ def gold(name="nl.gold", rough=0.30):
     n = m.noise(3.0, 2, 0.5)
     m.bsdf((0.93, 0.61, 0.235), m.ramp(n, rough * 0.93, rough * 1.07, 0.3, 0.7), 1.0)
     return m.done()
+
+
+def rimmed(mat, w=0.0105):
+    """
+    A fine line of bare clay round both faces of a tile, where the glaze stops
+    short of the edge, as a potter leaves it. So a white tile in full sun, before
+    a white wall in full sun, is still seen to be a tile. (Worked into any
+    material that has one principled shader; what it was stays as it was.)
+    """
+    if mat.get("rimmed"):
+        return mat
+    mat["rimmed"] = True
+    m = Lit.__new__(Lit)
+    m.m, m.nt, m.v, m._co = mat, mat.node_tree, {}, {}
+    s = next(n for n in m.nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+    was = s.links[0].from_socket
+    u, v, _ = m.xyz(m.coord("UV"))
+    d = m.rbox(m.mul(m.sub(u, 0.5), TL.W), m.mul(m.sub(v, 0.5), TL.H), TL.W / 2, TL.H / 2, 0.058)
+    g = m.node("ShaderNodeTexCoord")
+    face = m.ramp(m.abs(m.xyz(g.outputs["Normal"])[1]), 0, 1, 0.10, 0.30)
+    m.put(s, m.mix(m.mul(m.step(d, -w, 0.0007), face), was, CLAY))
+    return mat
 
 
 def _front(m):
@@ -1156,7 +1179,10 @@ class NewLine:
 
     # ------------------------------------------------------------------
     def sheets(self):
-        """The platform: three tall sheets of white glass that fill themselves in."""
+        """
+        The platform: three tall panes of clear glass, and in each a sheet of
+        white that fills itself in. The sheet ends just above the jobs that pass.
+        """
         W, D, z1 = PN.SHEET["w"], 0.055, 6.76
         z0 = FLOOR - 0.06
         self.sheet_box = (W, D, z1)
@@ -1164,34 +1190,14 @@ class NewLine:
         self.foot = zf = z1 - 0.10 - PN.SHEET["h"] - 0.05          # where the white ends
         shape = outline([(-W / 2, z0), (W / 2, z0), (W / 2, z1), (-W / 2, z1)], [0.01, 0.01, 0.13, 0.13], 10)
         w2 = W / 2 - rim
-        white = outline([(-w2, zf), (w2, zf), (w2, z1 - rim), (-w2, z1 - rim)], [0.004, 0.004, 0.105, 0.105], 10)
-        frit = self.frit_mat(zf, 1.55)
+        white = outline([(-w2, zf), (w2, zf), (w2, z1 - rim), (-w2, z1 - rim)], [0.105] * 4, 10)
         mid = sum(SHEET_X) / 3
         self.inlay("sheets", mid, SHEET_Y, SHEET_X[2] - SHEET_X[0] + W + 0.34, 0.42, (W + 0.03, D + 0.03, 0.008), at=[x - mid for x in SHEET_X])
         for i, (key, x) in enumerate(zip(("booking", "quote", "invoice"), SHEET_X)):
             e = self.rig(key, (x, SHEET_Y, 0))
             self.add(key + ".shell", plate(key + ".shell", [shape], D, (0.018, 0.022), 6, (self.cle,), full=2.4), e)
             self.add(key + ".core", plate(key + ".core", [white], D - 2 * skin, 0.003, 2, (self.sheet_mat(key, W, z1),)), e)
-            y = -D / 2 + skin + 0.0005
-            f = L.mesh_from("frit", [(-w2, y, zf - 1.5), (w2, y, zf - 1.5), (w2, y, zf + 0.004), (-w2, y, zf + 0.004)], [[0, 1, 2, 3]], None, False, (frit,))
-            self.add(key + ".frit", f, e)
             self.up[key] = (e, 0.0, z1 - FLOOR + 0.05, 0.16 + 0.07 * i, 0.66 + 0.07 * i)
-
-    def frit_mat(self, z1, h, p=0.040):
-        """White enamel dots, fused to the glass, that thin out to nothing."""
-        m = self.lit("frit")
-        x, _, z = m.xyz(m.coord())
-        k = m.math("DIVIDE", m.sub(z1, z), h)                      # 0 at the white, 1 where they stop
-        v = m.math("DIVIDE", m.sub(z1, z), p * 0.866)
-        row = m.math("FLOOR", v)
-        dz = m.mul(m.sub(m.sub(v, row), 0.5), p * 0.866)
-        u = m.add(m.math("DIVIDE", x, p), m.mul(m.math("PINGPONG", row, 1.0), 0.5))
-        dx = m.mul(m.sub(m.sub(u, m.math("FLOOR", u)), 0.5), p)
-        d = m.math("SQRT", m.add(m.mul(dx, dx), m.mul(dz, dz)))
-        r = m.ramp(k, p * 0.60, p * 0.03, 0.02, 0.96)
-        a = m.math("MULTIPLY_ADD", m.sub(r, d), 1 / 0.0012, 0.5, clamp=True)
-        m.bsdf(WHITE, 0.6, spec=0.0, alpha=a, emit=(1.0, 0.98, 0.95), emit_strength=m.mul(m.value("white"), m.ramp(k, 1, 0, 0.0, 0.8)))
-        return dark(m.done())
 
     def sheet_mat(self, key, W, z1):
         m = self.lit(key)
@@ -1324,7 +1330,7 @@ class NewLine:
     # ------------------------------------------------------------------
     def jobs(self):
         """The tiles on the line: Sam's, Aroha's, and everyone else's."""
-        ch = dark(M.china("china.new", old=0.0))
+        ch = dark(rimmed(M.china("china.new", old=0.0)))
         n = self.n = COUNT - 1
         self.j = np.arange(1, COUNT)
         rng = np.random.default_rng(21)
@@ -1384,13 +1390,19 @@ class NewLine:
         return dark(m.done())
 
     def aroha_mat(self):
-        m = L.Mat("nl.aroha")
+        """By day it is like everyone's. At twelve past three it says what she asked, and that is what a person finds on the shelf."""
+        m = self.lit("aroha")
         c, r, gl = self._face(m)
-        ink = m.sub(1.0, m.image(os.path.join(NEW, "aroha.png"), m.coord("UV"), data=True, ext="EXTEND"))
+        art = lambda f: m.sub(1.0, m.image(os.path.join(NEW, f + ".png"), m.coord("UV"), data=True, ext="EXTEND"))
         g = m.node("ShaderNodeTexCoord")
-        ink = m.mul(ink, m.ramp(m.xyz(g.outputs["Normal"])[1], 1, 0, -0.9, -0.6))
-        m.bsdf(m.mix(m.mul(ink, 0.95), c, (0.012, 0.011, 0.012)), r, coat=0.55, coat_rough=0.08, coat_normal=gl)
-        return m.done()
+        face = m.ramp(m.xyz(g.outputs["Normal"])[1], 1, 0, -0.9, -0.6)
+        u, _, _ = m.xyz(m.coord("UV"))
+        wipe = m.value("wipe", 0.0)
+        edge = m.sub(1.03, m.mul(wipe, 1.06))
+        ink = m.mul(m.mixf(m.step(u, edge, 0.006), art("aroha-day"), art("aroha")), face)
+        spark = m.mul(m.mul(face, m.ramp(m.abs(m.sub(u, edge)), 1, 0, 0.0, 0.012)), m.ramp(m.abs(m.sub(wipe, 0.5)), 1, 0, 0.44, 0.5))
+        m.bsdf(m.mix(spark, m.mix(m.mul(ink, 0.95), c, (0.012, 0.011, 0.012)), DEEP), r, coat=0.55, coat_rough=0.08, coat_normal=gl, emit=INDIGO, emit_strength=m.mul(spark, 1.15))
+        return dark(rimmed(m.done()))
 
     # ------------------------------------------------------------------
     # moving
@@ -1546,7 +1558,6 @@ class NewLine:
         self.shelf_light.hide_render = lit < 0.002
 
         # --- the platform --------------------------------------------------------
-        m["frit"].set(white=g * wake * OWN * (1 - 0.8 * night))
         top = self.sheet_box[2]
         for key, a0, b0 in zip(("booking", "quote", "invoice"), B["fill"], B["stamp"]):
             u = max(0.0, t - a0)
@@ -1600,6 +1611,7 @@ class NewLine:
             AP[2] = RIDE - (GAP - 0.001) * sit
             AQ = np.array([1.0, 0, 0, 0])
         self.line.set(pos=P, rot=Q, size=size, id=self.tid, tone=self.ttone, glow=np.zeros(self.n))
+        m["aroha"].set(wipe=ss(B["ask"], B["ask"] + 0.55))
         self.aroha.location = AP
         self.aroha.rotation_mode = "QUATERNION"
         self.aroha.rotation_quaternion = AQ

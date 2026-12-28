@@ -68,7 +68,7 @@ mid = lambda k: np.mean(NL.AREAS[k], 0)
 FOCUS = [
     (0, 9.4, (0, 6, 7)), (11.4, 14.8, osam), (16, 21, (-20.5, 0.75, 4.5)), (23.4, 26.6, osam), (29.4, 32.4, osam), (33.4, 41, (-8.8, 0.75, 6)), (43, 64, osam), (65.5, 68, osam),
     (72, 95, (0, -1.6, 3)), (95.6, 98.6, (0, 6, 5)), (100, 106, nsam), (108.4, 112.6, tuple(mid("reply"))), (114.6, 117, tuple(mid("shelf"))),
-    (120.6, 122.6, tuple(mid("booking"))), (124.4, 125.8, tuple(mid("quote"))), (127.8, 129.6, tuple(mid("quote"))), (132.4, 141, tuple(mid("followup"))), (145.4, 151, (0.6, -2.0, 2.4)), (153.6, 160, (0, 13, 5)),
+    (120.6, 122.6, tuple(mid("booking"))), (124.4, 125.8, tuple(mid("quote"))), (127.8, 129.6, tuple(mid("quote"))), (132.4, 141, tuple(mid("followup"))), (145.4, 150.8, (0.45, -2.2, 2.1)), (153.6, 160, (0, 13, 5)),
 ]
 
 
@@ -87,12 +87,26 @@ PARTS = [
 ]
 
 
+def box(x0, x1, y, z0, z1):
+    return np.array([(x, y, z) for x in (x0, x1) for z in (z0, z1)], float)
+
+
+# The old works, as boxes in the hall (a function of t where it moves).
+tower = lambda t: box(-9.6, -7.7, 0.35, 1.0, 3.0 + 7.3 * float(np.clip(TM._night(t), 0, 1)))
+OLD = [
+    ("phone", box(-22.9, -17.6, 0.0, 0.9, 11.2), 16.4, 26.4), ("inbox", tower, 33.2, 42.6),
+    ("admin", box(5.9, 9.1, -0.4, 0.9, 8.4), 45.0, 48.0), ("admin", box(11.4, 14.6, -0.4, 0.9, 8.4), 48.9, 51.6), ("admin", box(16.9, 20.1, -0.4, 0.9, 8.4), 52.4, 56.6),
+    ("ending", box(24.4, 28.6, 0.75, 3.4, 5.9), 58.8, 63.6), ("owner", box(-0.75, 0.75, -2.0, 0.9, 2.75), 72.6, 81.0),
+    ("you", box(-0.7, 0.75, -2.3, 0.9, 2.7), 96.8, 99.0), ("you", box(-0.7, 0.75, -2.3, 0.9, 2.7), 145.0, 151.0),
+]
+
+
 def spots():
     out = []
-    for part, area, a, b in PARTS:
+    for part, area, a, b in OLD + PARTS:
         keys = []
         for t in np.arange(a, b + 0.01, 0.25):
-            s = see(NL.AREAS[area], t)
+            s = see(NL.AREAS[area] if isinstance(area, str) else area(t) if callable(area) else area, t)
             if (s[:, 2] < 0.1).any(): continue
             x0, y0, x1, y1 = *np.clip(s[:, :2].min(0), -0.2, 1.2), *np.clip(s[:, :2].max(0), -0.2, 1.2)
             if x1 - x0 > 0.02 and y1 - y0 > 0.02: keys.append([round(float(t), 2), *r4((x0, y0, x1, y1))])

@@ -222,6 +222,13 @@ def shoot(out, W, SPP, names):
     st.color_depth = "16"
     st.exr_codec = "DWAA"
     for nm in names:
+        # "112.1[0.03,0.6,0.6,0.8]": only that part of the picture (left, top, right, bottom), at its full size.
+        nm, _, part = nm.partition("[")
+        part = [float(v) for v in part.rstrip("]").split(",")] if part else None
+        r = sc.render
+        r.use_border = part is not None
+        if part:
+            r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = part[0], part[2], 1 - part[3], 1 - part[1]
         key, _, tt = nm.partition("@")
         if key in V:
             t, f = V[key]
@@ -245,7 +252,11 @@ def shoot(out, W, SPP, names):
         bpy.context.view_layer.update()
         x = C.air(rgb, z, C.Cam(cam, rgb.shape[1], rgb.shape[0]), look.lamps_of(w.hall), w.sun, seed=t, low=max(2, W // 240), **w.air)
         x = C.halation(x, at=1.2 + 3.8 * w.grade.get("clean", 0.0))
-        C.write(exr[:-4] + ".png", C.film(x, **w.grade))
+        x = C.film(x, **w.grade)
+        if part:
+            h, wd = x.shape[:2]
+            x = x[int(part[1] * h) + 1:int(part[3] * h) - 1, int(part[0] * wd) + 1:int(part[2] * wd) - 1]
+        C.write(exr[:-4] + ".png", x)
         print(f"RENDER {nm} {b - a:.1f}s finish {time.time() - b:.1f}s", flush=True)
 
 

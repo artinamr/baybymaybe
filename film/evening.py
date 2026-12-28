@@ -6,6 +6,7 @@ cup), and what the great door opens on: the evening, low over the hills.
     e.pose(t)      the table comes up with the new line; the lamp; the door's light
 """
 import math
+import os
 
 import bpy
 import numpy as np
@@ -16,6 +17,7 @@ import mats as M
 from lib import Rx, Ry, Rz, S, T
 
 FLOOR = 0.9
+SUN_P = 19.0                          # the low sun, through the door
 TX, TY = 1.25, -2.05                 # the table (0.05 m clear of the person's way out)
 LX, LY = 1.075, -2.095               # the lamp on it (person.SWITCH: the knob on its top)
 RISE = (95.4, 97.4)
@@ -33,7 +35,10 @@ def s5(t, a, b):
     return u * u * u * (u * (u * 6 - 15) + 10)
 
 
-SUN = (0.10, 0.984, 0.150)            # towards the evening sun, through the door
+SUN = (0.0399, 0.9946, 0.0958)        # towards the evening sun, through the door (matte.SUN_AZ, SUN_EL)
+VIEW = (0.0, 4.0, 4.3)                # where the picture outside was taken from (film/matte.py)
+FAR = 230.0                           # how far off it hangs
+EDGE = 30.0                           # the terrace ends here; under it, the water
 
 
 class Evening:
@@ -112,41 +117,33 @@ class Evening:
     def outside(self):
         """Past the door: the same white floor going on, low hills, the sun nearly on them."""
         c = self.oc = L.collection("outside")
+        # A terrace of the same white tiles, to its edge.
         m = L.Mat("ev.ground")
         P = m.coord("Position")
+        x, y, _ = m.xyz(P)
         n = m.noise(0.5, 6, 0.6, vec=P)
-        m.bsdf(m.mix(n, (0.62, 0.575, 0.50), (0.74, 0.70, 0.62)), 0.55)
-        g = L.obj("ev.ground", L.box("eg", 240, 190, 0.05, mats=[m.done()]), c)
-        g.location = (0, 15.3 + 95, FLOOR - 0.03)
-        # The hills, one behind another, each paler.
-        from mathutils import Vector
-        from mathutils import noise as Nz
+        cell = lambda v, w: m.math("ABSOLUTE", m.sub(m.math("FRACT", m.math("DIVIDE", v, w)), 0.5))
+        joint = m.math("MAXIMUM", m.ramp(cell(x, 1.6), 0.4965, 0.4985), m.ramp(cell(y, 1.6), 0.4965, 0.4985))
+        m.bsdf(m.mix(joint, m.mix(n, (0.72, 0.70, 0.66), (0.80, 0.78, 0.74)), (0.42, 0.40, 0.37)), m.ramp(n, 0.20, 0.34), coat=0.3, coat_rough=0.10)
+        g = L.obj("ev.ground", L.box("eg", 60, EDGE - 15.3, 0.16, 0.02, 2, mats=[m.done()]), c)
+        g.location = (0, (15.3 + EDGE) / 2, FLOOR - 0.085)
+        # The gulf and the evening sky: a picture with its real brightness.
+        import matte as MT
 
-        for q, (d, h, col, e) in enumerate(((70, 7.0, (0.20, 0.17, 0.12), 0.32), (120, 15.0, (0.30, 0.235, 0.18), 0.62), (190, 27.0, (0.42, 0.32, 0.25), 1.05))):
-            xs = np.linspace(-150, 150, 500)
-            hh = np.array([h * (0.50 + 0.62 * Nz.fractal(Vector((v / d * 1.7 + q * 7.7 + 1.3, q * 3.1, 0)), 0.9, 2.1, 7)) for v in xs])
-            k = len(xs)
-            V = np.concatenate([np.stack([xs, np.full(k, d), np.full(k, -5.0)], 1), np.stack([xs, np.full(k, float(d)), FLOOR + np.maximum(hh, 0.4)], 1)])
-            hm = L.glow(f"ev.hill{q}", tuple(np.array(col) * 1.0), e)
-            L.obj("ev.hill", L.mesh_from("eh", V, [[i, i + 1, k + i + 1, k + i] for i in range(k - 1)], None, False, [hm]), c)
-        # The sky behind them, and the sun in it, where its light comes from.
+        f = FAR - VIEW[1]
+        hw = f * math.tan(math.radians(MT.HFOV / 2))
+        z1, z0 = VIEW[2] + f * math.tan(math.radians(MT.UP)), VIEW[2] - f * math.tan(math.radians(MT.DOWN))
         s = L.Mat("ev.sky")
         x, _, z = s.xyz(s.coord("Position"))
-        up = s.ramp(z, 0, 1, 4.0, 86.0)
-        sx, sz = 242 * SUN[0] / SUN[1], 3.0 + 242 * SUN[2] / SUN[1]
-        r = s.math("SQRT", s.add(s.pow(s.sub(x, sx), 2.0), s.pow(s.sub(z, sz), 2.0)))
-        wide = s.math("EXPONENT", s.mul(r, -1 / 30.0))
-        near = s.math("EXPONENT", s.mul(r, -1 / 6.5))
-        disc = s.ramp(r, 1, 0, 2.6, 3.4)
-        base = s.mix(up, (1.0, 0.55, 0.25), (0.33, 0.50, 0.86))
+        uv = s.vec(s.math("DIVIDE", s.add(x, hw), 2 * hw), s.math("DIVIDE", s.sub(z, z0), z1 - z0), 0)
         em = s.node("ShaderNodeEmission")
-        s.put(em.inputs[0], s.mix(wide, base, (1.0, 0.68, 0.36)))
+        s.put(em.inputs[0], s.image(os.path.join(L.HERE, "tex", "evening.exr"), uv, data=True, interp="Cubic", ext="EXTEND"))
         self.skyk = s.node("ShaderNodeValue")
         self.skyk.outputs[0].default_value = 1.0
-        s.put(em.inputs[1], s.mul(self.skyk.outputs[0], s.add(s.add(0.95, s.mul(wide, 1.5)), s.add(s.mul(near, 7.0), s.mul(disc, 60.0)))))
+        s.put(em.inputs[1], self.skyk.outputs[0])
         s.surface(em.outputs[0])
-        o = L.obj("ev.sky", L.box("es", 420, 0.5, 200, mats=[s.done()]), c)
-        o.location = (0, 230, 80)
+        o = L.obj("ev.sky", L.box("es", 2 * hw, 0.5, z1 - z0, mats=[s.done()]), c)
+        o.location = (0, FAR + 0.25, (z0 + z1) / 2)
         # Its light, coming in at the door: low, warm, straight down the hall.
         self.sun = L.light("ev.sun", "SUN", (0, 60, 20), 1.0, L.kelvin(3300), 0.9, coll=c)
         self.sun_d = np.array(SUN) / np.linalg.norm(SUN)
@@ -172,7 +169,7 @@ class Evening:
         d = self.k = self.door(t)
         self.oc.hide_render = d <= 0
         w = ss(t, OPEN[0], OPEN[1] - 0.6)
-        self.sun.data.energy = 13.0 * w
+        self.sun.data.energy = SUN_P * w
         self.fill.data.energy = 1000.0 * d
         self.skyk.outputs[0].default_value = 1.0 + 1.4 * ss(t, 155.5, 160.0)
         return d

@@ -1043,18 +1043,29 @@ def BRASS(name="press.brass", polish=0.65, along=None):
     return m.done()
 
 
+def _brushed(m, axis):
+    """The tangent for metal cut along the other axis: its lights are drawn out along this one."""
+    n = m.node("ShaderNodeVectorTransform", vector_type="VECTOR", convert_from="OBJECT", convert_to="WORLD")
+    m.put(n.inputs[0], axis)
+    return n.outputs[0]
+
+
 @lru_cache(None)
 def TYPE(name="press.type"):
-    """The die: rolled brass, planed, wiped with an inky rag ten thousand times. The ink stays in its corners and its scratches."""
+    """The die: hard yellow brass, faced on the shaper, wiped ten thousand times. The ink stays in close round the type."""
     m, v, wear, cave = _start(name)
-    n = m.noise(6.5, 8, 0.64, vec=v)
-    wipe = m.noise(1.0, 6, 0.62, vec=m.scaled(v, (2.2, 9.0, 16.0)))
-    fine = m.noise(1.0, 3, 0.6, vec=m.scaled(v, (5, 60, 240)))
-    dirt = m.math("MAXIMUM", m.ramp(m.add(m.mul(n, 0.5), m.mul(wipe, 0.5)), 0, 0.72, 0.50, 0.70), m.mul(cave, 0.7))
-    dirt = m.sub(dirt, m.mul(wear, 0.7))
-    c = m.mix(m.ramp(n, 0, 1, 0.3, 0.7), (0.60, 0.375, 0.135), (0.82, 0.555, 0.235))
-    c = m.mix(dirt, c, (0.050, 0.036, 0.024))
-    m.bsdf(c, m.mixf(dirt, m.ramp(wipe, 0.17, 0.33, 0.3, 0.7), 0.42), m.mixf(dirt, 1.0, 0.85), normal=m.bump(m.add(fine, m.mul(n, 0.6)), 0.06, 0.0012))
+    n = m.noise(4.6, 6, 0.6, vec=v)
+    cut = m.noise(1.0, 2, 0.5, vec=m.scaled(v, (0.5, 60, 520)))
+    rag = m.noise(9.0, 5, 0.6, 1.4, vec=v)
+    ao = m.node("ShaderNodeAmbientOcclusion", samples=3, only_local=True)
+    m.put(ao.inputs["Distance"], 0.020)
+    near = m.ramp(ao.outputs["AO"], 1, 0, 0.42, 0.98)
+    dirt = m.math("MAXIMUM", m.mul(near, m.ramp(rag, 0.25, 0.95, 0.36, 0.60)), m.ramp(m.add(m.mul(n, 0.5), m.mul(rag, 0.5)), 0, 0.26, 0.50, 0.68))
+    dirt = m.sub(m.math("MAXIMUM", dirt, m.mul(cave, 0.7)), m.mul(wear, 0.8))
+    c = m.mix(m.ramp(n, 0, 1, 0.3, 0.7), (0.76, 0.565, 0.275), (0.88, 0.690, 0.375))
+    c = m.mix(dirt, c, (0.046, 0.036, 0.027))
+    r = m.mixf(dirt, m.add(m.ramp(rag, 0.25, 0.34, 0.3, 0.7), m.mul(m.sub(cut, 0.5), 0.10)), 0.46)
+    m.bsdf(c, r, m.mixf(dirt, 1.0, 0.75), normal=m.bump(cut, 0.030, 0.0008), aniso=0.62, tangent=_brushed(m, (0.0, 0.0, 1.0)))
     return m.done()
 
 
@@ -1116,7 +1127,8 @@ def GLASS(name="press.glass"):
     m.put(b.inputs["Roughness"], 0.02)
     f = m.node("ShaderNodeFresnel")
     m.put(f.inputs[0], 1.22)      # (thin, and bloomed: the face behind it matters more)
-    m.put(x.inputs[0], f.outputs[0])
+    # It throws no shadow on what it covers.
+    m.put(x.inputs[0], m.mul(f.outputs[0], m.sub(1.0, m.node("ShaderNodeLightPath").outputs["Is Shadow Ray"])))
     m.nt.links.new(a.outputs[0], x.inputs[1])
     m.nt.links.new(b.outputs[0], x.inputs[2])
     m.surface(x.outputs[0])
@@ -1260,7 +1272,8 @@ OMEGA = 2 * math.pi                 # the flywheel at work: one turn a second
 CLUTCH = 0.10                       # how long the clutch takes to grip, and the brake to hold
 TURN = 1.0 + CLUTCH                 # so one turn of the crank takes this long
 S_HIT = math.pi * RP                # the racks' travel that folds the die right over
-S_PAID = S_HIT * (1 - 0.012)        # the PAID block stands proud, so it lands that much sooner
+PROUD, PAID_AT = 0.0045, (0.1501, 0.1354)   # the PAID block stands this far forward of the type; where its middle is on the job
+S_PAID = S_HIT - RP * PROUD / (PZ - TM.RIDE - 0.005 - PAID_AT[1])  # so it lands that much sooner, and the type behind it does not touch
 STAMPS = list(TM.STAMPS)
 GEARBOX = 2.5                       # the cross shaft turns this much slower than the flywheel
 
@@ -1805,10 +1818,11 @@ def lamp_geo():
     P.append((take(L.tube("arm", [a, a + (b - a) * 0.5, b], 0.0105, 14), br, 50), T()))
     P.append((take(L.tube("arm", [b, b + (n - b) * 0.45 + np.array([0, 0, 0.012]), n], 0.0095, 14), br, 50), T()))
     # The shade looks along +Z of its own.
-    sh = [(0.026, -0.165), (0.040, -0.158), (0.044, -0.120), (0.052, -0.098), (0.092, -0.066), (0.128, -0.016), (0.146, 0.050), (0.150, 0.056), (0.150, 0.062), (0.146, 0.063)]
-    ins = [(0.146, 0.063), (0.1425, 0.052), (0.1245, -0.012), (0.089, -0.061), (0.048, -0.093), (0, -0.097)]
-    P.append((turn(sh, 0.004, 64, mat=en), M_))
-    P.append((turn(ins, 0.003, 64, mat=M.white_enamel()), M_))
+    bowl = [(0.0435 + 0.1025 * math.sin(q) ** 0.92, 0.052 - 0.152 * math.cos(q)) for q in np.linspace(0.10, math.pi / 2, 20)]
+    sh = [(0.026, -0.165), (0.040, -0.160), (0.0435, -0.150), (0.0435, -0.108)] + bowl + [(0.1505, 0.0535), (0.1525, 0.0580), (0.1505, 0.0625), (0.1465, 0.0632)]
+    ins = [(0.1465, 0.0632)] + [(a - 0.0032, b + 0.0012) for a, b in bowl[::-1]] + [(0, -0.0985)]
+    P.append((turn(sh, 0.003, 72, mat=en, k=2), M_))
+    P.append((turn(ins, 0.002, 72, mat=M.white_enamel(), k=2), M_))
     P.append((turn([(0, -0.186), (0.022, -0.186), (0.024, -0.182), (0.024, -0.164), (0, -0.164)], 0.002, 28, mat=br), M_))
     P.append((turn([(0.017, -0.095), (0.017, -0.070), (0, -0.070)], 0.002, 24, mat=br), M_))
     P.append((turn([(0.0, -0.072), (0.014, -0.070), (0.017, -0.055), (0.030, -0.030), (0.033, -0.010), (0.024, 0.012), (0, 0.022)][0:], 0.012, 28, mat=BULB()), M_))
@@ -1967,8 +1981,8 @@ def paid_geo():
     zc = TM.RIDE + 0.005 - PZ
     cx, cz, a, w, h = _paid_at()
     b = plate(w + 0.028, h + 0.024, 0.026, 0.010, 0.003, 5, TYPE())
-    P = [(b, T(cx, FACE + 0.0045 - 0.0105 - 0.013, cz + zc) @ Ry(-math.degrees(a)))]
-    P.append(relief([r + np.array([0, zc]) for r in _rings("paid")], FACE + 0.0045, 0.0105, INK_RED(), TYPE()))
+    P = [(b, T(cx, FACE + PROUD - 0.0105 - 0.013, cz + zc) @ Ry(-math.degrees(a)))]
+    P.append(relief([r + np.array([0, zc]) for r in _rings("paid")], FACE + PROUD, 0.0105, INK_RED(), TYPE()))
     return join(P)
 
 
@@ -2117,6 +2131,10 @@ class Presses:
         del g
         self.set = []
         self.lamps = []
+        # What the lamps throw on the work, and what they throw on the machine, are set apart (see POWER).
+        rest = bpy.data.collections.get("press.rest") or bpy.data.collections.new("press.rest")
+        rest.children.link(c)
+        rest.collection_children[len(rest.children) - 1].light_linking.link_state = "EXCLUDE"
         for k, x in enumerate(self.x):
             root = bpy.data.objects.new(f"press{k + 1}", None)
             root.empty_display_size = 0.2
@@ -2144,10 +2162,12 @@ class Presses:
             if k == 2:
                 add("paid")
             # The light the work is seen by.
-            l = L.light(f"press{k + 1}.lamp", "SPOT", (0, 0, 0), 1.0, L.kelvin(2750), 0.032, spot=128, blend=0.45, coll=c)
-            l.parent = root
-            l.matrix_basis = _lamp_turn() @ T(0, 0, 0.064) @ Rx(180)   # (in the shade's mouth, clear of its own bulb)
-            self.lamps.append(l)
+            for on in (c, rest):
+                l = L.light(f"press{k + 1}.lamp", "SPOT", (0, 0, 0), 1.0, L.kelvin(2850), 0.032, spot=128, blend=0.45, coll=c)
+                l.parent = root
+                l.matrix_basis = _lamp_turn() @ T(0, 0, 0.064) @ Rx(180)   # (in the shade's mouth, clear of its own bulb)
+                l.light_linking.receiver_collection = on
+                self.lamps.append(l)
             self.set.append(o)
         cast_save(USED)
         self.dust = self._dust_make(c)
@@ -2272,7 +2292,10 @@ class Presses:
         self.c.hide_render = not on
 
     def light(self, k=1.0, power=None, windows=None):
-        """How bright the three lamps on the presses are (1 as they should be), and the night in the enamel."""
+        """
+        How bright the three lamps on the presses are (1 is right); if wanted, their
+        watts (on the machine, on the job) and the night windows in the enamel.
+        """
         self.k = k
         if power is not None:
             self.POWER = power
@@ -2280,14 +2303,14 @@ class Presses:
             self.WINDOWS = windows
         self._lit(self.t)
 
-    POWER, WINDOWS = 54.0, 0.60
+    POWER, WINDOWS = (40.0, 135.0), 0.60      # (watts: on the brass, which throws it straight back at us; on the job)
 
     def _lit(self, t):
         """Lamps burn until the hall's go out, and go out with their neighbours."""
         for i, l in enumerate(self.lamps):
-            u = min(1.0, max(0.0, (t - (83.9, 83.3, 82.95)[i]) / 0.30))
+            u = min(1.0, max(0.0, (t - (83.9, 83.3, 82.95)[i // 2]) / 0.30))
             v = self.k * (1 - u) ** 2.2
-            l.data.energy = self.POWER * v
+            l.data.energy = self.POWER[i % 2] * v
             l.hide_render = v <= 1e-4
         BULB().node_tree.nodes["on"].outputs[0].default_value = self.k * (1 - min(1.0, max(0.0, (t - 82.95) / 0.9))) ** 2.2
         self._win.outputs[0].default_value = self.WINDOWS * (1 - float(L.smoothstep(t, 88.0, 92.0)))
@@ -2327,7 +2350,8 @@ class Presses:
             # From the blow until it lets go again, the type is on the glaze (the PAID block, for the last one).
             for i, (ts, *_) in enumerate(STROKES):
                 if 0 <= t - ts < 0.12 and (i < 3 or k == 2):
-                    face = at(o["paid"], (0, FACE + 0.0045, -0.475)) if i == 3 else at(o["die"], (0, FACE, -0.475))
+                    z = TM.RIDE + 0.005 - PZ
+                    face = at(o["paid"], (PAID_AT[0], FACE + PROUD, z + PAID_AT[1])) if i == 3 else at(o["die"], (0, FACE, z))
                     out[n + ("paid" if i == 3 else "type") + " / glaze"] = abs(face.y - (TM.LINE_Y - 0.034))
             out[n + "roller / hanger"] = (at(o["roller"], (0, 0, 0)) - at(o["hanger"], (0, 0, 0))).length
         return {k: v * 1000 for k, v in out.items()}

@@ -417,14 +417,20 @@ def faces():
     os.makedirs(OUT, exist_ok=True)
     im.save(os.path.join(OUT, "sam-foot.png"), optimize=True)
 
-    # Aroha's tile (the same drawing as everyone's, her own time).
-    s = Sheet(W, 711 * S, 1)
+    # Aroha's tile: by day the same drawing as everyone's; at twelve past three, what she asked.
     y = lambda v: 711 * S - v * S
-    s.text(72 * S, y(226), "Aroha", 188 * S, SEMI, -0.028)
-    s.text(78 * S, y(338), "Fence, 18 m", 82 * S, REG, -0.012, ink=215)
-    s.rule(78 * S, (1024 - 78) * S, y(431.5), 3 * S, ink=105)
-    s.text(78 * S, y(560), "3:12am", 62 * S, TREG, -0.005, ink=160)
-    ImageChops.invert(s.im).save(os.path.join(OUT, "aroha.png"), optimize=True)
+
+    def aroha(name, base, lines, rule, foot, when, ink):
+        s = Sheet(W, 711 * S, 1)
+        s.text(72 * S, y(base), "Aroha", 188 * S, SEMI, -0.028)
+        for v, t in lines:
+            s.text(78 * S, y(v), t, 82 * S, REG, -0.012, ink=ink)
+        s.rule(78 * S, (1024 - 78) * S, y(rule), 3 * S, ink=105)
+        s.text(78 * S, y(foot), when, 62 * S, TREG, -0.005, ink=160)
+        ImageChops.invert(s.im).save(os.path.join(OUT, name), optimize=True)
+
+    aroha("aroha-day.png", 226, [(338, "Fence, 18 m")], 431.5, 560, "7:02pm", 215)
+    aroha("aroha.png", 214, [(324, "Do I need"), (422, "council consent?")], 498, 608, "3:12am", 245)
 
 
 ALL = dict(page=page, button=button, say=say, sheets=sheets, faces=faces, shelf=shelf)

@@ -20,7 +20,7 @@ import lib as L
 EYE = 13.5                     # metres over the water
 HFOV = 50.0
 UP, DOWN = 21.0, 13.0          # degrees over and under the horizon
-SUN_AZ, SUN_EL = 5.8, 8.4      # where the hall's evening sun stands (evening.SUN)
+SUN_AZ, SUN_EL = 2.3, 5.5      # where the hall's evening sun stands (evening.SUN)
 
 
 def fbm(x, y, octaves=6, seed=0, gain=0.5, lac=2.03):
@@ -62,7 +62,7 @@ def height(x, y):
     az = np.degrees(np.arctan2(x, y))
     h = np.full(np.broadcast(x, y).shape, -30.0)
     # The island: a shield of lava, very even, with the small steep cone on its top.
-    cx, cy = math.sin(math.radians(-3.6)) * 8600, math.cos(math.radians(-3.6)) * 8600
+    cx, cy = math.sin(math.radians(-3.0)) * 8600, math.cos(math.radians(-3.0)) * 8600
     d = np.hypot((x - cx) * 0.98, (y - cy))
     wob = 1 + 0.05 * fbm(x / 900, y / 900, 4, 3)
     q = np.clip(1 - d * wob / 2950, 0, 1)
@@ -76,26 +76,20 @@ def height(x, y):
     h = np.maximum(h, isl)
     # The ranges a long way behind it.
     far = np.clip((r - 21000) / 5000, 0, 1) * np.clip((39000 - r) / 6000, 0, 1)
-    R = 640 * ridged(x / 9000 + 3.1, y / 9000 + 1.7, 7, 21) * (0.45 + 0.55 * np.clip((np.abs(az + 3) - 3) / 12, 0, 1)) - 190
+    R = 1250 * ridged(x / 11000 + 3.1, y / 11000 + 1.7, 6, 21) * (0.30 + 0.70 * np.clip((np.abs(az + 1) - 4) / 14, 0, 1)) - 210
     h = np.maximum(h, np.where(far > 0, R * far - 20 * (1 - far), -30))
     # A long low island, nearer, to the right.
     cx2, cy2 = math.sin(math.radians(15.5)) * 5200, math.cos(math.radians(15.5)) * 5200
     e = np.hypot((x - cx2) / 1500, (y - cy2) / 620)
     lo = 82 * np.clip(1 - e ** 1.6, 0, 1) ** 0.8 * (0.62 + 0.55 * fbm(x / 420, y / 420, 5, 31)) + 4 * fbm(x / 22, y / 22, 3, 32) - 5
     h = np.maximum(h, np.where(e < 1, lo, -30))
-    # The headland the hall stands on, coming in from the left, with its trees.
-    ed = np.clip((-13.0 - az + 1.6 * fbm(r / 90, r * 0, 4, 41)) / 9.0, 0, 1)
-    nr = np.clip((r - 230) / 90, 0, 1) * np.clip((760 - r) / 260, 0, 1)
-    tr = fbm(x / 13, y / 13, 4, 43)
-    hd = 46 * (ed ** 0.75) * nr * (0.8 + 0.3 * fbm(x / 120, y / 120, 4, 42)) + (ed > 0) * nr * np.clip(ed * 8, 0, 1) * (5.5 * np.clip(tr + 0.35, 0, 2) + 1.2 * fbm(x / 2.6, y / 2.6, 3, 44)) - 4
-    h = np.maximum(h, np.where((ed > 0) & (nr > 0), hd, -30))
     return h
 
 
 def land(c):
     A = np.radians(np.linspace(-HFOV / 2 - 3, HFOV / 2 + 3, 1500))
     parts = []
-    for r0, r1, n in ((225, 800, 420), (4300, 6100, 330), (5600, 11800, 640), (20500, 39000, 420)):
+    for r0, r1, n in ((4300, 6100, 330), (5600, 11800, 640), (20500, 39000, 420)):
         R = np.geomspace(r0, r1, n)
         a, r = np.meshgrid(A, R)
         x, y = r * np.sin(a), r * np.cos(a)
@@ -265,6 +259,9 @@ def main():
     os.remove(tmp)
     # The air between: thicker low down and towards the sun, the colour of the sky behind.
     H, W = z.shape
+    # (A pixel on a ridge is part land, part sky: it takes the nearest land's distance.)
+    q = np.pad(z, 1, mode="edge")
+    z = np.min([q[1 + a:H + 1 + a, 1 + b:W + 1 + b] for a in (-1, 0, 1) for b in (-1, 0, 1)], 0)
     X = (np.arange(W) + 0.5 - W / 2) / f
     Y = (up - (np.arange(H) + 0.5)) / f
     X, Y = np.meshgrid(X, Y)
@@ -274,11 +271,11 @@ def main():
     ang = np.degrees(np.arccos(np.clip(dirs @ s, -1, 1)))
     solid = z < 5e4
     hz = int(round(up))
-    band = rgb[max(0, hz - int(0.030 * f)):max(1, hz - int(0.018 * f))].mean(0)[None]     # the sky just over the horizon
+    band = rgb[max(0, hz - int(0.072 * f)):max(1, hz - int(0.056 * f))].mean(0)[None]     # the sky just over the land
     k = np.ones(max(3, W // 24)) / max(3, W // 24)
     band = np.stack([np.convolve(np.pad(band[0, :, i], len(k), "edge"), k, "same")[len(k):-len(k)] for i in range(3)], -1)[None]
-    a = 1 - np.exp(-np.maximum(d - 60, 0) / (15500 - 6500 * np.exp(-ang / 14)))[..., None]
-    fogc = band * np.array([0.90, 0.90, 0.97])
+    a = 1 - np.exp(-np.maximum(d - 60, 0) / (27000 - 9500 * np.exp(-ang / 12)))[..., None]
+    fogc = band * np.array([0.86, 0.84, 0.95])
     rgb = np.where(solid[..., None], rgb * (1 - a) + fogc * a, rgb)
     # The sun itself.
     disc = np.clip((0.36 - ang) / 0.05 + 0.5, 0, 1)[..., None]

@@ -282,7 +282,7 @@ def at(t, w):
         shaft = None
     ev = w.evening
     if ev.k > 0.001:
-        beam = dict(dir=tuple(ev.sun_d), rgb=(1.0, 0.72, 0.42), power=0.40 * ev.sun.data.energy / 13.0, gate=ev.gate())
+        beam = dict(dir=tuple(ev.sun_d), rgb=(1.0, 0.72, 0.42), power=0.40 * ev.sun.data.energy / 19.0, gate=ev.gate())
         shaft = [x for x in (shaft, beam) if x]
     return g, shaft, air
 
