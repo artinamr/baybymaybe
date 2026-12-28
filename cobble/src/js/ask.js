@@ -458,7 +458,8 @@ export async function run(raw) {
 export function startAsk() {
   const quiet = () => { send.disabled = !input.value.trim(); };
   input.addEventListener("input", quiet);
-  const show = () => { if (panel.hidden) { result.replaceChildren(); offer(ideas()); open(); } };
+  const fresh = () => { result.replaceChildren(); root.removeAttribute("data-panel-get"); offer(ideas()); open(); reseat(); };
+  const show = () => { if (panel.hidden) fresh(); };
   // On a phone the suggestions come first and the keyboard only when you want to type.
   input.addEventListener("focus", show);
   if (coarse.matches) {
@@ -466,9 +467,9 @@ export function startAsk() {
     const type = () => { input.blur(); input.readOnly = false; input.focus(); };
     input.readOnly = true;
     input.addEventListener("click", () => {
-      show();
       if (!input.readOnly) return;
       if ($("[data-type]", chips)) { type(); return; }
+      fresh();                                     // over an answer too: you came to ask the next thing
       const b = el("button", { type: "button", textContent: "Type it" });
       b.dataset.type = "";
       b.addEventListener("click", type);

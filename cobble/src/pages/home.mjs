@@ -191,7 +191,7 @@ const end = () => `<section class="sec end" id="end" data-clip="The end" data-br
       </div>
       <figure class="scan" data-scan aria-hidden="true"><div class="scan-c">{{qr}}</div><figcaption>Or point your iPhone at this</figcaption></figure>
     </div>
-    <div class="floor" data-floor aria-hidden="true"><p></p></div>
+    <div class="floor" data-floor aria-hidden="true"><p></p><div class="drop"></div></div>
   </section>`;
 
 // ---- the 15 second cut --------------------------------------------------------------------------------------------------

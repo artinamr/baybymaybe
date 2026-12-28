@@ -300,6 +300,14 @@ await test("a phone: ask with a tap, cut, undo", phone, async (p) => {
   await p.waitForTimeout(1600);
   assert.match(await said(p), /^Cut 7 pauses/);
   assert.match(await p.locator("[data-dock] .btn-s").innerText(), /^Get\s+Cobble on the App Store$/, "a shorter button makes room for Undo");
+  // The next tap offers what is left to try, the one after that brings the keyboard
+  const chips = () => p.locator("[data-chips] button").allInnerTexts();
+  await p.locator("#q").tap();
+  await p.waitForTimeout(300);
+  assert.equal(await p.evaluate(() => document.querySelector("#q").readOnly), true);
+  assert.ok((await chips()).includes("Put the price first") && !(await chips()).includes("Cut the pauses"), "what you have done isn't offered again");
+  await p.locator("#q").tap();
+  assert.equal(await p.evaluate(() => document.querySelector("#q").readOnly), false);
   await p.locator("[data-undo]").tap();
   await p.waitForTimeout(1600);
   assert.equal(await hash(p), "");

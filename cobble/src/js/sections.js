@@ -115,11 +115,11 @@ function gap() {
 // Everything this page cut, in a pile you can poke: the two stumbles from the headline, the
 // tries that broke off, the pauses, and whatever you cut yourself.
 function floor() {
-  const box = $("[data-floor]"), note = $("p", box);
+  const box = $("[data-floor]"), note = $("p", box), drops = $(".drop", box);
   if (!box) return;
-  let pile = null, stones = [], seen = false, held = null, top = 0, left = 0, W = 0, H = 0, sleepy = true;
+  let pile = null, stones = [], seen = false, held = null, top = 0, left = 0, W = 0, H = 0, edge = 0, sleepy = true;
   const wide = () => W >= 900;
-  const label = (t, cls = "") => { const b = document.createElement("b"); b.textContent = t; if (cls) b.className = cls; box.append(b); return b; };
+  const label = (t, cls = "") => { const b = document.createElement("b"); b.textContent = t; if (cls) b.className = cls; drops.append(b); return b; };
   /** One of his tries, as a stone: the same outline for the eye and for the physics. */
   const photo = (raw, seed) => {
     const w = wide() ? 150 : 98, h = (w * 184) / 252, b = label("", "try"), s = pebble(seed);
@@ -146,7 +146,10 @@ function floor() {
     const make = [...tries.map((f, i) => () => photo(f.raw, 20 + i)), () => label("um,", "word"), () => label("like,", "word"), ...Array(gone).fill(() => label("1.2 s", "gone")), ...mine.map((t) => () => label(t, "mine"))];
     const list = ["2 stumbles", `${tries.length} tries that broke off`, gone && `${gone} pause${gone === 1 ? "" : "s"} you took out`, ...mine].filter(Boolean);
     note.textContent = `Cut from this page: ${list.slice(0, -1).join(", ")} and ${list.at(-1)}.`;
-    // The more there is, the taller the floor: the pile never reaches the words above it.
+    // Nothing falls across the words: it all comes out from under them. And the more there is,
+    // the taller the floor, so the pile never reaches them either.
+    edge = note.offsetTop + note.offsetHeight + 8;
+    drops.style.clipPath = `inset(${edge}px 0 0)`;
     const all = make.map((fn) => fn()), room = all.reduce((n, el) => n + el.offsetWidth * el.offsetHeight, 0) / (W * (wide() ? 0.52 : 0.92)) / 0.72;
     box.style.minHeight = `${Math.min(560, Math.round(note.offsetTop + note.offsetHeight + 56 + room))}px`;
     H = box.clientHeight;
@@ -182,7 +185,7 @@ function floor() {
     sleepy = false;
     wake();
   });
-  box.addEventListener("pointermove", (e) => { if (held) { place(); held.hold.x = e.clientX - left; held.hold.y = Math.max(-20, e.clientY - top); pile.wake(); sleepy = false; wake(); } });
+  box.addEventListener("pointermove", (e) => { if (held) { place(); held.hold.x = e.clientX - left; held.hold.y = Math.max(edge + 14, e.clientY - top); pile.wake(); sleepy = false; wake(); } });
   const let_go = () => { if (held) { held.hold = null; held = null; pile.wake(); sleepy = false; wake(); } };
   box.addEventListener("pointerup", let_go);
   box.addEventListener("pointercancel", let_go);

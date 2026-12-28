@@ -8,7 +8,7 @@
 //   BASE_PATH=/cobble/   if it isn't served from the root of a domain
 //   SITE_URL=https://…   the address it will live at (canonical, share card, sitemap)
 //   NOINDEX=1            keep a preview out of search
-import { cp, mkdir, readFile, readdir, rm, writeFile, watch } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile, watch } from "node:fs/promises";
 import { createServer } from "node:http";
 import { existsSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -47,17 +47,15 @@ async function build() {
   const { pages, files } = await import(pathToFileURL(tmp).href);
   await rm(tmp);
 
-  await rm(OUT, { recursive: true, force: true });
-  await mkdir(OUT, { recursive: true });
-  await cp(at("public"), OUT, { recursive: true });
-
+  // Everything is made first and only then put in the folder, so a mistake leaves the last
+  // good build where it was.
   const js = await esbuild.build({
     entryPoints: { main: at("src/js/main.js"), plain: at("src/js/plain.js") },
     bundle: true, format: "esm", splitting: true, minify: !DEV, sourcemap: DEV ? "inline" : false,
     target: ["chrome111", "safari16.4", "firefox121"],
     outdir: path.join(OUT, "js"), entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]",
     define: { __BASE__: JSON.stringify(BASE), __DEV__: String(DEV) }, loader: { ".glsl": "text" },
-    metafile: true, logLevel: "warning",
+    metafile: true, write: false, logLevel: "warning",
   });
   const chunk = (name) => {
     const hit = Object.entries(js.metafile.outputs).find(([f, o]) => o.entryPoint && path.basename(f).startsWith(`${name}-`));
@@ -67,20 +65,23 @@ async function build() {
 
   const styles = { home: await css("base.css", "home.css", "dock.css"), plain: await css("base.css", "plain.css") };
   const ctx = { url: URL_, base: BASE, noindex: NOINDEX, css: styles, script: (name) => `<script type="module" src="${chunk(name)}"></script>` };
-  const sizes = [];
+  const made = new Map();
   for (const p of pages(ctx)) {
     const html = p.html.replaceAll("{{base}}", BASE);
     const left = html.match(/\{\{\w+\}\}|undefined|\[object Object\]/);
     if (left) throw new Error(`${p.file}: "${left[0]}" left in the page`);
-    const f = path.join(OUT, p.file);
-    await mkdir(path.dirname(f), { recursive: true });
-    await writeFile(f, html);
-    sizes.push([p.file, html.length, gzipSync(html).length]);
+    made.set(p.file, html);
   }
-  for (const [f, text] of Object.entries(files(ctx))) await writeFile(path.join(OUT, f), text);
-  for (const f of await readdir(path.join(OUT, "js"))) {
-    const b = await readFile(path.join(OUT, "js", f));
-    sizes.push([`js/${f}`, b.length, gzipSync(b).length]);
+  for (const f of js.outputFiles) made.set(`js/${path.basename(f.path)}`, f.contents);
+  const sizes = [...made].map(([f, body]) => [f, body.length, gzipSync(body).length]);
+  for (const [f, text] of Object.entries(files(ctx))) made.set(f, text);
+
+  await rm(OUT, { recursive: true, force: true });
+  await mkdir(OUT, { recursive: true });
+  await cp(at("public"), OUT, { recursive: true });
+  for (const [f, body] of made) {
+    await mkdir(path.dirname(path.join(OUT, f)), { recursive: true });
+    await writeFile(path.join(OUT, f), body);
   }
   if (!args.has("--quiet")) {
     for (const [f, a, b] of sizes) console.log(`${f.padEnd(34)}${(a / 1024).toFixed(1).padStart(8)} KB ${(b / 1024).toFixed(1).padStart(8)} KB gz`);
@@ -91,7 +92,7 @@ async function build() {
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".webmanifest": "application/manifest+json", ".json": "application/json" };
 /** Serves dist/ the way a static host does: gzip, byte ranges for the video, the 404 page. */
 export function serve(dir = OUT, port = 4400) {
-  const server = createServer(async (req, res) => {
+  const answer = async (req, res) => {
     let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
     if (BASE !== "/" && p.startsWith(BASE)) p = p.slice(BASE.length - 1);
     let f = path.join(dir, path.normalize(p));
@@ -109,7 +110,9 @@ export function serve(dir = OUT, port = 4400) {
     }
     if (/text|javascript|json|xml|svg/.test(type) && /gzip/.test(req.headers["accept-encoding"] ?? "")) return res.writeHead(code, { ...head, "content-encoding": "gzip", vary: "accept-encoding" }).end(gzipSync(body));
     res.writeHead(code, { ...head, "content-length": body.length }).end(body);
-  });
+  };
+  // A bad address, or a file that is being built again right now, is no reason to stop.
+  const server = createServer((req, res) => { answer(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); });
   server.listen(port, () => console.log(`http://localhost:${port}${BASE}`));
   return server;
 }

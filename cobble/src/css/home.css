@@ -289,6 +289,7 @@ html.live .far {
   .scan figcaption { margin-top: 14px; font-size: 15px; color: var(--muted); }
 }
 .floor { position: relative; height: clamp(250px, 23vw, 300px); margin-top: clamp(24px, 3vw, 40px); overflow: clip; border-bottom: 1px solid var(--line); }
+.drop { position: absolute; inset: 0; }
 .floor b { position: absolute; left: 0; top: 0; display: grid; place-items: center; background: var(--s2); color: var(--muted); font: 900 17px/1 var(--display); letter-spacing: -.02em; white-space: nowrap; will-change: transform; user-select: none; touch-action: pan-y; }
 .floor b { height: 46px; padding: 0 16px; border-radius: 15px; }
 .floor .try { padding: 0; border-radius: 0; background: url("img/clips.webp") 0 0 / 500% 400%; }

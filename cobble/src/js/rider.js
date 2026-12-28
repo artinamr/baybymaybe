@@ -10,7 +10,7 @@ import { onMeasure } from "./page.js";
 const el = $("[data-rider]");
 const seats = [];
 const HOP = 0.42;
-let seat = null, k = 1, from = null, lastY = scrollY, base = "happy", timer = 0;
+let seat = null, k = 1, leap = 0, from = null, lastY = scrollY, base = "happy", timer = 0;
 let duck = 0, met = [-1e9, -1e9], nap = false, rest = 0, spot = null;
 const pos = { x: 0, y: 0, r: 0, s: 1 };
 
@@ -73,6 +73,18 @@ export function clear(x, a, b, y) {
   return x;
 }
 
+/** How high to hop from a to b: the arc that passes the fewest words and pictures. */
+function arc(a, b) {
+  const [tall, , half] = size(b.s ?? 1), high = Math.min(140, 46 + Math.abs(a.x - b.x) * 0.12);
+  let best = high, least = 99;
+  for (const h of [high, high * 0.6, high * 1.5, high * 0.3, 6]) {
+    let met = 0;
+    for (let i = 1; i < 12; i++) { const e = smooth(i / 12); if (behind(mix(a.x, b.x, e), mix(a.y, b.y, e) - Math.sin((Math.PI * i) / 12) * h, tall, half)) met++; }
+    if (met < least) { least = met; best = h; }
+  }
+  return best;
+}
+
 if (el) {
   // Leave the page alone for a while and he nods off. Anything you do wakes him.
   const up = () => { clearTimeout(rest); rest = setTimeout(() => { nap = true; wake(); }, 45000); if (nap) { nap = false; wake(); } };
@@ -87,7 +99,7 @@ if (el) {
     if (!to) { el.hidden = true; seat = spot = null; return false; }
     el.hidden = false;
     if (next !== seat || (to.spot ?? null) !== spot) {
-      if (seat && !cut && !still.matches) { from = { ...pos }; k = 0; }
+      if (seat && !cut && !still.matches) { from = { ...pos }; k = 0; leap = arc(from, to); }
       seat = next; spot = to.spot ?? null;
     }
     const own = nap ? "sleepy" : to.mood ?? "happy";
@@ -95,8 +107,8 @@ if (el) {
     let { x, y, r = 0, s = 1 } = to;
     if (k < 1) {
       k = clamp(k + dt / HOP);
-      const e = smooth(k), up = Math.min(140, 46 + Math.abs(from.x - x) * 0.12);
-      x = mix(from.x, x, e); y = mix(from.y, y, e) - Math.sin(Math.PI * k) * up; r = mix(from.r, r, e); s = mix(from.s, s, e);
+      const e = smooth(k);
+      x = mix(from.x, x, e); y = mix(from.y, y, e) - Math.sin(Math.PI * k) * leap; r = mix(from.r, r, e); s = mix(from.s, s, e);
     }
     pos.x = x; pos.y = y; pos.r = r; pos.s = s;
     // Down at once, up again only when there has been nothing behind him for a moment.
