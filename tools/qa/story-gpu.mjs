@@ -108,6 +108,45 @@ async function open(query) {
   await page.close();
 }
 
+/* 1b. how smooth it is in real time, with nothing read back (reading a frame back makes the browser wait for it) */
+if (!only || only.includes("smooth")) {
+  say("\nplayed, ms between frames: median / 95% under / longest");
+  const CLEAR = ".st *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}";
+  for (const [name, query, css] of [["as it is", "", ""], ["no frosted glass", "", CLEAR], ["every pixel", "?scale=1", ""], ["every pixel, no frosted glass", "?scale=1", CLEAR]]) {
+    const { page } = await open(query);
+    if (css) await page.addStyleTag({ content: css });
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((b) => /silence/i.test(b.textContent))?.click());
+    await new Promise((r) => setTimeout(r, 1500));
+    const out = [];
+    for (const P of [2.2, 9.0, 15.4, 21.0]) {
+      out.push(await page.evaluate(async (P) => {
+        const press = (re) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent + b.ariaLabel))?.click();
+        window.__story.jump(P);
+        await new Promise((r) => setTimeout(r, 400));
+        press(/play/i);
+        const g = [];
+        let last = 0;
+        const end = performance.now() + 3500;
+        await new Promise((ok) => {
+          const tick = () => {
+            const now = performance.now();
+            if (last) g.push(now - last);
+            last = now;
+            if (now < end) requestAnimationFrame(tick);
+            else ok();
+          };
+          requestAnimationFrame(tick);
+        });
+        press(/pause/i);
+        g.sort((a, b) => a - b);
+        return `${P}: ${g[g.length >> 1].toFixed(1)} / ${g[Math.floor(g.length * 0.95)].toFixed(1)} / ${g.at(-1).toFixed(0)}`;
+      }, P));
+    }
+    say(name.padEnd(30), out.join("   "), `  scene at ${await page.evaluate(() => window.__story.state().scale)}`);
+    await page.close();
+  }
+}
+
 /* 2. in real time, as a reader has it: played from the door, every frame read back */
 if (!only || only.includes("play")) {
   const { page } = await open("");
