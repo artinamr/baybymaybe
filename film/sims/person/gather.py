@@ -1,0 +1,55 @@
+"""The save: everything needed to make the person again goes into the farm's folder (film/sims/person), so that it lives in git too. Run it at every natural stop: python gather.py"""
+import filecmp
+import os
+import re
+import shutil
+import subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = "C:/Nerodyn/story-film/person/"
+OUT = "C:/Nerodyn/wt/farm/film/sims/person/"
+MAKE = """make common view wheel_start nets measure body hand savegrip gripper grip_fit grip_one boots head garments sim details fuller take figure
+opt_helm way_check way_fit way_fit2 strip start_lab start_fit fall chain first_step splice bake publish in_place gather cam_table""".split()
+LOOK = """close_strip open_check fall_near reach_lg kinks arm_way feet_slide motion motion_strip motion_num motion_look speed_plot head_px head_still give_all give_num
+joins join_num tremble grip_check reach_check letgo_check cloth_jumps clear_need check_acts check_all sizes seen close crops sheet_of shot_next helm_legs lamp_num legs_num
+hand_way ankle_now foot_look away_num closure keys_of""".split()
+C = ["cloth.c", "cloth2.dll", "rast.c", "rast.dll", "build.py", "stub/corecrt.h", "stub/malloc.h"]
+files = {f + ".py": ROOT + "dev/" + f + ".py" for f in MAKE + LOOK}
+files.update({"c/" + f: ROOT + "dev/c/" + f for f in C})
+# what was looked at and accepted, and the grip that was fitted; the acting as it stands
+for a, b in (("kept/moves.npz", "lab/data/person/moves.npz"), ("kept/rig.npz", "lab/data/person/rig.npz"), ("kept/dressed.npz", "work/final/dressed.npz"), ("kept/grip.npz", "work/grip.npz"),
+             ("kept/grip_new.npz", "work/grip_new.npz"), ("kept/helm_X.npy", "work/helm_X.npy"), ("kept/start_poses.npz", "work/start_poses.npz")):
+    files[a] = ROOT + b
+if not filecmp.cmp(ROOT + "lab/person.py", "C:/Nerodyn/wt/farm/film/person.py", shallow=False):
+    files["lab/person.py"] = ROOT + "lab/person.py"             # (the acting in work, until it is published)
+elif os.path.exists(OUT + "lab/person.py"):
+    os.remove(OUT + "lab/person.py")
+    os.rmdir(OUT + "lab")
+# MakeHuman's files (CC0) that body.py reads
+D = ROOT + "mpfb/data/"
+src = ["3dobjs/base.obj", "rigs/standard/rig.default.json", "rigs/standard/weights.default.json"]
+for s in ("female", "male"):
+    for y in ("young", "old"):
+        src += [f"targets/macrodetails/{r}-{s}-{y}.target.gz" for r in ("african", "asian", "caucasian")]
+        for m in ("averagemuscle", "maxmuscle"):
+            for w in ("averageweight", "maxweight"):
+                src += [f"targets/macrodetails/universal-{s}-{y}-{m}-{w}.target.gz", f"targets/breast/{s}-{y}-{m}-{w}-mincup-averagefirmness.target.gz"]
+src += [f"targets/hands/{s}-hand-{k}.target.gz" for s in "lr" for k in ("fingers-diameter-incr", "scale-incr")]
+src += ["targets/arms/measure-upperarm-length-incr.target.gz", "targets/arms/measure-lowerarm-length-incr.target.gz", "targets/torso/measure-shoulder-dist-incr.target.gz"]
+files.update({"source/" + f: D + f for f in src if os.path.exists(D + f)})
+# (whoever owns this machine: their name must not stand in any of it)
+own = [os.environ.get("USERNAME", "")] + [subprocess.run(["git", "-C", "C:/Nerodyn/wt/farm", "config", k], capture_output=True, text=True).stdout.strip() for k in ("user.name", "user.email")]
+own = [re.escape(w) for w in own if len(w) > 2]
+NAMES = re.compile(r"\b(" + "|".join(own + [r"[\w.]+@[\w-]+\.(com|co|nz|org|net)"]) + r")\b", re.I)
+n = big = 0
+for a, b in files.items():
+    s = os.path.getsize(b)
+    assert s < 5.2e6, (b, s)
+    if b.endswith((".py", ".c", ".h", ".sh")):
+        t = open(b, encoding="utf-8").read()
+        assert not NAMES.search(t), "a name or an address stands in " + b
+    big += s
+    if not (os.path.exists(OUT + a) and filecmp.cmp(OUT + a, b, shallow=False)):
+        os.makedirs(os.path.dirname(OUT + a), exist_ok=True)
+        shutil.copyfile(b, OUT + a)
+        n += 1
+print(len(files), "files,", round(big / 1e6, 1), "MB;", n, "new or changed, in", OUT)
