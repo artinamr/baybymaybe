@@ -958,14 +958,14 @@ def BELT(name="press.belt"):
     c = m.mix(0.60, c, (0.062, 0.034, 0.017))
     # The faces are polished by the pulleys in bands; the splice is laced.
     f = m.math("FRACT", m.mul(uu, 1 / 5.6))
-    sp = m.mul(m.ramp(m.math("ABS", m.sub(f, 0.5)), 1, 0, 0.0085, 0.0095), 1.0)
-    dash = m.ramp(m.math("ABS", m.sub(m.math("FRACT", m.mul(w, 38.0)), 0.5)), 1, 0, 0.17, 0.24)
-    lace = m.mul(m.mul(sp, m.ramp(m.math("ABS", m.sub(m.math("ABS", m.sub(f, 0.5)), 0.0045)), 1, 0, 0.0026, 0.0032)), dash)
-    cut = m.ramp(m.math("ABS", m.sub(f, 0.5)), 1, 0, 0.0004, 0.0008)
+    sp = m.mul(m.ramp(m.math("ABSOLUTE", m.sub(f, 0.5)), 1, 0, 0.0085, 0.0095), 1.0)
+    dash = m.ramp(m.math("ABSOLUTE", m.sub(m.math("FRACT", m.mul(w, 38.0)), 0.5)), 1, 0, 0.17, 0.24)
+    lace = m.mul(m.mul(sp, m.ramp(m.math("ABSOLUTE", m.sub(m.math("ABSOLUTE", m.sub(f, 0.5)), 0.0045)), 1, 0, 0.0026, 0.0032)), dash)
+    cut = m.ramp(m.math("ABSOLUTE", m.sub(f, 0.5)), 1, 0, 0.0004, 0.0008)
     c = m.mix(m.mul(sp, 0.35), c, (0.022, 0.012, 0.007))
     c = m.mix(lace, c, (0.30, 0.215, 0.125))
     c = m.mix(cut, c, (0.004, 0.003, 0.002))
-    edge = m.ramp(m.math("ABS", w), 0, 1, 0.055, 0.085)
+    edge = m.ramp(m.math("ABSOLUTE", w), 0, 1, 0.055, 0.085)
     m.bsdf(m.mix(m.mul(edge, 0.4), c, (0.020, 0.011, 0.006)), m.ramp(r, 0.26, 0.55), normal=n, spec=0.45)
     return m.done()
 
@@ -1002,7 +1002,7 @@ def sam_face_material(name="sam.pressed"):
 
     def on(k):
         """1 while print number k is the one to show (3 stays on under PAID)."""
-        d = m.math("ABS", m.sub(which, float(k)))
+        d = m.math("ABSOLUTE", m.sub(which, float(k)))
         return m.math("LESS_THAN", d, 0.5) if k < 3 else m.math("GREATER_THAN", which, k - 0.5)
 
     dry = m.mul(m.sub(1.0, m.image(os.path.join(TEX, "sam-job.png"), uv, data=True, interp="Cubic", ext="EXTEND")), on(0))
@@ -1102,7 +1102,7 @@ _WT = np.arange(42.0, 59.0, 1 / 240)
 
 def _wheel_rate(t):
     b = L.smoothstep(t, 42.4, 45.3) * (1 - L.smoothstep(t, 56.25, 58.5))
-    v = (TM.phase(t + 1e-3) - TM.phase(t - 1e-3)) / 2e-3
+    v = np.minimum((TM.phase(t + 1e-3) - TM.phase(t - 1e-3)) / 2e-3, 2.0)
     return 1.4 * v * (1 - b) + OMEGA * b
 
 
@@ -1277,6 +1277,44 @@ def rack_geo(z0, z1, w, m, mat):
         P += [(bot, c - p / 4 - 1.25 * m * t), (top, c - p / 4 + m * t), (top, c + p / 4 - m * t), (bot, c + p / 4 + 1.25 * m * t)]
     P += [(bot, z1), (-0.062, z1)]
     return _toothed(np.array(P), w, mat, 0.0015)
+
+
+def contours(f, x0, x1, z0, z1, h, level):
+    """The closed lines where f(x, z) = level: marching squares, then every point put exactly on the line."""
+    xs, zs = np.arange(x0, x1 + h, h), np.arange(z0, z1 + h, h)
+    X, Z = np.meshgrid(xs, zs, indexing="ij")
+    F = f(X, Z) - level
+    s = F < 0
+    nxt, pt = {}, {}
+    side = lambda i, j, k: {0: (i, j, 0), 1: (i + 1, j, 1), 2: (i, j + 1, 0), 3: (i, j, 1)}[k]
+    c = s[:-1, :-1] * 1 + s[1:, :-1] * 2 + s[1:, 1:] * 4 + s[:-1, 1:] * 8
+    TAB = {1: [(3, 0)], 2: [(0, 1)], 3: [(3, 1)], 4: [(1, 2)], 5: [(3, 0), (1, 2)], 6: [(0, 2)], 7: [(3, 2)], 8: [(2, 3)], 9: [(2, 0)], 10: [(0, 1), (2, 3)], 11: [(2, 1)], 12: [(1, 3)], 13: [(1, 0)], 14: [(0, 3)]}
+    for i, j in np.argwhere((c > 0) & (c < 15)):
+        for a, b in TAB[int(c[i, j])]:
+            nxt[side(i, j, a)] = side(i, j, b)
+    for (i, j, k) in nxt:
+        a, b = F[i, j], (F[i + 1, j] if k == 0 else F[i, j + 1])
+        t = a / (a - b)
+        pt[(i, j, k)] = (xs[i] + (t * h if k == 0 else 0), zs[j] + (t * h if k == 1 else 0))
+    out = []
+    while nxt:
+        e0, e = next(iter(nxt.items()))
+        del nxt[e0]
+        ln = [pt[e0]]
+        while e in nxt:
+            ln.append(pt[e])
+            e = nxt.pop(e)
+        if e == e0 and len(ln) > 8:
+            P = np.array(ln)
+            for _ in range(4):
+                e1 = 5e-4
+                gx = (f(P[:, 0] + e1, P[:, 1]) - f(P[:, 0] - e1, P[:, 1])) / (2 * e1)
+                gz = (f(P[:, 0], P[:, 1] + e1) - f(P[:, 0], P[:, 1] - e1)) / (2 * e1)
+                d = f(P[:, 0], P[:, 1]) - level
+                q = np.maximum(gx * gx + gz * gz, 0.3)
+                P -= np.clip(np.stack([d * gx / q, d * gz / q], 1), -h, h)
+            out.append(P)
+    return out
 
 
 # ---- letters in relief

@@ -1,8 +1,8 @@
 {
- "id": "a3",
+ "id": "a4",
  "shards": 18,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=640 spp=6 times=0:80:0.2"
+ "args": "w=640 spp=6 times=0:80:0.2 parts=hall,board,lost,drive,old,phone,inbox,person"
 }

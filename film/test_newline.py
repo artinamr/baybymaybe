@@ -22,7 +22,11 @@ import lib as L
 # the hall by day: a stand-in for the lead's
 # --------------------------------------------------------------------------
 # az: from straight behind the camera (0) round to the line's start (90); el: up.
-RIG = dict(az=62.0, el=30.0, k=4300, e=13.0, soft=1.2, sky=5600.0, skyc=(0.45, 0.68, 1.0), world=0.5, air=0.07, sigma=0.002, amb=0.01, open=(1, 1, 1, 1, 1, 0, 0, 0, 0, 0))
+RIG = dict(az=62.0, el=30.0, k=(1.0, 0.72, 0.45), e=17.0, soft=1.2, sky=8500.0, skyc=(0.42, 0.66, 1.0), world=0.6, air=0.07, sigma=0.002, amb=0.01, open=(1, 1, 1, 1, 1, 0, 0, 0, 0, 0))
+
+
+def colour(k):
+    return k if isinstance(k, tuple) else L.kelvin(k)
 
 
 def towards(r):
@@ -57,7 +61,7 @@ class Day:
         self.h = h = H.Hall()
         for c in (h.deck, h.lampc):
             c.hide_render = True
-        wall, end, white = plaster("day.wall"), plaster("day.end", color=(0.46, 0.45, 0.44)), paint("day.paint")
+        wall, end, white = plaster("day.wall", color=(0.80, 0.795, 0.785), amount=0.86), plaster("day.end", color=(0.36, 0.36, 0.365), amount=0.9), paint("day.paint", (0.72, 0.715, 0.70))
         leaf = paint("day.leaf", (0.76, 0.75, 0.725), 0.5)
         dark = paint("day.dark", (0.20, 0.20, 0.205), 0.5)
 
@@ -113,7 +117,7 @@ class Day:
         # An open blade lies edge on to the sun, so it takes nothing from it but a line.
         edge = math.degrees(math.atan2(d.z, -d.x))
         self.h.open_roof(np.where(self.open > 0.5, edge, 2.0))
-        self.sun.data.color = L.kelvin(r["k"])
+        self.sun.data.color = colour(r["k"])
         self.sun.data.angle = math.radians(r["soft"])
         L.aim(self.sun, self.sun.location - d * 40)
         self.level(1.0)
@@ -160,7 +164,7 @@ class Day:
             return np.where(ok, gap[np.clip(i, 0, len(gap) - 1)], 0).astype(np.float32)
 
         r, k = self.r, self.day
-        sun = dict(dir=tuple(d), rgb=L.kelvin(r["k"]), power=r["air"] * k, gate=g)
+        sun = dict(dir=tuple(d), rgb=colour(r["k"]), power=r["air"] * k, gate=g)
         return dict(sun=sun, sigma=r["sigma"], ambient=tuple(r["amb"] * k * c + q * (1 - k) for c, q in zip((0.80, 0.90, 1.0), (0.002, 0.003, 0.006))))
 
 

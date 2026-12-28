@@ -78,7 +78,13 @@ class World:
             if not hasattr(m, cls):
                 print("half written:", mod)
                 return None
-            self.o[key] = getattr(m, cls)(*a)
+            try:
+                self.o[key] = getattr(m, cls)(*a)
+            except Exception as e:
+                if os.environ.get("FILM_STRICT"):
+                    raise
+                print("not ready:", mod, repr(e))
+                return None
             return self.o[key]
 
         self.lost = opt("lost", "lost", "Lost")
