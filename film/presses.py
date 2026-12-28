@@ -12,7 +12,8 @@ nuts pull it off again. Nothing is keyed: `pose(t)` works the whole linkage
 out from the crank, and `check(t)` proves that every joint is closed.
 
     p = Presses(); p.pose(t); p.show(True); p.light(1.0)
-    dz, rock = hop(t, x)              what a tile standing at x does (metres, radians)
+    dz, rock = hop(t, x)              what a tile standing at x does (metres, radians about Y)
+    rattle(old, t)                    does it to every tile on an OldLine
     m = sam_face_material(); set_sam_print(m, *sam_print(t))
 
 x is measured from a press's own middle; y and z are the hall's.
@@ -21,6 +22,7 @@ import hashlib
 import inspect
 import math
 import os
+import re
 from functools import lru_cache
 
 import bpy
@@ -60,6 +62,7 @@ JACK_Y = 2.2                  # the cross shaft behind, under the line shaft
 PULLEY_X, PULLEY_R, SHAFT_R = -1.92, 0.55, 0.36
 SHAFT_Z = 7.2
 BRIDGE_Z = 3.95               # the iron between the portals, behind the name plate
+WIN_X, WIN_Y, WIN_BAY = (-6.0, 40.0), -15.0, 5.2  # the front windows the enamel sees
 
 
 # --------------------------------------------------------------------------
@@ -120,9 +123,8 @@ class Geo:
         me.uv_layers.new(name="UVMap").data.foreach_set("uv", self.UV.ravel())
         for i, k in enumerate(("wear", "cave")):
             me.attributes.new(k, "FLOAT", "CORNER").data.foreach_set("value", self.A[:, i].copy())
+        me.attributes.new("custom_normal", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", self.N.ravel())
         me.update(calc_edges=True)
-        me.normals_split_custom_set(self.N)
-        me.update()
         return me
 
 
@@ -376,13 +378,29 @@ def bar2(u, v, a, b, ra, rb=None):
 CAST, _NEW = {}, []  # what has been poured, by its drawing
 
 
+_src = lru_cache(None)(inspect.getsource)
+
+
 def _drawing(name, f, args):
-    """A name for exactly this drawing: its own lines, the numbers it was given, and the sheet's constants."""
+    """A name for exactly this drawing: its own lines, those of all it calls, the constants they name, the numbers it was given."""
     g = globals()
-    c = sorted((k, repr(v)) for k, v in g.items() if k.isupper() and isinstance(v, (int, float, tuple, list)))
+    todo, seen, num = [f] + [g[k] for k in ("pour", "_thin", "_fill", "_loops")], {}, {}
+    while todo:
+        q = todo.pop()
+        s = _src(q)
+        if s in seen:
+            continue
+        seen[s] = 1
+        for w in set(re.findall(r"[A-Za-z_]\w*", s)):
+            v = g.get(w)
+            if w in ("CAST", "_NEW", "_drawing", "_corners"):
+                continue
+            if isinstance(v, (int, float, tuple, list)):
+                num[w] = repr(v)
+            elif inspect.isfunction(v) and v.__module__ == __name__:
+                todo.append(v)
     cl = [repr(q.cell_contents) for q in (f.__closure__ or ())]
-    src = inspect.getsource(f) + "".join(inspect.getsource(g[k]) for k in ("U", "I", "rect", "block", "drum", "bar2", "pour", "_thin", "_fill"))
-    return name + "-" + hashlib.sha1(repr((src, c, cl, args)).encode()).hexdigest()[:12]
+    return name + "-" + hashlib.sha1(repr((sorted(seen), sorted(num.items()), cl, args)).encode()).hexdigest()[:12]
 
 
 def _corners(V, F, N, A, flat):
@@ -520,6 +538,21 @@ def _loops(a, b):
     return out
 
 
+def _groups(m, x, y):
+    """m things, some of them joined in pairs (x[i], y[i]): one number for each lot that hangs together."""
+    lab = np.arange(m)
+    while True:
+        k = np.minimum(lab[x], lab[y])
+        new = lab.copy()
+        np.minimum.at(new, lab[x], k)
+        np.minimum.at(new, lab[y], k)
+        while (new[new] != new).any():
+            new = new[new]
+        if (new == lab).all():
+            return lab
+        lab = new
+
+
 def _fill(p, sizes):
     """Triangles filling closed rings (points p, one ring after another), whatever lies inside an odd number of them."""
     from mathutils import Vector
@@ -531,19 +564,27 @@ def _fill(p, sizes):
         e.append(np.stack([o + i, o + (i + 1) % k], 1))
         o += k
     e = np.concatenate(e)
-    vs, _e, fs, back, _oe, _of = delaunay_2d_cdt([Vector(q) for q in p.tolist()], e.tolist(), [], 0, 1e-9)
-    back = np.array([b[0] if b else -1 for b in back])
+    vs, es, fs, back, oe, _of = delaunay_2d_cdt([Vector(q) for q in p.tolist()], e.tolist(), [], 0, 1e-9)
     vs = np.array([tuple(q) for q in vs])
     t = np.array([f for f in fs if len(f) == 3], int).reshape(-1, 3)
-    c = vs[t].mean(1)
-    a, b = p[e[:, 0]], p[e[:, 1]]
-    odd = np.zeros(len(t), bool)
-    for s in range(0, len(t), 2000):
-        x, y = c[s:s + 2000, 0:1], c[s:s + 2000, 1:2]
-        up = (a[:, 1] > y) != (b[:, 1] > y)
-        d = np.where(b[:, 1] == a[:, 1], 1.0, b[:, 1] - a[:, 1])
-        odd[s:s + 2000] = (np.sum(up & (x < (b[:, 0] - a[:, 0]) * (y - a[:, 1]) / d + a[:, 0]), 1) % 2) == 1
-    t = back[t[odd]]
+    # The rings cut the triangles into fields; one look for each field says whether it is inside.
+    wall = np.array([sorted(k) for k, w in zip(es, oe) if w], int).reshape(-1, 2) @ np.array([len(vs), 1])
+    a, b, tw = _twins(t, len(vs))
+    free = (tw >= 0) & ~np.isin(np.minimum(a, b) * len(vs) + np.maximum(a, b), wall)
+    f = np.repeat(np.arange(len(t)), 3)
+    g = _groups(len(t), f[free], f[tw[free]])
+    q = vs[t]
+    ar = np.abs((q[:, 1, 0] - q[:, 0, 0]) * (q[:, 2, 1] - q[:, 0, 1]) - (q[:, 1, 1] - q[:, 0, 1]) * (q[:, 2, 0] - q[:, 0, 0]))
+    c, a, b = q.mean(1), p[e[:, 0]], p[e[:, 1]]
+    dy = np.where(b[:, 1] == a[:, 1], 1.0, b[:, 1] - a[:, 1])
+    inside = np.zeros(len(t), bool)
+    order = np.lexsort((-ar, g))
+    for i in order[np.concatenate([[True], np.diff(g[order]) > 0])]:
+        x, y = c[i]
+        n = np.sum(((a[:, 1] > y) != (b[:, 1] > y)) & (x < (b[:, 0] - a[:, 0]) * (y - a[:, 1]) / dy + a[:, 0]))
+        inside[g[i]] = n % 2 == 1
+    back = np.array([w[0] if w else -1 for w in back])
+    t = back[t[inside[g]]]
     return t[(t >= 0).all(1)]
 
 
@@ -565,18 +606,7 @@ def _thin(V, N, F, faces, settle, look):
     f = np.repeat(np.arange(m), 3)
     j = (tw >= 0) & ok[f] & ok[f[tw]] & (np.sum(nf[f] * nf[f[tw]], 1) > c0)
     x, y = f[j], f[tw[j]]
-    lab = np.arange(m)
-    while True:
-        k = np.minimum(lab[x], lab[y])
-        new = lab.copy()
-        np.minimum.at(new, lab[x], k)
-        np.minimum.at(new, lab[y], k)
-        while (new[new] != new).any():
-            new = new[new]
-        if (new == lab).all():
-            break
-        lab = new
-    lab = np.where(ok, lab, -1)
+    lab = np.where(ok, _groups(m, x, y), -1)
     # Which of them are worth taking out: true, and not small.
     order = np.argsort(lab, kind="stable")
     ids, first, cnt = np.unique(lab[order], return_index=True, return_counts=True)
@@ -1085,7 +1115,7 @@ def GLASS(name="press.glass"):
     m.put(a.inputs[0], (0.965, 0.975, 0.97))
     m.put(b.inputs["Roughness"], 0.02)
     f = m.node("ShaderNodeFresnel")
-    m.put(f.inputs[0], 1.45)
+    m.put(f.inputs[0], 1.22)      # (thin, and bloomed: the face behind it matters more)
     m.put(x.inputs[0], f.outputs[0])
     m.nt.links.new(a.outputs[0], x.inputs[1])
     m.nt.links.new(b.outputs[0], x.inputs[2])
@@ -1165,11 +1195,15 @@ def BULB(name="press.bulb"):
 # --------------------------------------------------------------------------
 # Sam's tile
 # --------------------------------------------------------------------------
+FACES = []      # every face made; Presses.pose keeps them in step
+
+
 def sam_face_material(name="sam.pressed"):
     """
     The face of Sam's tile, whatever has been printed on it. Two Value nodes
     set it: "which" (0 the job, 1 the spreadsheet, 2 the quote, 3 the invoice,
     4 the invoice stamped PAID) and "wet" (1 at the blow, 0 once dry).
+    Presses.pose(t) sets both; set_sam_print does it by hand.
     """
     m = L.Mat(name)
     which = m.node("ShaderNodeValue", name="which", label="which").outputs[0]
@@ -1209,7 +1243,8 @@ def sam_face_material(name="sam.pressed"):
     hh = m.add(m.mul(film, m.add(1.0, tack)), m.mul(m.math("MAXIMUM", ink, red), 0.12))
     m.bsdf(c, m.mixf(shine, m.mixf(ink, r, 0.42), 0.05), coat=m.mixf(shine, 0.6, 1.0), coat_rough=m.mixf(shine, 0.07, 0.02),
            coat_normal=m.bump(hh, 0.9, 0.0016, normal=gl), normal=m.bump(hh, 0.5, 0.0016), spec=0.5)
-    return m.done()
+    FACES.append(m.done())
+    return FACES[-1]
 
 
 def set_sam_print(mat, which, wet=0.0):
@@ -1330,8 +1365,10 @@ def _ring(tau, f, decay):
 def hop(t, x):
     """
     What the blows do to a tile standing at x (metres along the line) at time
-    t: (how far it jumps, metres; how far it rocks, radians, about X: tilt it
-    to and fro). Arrays welcome. Strong beside a press, gone in a third of a second.
+    t: (how far it jumps, metres; how far it rocks, radians, in its own plane,
+    about Y). It rocks on its corners, so the jump always clears the belt.
+    Arrays welcome. Strong beside a press, gone in a third of a second; the
+    tile under the die is held, and only shivers.
     """
     x = np.asarray(x, float)
     dz, rock = np.zeros_like(x), np.zeros_like(x)
@@ -1347,8 +1384,7 @@ def hop(t, x):
             h2 = np.modf(np.abs(np.sin(np.round(x, 2) * 311.7 + px) * 24634.6345))[0]
             tau = t - ts - d / 90.0
             under = d < 0.45
-            h = (0.0275 * s) * (0.78 + 0.44 * h1) * np.where(under, 0.0, 1.0)
-            v = np.sqrt(2 * g * h)
+            v = np.sqrt(2 * g * 0.0275 * s * (0.78 + 0.44 * h1)) * np.where(under, 0.0, 1.0)
             w, z, live = np.maximum(tau, 0), np.zeros_like(x), tau > 0
             t0 = np.zeros_like(x)
             for _ in range(4):
@@ -1357,9 +1393,26 @@ def hop(t, x):
                 z = np.where(live & (u >= 0) & (u < T_), np.maximum(z, v * u - g * u * u / 2), z)
                 t0, v = t0 + T_, v * 0.40
             dz = np.maximum(dz, z)
-            a = 0.050 * s * (0.6 + 0.8 * h2) * np.where(under, 0.30, 1.0)
+            a = 0.050 * s * (0.6 + 0.8 * h2) * np.where(under, 0.06, 1.0)
             rock = rock + a * np.where(h1 > 0.5, 1, -1) * _ring(tau, 9.5 + 4 * h2, 0.085)
-    return dz, rock
+    return np.maximum(dz, 0.355 * np.abs(np.sin(rock))), rock
+
+
+def rattle(old, t):
+    """The blow goes through every tile on the old line: call it after OldLine.pose(t)."""
+    if not any(-0.01 < t - ts < 0.75 for ts in STAMPS):
+        return
+    P, Q, _i = old.at
+    n = len(P)
+    dz, rock = hop(t, P[:, 0])
+    me = old.riders.tiles.me
+    V, R = np.zeros(len(me.vertices) * 3, np.float32), np.zeros(len(me.vertices) * 4, np.float32)
+    me.vertices.foreach_get("co", V)
+    me.attributes["rot"].data.foreach_get("value", R)
+    V, R = V.reshape(-1, 3), R.reshape(-1, 4)
+    V[:n] = P + np.stack([0 * dz, 0 * dz, dz], 1)
+    R[:n] = L.quat_mul(np.stack([np.cos(rock / 2), 0 * rock, np.sin(rock / 2), 0 * rock], 1), Q)
+    old.riders.tiles.set(pos=V, rot=R)
 
 
 def sam_print(t):
@@ -1545,27 +1598,17 @@ def relief(rings, top, tall, inked, metal, e=0.0011, run=0.0022):
                 W[-1][:, 2:, 1] = 1.0
         g = Geo(V, np.concatenate(F), np.full(3 * n, 4), np.concatenate(N).reshape(-1, 3), np.concatenate(W).reshape(-1, 2), None, np.concatenate(mi), [inked, metal])
         a, b, c = g.V[g.lo[:3]]
-        parts.append(g if np.dot(np.cross(b - a, c - a), g.N[0]) > 0 else g.turned())
-    cap = take(L.extrude("cap", ins[0], 0.0, 0.0, 0, ins[1:]), None, 0)
-    # The fill comes in both windings and on both sides of nothing: keep one sheet, look to +Y.
-    st = np.concatenate([[0], np.cumsum(cap.n)[:-1]])
-    keep = []
-    seen = set()
-    for i, (s0, k) in enumerate(zip(st, cap.n)):
-        ky = tuple(np.round(np.sort(cap.V[cap.lo[s0:s0 + k]][:, [0, 2]] @ np.array([1.0, 1000.0])), 4))
-        if ky not in seen:
-            seen.add(ky)
-            keep.append(i)
-    lo = []
-    for i in keep:
-        f = cap.lo[st[i]:st[i] + cap.n[i]]
-        p = cap.V[f]
-        lo.append(f if np.cross(p[1] - p[0], p[2] - p[0])[1] > 0 else f[::-1])
-    V = cap.V.copy()
-    V[:, 1] = top
-    lo = np.concatenate(lo)
-    parts.append(Geo(V, lo, cap.n[keep], np.tile([0, 1.0, 0], (len(lo), 1)), None, None, None, [inked]))
+        u, v = b - a, c - a
+        parts.append(g if np.dot((u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]), g.N[0]) > 0 else g.turned())
+    P = np.concatenate(ins)
+    t = _fill(P, [len(q) for q in ins])
+    p = P[t]
+    ccw = (p[:, 1, 0] - p[:, 0, 0]) * (p[:, 2, 1] - p[:, 0, 1]) - (p[:, 1, 1] - p[:, 0, 1]) * (p[:, 2, 0] - p[:, 0, 0]) > 0
+    t = np.where(ccw[:, None], t[:, ::-1], t)
+    parts.append(Geo(np.stack([P[:, 0], np.full(len(P), top), P[:, 1]], 1), t.ravel(), np.full(len(t), 3), np.tile([0, 1.0, 0], (3 * len(t), 1)), None, None, None, [inked]))
     return join(parts)
+
+
 
 
 # ---- what stands still, and is the same three times
@@ -1576,13 +1619,14 @@ def body_geo():
     """Everything on a press that never moves and is alike on all three."""
     en, st, br, ir = ENAMEL(), STEEL(along="Z"), BRASS(), IRON()
     P = []
-    front = cast("portal", portal_f, (-2.0, -0.36, 0.88), (2.0, 0.36, 7.40), 0.0125, en, 64000)
-    P += [(front, T(0, FY, 0)), (front, T(0, RY, 0) @ Rz(180))]
-    P.append(cast("bridge", bridge_f, (-1.55, -0.08, 3.70), (1.55, 1.58, 5.98), 0.0110, en, 30000))
-    P.append(cast("rear", rear_f, (-1.68, 1.44, 5.40), (1.36, 2.56, 6.12), 0.0120, en, 18000))
-    P.append(cast("anvil", anvil_f, (-1.42, 0.88, 2.26), (1.42, 1.60, 3.05), 0.0125, en, 15000))
-    P.append(cast("bracket", bracket_f, (-1.54, -0.10, 2.70), (1.54, 0.66, 3.40), 0.0085, en, 26000))
-    P.append(cast("side", side_f, (-1.62, -0.10, 0.88), (1.62, 1.60, 1.82), 0.0150, en, 13000))
+    size = (-2.0, -0.36, 0.88), (2.0, 0.36, 7.40)
+    P.append((cast("portal", portal_f, *size, 0.0125, en, 46000), T(0, FY, 0)))
+    P.append((cast("back", portal_f, *size, 0.0160, en, 17000), T(0, RY, 0) @ Rz(180)))
+    P.append(cast("bridge", bridge_f, (-1.55, -0.08, 3.70), (1.55, 1.58, 5.98), 0.0110, en, 21000))
+    P.append(cast("rear", rear_f, (-1.68, 1.44, 5.40), (1.36, 2.56, 6.12), 0.0120, en, 11000))
+    P.append(cast("anvil", anvil_f, (-1.42, 0.88, 2.26), (1.42, 1.60, 3.05), 0.0125, en, 9000))
+    P.append(cast("bracket", bracket_f, (-1.54, -0.10, 2.70), (1.54, 0.66, 3.40), 0.0085, en, 18000))
+    P.append(cast("side", side_f, (-1.62, -0.10, 0.88), (1.62, 1.60, 1.82), 0.0150, en, 7000))
 
     # The liner's work on the front portal: a gold line, and an ivory hair inside it.
     y = FY - WEB - 0.0007
@@ -1676,10 +1720,10 @@ def body_geo():
 
     # On the columns: rings for the gauge and the number, the lamp's foot, the hand wheel's bearing.
     fy = FY - PAD
-    P.append((turn([(0.120, 0), (0.158, 0), (0.158, 0.014), (0.146, 0.030), (0.134, 0.030), (0.130, 0.016)], 0.004, 72, mat=br), T(COLX, fy, PLATE_Z) @ Rx(90)))
+    P.append((turn([(0.120, 0), (0.158, 0), (0.158, 0.012), (0.149, 0.026), (0.136, 0.026), (0.132, 0.018)], 0.004, 72, mat=br), T(COLX, fy, PLATE_Z) @ Rx(90)))
     P.append((turn([(0.124, 0), (0.150, 0), (0.150, 0.008), (0.142, 0.017), (0.133, 0.017), (0.129, 0.010)], 0.003, 72, mat=br), T(-COLX, fy, PLATE_Z) @ Rx(90)))
-    P.append((flatbar(L.circle(0.131, 72), 0.010, 0.002, 2, _plaque("press.dial", "press-dial.png", True), (0.262, 0.262)), T(COLX, fy - 0.007, PLATE_Z)))
-    P.append((turn([(0.133, 0.0265), (0.090, 0.0325), (0.045, 0.0345), (0, 0.035)], 0, 48, mat=GLASS()), T(COLX, fy, PLATE_Z) @ Rx(90)))
+    P.append((flatbar(L.circle(0.131, 72), 0.010, 0.002, 2, _plaque("press.dial", "press-dial.png", True), (0.262, 0.262)), T(COLX, fy - 0.0145, PLATE_Z)))
+    P.append((turn([(0.1345, 0.0245), (0.090, 0.0290), (0.045, 0.0312), (0, 0.0318)], 0, 48, mat=GLASS()), T(COLX, fy, PLATE_Z) @ Rx(90)))
     P.append(lamp_geo())
     return join(P)
 
@@ -1775,7 +1819,7 @@ def wheel_geo():
     """The flywheel on its shaft. Origin on the shaft, at the wheel's middle."""
     en, st = ENAMEL(), STEEL(along="Y")
     R = WHEEL_R
-    w = cast("wheel", wheel_f(R, 0.185, 0.105, 0.215, 0.150, 6, 0.42, 0.074, 0.048, 0.070, 0.044, 0.0, 0.018, 0.050), (-R, -0.16, -R), (R, 0.16, R), 0.0115, en, 30000)
+    w = cast("wheel", wheel_f(R, 0.185, 0.105, 0.215, 0.150, 6, 0.42, 0.074, 0.048, 0.070, 0.044, 0.0, 0.018, 0.050), (-R, -0.16, -R), (R, 0.16, R), 0.0115, en, 20000)
     P = [w]
     # The tread and the two lips of the rim are turned bright.
     P.append(turn([(R - 0.020, -0.1062), (R - 0.003, -0.1062), (R + 0.0022, -0.100), (R + 0.0022, 0.100), (R - 0.003, 0.1062), (R - 0.020, 0.1062)], 0.002, 180, "Y", STEEL("press.tread", "Y", 0.15, 1.05)))
@@ -1797,7 +1841,7 @@ def wheel_geo():
 def crank_geo():
     """The crank, its pin straight up. Origin on the main shaft, in the disc's middle plane (y = 0.42)."""
     en, st = ENAMEL(), STEEL(along="Y")
-    c = cast("crank", crank_f, (-0.42, -0.08, -0.42), (0.42, 0.08, 0.42), 0.0075, en, 13000)
+    c = cast("crank", crank_f, (-0.42, -0.08, -0.42), (0.42, 0.08, 0.42), 0.0075, en, 9000)
     P = [c, collar(0.408, 0.4172, -0.052, 0.052, "Y", STEEL("press.tread", "Y", 0.15, 1.05), 0.004, 120)]
     P += [band(0.373, 0.379, -0.0607, GOLD(), 120)]
     P.append(rod(0.079, -0.074, 0.430, "Y", st, 0.006, 56))
@@ -1814,7 +1858,7 @@ def crank_geo():
 def rod_geo():
     """The connecting rod, standing on its lower pin."""
     st, br = STEEL("press.rod", "Z", 0.17, 0.95), BRASS()
-    r = cast("rod", rod_f, (-0.18, -0.07, -0.13), (0.18, 0.07, LROD + 0.18), 0.0062, st, 13000)
+    r = cast("rod", rod_f, (-0.18, -0.07, -0.13), (0.18, 0.07, LROD + 0.18), 0.0062, st, 9000)
     P = [r, (collar(0.0625, 0.101, -0.0585, 0.0585, "Y", br, 0.004), T(0, 0, LROD)), collar(0.0405, 0.067, -0.0525, 0.0525, "Y", br, 0.004)]
     n = stud(0.040, st, st)
     for s in (-1, 1):
@@ -1827,7 +1871,7 @@ def rod_geo():
 def yoke_geo():
     """The yoke. Origin on its pin, in the rod's plane."""
     en, st, br = ENAMEL(), STEEL(along="Y"), BRASS()
-    y = cast("yoke", yoke_f, (-0.72, -0.11, -0.16), (0.72, 0.11, 0.16), 0.0072, en, 14000)
+    y = cast("yoke", yoke_f, (-0.72, -0.11, -0.16), (0.72, 0.11, 0.16), 0.0072, en, 10000)
     P = [y, rod(0.0400, -0.118, 0.118, "Y", st, 0.004, 40)]
     P.append((turn([(0, 0), (0.066, 0), (0.066, 0.010), (0.058, 0.016), (0, 0.016)], 0.004, 40, mat=br), T(0, -0.100, 0) @ Rx(90)))
     P.append((stud(0.030, st, None), T(0, -0.116, 0) @ Rx(90)))
@@ -1865,7 +1909,7 @@ def spring_geo():
 def rocker_geo():
     """What the die is carried by, as it stands at the blow. Origin on the rocker shaft."""
     en, st = ENAMEL(), STEEL(along="X")
-    r = cast("rocker", rocker_f, (-0.48, -0.16, -0.66), (0.48, 0.18, 0.13), 0.0078, en, 17000)
+    r = cast("rocker", rocker_f, (-0.48, -0.16, -0.66), (0.48, 0.18, 0.13), 0.0078, en, 13000)
     P = [r, rod(0.060, -1.235, 1.235, "X", st, 0.006, 48)]
     pin = involute(NT, MOD_, 0.156, STEEL("press.teeth", "Z", 0.20, 0.85))
     for s in (-1, 1):
@@ -1954,7 +1998,7 @@ def drum_geo():
 def pulley_geo(R, name):
     """A flat-belt pulley on X, its arms swept, its face crowned and bright."""
     f = wheel_f(R, 0.052, 0.098, 0.098, 0.125, 5, 0.40, 0.040, 0.026, 0.034, 0.022, 0.0, 0.010, 0.026)
-    w = cast(name, f, (-R, -0.13, -R), (R, 0.13, R), 0.0095, IRON(), 10000)
+    w = cast(name, f, (-R, -0.13, -R), (R, 0.13, R), 0.0095, IRON(), 5500)
     P = [(w, Rz(-90))]
     P.append(turn([(R - 0.012, -0.0985), (R - 0.001, -0.0985), (R + 0.0015, -0.095), (R + 0.0050, 0), (R + 0.0015, 0.095), (R - 0.001, 0.0985), (R - 0.012, 0.0985)], 0.0015, 128, "X", STEEL("press.face", "X", 0.16, 0.9)))
     P.append((stud(0.028, STEEL(along="Z"), None), T(0.070, 0, 0.096)))
@@ -2101,14 +2145,42 @@ class Presses:
             # The light the work is seen by.
             l = L.light(f"press{k + 1}.lamp", "SPOT", (0, 0, 0), 1.0, L.kelvin(2750), 0.032, spot=128, blend=0.45, coll=c)
             l.parent = root
-            l.matrix_basis = _lamp_turn() @ T(0, 0, 0.012) @ Rx(180)
+            l.matrix_basis = _lamp_turn() @ T(0, 0, 0.064) @ Rx(180)   # (in the shade's mouth, clear of its own bulb)
             self.lamps.append(l)
             self.set.append(o)
         cast_save(USED)
         self.dust = self._dust_make(c)
-        self.light(1.0)
+        self.windows = self._windows(c)
+        self.k = 1.0
         self.t = None
         self.pose(0.0)
+
+    def _windows(self, c):
+        """
+        The hall's tall front windows at night, as the black enamel and the brass
+        see them. Polished black shows nothing but what stands in front of it;
+        only the presses are lit by these (light linking), and no camera sees them.
+        """
+        m = L.Mat("press.windows")
+        x, _y, z = m.xyz(m.node("ShaderNodeNewGeometry").outputs["Position"])
+        bay = m.math("ABSOLUTE", m.sub(m.math("FRACT", m.mul(x, 1 / WIN_BAY)), 0.5))       # 0 in a window's middle
+        pane = m.math("ABSOLUTE", m.sub(m.math("FRACT", m.mul(x, 5 / WIN_BAY)), 0.5))
+        row = m.math("ABSOLUTE", m.sub(m.math("FRACT", m.mul(z, 1 / 1.30)), 0.5))
+        g = m.mul(m.ramp(bay, 1, 0, 0.385, 0.405), m.mul(m.ramp(pane, 1, 0.12, 0.455, 0.475), m.ramp(row, 1, 0.12, 0.468, 0.482)))
+        g = m.mul(g, m.mul(m.ramp(m.mul(z, 0.1), 0.42, 1.0, 0.15, 0.85), m.ramp(m.noise(0.16, 3, 0.55, vec=m.vec(x, 3.0, z)), 0.55, 1.15, 0.3, 0.7)))
+        on = m.node("ShaderNodeValue", name="on", label="on")
+        on.outputs[0].default_value = 1.0
+        e = m.node("ShaderNodeEmission")
+        m.put(e.inputs[0], L.kelvin(4700))
+        m.put(e.inputs[1], m.mul(g, on.outputs[0]))
+        m.surface(e.outputs[0])
+        self._win = on
+        x0, x1, z0, z1 = WIN_X[0], WIN_X[1], 1.3, 12.6
+        me = L.mesh_from("press.windows", [(x0, WIN_Y, z0), (x0, WIN_Y, z1), (x1, WIN_Y, z1), (x1, WIN_Y, z0)], [(0, 1, 2, 3)], None, False, [m.done()])
+        ob = L.obj("press.windows", me, c)
+        ob.visible_camera = ob.visible_shadow = ob.visible_transmission = ob.visible_volume_scatter = False
+        ob.light_linking.receiver_collection = c
+        return ob
 
     # ------------------------------------------------------------------
     N_DUST = 170
@@ -2186,21 +2258,38 @@ class Presses:
             tons = 6.0 + 0.35 * math.sin(2.2 * t + k)
             for b in blows:
                 tons += 44.0 * math.exp(-b / 0.16) * (0.80 + 0.20 * math.cos(2 * math.pi * 7.5 * b)) * min(1.0, b / 0.018 + 0.25)
-            m("needle", T(COLX, FY - PAD - 0.018, PLATE_Z) @ Ry(-135 + 4.5 * tons))
+            m("needle", T(COLX, FY - PAD - 0.0222, PLATE_Z) @ Ry(-135 + 4.5 * tons))
             lev = 0.052 + 0.0011 * math.sin(3.0 * t + 1.7 * k) + 0.016 * abs(jolt)
             for i, sx in enumerate((-1, 1)):
                 m(f"oil{i}", T(sx * 1.05, PY, PZ + 0.126 + 0.0412) @ S(1, 1, lev * (1.0 if i else 0.72)))
         self._dust_pose(t)
+        self._lit(t)
+        for f in FACES:
+            set_sam_print(f, *sam_print(t))
 
     def show(self, on):
         self.c.hide_render = not on
 
-    def light(self, k, power=26.0):
-        """The three lamps on the presses, 0..1."""
-        for l in self.lamps:
-            l.data.energy = power * k
-            l.hide_render = k <= 0
-        BULB().node_tree.nodes["on"].outputs[0].default_value = k
+    def light(self, k=1.0, power=None, windows=None):
+        """How bright the three lamps on the presses are (1 as they should be), and the night in the enamel."""
+        self.k = k
+        if power is not None:
+            self.POWER = power
+        if windows is not None:
+            self.WINDOWS = windows
+        self._lit(self.t)
+
+    POWER, WINDOWS = 70.0, 0.55
+
+    def _lit(self, t):
+        """Lamps burn until the hall's go out, and go out with their neighbours."""
+        for i, l in enumerate(self.lamps):
+            u = min(1.0, max(0.0, (t - (83.9, 83.3, 82.95)[i]) / 0.30))
+            v = self.k * (1 - u) ** 2.2
+            l.data.energy = self.POWER * v
+            l.hide_render = v <= 1e-4
+        BULB().node_tree.nodes["on"].outputs[0].default_value = self.k * (1 - min(1.0, max(0.0, (t - 82.95) / 0.9))) ** 2.2
+        self._win.outputs[0].default_value = self.WINDOWS * (1 - float(L.smoothstep(t, 88.0, 92.0)))
 
     def tris(self):
         """(triangles in memory, triangles as drawn with every copy counted)"""

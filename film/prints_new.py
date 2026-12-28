@@ -317,55 +317,64 @@ def sheets():
     L, R = 0.25, W - 0.25
 
     def base(title):
-        s = Sheet(W, H, SHEET["ppm"])
-        s.text(L - 0.012, 2.335, title, 0.330, SEMI, -0.030)
-        s.text(R, 2.335, "Your Business", 0.092, TMED, -0.006, "r")
-        s.rule(L, R, 2.165, 0.0075)
+        """The sheet, and beside it its empty form: what stands there before anything is filled in."""
+        s, f = Sheet(W, H, SHEET["ppm"]), Sheet(W, H, SHEET["ppm"])
+        for q in (s, f):
+            q.text(L - 0.012, 2.335, title, 0.330, SEMI, -0.030)
+            q.text(R, 2.335, "Your Business", 0.092, TMED, -0.006, "r")
+            q.rule(L, R, 2.165, 0.0075)
         for i, (k, v) in enumerate(ROWS):
             z = 1.945 - i * 0.232
-            s.text(L, z, k, 0.092, TREG, -0.002)
-            q = s.fit(v, 0.140, MED, -0.012, R - L - 0.44)
-            s.text(L + 0.44, z, v, q, MED, -0.012)
-            s.rule(L, R, z - 0.080, 0.0028)
-        return s
+            for q in (s, f):
+                q.text(L, z, k, 0.092, TREG, -0.002)
+                q.rule(L, R, z - 0.080, 0.0032)
+            s.text(L + 0.44, z, v, s.fit(v, 0.140, MED, -0.012, R - L - 0.44), MED, -0.012)
+        return s, f
+
+    def lines(s, f, rows):
+        for i, (a, b) in enumerate(rows):
+            z = 1.115 - i * 0.200
+            s.text(L, z, a, 0.108, TREG, -0.006)
+            s.text(R, z, b, 0.108, TREG, -0.006, "r")
+            if i < len(rows) - 1:
+                for q in (s, f):
+                    q.rule(L, R, z - 0.070, 0.0032)
+        for q in (s, f):
+            q.rule(L, R, 0.735, 0.0075)
 
     def foot(s, key, badge, big, size):
         # The badge's words, and the tick, sit on the glass pill.
-        w = BADGE[key]
         zc = 0.38
         s.tick(L + 0.155, zc, 0.088, 0.0165)
         s.text(L + 0.245, zc - Face(TSEMI).cap * 0.118 / 2, badge, 0.118, TSEMI, -0.010)
         s.text(R + 0.008, zc - Face(SEMI).cap * size / 2, big, size, SEMI, -0.034, "r")
 
+    def save(s, f, key):
+        s.save(f"sheet-{key}.png")
+        f.save(f"sheet-{key}-form.png")
+
     # Booking: the week, with the day Sam picked.
-    s = base("Booking")
+    s, f = base("Booking")
     cw = (R - L) / 5
     for i, d in enumerate(("Mon", "Tue", "Wed", "Thu", "Fri")):
         x = L + i * cw
-        s.text(x + (0 if i == 0 else 0.055), 1.085, d, 0.092, TSEMI if i == 2 else TREG, -0.002)
-        if i:
-            s.rule(x, x + 0.0028, 0.99, 0.36)
+        for q in (s, f):
+            q.text(x + (0 if i == 0 else 0.055), 1.085, d, 0.092, TSEMI if i == 2 and q is s else TREG, -0.002)
+            if i:
+                q.rule(x, x + 0.0028, 0.99, 0.36)
     foot(s, "booking", "Booked", "Wed 2pm", 0.300)
-    s.save("sheet-booking.png")
+    save(s, f, "booking")
 
     # The quote: two lines that add up to the total ($5,820 + $3,130 = $8,950).
-    s = base("Quote")
-    for i, (a, b) in enumerate((("Timber and fixings", "$5,820"), ("Labour, four days", "$3,130"))):
-        z = 1.115 - i * 0.200
-        s.text(L, z, a, 0.108, TREG, -0.006)
-        s.text(R, z, b, 0.108, TREG, -0.006, "r")
-    s.rule(L, R, 0.735, 0.0075)
+    s, f = base("Quote")
+    lines(s, f, (("Timber and fixings", "$5,820"), ("Labour, four days", "$3,130")))
     foot(s, "quote", "Accepted", "$8,950", 0.330)
-    s.save("sheet-quote.png")
+    save(s, f, "quote")
 
-    s = base("Invoice")
-    for i, (a, b) in enumerate((("Deck, as quoted", "$8,950"), ("GST", "Included"))):
-        z = 1.115 - i * 0.200
-        s.text(L, z, a, 0.108, TREG, -0.006)
-        s.text(R, z, b, 0.108, TREG, -0.006, "r")
-    s.rule(L, R, 0.735, 0.0075)
+    s, f = base("Invoice")
+    lines(s, f, (("Deck, as quoted", "$8,950"), ("GST", "Included")))
     foot(s, "invoice", "Paid online", "$8,950", 0.330)
-    s.save("sheet-invoice.png")
+    save(s, f, "invoice")
 
 
 # --------------------------------------------------------------------------

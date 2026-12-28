@@ -30,8 +30,8 @@ def lerp(a, b, k):
 
 
 GRADES = {
-    "night": dict(ev=0.95, contrast=1.42, sat=1.04, tint=(0.95, 1.0, 1.08)),
-    "day": dict(ev=0.42, contrast=1.30, sat=1.10, tint=(1.0, 1.0, 1.0)),
+    "night": dict(ev=0.95, contrast=1.42, sat=1.04, tint=(0.95, 1.0, 1.08), clean=0.0, cev=-0.55, ccontrast=1.24, csat=1.10),
+    "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, cev=-0.55, ccontrast=1.24, csat=1.10),
 }
 
 
@@ -124,11 +124,19 @@ def gate(hall, d, soft=0.6):
 # --------------------------------------------------------------------------
 # the sun, through the evening: it comes back up as the clock goes back
 # --------------------------------------------------------------------------
+WARM = [(88.8, (1.0, 0.62, 0.34)), (92.6, (1.0, 0.80, 0.58)), (97.4, (1.0, 0.87, 0.71)), (131.0, (1.0, 0.89, 0.75)), (141.0, (1.0, 0.89, 0.75)), (149.0, (1.0, 0.80, 0.56)), (154.0, (1.0, 0.70, 0.40))]
+
+
+def sun_rgb(t):
+    T = [k[0] for k in WARM]
+    return tuple(float(np.interp(t, T, [k[1][i] for k in WARM])) for i in range(3))
+
+
 OPEN = (1, 1, 1, 1, 1, 0, 0, 0, 0, 0)     # which louvres stand open, out from the middle
 
 
 def sun_at(t):
-    """(towards the sun, kelvin, strength)"""
+    """(towards the sun, its colour, strength)"""
     if t < 98:
         k = s5(t, 88.8, 97.4)
         az, el, kel, e = lerp(80, 60, k), lerp(22, 31, k), lerp(2700, 4300, k), 15.0 * s5(t, 89.2, 92.2)
@@ -147,9 +155,9 @@ def sun_at(t):
         az, el, e = lerp(50, az, k), lerp(38, el, k), lerp(15.0, e, k)
     else:
         k = s5(t, 141.0, 152.0)
-        az, el, kel, e = lerp(50, 62, k), lerp(38, 25, k), lerp(4700, 3700, k), lerp(15.0, 13.0, k)
+        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), 15.0 - 4.0 * k - 8.0 * s5(t, 150.4, 155.0)
     a, b = math.radians(az), math.radians(el)
-    return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), kel, e
+    return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), sun_rgb(t), e
 
 
 # By night a few louvres hang open and the rest are shut: the moon comes in as a dozen
@@ -221,13 +229,14 @@ def at(t, w):
     r.aim(r.moon, m)
     # (With the lamps out the eye opens up: the moonlight is all there is.)
     wide = ss(t, 82.4, 85.4) * (1 - ss(t, 90.6, 92.4))
-    r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide)
-    r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide)
-    r.mback.data.energy = 900 * moon * (1 + 1.2 * wide)
+    storm = ss(t, 87.4, 88.6) * (1 - ss(t, 91.0, 92.6))
+    r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide + 1.6 * storm)
+    r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide + 2.0 * storm)
+    r.mback.data.energy = 900 * moon * (1 + 1.2 * wide + 2.0 * storm)
     for o in (r.moon, r.mwall, r.mback):
         o.hide_render = moon < 1e-3
     # --- the louvres: night, a crack; then they open, from the middle out --------------
-    sd, kel, e = sun_at(t)
+    sd, warm, e = sun_at(t)
     n = len(h.blade_x)
     pat = np.array(OPEN, float)[np.floor(np.abs(h.blade_x) / h.blade_w + 0.001).astype(int) % 10 if False else np.arange(n) % len(OPEN)]
     edge = math.degrees(math.atan2(sd[2], -sd[0]))
@@ -240,31 +249,32 @@ def at(t, w):
     e = e * (1 - dark)
     r.aim(r.sun, sd)
     r.sun.data.energy = e
-    r.sun.data.color = L.kelvin(kel)
+    r.sun.data.color = warm
     r.sun.data.angle = math.radians(1.0)
     r.sun.hide_render = e < 0.01
-    r.sky.data.energy = 2400.0 * day * (1 - dark) + 45.0 * dark
-    r.sky.data.color = tuple(lerp(np.array((0.55, 0.74, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
+    late = s5(t, 149.0, 155.0)
+    r.sky.data.energy = 11000.0 * day * (1 - dark) * (1 - 0.70 * late) + 45.0 * dark
+    r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
-    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 0.42, q))
+    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 1.9 * (1 - 0.6 * late), q))
     # --- the finishes ------------------------------------------------------------------------
     M.turn(ss(t, 89.6, 95.2) if t < 100 else 1.0)
     M.shed(ss(t, 87.2, 89.4))
     # --- the air ------------------------------------------------------------------------------
     g = grade(day * (1 - 0.55 * dark))
-    air = dict(sigma=lerp(0.010, 0.0045, day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.030, 0.031, 0.034)), q)))
+    air = dict(sigma=lerp(0.010, 0.0032, day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.0055, 0.006, 0.0078)), q)))
     if e > 1.0 and e > 1.8 * r.moon.data.energy:
-        shaft = dict(dir=tuple(sd), rgb=L.kelvin(kel), power=e / 15.0 * lerp(0.62, 0.30, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0))
+        shaft = dict(dir=tuple(sd), rgb=warm, power=e / 15.0 * lerp(0.55, 0.12, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0))
     elif r.moon.data.energy > 0.05:
         shaft = dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55))
     else:
         shaft = None
     ev = w.evening
     if ev.k > 0.001:
-        beam = dict(dir=tuple(ev.sun_d), rgb=L.kelvin(3300), power=0.55 * ev.sun.data.energy / 9.5, gate=ev.gate())
+        beam = dict(dir=tuple(ev.sun_d), rgb=(1.0, 0.72, 0.42), power=0.40 * ev.sun.data.energy / 13.0, gate=ev.gate())
         shaft = [x for x in (shaft, beam) if x]
     return g, shaft, air
 

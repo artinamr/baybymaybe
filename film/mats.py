@@ -82,6 +82,15 @@ def shed(k):
 WHITE = dict(color=(0.79, 0.785, 0.765), rough=0.40)
 
 
+@lru_cache(None)
+def bed():
+    """What the new tiles are set in: white, dry."""
+    m = L.Mat("bed")
+    n = m.noise(1.1, 5)
+    m.bsdf(m.mix(n, (0.72, 0.715, 0.70), (0.80, 0.795, 0.78)), 0.75, spec=0.2)
+    return m.done()
+
+
 def up(m, lo=0.55, hi=0.95):
     """1 where a surface faces the sky."""
     g = m.node("ShaderNodeNewGeometry")

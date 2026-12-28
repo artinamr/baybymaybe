@@ -184,8 +184,31 @@ _IN = np.array([[0.842479062253094, 0.0784335999999992, 0.0792237451477643], [0.
 _OUT = np.linalg.inv(_IN).astype(np.float32)
 
 
-def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1)):
-    """Linear light to a display picture (0..1, sRGB): AgX's curve, then a look."""
+def _clean(rgb, contrast=1.0, sat=1.0, knee=0.70, top=1.9):
+    """
+    The day's curve: light goes to the picture nearly as it is, so white is white
+    and indigo stays indigo; only the brightest part bends over towards white.
+    """
+    x = np.maximum(rgb, 0)
+    if contrast != 1.0:
+        l = np.maximum((x @ LUM)[..., None], 1e-6)
+        x = x * (l / 0.30) ** (contrast - 1.0)
+    m = np.maximum(x.max(-1, keepdims=True), 1e-6)
+    over = np.maximum(m - knee, 0)
+    room = 1.0 - knee
+    n = np.where(m > knee, knee + room * (1 - np.exp(-over / room * (1.0 / (1 + over / top)))), m)
+    y = x * (n / m)
+    g = 1 - 1 / (0.10 * np.maximum(m - n, 0) + 1)
+    y = y * (1 - g) + n * g
+    l = (y @ LUM)[..., None]
+    y = np.clip(l + (y - l) * sat, 0, 1)
+    return np.where(y <= 0.0031308, y * 12.92, 1.055 * np.power(np.maximum(y, 1e-8), 1 / 2.4) - 0.055)
+
+
+def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.0, cev=0.0, ccontrast=1.12, csat=1.08):
+    """Linear light to a display picture (0..1, sRGB): AgX's curve, then a look; `clean` crosses over to the day's own curve."""
+    if clean >= 1:
+        return _clean(rgb * np.asarray(tint, np.float32) * 2.0 ** cev, ccontrast, csat)
     x = np.maximum(rgb * np.asarray(tint, np.float32) * 2.0 ** ev, 0) @ _IN.T
     x = np.clip(np.log2(np.maximum(x, 1e-10)), -12.47393, 4.026069)
     x = (x + 12.47393) / (4.026069 + 12.47393)
@@ -200,6 +223,8 @@ def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1)):
     y = np.clip(y, 0, 1)
     if toe:
         y = y + toe * (1 - y) ** 6
+    if clean > 0:
+        y = y * (1 - clean) + _clean(rgb * np.asarray(tint, np.float32) * 2.0 ** cev, ccontrast, csat) * clean
     return y
 
 

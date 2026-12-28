@@ -36,7 +36,7 @@ K = TW / W
 class Flat(BasePen):
     """A glyph's contours as polylines, close enough that no facet shows."""
 
-    def __init__(self, gs, n=7):
+    def __init__(self, gs, n=5):
         super().__init__(gs)
         self.n = n
         self.c = []
@@ -81,18 +81,21 @@ def glyph(face, ch):
 
 
 def tidy(c, tol):
-    """Drop points that sit on the line between their neighbours."""
-    keep = []
-    n = len(c)
-    for i in range(n):
-        a, b, d = c[i - 1], c[i], c[(i + 1) % n]
-        v = d - a
-        l = np.hypot(*v)
-        if np.hypot(*(b - a)) < 1e-7:
-            continue
-        if l < 1e-9 or abs(v[0] * (b - a)[1] - v[1] * (b - a)[0]) / l > tol:
-            keep.append(b)
-    return np.array(keep)
+    """As few points as keep the line within tol of where it was."""
+    c = np.array([q for i, q in enumerate(c) if np.hypot(*(q - c[i - 1])) > 1e-7])
+    n, keep, last = len(c), [0], 0
+    for i in range(1, n):
+        a, b = c[last], c[(i + 1) % n]
+        v = b - a
+        q = c[last + 1:i + 1] - a
+        far = np.abs(v[0] * q[:, 1] - v[1] * q[:, 0]) / max(np.hypot(*v), 1e-9)
+        # (A corner always stays, and no side grows so long that a round letter looks cut.)
+        u, w = c[i] - c[i - 1], b - c[i]
+        sharp = np.dot(u, w) < 0.85 * np.hypot(*u) * np.hypot(*w)
+        if sharp or far.max() > tol:
+            keep.append(i)
+            last = i
+    return c[keep]
 
 
 class Type:
@@ -116,7 +119,7 @@ class Type:
         for i, ch in enumerate(s):
             if ch != " ":
                 rings = [np.stack([x + g[:, 0] * int(size), y - g[:, 1] * int(size)], 1) for g in glyph(face, ch)]
-                self.shapes.append([tidy(self.px(r, M), 1.2e-5) for r in rings])
+                self.shapes.append([tidy(self.px(r, M), 3.5e-5) for r in rings])
             pair = s[i:i + 2]
             adv = f.getlength(pair) - f.getlength(pair[1]) if len(pair) == 2 else f.getlength(ch)
             x += adv + track * f.size
@@ -237,21 +240,22 @@ def numbers():
 
 
 def dial():
+    """The gauge: few marks and big ones, to be read from across the hall."""
     n = 1024
     im = Image.new("L", (n, n), 0)
     d = ImageDraw.Draw(im)
     c = n / 2
     a0, a1 = 225, -45  # degrees, anticlockwise from the right
-    for i in range(61):
-        a = math.radians(a0 + (a1 - a0) * i / 60)
-        big, mid = i % 10 == 0, i % 5 == 0
-        r1, r0 = 452, 452 - (74 if big else 50 if mid else 32)
-        d.line([(c + r0 * math.cos(a), c - r0 * math.sin(a)), (c + r1 * math.cos(a), c - r1 * math.sin(a))], fill=255, width=15 if big else 9 if mid else 6)
+    for i in range(31):
+        a = math.radians(a0 + (a1 - a0) * i / 30)
+        big = i % 5 == 0
+        r1, r0 = 458, 458 - (92 if big else 50)
+        d.line([(c + r0 * math.cos(a), c - r0 * math.sin(a)), (c + r1 * math.cos(a), c - r1 * math.sin(a))], fill=255, width=24 if big else 11)
         if big:
-            f = P.font("Medium", 92, True)
-            d.text((c + 318 * math.cos(a), c - 318 * math.sin(a) + 92 * 0.727 / 2), str(i), font=f, fill=255, anchor="ms")
-    d.arc((c - 452, c - 452, c + 452, c + 452), -a0, -a1, fill=255, width=6)
-    d.text((c, c + 262), "tonnes", font=P.font("Medium", 84, True), fill=255, anchor="ms")
+            f = P.font("SemiBold", 128, True)
+            d.text((c + 288 * math.cos(a), c - 288 * math.sin(a) + 128 * 0.727 / 2), str(i * 2), font=f, fill=255, anchor="ms")
+    d.arc((c - 462, c - 462, c + 462, c + 462), -a0, -a1, fill=255, width=9)
+    d.text((c, c + 408), "tonnes", font=P.font("SemiBold", 84, True), fill=255, anchor="ms")
     im.filter(ImageFilter.GaussianBlur(0.8)).save(os.path.join(OUT, "press-dial.png"), optimize=True)
 
 

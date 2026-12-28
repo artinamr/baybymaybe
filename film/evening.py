@@ -16,7 +16,7 @@ import mats as M
 from lib import Rx, Ry, Rz, S, T
 
 FLOOR = 0.9
-TX, TY = 1.15, -2.05                 # the table
+TX, TY = 1.25, -2.05                 # the table (0.05 m clear of the person's way out)
 LX, LY = 1.075, -2.095               # the lamp on it (person.SWITCH: the knob on its top)
 RISE = (95.4, 97.4)
 OFF = 150.0                          # the lamp goes out
@@ -31,6 +31,9 @@ def ss(t, a, b):
 def s5(t, a, b):
     u = min(1.0, max(0.0, (t - a) / (b - a)))
     return u * u * u * (u * (u * 6 - 15) + 10)
+
+
+SUN = (0.10, 0.984, 0.150)            # towards the evening sun, through the door
 
 
 class Evening:
@@ -80,13 +83,13 @@ class Evening:
         # The laptop, shut: two thin slabs of aluminium with the hairline between them.
         al = M.steel("ev.alu", (0.72, 0.715, 0.71), 0.32)
         for k, z in enumerate((0.7445, 0.7535)):
-            add("lap", self.leaf("lap", 0.300, 0.212, 0.0072 if k == 0 else 0.0052, al), (0.05, -0.245, z + (0.0008 if k else 0)), Rz(-12))
+            add("lap", self.leaf("lap", 0.300, 0.212, 0.0072 if k == 0 else 0.0052, al), (0.03, -0.225, z + (0.0008 if k else 0)), Rz(-12))
         # The cup: porcelain, a little coffee left.
         cup = [(1e-3, 0.7435), (0.026, 0.7415), (0.028, 0.744), (0.027, 0.747), (0.036, 0.762), (0.0405, 0.790), (0.0415, 0.822), (0.0405, 0.8235), (0.0392, 0.822), (0.038, 0.790), (0.033, 0.764), (0.022, 0.752), (1e-3, 0.751)]
-        add("cup", L.lathe("cup", cup, 72, mats=[white]), (0.25, 0.10, 0))
+        add("cup", L.lathe("cup", cup, 72, mats=[white]), (0.24, 0.12, 0))
         a = np.linspace(-1.35, 1.35, 22)
-        add("cuph", L.tube("ch", np.stack([0.040 + 0.021 * np.cos(a), np.zeros(22), 0.791 + 0.020 * np.sin(a)], 1), 0.0040, 12, mats=[white]), (0.25, 0.10, 0), Rz(35))
-        add("coffee", L.lathe("cf", [(1e-3, 0.772), (0.0345, 0.772)], 48, mats=[L.flat("ev.coffee", (0.016, 0.007, 0.003), 0.08)]), (0.25, 0.10, 0))
+        add("cuph", L.tube("ch", np.stack([0.040 + 0.021 * np.cos(a), np.zeros(22), 0.791 + 0.020 * np.sin(a)], 1), 0.0040, 12, mats=[white]), (0.24, 0.12, 0), Rz(35))
+        add("coffee", L.lathe("cf", [(1e-3, 0.772), (0.0345, 0.772)], 48, mats=[L.flat("ev.coffee", (0.016, 0.007, 0.003), 0.08)]), (0.24, 0.12, 0))
         # Where it came up: a ring let into the floor.
         o = L.obj("ev.ring", L.lathe("er", [(0.270, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
         o.location = (TX, TY, FLOOR)
@@ -126,24 +129,27 @@ class Evening:
             V = np.concatenate([np.stack([xs, np.full(k, d), np.full(k, -5.0)], 1), np.stack([xs, np.full(k, float(d)), FLOOR + np.maximum(hh, 0.4)], 1)])
             hm = L.glow(f"ev.hill{q}", tuple(np.array(col) * 1.0), e)
             L.obj("ev.hill", L.mesh_from("eh", V, [[i, i + 1, k + i + 1, k + i] for i in range(k - 1)], None, False, [hm]), c)
-        # The sky behind them: the last of the sun, spreading.
+        # The sky behind them, and the sun in it, where its light comes from.
         s = L.Mat("ev.sky")
         x, _, z = s.xyz(s.coord("Position"))
-        up = s.ramp(z, 0, 1, 0.0, 95.0)
-        r2 = s.math("SQRT", s.add(s.pow(s.math("DIVIDE", x, 62.0), 2.0), s.pow(s.math("DIVIDE", s.sub(z, 19.0), 34.0), 2.0)))
-        glow = s.math("EXPONENT", s.mul(r2, -2.1))
-        base = s.mix(up, (1.0, 0.66, 0.36), (0.40, 0.56, 0.86))
+        up = s.ramp(z, 0, 1, 4.0, 86.0)
+        sx, sz = 242 * SUN[0] / SUN[1], 3.0 + 242 * SUN[2] / SUN[1]
+        r = s.math("SQRT", s.add(s.pow(s.sub(x, sx), 2.0), s.pow(s.sub(z, sz), 2.0)))
+        wide = s.math("EXPONENT", s.mul(r, -1 / 30.0))
+        near = s.math("EXPONENT", s.mul(r, -1 / 6.5))
+        disc = s.ramp(r, 1, 0, 2.6, 3.4)
+        base = s.mix(up, (1.0, 0.55, 0.25), (0.33, 0.50, 0.86))
         em = s.node("ShaderNodeEmission")
-        s.put(em.inputs[0], s.mix(glow, base, (1.0, 0.80, 0.52)))
+        s.put(em.inputs[0], s.mix(wide, base, (1.0, 0.68, 0.36)))
         self.skyk = s.node("ShaderNodeValue")
         self.skyk.outputs[0].default_value = 1.0
-        s.put(em.inputs[1], s.mul(self.skyk.outputs[0], s.add(1.15, s.mul(glow, 7.0))))
+        s.put(em.inputs[1], s.mul(self.skyk.outputs[0], s.add(s.add(0.95, s.mul(wide, 1.5)), s.add(s.mul(near, 7.0), s.mul(disc, 60.0)))))
         s.surface(em.outputs[0])
         o = L.obj("ev.sky", L.box("es", 420, 0.5, 200, mats=[s.done()]), c)
         o.location = (0, 230, 80)
         # Its light, coming in at the door: low, warm, straight down the hall.
         self.sun = L.light("ev.sun", "SUN", (0, 60, 20), 1.0, L.kelvin(3300), 0.9, coll=c)
-        self.sun_d = np.array((0.115, 0.976, 0.185))
+        self.sun_d = np.array(SUN) / np.linalg.norm(SUN)
         L.aim(self.sun, self.sun.location - __import__("mathutils").Vector(self.sun_d) * 10)
         self.fill = L.light("ev.fill", "AREA", (0, 17.2, FLOOR + H.DOOR_H / 2), 1.0, L.kelvin(4100), H.DOOR_W, H.DOOR_H, look=(0, 0, 3.0), coll=c, spread=150)
         self.fill.visible_camera = False
@@ -166,8 +172,8 @@ class Evening:
         d = self.k = self.door(t)
         self.oc.hide_render = d <= 0
         w = ss(t, OPEN[0], OPEN[1] - 0.6)
-        self.sun.data.energy = 9.5 * w
-        self.fill.data.energy = 2600.0 * d
+        self.sun.data.energy = 13.0 * w
+        self.fill.data.energy = 1000.0 * d
         self.skyk.outputs[0].default_value = 1.0 + 1.4 * ss(t, 155.5, 160.0)
         return d
 

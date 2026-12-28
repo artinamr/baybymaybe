@@ -145,9 +145,9 @@ class Day:
         self.day = day
         self.sun.data.energy = r["e"] * day
         self.sun.hide_render = day < 0.004
-        self.top.data.energy = r["sky"] * day + 60 * n
-        self.top.data.color = [a * day + b * n for a, b in zip(r["skyc"], (0.42, 0.62, 1.0))]
-        self.bg.inputs[1].default_value = r["world"] * day + 0.006 * n
+        self.top.data.energy = r["sky"] * day + 42 * n
+        self.top.data.color = [a * day + b * n for a, b in zip(r["skyc"], (0.35, 0.62, 0.90))]
+        self.bg.inputs[1].default_value = r["world"] * day + 0.004 * n
 
     def air(self):
         """The same light in the air, for the finishing."""
@@ -183,8 +183,9 @@ def views(N):
         "phone": (101.6, lambda t: ((-33.6, -6.4, 4.9), (-20.4, 0.15, 6.35), 62)),
         "back": (105.0, lambda t: ((-9.8, -6.6, 4.4), (-19.4, 0.8, 6.0), 58)),
         "say": (111.2, lambda t: ((-9, -8, 4.2), (-9, 2.4, 4.75), 40)),
-        "sheets": (126.4, lambda t: ((sx(t) - 0.6, -6.5, 4.7), (sx(t) + 0.5, 2.35, 4.95), 46)),
-        "close": (123.4, lambda t: ((6.6, -0.75, 5.0), (7.35, 2.35, 5.15), 46)),
+        # From close on Booking, back slowly until all three stand in the right of the picture.
+        "sheets": (129.9, lambda t: (lambda k: ((L.lerp(8.35, 8.7, k), L.lerp(-4.6, -11.4, k), L.lerp(4.75, 4.5, k)), (L.lerp(8.35, 8.7, k), 2.35, L.lerp(5.05, 4.95, k)), L.lerp(46, 62, k)))(float(L.smoothstep(t, 121.0, 129.9)))),
+        "close": (123.4, lambda t: ((7.7, -0.75, 5.0), (8.45, 2.35, 5.15), 46)),
         "stars": (136.2, lambda t: ((22, -8, 4.5), (23.7, 3.3, 4.9), 40)),
         "wide": (124.0, lambda t: ((0, -24, 4), (0, 6, 5.4), 62)),
         "rise": (95.6, lambda t: ((-13, -15.5, 3.2), (-3, 4, 4.4), 62)),
@@ -224,7 +225,7 @@ def run(out, W, SPP, names):
         day.level(1 - float(N.night_at(t)))
         cam = L.camera(*f(t))
         fn = "".join(c if c.isalnum() or c in ".=-" else "-" for c in nm.replace("@", "-"))
-        look.render(os.path.join(out, fn[:60] + ".png"), W, SPP, cam, day.h, grade="day", keep=bool(os.environ.get("KEEP")), **{**DAY, **day.air()})
+        look.render(os.path.join(out, fn[:60] + ".png"), W, SPP, cam, day.h, grade="day", keep=bool(os.environ.get("KEEP")), **{**DAY, "contrast": DAY["contrast"] - 0.28 * (1 - day.day), **day.air()})
 
 
 # --------------------------------------------------------------------------

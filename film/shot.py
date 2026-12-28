@@ -102,7 +102,7 @@ for name, t in todo:
     bpy.context.view_layer.update()
     cm = C.Cam(cam, rgb.shape[1], rgb.shape[0])
     x = C.air(rgb, z, cm, look.lamps_of(w.hall), w.sun, seed=t, low=max(2, W // 240), **w.air)
-    x = C.halation(x)
+    x = C.halation(x, at=1.2 + 3.8 * w.grade.get("clean", 0.0))
     if PLATES:
         C.write(done + ".tmp.png", C.log(x, **C.plate_gain(w.grade)), 16)
         os.replace(done + ".tmp.png", done)

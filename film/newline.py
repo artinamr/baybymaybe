@@ -47,7 +47,7 @@ BACK_Y = LINE_Y + WIDE
 
 PHONE_X = -20.0
 SAY_X, SAY_Y = -9.0, 2.42
-SHEET_X, SHEET_Y = (7.5, 13.0, 18.5), 2.35
+SHEET_X, SHEET_Y = tuple(8.6 + i * (PN.SHEET["w"] + 0.42) for i in range(3)), 2.35     # side by side: Booking, Quote, Invoice
 SAY2_X, SAY2_Y = 24.0, 3.35
 SHELF_X, SHELF_Y = -6.92, 0.02
 
@@ -100,7 +100,7 @@ ARC, _bs, _bx, _by, _bt = _bend()
 RUN = X1 - X0
 LOOP = 2 * RUN + 2 * ARC
 COUNT = 100
-PITCH = LOOP / COUNT                 # about 1.62 m from tile to tile
+PITCH = LOOP / COUNT                 # 1.67 m from tile to tile
 
 
 def ribbon(s):
@@ -124,8 +124,9 @@ def s_at(x):
 
 
 # The line's speed, metres a second. It is one band, so everything on it keeps
-# pace with Sam: brisk through the night, slow at the bend.
+# pace with Sam: brisk through the night, unhurried past the sheets, slow at the bend.
 _V = [(95.4, 0.0), (98.3, 1.28), (112.6, 1.28), (115.4, 1.875), (119.0, 1.875), (121.0, 1.62), (129.0, 1.62), (132.6, 0.48), (139.8, 0.48), (142.4, 1.10), (400.0, 1.10)]
+PAST = (117.0, 132.6)                # between these the sheets set the pace (below)
 _tg = np.arange(90.0, 200.0, 0.005)
 
 
@@ -137,10 +138,46 @@ def _speed(t):
     return v
 
 
-_vg = _speed(_tg)
-_fg = np.concatenate([[0], np.cumsum((_vg[1:] + _vg[:-1]) / 2) * 0.005])
-_fg -= np.interp(98.0, _tg, _fg)
+def _gentlest(t0, v0, t1, v1, places, lam=12.0, h=0.04):
+    """
+    The speed from t0 to t1 that is in the right `places` [(t, metres since
+    t0)] on time and, of all that are, changes least and most gradually. It
+    comes on from v0 and goes off into v1 without a kink. Returns (t, speed).
+    """
+    n = int(round((t1 - t0) / h)) + 1
+    I = np.eye(n)
+    D1 = (I[1:] - I[:-1]) / h
+    D2 = (I[2:] - 2 * I[1:-1] + I[:-2]) / h ** 2
+    C, d = [I[0], I[-1], I[1] - I[0], I[-1] - I[-2]], [v0, v1, 0.0, 0.0]
+    for t, x in places:
+        u = (t - t0) / h
+        k = min(int(u + 1e-9), n - 1)
+        r = np.zeros(n)
+        r[:k + 1] = h
+        r[0] = r[k] = h / 2
+        q = u - k
+        if q > 1e-6:
+            r[k] += h * q * (1 - q / 2)
+            r[k + 1] += h * q * q / 2
+        C.append(r)
+        d.append(x)
+    C = np.array(C)
+    m = len(C)
+    K = np.block([[2 * (D2.T @ D2 + lam * D1.T @ D1), C.T], [C, np.zeros((m, m))]])
+    return t0 + np.arange(n) * h, np.linalg.solve(K, np.concatenate([np.zeros(n), d]))[:n]
+
+
 SAM0 = s_at(-27.13)                  # where Sam's tile is at t = 98
+_vg = _speed(_tg)
+_run = lambda v: (lambda f: f - np.interp(98.0, _tg, f))(np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2) * 0.005]))
+# Past the sheets: Sam's tile comes under each as its line of light starts down,
+# and is still there when it is stamped. Before and after, the line is where `_V` has it.
+_x = lambda t: X0 + SAM0 + float(np.interp(t, _tg, _run(_vg)))
+_a, _b, _q = _x(PAST[0]), _x(PAST[1]), SHEET_X
+_t, _v = _gentlest(PAST[0], float(np.interp(PAST[0], _tg, _vg)), PAST[1], float(np.interp(PAST[1], _tg, _vg)),
+                   [(B["fill"][0], _q[0] - 1.20 - _a), (B["stamp"][0], _q[0] + 0.85 - _a), (125.2, _q[1] - 0.10 - _a), (B["stamp"][2], _q[2] + 1.50 - _a), (PAST[1], _b - _a)])
+_vg = np.where((_tg >= PAST[0]) & (_tg <= PAST[1]), np.interp(_tg, _t, _v), _vg)
+_fg = _run(_vg)
 
 
 def flow(t):
@@ -463,8 +500,8 @@ def blade(name, h, mats=()):
 
 def star_mesh(name="star", across=0.62, thick=0.105, crown=0.026, mats=()):
     """
-    A solid star: a soft, polished shoulder all round, and a face that swells
-    a little towards the middle, so a faint ridge runs out to every point.
+    A solid star: a soft, polished shoulder all round, a flat back, and a face
+    that swells a little towards the middle, so a faint ridge runs out to every point.
     """
     R = across / (2 * math.sin(math.radians(72)))
     v = []
@@ -498,7 +535,7 @@ def star_mesh(name="star", across=0.62, thick=0.105, crown=0.026, mats=()):
     E = P - q * bi[:, None]
     dE = np.roll(E, -1, 0) - np.roll(E, 1, 0)
     ks = np.linspace(1, 0, 13)[:-1]
-    for sg in (-1, 1):
+    for sg, crown in ((-1, crown), (1, 0.0)):
         first = len(V)
         for k in ks:
             o = E * k
@@ -558,9 +595,11 @@ def mark_loops(h):
 # --------------------------------------------------------------------------
 # Indigo as the film's own curve will show it: this much light reads as #5B3DF0.
 INDIGO = (0.040, 0.0, 1.30)
-DEEP = (0.020, 0.004, 0.40)          # the same glass, unlit
+DEEP = (0.012, 0.003, 0.17)          # the same glass, unlit
 INK = (0.0014, 0.0014, 0.0020)
-WHITE = (0.84, 0.832, 0.812)
+WHITE = (0.875, 0.868, 0.852)        # one white: paper, glass, enamel, porcelain
+PALE = (0.40, 0.40, 0.41)            # a form not yet filled in
+OWN = 0.32                           # white glass is never quite unlit: this much light of its own
 
 
 class Lit(L.Mat):
@@ -678,27 +717,6 @@ def gold(name="nl.gold", rough=0.30):
     return m.done()
 
 
-def frosted(name="nl.frosted", rough=0.30, white=0.14):
-    """Satin-etched glass: light comes through it, shapes only as a glow."""
-    m = L.Mat(name)
-    g = m.bsdf((0.955, 0.975, 0.965), rough, trans=1.0, ior=1.45)
-    w = m.node("ShaderNodeBsdfDiffuse")
-    m.put(w.inputs[0], (0.86, 0.855, 0.84))
-    x0 = m.node("ShaderNodeMixShader")
-    m.put(x0.inputs[0], white)
-    m.nt.links.new(g.outputs[0], x0.inputs[1])
-    m.nt.links.new(w.outputs[0], x0.inputs[2])
-    lp = m.node("ShaderNodeLightPath")
-    t = m.node("ShaderNodeBsdfTransparent")
-    m.put(t.inputs[0], (0.80, 0.81, 0.80))
-    x = m.node("ShaderNodeMixShader")
-    m.put(x.inputs[0], m.math("MAXIMUM", lp.outputs["Is Shadow Ray"], lp.outputs["Is Diffuse Ray"]))
-    m.nt.links.new(x0.outputs[0], x.inputs[1])
-    m.nt.links.new(t.outputs[0], x.inputs[2])
-    m.surface(x.outputs[0])
-    return m.done()
-
-
 def _front(m):
     """1 on the face that looks at us, 0 on the sides and the back."""
     n = m.node("ShaderNodeTexCoord")
@@ -783,19 +801,21 @@ class NewLine:
             o.parent = parent
         return o
 
-    def inlay(self, name, x, y, w, d, slot=None, turn=0.0, doors=None, lid=0.022):
+    def inlay(self, name, x, y, w, d, slot=None, turn=0.0, doors=None, lid=0.022, at=(0.0,)):
         """
         What a station stands in: a low porcelain plate let into the floor, with
-        a slot the thing slides through. `doors` = (half width left open): two
-        slides that close the rest of the slot once it is through.
+        a slot the thing slides through (or several, their middles `at`).
+        `doors` = (half width left open): two slides that close the rest of the
+        slot once it is through.
         """
-        me = plate("inlay", [rrect(w, d, 0.09)] + ([rrect(slot[0], slot[1], slot[2] if len(slot) > 2 else 0.012, seg=5)] if slot else []), 0.12, 0.010, 3, (self.por,))
+        me = plate("inlay", [rrect(w, d, 0.09)] + ([rrect(slot[0], slot[1], slot[2] if len(slot) > 2 else 0.012, c, seg=5) for c in at] if slot else []), 0.12, 0.010, 3, (self.por,))
         e = self.rig(name + ".foot", (x, y, FLOOR + lid - 0.06))
         e.rotation_euler = (0, 0, turn)
         self.add(name + ".plate", me, e, turn=(math.radians(-90), 0, 0))
         if slot:
             # Under the slot: dark, so the gap round the thing reads as a gap.
-            self.add(name + ".well", L.box("well", slot[0] + 0.05, slot[1] + 0.05, 0.02, 0, 1, (self.gap,)), e, (0, 0, -0.055))
+            for c in at:
+                self.add(name + ".well", L.box("well", slot[0] + 0.05, slot[1] + 0.05, 0.02, 0, 1, (self.gap,)), e, (c, 0, -0.055))
         if doors is not None:
             hw = slot[0] / 2
             ln = hw - doors
@@ -849,7 +869,8 @@ class NewLine:
         self.slot = self.add("slot", loft("slot", P, h, np.array([(0.05, 0.0), (-0.05, 0.0), (-0.05, -0.001), (0.05, -0.001)]), np.array([(0, 1), (0, 1), (0, -1), (0, -1)]), (self.gap,)))
         self.xy = p[:, :2].copy()
         # The fins: between the stations, never in front of one.
-        front = [-42.5, -34.5, -27.2, -13.7, -4.4, 2.0, 10.25, 15.75, 21.55]
+        gap = (SHEET_X[0] + SHEET_X[1]) / 2
+        front = [-42.5, -34.5, -27.2, -13.7, -4.4, (gap - 4.4) / 2, gap, gap + (gap + 4.4) / 2, 21.55]
         back = [-42.5, -32.0, -22.5, -13.0, -3.5, 6.0, 15.75, 24.6]
         self.fs = np.concatenate([[s_at(x) for x in front], [RUN + ARC / 2], [2 * RUN + ARC - (x - X0) for x in back], [LOOP - ARC / 2]])
         fp, fh = ribbon(self.fs)
@@ -900,13 +921,13 @@ class NewLine:
         self.add("phone.front", plate("phone.front", [inner, door(0.05)], 0.05, 0.020, 5, (self.page_mat(H, dz), M_black(), M_black())), e, (0, -D / 2 + 0.024, 0))
         # The back: white glass, and what a good back has on it.
         wm = L.Mat("nl.backglass")
-        wm.bsdf((0.83, 0.822, 0.80), 0.5, spec=0.5, coat=1.0, coat_rough=0.02)
+        wm.bsdf(WHITE, 0.5, spec=0.5, coat=1.0, coat_rough=0.02)
         bm = self.lit("back")
         x, _, z = bm.xyz(bm.coord())
         d = bm.rbox(x, bm.sub(z, dz), dw / 2 + 0.13, dh / 2 + 0.13, dr + 0.13)
         near = bm.exp(bm.mul(bm.big(d, 0.0), -5.5))
-        bm.bsdf(bm.mix(bm.mul(near, 0.85), (0.83, 0.822, 0.80), (0.10, 0.06, 0.62)), 0.5, spec=0.5, coat=1.0, coat_rough=0.02, emit=INDIGO, emit_strength=bm.mul(near, bm.value("glow", 0.5)))
-        self.add("phone.back", plate("phone.back", [inner, door(0.05)], 0.05, 0.020, 5, (bm.done(), wm.done())), e, (0, D / 2 - 0.024, 0))
+        bm.bsdf(bm.mix(bm.mul(near, 0.85), WHITE, (0.10, 0.06, 0.62)), 0.5, spec=0.5, coat=1.0, coat_rough=0.02, emit=INDIGO, emit_strength=bm.mul(near, bm.value("glow", 0.5)))
+        self.add("phone.back", plate("phone.back", [inner, door(0.05)], 0.05, 0.020, 5, (wm.done(), wm.done(), bm.done())), e, (0, D / 2 - 0.024, 0))
 
         # The button: a cushion of indigo glass, standing proud of the page.
         bw, bh = PN.BUTTON
@@ -1053,31 +1074,39 @@ class NewLine:
         ink = m.big(reply, night)
         # Three lights that breathe while it thinks, then go down and open out into the three times.
         cz, gapx, half, r, e = (m.value(k, v) for k, v in (("cz", 5.4), ("gap", 0.5), ("half", 0.0), ("r", 0.13), ("soft", 0.02)))
-        ring = m.value("ring")
-        fill = line = halo = None
+        ring, tap = m.value("ring"), m.value("tap", 9.0)
+        fill = line = lum = None
         for i in (-1, 0, 1):
-            d = m.capsule(m.sub(x, m.mul(gapx, i)), m.sub(z, cz), half, r)
-            lv = m.value(f"l{i + 1}", 1.0)
-            f = m.mul(m.math("DIVIDE", m.sub(e, d), m.mul(e, 2.0), clamp=True), lv)
+            dx, dz = m.sub(x, m.mul(gapx, i)), m.sub(z, cz)
+            d = m.capsule(dx, dz, half, m.mul(r, m.value(f"r{i + 1}", 1.0)))
+            f = m.mul(m.math("DIVIDE", m.sub(e, d), m.mul(e, 2.0), clamp=True), m.value(f"p{i + 1}", 0.0))
+            if i == 0:
+                f = m.mul(f, m.step(tap, m.hyp(dx, dz), 0.004))      # it fills from where it was touched
             o = m.mul(m.ramp(m.abs(m.add(d, 0.0065)), 1, 0, 0.0052, 0.0072), ring)
-            h = m.mul(m.exp(m.mul(m.big(d, 0.0), -13.0)), lv)
+            h = m.mul(f, m.value(f"l{i + 1}", 1.0))
             fill = f if fill is None else m.big(fill, f)
             line = o if line is None else m.big(line, o)
-            halo = h if halo is None else m.big(halo, h)
+            lum = h if lum is None else m.big(lum, h)
         x0, z0, w, h = A
         uv = m.vec(m.math("DIVIDE", m.sub(x, x0), w), m.math("DIVIDE", m.sub(z, z0), h), 0)
         lab = m.mul(m.crisp(m.image(os.path.join(NEW, "say-pills.png"), uv, data=True, ext="CLIP")), m.value("labels"))
         # (Dark type on white; white type where the light is full behind it.)
         ink = m.big(ink, m.mul(lab, m.sub(1.0, fill)))
         ind = m.mul(m.big(fill, line), m.sub(1.0, m.mul(lab, fill)))
+        lum = m.mul(m.big(lum, line), m.sub(1.0, m.mul(lab, fill)))
+        return self.lit_glass(m, ink, ind, lum)
+
+    def lit_glass(self, m, ink, ind, lum):
+        """What a bubble's core is made of: white, with ink on it, indigo light in it, and light along its edge."""
         f = _front(m)
-        ink, ind, halo = m.mul(ink, f), m.mul(ind, f), m.mul(halo, f)
-        base = m.mix(f, DEEP, m.mix(ind, m.mix(ink, WHITE, INK), DEEP))
-        light = m.mul(m.mul(m.sub(1.0, m.big(ink, ind)), f), m.value("white"))
-        glow = m.add(m.mul(ind, m.value("bright", 1.0)), m.mul(m.mul(halo, m.sub(1.0, ink)), m.value("halo", 0.0)))
+        ink, ind, lum = m.mul(ink, f), m.mul(ind, f), m.mul(lum, f)
+        # The light at the edge is never even, and never still.
+        n = m.noise(0.42, 1.0, 0.4, w=m.value("time", 0.0))
+        k = m.mul(m.ramp(n, 0, 1.0, m.value("edge", 0.50), 0.72, smooth=True), m.sub(1.0, f))
+        base = m.mix(k, m.mix(ind, m.mix(ink, WHITE, INK), DEEP), DEEP)
+        light = m.mul(m.mul(m.sub(1.0, m.big(ink, ind)), m.sub(1.0, k)), m.value("white"))
+        glow = m.add(m.mul(lum, m.value("bright", 1.0)), m.mul(k, m.value("rim", 0.0)))
         em = m.sum(m.tone(light, (1.0, 0.975, 0.935)), m.tone(glow, INDIGO))
-        # The core's edge carries a line of the same light, seen through the polished rim.
-        em = m.sum(em, m.tone(self.edge_light(m, f), INDIGO))
         m.bsdf(base, 0.6, spec=0.0, emit=em, emit_strength=1.0)
         return m.done()
 
@@ -1124,6 +1153,8 @@ class NewLine:
         w2 = W / 2 - rim
         white = outline([(-w2, zf), (w2, zf), (w2, z1 - rim), (-w2, z1 - rim)], [0.004, 0.004, 0.105, 0.105], 10)
         frit = self.frit_mat(zf, 1.55)
+        mid = sum(SHEET_X) / 3
+        self.inlay("sheets", mid, SHEET_Y, SHEET_X[2] - SHEET_X[0] + W + 0.34, 0.42, (W + 0.03, D + 0.03, 0.008), at=[x - mid for x in SHEET_X])
         for i, (key, x) in enumerate(zip(("booking", "quote", "invoice"), SHEET_X)):
             e = self.rig(key, (x, SHEET_Y, 0))
             self.add(key + ".shell", plate(key + ".shell", [shape], D, (0.018, 0.022), 6, (self.cle,), full=2.4), e)
@@ -1131,7 +1162,6 @@ class NewLine:
             y = -D / 2 + skin + 0.0005
             f = L.mesh_from("frit", [(-w2, y, zf - 1.5), (w2, y, zf - 1.5), (w2, y, zf + 0.004), (-w2, y, zf + 0.004)], [[0, 1, 2, 3]], None, False, (frit,))
             self.add(key + ".frit", f, e)
-            self.inlay(key, x, SHEET_Y, W + 0.34, 0.42, (W + 0.03, D + 0.03, 0.008))
             self.up[key] = (e, 0.0, z1 - FLOOR + 0.05, 0.16 + 0.07 * i, 0.66 + 0.07 * i)
 
     def frit_mat(self, z1, h, p=0.040):
@@ -1157,6 +1187,7 @@ class NewLine:
         z0 = z1 - 0.10 - h                          # the foot of what is printed
         uv = m.vec(m.add(m.math("DIVIDE", x, W), 0.5), m.math("DIVIDE", m.sub(z, z0), h), 0)
         ink = m.crisp(m.image(os.path.join(NEW, f"sheet-{key}.png"), uv, data=True, ext="CLIP"))
+        form = m.crisp(m.image(os.path.join(NEW, f"sheet-{key}-form.png"), uv, data=True, ext="CLIP"))
         at = m.value("line", 9.0)                   # the line of light's height
         done = m.step(z, at, 0.004)
         # The badge: a pill of light that runs open from its left end.
@@ -1174,17 +1205,20 @@ class NewLine:
             dot = m.ramp(m.hyp(m.sub(x, -W / 2 + 0.25 + 2 * cw + 0.055 + 0.052), m.sub(z, z0 + 0.905)), 1, 0, 0.050, 0.0525)
             body = m.big(body, m.mul(dot, m.ramp(k, 0, 1, 0.5, 0.9)))
         f = _front(m)
-        ink = m.mul(m.mul(ink, done), f)
+        # Until the line has been past, the form waits: its words and lines pale, the badge an empty outline.
+        rim = m.mul(m.ramp(m.abs(m.add(d, 0.004)), 1, 0, 0.0025, 0.0045), m.sub(1.0, body))
+        pale = m.mul(m.mul(m.big(m.mul(form, m.sub(1.0, area)), rim), m.sub(1.0, done)), f)
+        ink = m.mul(m.mul(m.big(ink, rim), done), f)
         body, word = m.mul(body, f), m.mul(word, f)
         # Fresh ink is still light; it cools to black behind the line.
         fresh = m.mul(ink, m.exp(m.mul(m.big(m.sub(z, at), 0.0), -3.4)))
         run = m.mul(m.ramp(m.abs(m.sub(z, at)), 1, 0, 0.0055, 0.0085), f)
         near = m.mul(m.exp(m.mul(m.abs(m.sub(z, at)), -16.0)), f)
         ind = m.mul(body, m.sub(1.0, word))
-        base = m.mix(ink, WHITE, INK)
+        base = m.mix(ink, m.mix(pale, WHITE, PALE), INK)
         base = m.mix(m.big(ind, m.big(run, m.mul(near, 0.35))), base, DEEP)
         g = m.add(m.mul(ind, m.value("bright", 1.0)), m.add(m.mul(fresh, 1.5), m.add(m.mul(run, 4.5), m.mul(near, 0.55))))
-        own = m.mul(m.mul(m.sub(1.0, m.big(ink, m.big(ind, run))), f), m.value("white", 0.0))
+        own = m.mul(m.mul(m.sub(1.0, m.big(m.mul(pale, 0.54), m.big(ink, m.big(ind, run)))), f), m.value("white", 0.0))
         em = m.sum(m.tone(m.mul(g, m.value("glow", 1.0)), INDIGO), m.tone(m.add(own, m.add(m.mul(word, 1.7), m.mul(run, 1.4))), (1.0, 0.98, 0.95)))
         m.bsdf(base, 0.6, spec=0.0, emit=em, emit_strength=1.0)
         return m.done()
@@ -1192,8 +1226,10 @@ class NewLine:
     # ------------------------------------------------------------------
     def bubble2(self):
         """
-        The follow-up, inside the bend. A ledge runs across its foot, open at
-        the top like a letter rack; five gold stars come up out of it.
+        The follow-up, inside the bend: a bubble like the first, and nothing
+        else to see. With its question a strip of its foot glides out, like a
+        drawer that shuts itself, and clears from white to etched glass; five
+        gold stars wait behind it. They stand in a tray that is open at the top.
         """
         W, z0, z1 = 3.62, 4.20, 7.02
         self.say2_box = (W, z0, z1)
@@ -1201,66 +1237,76 @@ class NewLine:
         e = self.rig("say2", (SAY2_X, SAY2_Y, 0))
         self.say2_e = e
         A = PN.SAY2
-        self.say2_area = (-A["w"] / 2, self.ledge + 0.70, A["w"], A["h"])
+        self.say2_mid = (z0 + z1) / 2
+        self.say2_area = (-A["w"] / 2, self.ledge + 0.62, A["w"], A["h"])      # over the stars
+        self.year_area = (-A["w"] / 2, self.say2_mid - 0.683, A["w"], A["h"])  # in the middle of the bubble
         shape = self.speech(W, z0, z1, 0.48, tail=(-0.92, 0.46, 0.32))
         self.glass_slab("say2", e, shape, 0.22, self.say2_mat(), rim=0.050, skin=0.020, edge=(0.110, 0.100))
-        # The ledge's front: the bubble's own foot again, cut off straight, standing 0.15 m forward.
-        r = 0.46
-        a = W / 2
-        cut = outline([(-a, z0), (a, z0), (a, self.ledge), (-a, self.ledge)], [r + 0.02, r + 0.02, 0.05, 0.05], 14)
-        self.ledge_y = -0.11 - 0.135 - 0.021
-        self.add("ledge.pane", plate("ledge", [cut], 0.042, (0.014, 0.016), 6, (frosted(),), full=2.3), e, (0, self.ledge_y, 0))
-        # What closes the pocket: its floor and two cheeks, set in from the edge.
-        cheek = plate("cheek", [rrect(0.06, self.ledge - z0 - 0.50, 0.012, 0, 0, 3)], 0.137, 0.004, 2, (self.por,))
-        for s in (-1, 1):
-            self.add("ledge.cheek", cheek, e, (s * (W / 2 - 0.075), -0.11 - 0.0675, z0 + 0.46 + (self.ledge - z0 - 0.50) / 2))
-        self.add("ledge.floor", L.box("ledge.floor", W - 1.0, 0.137, 0.03, 0.004, 2, (self.por,)), e, (0, -0.11 - 0.0675, z0 + 0.05))
         self.stem("say2", e, 0.0, z0, 0.20)
-        self.inlay("say2", SAY2_X, SAY2_Y - 0.07, W + 0.40, 0.90, (W + 0.05, 0.48, 0.02), doors=0.115)
+        self.inlay("say2", SAY2_X, SAY2_Y, W + 0.40, 0.66, (W + 0.05, 0.27, 0.02), doors=0.115)
         self.up["say2"] = (e, 0.0, z1 - FLOOR + 0.06, 0.38, 0.88)
-        # The stars.
+
+        # The drawer. Shut, all of it is inside the bubble's white core.
+        self.rack = k = self.rig("rack", (0, 0, 0))
+        k.parent = e
+        self.rack_in = 0.200
+        a, zb, r = W / 2 - 0.062, z0 + 0.064, 0.425
+        top = self.ledge
+        cut = outline([(-a, zb), (a, zb), (a, top), (-a, top)], [r, r, 0.045, 0.045], 14)
+        self.add("rack.pane", plate("rack.pane", [cut], 0.036, (0.012, 0.014), 6, (self.strip_mat(2 * a),), full=2.3), k, (0, -0.271, 0))
+        # The tray: one strip of porcelain, bent up at both ends.
+        a, zb, r, t, zt = a - 0.014, zb + 0.014, r - 0.014, 0.018, top - 0.012
+        U = outline([(-a, zt), (-a, zb), (a, zb), (a, zt), (a - t, zt), (a - t, zb + t), (-a + t, zb + t), (-a + t, zt)], [0.004, r, r, 0.004, 0.004, r - t, r - t, 0.004], 12)
+        self.add("rack.tray", plate("rack.tray", [U], 0.132, 0.004, 2, (self.por,)), k, (0, -0.188, 0))
         me = star_mesh("star", mats=(gold(), gold("nl.gold.edge", 0.14)))
-        self.star_y = -0.11 - 0.0675
-        # A strip of light down in the rack, for them alone.
-        l = L.light("nl.stars.light", "AREA", (0, self.ledge_y + 0.045, self.ledge - 0.02), 0.0, L.kelvin(3700), 3.2, 0.03, look=(0, self.star_y + 0.02, self.ledge + 0.40), coll=self.c, spread=150)
-        l.parent = e
+        self.star_y = -0.1690
+        # A strip of light down in the tray, for them alone.
+        l = L.light("nl.stars.light", "AREA", (0, -0.250, top - 0.02), 0.0, L.kelvin(3700), 3.2, 0.03, look=(0, self.star_y + 0.02, top + 0.40), coll=self.c, spread=150)
+        l.parent = k
         l.visible_camera = l.visible_glossy = l.visible_transmission = False
         self.star_light = l
         self.star_x = [(i - 2) * 0.655 for i in range(5)]
-        self.star_up = self.ledge + 0.236            # its middle, standing: two points still in the ledge
-        self.stars = [self.add(f"star{i}", me, e) for i in range(5)]
+        self.star_up = top + 0.236                   # its middle, standing: two points still in the tray
+        self.stars = [self.add(f"star{i}", me, k) for i in range(5)]
+
+    def strip_mat(self, w):
+        """The drawer's front: the bubble's own white, or etched glass, and the change runs across it from the left."""
+        m = self.lit("strip")
+        x, _, _ = m.xyz(m.coord())
+        u = m.add(m.math("DIVIDE", x, w), 0.5)
+        k = m.ramp(m.sub(m.mul(m.value("open"), 1.5), m.mul(u, 0.5)), 0, 1, 0.0, 1.0, smooth=True)
+        glass = m.bsdf((0.955, 0.975, 0.965), 0.30, trans=1.0, ior=1.45)
+        paper = m.bsdf(WHITE, 0.6, spec=0.0, emit=(1.0, 0.975, 0.935), emit_strength=m.value("white"))
+        x0 = m.node("ShaderNodeMixShader")
+        m.put(x0.inputs[0], m.mixf(k, 1.0, 0.12))
+        m.nt.links.new(glass.outputs[0], x0.inputs[1])
+        m.nt.links.new(paper.outputs[0], x0.inputs[2])
+        lp = m.node("ShaderNodeLightPath")
+        t = m.node("ShaderNodeBsdfTransparent")
+        m.put(t.inputs[0], (0.82, 0.83, 0.82))
+        x1 = m.node("ShaderNodeMixShader")
+        m.put(x1.inputs[0], m.mul(k, m.math("MAXIMUM", lp.outputs["Is Shadow Ray"], lp.outputs["Is Diffuse Ray"])))
+        m.nt.links.new(x0.outputs[0], x1.inputs[1])
+        m.nt.links.new(t.outputs[0], x1.inputs[2])
+        m.surface(x1.outputs[0])
+        return dark(m.done())
 
     def say2_mat(self):
         m = self.lit("say2")
         x, _, z = m.xyz(m.coord())
         A = self.say2_area
         rev = _words(m, x, z, "say-review", A, m.value("review", -9), m.value("review_out"), lines=(0.70,))
-        yr = _words(m, x, z, "say-year", A, m.value("year", -9), m.value("year_out"), lines=(0.86, 0.475))
+        yr = _words(m, x, z, "say-year", self.year_area, m.value("year", -9), m.value("year_out"), lines=(0.86, 0.475))
         ink = m.big(rev, yr)
-        cz = m.value("cz", self.ledge + 1.3)
-        fill = halo = None
+        cz = m.value("cz", self.say2_mid)
+        fill = lum = None
         for i in (-1, 0, 1):
-            d = m.capsule(m.sub(x, 0.44 * i), m.sub(z, cz), 0.0, 0.115)
-            lv = m.value(f"l{i + 1}", 1.0)
-            f = m.mul(m.ramp(d, 1, 0, -0.02, 0.02), lv)
-            h = m.mul(m.exp(m.mul(m.big(d, 0.0), -13.0)), lv)
+            d = m.capsule(m.sub(x, 0.44 * i), m.sub(z, cz), 0.0, m.mul(0.115, m.value(f"r{i + 1}", 1.0)))
+            f = m.mul(m.ramp(d, 1, 0, -0.012, 0.012), m.value(f"p{i + 1}", 0.0))
+            h = m.mul(f, m.value(f"l{i + 1}", 1.0))
             fill = f if fill is None else m.big(fill, f)
-            halo = h if halo is None else m.big(halo, h)
-        f = _front(m)
-        ink, ind, halo = m.mul(ink, f), m.mul(fill, f), m.mul(halo, f)
-        base = m.mix(f, DEEP, m.mix(ind, m.mix(ink, WHITE, INK), DEEP))
-        light = m.mul(m.mul(m.sub(1.0, m.big(ink, ind)), f), m.value("white"))
-        glow = m.add(m.mul(ind, m.value("bright", 1.0)), m.mul(halo, m.value("halo", 0.0)))
-        em = m.sum(m.tone(light, (1.0, 0.975, 0.935)), m.tone(glow, INDIGO))
-        em = m.sum(em, m.tone(self.edge_light(m, f), INDIGO))
-        m.bsdf(base, 0.6, spec=0.0, emit=em, emit_strength=1.0)
-        return m.done()
-
-    def edge_light(self, m, front):
-        """What glows along the core's edge, under the polished rim: never even, and never still."""
-        n = m.noise(0.42, 1.0, 0.4, w=m.value("time", 0.0))
-        k = m.ramp(n, 0.22, 1.35, 0.34, 0.68, smooth=True)
-        return m.mul(m.mul(m.sub(1.0, front), k), m.value("rim", 0.0))
+            lum = h if lum is None else m.big(lum, h)
+        return self.lit_glass(m, m.mul(ink, m.sub(1.0, fill)), fill, lum)
 
     # ------------------------------------------------------------------
     def jobs(self):
@@ -1443,7 +1489,7 @@ class NewLine:
 
         # --- light in the glass ------------------------------------------------
         for q in ("say", "say2"):
-            m[q].set(time=t * 0.16)
+            m[q].set(time=t * 0.17)
         m["thread"].set(glow=g * (1.30 - 0.35 * night))
         pressed = math.exp(-((t - self.t_door) / 0.42) ** 2)
         m["page"].set(glow=g * wake * (2.7 - 2.45 * night))
@@ -1456,23 +1502,22 @@ class NewLine:
         r = B["reply"]
         go = ss(B["times"], B["times"] + 0.95)       # dots -> pills
         sink = ss(113.35, 113.85)
-        idle = ss(118.2, 119.4)
-        dots = (1 - go) if t < 113 else idle
-        br = [0.5 + 0.5 * math.sin(2 * math.pi * (t / 1.32 - i * 0.17)) for i in range(3)]
-        lv = [0.30 + 0.70 * q ** 1.6 for q in br]
-        quiet = 0.55 if t > 113 or t < B["think"] else 1.0
-        lv = [v * quiet for v in lv]
-        pick = ss(B["pick"], B["pick"] + 0.34)
+        br = [(0.5 + 0.5 * math.sin(2 * math.pi * (t / 1.30 - i * 0.16))) ** 1.5 for i in range(3)]
+        busy = float(L.smoothstep(t, B["think"] - 0.4, B["think"] + 0.4)) if t < 113 else 0.0
+        lv = [0.34 + 0.86 * v for v in br]
+        rv = [1 + 0.12 * (v - 0.5) for v in br]
+        pick = ss(B["pick"], B["pick"] + 0.36)
         z0 = self.say_area[1]
         if t < 113.9:
+            open_ = ss(B["times"] + 0.35, B["times"] + 0.80)
             m["say"].set(cz=L.lerp(z0 + 1.06, z0 + PN.PILL_Z, go), gap=L.lerp(0.50, PN.PILLS[2][0], go), half=L.lerp(0.0, PN.PILLS[0][1] / 2 - PN.PILL_H / 2, ss(B["times"] + 0.25, B["times"] + 1.05)), r=L.lerp(0.125, PN.PILL_H / 2, ss(B["times"] + 0.2, B["times"] + 1.0)),
-                         soft=L.lerp(0.030, 0.0014, go))
-            open_ = ss(B["times"] + 0.35, B["times"] + 0.95)
-            m["say"].set(ring=open_ * (1 - sink), labels=ss(B["times"] + 0.75, B["times"] + 1.15) * (1 - sink), halo=0.30 * (1 - go) * g,
-                         l0=lv[0] * (1 - open_), l1=max(lv[1] * (1 - open_), pick * (1 - sink)), l2=lv[2] * (1 - open_))
+                         soft=L.lerp(0.008, 0.0014, go), ring=open_ * (1 - sink), labels=ss(B["times"] + 0.75, B["times"] + 1.15) * (1 - sink), tap=9.0 if t < B["pick"] else 0.95 * pick,
+                         p0=busy * (1 - open_), p1=busy * (1 - open_) if t < B["pick"] else 1 - sink, p2=busy * (1 - open_), l0=lv[0], l1=lv[1] if t < B["pick"] else 1.0, l2=lv[2],
+                         r0=L.lerp(rv[0], 1, go), r1=L.lerp(rv[1], 1, go), r2=L.lerp(rv[2], 1, go))
         else:
-            m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=0.125, soft=0.030, ring=0.0, labels=0.0, halo=0.30 * idle * g, l0=lv[0] * idle, l1=lv[1] * idle, l2=lv[2] * idle)
-        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (0.34 + 2.06 * night), bright=g * (1.0 + 0.25 * night), rim=g * wake * (0.72 + 0.28 * dots))
+            m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=0.125, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0], r1=rv[1], r2=rv[2])
+        hum = busy * (1 - go)
+        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (OWN + 2.08 * night), bright=g * (1.0 + 0.25 * night), rim=g * wake * (0.95 + 0.25 * hum - 0.55 * night), edge=0.52 - 0.14 * hum + 0.05 * night)
         # --- the shelf ----------------------------------------------------------
         lit = ss(self.at - 0.2, self.at + 0.9) * (1 - ss(B["night"][1] + 0.4, B["night"][1] + 1.6))
         m["foryou"].set(glow=g * lit * 1.9)
@@ -1481,25 +1526,34 @@ class NewLine:
         self.shelf_light.hide_render = lit < 0.002
 
         # --- the platform --------------------------------------------------------
-        m["frit"].set(white=g * wake * 0.24 * (1 - 0.8 * night))
+        m["frit"].set(white=g * wake * OWN * (1 - 0.8 * night))
         top = self.sheet_box[2]
         for key, a0, b0 in zip(("booking", "quote", "invoice"), B["fill"], B["stamp"]):
             u = max(0.0, t - a0)
             fall = 2.15 * (u - 0.22 * (1 - math.exp(-u / 0.22)))
-            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=g, glow=g, white=g * wake * 0.24 * (1 - 0.8 * night))
+            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=g, glow=g, white=g * wake * OWN * (1 - 0.8 * night))
 
         # --- the follow-up -------------------------------------------------------
         r = B["review"]
-        away = ss(B["year"][0], B["year"][0] + 0.55)
-        still = 1 - ss(r - 0.45, r + 0.05)
-        l = [v * still for v in lv]
-        m["say2"].set(review=t - r, review_out=away, year=t - B["remind"], year_out=0.0, white=g * wake * (0.34 + 0.25 * night), bright=g, rim=g * wake * (0.72 + 0.28 * still), halo=0.30 * still * g, l0=l[0], l1=l[1], l2=l[2])
-        hide = self.ledge - 0.335
-        self.star_light.data.energy = 9.0 * g * wake * (1 - 0.7 * night)
+        y0 = B["year"][0]
+        away = ss(y0, y0 + 0.55)
+        # It thinks before it asks, and again a year on, before it asks the next thing.
+        still = max(ss(r - 1.75, r - 1.30) * (1 - ss(r - 0.30, r + 0.05)), ss(B["remind"] - 1.05, B["remind"] - 0.70) * (1 - ss(B["remind"] - 0.25, B["remind"] + 0.05)))
+        m["say2"].set(review=t - r, review_out=away, year=t - B["remind"], year_out=0.0, white=g * wake * (OWN + 0.25 * night), bright=g, rim=g * wake * 0.95, edge=0.52 - 0.12 * still,
+                      p0=still, p1=still, p2=still, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0], r1=rv[1], r2=rv[2])
+        # The drawer comes out with the question, and goes home once the stars are down.
+        glide = lambda a, b: (lambda w: w * w * w * (w * (6 * w - 15) + 10))(float(np.clip((t - a) / (b - a), 0, 1)))
+        out = glide(r - 0.62, r + 0.16) * (1 - glide(y0 + 0.80, y0 + 1.42))
+        lit = float(np.clip((t - (r - 0.06)) / 0.62, 0, 1)) * (1 - float(np.clip((t - (y0 + 0.42)) / 0.50, 0, 1)))
+        self.rack.location.y = self.rack_in * (1 - out)
+        m["strip"].set(open=lit, white=g * wake * (OWN + 0.25 * night))
+        self.star_light.data.energy = 9.0 * g * wake * lit * (1 - 0.7 * night)
+        self.star_light.hide_render = lit < 0.002
+        hide = self.ledge - 0.360
         for i, o in enumerate(self.stars):
             u = t - B["stars"][i]
-            v = t - (B["year"][0] + 0.10 + 0.07 * (4 - i))
-            up = self.settle(u) * (1 - float(L.ease(v, 0, 0.55, 2.4)))
+            v = t - (y0 + 0.02 + 0.045 * (4 - i))
+            up = self.settle(u) * (1 - float(L.ease(v, 0, 0.46, 2.4)))
             o.location = (self.star_x[i], self.star_y, L.lerp(hide, self.star_up, up))
             o.rotation_euler = (math.radians(-1.6 * (1 - min(1, max(0, u) / 0.7))) if u < 0.7 else 0, 0, 0)
 

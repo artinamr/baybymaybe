@@ -1,13 +1,13 @@
 """
-Look-dev for the three presses, in the hall, on the line, at night.
+Look-dev for the three presses, in the film's own hall and light.
 
     python tools/bl.py film/test_presses.py -- <out folder> <width> <samples> <shot>[@t][,<shot>[@t]...]
 
-Shots: head1 head2 head3 (the framing that comes three times), wide, close,
-far, side, and any of them at any film time: close@46.71. "check" measures
-every joint through every stroke; "strike" renders one blow in 16 steps.
+Shots: head1 head2 head3 (one press filling the frame), wide, close, under,
+far, side, top, back, film (the film's own camera), each at any film time:
+close@46.61. "check" measures every joint through every stroke;
+"strike:<shot>" renders one blow in 16 steps, "paid:<shot>" the last one.
 """
-import math
 import os
 import sys
 import time
@@ -16,93 +16,86 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
 
-import hall as H
+import comp as C
 import lib as L
-import look
-import mats as M
-import oldline as OL
 import presses as P
-import sam as SM
-import tile as TL
-import timeline as TM
 
 HEAD = lambda x: ((x, -7.25, 3.02), (x, 0.4, 3.13), 40)
 CAMS = {
     "head1": (HEAD(7.5), 46.20), "head2": (HEAD(13.0), 49.70), "head3": (HEAD(18.5), 53.20),
     "wide": (((13.0, -15.0, 4.0), (13.0, 0.75, 4.15), 58), 46.60),
-    "close": (((7.5 - 1.05, -2.05, 3.02), (7.5 + 0.02, 0.45, 2.78), 44), 46.66),
+    "close": (((7.5 - 1.05, -2.05, 3.02), (7.5 + 0.02, 0.45, 2.78), 44), 46.52),
+    "under": (((7.5 - 0.95, -1.75, 2.36), (7.5 + 0.02, 0.45, 2.74), 46), 46.60),
     "far": (((0.0, -24.0, 4.0), (6.0, 6.0, 6.2), 54), 46.60),
     "side": (((3.6, -5.2, 3.6), (7.9, 0.7, 3.9), 52), 46.62),
     "top": (((5.6, -3.4, 6.0), (7.6, 0.6, 5.0), 56), 46.64),
+    "back": (((3.4, 6.6, 5.2), (7.4, 1.4, 4.4), 52), 46.60),
 }
-UNDER = 39  # Sam's number on the second belt
+STEPS = (-0.42, -0.30, -0.22, -0.17, -0.13, -0.095, -0.06, -0.03, 0.0, 0.05, 0.12, 0.17, 0.22, 0.28, 0.38, 0.58)
+
+
+def check():
+    t0 = time.time()
+    p = P.Presses()
+    once, drawn = p.tris()
+    print(f"built in {time.time() - t0:.1f}s, {once} triangles in memory, {drawn} drawn", flush=True)
+    t0 = time.time()
+    for i in range(200):
+        p.pose(44 + i * 0.063)
+    print(f"pose {(time.time() - t0) / 200 * 1000:.2f} ms", flush=True)
+    ts = np.concatenate([np.arange(s[2] - 0.05, s[2] + P.TURN + 0.05, 1 / 240) for s in P.STROKES] + [np.arange(0, 84, 0.73)])
+    w = P.assert_joints(p, ts)
+    print(f"every joint closed at {len(ts)} moments; the worst is {w[0]}: {w[1]:.4f} mm at t = {w[2]:.3f}")
 
 
 def main():
     a = L.argv()
     out, W, SPP, shots = a[0], int(a[1]), int(a[2]), a[3].split(",")
     os.makedirs(out, exist_ok=True)
-    t0 = time.time()
     L.reset()
-    p = P.Presses()
-    t1 = time.time()
-    once, drawn = p.tris()
-    print(f"presses built in {t1 - t0:.1f}s, {once} triangles in memory, {drawn} drawn", flush=True)
-    t2 = time.time()
-    for i in range(60):
-        p.pose(44 + i * 0.21)
-    print(f"pose {(time.time() - t2) / 60 * 1000:.2f} ms", flush=True)
-    if shots == ["check"]:
-        ts = np.concatenate([np.arange(s[2] - 0.05, s[2] + P.TURN + 0.05, 1 / 240) for s in P.STROKES] + [np.arange(0, 84, 0.73)])
-        w = P.assert_joints(p, ts)
-        print(f"every joint closed at {len(ts)} moments; the worst is {w[0]}: {w[1]:.4f} mm at t = {w[2]:.3f}")
-        return
-    h, b = H.Hall(), H.Board()
-    b.script([(-5, "11:47 PM", 0.0)])
-    b.pose(20.0)
-    line = OL.OldLine()
-    face = P.sam_face_material()
-    sam = L.obj("sam", TL.sam_mesh(face))
-    sam.rotation_mode = "QUATERNION"
-    if any(s.split("@")[0] in ("far", "wide") for s in shots):
-        import drive
+    if shots[0] == "check":
+        return check()
 
-        d = drive.Drive()
-        d.pose(46.0)
-    print(f"scene {time.time() - t1:.1f}s", flush=True)
+    import camera as CAM
+    import look
+    import world as WD
 
-    def pose(t):
-        p.pose(t)
-        line.pose(t, hide=(UNDER,))
-        # The blow goes through everything on the belt.
-        A, B, I = line.at
-        dz, rock = P.hop(t, A[:, 0])
-        A, B = A.copy(), B.copy()
-        A[:, 2] += dz
-        A[:, 1] += -0.27 * np.sin(rock)
-        B = L.quat_mul(L.quat_axis(np.tile([1.0, 0, 0], (len(A), 1)), rock), B)
-        m = line.riders.tiles.me
-        co = np.zeros(len(m.vertices) * 3, np.float32)
-        m.vertices.foreach_get("co", co)
-        co = co.reshape(-1, 3)
-        co[:len(A)] = A
-        line.riders.tiles.set(pos=co)
-        q, r = SM.at(t)
-        dz, rock = P.hop(t, q[0])
-        sam.location = (q[0], q[1], q[2] + float(dz))
-        sam.rotation_quaternion = L.quat_mul(L.quat_axis([1.0, 0, 0], float(rock)), r)
-        P.set_sam_print(face, *P.sam_print(t))
-
-    if shots[0].startswith("strike"):
-        shots = [f"{shots[0].split(':')[1] if ':' in shots[0] else 'close'}@{46.75 + u:.4f}" for u in (-0.42, -0.30, -0.22, -0.16, -0.11, -0.07, -0.035, 0.0, 0.033, 0.10, 0.16, 0.21, 0.27, 0.34, 0.44, 0.60)]
-    for s in shots:
-        nme, _, at = s.partition("@")
-        cam, t = CAMS[nme]
-        t = float(at) if at else t
-        pose(t)
-        look.night(h, b)
-        c = L.camera(*cam)
-        look.render(os.path.join(out, f"{s.replace('@', '-')}.jpg"), W, SPP, c, h, grade="night")
+    t0 = time.time()
+    w = WD.World(("hall", "board", "lost", "drive", "old", "presses"))
+    print(f"world {time.time() - t0:.1f}s", flush=True)
+    sc = L.cycles((W, W * 9 // 16), SPP, threshold=0.03)
+    look.passes()
+    s = sc.render.image_settings
+    s.media_type = "MULTI_LAYER_IMAGE"
+    s.file_format, s.color_depth, s.exr_codec = "OPEN_EXR_MULTILAYER", "16", "DWAA"
+    for k, ts in (("strike", 46.75), ("paid", 55.25)):
+        if shots[0].startswith(k):
+            shots = [f"{shots[0].split(':')[1] if ':' in shots[0] else 'close'}@{ts + u:.4f}" for u in STEPS]
+    for q in shots:
+        nme, _, at = q.partition("@")
+        t = float(at) if at else (CAMS[nme][1] if nme in CAMS else 46.25)
+        t0 = time.time()
+        w.pose(t)
+        P.rattle(w.old, t)
+        if nme == "film":
+            e, l, f = CAM.at(t)
+        else:
+            e, l, f = CAMS[nme][0]
+            if t > 48.5 and nme in ("close", "under", "side", "top", "back"):  # the same view, of the press that is working
+                d = 5.5 if t < 52 else 11.0
+                e, l = (e[0] + d, *e[1:]), (l[0] + d, *l[1:])
+        cam = L.camera(tuple(e), tuple(l), f)
+        base = os.path.join(out, q.replace("@", "-"))
+        sc.render.filepath = base + ".exr"
+        bpy.ops.render.render(write_still=True)
+        img = C.read(base + ".exr")
+        rgb = img[next(k for k in img if k.lower() == "combined")][..., :3]
+        z = img[next(k for k in img if k.lower() in ("depth", "z"))][..., 0]
+        os.remove(base + ".exr")
+        bpy.context.view_layer.update()
+        x = C.air(rgb, z, C.Cam(cam, rgb.shape[1], rgb.shape[0]), look.lamps_of(w.hall), w.sun, seed=t, low=max(2, W // 240), **w.air)
+        C.write(base + ".jpg", C.film(C.halation(x), **w.grade), quality=93)
+        print(f"{q} {time.time() - t0:.1f}s", flush=True)
 
 
 main()

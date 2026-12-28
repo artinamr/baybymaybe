@@ -39,14 +39,14 @@ BOARD = [
     (24.6, "53%", 0),
     (27.2, "7:39 PM", 0),
     (32.6, "7:40 PM", 0),
-    (34.6, "8:15 PM", 0),
-    (35.4, "10:02 PM", 0),
-    (36.0, "12:47 AM", 0),
-    (36.5, "2:26 AM", 0),
-    (37.0, "4:31 AM", 0),
-    (37.6, "6:50 AM", 0),
-    (38.4, "8:44 AM", 0),
-    (39.2, "9:13 AM", 0),
+    (34.6, "8:15 PM       ", 0),
+    (35.4, "10:02 PM      ", 0),
+    (36.0, "12:47 AM      ", 0),
+    (36.5, "2:26 AM       ", 0),
+    (37.0, "4:31 AM       ", 0),
+    (37.6, "6:50 AM       ", 0),
+    (38.4, "8:44 AM       ", 0),
+    (39.2, "9:13 AM       ", 0),
     (46.6, "ONCE", 0),
     (50.1, "TWICE", 0),
     (53.6, "3 TIMES", 0),
@@ -193,7 +193,36 @@ class World:
         self.storm = ST.Storm(np.concatenate(P), np.concatenate(Q), np.concatenate(I), np.concatenate(N))
         self.flock = L.Copies("storm", TL.mesh("storm", [M.china()]), self.storm.n, L.collection("storm"))
         self.flock.set(id=self.storm.id, tone=self.storm.tone, glow=np.zeros(self.storm.n))
+        self.start_grout()
         print("storm", self.storm.n, "tiles", flush=True)
+
+    def start_grout(self):
+        """A white bed comes up to just under the faces as each tile is set, so the joints read as soft lines."""
+        import storm as ST
+
+        S = self.storm
+        m = S.kind < 2
+        self.set_i = np.nonzero(m)[0]
+        p, wall = S.p1[m].copy(), S.kind[m] == 1
+        d = TL.D / 2 - 0.0045
+        p[:, 2] += np.where(wall, 0, d)
+        p[:, 1] -= np.where(wall, d, 0)
+        q = np.where(wall[:, None], L.quat_axis([1.0, 0, 0], np.array(math.pi / 2)), np.array([1.0, 0, 0, 0]))
+        x, y = ST.PX / 2 + 0.0005, ST.PY / 2 + 0.0005
+        me = L.mesh_from("bed", [(-x, -y, 0), (x, -y, 0), (x, y, 0), (-x, y, 0)], [(0, 1, 2, 3)], smooth=False, mats=[M.bed()])
+        self.bed = L.Copies("bed", me, len(p), L.collection("storm"))
+        self.bed.set(pos=p, rot=q, size=np.zeros((len(p), 3)))
+        self.bed_done = False
+
+    def pose_bed(self, t):
+        import storm as ST
+
+        if self.bed_done and t > ST.END + 0.5:
+            return
+        u = np.clip((t - self.storm.b[self.set_i] + 0.10) / 0.30, 0, 1)
+        u = u * u * (3 - 2 * u)
+        self.bed.set(size=np.repeat(u[:, None], 3, 1))
+        self.bed_done = t > ST.END + 0.5
 
     # ------------------------------------------------------------------
     def pose(self, t):
@@ -226,6 +255,7 @@ class World:
 
                 p, q = self.storm.at(t, CAM.at(t)[0] if t < 97 else None)
                 self.flock.set(pos=p, rot=q)
+                self.pose_bed(t)
         if self.person:
             self.person_pose(t)
         if self.new:
