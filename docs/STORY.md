@@ -42,13 +42,37 @@ title says what happens, in the fewest plain words. What is printed inside
 the picture follows the same rules: first names only, `sam@example.com`, no
 phone numbers.
 
+## The start screen, and the way in
+
+Before the film starts, the page shows the hall at night with one lamp lit
+over the person at the wheel. **The lamp hangs from the reader's hand:** it
+swings after the pointer (or a finger), goes on swinging when you let go, and
+left alone it is never quite still. Every shadow in the hall is traced for
+its angle: 65 pictures, half a degree apart, and between two of them the
+page fades by the fraction. It means what the light in your hand means in
+the film: you are the one who is looking.
+
+"Start" lets it swing straight (0.35 s). The other lamps come on, one after
+another, the camera goes up over the wheel, and the film's own first picture
+follows without a cut: the way in plays by itself, four seconds, and the
+scroll takes over where it ends. The wheel does nothing until then. With
+reduced motion the lamp hangs still, and the film begins with a straight cut.
+
+What comes in which order: the words and one still picture (the page's
+largest, about 60 KB), then the film's first piece, then every eighth
+picture of the lamp (it answers from here), every fourth, and the rest.
+
 ## The route (thirteen chapters)
 
 Chapter IDs are stable (the clock, the score and the overlay refer to them).
 Timings: `components/story/timeline.ts` (chapter spans, card windows, rests
 and how long each is held) in `P`, screens of scroll; and
 `components/story/film/script.ts` (when each thing in the picture happens) in
-seconds of film. The two meet in `film.json`'s `map`.
+seconds of film. The two meet in `film.json`'s `map`. What the page counts
+(the 53, the pile, the seconds on the slow page, the minutes on the wall)
+stands in `script.ts` too (`COUNTS`), once, for the counters and the score;
+a film that brings its own list (`counts` in `film.meta.json`) is followed
+instead.
 
 | Chapter | P | Film | What happens |
 |---|---|---|---|
@@ -132,6 +156,22 @@ pictures changed are made again. `python tools/film/encode.py --help` has the
 rest. The page needs no rebuild for a new film, only the new files; when they
 are committed, take `/public/story/` out of `.gitignore`.
 
+What goes with the film, each in a folder of its own:
+
+- `--way`: the way in, its pictures named by the milliseconds before the film
+  begins (`n04000.jpg` to `n00017.jpg`), as many seconds as it likes. It
+  becomes the film's own first pictures, before nought.
+- `--door`: the lamp's pictures (`00.jpg` to `64.jpg`). They become two short
+  streams, about 1.2 MB for all 65, and the still behind the words.
+- `--rest`: the sharp stills, one for a rest, 2880 by 1620, named by the
+  film's milliseconds (`8400.png`). `--rests` prints which are wanted.
+
+It looks at the joins (the hanging lamp to the way in's first picture, the
+way in's last to the film's first) and warns when they differ in light or in
+place. And it prints **the table of rests**: how fast the picture moves at
+each, whether it may drift there, and a calmer moment close by with the same
+words on it, if there is one.
+
 **A coded frame** is 1920 by 1152: the picture on top, and under it the depth
 picture, a quarter of its width, cut into four strips side by side. So a
 picture and its depth can never come apart. The shadows are lifted before
@@ -149,10 +189,14 @@ of film, positions are parts of the picture from its top left corner:
 | Field | What it is |
 |---|---|
 | `fps`, `frames`, `size`, `coded` | The film's measures. |
+| `lead`, `way`, `deep` | How many pictures of the stream lie before the film's first; how many of them are the way in (the ones before fill up a group); whether those have depth. |
 | `depth` | Where the strips are, and what white and black mean (`near`, `far` in metres, `curve`). |
 | `map` | `[P, t]`: scroll to seconds. Straight from key to key, corners rounded in the player. |
 | `focus` | `[t, x, y]`: what must stay in view when the window is not the picture's shape. |
-| `lamp`, `dust`, `parallax`, `creep` | `[t, 0..1]`: the reader's light, the dust, the give under the pointer, the drift at rest. |
+| `lamp`, `dust`, `parallax`, `creep` | `[t, 0..1]`: the reader's light, the dust, the give under the pointer, the drift at rest (none where the camera is quick). |
+| `rest` | The sharp stills: which picture of the stream each one is, its file, its weight, and how far the picture moves there from one to the next (pixels). |
+| `door` | The start screen: how far the lamp swings, what stays in view, where its light falls, its pictures. |
+| `counts` | When things are counted in the picture, in seconds, if the film says so itself. |
 | `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
 | `paper` | `[P0, P1]`: where the last picture turns to the page's paper. The page's last words wait for it. |
 | `camera` | Where the camera was, for the dust. |
@@ -171,9 +215,10 @@ ahead, then the rest. `decode.ts` (WebCodecs) keeps the pictures that matter
 most round the playhead in textures, both ways. `picture.ts` and `glsl.ts`
 draw: plain WebGL2, no library. `reel.ts` reads `film.json`; `curve.ts` its
 tracks; `camera.ts` and `motes.ts` the dust; `posters.ts` the small stand-in
-pictures; `tape.ts` the plain video. `creep.ts` is the living rest. `clock.ts`
-is the scroll, `script.ts` the beats, `tally.ts` the counters, `dom.ts` the
-words and controls, `audio.ts` the score.
+pictures; `tape.ts` the plain video. `door.ts` is the start screen's picture
+and `sway.ts` the lamp in the hand; `creep.ts` the living rest, `sharp.ts` its
+stills. `clock.ts` is the scroll, `script.ts` the beats, `tally.ts` the
+counters, `dom.ts` the words and controls, `audio.ts` the score.
 
 Rules it keeps:
 
@@ -183,8 +228,19 @@ Rules it keeps:
   new size is drawn again in the same task.
 - **A film that stands shows one picture**, never two mixed; the slower it
   goes, the shorter the change from one to the next (`creep.ts` `share`).
-- **At rest it breathes**: half a second of film each way, slowly, and gives
-  way the moment the reader moves. Not with reduced motion.
+- **At rest it breathes.** Where the camera is slow the film drifts half a
+  second each way, as far as the picture bears (no more than 45 pixels in
+  all, nor more than about one from one picture to the next: beyond that it
+  would step). Where the camera is quick it stands. Everywhere it leans a
+  little by itself, near against far, as it does under the pointer. All of it
+  gives way the moment the reader moves. Not with reduced motion.
+- **A picture that stands gets sharper.** Where the film is drawn more than
+  2,000 pixels wide, a rest that has a still stands, and the still fades in
+  over the film's own picture (0.25 s), the same picture half as large again,
+  under the same light, grain and tilt. On the first turn of the wheel it is
+  gone within 0.12 s, before the film has moved a pixel or two. Only the next
+  one, and the ones to either side, are ever fetched, when the film has what
+  it needs; if one is late or missing, nothing happens.
 - **It is only as sharp as the machine can draw in time**: timed once behind
   the door, and afterwards it only ever gives way downward.
 - **Which encode:** the size that suits the window, then AV1 where the

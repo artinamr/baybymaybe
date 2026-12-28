@@ -23,10 +23,12 @@ registerHooks({
   },
 });
 const film = (m) => import(new URL(`components/story/${m}.ts`, root).href);
-const { Creep, CREEP_REACH, CREEP_WAIT, share } = await film("film/creep");
+const { Creep, CREEP_REACH, CREEP_WAIT, LEAN, Lean, share } = await film("film/creep");
 const { Curve, road } = await film("film/curve");
-const { SECONDS, at } = await film("film/script");
-const { Tally, keptAt, lostAt } = await film("film/tally");
+const { Reel } = await film("film/reel");
+const { STRAIGHT, Sway } = await film("film/sway");
+const { COUNTS, SECONDS, at, minuteAt } = await film("film/script");
+const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
 const { CARDS, FILM_LEN, RESTS, SPANS, cardOn, dwellAt, travelDuration } = await film("timeline");
 
 let fails = 0;
@@ -70,6 +72,35 @@ const DT = 1 / 60;
   }
   c.cut();
   ok(c.x === 0 && c.v === 0, "after a cut it starts from nothing");
+  // Where there is a still, the film goes the last hair to that very picture, and stands on it.
+  const e = new Creep();
+  let past = 0;
+  for (let i = 0; i < 1200; i++) past = Math.max(past, e.step(DT, false, 1, 50, 50, 0.011));
+  ok(Math.abs(e.x - 0.011) < 1e-6 && past < 0.0111, "at a still it stands on the still's own picture");
+}
+{
+  // The picture leans by itself, as if whoever holds the camera breathed; and is straight again soon after it moves on.
+  const l = new Lean();
+  let was = [0, 0], v = [0, 0], jump = 0, jerk = 0, far = [0, 0], first = 0, left = 0;
+  for (let i = 0, t = 0; t < 90; i++) {
+    const dt = i % 97 === 0 ? 0.05 : DT;
+    const moving = t > 60 && t < 62;
+    const now = [...l.step(dt, moving)];
+    for (const k of [0, 1]) {
+      const nv = (now[k] - was[k]) / dt;
+      jump = Math.max(jump, Math.abs(nv));
+      jerk = Math.max(jerk, Math.abs(nv - v[k]) / dt);
+      far[k] = Math.max(far[k], Math.abs(now[k]));
+      v[k] = nv;
+    }
+    if (!first && Math.hypot(...now) > 1e-4) first = t;
+    if (moving) left = Math.hypot(...now);
+    was = now;
+    t += dt;
+  }
+  ok(jump < 0.45 && jerk < 3.2, `the picture leans smoothly: at most ${jump.toFixed(2)} a second, changing by at most ${jerk.toFixed(2)}`);
+  ok(far[0] > 0.6 * LEAN[0] && far[0] <= LEAN[0] && far[1] > 0.6 * LEAN[1] && far[1] <= LEAN[1] && first > CREEP_WAIT, `it leans ${far.map((x) => x.toFixed(2)).join(" and ")} of what the hand can do, from ${first.toFixed(2)} s after the stop`);
+  ok(left < 0.05, `two seconds after the film moves on ${left.toFixed(3)} of it is left`);
 }
 
 /* ---- between two pictures ---- */
@@ -82,6 +113,110 @@ const DT = 1 / 60;
   ok(same, "it only ever goes one way between them");
   const held = f.filter((x) => share(x, 6) === 0 || share(x, 6) === 1).length / f.length;
   ok(held > 0.7, `creeping at six pictures a second, ${(held * 100).toFixed(0)}% of the way shows one of them alone`);
+}
+
+/* ---- the lamp of the start screen ---- */
+{
+  // Left alone: it starts from nothing, breathes for good, each swing a little different.
+  const s = new Sway();
+  let v = 0, jerk = 0, first = 0, last = DT;
+  const tops = [], turns = [];
+  let was = 0;
+  for (let i = 0, t = 0; t < 180; i++) {
+    const dt = i % 97 === 0 ? 0.05 : DT;
+    const a = s.a;
+    s.step(dt, 0, null);
+    const nv = (s.a - a) / dt;
+    jerk = Math.max(jerk, Math.abs(nv - v) / ((dt + last) / 2));
+    last = dt;
+    if (v > 0 && nv <= 0 && t > 14) {
+      tops.push(s.a);
+      if (was) turns.push(t - was);
+      was = t;
+    }
+    if (!first && Math.abs(s.a) > 0.5) first = t;
+    v = nv;
+    t += dt;
+  }
+  const lo = Math.min(...tops), hi = Math.max(...tops);
+  ok(lo > 1.8 && hi < 3.2, `alone the lamp breathes ${lo.toFixed(1)} to ${hi.toFixed(1)} degrees each way, over three minutes`);
+  ok(first > 0.3 && first < 3, `it is seen to move ${first.toFixed(1)} s after it begins, and gently (at most ${jerk.toFixed(1)} degrees/s²)`);
+  ok(jerk < 14, "its speed never jumps");
+  ok(Math.max(...turns) - Math.min(...turns) > 0.12 && hi - lo > 0.4, `no two swings the same: ${Math.min(...turns).toFixed(2)} to ${Math.max(...turns).toFixed(2)} s, ${(hi - lo).toFixed(1)} degrees apart`);
+}
+{
+  // Swept once across half the window in a fifth of a second, and let go.
+  const s = new Sway();
+  for (let i = 0; i < 600; i++) s.step(DT, 0, null);
+  const tops = [];
+  let v = 0;
+  for (let i = 0; i < 60 * 14; i++) {
+    const a = s.a;
+    s.step(DT, i < 12 ? 0.5 / 12 : 0, null);
+    if (v > 0 && s.a - a <= 0) tops.push(s.a);
+    v = s.a - a;
+  }
+  ok(tops[0] > 6 && tops[1] > 3 && tops[2] < 4.5, `a sweep of the hand swings it to ${tops.slice(0, 4).map((x) => x.toFixed(1)).join(", ")} degrees, one go after the other`);
+  // However a hand crosses the window in its own time, the lamp stays in the picture (it leaves it at about 11 degrees).
+  const far = (path, secs = 12) => {
+    let most = 0;
+    for (const lead of [180, 230, 280, 330]) {
+      const w = new Sway();
+      for (let i = 0; i < lead; i++) w.step(DT, 0, null);
+      let was = path(0);
+      for (let t = 0; t < secs; t += DT) {
+        const x = path(t);
+        w.step(DT, x - was, Math.max(-1, Math.min(1, (x - 0.6) * 2)));
+        was = x;
+        most = Math.max(most, Math.abs(w.a));
+      }
+    }
+    return most;
+  };
+  const cross = (a, b, T) => (t) => (t < T ? a + (b - a) * (0.5 - 0.5 * Math.cos((Math.PI * t) / T)) : b);
+  const calm = [cross(0.3, 0.8, 0.5), cross(0.8, 0.3, 1.2), cross(0.9, 0.12, 0.8), (t) => 0.5 + 0.4 * Math.sin((2 * Math.PI * t) / 4), (t) => 0.6 + 0.3 * Math.sin((2 * Math.PI * t) / 3.4)].map((p) => far(p));
+  const flick = far(cross(0.98, 0.02, 0.15));
+  ok(Math.max(...calm) < 11.2 && Math.min(...calm) > 7, `a hand in its own time brings it to ${calm.map((x) => x.toFixed(1)).join(", ")} degrees`);
+  ok(flick > 12 && flick < 16, `a flick across the window to ${flick.toFixed(1)}`);
+  // Shaken as hard as can be, it stays within its pictures and never stops dead against the last.
+  const q = new Sway();
+  let most = 0, bump = 0;
+  for (let i = 0; i < 60 * 20; i++) {
+    const a = q.a, was = q.v;
+    q.step(DT, Math.sin(i / 32) * 0.05, Math.sin(i / 200));
+    most = Math.max(most, Math.abs(q.a));
+    if (q.v === 0 && Math.abs(was) > 4) bump++;
+    if (Math.abs(q.a - a) > 1) bump++;
+  }
+  ok(most > 11 && most < 16 && !bump, `shaken hard it goes ${most.toFixed(1)} degrees at most, and turns by itself there`);
+  // It leans to the side the hand rests on.
+  const mean = (side) => {
+    const l = new Sway();
+    let sum = 0;
+    for (let i = 0; i < 60 * 40; i++) sum += l.step(DT, 0, side) / (60 * 40);
+    return sum;
+  };
+  const left = mean(-0.9), right = mean(0.6);
+  ok(left < -3.5 && left > -6 && right > 2.5, `it leans to the hand: ${left.toFixed(1)} degrees to the left, ${right.toFixed(1)} to the right`);
+}
+{
+  // The film begins: straight from anywhere, in the same time, without a jump.
+  let worst = 0, off = 0, out = 0;
+  for (let k = 0; k < 300; k++) {
+    const s = new Sway();
+    for (let i = 0; i < 300 + k * 3; i++) s.step(DT, Math.sin(i / 25 + k) * 0.02, k % 3 ? Math.sin(k) : null);
+    let v = s.v;
+    s.settle();
+    for (let i = 0; !s.settled && i < 100; i++) {
+      s.step(DT, 0.1, 1);
+      worst = Math.max(worst, i ? Math.abs(s.v - v) : 0);
+      out = Math.max(out, Math.abs(s.a));
+      v = s.v;
+    }
+    off = Math.max(off, Math.abs(s.a));
+  }
+  ok(off < 1e-9 && out <= 16, `it hangs straight ${STRAIGHT} s after the start, from anywhere (never past ${out.toFixed(1)} degrees)`);
+  ok(worst < 40, `and gets there smoothly (its speed changes by at most ${worst.toFixed(0)} degrees a second from one frame to the next)`);
 }
 
 /* ---- scroll to seconds ---- */
@@ -107,7 +242,7 @@ const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", roo
   if (doc) {
     // The counters and the score go by the script's own cuts: the footage has to have the same.
     // (A film a frame or two short of its last second ends where it ends.)
-    const long = said.frames ? said.frames / said.fps : Infinity;
+    const long = said.frames ? (said.frames - (said.lead ?? 0)) / said.fps : Infinity;
     const off = keys.filter(([, t]) => t < long - 0.02).map(([P, t]) => Math.abs(at(t) - P));
     ok(Math.max(...off) < 0.02 && keys[0][1] === 0, `the footage's map and the script agree (worst ${Math.max(...off).toFixed(3)} of a screen over ${keys.length} cuts)`);
   }
@@ -120,6 +255,29 @@ const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", roo
     if ((x <= 1 && Math.abs(y) > 1e-9) || (x >= 2 && x <= 3 && Math.abs(y - 1) > 1e-9) || y < -1e-9 || y > 5 + 1e-9) over = true;
   }
   ok(!over, "a curve through points never goes past one");
+}
+
+/* ---- the reel: the way in before the film, and the stills ---- */
+{
+  const one = { name: "h264", codec: "", gop: 24, bytes: 1, chunks: [["", 1, 0]], size: [1920, 1080], coded: [1920, 1152], depth: null };
+  const base = { v: 1, id: "", fps: 60, frames: 9792, lead: 192, deep: false, size: [1920, 1080], coded: [1920, 1152], map: [[0, 0], [FILM_LEN, 159.98]], focus: [[0, 0.5, 0.5]], lamp: [[0, 1]], dust: [[0, 1]], parallax: [[0, 1]], creep: [[0, 1]], paper: [29.15, FILM_LEN], streams: [one] };
+  const r = new Reel({ ...base, door: { count: 65, reach: 16, order: [], focus: [0.6, 0.42], streams: [] } });
+  ok(Math.abs(r.before - 3.2) < 1e-9 && r.frame(-3.2) === 0 && r.frame(0) === 192 && Math.abs(r.time(r.frame(12.34)) - 12.34) < 1e-9, "the way in counts down to nought: its first picture is the stream's first");
+  const odd = new Reel({ ...base, lead: 288, way: 240, frames: 9888 });
+  ok(odd.before === 4 && odd.frame(-4) === 48 && odd.frame(0) === 288 && Math.abs(odd.length - 9599 / 60) < 1e-9, "a way in of four seconds: what stands before it to fill the groups is never shown");
+  ok(Math.abs(r.length - 9599 / 60) < 1e-9 && r.t(FILM_LEN) <= r.length, "and the film is as long as without it");
+  ok(Math.abs(r.focusX(-3.2) - 0.6) < 1e-9 && Math.abs(r.focusX(0) - 0.5) < 1e-9 && r.focusX(-1.6) < 0.6 && r.focusX(-1.6) > 0.5, "what stays in view goes over from the start screen's to the film's");
+  ok(r.deep(-1) === 0 && r.deep(3) === 1 && new Reel({ ...base, deep: true }).deep(-1) === 1 && new Reel({ ...base, lead: 0 }).deep(0) === 1, "what needs the depth waits for the pictures that have it");
+}
+if (doc) {
+  // Each still is of the very picture the film stands on at that rest (the encoder works that out by itself).
+  const said = JSON.parse(readFileSync(doc, "utf8"));
+  if (said.rest) {
+    const r = new Reel(said);
+    const at = RESTS.map((P) => r.frame(r.t(P)));
+    const off = said.rest.items.map(([f]) => Math.min(...at.map((x) => Math.abs(x - f))));
+    ok(Math.max(...off) <= 0.51, `${off.length} stills, each of the picture the film stands on (at most ${Math.max(...off).toFixed(2)} of a picture off)`);
+  }
 }
 
 /* ---- the counters ---- */
@@ -152,6 +310,24 @@ const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", roo
   t.update(12, DT);
   said += t.beats.length;
   ok(said === 64, "going back, or leaping, it is silent");
+  // The slow page's count, the clock on the wall and the night's email, as they are heard.
+  const heard = { second: [], minute: [], mail: 0 };
+  const u = new Tally();
+  let mail = 0;
+  for (let s = 14; s < 47; s += 1 / 60) {
+    u.t = s;
+    u.update(at(s), 1 / 60);
+    for (const b of u.beats) if (heard[b.type]) heard[b.type].push([s, b.n]);
+    if (u.unread > mail) heard.mail++;
+    mail = u.unread;
+  }
+  const lag = heard.second.map(([s, n]) => Math.abs(s - (16.2 + n)));
+  ok(heard.second.length === 10 && Math.max(...lag) < 0.02 && COUNTS.website[0] > 19.2 && COUNTS.website[52] < SECONDS.open, `the slow page counts to nine, a second at a time, from ${heard.second[0][0].toFixed(1)} to ${heard.second[9][0].toFixed(1)}; the first is over the edge at ${COUNTS.website[0]}, the last at ${COUNTS.website[52]}, the shutter goes up at ${SECONDS.open}`);
+  ok(minuteAt(9) === 19 * 60 + 28 && minuteAt(33) === 19 * 60 + 40 && minuteAt(40) === 33 * 60 + 13 && heard.minute.length > 5, `the clock on the wall: 7:40pm as Sam writes, 9:13am when it is read; ${heard.minute.length} minutes heard one by one, the night in a rush`);
+  ok(unreadAt(at(33)) === 0 && unreadAt(at(SECONDS.land + 0.1)) === 1 && unreadAt(at(39)) === 128, "the pile grows from Sam's alone to 128");
+  follow({ website: [20, 21, 22] });
+  ok(lostAt(at(21.5)).website === 2 && lostAt(at(41.9)).inbox === 11, "a film that brings its own list is followed, and the script where it says nothing");
+  follow();
 }
 
 /* ---- the timeline ---- */
