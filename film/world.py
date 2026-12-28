@@ -129,6 +129,9 @@ class World:
 
         self.rig_works()
         self.storm = None
+        import evening as EV
+
+        self.evening = EV.Evening()
 
     # ------------------------------------------------------------------
     def rig_works(self):
@@ -146,8 +149,8 @@ class World:
 
     def isle_cut(self):
         """The round of deck the person stands on has the deck's own grain."""
-        for ob in self.hall.pit.objects:
-            if ob.name.startswith("island") and "drum" not in ob.name:
+        for ob in self.hall.isle.objects:
+            if ob.name.startswith("island"):
                 top = next(o for o in self.hall.deck.objects if o.name.startswith("deck.top"))
                 d = np.array(ob.location) - np.array(top.location)
                 me = ob.data
@@ -213,6 +216,7 @@ class World:
         d = ST.sink(t)
         self.works.location = (0, 0, -d)
         self.hall.pit.hide_render = not (d > 0 and t < 96.0)
+        self.hall.isle.hide_render = not d > 0
         if self.storm:
             for cp in self.taken:
                 cp.ob.hide_render = blow
@@ -230,6 +234,7 @@ class World:
             if on:
                 self.new.pose(t)
         self.sam_pose(t)
+        self.hall.open_door(self.evening.pose(t))
         self.light(t)
 
     def pose_old(self, t):
@@ -250,10 +255,7 @@ class World:
     def person_pose(self, t):
         import person as PE
 
-        if t < TM.LET_GO or not hasattr(PE, "let_go"):
-            self.person.pose(PE.helm(float(TM.wheel(t))))
-            return
-        self.person.pose(PE.at(t) if hasattr(PE, "at") else PE.helm(float(TM.wheel(t))))
+        self.person.pose(PE.act(t) if hasattr(PE, "act") else PE.helm(float(TM.wheel(t))))
 
     def sam_pose(self, t):
         import storm as ST

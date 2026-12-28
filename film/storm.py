@@ -25,7 +25,8 @@ DOOR = (4.75, 9.2)           # half its width and its height, with the frame
 SHAKE = 85.9                 # they start to tremble
 LIFT = 87.0                  # and to rise
 LAY = 90.9                   # the first is laid at the person's feet
-PX, PY = TL.W + 0.008, TL.H + 0.008
+PX, PY = TL.W + 0.003, TL.H + 0.003
+ISLE = (0.04, -2.30, 0.74)   # the round of the old deck that stays under the person: x, y, radius
 SPIN = 5.2                   # metres a second, everywhere: the arms wind up by themselves
 
 
@@ -104,6 +105,10 @@ class Storm:
         nx, ny = int(114 / PX), int(43.0 / PY)
         X, Y = np.meshgrid((np.arange(nx) - nx / 2 + 0.5) * PX, WALL_Y - 0.03 - (np.arange(ny) + 0.5) * PY)
         fx, fy = X.ravel(), Y.ravel()
+        # (None where the round of old deck covers all of it.)
+        ax, ay = np.abs(fx - ISLE[0]), np.abs(fy - ISLE[1])
+        ok = np.hypot(ax + PX / 2, ay + PY / 2) > ISLE[2] - 0.01
+        fx, fy = fx[ok], fy[ok]
         nf = len(fx)
         # The wall: laid like the floor, up to the roof, round the door.
         wx = (np.arange(nx) - nx / 2 + 0.5) * PX
@@ -128,7 +133,12 @@ class Storm:
         turned = L.quat_mul(L.quat_axis(np.concatenate([rng.normal(size=(m, 1)), np.zeros((m, 1)), rng.normal(size=(m, 1))], 1), np.radians(np.abs(rng.normal(0, 0.42, m)))), np.tile(L.quat_axis([0, 0, 1.0], math.pi), (m, 1)))
         self.floor_n = nf
         cq = np.where((self.kind == 1)[:, None], turned, L.quat_mul(tilt, flat))
-        cz = cz + np.where(self.kind == 0, rng.normal(0, 0.0014, m), 0)
+        cz = cz + np.where(self.kind == 0, rng.normal(0, 0.0008, m), 0)
+        # Those the round of deck lies over go in under it, from the side.
+        ir = np.hypot(cx - ISLE[0], cy - ISLE[1])
+        cz = cz - np.where(self.kind == 0, 0.016 * (1 - ss(ir, ISLE[2] + 0.5, ISLE[2] + 1.9)), 0)
+        under = (self.kind == 0) & (ir < ISLE[2] + 0.55)
+        out = np.stack([cx - ISLE[0], cy - ISLE[1]], 1) / np.maximum(ir, 1e-3)[:, None] * 1.25 * under[:, None]
         # --- when each is laid -----------------------------------------------------
         dy = cy - CY
         q, th = unring(cx, CY + np.where(dy > 0, 11.0 * np.tanh(dy / 11.0), 21.0 * np.tanh(dy / 21.0)))
@@ -153,6 +163,7 @@ class Storm:
         g = lambda v: v[pick]
         self.kind, self.b = g(self.kind), g(b)
         self.p1, self.q1 = np.stack([g(cx), g(cy), g(cz)], 1), g(cq)
+        self.side, self.under = g(out), g(under)
         self.qo, self.tc, self.w = g(qo), g(tc), g(w)
         self.wr = g(wr)
         # --- when each rises: from the person outward, the top ones first ------------------
@@ -232,13 +243,17 @@ class Storm:
         if m.any():
             wall = self.kind == 1
             hover = self.p1.copy()
-            hover[:, 2] += np.where(wall, 0.0, 0.42)
+            hover[:, 2] += np.where(wall, 0.0, np.where(self.under, 0.16, 0.42))
+            hover[:, :2] += self.side
             hover[:, 1] -= np.where(wall, 0.55, 0.0)
-            w2 = s5(np.clip(v / 0.90, 0, 1))
-            w2 = 1 - (1 - w2) ** 1.25
+            w2 = s5(np.clip(v / np.where(self.under, 0.80, 0.90), 0, 1))
+            w2 = 1 - np.clip(1 - w2, 0, 1) ** 1.25
             D = p + (hover - p) * w2[:, None]
-            last = np.clip((v * d - (d - 0.20)) / 0.20, 0, 1)
-            D += (self.p1 - hover) * (last * last)[:, None]
+            L0 = np.where(self.under, 0.46, 0.20)
+            last = np.clip((v * d - (d - L0)) / L0, 0, 1)
+            drop = np.where(self.under, 1 - (1 - np.clip(last * 1.7, 0, 1)) ** 2, last * last)
+            slide = np.where(self.under, last * last * (3 - 2 * last), last * last)
+            D += (self.p1 - hover) * np.stack([slide, slide, drop], 1)
             p[m] = D[m]
             q[m] = L.slerp(q[m], self.q1[m], ss(v, 0.30, 0.90)[m])
         done = t >= self.b

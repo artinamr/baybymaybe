@@ -198,9 +198,14 @@ def views(N):
 
 def run(out, W, SPP, names):
     """names: view, view@t, or view@t+key=value+key=value (the light, tried another way)."""
+    import comp as C
     import look
     import newline as N
 
+    # By day a sunlit wall is brighter than the level where bulbs start to glow
+    # on film: left there, it lays a brown veil over black type.
+    glow = C.halation
+    C.halation = lambda x: glow(x, 0.03, 5.0)
     t0 = time.time()
     L.reset()
     day = Day()

@@ -74,6 +74,24 @@ for name, t in todo:
     cam = L.camera(tuple(e), tuple(l), f)
     exr = os.path.join(OUT, name + ".exr")
     sc.render.filepath = exr
+    if "split" in A:
+        # For balancing by hand: everything, then without the sun, then without the sky as well.
+        r = look._rig
+        for k, off in (("a", ()), ("b", (r.sun,)), ("c", (r.sun, r.sky))):
+            for o in off:
+                o.hide_render = True
+            if k == "c":
+                r.bg.inputs[1].default_value = 0.0
+            sc.render.filepath = os.path.join(OUT, f"{name}.{k}.exr")
+            bpy.ops.render.render(write_still=True)
+        bpy.context.view_layer.update()
+        cm = C.Cam(cam, W, W * 9 // 16)
+        import pickle
+        lights = dict(cam=cm, lamps=look.lamps_of(w.hall), deg=w.hall.blade_deg, bx=w.hall.blade_x, bw=w.hall.blade_w, grade=w.grade, air=w.air, t=t,
+                      suns=[{q: v for q, v in u.items() if q != "gate"} for u in (w.sun if isinstance(w.sun, list) else [w.sun]) if u], k=w.evening.k)
+        pickle.dump(lights, open(os.path.join(OUT, name + ".pkl"), "wb"))
+        print(f"SPLIT {name} {time.time() - a:.1f}s", flush=True)
+        continue
     bpy.ops.render.render(write_still=True)
     b = time.time()
     img = C.read(exr)

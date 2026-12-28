@@ -89,6 +89,7 @@ def air(rgb, z, cam, lamps=(), sun=None, sigma=0.012, ambient=(0.0, 0.0, 0.0), l
     lamps: dicts(pos, rgb, power, half (deg, the shade's opening), soft)
     sun: dict(dir (towards the sun), rgb, power, gate(P)->0..1)
     """
+    suns = [u for u in (sun if isinstance(sun, (list, tuple)) else [sun]) if u is not None and u["power"] > 0]
     h, w = z.shape
     ny, nx = h // low, w // low
     D = cam.rays(nx, ny)  # (ny,nx,3)
@@ -121,11 +122,11 @@ def air(rgb, z, cam, lamps=(), sun=None, sigma=0.012, ambient=(0.0, 0.0, 0.0), l
             cosv = np.sum(v * -D, -1) / (d * L)
             ph = 0.75 + 0.55 * np.clip(cosv, 0, 1) ** 3
             S += (l["power"] * g * ph / d2)[..., None] * np.asarray(l["rgb"], np.float32)
-        if sun is not None and sun["power"] > 0:
-            g = sun["gate"](P)
-            cosv = np.sum(np.asarray(sun["dir"], np.float32) * D, -1) / L
+        for u in suns:
+            g = u["gate"](P)
+            cosv = np.sum(np.asarray(u["dir"], np.float32) * D, -1) / L
             ph = 0.55 + 0.9 * np.clip(cosv * 0.5 + 0.5, 0, 1) ** 4
-            S += (sun["power"] * g * ph)[..., None] * np.asarray(sun["rgb"], np.float32)
+            S += (u["power"] * g * ph)[..., None] * np.asarray(u["rgb"], np.float32)
         acc[k + 1] = acc[k] + S * (rho * dz[k] * L)[..., None]
     # Read it back at every pixel's own depth.
     zz = np.clip(z, 0, far * 0.999)

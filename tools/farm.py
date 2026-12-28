@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 REPO = "artinamr/baybymaybe"
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -47,18 +48,21 @@ def get(i, wait=True):
     over = False
     while True:
         a = json.loads(sh("gh", "api", f"repos/{REPO}/actions/runs/{rid}/artifacts?per_page=100").stdout or "{}").get("artifacts", [])
-        for x in a:
-            if x["name"] in got or x["expired"]:
-                continue
+        def one(x):
             tmp = os.path.join(OUT, "tmp", x["name"])
             shutil.rmtree(tmp, ignore_errors=True)
             r = sh("gh", "run", "download", str(rid), "--repo", REPO, "-n", x["name"], "-D", tmp)
             if r.returncode:
-                continue
+                return
             os.makedirs(d, exist_ok=True)
             for f in os.listdir(tmp):
                 os.replace(os.path.join(tmp, f), os.path.join(d, f))
             got.add(x["name"])
+
+        new = [x for x in a if x["name"] not in got and not x["expired"]]
+        if new:
+            with ThreadPoolExecutor(6) as ex:
+                list(ex.map(one, new))
         s = json.loads(sh("gh", "run", "view", str(rid), "--repo", REPO, "--json", "status,conclusion").stdout or "{}")
         if s.get("status") == "completed" and not over:
             over = True   # (one more look: the last pieces arrive as it ends)
@@ -70,7 +74,7 @@ def get(i, wait=True):
         if not wait:
             print(i, s, len(got))
             return
-        time.sleep(12)
+        time.sleep(8)
 
 
 if __name__ == "__main__":

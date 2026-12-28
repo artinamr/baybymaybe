@@ -886,7 +886,8 @@ def stand(t):
 # --------------------------------------------------------------------------
 LAMP_TIME = 3.2        # seconds that lamp_off is made for
 PRESS = 1.7            # when the finger goes down
-SWITCH = np.array([1.075, -2.095, FLOOR + 0.86])      # the top of the switch, on the lamp's foot
+SWITCH = np.array([1.075, -2.095, FLOOR + 1.0875])    # the knob on top of the lamp's dome
+TOUCH = [np.array([0.62, 0.689, -0.375]), np.array([-0.145, -0.369, -0.918])]      # which way the hand points as it presses, and the palm faces
 ASIDE = 0.40           # how far to the right it takes them
 
 
@@ -904,8 +905,9 @@ def _point(s, tip, along, palm):
     return tip - R @ end, R
 
 
-POINT = np.array([[12, 16, 8], [44, 52, 28], [52, 58, 32], [56, 60, 34]], float)
+POINT = np.array([[34, 18, 8], [50, 58, 30], [58, 62, 34], [62, 64, 36]], float)
 POINT_THUMB = (8, 14, 16, 22)
+TIP = 0.0012           # from the end of the finger's last bone to the skin that touches
 
 
 def lamp_off(u):
@@ -918,12 +920,12 @@ def lamp_off(u):
     A, Z = _stand_state(0.0), _stand_state(0.0, ASIDE)
     S = _to(A, Z, {"": 1.0, "fr": 0.0, "fl": 0.0, "p": 0.0})
     # the pelvis: off the right foot, across, over it, and back between both
-    px = _path(T, [0, 0.45, 1.10, 1.55, 1.95, 2.75, LAMP_TIME], [A["p"][0], -0.030, 0.235, 0.372, 0.392, 0.500, Z["p"][0]])
+    px = _path(T, [0, 0.45, 1.10, 1.55, 1.95, 2.75, LAMP_TIME], [A["p"][0], -0.030, 0.225, 0.352, 0.372, 0.500, Z["p"][0]])
     reach = soft(T, 0.75, 1.50) * soft(T, 2.55, 1.88)
-    S["p"] = np.array([px, A["p"][1] + 0.035 * reach, A["p"][2] - 0.052 * soft(T, 0.45, 1.2) * soft(T, 2.55, 1.75), A["p"][3] - 15 * reach, 0.5 + 5 * reach, _path(T, [0, 0.45, 1.2, 1.6, 2.4, LAMP_TIME], [A["p"][5], 3.4, -1.0, -3.5, -3.8, Z["p"][5]])])
-    S["sp"] = A["sp"] + np.array([13, 12.5, -15]) * reach + np.array([0, -4, 0]) * soft(T, 0.1, 0.45) * soft(T, 1.0, 0.5)
+    S["p"] = np.array([px, A["p"][1] + 0.040 * reach, A["p"][2] - 0.030 * soft(T, 0.45, 1.2) * soft(T, 2.55, 1.75), A["p"][3] - 16 * reach, 0.5 + 3.5 * reach, _path(T, [0, 0.45, 1.2, 1.6, 2.4, LAMP_TIME], [A["p"][5], 3.4, -0.5, -2.6, -3.2, Z["p"][5]])])
+    S["sp"] = A["sp"] + np.array([8, 5.5, -13]) * reach + np.array([0, -4, 0]) * soft(T, 0.1, 0.45) * soft(T, 1.0, 0.5)
     look = soft(T, 0.0, 0.55) * soft(T, 2.6, 1.95)
-    S["nk"] = A["nk"] * (1 - look) + np.array([25, 7, -33.0]) * look
+    S["nk"] = A["nk"] * (1 - look) + np.array([19, 6, -34.0]) * look
     # the feet
     v = soft(T, 0.42, 1.02)
     S["fr"] = np.array([AWAY["r"][0] + ASIDE * v, AWAY["r"][1] + 0.03 * math.sin(math.pi * v), 0.045 * math.sin(math.pi * v), AWAY["r"][2] - 14 * v * soft(T, 2.9, 2.2), -16 * soft(T, 0.22, 0.45) * soft(T, 0.95, 0.5), 3.0])
@@ -935,7 +937,7 @@ def lamp_off(u):
     if k > 0:
         down = 0.004 * soft(T, PRESS - 0.09, PRESS) * soft(T, PRESS + 0.20, PRESS + 0.06)
         over = 0.030 * (1 - soft(T, 1.42, PRESS - 0.03) * soft(T, PRESS + 0.30, PRESS + 0.08))
-        W, R = _point("r", SWITCH + np.array([0, 0, 0.007 + over - down]), np.array([0.62, 0.42, -0.66]), np.array([-0.25, -0.30, -0.92]))
+        W, R = _point("r", SWITCH + np.array([0, 0, TIP + over - down]), *TOUCH)
         S["hr"] = S["hr"] * (1 - soft(k, 0.15, 0.75)) + _hand(POINT, POINT_THUMB) * soft(k, 0.15, 0.75)
         # from where the hanging arm has the hand to the switch, over a small arc, the elbow leading
         f = _build(S)
@@ -1005,7 +1007,7 @@ def walk(s, stop=None):
     rest = 1 - go
     S = {}
     bob = math.cos(2 * math.pi * (n - 0.13))      # highest over a straight leg, lowest between two
-    S["p"] = np.array([x + 0.021 * right * go + (A["p"][0] - 0.0425) * rest, y, A["p"][2] * rest + go * (STAND_Z - 0.022 + 0.019 * bob) - 0.034 * soft(s, 0.0, 0.15) * soft(s, 0.46, 0.18), yaw + 5.0 * lead(0) * go + A["p"][3] * rest, 2.5 * go + A["p"][4] * rest,
+    S["p"] = np.array([x + 0.021 * right * go + (A["p"][0] - 0.0425) * rest, y, A["p"][2] * rest + go * (STAND_Z - 0.0125 + 0.0165 * bob) - 0.030 * soft(s, 0.0, 0.15) * soft(s, 0.46, 0.18), yaw + 5.0 * lead(0) * go + A["p"][3] * rest, 2.5 * go + A["p"][4] * rest,
                        go * 3.2 * math.cos(ph - 0.45) + A["p"][5] * rest])
     S["sp"] = go * np.array([8.0 + 0.8 * bob, -2.6 * math.cos(ph - 0.45), -9.5 * lead(0)]) + A["sp"] * rest
     S["nk"] = go * np.array([5.0 - 1.0 * bob, -0.6 * math.cos(ph - 0.45), 4.0 * lead(0)]) + A["nk"] * rest * np.array([1, 1, 0.6])
@@ -1015,7 +1017,7 @@ def walk(s, stop=None):
         S["a" + k] = go * np.array([-1.0, 3.0 + 3.0 * w, 2.0 + 17.0 * w, 8.0 + 0.8 * w, 7 + 5 * w, 21.0 + 9.0 * late, 24, 5 - 5 * late, 3.0]) + A["a" + k] * rest
         S["h" + k] = A["h" + k]
         S["f" + k] = _footfall(k, s, F)
-    f = _build(_rise(S, want=S["p"][2]))
+    f = _build(_rise(S, 0.996, S["p"][2], 0.004))
     walk.last = f
     c = [("walk0", s / WALK0, 1.0)] if s < WALK0 else [("walk", ((s - WALK0) / (2 * STEP)) % 1.0, 1.0)]
     return f.done(c)

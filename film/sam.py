@@ -154,4 +154,8 @@ def at(t):
     P, Q = fall()
     f = np.clip(slow(t) * 60, 0, len(P) - 1.001)
     i = int(f)
-    return P[i] + (P[i + 1] - P[i]) * (f - i), L.slerp(Q[i], Q[i + 1], f - i)
+    q = L.slerp(Q[i], Q[i + 1], f - i)
+    # Half a cartwheel more on the way down. (Turned half round a tile takes up the
+    # same room, so it lands exactly as Bullet had it, with its name the right way up.)
+    q = L.quat_mul(q, L.quat_axis([0, 1.0, 0], np.array(np.pi * ss(slow(t), 0.03, 0.55))))
+    return P[i] + (P[i + 1] - P[i]) * (f - i), q

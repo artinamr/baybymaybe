@@ -130,14 +130,14 @@ OPEN = (1, 1, 1, 1, 1, 0, 0, 0, 0, 0)     # which louvres stand open, out from t
 def sun_at(t):
     """(towards the sun, kelvin, strength)"""
     if t < 98:
-        k = s5(t, 88.0, 97.4)
-        az, el, kel, e = lerp(80, 60, k), lerp(9, 31, k), lerp(2900, 4500, k), 15.0 * s5(t, 87.6, 92.0)
+        k = s5(t, 88.8, 97.4)
+        az, el, kel, e = lerp(80, 60, k), lerp(22, 31, k), lerp(2700, 4300, k), 15.0 * s5(t, 89.2, 92.2)
     elif t < 118:
-        az, el, kel, e = 60, 31, 4500, 15.0
+        az, el, kel, e = 60, 31, 4300, 15.0
     elif t < 137.0:
         # The days that follow: a little higher, further round.
         k = s5(t, 117.0, 131.0)
-        az, el, kel, e = lerp(66, 50, k), lerp(33, 38, k), lerp(4700, 4900, k), 15.0
+        az, el, kel, e = lerp(66, 50, k), lerp(33, 38, k), lerp(4300, 4700, k), 15.0
     elif t < 140.2:
         # A year in two breaths: three suns go over.
         u = (t - 137.0) / 3.2
@@ -147,25 +147,51 @@ def sun_at(t):
         az, el, e = lerp(50, az, k), lerp(38, el, k), lerp(15.0, e, k)
     else:
         k = s5(t, 141.0, 152.0)
-        az, el, kel, e = lerp(50, 62, k), lerp(38, 25, k), lerp(4900, 3900, k), lerp(15.0, 13.0, k)
+        az, el, kel, e = lerp(50, 62, k), lerp(38, 25, k), lerp(4700, 3700, k), lerp(15.0, 13.0, k)
     a, b = math.radians(az), math.radians(el)
     return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), kel, e
 
 
+# By night a few louvres hang open and the rest are shut: the moon comes in as a dozen
+# bold blades, each on something that matters. (roof x, half its width, how wide it stands open)
+BLADES = [(-46.0, 1.6, 1.0), (-37.6, 2.4, 1.0), (-28.0, 0.8, 0.8), (-18.2, 1.6, 1.0), (-10.4, 2.4, 1.0), (-3.8, 0.8, 0.9), (1.7, 0.8, 0.9), (7.2, 0.8, 0.9), (16.6, 1.7, 1.0), (26.5, 0.8, 0.8), (35.0, 1.6, 1.0), (46.0, 1.6, 0.9)]
+
+
+def night_blades(x):
+    """Degrees each louvre stands open by night."""
+    k = np.zeros(len(x))
+    for c, h, o in BLADES:
+        k = np.maximum(k, o * np.clip((h + 0.76 - np.abs(x - c)) / 0.4, 0, 1))
+    rng = np.random.default_rng(6)
+    return 3.0 + 11.0 * (rng.random(len(x)) < 0.22) * (k <= 0) + 52.0 * k
+
+
+LAMP_K = np.ones(len(H.LAMPS))
+LAMP_K[-1] = 0.42        # (the one over the heap hangs close)
+
+
 def lamps_at(t):
     """Each lamp's brightness, and how far it has been drawn up."""
+    v, up = _lamps(t)
+    return v * LAMP_K, up
+
+
+def _lamps(t):
     X = np.array([l[0] for l in H.LAMPS])
-    far = np.abs(X) / 45.0
+    n = len(X)
     if t < 82.0:
-        return np.ones(len(X)), np.zeros(len(X))
-    # From the far ends in, one by one; the one over the person last of all.
+        return np.ones(n), np.zeros(n)
+    # From the far ends in, one by one.
     order = np.argsort(np.argsort(-np.abs(X)))
-    off = 82.0 + 2.5 * (order / (len(X) - 1)) ** 0.9
-    off[np.argmin(np.abs(X))] = 88.7
+    off = 82.0 + 2.5 * (order / (n - 1)) ** 0.9
     k = np.clip((t - off) / 0.30, 0, 1)
-    # (A filament: it drops at once, then the last of it goes.)
-    v = np.where(k <= 0, 1.0, (1 - k) ** 2.2)
-    up = 13.5 * np.clip((t - np.maximum(off + 0.5, 86.6 + 0.5 * far)) / 2.4, 0, 1) ** 2 * (3 - 2 * np.clip((t - np.maximum(off + 0.5, 86.6 + 0.5 * far)) / 2.4, 0, 1))
+    v = np.where(k <= 0, 1.0, (1 - k) ** 2.2)        # (a filament: most of it at once, then the last)
+    far = np.abs(X) / 45.0
+    up = np.array([13.5 * s5(t, max(o + 0.5, 86.6 + 0.5 * f), max(o + 0.5, 86.6 + 0.5 * f) + 2.4) for o, f in zip(off, far)])
+    # The one over the person stays with them; then it is drawn up through the storm, still lit.
+    i = int(np.argmin(np.abs(X)))
+    v[i] = (1.0 + 0.6 * ss(t, 87.4, 88.6)) * (1 - ss(t, 89.7, 90.35))
+    up[i] = 13.5 * s5(t, 87.9, 90.7)
     return v, up
 
 
@@ -178,7 +204,7 @@ def at(t, w):
     """The light at t: (grade, sun for the air, air)."""
     h = w.hall
     r = rig(h)
-    day = s5(t, 88.2, 93.5)                     # how far it has gone from night to day
+    day = s5(t, 88.8, 93.6)                     # how far it has gone from night to day
     dark = night_at(t)
     # --- lamps -----------------------------------------------------------------
     v, up = lamps_at(t)
@@ -191,10 +217,10 @@ def at(t, w):
     a = math.radians(-34 * math.sin(math.pi * k) * (1 if t < 44 else 0))
     d = MOON
     m = (d[0] * math.cos(a) - d[1] * math.sin(a), d[0] * math.sin(a) + d[1] * math.cos(a), d[2])
-    moon = 1.0 - ss(t, 88.4, 91.0) if t < 100 else 0.55 * dark
+    moon = 1.0 - ss(t, 90.2, 92.4) if t < 100 else 0.55 * dark
     r.aim(r.moon, m)
     # (With the lamps out the eye opens up: the moonlight is all there is.)
-    wide = ss(t, 82.4, 85.4) * (1 - ss(t, 88.4, 90.5))
+    wide = ss(t, 82.4, 85.4) * (1 - ss(t, 90.6, 92.4))
     r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide)
     r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide)
     r.mback.data.energy = 900 * moon * (1 + 1.2 * wide)
@@ -209,7 +235,7 @@ def at(t, w):
     go = go * go * (3 - 2 * go)
     if dark > 0:
         edge = lerp(edge, 24.0, dark)
-    h.open_roof(24.0 * (1 - go) + go * np.where(pat > 0.5, edge, 2.0))
+    h.open_roof(night_blades(h.blade_x) * (1 - go) + go * np.where(pat > 0.5, edge, 2.0))
     # --- the sun -------------------------------------------------------------------------
     e = e * (1 - dark)
     r.aim(r.sun, sd)
@@ -230,12 +256,16 @@ def at(t, w):
     # --- the air ------------------------------------------------------------------------------
     g = grade(day * (1 - 0.55 * dark))
     air = dict(sigma=lerp(0.010, 0.0045, day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.030, 0.031, 0.034)), q)))
-    if e > 0.05 and e > 6 * r.moon.data.energy * 0.3:
+    if e > 1.0 and e > 1.8 * r.moon.data.energy:
         shaft = dict(dir=tuple(sd), rgb=L.kelvin(kel), power=e / 15.0 * lerp(0.62, 0.30, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0))
     elif r.moon.data.energy > 0.05:
         shaft = dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55))
     else:
         shaft = None
+    ev = w.evening
+    if ev.k > 0.001:
+        beam = dict(dir=tuple(ev.sun_d), rgb=L.kelvin(3300), power=0.55 * ev.sun.data.energy / 9.5, gate=ev.gate())
+        shaft = [x for x in (shaft, beam) if x]
     return g, shaft, air
 
 
@@ -269,7 +299,7 @@ def night(hall, board, lamps=1.0, moon=1.0):
     hall.light_lamps(lamps)
     board.lit(1.0)
     r.sky_is((0.035, 0.05, 0.085), (0.035, 0.05, 0.085), 0.10 * moon)
-    hall.open_roof(24)
+    hall.open_roof(night_blades(hall.blade_x))
     r.aim(r.moon, MOON)
     r.moon.data.energy = 2.6 * moon
     r.sun.hide_render = r.sky.hide_render = True
