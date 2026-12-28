@@ -1,30 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Pill } from "@/components/chrome/Pills";
 import { CHAPTERS, CONTROLS, COUNTER, DOOR, ENDING, SOURCES, type StoryChapter } from "@/content/story";
-import { CARDS, FILM_LEN, SPANS } from "./timeline";
+import { CARDS, FILM_LEN, SPANS, entry } from "./timeline";
 import { cmd, events, film } from "./store";
 import { setSound, SoundIcon } from "./StoryBar";
 
-// The film itself (three.js, the machine, the sound) is its own chunk, fetched
-// as soon as the page is up and compiled behind the door. No other page loads it.
+// The film itself (its player, the sound) is its own chunk, fetched as soon as
+// the page is up; the first of the footage arrives behind the door. No other
+// page loads any of it.
 const Film = dynamic(() => import("./film/Film"), { ssr: false });
 
 type Phase = "door" | "wait" | "film" | "read" | "nofilm";
-
-let glCache: boolean | null = null;
-function hasWebGL2(): boolean {
-  if (glCache !== null) return glCache;
-  try {
-    glCache = !!document.createElement("canvas").getContext("webgl2");
-  } catch {
-    glCache = false;
-  }
-  return glCache;
-}
-const noSubscribe = () => () => {};
 
 /** A line's words as spans, so they can land one after another. */
 function Words({ text, base = 0 }: { text: string; base?: number }) {
@@ -81,17 +70,16 @@ const byId = Object.fromEntries(CHAPTERS.map((c) => [c.id, c])) as Record<string
 
 /**
  * THE STORY'S PAGE, ITS LIVE PART: the door (sound or silence, and the film
- * compiling behind it), the film's stage, its words (drawn over the picture,
+ * arriving behind it), the film's stage, its words (drawn over the picture,
  * hidden from screen readers: the transcript below carries them), the
  * controls, the scroll the film runs on, and the offer at the end.
  */
 export function StoryFilm() {
   const [state, setPhase] = useState<Phase>("door");
-  // WebGL is known only in the browser: the server (and hydration) assume it.
-  const glOk = useSyncExternalStore(noSubscribe, hasWebGL2, () => true);
+  // (The player says so itself when nothing in this browser can play the film.)
   const [failed, setFailed] = useState(false);
-  const webgl = glOk && !failed;
-  const phase: Phase = webgl ? state : "nofilm";
+  const plays = !failed;
+  const phase: Phase = plays ? state : "nofilm";
   const [playing, setPlaying] = useState(false);
   const [sound, setOn] = useState(false);
   const loadRef = useRef<HTMLSpanElement>(null);
@@ -107,13 +95,9 @@ export function StoryFilm() {
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     film.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (film.reduced) root.setAttribute("data-reduced", "");
-    if (!hasWebGL2()) {
-      film.failed = true;
-      return;
-    }
     const offs = [
       events.on("ready", () => {
-        // The hall is lit: the door turns to glass over it.
+        // The first pictures are here: the door turns to glass over them.
         document.documentElement.toggleAttribute("data-st-lit", true);
         if (wantRef.current !== null) {
           setPhase("film");
@@ -130,7 +114,7 @@ export function StoryFilm() {
     return () => offs.forEach((f) => f());
   }, []);
 
-  // Without the film (reading, or no WebGL), the bar turns to ink over the paper sections.
+  // Without the film (reading, or it can't be played), the bar turns to ink over the paper sections.
   useEffect(() => {
     if (phase !== "read" && phase !== "nofilm") return;
     const root = document.documentElement;
@@ -209,7 +193,7 @@ export function StoryFilm() {
             {DOOR.title}
           </h1>
           <p className="st-door-l">{DOOR.line}</p>
-          {webgl ? (
+          {plays ? (
             <>
               <div className="st-door-go">
                 <button type="button" className="st-btn st-btn-pri" onClick={() => begin(true)}>
@@ -223,9 +207,7 @@ export function StoryFilm() {
               <p className="st-door-how">{DOOR.how}</p>
             </>
           ) : (
-            <p className="st-door-how st-door-sorry">
-              This film needs WebGL, which this browser has turned off. The whole story is below, in words.
-            </p>
+            <p className="st-door-how st-door-sorry">{DOOR.sorry}</p>
           )}
           <a className="st-door-read" href="#transcript" onClick={read}>
             {DOOR.read} <span aria-hidden>↓</span>
@@ -241,7 +223,7 @@ export function StoryFilm() {
 
       {/* THE FILM: its stage, its words, its controls */}
       <div id="st-stage" aria-hidden>
-        {webgl ? <Film /> : null}
+        {plays ? <Film /> : null}
       </div>
       <div className="st-veil" aria-hidden />
 
@@ -265,7 +247,6 @@ export function StoryFilm() {
             </li>
           ))}
         </ul>
-        <p className="st-count-yours" />
       </div>
 
       <div className="st-tip" aria-hidden>
@@ -285,7 +266,7 @@ export function StoryFilm() {
           <ol className="st-ticks">
             {SPANS.map((s) => (
               <li key={s.id} style={{ left: `${((s.P0 / FILM_LEN) * 100).toFixed(3)}%` } as CSSProperties}>
-                <button type="button" onClick={() => cmd.goto(s.P0 + (s.id === "open" ? 0 : 0.12))} aria-label={`Go to: ${byId[s.id].name}`}>
+                <button type="button" onClick={() => cmd.goto(entry(s.id))} aria-label={`Go to: ${byId[s.id].name}`}>
                   <span className="st-tick-l" aria-hidden>
                     {byId[s.id].name}
                   </span>
@@ -295,11 +276,6 @@ export function StoryFilm() {
           </ol>
         </div>
         <div className="st-hud-r">
-          <button type="button" className="st-chip st-drop" onClick={() => cmd.drop()}>
-            <span className="st-drop-dot" aria-hidden />
-            <span className="st-chip-l st-drop-long">{COUNTER.drop}</span>
-            <span className="st-chip-l st-drop-short">{COUNTER.dropShort}</span>
-          </button>
           {/* Named for phones too, where the chip shows only its icon. */}
           <button
             type="button"
@@ -336,7 +312,7 @@ export function StoryFilm() {
           <p className="st-end-b">{ENDING.body}</p>
           <div className="st-end-ctas">
             <Pill href="#contact">{ENDING.cta}</Pill>
-            {webgl ? (
+            {plays ? (
               <button type="button" className="text-link st-again" onClick={again}>
                 {phase === "read" ? ENDING.watch : ENDING.again} <span aria-hidden>{phase === "read" ? "↑" : "↺"}</span>
               </button>

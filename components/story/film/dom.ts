@@ -1,8 +1,8 @@
 import { CHAPTERS, PARTS, type PartId } from "@/content/story";
-import { CARDS, FACT_DELAY, FILM_LEN, SPANS, cardOn, chapterAt } from "../timeline";
+import { CARDS, FACT_DELAY, FILM_LEN, SPANS, cardOn, chapterAt, lightAt } from "../timeline";
 import { film } from "../store";
-import { nightAt } from "./script";
-import type { World } from "./world";
+import { B } from "./script";
+import type { Tally } from "./tally";
 
 /**
  * The page's live words and controls, written straight from the film's
@@ -14,7 +14,6 @@ export class Dom {
   private count: HTMLElement | null;
   private countN: HTMLElement | null;
   private countBy: Record<string, HTMLElement> = {};
-  private yours: HTMLElement | null;
   private fill: HTMLElement | null;
   private ticks: HTMLElement[];
   private nowN: HTMLElement | null;
@@ -22,7 +21,6 @@ export class Dom {
   private tip: HTMLElement | null;
   private tipN: HTMLElement | null;
   private tipL: HTMLElement | null;
-  private drop: HTMLElement | null;
   private endSum: HTMLElement | null;
   private last: Record<string, string | number | boolean> = {};
   /** The part the tip is about (chosen when the pointer last moved). */
@@ -53,7 +51,6 @@ export class Dom {
       const b = li.querySelector("b");
       if (b && li.dataset.leak) this.countBy[li.dataset.leak] = b as HTMLElement;
     });
-    this.yours = q(".st-count-yours");
     this.fill = q(".st-prog-fill");
     this.ticks = Array.from(document.querySelectorAll<HTMLElement>(".st-ticks li"));
     this.nowN = q(".st-now-n");
@@ -61,7 +58,6 @@ export class Dom {
     this.tip = q(".st-tip");
     this.tipN = q(".st-tip-n");
     this.tipL = q(".st-tip-l");
-    this.drop = q(".st-drop");
     this.endSum = q(".st-end-sum");
   }
 
@@ -72,7 +68,7 @@ export class Dom {
   }
 
   /** Returns true when a title has just landed (the score gives it a thump). */
-  update(P: number, w: World, pointer: { cx: number; cy: number; has: boolean; moved: number }): boolean {
+  update(P: number, tally: Tally, pointer: { cx: number; cy: number; has: boolean; moved: number }): boolean {
     // The words.
     let words = false;
     let landed = false;
@@ -95,35 +91,27 @@ export class Dom {
     this.set("shade", words, () => this.shade?.style.setProperty("--shade", words ? "1" : "0"));
 
     // The counter: the film's own customers.
-    const sim = w.sim;
-    const lost = sim.lost.website + sim.lost.inbox + sim.lost.admin + sim.lost.followup;
-    const mode = P >= 16.88 ? "kept" : "lost";
-    const show = (P > 3.16 && P < 15.2) || (P > 18.56 && P < 27.8);
-    const full = (P > 13.9 && P < 15.2) || (P > 26.9 && P < 27.8);
+    const by = tally.lost;
+    const lost = by.website + by.inbox + by.admin + by.followup;
+    const mode = P >= B.day ? "kept" : "lost";
+    const show = (P > 3.44 && P < B.handsOff) || (P > 18.56 && P < 27.2);
+    const full = P > 13.9 && P < B.handsOff;
     this.set("cmode", mode, () => this.count?.setAttribute("data-mode", mode));
     this.set("cshow", show, () => this.count?.toggleAttribute("data-show", show));
-    this.set("cfull", full && mode === "lost", () => this.count?.toggleAttribute("data-full", full && mode === "lost"));
-    const kept = sim.kept;
+    this.set("cfull", full, () => this.count?.toggleAttribute("data-full", full));
+    const kept = tally.kept;
     const n = mode === "lost" ? lost : kept;
     this.set("cn", n, () => {
       if (this.countN) this.countN.textContent = String(n);
     });
     for (const k of ["website", "inbox", "admin", "followup"] as const) {
-      const v = sim.lost[k];
+      const v = by[k];
       this.set(`by-${k}`, v, () => {
         if (this.countBy[k]) this.countBy[k].textContent = String(v);
+        this.countBy[k]?.parentElement?.toggleAttribute("data-none", !v);
       });
     }
-    const yours =
-      sim.yoursIn > 0
-        ? mode === "lost"
-          ? `Yours: ${sim.yoursIn} dropped in, ${sim.yoursLost} lost`
-          : `Yours: ${sim.yoursIn} dropped in, ${sim.yoursKept} came back`
-        : "";
-    this.set("yours", yours, () => {
-      if (this.yours) this.yours.textContent = yours;
-    });
-    film.lost = { ...sim.lost };
+    film.lost = by;
     film.kept = kept;
     if (P > 27.9) {
       const sum =
@@ -148,8 +136,6 @@ export class Dom {
       if (this.nowT) this.nowT.textContent = ch.name;
       this.ticks.forEach((li, k) => li.toggleAttribute("data-past", k <= ci));
     });
-    const canDrop = P < 14.9 || (P > 18.0 && P < 27.6);
-    this.set("drop", canDrop, () => this.drop?.toggleAttribute("data-hidden", !canDrop));
     const paper = P > FILM_LEN - 0.8;
     // (The controls bow out before the page's last sheet comes up over them.)
     const last = P > FILM_LEN - 1.2;
@@ -157,16 +143,13 @@ export class Dom {
     this.set("paper", paper, () => document.documentElement.toggleAttribute("data-st-paper", paper));
 
     // The new half is daylight: the words and controls turn to ink (and back to paper for its one night).
-    const light = P > 16.82 && nightAt(P) < 0.5;
+    const light = lightAt(P);
     this.set("light", light, () => document.documentElement.toggleAttribute("data-st-light", light));
-    // (At the turn the day reaches the floor first, and with it the controls along the bottom.)
-    const low = P > 16.56 && nightAt(P) < 0.5;
-    this.set("low", low, () => document.documentElement.toggleAttribute("data-st-low", low));
 
     // Hover a part: what it is in your business. Only the part you moved
     // onto, kept while you stay on it: parts the film slides under a resting
     // pointer (while you read, or scroll) don't pop up over the words.
-    const under = pointer.has && P < 27.9 && !(P > 14.95 && P < 18.0) ? (w.hover as PartId | null) : null;
+    const under = pointer.has && P < 27.9 && !(P > B.handsOff && P < B.laid) ? tally.hover : null;
     if (pointer.moved !== this.tipMove) {
       this.tipMove = pointer.moved;
       this.tipFor = under;
@@ -179,7 +162,6 @@ export class Dom {
         if (this.tipL) this.tipL.textContent = PARTS[id].line;
       }
       this.tip.toggleAttribute("data-on", !!id);
-      document.documentElement.toggleAttribute("data-st-hover", !!id);
     });
     if (id) {
       this.tipX += (pointer.cx + 18 - this.tipX) * 0.35;

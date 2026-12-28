@@ -16,6 +16,8 @@ import { spring } from "./ease";
  * it travels from one composed frame to the next and holds on each long
  * enough to read. The arrow keys, space and page keys step between frames;
  * a drag on the picture scrolls it. Any input of yours stops the playing.
+ * When the footage can't keep up, the picture asks the clock to wait a little
+ * (film.wait): the film slows, it never tears.
  */
 export class Clock {
   lenis: Lenis | null = null;
@@ -26,13 +28,12 @@ export class Clock {
   private dir = 1;
   private auto: { phase: "hold" | "move"; t0: number; from: number; to: number; dur: number; until: number } | null = null;
   private gliding = false;
-  private drag: { y: number; t: number; moved: boolean } | null = null;
+  private drag: { y: number; moved: boolean } | null = null;
   private touching = false;
   private offs: (() => void)[] = [];
   private top = 0;
-  onTap: ((x: number, y: number) => void) | null = null;
 
-  start(canvas: HTMLElement) {
+  start(stage: HTMLElement) {
     const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false });
     this.lenis = lenis;
     this.measure();
@@ -74,11 +75,11 @@ export class Clock {
         this.toggle();
       }
     };
-    // A drag on the picture scrolls the film (a mouse; touch scrolls natively). A tap drops a customer in.
+    // A drag on the picture scrolls the film (a mouse; touch scrolls natively).
     const down = (e: PointerEvent) => {
       if (e.button !== 0) return;
-      this.drag = { y: e.clientY, t: performance.now(), moved: false };
-      if (e.pointerType === "mouse") canvas.setPointerCapture?.(e.pointerId);
+      this.drag = { y: e.clientY, moved: false };
+      if (e.pointerType === "mouse") stage.setPointerCapture?.(e.pointerId);
     };
     const move = (e: PointerEvent) => {
       const d = this.drag;
@@ -92,10 +93,8 @@ export class Clock {
         d.y = e.clientY;
       }
     };
-    const up = (e: PointerEvent) => {
-      const d = this.drag;
+    const up = () => {
       this.drag = null;
-      if (d && !d.moved && performance.now() - d.t < 350) this.onTap?.(e.clientX, e.clientY);
     };
     const resize = () => this.measure();
     window.addEventListener("wheel", wheel, { passive: true });
@@ -103,7 +102,7 @@ export class Clock {
     window.addEventListener("touchend", touchEnd, { passive: true });
     window.addEventListener("touchcancel", touchEnd, { passive: true });
     window.addEventListener("keydown", key);
-    canvas.addEventListener("pointerdown", down);
+    stage.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerup", up);
     window.addEventListener("resize", resize);
@@ -113,7 +112,7 @@ export class Clock {
       window.removeEventListener("touchend", touchEnd);
       window.removeEventListener("touchcancel", touchEnd);
       window.removeEventListener("keydown", key);
-      canvas.removeEventListener("pointerdown", down);
+      stage.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("resize", resize);
@@ -144,15 +143,14 @@ export class Clock {
     return this.top + P * film.vh;
   }
 
-  /** Once per frame. */
-  update(dt: number, time: number) {
+  /** Once per frame (`now`: the frame's own time, in milliseconds). */
+  update(dt: number, now: number) {
     const lenis = this.lenis;
-    if (lenis) lenis.raf(time);
+    if (lenis) lenis.raf(now);
     const scrollY = lenis ? lenis.scroll : window.scrollY;
     this.P = Math.max(0, (scrollY - this.top) / film.vh);
-    const now = performance.now();
 
-    if (film.playing && this.auto) this.play_(now);
+    if (film.playing && this.auto) this.play_(now, dt);
     else if (!film.playing && lenis && film.started && !this.gliding && now - this.lastInput > 1150 && this.P < FILM_LEN - 0.02) {
       // At rest: settle on the nearest composed frame, biased the way you were going.
       const v = Math.abs(lenis.velocity ?? 0);
@@ -178,7 +176,7 @@ export class Clock {
     } else {
       const x0 = this.sp.x;
       spring(this.sp, target, 4.2, dt);
-      const vmax = capAt(x0);
+      const vmax = capAt(x0) * (1 - film.wait);
       const dx = this.sp.x - x0;
       if (Math.abs(dx) > vmax * dt) {
         const sg = Math.sign(dx);
@@ -296,7 +294,7 @@ export class Clock {
     else this.play();
   }
 
-  private play_(now: number) {
+  private play_(now: number, dt: number) {
     const a = this.auto!;
     const lenis = this.lenis!;
     if (a.phase === "hold") {
@@ -317,10 +315,10 @@ export class Clock {
       a.dur = travelDuration(this.P, to);
     }
     if (a.phase === "move") {
-      const k = Math.min(1, (now - a.t0) / a.dur);
-      // Ease in and out, so it arrives on each frame and leaves it gently.
-      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      const P = a.from + (a.to - a.from) * e;
+      // (The picture is waiting for footage: so does the journey.)
+      a.t0 += dt * 1000 * film.wait;
+      const k = Math.min(1, Math.max(0, (now - a.t0) / a.dur));
+      const P = a.from + (a.to - a.from) * cruise(k, Math.min(0.4, 800 / a.dur));
       lenis.scrollTo(this.y(P), { immediate: true, force: true });
       if (k >= 1) {
         a.phase = "hold";
@@ -328,4 +326,11 @@ export class Clock {
       }
     }
   }
+}
+
+/** From 0 to 1: gently off, then at one steady pace, and gently in (`r`: the share of the time each end takes). */
+function cruise(k: number, r: number): number {
+  const end = (x: number) => r * x * x * x * (1 - x / 2);
+  const way = k < r ? end(k / r) : k > 1 - r ? 1 - r - end((1 - k) / r) : k - r / 2;
+  return way / (1 - r);
 }

@@ -17,8 +17,7 @@
 }
 
 /* The new half is daylight: ink on porcelain. */
-html[data-st-light] .st,
-html[data-st-low] .st-hud {
+html[data-st-light] .st {
   --st-fg: #0a0b10;
   --st-glass: color-mix(in oklab, #ffffff 82%, transparent);
   --st-pill: rgba(255, 255, 255, 0.7);
@@ -346,11 +345,19 @@ html[data-st-lit] .st-door::before {
   z-index: 1;
   background: var(--st-bg);
 }
-#st-stage canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
+.st-film {
+  position: absolute;
+  inset: 0;
   touch-action: pan-y;
+}
+.st-film canvas,
+.st-film video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 html[data-st="read"] #st-stage,
 html[data-st="nofilm"] #st-stage,
@@ -404,8 +411,8 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
 }
 
 /* ---- the film's words -----------------------------------------------------
-   One block in the lower left: what it says, and under it what that means.
-   The picture has all the rest, and its subjects stand clear of that corner. */
+   One block in the upper left: what it says, and under it what that means.
+   The picture has all the rest: the film was shot to leave that corner calm. */
 .st-cards {
   position: fixed;
   inset: 0;
@@ -414,7 +421,8 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   color: var(--st-fg);
   transition: color 500ms ease;
 }
-/* The corner under the words, dark by night and pale by day; and a thin floor for the controls. */
+/* A breath of the room's own tone behind the words, dark by night and pale by day: gone before the middle
+   of the picture. */
 .st-cards::before,
 .st-cards::after {
   content: "";
@@ -424,17 +432,10 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   transition: opacity 700ms ease;
 }
 .st-cards::before {
-  background:
-    radial-gradient(74vw 74vh at 0 112%, rgba(5, 5, 7, 0.94) 0%, rgba(5, 5, 7, 0.88) 42%, rgba(5, 5, 7, 0.6) 66%, rgba(5, 5, 7, 0.2) 86%, rgba(5, 5, 7, 0) 100%);
+  background: radial-gradient(48vw 54vh at 5% 26%, rgba(5, 5, 7, 0.5) 0%, rgba(5, 5, 7, 0.46) 26%, rgba(5, 5, 7, 0.34) 50%, rgba(5, 5, 7, 0.17) 72%, rgba(5, 5, 7, 0.05) 89%, rgba(5, 5, 7, 0) 100%);
 }
 .st-cards::after {
-  background:
-    radial-gradient(70vw 72vh at 0 112%, rgba(240, 239, 236, 0.96) 0%, rgba(240, 239, 236, 0.92) 42%, rgba(240, 239, 236, 0.62) 66%, rgba(240, 239, 236, 0.18) 87%, rgba(240, 239, 236, 0) 100%);
-}
-/* (Down among the fallen tiles, every one of them has words on it too: the ground is deeper.) */
-.st-cards:has(.st-card-beat[data-ch="followup"]:is([data-on], [data-out]))::before {
-  background:
-    radial-gradient(76vw 78vh at 0 112%, rgba(5, 5, 7, 0.96) 0%, rgba(5, 5, 7, 0.94) 50%, rgba(5, 5, 7, 0.84) 68%, rgba(5, 5, 7, 0.34) 87%, rgba(5, 5, 7, 0) 100%);
+  background: radial-gradient(48vw 54vh at 5% 26%, rgba(240, 239, 236, 0.5) 0%, rgba(240, 239, 236, 0.46) 26%, rgba(240, 239, 236, 0.34) 50%, rgba(240, 239, 236, 0.17) 72%, rgba(240, 239, 236, 0.05) 89%, rgba(240, 239, 236, 0) 100%);
 }
 /* (Said in the middle, the turn has its ground in the middle.) */
 .st-cards:has(.st-card-beat[data-ch="turn"]:is([data-on], [data-out]))::before {
@@ -451,7 +452,7 @@ html[data-st-light] .st-cards::after {
   position: absolute;
   z-index: 1;
   left: var(--g);
-  bottom: 104px;
+  top: clamp(92px, 15vh, 170px);
   width: min(46vw, 760px);
   opacity: 0;
   visibility: hidden;
@@ -578,6 +579,8 @@ html[data-st-light] .st-cards::after {
 }
 /* The turn: said large; and its answer, in the middle. */
 .st-card-beat[data-ch="turn"] {
+  top: auto;
+  bottom: 104px;
   right: var(--g);
   width: auto;
   text-align: center;
@@ -695,6 +698,10 @@ html:not([data-st-light]) .st-count[data-mode="kept"] .st-count-n {
   justify-content: space-between;
   gap: 14px;
 }
+/* (Where nobody was lost there is nothing to say.) */
+.st-count-by li[data-none] {
+  display: none;
+}
 .st-count-by b {
   text-align: right;
   min-width: 3.2ch;
@@ -702,15 +709,6 @@ html:not([data-st-light]) .st-count[data-mode="kept"] .st-count-n {
   font-weight: 400;
   color: var(--st-fg);
   font-variant-numeric: tabular-nums;
-}
-.st-count-yours {
-  grid-column: 1 / -1;
-  padding: 4px 0 3px;
-  font-size: 12px;
-  color: var(--st-faint);
-}
-.st-count-yours:empty {
-  display: none;
 }
 
 /* Look-dev ?hud=0: the picture alone. */
@@ -760,9 +758,6 @@ html[data-st-clean] .st-tip {
   line-height: 1.45;
   color: var(--st-dim);
 }
-html[data-st-hover] #st-stage {
-  cursor: pointer;
-}
 
 /* ---- the controls ---------------------------------------------------------- */
 .st-hud {
@@ -800,8 +795,8 @@ html[data-st-hover] #st-stage {
 .st-hud::after {
   background: linear-gradient(to top, rgb(240 239 236 / 0.86) 0%, rgb(240 239 236 / 0.7) 42%, rgb(240 239 236 / 0) 100%);
 }
-html[data-st-low] .st-hud::before,
-html:not([data-st-low]) .st-hud::after {
+html[data-st-light] .st-hud::before,
+html:not([data-st-light]) .st-hud::after {
   opacity: 0;
 }
 html[data-st="film"] .st-hud {
@@ -916,13 +911,6 @@ html[data-st-paper] .st-hud {
   justify-content: flex-end;
   gap: 10px;
 }
-.st-drop-dot {
-  width: 13px;
-  height: 10px;
-  border-radius: 2.5px;
-  border: 1.5px solid #ff9345;
-}
-.st-drop-short,
 .st-sound-m {
   display: none;
 }
@@ -940,10 +928,6 @@ html[data-st-paper] .st-hud {
 }
 .st-play-ico[data-on]::before {
   clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0);
-}
-.st-hud .st-drop[data-hidden] {
-  opacity: 0.35;
-  pointer-events: none;
 }
 
 /* ---- THE OFFER ------------------------------------------------------------- */
@@ -1195,13 +1179,22 @@ html[data-st-paper] .st-hud {
     justify-content: center;
     height: 52px;
   }
-  .st-cards::before,
+  /* (Held upright, the picture takes the upper part of the glass and the words stand under it.) */
+  .st-cards::before {
+    inset: auto 0 0;
+    height: 74%;
+    background: linear-gradient(to top, rgb(5 5 7 / 0.94) 0%, rgb(5 5 7 / 0.9) 44%, rgb(5 5 7 / 0.55) 68%, rgb(5 5 7 / 0.16) 87%, rgb(5 5 7 / 0) 100%);
+  }
   .st-cards::after {
-    height: 68vh;
+    inset: auto 0 0;
+    height: 74%;
+    background: linear-gradient(to top, rgb(240 239 236 / 0.95) 0%, rgb(240 239 236 / 0.91) 44%, rgb(240 239 236 / 0.56) 68%, rgb(240 239 236 / 0.16) 87%, rgb(240 239 236 / 0) 100%);
   }
   .st-card {
-    display: block;
+    top: auto;
     bottom: 104px;
+    right: var(--g);
+    width: auto;
   }
   .st-card-beat[data-ch="turn"] {
     text-align: left;
@@ -1250,12 +1243,8 @@ html[data-st-paper] .st-hud {
   .st-tick-l {
     display: none;
   }
-  .st-drop-long,
   .st-play .st-chip-l {
     display: none;
-  }
-  .st-drop-short {
-    display: inline;
   }
   .st-sound-m {
     display: inline-flex;

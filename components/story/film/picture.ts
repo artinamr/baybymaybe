@@ -1,0 +1,627 @@
+import type { FilmDoc } from "./reel";
+import { DUST_F, DUST_V, FROM_SHEET, FULL, GLOW, KEEP, NEAR, SHOW, SLIDE, SOFTEN, TO_COLOUR, TO_DEPTH, TO_LIGHT } from "./glsl";
+import { MOTE_FLOATS, type Motes } from "./motes";
+
+/**
+ * THE PICTURE, on the graphics card: decoded frames go into its textures
+ * (light at full size, colour at half, depth small: three bytes and a bit for
+ * every two pixels, so a whole second fits beside the browser's own needs),
+ * and what is on the screen is drawn from them, every frame, in one pass.
+ */
+
+/** One decoded frame. */
+export type Slot = { y: WebGLTexture; c: WebGLTexture; d: WebGLTexture; fy: WebGLFramebuffer; fc: WebGLFramebuffer; fd: WebGLFramebuffer; w: number; h: number };
+
+export type Look = {
+  /** The two film frames, and the second one's share. */
+  a: Slot;
+  b: Slot;
+  mix: number;
+  /** How much of the picture before the cut is still seen. */
+  was: number;
+  /** What must stay in view, 0..1 of the picture. */
+  fx: number;
+  fy: number;
+  /** The pointer's push on the picture, -1..1, and how much the film allows. */
+  px: number;
+  py: number;
+  /** The lamp: where in the window (0..1), how strong. */
+  lx: number;
+  ly: number;
+  lamp: number;
+  dust: number;
+  paper: number;
+  /** Seconds, for what moves by itself (grain). */
+  time: number;
+  still: boolean;
+  /** Its shadows were never lifted (the tape). */
+  plain: boolean;
+};
+
+type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+
+/** The widest the nearest thing slides, in parts of the picture's width. */
+const GIVE = 0.0085;
+/** The distance (metres) that counts as near: nearness is one over the distance, in these. */
+export const ONE = 1.5;
+/** The nearness that stays put under the pointer (about nine metres off). */
+const STILL = 0.16;
+
+const PAPER = [246 / 255, 245 / 255, 242 / 255];
+
+export class Picture {
+  readonly gl: WebGL2RenderingContext;
+  readonly slots: Slot[] = [];
+  /** Two that never hold film: what stands in for it. */
+  readonly stand: Slot[] = [];
+  private progs = new Map<string, Program>();
+  private making: { key: string; p: WebGLProgram; vs: WebGLShader; fs: WebGLShader }[] = [];
+  private parallel: { COMPLETION_STATUS_KHR: number } | null;
+  private vao: WebGLVertexArrayObject;
+  private src: WebGLTexture;
+  private planeTex: [WebGLTexture, WebGLTexture, WebGLTexture] | null = null;
+  private keeps: { t: WebGLTexture; f: WebGLFramebuffer }[] = [];
+  private kept = 0;
+  private near: { t: WebGLTexture; f: WebGLFramebuffer };
+  private slide: { t: WebGLTexture; f: WebGLFramebuffer };
+  private glows: { t: WebGLTexture; f: WebGLFramebuffer }[] = [];
+  private curve: WebGLTexture | null = null;
+  private blue: WebGLTexture;
+  private dust: { vao: WebGLVertexArrayObject; at: WebGLBuffer; n: number } | null = null;
+  private drawn: Look | null = null;
+  private air: Motes | null = null;
+  private gone = false;
+  /** The canvas, and the drawn window onto the picture (for the pointer). */
+  w = 1;
+  h = 1;
+  view = { cx: 0.5, cy: 0.5, hx: 0.5, hy: 0.5 };
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    readonly doc: FilmDoc,
+    private o: { slots: number; shrink: number }
+  ) {
+    const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
+    if (!gl) throw new Error("no WebGL2");
+    this.gl = gl;
+    this.parallel = gl.getExtension("KHR_parallel_shader_compile");
+    this.vao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.vao);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.BLEND);
+
+    this.src = this.texture(gl.RGBA8, 0, 0);
+    this.blue = this.texture(gl.R8, 128, 128, gl.NEAREST, gl.REPEAT);
+    this.noise(rough());
+    const float = !!gl.getExtension("EXT_color_buffer_float") || !!gl.getExtension("EXT_color_buffer_half_float");
+    this.near = this.target(float ? gl.RGBA16F : gl.RGBA8, 480, 270);
+    this.slide = this.target(float ? gl.R16F : gl.R8, 960, 540);
+    this.glows = [this.target(gl.RGBA8, 96, 54), this.target(gl.RGBA8, 96, 54)];
+    if (doc.ungrade?.length) {
+      this.curve = this.texture(gl.R16F, 256, 1);
+      const u = doc.ungrade;
+      const v = Float32Array.from({ length: 256 }, (_, i) => {
+        const x = (i / 255) * (u.length - 1);
+        const k = Math.min(u.length - 2, Math.floor(x));
+        return u[k] + (u[k + 1] - u[k]) * (x - k);
+      });
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED, gl.FLOAT, v);
+    }
+    for (let i = 0; i < 2; i++) this.stand.push(this.room(960, 540));
+    const [W, H] = doc.size;
+    const k = o.shrink;
+    this.keeps = [this.target(gl.RGBA8, W * k, H * k), this.target(gl.RGBA8, W * k, H * k)];
+
+    const small = k < 1 ? "#define SMALLER\n" : "";
+    const put = (s: string) => s.replace("precision highp sampler2D;\n", `precision highp sampler2D;\n${small}`);
+    for (const planes of [false, true]) {
+      const x = planes ? "P" : "";
+      this.make(`light${x}`, FULL, put(TO_LIGHT(planes)));
+      this.make(`colour${x}`, FULL, TO_COLOUR(planes));
+      this.make(`depth${x}`, FULL, TO_DEPTH(planes));
+    }
+    this.make("sheetY", FULL, FROM_SHEET(false));
+    this.make("sheetC", FULL, FROM_SHEET(true));
+    this.make("keep", FULL, KEEP);
+    this.make("near", FULL, NEAR);
+    this.make("slide", FULL, SLIDE);
+    this.make("glow", FULL, GLOW);
+    this.make("soften", FULL, SOFTEN);
+    this.make("show", FULL, SHOW);
+    this.make("dust", DUST_V, DUST_F);
+  }
+
+  /** Take textures for so many frames (a few at a time: the card clears each one). */
+  grow(n: number) {
+    const [W, H] = this.doc.size;
+    const k = this.o.shrink;
+    while (n-- > 0 && this.slots.length < this.o.slots) this.slots.push(this.room(Math.round(W * k), Math.round(H * k)));
+    return this.slots.length >= this.o.slots;
+  }
+  /** Bytes in textures. */
+  get memory() {
+    const s = this.slots[0];
+    return s ? this.slots.length * (s.w * s.h * 1.5 + 480 * 270) : 0;
+  }
+
+  /* ---- making things -------------------------------------------------------- */
+
+  private texture(format: number, w: number, h: number, filter?: number, wrap?: number): WebGLTexture {
+    const gl = this.gl;
+    const t = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter ?? gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter ?? gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap ?? gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap ?? gl.CLAMP_TO_EDGE);
+    if (w) gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
+    return t;
+  }
+  private frameOf(t: WebGLTexture): WebGLFramebuffer {
+    const gl = this.gl;
+    const f = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    return f;
+  }
+  private target(format: number, w: number, h: number) {
+    const t = this.texture(format, Math.round(w), Math.round(h));
+    return { t, f: this.frameOf(t) };
+  }
+  /** Textures for one frame. */
+  room(w: number, h: number): Slot {
+    const gl = this.gl;
+    const y = this.texture(gl.R8, w, h);
+    const c = this.texture(gl.RG8, w >> 1, h >> 1);
+    const d = this.texture(gl.R8, 480, 270);
+    return { y, c, d, fy: this.frameOf(y), fc: this.frameOf(c), fd: this.frameOf(d), w, h };
+  }
+
+  private make(key: string, vert: string, frag: string) {
+    const gl = this.gl;
+    const sh = (type: number, s: string) => {
+      const o = gl.createShader(type)!;
+      gl.shaderSource(o, s);
+      gl.compileShader(o);
+      return o;
+    };
+    const p = gl.createProgram()!;
+    const vs = sh(gl.VERTEX_SHADER, vert);
+    const fs = sh(gl.FRAGMENT_SHADER, frag);
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    this.making.push({ key, p, vs, fs });
+  }
+  /** Are the shaders built? (They are built beside the page, never in its way.) `now`: wait for them. */
+  built(now = false): boolean {
+    const gl = this.gl;
+    const x = this.parallel;
+    this.making = this.making.filter((m) => {
+      if (!now && x && !gl.getProgramParameter(m.p, x.COMPLETION_STATUS_KHR)) return true;
+      if (!gl.getProgramParameter(m.p, gl.LINK_STATUS)) {
+        if (gl.isContextLost()) return false;
+        throw new Error(`${m.key}: ${gl.getProgramInfoLog(m.p) || gl.getShaderInfoLog(m.fs) || gl.getShaderInfoLog(m.vs)}`);
+      }
+      const u: Program["u"] = {};
+      const n = gl.getProgramParameter(m.p, gl.ACTIVE_UNIFORMS) as number;
+      for (let i = 0; i < n; i++) {
+        const name = gl.getActiveUniform(m.p, i)!.name;
+        u[name] = gl.getUniformLocation(m.p, name);
+      }
+      gl.deleteShader(m.vs);
+      gl.deleteShader(m.fs);
+      this.progs.set(m.key, { p: m.p, u });
+      return false;
+    });
+    return !this.making.length;
+  }
+
+  private use(key: string): Program["u"] {
+    const g = this.progs.get(key)!;
+    this.gl.useProgram(g.p);
+    return g.u;
+  }
+  private bind(unit: number, t: WebGLTexture | null, at: WebGLUniformLocation | null | undefined) {
+    if (!at) return;
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.uniform1i(at, unit);
+  }
+  /** Draw over all of a target. `sx`, `sy`: what one of its pixels is, in what it samples (default: all of it). */
+  private pass(f: WebGLFramebuffer | null, w: number, h: number, u: Program["u"], sx = 1 / w, sy = 1 / h) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.viewport(0, 0, w, h);
+    if (u.uTo) gl.uniform4f(u.uTo, w, h, sx, sy);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** The noise that hides the last of the steps. */
+  noise(v: Uint8Array) {
+    const gl = this.gl;
+    if (this.gone) return;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.blue);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 128, gl.RED, gl.UNSIGNED_BYTE, v);
+  }
+
+  /* ---- a frame into its textures --------------------------------------------- */
+
+  /** A decoder's picture (or a video's), as it comes. `film`: with its depth underneath. */
+  frame(to: Slot, from: VideoFrame | HTMLVideoElement, film = true) {
+    if (this.gone) return;
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.src);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, from as unknown as TexImageSource);
+    this.split(to, "", [this.src], film);
+  }
+
+  /** The same from its three planes (decoded by the processor). */
+  planes(to: Slot, data: Uint8Array, at: PlaneLayout[], w: number, h: number, full: boolean) {
+    if (this.gone) return;
+    const gl = this.gl;
+    const cw = (w + 1) >> 1;
+    const ch = (h + 1) >> 1;
+    this.planeTex ??= [this.texture(gl.R8, w, h), this.texture(gl.R8, cw, ch), this.texture(gl.R8, cw, ch)];
+    for (let i = 0; i < 3; i++) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.planeTex[i]);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, at[i].stride);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, i ? cw : w, i ? ch : h, gl.RED, gl.UNSIGNED_BYTE, data, at[i].offset);
+    }
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    this.split(to, "P", this.planeTex, true, full);
+  }
+
+  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: boolean, full = false) {
+    const gl = this.gl;
+    const [W, H] = this.doc.size;
+    const kx = film ? W / this.doc.coded[0] : 1;
+    const ky = film ? H / this.doc.coded[1] : 1;
+    const start = (key: string) => {
+      const u = this.use(key + x);
+      this.bind(0, from[0], u.uSrc);
+      if (from.length > 1) {
+        this.bind(1, from[1], u.uSrcU);
+        this.bind(2, from[2], u.uSrcV);
+        if (u.uRange) gl.uniform4f(u.uRange, full ? 0 : 16 / 255, full ? 1 : 255 / 219, full ? 1 : 255 / 224, 0);
+      }
+      return u;
+    };
+    this.pass(to.fy, to.w, to.h, start("light"), kx / to.w, ky / to.h);
+    this.pass(to.fc, to.w >> 1, to.h >> 1, start("colour"), kx / (to.w >> 1), ky / (to.h >> 1));
+    const d = this.doc.depth;
+    if (film && d) {
+      const u = start("depth");
+      gl.uniform4i(u.uStrips, d.y, d.w, d.h, d.rows);
+      this.pass(to.fd, 480, 270, u);
+    } else this.flat(to);
+  }
+  private flat(to: Slot) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fd);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  /** A small picture off a sheet, into a slot, softly. */
+  fromSheet(to: Slot, sheet: WebGLTexture, x: number, y: number, w: number, h: number) {
+    if (this.gone) return;
+    const gl = this.gl;
+    for (const [key, f, tw, th] of [
+      ["sheetY", to.fy, to.w, to.h],
+      ["sheetC", to.fc, to.w >> 1, to.h >> 1],
+    ] as const) {
+      const u = this.use(key);
+      this.bind(0, sheet, u.uSrc);
+      gl.uniform4f(u.uCell, x, y, w, h);
+      this.pass(f, tw, th, u);
+    }
+    this.flat(to);
+  }
+  sheet(img: ImageBitmap): WebGLTexture {
+    const gl = this.gl;
+    const t = this.texture(gl.RGBA8, 0, 0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    return t;
+  }
+  free(t: WebGLTexture) {
+    this.gl.deleteTexture(t);
+  }
+
+  /* ---- the screen -------------------------------------------------------------- */
+
+  /** The canvas's own size, in pixels. (It is empty then: draw at once.) */
+  size(w: number, h: number) {
+    this.w = this.canvas.width = Math.max(1, Math.round(w));
+    this.h = this.canvas.height = Math.max(1, Math.round(h));
+  }
+
+  /** The film is about to cut: what is on the screen stays, to fade from. */
+  keep() {
+    const l = this.drawn;
+    if (!l || this.gone) return false;
+    const gl = this.gl;
+    const u = this.use("keep");
+    this.pair(u, l);
+    this.bind(5, l.a.d, u.uD0);
+    this.bind(6, l.b.d, u.uD1);
+    const to = this.keeps[1 - this.kept];
+    const [W, H] = this.doc.size;
+    this.pass(to.f, Math.round(W * this.o.shrink), Math.round(H * this.o.shrink), u);
+    this.kept = 1 - this.kept;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return true;
+  }
+
+  private pair(u: Program["u"], l: Look) {
+    this.bind(0, l.a.y, u.uY0);
+    this.bind(1, l.a.c, u.uC0);
+    this.bind(2, l.b.y, u.uY1);
+    this.bind(3, l.b.c, u.uC1);
+    this.bind(4, this.keeps[this.kept].t, u.uWas);
+    if (u.uMix) this.gl.uniform2f(u.uMix, l.mix, l.was);
+    if (u.uLifted) this.gl.uniform1f(u.uLifted, this.curve && !l.plain ? 1 : 0);
+    this.bind(7, this.curve, u.uCurve);
+  }
+
+  /** The window onto the picture: it covers the canvas, about the focus, with a little to spare for the pointer. */
+  private frameUp(l: Look) {
+    const [W, H] = this.doc.size;
+    const window = this.w / this.h;
+    const film = W / H;
+    const spare = 1 - 2.2 * GIVE;
+    const v = this.view;
+    v.hx = 0.5 * spare * Math.min(1, window / film);
+    v.hy = 0.5 * spare * Math.min(1, film / window);
+    const mx = v.hx + 1.05 * GIVE;
+    const my = v.hy + 1.05 * GIVE;
+    v.cx = Math.min(1 - mx, Math.max(mx, l.fx));
+    v.cy = Math.min(1 - my, Math.max(my, l.fy));
+  }
+
+  /** Draw it (`to`: somewhere else than on the screen). */
+  draw(l: Look, motes: Motes | null, to: WebGLFramebuffer | null = null) {
+    if (this.gone) return;
+    const gl = this.gl;
+    this.drawn = l;
+    this.air = motes;
+    this.frameUp(l);
+    const v = this.view;
+    const d = this.doc.depth;
+
+    // How near everything is, small.
+    const depth = !!d && (l.px !== 0 || l.py !== 0 || l.lamp > 0.001 || l.dust > 0.001);
+    if (depth) {
+      const u = this.use("near");
+      this.bind(5, l.a.d, u.uD0);
+      this.bind(6, l.b.d, u.uD1);
+      this.bind(4, this.keeps[this.kept].t, u.uWas);
+      gl.uniform2f(u.uMix, l.mix, l.was);
+      gl.uniform4f(u.uDepth, d.curve === "log" ? 0 : d.curve === "inverse" ? 1 : 2, Math.log2(d.far / d.near), ONE / d.near, ONE / d.far);
+      this.pass(this.near.f, 480, 270, u);
+    }
+    const dusty = !!motes && l.dust > 0.001 && motes.count > 0;
+    if (dusty) {
+      let u = this.use("glow");
+      this.pair(u, l);
+      this.pass(this.glows[0].f, 96, 54, u);
+      for (const [from, to, x, y] of [
+        [0, 1, 1, 0],
+        [1, 0, 0, 1],
+      ]) {
+        u = this.use("soften");
+        this.bind(0, this.glows[from].t, u.uSrc);
+        gl.uniform2f(u.uWay, x, y);
+        this.pass(this.glows[to].f, 96, 54, u);
+      }
+    }
+
+    const gx = depth ? -l.px * GIVE : 0;
+    const gy = depth ? -l.py * GIVE * 0.62 * (this.doc.size[0] / this.doc.size[1]) : 0;
+    if (gx || gy) {
+      const u = this.use("slide");
+      this.bind(5, this.near.t, u.uN);
+      gl.uniform4f(u.uView, v.cx, v.cy, v.hx, v.hy);
+      gl.uniform2f(u.uGive, gx, gy);
+      gl.uniform1f(u.uStill, STILL);
+      this.pass(this.slide.f, 960, 540, u);
+    }
+    const shape = this.w / this.h;
+    const u = this.use("show");
+    this.pair(u, l);
+    this.bind(5, this.near.t, u.uN);
+    this.bind(6, this.blue, u.uBlue);
+    this.bind(8, this.slide.t, u.uSlide);
+    gl.uniform4f(u.uView, v.cx, v.cy, v.hx, v.hy);
+    gl.uniform2f(u.uSize, l.a.w, l.a.h);
+    // How many of the canvas's pixels one of the film's takes.
+    const scale = this.w / (2 * v.hx * this.doc.size[0]);
+    gl.uniform1f(u.uSharp, 0.16 + 0.34 * Math.min(1, Math.max(0, (scale - 0.95) / 0.7)));
+    gl.uniform2f(u.uGive, gx, gy);
+    gl.uniform1f(u.uStill, STILL);
+    gl.uniform4f(u.uLamp, l.lx, l.ly, depth ? l.lamp : 0, shape);
+    gl.uniform4f(u.uPaper, PAPER[0], PAPER[1], PAPER[2], l.paper);
+    const f = l.still ? 0 : Math.floor(l.time * 60);
+    gl.uniform4f(u.uNoise, (f * 47) & 127, (f * 101) & 127, 0.011, 1 / 255);
+    this.pass(to, this.w, this.h, u);
+
+    if (dusty && motes) this.drawDust(l, motes, gx, gy, shape);
+  }
+
+  private drawDust(l: Look, m: Motes, gx: number, gy: number, shape: number) {
+    const gl = this.gl;
+    if (!this.dust || this.dust.n !== m.count) {
+      const vao = gl.createVertexArray()!;
+      const at = gl.createBuffer()!;
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, at);
+      gl.bufferData(gl.ARRAY_BUFFER, m.data.byteLength, gl.DYNAMIC_DRAW);
+      const size = MOTE_FLOATS * 4;
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 4, gl.FLOAT, false, size, 0);
+      gl.vertexAttribDivisor(0, 1);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, size, 16);
+      gl.vertexAttribDivisor(1, 1);
+      this.dust = { vao, at, n: m.count };
+    }
+    const v = this.view;
+    const u = this.use("dust");
+    gl.bindVertexArray(this.dust.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.dust.at);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.data);
+    this.bind(0, this.near.t, u.uN);
+    this.bind(1, this.glows[0].t, u.uGlow);
+    gl.uniform4f(u.uTo, this.w, this.h, 1 / this.w, 1 / this.h);
+    gl.uniform4f(u.uView, v.cx, v.cy, v.hx, v.hy);
+    gl.uniform4f(u.uLamp, l.lx, l.ly, l.lamp, shape);
+    gl.uniform2f(u.uGive, gx, gy);
+    gl.uniform1f(u.uStill, STILL);
+    gl.uniform1f(u.uDust, l.dust * (1 - l.paper));
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m.count);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vao);
+  }
+
+  /** The last picture again (the canvas has a new size). */
+  again() {
+    if (this.drawn) this.draw(this.drawn, this.air);
+  }
+
+  /** Wait until the card has done all it was asked. */
+  private finish() {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+
+  /**
+   * Milliseconds a frame takes the card at a size, drawn where nobody sees it (the best of a few: it is the
+   * card that is asked, not how busy the machine is just now). By the card's own clock if it has one.
+   */
+  async cost(l: Look, motes: Motes | null, w: number, h: number): Promise<number> {
+    const gl = this.gl;
+    const clock = gl.getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number } | null;
+    const t = this.target(gl.RGBA8, w, h);
+    const draw = () => {
+      const was = [this.w, this.h] as const;
+      const shown = this.drawn;
+      this.w = Math.round(w);
+      this.h = Math.round(h);
+      this.draw(l, motes, t.f);
+      [this.w, this.h] = was;
+      this.drawn = shown;
+    };
+    const beat = () => new Promise((r) => setTimeout(r, 12));
+    let best = Infinity;
+    // (A card that has been idle runs at a crawl to save power: it is woken first.)
+    for (let i = 0; i < 6 && !this.gone; i++) {
+      for (let k = 0; k < 4; k++) draw();
+      gl.flush();
+      await beat();
+    }
+    const asked: WebGLQuery[] = [];
+    for (let i = 0; clock && i < 6 && !this.gone; i++) {
+      const q = gl.createQuery()!;
+      gl.beginQuery(clock.TIME_ELAPSED_EXT, q);
+      for (let k = 0; k < 3; k++) draw();
+      gl.endQuery(clock.TIME_ELAPSED_EXT);
+      gl.flush();
+      asked.push(q);
+      await beat();
+    }
+    for (let i = 0; i < 60 && asked.length && !this.gone && !gl.getQueryParameter(asked[5], gl.QUERY_RESULT_AVAILABLE); i++) await beat();
+    for (const q of asked) {
+      if (this.gone) return best;
+      const ms = gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE) ? (gl.getQueryParameter(q, gl.QUERY_RESULT) as number) / 3e6 : 0;
+      if (ms > 0.03) best = Math.min(best, ms);
+      gl.deleteQuery(q);
+    }
+    for (let i = 0; i < 4 && !(asked.length && best < Infinity) && !this.gone; i++) {
+      this.finish();
+      const from = performance.now();
+      for (let k = 0; k < 3; k++) draw();
+      this.finish();
+      best = Math.min(best, (performance.now() - from) / 3);
+      // (No card at all: nothing to be learnt by asking again.)
+      if (best > 60) break;
+      await beat();
+    }
+    if (this.gone) return best;
+    gl.deleteFramebuffer(t.f);
+    gl.deleteTexture(t.t);
+    return best;
+  }
+
+  /** The last picture as numbers (for the checks): every canvas pixel in a box, rows from the top. */
+  read(x: number, y: number, w: number, h: number): Uint8Array {
+    const gl = this.gl;
+    const out = new Uint8Array(w * h * 4);
+    this.again();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(x, this.h - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    const row = w * 4;
+    const flip = new Uint8Array(out.length);
+    for (let j = 0; j < h; j++) flip.set(out.subarray((h - 1 - j) * row, (h - j) * row), j * row);
+    return flip;
+  }
+
+  /** `lost`: the card dropped everything already. */
+  close(lost = false) {
+    if (this.gone) return;
+    this.gone = true;
+    if (!lost) this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+}
+
+/** Plain noise, until the good one is worked out. */
+function rough(): Uint8Array {
+  const v = new Uint8Array(128 * 128);
+  let s = 7;
+  for (let i = 0; i < v.length; i++) {
+    s = (Math.imul(s, 1664525) + 1013904223) | 0;
+    v[i] = (s >>> 16) & 255;
+  }
+  return v;
+}
+
+/**
+ * Blue noise, 128 x 128, that tiles: noise with nothing slow in it, which the
+ * eye takes for a surface and not for specks. White noise, its slow part taken
+ * away and its values spread evenly again, a few times over.
+ */
+export function blueNoise(): Uint8Array {
+  const N = 128;
+  const n = N * N;
+  let a = Float32Array.from(rough(), (v, i) => v / 255 + i * 1e-7);
+  const w = [0.3829, 0.2417, 0.0606, 0.006];
+  const blur = (src: Float32Array, dx: number, dy: number) => {
+    const out = new Float32Array(n);
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        let s = src[y * N + x] * w[0];
+        for (let k = 1; k < 4; k++) s += w[k] * (src[((y + k * dy) & 127) * N + ((x + k * dx) & 127)] + src[((y - k * dy) & 127) * N + ((x - k * dx) & 127)]);
+        out[y * N + x] = s;
+      }
+    return out;
+  };
+  // (Sorted as numbers that carry their place with them: a hundred times quicker than comparing.)
+  const key = new Float64Array(n);
+  for (let r = 0; r < 5; r++) {
+    const slow = blur(blur(a, 1, 0), 0, 1);
+    for (let i = 0; i < n; i++) key[i] = Math.round((a[i] - slow[i] + 1) * 1e6) * n + i;
+    key.sort();
+    a = new Float32Array(n);
+    for (let k = 0; k < n; k++) a[key[k] % n] = k / n;
+  }
+  return Uint8Array.from(a, (v) => Math.min(255, Math.floor(v * 256)));
+}

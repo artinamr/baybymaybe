@@ -40,52 +40,80 @@ export function chapterAt(P: number): number {
 export type Card = { id: ChapterId; part: "main" | "beat"; in: number; out: number };
 
 /**
- * The cards' windows. The main card arrives just after its chapter starts and
- * leaves before the beat; the beat closes the chapter.
+ * The cards' windows. The main card arrives once its picture has opened and
+ * leaves before the beat; the beat closes the chapter. (Worked out from the
+ * footage: a card stands while the film's upper left corner is calm.)
  */
 export const CARDS: Card[] = [
-  { id: "open", part: "main", in: 0.14, out: 0.74 },
-  { id: "open", part: "beat", in: 1.24, out: 1.98 },
-  { id: "website", part: "main", in: 2.46, out: 3.94 },
-  { id: "website", part: "beat", in: 4.1, out: 4.94 },
-  { id: "inbox", part: "main", in: 5.14, out: 6.84 },
-  { id: "inbox", part: "beat", in: 7.0, out: 7.74 },
+  { id: "open", part: "main", in: 1.7, out: 2.18 },
+  { id: "open", part: "beat", in: 2.23, out: 2.64 },
+  { id: "website", part: "main", in: 2.78, out: 3.93 },
+  { id: "website", part: "beat", in: 4.03, out: 4.65 },
+  { id: "inbox", part: "main", in: 5.11, out: 6.68 },
+  { id: "inbox", part: "beat", in: 7.24, out: 7.78 },
   { id: "admin", part: "main", in: 8.0, out: 9.84 },
-  { id: "admin", part: "beat", in: 10.02, out: 10.54 },
-  { id: "followup", part: "main", in: 10.74, out: 11.84 },
-  { id: "followup", part: "beat", in: 12.34, out: 12.8 },
-  { id: "you", part: "main", in: 13.02, out: 13.86 },
-  { id: "you", part: "beat", in: 14.14, out: 14.76 },
-  { id: "turn", part: "main", in: 14.98, out: 15.5 },
-  { id: "turn", part: "beat", in: 17.42, out: 17.98 },
-  { id: "new-website", part: "main", in: 18.16, out: 19.66 },
-  { id: "new-ai", part: "main", in: 19.94, out: 21.7 },
-  { id: "new-platform", part: "main", in: 22.02, out: 23.72 },
-  { id: "new-followup", part: "main", in: 23.98, out: 25.66 },
-  { id: "new-you", part: "main", in: 26.0, out: 27.96 },
+  { id: "admin", part: "beat", in: 10.0, out: 10.54 },
+  { id: "followup", part: "main", in: 10.73, out: 11.79 },
+  { id: "followup", part: "beat", in: 12.27, out: 12.84 },
+  { id: "you", part: "main", in: 13.4, out: 14.24 },
+  { id: "you", part: "beat", in: 14.44, out: 15.0 },
+  { id: "turn", part: "main", in: 15.13, out: 15.73 },
+  { id: "turn", part: "beat", in: 17.62, out: 18.11 },
+  { id: "new-website", part: "main", in: 18.22, out: 18.83 },
+  { id: "new-ai", part: "main", in: 19.8, out: 20.67 },
+  { id: "new-ai", part: "beat", in: 20.93, out: 21.3 },
+  { id: "new-platform", part: "main", in: 21.87, out: 23.65 },
+  { id: "new-followup", part: "main", in: 23.9, out: 25.63 },
+  { id: "new-you", part: "main", in: 26.1, out: 27.2 },
 ];
 
-/** The fact inside a main card takes the line’s place as the wall says it. */
-export const FACT_DELAY = 0.68;
+/** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */
+export const FACT_DELAY = 0.76;
+
+/** Where the picture is light, and the words and controls on it are ink. */
+const LIGHT: [number, number][] = [
+  [17.21, 20.83],
+  [21.37, FILM_LEN],
+];
+export const lightAt = (P: number) => LIGHT.some(([a, b]) => P >= a && P < b);
 
 /**
- * Composed frames: where the film comes to rest when you stop, and where the
- * arrow keys and autoplay stop to let you read. Kept clear of the cards'
- * edges, so a rest always has its words fully in.
+ * Composed frames, and the seconds each is held when the film plays by
+ * itself: where it comes to rest when you stop, and where the arrow keys and
+ * autoplay stop to let you read. Kept clear of the cards' edges, so a rest
+ * always has its words fully in.
  */
-export const RESTS: number[] = [
-  0, 0.32, 1.7, 2.9, 3.5, 4.28, 4.78, 5.44, 5.98, 6.5, 7.08, 7.58, 8.34, 8.98, 9.58, 10.14, 11.0, 11.68, 12.54, 13.42, 14.42, 15.1, 16.2, 17.7, 18.46, 19.42,
-  20.5, 21.36, 22.14, 22.68, 23.4, 24.34, 25.36, 26.32, 27.72, FILM_LEN,
+const STOPS: [number, number][] = [
+  [0, 1.0], [0.58, 2.6], [1.44, 2.6], [2.06, 3.0],
+  [2.43, 3.4], [3.2, 3.6], [4.41, 3.6],
+  [5.34, 3.4], [6.05, 2.4], [6.94, 2.6], [7.56, 3.4],
+  [8.44, 3.2], [9.14, 2.2], [9.82, 2.4], [10.2, 3.0],
+  [11.35, 3.6], [11.72, 2.0], [12.62, 3.8],
+  [14.12, 3.8], [14.88, 3.2],
+  [15.38, 4.0], [15.95, 2.2], [17.02, 2.6], [17.97, 4.0],
+  [18.56, 3.4], [19.01, 1.8],
+  [20.27, 3.8], [21.17, 3.8],
+  [22.15, 3.8], [22.82, 2.4], [23.55, 3.2],
+  [24.53, 3.6], [25.35, 3.6],
+  // (The person beside the lit lamp, to read; then the door open and the way home, without a word on it.)
+  [26.68, 4.2], [27.73, 3.4],
+  [FILM_LEN, 0],
 ];
+export const RESTS: number[] = STOPS.map((s) => s[0]);
 
 /** How long autoplay holds on a rest (seconds): time to read what is on screen. */
 export function dwellAt(P: number): number {
-  if (P >= FILM_LEN - 0.01) return 0;
-  if (P < 0.01) return 1.2;
-  // Moments that need to land: the turn's silence, the last image of each half.
-  if ([0.32, 14.42, 15.1, 16.2, 17.7, 27.72].some((r) => Math.abs(r - P) < 0.03)) return 4.4;
-  if ([4.78, 5.42, 7.58, 8.98, 9.58, 22.14].some((r) => Math.abs(r - P) < 0.03)) return 2.2;
-  return 3.4;
+  let best = STOPS[0];
+  for (const s of STOPS) if (Math.abs(s[0] - P) < Math.abs(best[0] - P)) best = s;
+  return best[1];
+}
+
+/** Where a chapter is entered (the ticks on the bar): its first rest with its first words up. */
+export function entry(id: ChapterId): number {
+  if (id === "end") return FILM_LEN;
+  const s = span(id);
+  const c = CARDS.find((k) => k.id === id && k.part === "main");
+  return s.P0 && c ? (RESTS.find((r) => r > c.in + 0.1 && r < c.out) ?? s.P0) : s.P0;
 }
 
 /** The film's own pace at P, in seconds a screen: slower for the slow page, the long night, the flight, the turn. */

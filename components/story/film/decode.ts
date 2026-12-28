@@ -1,0 +1,354 @@
+import type { Picture, Slot } from "./picture";
+import type { Shelf } from "./shelf";
+
+/**
+ * THE PROJECTOR: decides which pictures are decoded, and keeps the decoded
+ * ones that matter most round the playhead, in textures (a decoder's own
+ * pictures must be handed back at once: it only has a few).
+ *
+ * Every picture has a cost: how far it is from the playhead, what lies behind
+ * counting for more the faster the film runs. The textures hold the cheapest;
+ * the decoder is always sent after the cheapest that is missing: on from where
+ * it stands if that gets there, else from the key frame before it. Going back
+ * it therefore takes each group whole, from its key frame, while the group
+ * after it is still being shown.
+ */
+
+/** Microseconds a frame: only the number a picture is known by. */
+const STEP = 1000;
+
+export class Projector {
+  private dec: VideoDecoder | null = null;
+  private held = new Map<number, Slot>();
+  private free: Slot[];
+  /** Handed to the decoder and not back yet, in order. */
+  private inside: number[] = [];
+  /** ...and those on their way into a texture. */
+  private landing = new Set<number>();
+  /** The next picture a decoder that simply goes on would take (-1: it needs a key frame). */
+  private run = -1;
+  private bufs: Uint8Array<ArrayBuffer>[] = [];
+  private epoch = 0;
+  private closed = false;
+
+  private x = 0;
+  private dir = 0;
+  /** What a picture behind the playhead costs, against one ahead. */
+  private back = 1.3;
+  /** Too fast for every picture: only the key frames ahead (their numbers of frames from the playhead). */
+  private leap = 0;
+  private fps: number;
+  /** Shown right now: never thrown out. */
+  private pins: [number, number] = [-1, -1];
+
+  /* for the record */
+  out = 0;
+  skipped = 0;
+  errors = 0;
+  /** Its pace: pictures that came straight after another, and the time they took. */
+  private busy = 0;
+  private quick = 0;
+  private busyFrom = 0;
+  private lastOut = 0;
+  private stuck = 0;
+
+  onFail: () => void = () => {};
+  onPicture: () => void = () => {};
+
+  constructor(
+    private pic: Picture,
+    private shelf: Shelf,
+    /** Pictures handed over at a time. */
+    private queue: number
+  ) {
+    this.free = pic.slots.slice();
+    this.fps = pic.doc.fps;
+    this.open();
+  }
+
+  private open() {
+    const [codedWidth, codedHeight] = this.pic.doc.coded;
+    const epoch = ++this.epoch;
+    this.inside.length = 0;
+    this.run = -1;
+    this.dec = new VideoDecoder({
+      output: (f) => (epoch === this.epoch && !this.closed ? this.take(f) : f.close()),
+      error: () => epoch === this.epoch && !this.closed && this.failed(),
+    });
+    this.dec.configure({ codec: this.shelf.stream.codec, codedWidth, codedHeight, optimizeForLatency: false });
+  }
+
+  /** The decoder gave up (a bad moment, or the system took it back): a new one, a few times; then someone else must play the film. */
+  private failed() {
+    this.errors++;
+    try {
+      if (this.dec && this.dec.state !== "closed") this.dec.close();
+    } catch {
+      /* already gone */
+    }
+    this.dec = null;
+    if (this.errors > 4) {
+      this.onFail();
+      return;
+    }
+    try {
+      this.open();
+      this.pump();
+    } catch {
+      this.onFail();
+    }
+  }
+
+  /** Another stream of the same film: what is decoded stays. */
+  change(shelf: Shelf) {
+    this.shelf = shelf;
+    this.errors = 0;
+    this.busy = this.quick = 0;
+    try {
+      if (this.dec && this.dec.state !== "closed") this.dec.close();
+    } catch {
+      /* already gone */
+    }
+    this.open();
+    this.pump();
+  }
+
+  get decoded() {
+    return this.held.size;
+  }
+  get pending() {
+    return this.inside.length;
+  }
+  /** Pictures a second, while it has been at work. */
+  get rate() {
+    return this.busy > 60 ? (this.quick / this.busy) * 1000 : 0;
+  }
+
+  get(frame: number): Slot | null {
+    return this.held.get(frame) ?? null;
+  }
+  /** The nearest picture there is to a frame (within `reach`). */
+  nearest(frame: number, reach: number): number {
+    for (let i = 0; i <= reach; i++) {
+      if (this.held.has(frame - i)) return frame - i;
+      if (this.held.has(frame + i)) return frame + i;
+    }
+    return -1;
+  }
+  /** How many pictures in a row are ready from the playhead on, one way. */
+  ready(dir: number, most: number): number {
+    const last = this.shelf.frames - 1;
+    let f = dir >= 0 ? Math.floor(this.x) : Math.ceil(this.x);
+    let n = 0;
+    while (n < most) {
+      if (f < 0 || f > last) return most;
+      if (!this.held.has(f)) break;
+      n++;
+      f += dir >= 0 ? 1 : -1;
+    }
+    return n;
+  }
+
+  /** Once a frame: where the playhead is (in frames), which way it goes, how fast (film frames a second), and what is on the screen. */
+  want(x: number, dir: number, speed: number) {
+    this.x = x;
+    this.dir = dir;
+    this.back = 1.3 + 6.7 * Math.min(1, speed / (1.8 * this.fps));
+    this.leap = speed > 6 * this.fps ? speed * 0.05 : 0;
+    this.pump();
+    this.unstick();
+  }
+  /** What is on the screen now (it is never thrown out). */
+  pin(a: number, b: number) {
+    this.pins[0] = a;
+    this.pins[1] = b;
+  }
+
+  private cost(f: number): number {
+    const d = this.dir < 0 ? this.x - f : f - this.x;
+    return d >= -1 ? Math.abs(d) : -d * this.back;
+  }
+
+  /** The cheapest picture that is neither here nor coming (-1: all that fit are). */
+  private missing(): number {
+    const last = this.shelf.frames - 1;
+    const s = this.dir < 0 ? -1 : 1;
+    let a = s > 0 ? Math.floor(this.x) : Math.ceil(this.x);
+    let b = a - s;
+    for (let n = this.pic.slots.length - 3; n > 0; ) {
+      const inA = a >= 0 && a <= last;
+      const inB = b >= 0 && b <= last;
+      if (!inA && !inB) return -1;
+      let f: number;
+      if (inA && (!inB || this.cost(a) <= this.cost(b))) {
+        f = a;
+        a += s;
+      } else {
+        f = b;
+        b -= s;
+      }
+      n--;
+      if (!this.held.has(f) && !this.landing.has(f) && !this.inside.includes(f)) return f;
+    }
+    return -1;
+  }
+
+  /** The next key frame on the way, when there is no time for the ones between. */
+  private stone(): number {
+    const { gop } = this.shelf.stream;
+    const s = this.dir < 0 ? -1 : 1;
+    let k = Math.round((this.x + s * this.leap) / gop);
+    for (let i = 0; i < 4; i++, k += s) {
+      const f = k * gop;
+      if (f < 0 || f >= this.shelf.frames) return -1;
+      if (!this.held.has(f) && !this.landing.has(f) && !this.inside.includes(f)) return f;
+    }
+    return -1;
+  }
+
+  /** What to hand the decoder next (-1: nothing for now). */
+  private next(): number {
+    if (this.leap) return this.stone();
+    const m = this.missing();
+    if (m < 0) return -1;
+    const gop = this.shelf.stream.gop;
+    const key = m - (m % gop);
+    if (this.run >= key && this.run <= m) return this.run;
+    // From the key frame. Going back, only once there is room for all that comes out before the one we are after
+    // (or it would have to be decoded again), unless that one is needed now.
+    if (this.cost(m) > 14) {
+      const room = ((this.pic.slots.length - 3) * this.back) / (1 + this.back);
+      if (this.cost(key) > room) return -1;
+    }
+    return key;
+  }
+
+  pump() {
+    const dec = this.dec;
+    if (!dec || this.closed || dec.state !== "configured") return;
+    while (this.inside.length + this.landing.size < this.queue) {
+      const f = this.next();
+      if (f < 0) return;
+      const data = this.shelf.unit(f);
+      if (!data) return;
+      if (!this.inside.length) this.busyFrom = 0;
+      this.inside.push(f);
+      this.run = f + 1;
+      try {
+        dec.decode(new EncodedVideoChunk({ type: f % this.shelf.stream.gop === 0 ? "key" : "delta", timestamp: f * STEP, data }));
+      } catch {
+        this.failed();
+        return;
+      }
+    }
+  }
+
+  /**
+   * Some decoders keep the last few pictures back until they are given more.
+   * If one of those is needed now, and there is nothing more to give, they are
+   * made to hand them over (the next one they get must be a key frame then).
+   */
+  private unstick() {
+    if (!this.inside.length) {
+      this.stuck = 0;
+      return;
+    }
+    const now = performance.now();
+    if (!this.stuck || this.lastOut > this.stuck) this.stuck = now;
+    if (now - this.stuck < 24 || this.inside.length >= this.queue || this.cost(this.inside[0]) > 12) return;
+    this.stuck = now;
+    if (this.run % this.shelf.stream.gop !== 0 && this.next() === this.run && this.shelf.has(this.run)) return;
+    this.run = -1;
+    this.dec?.flush().catch(() => {});
+  }
+
+  /** A texture for this picture: a free one, or that of the one that matters least (none, if this one does). */
+  private place(f: number): Slot | null {
+    if (this.held.has(f) || this.landing.has(f)) return null;
+    const s = this.free.pop();
+    if (s) return s;
+    let worst = -1;
+    let most = this.cost(f) + 0.5;
+    for (const k of this.held.keys()) {
+      if (k === this.pins[0] || k === this.pins[1]) continue;
+      const c = this.cost(k);
+      if (c > most) {
+        most = c;
+        worst = k;
+      }
+    }
+    if (worst < 0) return null;
+    const slot = this.held.get(worst)!;
+    this.held.delete(worst);
+    return slot;
+  }
+
+  private take(frame: VideoFrame) {
+    const f = Math.round(frame.timestamp / STEP);
+    const i = this.inside.indexOf(f);
+    if (i >= 0) this.inside.splice(0, i + 1);
+    const now = (this.lastOut = performance.now());
+    this.out++;
+    // (Only while it has plenty to do: that is its pace, not ours.)
+    if (this.busyFrom && this.inside.length > this.queue / 2) {
+      this.busy += now - this.busyFrom;
+      this.quick++;
+    }
+    this.busyFrom = now;
+    const slot = this.place(f);
+    if (!slot) {
+      this.skipped++;
+      frame.close();
+      this.pump();
+      return;
+    }
+    if (frame.format === "I420") {
+      // Decoded by the processor: its three planes go up as they are.
+      this.landing.add(f);
+      const epoch = this.epoch;
+      const size = frame.allocationSize();
+      let buf = this.bufs.pop();
+      if (!buf || buf.length < size) buf = new Uint8Array(size);
+      const data = buf;
+      frame
+        .copyTo(data)
+        .then((at) => {
+          this.landing.delete(f);
+          if (this.closed) return;
+          this.pic.planes(slot, data, at, frame.codedWidth, frame.codedHeight, !!frame.colorSpace?.fullRange);
+          this.held.set(f, slot);
+          this.onPicture();
+        })
+        .catch(() => {
+          this.landing.delete(f);
+          if (!this.closed) this.free.push(slot);
+        })
+        .finally(() => {
+          frame.close();
+          if (this.bufs.length < 6) this.bufs.push(data);
+          if (epoch === this.epoch) this.pump();
+        });
+    } else {
+      this.pic.frame(slot, frame);
+      frame.close();
+      this.held.set(f, slot);
+      this.onPicture();
+    }
+    this.pump();
+  }
+
+  /** The textures are gone (the card was reset): so is everything in them. */
+  close() {
+    this.closed = true;
+    this.epoch++;
+    try {
+      if (this.dec && this.dec.state !== "closed") this.dec.close();
+    } catch {
+      /* already gone */
+    }
+    this.dec = null;
+    this.held.clear();
+    this.free.length = 0;
+    this.bufs.length = 0;
+  }
+}

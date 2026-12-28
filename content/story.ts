@@ -46,6 +46,7 @@ export const DOOR = {
   how: "Scroll, drag or use the arrow keys. Or press play.",
   read: "Rather read it?",
   loading: "Getting the film ready",
+  sorry: "This browser can’t play the film. The whole story is below, in words.",
 };
 
 export type ChapterId =
@@ -174,7 +175,8 @@ export const CHAPTERS: StoryChapter[] = [
     name: "AI automation",
     kicker: "AI automation",
     title: "Sam gets a reply in one minute.",
-    line: "The assistant offers three times to come and measure. Anything it can’t answer, it hands to you.",
+    line: "The assistant offers three times to come and measure.",
+    beat: "What it can’t answer, it hands to you.",
     scene:
       "A large white speech bubble stands over the line. At 7:41pm it answers Sam and offers three times; Sam picks Wednesday at 2pm. The hall goes dark for 3:12am, and only the bubble stays lit: Aroha has asked about council consent, so it says a person will reply by 10am and puts the question on a shelf marked For you.",
     machine: "new",
@@ -242,9 +244,6 @@ export const COUNTER = {
     admin: "In the admin",
     followup: "After the job",
   },
-  yours: "Yours",
-  drop: "Send an enquiry",
-  dropShort: "Send one",
 };
 
 export type PartId = "phone" | "inbox" | "admin" | "ending" | "owner" | "site" | "reply" | "shelf" | "booking" | "quote" | "invoice" | "followup" | "you";

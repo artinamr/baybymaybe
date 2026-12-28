@@ -5,8 +5,6 @@
  * chunk owns `film` and fills in `cmd` once it is running.
  */
 
-export type Quality = 0 | 1 | 2;
-
 export const film = {
   /** The scroll's film clock (screens of scroll) and the smoothed one everything draws from. */
   P: 0,
@@ -14,24 +12,21 @@ export const film = {
   /** Viewport (stable: a phone's toolbars hiding don't change it). */
   vw: 1440,
   vh: 900,
-  /** 0..1 how ready the film is (chunk, world, shaders, first frames). */
+  /** 0..1 how ready the film is (its script, the first stretch of footage, the decoder). */
   progress: 0,
   ready: false,
-  /** WebGL could not start: the page shows the transcript instead. */
+  /** Nothing here can play it: the page shows the transcript instead. */
   failed: false,
   /** The door was passed (the film runs, the page scrolls). */
   started: false,
   playing: false,
+  /** How much the picture holds the clock back (0: not at all, 1: it stands), while footage is on its way. */
+  wait: 0,
   /** Sound wanted (the door's choice, the toggle). */
   sound: false,
   /** Counters (the film's own customers). */
   lost: { website: 0, inbox: 0, admin: 0, followup: 0 },
   kept: 0,
-  yoursIn: 0,
-  yoursLost: 0,
-  yoursKept: 0,
-  /** Rendering tier: 0 phone / low, 1 laptop, 2 strong. */
-  quality: 1 as Quality,
   reduced: false,
 };
 
@@ -43,7 +38,6 @@ export const cmd: {
   next: () => void;
   prev: () => void;
   goto: (P: number) => void;
-  drop: () => void;
   sound: (on: boolean) => void;
 } = {
   play: () => {},
@@ -52,7 +46,6 @@ export const cmd: {
   next: () => {},
   prev: () => {},
   goto: () => {},
-  drop: () => {},
   sound: () => {},
 };
 

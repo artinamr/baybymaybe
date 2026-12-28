@@ -1,7 +1,6 @@
-import type * as THREE from "three";
-import type { World } from "./world";
+import type { Tally } from "./tally";
 import { range } from "./ease";
-import { B } from "./script";
+import { B, SECONDS } from "./script";
 
 /**
  * THE SCORE, made live (Web Audio: no files, nothing licensed). Half of the
@@ -13,16 +12,17 @@ import { B } from "./script";
  *             dusk, waiting, a cold minor for the night, a sour cluster for
  *             the admin, a low drone a year on; at the turn, nothing; then
  *             lydian, major, warm
- *   line      the wheel's ratchet and the belts' hum while the old line runs
- *   wall      thousands of small plates turning: a dry rustle, as loud as
- *             the share of the wall that is moving
+ *   line      the wheel's ratchet and the belts' hum while the old line runs:
+ *             heard as the picture moves, tooth by tooth, and held when it is
+ *   board     its flaps turning over: a dry rustle, as loud as the share of
+ *             them that is moving
  *   lost      a falling tone for every customer who leaves
  *   ticks     the clock, faster as the hours fly past
  *   mail      a tile on the pile for every email the badge counts
  *   presses   iron coming down on paper
- *   storm     twenty-seven thousand tiles going round you, then laid down
- *   turn      the lamps out one by one; silence; a riser; a sub-bass hit as
- *             the wave goes out over the floor
+ *   storm     every fallen tile going round you, then laid down
+ *   turn      the lamps out one by one; silence; a rise; a sub-bass hit as
+ *             day breaks and the new floor goes out from your feet
  *   kept      a bell for every customer who stays, or comes back
  */
 
@@ -53,14 +53,21 @@ function moodAt(P: number): string {
   if (P < 7.8) return "inbox";
   if (P < 10.6) return "admin";
   if (P < 12.8) return "followup";
-  if (P < B.handsOff[1]) return "you";
-  if (P < B.wave[0]) return "silence";
+  if (P < B.handsOff) return "you";
+  if (P < B.day) return "silence";
   if (P < 19.8) return "indigo";
   if (P < 21.8) return "teal";
   if (P < 23.8) return "platform";
   if (P < 25.8) return "gold";
   if (P < 28.0) return "home";
   return "end";
+}
+
+/** How far the wheel has turned by a second of film, in teeth of its ratchet: a steady hand, then it runs down. */
+function teeth(t: number): number {
+  const d = SECONDS.still - SECONDS.handsOff;
+  const w = Math.min(d, Math.max(0, t - SECONDS.handsOff));
+  return 2.4 * (Math.min(t, SECONDS.handsOff) + w - (w * w) / d + (w * w * w) / (3 * d * d));
 }
 
 /** Notes of the current chord's scale for the bells and ticks (pentatonic over the root). */
@@ -84,6 +91,8 @@ export class Score {
   private hum!: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode };
   private wind!: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode };
   private windPan!: StereoPannerNode;
+  private air!: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode };
+  private climb!: { o: OscillatorNode; lp: BiquadFilterNode; g: GainNode };
   private lastMail = 0;
   private mailT = 0;
   private mood = "";
@@ -96,6 +105,12 @@ export class Score {
   private bellsThisSec = 0;
   private pulseAcc = 0;
   private pulseN = 0;
+  /** The second of film heard last, and how fast it runs (1: as it plays). */
+  private prevT = -1;
+  private pace = 0;
+  private tooth = 0;
+  private toothT = 0;
+  private heartAcc = 0;
   private loops: (OscillatorNode | AudioBufferSourceNode)[] = [];
 
   attach(ctx: AudioContext) {
@@ -189,6 +204,23 @@ export class Score {
     this.windPan = c.createStereoPanner();
     this.wind = this.loopNoise(320, 0.7, 0, this.windPan);
     this.windPan.connect(this.bus);
+    // The rise before the day: air, and a note, that climb as the tiles do.
+    this.air = this.loopNoise(200, 3, 0);
+    const o = c.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.value = 110;
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 400;
+    const g = c.createGain();
+    g.gain.value = 0;
+    o.connect(lp).connect(g).connect(this.bus);
+    o.start();
+    this.loops.push(o);
+    this.climb = { o, lp, g };
+    const airSend = c.createGain();
+    airSend.gain.value = 0.6;
+    this.air.g.connect(airSend).connect(this.rev);
     const humSend = c.createGain();
     humSend.gain.value = 0.6;
     this.hum.g.connect(humSend).connect(this.rev);
@@ -435,45 +467,6 @@ export class Score {
     this.click(180, 0.6, 0.6, 0.6, 0, 0, 0.8);
   }
 
-  /** The rise into the flash. */
-  private riser(seconds: number) {
-    const c = this.ctx!;
-    const t = c.currentTime;
-    const src = c.createBufferSource();
-    src.buffer = this.noise;
-    src.loop = true;
-    const bp = c.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.Q.value = 3;
-    bp.frequency.setValueAtTime(200, t);
-    bp.frequency.exponentialRampToValueAtTime(6000, t + seconds);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.22, t + seconds);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.15);
-    src.connect(bp).connect(g).connect(this.bus);
-    const s = c.createGain();
-    s.gain.value = 0.6;
-    g.connect(s).connect(this.rev);
-    src.start(t);
-    src.stop(t + seconds + 0.2);
-    const o = c.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(110, t);
-    o.frequency.exponentialRampToValueAtTime(880, t + seconds);
-    const lp = c.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(400, t);
-    lp.frequency.exponentialRampToValueAtTime(5000, t + seconds);
-    const og = c.createGain();
-    og.gain.setValueAtTime(0.0001, t);
-    og.gain.exponentialRampToValueAtTime(0.05, t + seconds);
-    og.gain.exponentialRampToValueAtTime(0.0001, t + seconds + 0.1);
-    o.connect(lp).connect(og).connect(this.bus);
-    o.start(t);
-    o.stop(t + seconds + 0.15);
-  }
-
   /** A soft thump as a title lands. */
   land() {
     if (!this.ctx || !this.on) return;
@@ -493,13 +486,6 @@ export class Score {
     g.connect(s).connect(this.rev);
     o.start(t);
     o.stop(t + 0.5);
-  }
-
-  /** You dropped one in. */
-  drop() {
-    if (!this.ctx || !this.on) return;
-    this.bell(84, 0, 0.05, 0.9);
-    this.click(2400, 4, 0.12, 0.05);
   }
 
   /* ---- the frame -------------------------------------------------------------- */
@@ -543,7 +529,7 @@ export class Score {
 
   /* ---- the frame -------------------------------------------------------------- */
 
-  update(P: number, w: World, dt: number) {
+  update(P: number, tally: Tally, dt: number) {
     const c = this.ctx;
     if (!c || !this.on) {
       this.prevP = P;
@@ -579,30 +565,44 @@ export class Score {
       if (m === "you") this.theme(false, true);
       if (m === "home") this.theme(true, true);
     }
-    const inOld = P < B.handsOff[1];
-    const silent = P >= B.handsOff[1] && P < B.wave[0];
+    // How fast the film is running: its machines are heard as they move, and are quiet when it is held.
+    const T = tally.t;
+    const speed = this.prevT < 0 || dt <= 0 ? 0 : Math.min(2, Math.abs(T - this.prevT) / dt);
+    this.prevT = T;
+    this.pace += (speed - this.pace) * Math.min(1, dt * 9);
+    const moving = Math.min(1, this.pace);
+    const old = P < B.day;
+    // (The wheel runs down once it is let go.)
+    const running = (1 - range(P, B.handsOff, B.still)) ** 2;
+    const silent = P >= B.handsOff && old;
     // THE SILENCE: the last lamp out, the room held still; nothing at all.
-    const hush = P >= B.lampsOut[1] && P < B.rise[0] + 0.2;
+    const hush = P >= B.still && P < B.tremble;
     this.duck.gain.setTargetAtTime(hush ? 0 : 1, t, hush ? 0.05 : 0.02);
-    // The room: the belts hum under the old way; the new one is nearly quiet.
-    const running = inOld ? 1 : 1 - range(P, ...B.lampsOut);
-    this.hum.g.gain.setTargetAtTime(P < B.wave[0] ? 0.05 * running : 0.014, t, 0.3);
-    this.hum.bp.frequency.setTargetAtTime(P < B.wave[0] ? 74 + 30 * running : 170, t, 0.5);
-    // The wall: its plates, as many as are turning.
-    const act = Math.min(1, w.wall.activity * 3.2);
+    // The room: the belts hum under the old way; the new one is nearly quiet, until its great door rolls back.
+    const door = inW(...B.nDoor) ? moving : 0;
+    this.hum.g.gain.setTargetAtTime(old ? 0.05 * running * (0.35 + 0.65 * moving) : 0.014 + 0.05 * door, t, 0.3);
+    this.hum.bp.frequency.setTargetAtTime(old ? 74 + 30 * running : door ? 64 : 170, t, 0.5);
+    // The board: its flaps, as many as are turning.
+    const act = tally.rustle;
     this.roll.bp.frequency.setTargetAtTime(2100 + 1500 * act, t, 0.08);
     this.roll.g.gain.setTargetAtTime(act * 0.1, t, 0.04);
     if (act > 0.01 && Math.random() < dt * 60 * act) this.click(2400 + Math.random() * 3200, 9, 0.03 + 0.04 * act, 0.016, (Math.random() - 0.5) * 1.5, 0, 0.35);
 
-    // The wheel's ratchet: a dull tick every eighth of a turn.
-    if (running > 0.05 && P < B.lampsOut[1]) {
-      this.pulseAcc += Math.min(dt, 0.1) * 2.4 * running;
-      if (this.pulseAcc >= 1) {
-        this.pulseAcc -= 1;
-        this.pulseN++;
-        const near = P > 12.9 && P < 15.2 ? 1 : 0.32;
-        this.click(this.pulseN % 4 ? 760 : 520, 7, 0.07 * near, 0.03, 0.1, 0, 0.4);
-        if (P > 12.8 && this.pulseN % 4 === 0) this.heartbeat(0.08);
+    // The wheel's ratchet, tooth by tooth.
+    const tooth = Math.floor(teeth(T));
+    if (tooth !== this.tooth) {
+      if (old && Math.abs(tooth - this.tooth) < 12 && t - this.toothT > 0.07) {
+        this.toothT = t;
+        const near = P > 12.9 && P < B.still ? 1 : 0.32;
+        this.click(tooth % 4 ? 760 : 520, 7, 0.07 * near, 0.03, 0.1, 0, 0.4);
+      }
+      this.tooth = tooth;
+    }
+    if (inW(12.8, B.handsOff)) {
+      this.heartAcc += Math.min(dt, 0.1) * 0.6;
+      if (this.heartAcc >= 1) {
+        this.heartAcc -= 1;
+        this.heartbeat(0.08);
       }
     } else if (P >= 18 && P < 27.6) {
       // The new line's rhythm: clear, and unhurried.
@@ -615,70 +615,78 @@ export class Score {
       }
     }
 
-    // The storm: a wind that goes round the room, and clay on clay in it; thickest as they are laid.
-    const up = range(P, B.rise[0] + 0.2, B.rise[1]) * (1 - range(P, B.settle[0], B.settle[1]));
-    const down = range(P, B.wave[0], B.wave[0] + 0.2) * (1 - range(P, B.settle[0], B.settle[1]));
-    this.wind.g.gain.setTargetAtTime(0.13 * up, t, 0.25);
+    // The storm: a wind that goes round the room, and china on china in it; thickest as they are laid.
+    const up = range(P, B.tremble, B.storm) * (1 - range(P, B.calm, B.laid));
+    const down = range(P, B.day, B.day + 0.2) * (1 - range(P, B.calm, B.laid));
+    this.wind.g.gain.setTargetAtTime(0.13 * up * (0.4 + 0.6 * moving), t, 0.25);
     this.wind.bp.frequency.setTargetAtTime(320 + 420 * up + 260 * down + 90 * Math.sin(t * 1.7), t, 0.2);
     this.windPan.pan.setTargetAtTime(Math.sin(t * 1.1) * 0.8 * up, t, 0.15);
-    const clay = up * 10 + down * 26;
+    const clay = (up * 10 + down * 26) * moving;
     if (clay > 0 && Math.random() < dt * clay) this.click(1300 + Math.random() * 2600, 12, 0.03 + 0.05 * down, 0.04, (Math.random() - 0.5) * 1.8, 0, 0.6);
+    // The rise before the day: it climbs as they do, whatever the pace, and stops as day breaks.
+    const k = inW(B.rise, B.day) ? range(P, B.rise, B.day) : 0;
+    const v = k * k * (0.3 + 0.7 * moving);
+    this.air.g.gain.setTargetAtTime(0.2 * v, t, k ? 0.12 : 0.04);
+    this.air.bp.frequency.setTargetAtTime(200 * Math.pow(30, k), t, 0.08);
+    this.climb.g.gain.setTargetAtTime(0.045 * v, t, k ? 0.12 : 0.03);
+    this.climb.o.frequency.setTargetAtTime(110 * Math.pow(8, k), t, 0.08);
+    this.climb.lp.frequency.setTargetAtTime(400 * Math.pow(12, k), t, 0.08);
     // The night's email, one tile on another.
-    const mail = w.jobs.unread;
+    const mail = tally.unread;
     if (fwd && mail > this.lastMail && t - this.mailT > 0.035) {
       this.mailT = t;
       this.click(900 + Math.random() * 700, 8, 0.07, 0.04, (Math.random() - 0.5) * 0.4, 0, 0.35);
     }
     this.lastMail = mail;
 
-    // Events from the world.
+    // What just happened to the film's customers.
     this.secT += dt;
     if (this.secT > 1) {
       this.secT = 0;
       this.lostThisSec = 0;
       this.bellsThisSec = 0;
     }
-    const cam = w.camera;
-    const panOf = (p: THREE.Vector3) => Math.max(-1, Math.min(1, p.clone().project(cam).x * 0.8));
-    for (const e of w.events) {
+    for (const e of tally.beats) {
       if (e.type === "lost" && !silent) {
         if (this.lostThisSec < 7 && t - this.lastLost > 0.05) {
           this.lostThisSec++;
           this.lastLost = t;
-          this.fallTone(panOf(e.pos), e.user);
+          this.fallTone(e.pan);
           // China on stone, when it gets there.
-          this.click(1900 + Math.random() * 900, 12, 0.1, 0.05, panOf(e.pos), 0.62, 0.5);
+          this.click(1900 + Math.random() * 900, 12, 0.1, 0.05, e.pan, 0.62, 0.5);
         }
-      } else if (e.type === "land") {
-        this.click(1200 + Math.random() * 500, 9, 0.06, 0.04, panOf(e.pos), 0.5, 0.4);
       } else if (e.type === "kept") {
         if (this.bellsThisSec < 4) {
           this.bellsThisSec++;
           const root = MOODS[this.mood]?.notes[0] ?? 41;
           const note = root + 36 + PENTA[Math.floor(Math.random() * PENTA.length)] + (Math.random() < 0.3 ? 12 : 0);
-          this.bell(note, panOf(e.pos), e.user ? 0.12 : 0.06);
+          this.bell(note, e.pan, 0.06);
         }
       }
     }
 
     /* the old way */
     if (crossed(B.tap)) this.tap();
-    if (crossed(B.open[0])) {
+    // The shutter sticks, and then it goes up.
+    if (crossed(B.stuck)) this.clang(96, 0.05, 0.3, 0.2);
+    if (crossed(B.open)) {
       this.whoosh(0.9, 0.2, 0.08);
-      for (let i = 0; i < 6; i++) this.click(900 + i * 120, 8, 0.08, 0.025, 0.2, i * 0.07, 0.3);
+      for (let i = 0; i < 9; i++) this.click(900 + i * 90, 8, 0.08, 0.025, 0.2, i * 0.075, 0.3);
     }
     if (crossed(B.land)) {
       this.click(240, 2, 0.3, 0.09, 0.1, 0, 0.35);
       this.click(1500, 9, 0.12, 0.05, 0.1, 0, 0.5);
     }
-    if (crossed(B.out[0])) this.whoosh(0.7, 0.2, 0.05);
-    for (const [a, z] of B.type)
-      for (let i = 0; i < 5; i++)
-        if (crossed(a + ((i + 0.5) / 5) * (z - a))) {
-          this.click(110, 1.2, 0.5, 0.12, 0.15, 0, 0.35);
-          this.clang(52, 0.05, 0.4, 0.15);
-          this.click(1300, 4, 0.1, 0.03, 0.15, 0, 0.35);
-        }
+    if (crossed(B.out)) this.whoosh(0.7, 0.2, 0.05);
+    // The presses: a blow, and the iron going back up.
+    B.stamp.forEach((s, i) => {
+      if (!crossed(s)) return;
+      const pan = -0.15 + i * 0.15;
+      this.click(110, 1.2, 0.5, 0.12, pan, 0, 0.35);
+      this.clang(52, 0.07, 0.5, pan);
+      this.click(1300, 4, 0.12, 0.03, pan, 0, 0.35);
+      this.click(620, 6, 0.06, 0.05, pan, 0.34, 0.4);
+    });
     for (const [a, z] of B.move) {
       if (crossed(a)) this.whoosh(0.8, 0.1, 0.05);
       if (crossed(z)) this.click(1500, 9, 0.1, 0.05, 0.2, 0, 0.45);
@@ -688,14 +696,14 @@ export class Score {
       this.click(120, 1.2, 0.5, 0.12, 0.1);
     }
     if (crossed(B.fall[0])) this.fallTone(0.2, true);
-    if (crossed(B.fall[1] - 0.06)) {
+    if (crossed(B.fall[1])) {
       for (let i = 0; i < 7; i++) this.click(1100 + Math.random() * 1900, 10, 0.12 - i * 0.012, 0.05, 0.2, i * 0.06 + Math.random() * 0.03, 0.6);
     }
 
     // The clock: through the night, faster as the hours fly; 3am.
-    if (inW(4.9, 7.2) || inW(B.nNight[0], B.nNight[1])) {
-      const speed = Math.min(1, Math.abs(P - prev) / Math.max(dt, 1e-3) / 0.3);
-      this.tickAcc += dt * (1 + 9 * speed * (inW(5.6, 6.96) || inW(B.nNight[0], B.nNight[1]) ? 1 : 0.2));
+    const night = inW(...B.night) || inW(...B.nNight);
+    if (night || inW(4.9, 7.2)) {
+      this.tickAcc += dt * (1 + 9 * moving * (night ? 1 : 0.2));
       while (this.tickAcc > 1) {
         this.tickAcc -= 1;
         this.tickN++;
@@ -704,31 +712,33 @@ export class Score {
     }
 
     /* the turn */
-    if (crossed(B.handsOff[0])) this.theme(false, true);
-    for (let i = 0; i < 8; i++)
-      if (crossed(B.lampsOut[0] + (i / 7) * (B.lampsOut[1] - B.lampsOut[0] - 0.04) * (i === 7 ? 1.06 : 0.86))) {
+    if (crossed(B.handsOff)) this.theme(false, true);
+    for (let i = 0; i < 12; i++)
+      if (crossed(B.lampsOut[0] + Math.pow(i / 11, 0.9) * (B.lampsOut[1] - B.lampsOut[0]))) {
         this.click(320, 3, 0.34, 0.05, i % 2 ? 0.5 : -0.5, 0, 0.8);
         this.click(2100, 8, 0.1, 0.03, i % 2 ? 0.5 : -0.5, 0.01, 0.6);
       }
-    if (crossed(B.rise[0] + 0.22)) this.riser(Math.max(2.4, (B.wave[0] - B.rise[0] - 0.22) * 7));
-    if (crossed(B.wave[0])) {
+    if (crossed(B.day)) {
       this.hit();
       this.theme(true);
     }
-    if (crossed(B.settle[1])) {
+    if (crossed(B.laid)) {
       this.bell(74, 0, 0.1, 4);
       this.bell(81, -0.3, 0.07, 4);
       this.bell(86, 0.3, 0.05, 4);
     }
 
     /* the new way */
-    for (const k of [B.nTap, B.nPick, B.nAccept, B.nPaid, B.nBooked, 24.02, 24.08, 24.14, 24.2, 24.26]) if (crossed(k)) this.tap();
-    if (crossed(B.nSent) || crossed(B.nBook) || crossed(B.nQuote) || crossed(B.nInvoice)) this.whoosh(0.7, 0.2, 0.035);
+    for (const k of [B.nTap, B.nPick, ...B.nStamp, B.nBooked]) if (crossed(k)) this.tap();
+    for (const k of [B.nSent, ...B.nFill]) if (crossed(k)) this.whoosh(0.7, 0.2, 0.035);
     if (crossed(B.nReply)) this.ping(true, 0.06);
     if (crossed(B.nAsk)) this.ping(false, 0.04);
-    if (crossed(B.nPaid)) this.ping(true, 0.07);
-    if (crossed(B.nRemind)) this.ping(true, 0.05);
-    // Six o'clock: the lamp clicks off.
+    if (crossed(B.nAnswer)) this.ping(true, 0.045);
+    if (crossed(B.nStamp[2])) this.ping(true, 0.07);
+    if (crossed(B.nReview)) this.ping(false, 0.045);
+    B.nStars.forEach((s, i) => crossed(s) && this.bell(74 + PENTA[i], 0.2, 0.06, 1.8));
+    if (crossed(B.nThanks) || crossed(B.nRemind)) this.ping(true, 0.05);
+    // The lamp clicks off, and the door rolls back.
     if (crossed(B.nLamp)) {
       this.click(3000, 3, 0.25, 0.02);
       this.click(1800, 3, 0.18, 0.03, 0, 0.05);
