@@ -1,0 +1,21 @@
+// how busy the graphics card is (3D, video decode, copy) while the film rests, plays and is scrolled at the ceiling
+import { open, sleep } from "./chrome.mjs";
+import { execFile } from "node:child_process";
+const q = process.argv[2] || "";
+const load = (s) => new Promise((ok) => execFile("powershell", ["-NoProfile", "-Command", `$c = Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -SampleInterval 1 -MaxSamples ${s}; $h=@{}; foreach($x in $c){ foreach($v in $x.CounterSamples){ if($v.CookedValue -gt 0.05){ $k = if($v.InstanceName -match 'engtype_(.*)$'){$matches[1]}; $h[$k] += $v.CookedValue/${s} } } }; ($h.GetEnumerator() | Sort-Object Value -Descending | ForEach-Object { '{0} {1:N0}%' -f $_.Key,$_.Value }) -join ', '; 'cpu ' + (Get-CimInstance Win32_Processor).LoadPercentage + '%'`], (e, o) => ok(o.trim().replace(/\r?\n/g, " | "))));
+const { b, p } = await open();
+await p.goto(`http://127.0.0.1:3141/?at=6${q ? "&" + q : ""}`);
+await p.waitForFunction("window.READY || window.FAILED", { timeout: 60000 });
+await sleep(5000);
+await p.mouse.move(8, 1000);
+await p.evaluate(() => { window.g = []; let l = 0; const f = (n) => { if (l) g.push(n - l); l = n; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+const gaps = () => p.evaluate(() => { const a = g.splice(0).sort((x, y) => x - y); return `${a.length} frames, median ${a[a.length >> 1].toFixed(1)}, p95 ${a[Math.floor(a.length * 0.95)].toFixed(1)}, worst ${a.at(-1).toFixed(1)}`; });
+console.log("at rest   ", await load(3), "|", await gaps());
+let on = true;
+const wheel = (async () => { while (on) { await p.mouse.wheel({ deltaY: 260 }); await sleep(30); } })();
+await sleep(800); await gaps();
+console.log("scrolled  ", await load(4), "|", await gaps());
+const s = await p.evaluate(() => window.__story.state());
+console.log("decodes", s.fps.toFixed(0), "ready", s.ready, "wait", s.wait.toFixed(2), "canvas", s.canvas.join("x"));
+on = false; await wheel;
+await b.close();

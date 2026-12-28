@@ -1,0 +1,32 @@
+// doortrace.mjs <base> [cpu]: what keeps the page (and the card's process) busy in the first two seconds after the click
+import fs from "node:fs";
+import { createRequire } from "node:module";
+const require = createRequire("C:/Nerodyn/wt/story/package.json");
+const puppeteer = require("puppeteer-core");
+const [, , base, cpu = "1"] = process.argv;
+const b = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, protocolTimeout: 120000, args: ["--no-sandbox", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"], defaultViewport: { width: 1440, height: 810 } });
+const p = await b.newPage();
+await p.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+if (process.env.CSS) await p.addStyleTag({ content: process.env.CSS });
+await p.waitForFunction(() => window.__story?.state().door?.full, { timeout: 60000 });
+await new Promise((r) => setTimeout(r, 1500));
+if (+cpu > 1) await (await p.createCDPSession()).send("Emulation.setCPUThrottlingRate", { rate: +cpu });
+await p.evaluate(() => {
+  window.G = []; let last = 0;
+  const f = (now) => { if (last) window.G.push([now, now - last, window.__story.state().kind, window.__story.state().t]); last = now; requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+});
+await p.tracing.start({ categories: ["devtools.timeline", "toplevel", "gpu", "blink.user_timing", "cc", "viz"] });
+await p.evaluate(() => { performance.mark("click"); [...document.querySelectorAll(".st-btn")].pop().click(); });
+await new Promise((r) => setTimeout(r, 2200));
+const buf = await p.tracing.stop();
+const G = await p.evaluate(() => window.G);
+await b.close();
+const ev = JSON.parse(Buffer.from(buf).toString()).traceEvents;
+const names = {};
+for (const e of ev) if (e.name === "thread_name") names[`${e.pid}.${e.tid}`] = e.args.name;
+const click = ev.find((e) => e.name === "click" && e.cat?.includes("user_timing"))?.ts;
+const long = ev.filter((e) => e.ph === "X" && e.dur > 12000 && e.ts > click - 1e4).sort((a, b2) => a.ts - b2.ts);
+for (const e of long.filter((x) => !/VSync/.test(names[`${x.pid}.${x.tid}`] ?? "") && /Renderer|Gpu|Compositor/.test(names[`${x.pid}.${x.tid}`] ?? "") && !/^(Scheduler::RunTask|Graphics.Pipeline|ThreadControllerImpl::RunTask|SkiaOutputDevice->Sch|SkiaOutputSurfaceImplOnGpu::Swap)/.test(x.name))) console.log(((e.ts - click) / 1000).toFixed(0).padStart(6), (e.dur / 1000).toFixed(1).padStart(6), (names[`${e.pid}.${e.tid}`] ?? "?").padEnd(26), e.name, JSON.stringify(e.args?.data ?? e.args ?? {}).slice(0, 130));
+const g0 = G.filter((g) => g[1] > 24);
+console.log("gaps over 24 ms:", g0.map((g) => `${g[1].toFixed(0)}@${g[3].toFixed(2)}(${g[2]})`).join(" "));

@@ -1,0 +1,120 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" width="1920" height="1080"></canvas>
+<script type="module">
+const canvas = document.getElementById("c");
+const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
+function units264(u8) {
+  // Annex B: access units, [offset, size, key]
+  const nals = [];
+  let i = 0;
+  while (i + 3 < u8.length) {
+    if (u8[i] === 0 && u8[i + 1] === 0 && (u8[i + 2] === 1 || (u8[i + 2] === 0 && u8[i + 3] === 1))) {
+      const s = u8[i + 2] === 1 ? 3 : 4;
+      nals.push([i, u8[i + s] & 31, u8[i + s + 1]]);
+      i += s + 1;
+    } else i++;
+  }
+  const out = [];
+  let start = 0, vcl = false, key = false;
+  for (const [o, t, b] of nals) {
+    const first = (t === 1 || t === 5) && (b & 0x80);
+    if (vcl && (t === 9 || t === 7 || t === 8 || t === 6 || first)) {
+      out.push([start, o - start, key]);
+      start = o;
+      vcl = false;
+      key = false;
+    }
+    if (t === 1 || t === 5) { vcl = true; if (t === 5) key = true; }
+  }
+  out.push([start, u8.length - start, key]);
+  return out;
+}
+function unitsIvf(u8) {
+  const dv = new DataView(u8.buffer);
+  let o = dv.getUint16(6, true);
+  const out = [];
+  while (o + 12 <= u8.length) {
+    const s = dv.getUint32(o, true);
+    // key: has a sequence header OBU (type 1)
+    let p = o + 12, key = false;
+    while (p < o + 12 + s) {
+      const h = u8[p], type = (h >> 3) & 15, ext = h & 4, hs = h & 2;
+      p += ext ? 2 : 1;
+      let len = 0;
+      if (hs) { let k = 0; for (;;) { const b = u8[p++]; len |= (b & 127) << (7 * k++); if (!(b & 128)) break; } }
+      if (type === 1) key = true;
+      p += len;
+    }
+    out.push([o + 12, s, key]);
+    o += 12 + s;
+  }
+  return out;
+}
+window.bench = async (file, codec, opts) => {
+  const u8 = new Uint8Array(await (await fetch(file)).arrayBuffer());
+  const units = file.endsWith(".ivf") ? unitsIvf(u8) : units264(u8);
+  const res = { file, n: units.length, keys: units.filter((u) => u[2]).length };
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const up = [], cp = [];
+  let got = 0, firstAt = 0, err = null, fmt = null, cs = null, order = true, last = -1;
+  const feedAt = [];
+  const lat = [];
+  const buf = new Uint8Array(1920 * 1152 * 2);
+  const pend = [];
+  const dec = new VideoDecoder({
+    output: (f) => {
+      const now = performance.now();
+      if (!got) { firstAt = now; fmt = f.format; cs = f.colorSpace.toJSON(); res.coded = [f.codedWidth, f.codedHeight, f.displayWidth, f.displayHeight]; }
+      const idx = Math.round(f.timestamp / 16667);
+      if (idx < last) order = false;
+      last = idx;
+      lat.push(now - feedAt[idx % units.length]);
+      got++;
+      if (opts.upload === "tex") {
+        const a = performance.now();
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, f);
+        up.push(performance.now() - a);
+        f.close();
+      } else if (opts.upload === "copy") {
+        const a = performance.now();
+        pend.push(f.copyTo(buf).then(() => { cp.push(performance.now() - a); f.close(); }));
+      } else f.close();
+    },
+    error: (e) => (err = String(e)),
+  });
+  const cfg = { codec, codedWidth: 1920, codedHeight: 1152, optimizeForLatency: !!opts.lat };
+  if (opts.hw) cfg.hardwareAcceleration = opts.hw;
+  const sup = await VideoDecoder.isConfigSupported(cfg);
+  if (!sup.supported) return { ...res, unsupported: true };
+  dec.configure(cfg);
+  const loops = opts.loops ?? 2;
+  const t0 = performance.now();
+  let fed = 0;
+  let longest = 0, lastTick = performance.now();
+  const total = units.length * loops;
+  while (fed < total && !err) {
+    while (dec.decodeQueueSize < (opts.queue ?? 12) && fed < total) {
+      const [o, s, k] = units[fed % units.length];
+      feedAt[fed % units.length] = performance.now();
+      dec.decode(new EncodedVideoChunk({ type: k ? "key" : "delta", timestamp: fed * 16667, data: u8.subarray(o, o + s) }));
+      fed++;
+    }
+    await new Promise((r) => { dec.ondequeue = r; setTimeout(r, 4); });
+    const n = performance.now();
+    longest = Math.max(longest, n - lastTick);
+    lastTick = n;
+  }
+  await dec.flush().catch((e) => (err = String(e)));
+  await Promise.all(pend);
+  gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  const t1 = performance.now();
+  dec.close();
+  const q = (a, p) => (a.length ? +a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(2) : null);
+  gl.deleteTexture(tex);
+  return { ...res, got, err, order, fmt, cs, first: +(firstAt - t0).toFixed(0), fps: +((got / (t1 - t0)) * 1000).toFixed(0), uploadMed: q(up, 0.5), upload95: q(up, 0.95), copyMed: q(cp, 0.5), latMed: q(lat, 0.5), lat95: q(lat, 0.95), longest: +longest.toFixed(0) };
+};
+window.ready = true;
+</script>
