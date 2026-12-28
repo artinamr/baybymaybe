@@ -48,7 +48,20 @@ def _turn(m, night, day):
     big = m.noise(0.22, 6, 0.6, vec=P)
     col = day.get("color", (0.80, 0.79, 0.765))
     c = m.mix(big, tuple(a * 0.93 for a in col), col)
-    if day.get("scan"):
+    if day.get("timber"):
+        # (Each blade takes its boards from another part of the tree.)
+        i = m.attr("id")
+        at = m.node("ShaderNodeVectorMath", operation="ADD")
+        ox, oy, oz = m.xyz(m.coord("Object"))
+        m.put(at.inputs[0], m.vec(oy, ox, oz))                     # (the boards run the length of a blade)
+        m.put(at.inputs[1], m.vec(m.mul(i, 1.737), m.mul(i, 0.4413), 0.0))
+        sc, r, nn = scan(m, day["timber"], day.get("scale", 0.55), 0.8, vec=at.outputs[0])
+        h = m.node("ShaderNodeHueSaturation")
+        m.put(h.inputs["Saturation"], L.K("wood.sat", 0.80))
+        m.put(h.inputs["Value"], m.mul(L.K("wood.val", 1.0), m.ramp(m.noise(0.9, 3, 0.6, vec=m.scaled(at.outputs[0], (0.22, 3.0, 1.0))), 0.82, 1.16, 0.3, 0.7)))
+        m.put(h.inputs["Color"], sc)
+        d = m.bsdf(h.outputs[0], m.ramp(r, 0.34, 0.62), normal=nn, spec=0.45)
+    elif day.get("scan"):
         sc, r, nn = scan(m, day["scan"], day.get("scale", 0.16), 0.5)
         c = m.mix(0.82, sc, c)
         d = m.bsdf(c, m.ramp(r, 0.55, 0.9), normal=nn, spec=0.35)
@@ -80,6 +93,7 @@ def shed(k):
 
 
 WHITE = dict(color=(0.79, 0.785, 0.765), rough=0.40)
+TIMBER = dict(timber="japanese_cedar_planks")
 
 
 @lru_cache(None)
@@ -121,7 +135,7 @@ def lacquer(name="lacquer", color=(0.0055, 0.0058, 0.0072), wear=0.22, dust=0.22
     r = m.mixf(e, r, 0.42)
     r = m.mixf(d, r, 0.72)
     b = m.bsdf(c, r, m.mul(e, 0.85), normal=m.bump(fine, 0.035, 0.004), spec=0.5, coat=m.sub(0.7, m.mul(m.math("MAXIMUM", d, e), 0.7)), coat_rough=0.07)
-    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else WHITE) if day else None)
+    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else TIMBER if day == "timber" else WHITE) if day else None)
     return m.done()
 
 
@@ -260,9 +274,27 @@ def _china(m, fresh=0.0):
     m.shed = m.node("ShaderNodeValue")
     m.shed.outputs[0].default_value = fresh
     SHED.append(m.shed)
-    warm = m.mix(m.shed.outputs[0], warm, m.mix(w, (0.79, 0.775, 0.742), (0.87, 0.86, 0.83)))
+    # By day each is its own white: chalk, oyster, a few of them stone. (What a wall of handmade tiles has, and a painted one has not.)
+    v = m.add(tone, m.mul(m.sub(n, 0.5), 0.35))
+    lo, md, hi = L.K("tile.lo", (0.635, 0.606, 0.560)), L.K("tile.md", (0.735, 0.712, 0.668)), L.K("tile.hi", (0.805, 0.788, 0.748))
+    day = m.mix(m.ramp(v, 0, 1, 0.02, 0.36), lo, md)
+    day = m.mix(m.ramp(v, 0, 1, 0.36, 0.98), day, hi)
+    warm = m.mix(m.shed.outputs[0], warm, day)
     ripple = m.add(m.noise(5.5, 2, 0.5), m.mul(m.noise(60, 3, 0.6), 0.05))
-    return warm, m.ramp(n, 0.32, 0.46, 0.3, 0.7), m.bump(ripple, 0.10, 0.012)
+    glaze = m.bump(ripple, L.K("tile.ripple", 0.10), 0.012)
+    # No two of them lie quite the same: the light runs over them in pieces.
+    wn = m.node("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+    m.put(wn.inputs["Vector"], m.vec(tone, m.attr("id"), 0.37))
+    off, sc, ad = (m.node("ShaderNodeVectorMath", operation=o) for o in ("SUBTRACT", "SCALE", "ADD"))
+    m.put(off.inputs[0], wn.outputs["Color"])
+    m.put(off.inputs[1], (0.5, 0.5, 0.5))
+    m.put(sc.inputs[0], off.outputs[0])
+    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.05)))
+    m.put(ad.inputs[0], glaze)
+    m.put(ad.inputs[1], sc.outputs[0])
+    nz = m.node("ShaderNodeVectorMath", operation="NORMALIZE")
+    m.put(nz.inputs[0], ad.outputs[0])
+    return warm, m.ramp(n, 0.32, 0.46, 0.3, 0.7), nz.outputs[0]
 
 
 @lru_cache(None)

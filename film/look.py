@@ -281,13 +281,13 @@ def at(t, w):
     r.sun.data.angle = math.radians(1.0)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
-    r.sky.data.energy = 12000.0 * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
+    r.sky.data.energy = L.K("sky", 12000.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
-    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 2.05 * (1 - 0.45 * late), q))
+    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, L.K("bg", 2.05) * (1 - 0.45 * late), q))
     if 88 < t < 97:
         h.fog(s5(t, 90.7, 91.9), (0.62, 0.78, 1.0), 0.012 + 0.20 * q)
     # --- the finishes ------------------------------------------------------------------------

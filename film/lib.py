@@ -476,6 +476,17 @@ def slerp(a, b, t):
 # --------------------------------------------------------------------------
 # materials, written as expressions
 # --------------------------------------------------------------------------
+# Numbers to try from outside, without touching the film: shot.py -- try=sky:5000/tile.tilt:1.5
+TRY = {}
+
+
+def K(name, v):
+    x = TRY.get(name)
+    if x is None:
+        return v
+    return tuple(float(q) for q in x.split(",")) if "," in x else float(x)
+
+
 class Mat:
     """
     A node material with a short way of writing it:

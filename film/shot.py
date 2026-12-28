@@ -29,6 +29,7 @@ if "tool" in A:          # (the farm runs only this file: tool=jolts hands over 
 
     runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", A["tool"] + ".py"), run_name="__main__")
     sys.exit(0)
+L.TRY.update(q.split(":", 1) for q in A.get("try", "").split("/") if q)
 OUT = os.path.abspath(A["out"])
 W = int(A.get("w", 960))
 SPP = int(A.get("spp", 16))

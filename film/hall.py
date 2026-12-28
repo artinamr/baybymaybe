@@ -183,10 +183,11 @@ class Hall:
         self.blade_w = BAY / 5
         prof = [(-0.5, 0.0), (-0.42, 0.05), (0.0, 0.085), (0.42, 0.05), (0.5, 0.0), (0.42, -0.012), (-0.42, -0.012)]
         prof = [(x * self.blade_w * 1.05, z) for x, z in prof]
-        blade = L.extrude("blade", prof, depth, 0.004, 1, axis="Y", mats=[M.lacquer("blade", (0.02, 0.02, 0.022), 0.2, 0.7, True, True)])
+        blade = L.extrude("blade", prof, depth, 0.004, 1, axis="Y", mats=[M.lacquer("blade", (0.02, 0.02, 0.022), 0.2, 0.7, True, "timber")])
         xs = np.arange(-7 * 5, 7 * 5) * self.blade_w + self.blade_w / 2
         self.blade_x = xs
         self.blades = L.Copies("louvres", blade, len(xs), c)
+        self.blades.set(id=np.arange(len(xs)))
         self.blade_y = yc
         self.open_roof(np.zeros(len(xs)))
 

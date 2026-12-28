@@ -23,6 +23,7 @@ TEX = {
     "brown_leather": ("2k", ("diff", "nor", "rough")),
     "dark_wooden_planks": ("4k", ("diff", "nor", "rough")),
     "plastered_wall_04": ("4k", ("diff", "nor", "rough")),
+    "japanese_cedar_planks": ("4k", ("diff", "nor", "rough")),
     "rust_coarse_01": ("2k", ("diff", "nor", "rough")),
     "cotton_jersey": ("2k", ("nor",)),
     "rough_linen": ("2k", ("nor",)),
