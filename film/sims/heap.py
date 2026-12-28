@@ -71,7 +71,9 @@ def ground(F):
     rw.solver_iterations = 16
     rw.point_cache.frame_end = F
     rigid([mound], "PASSIVE", "MESH", friction=1.0, use_margin=True, collision_margin=0.0)
-    rigid([fl], "PASSIVE", "BOX", friction=0.9)
+    dk = L.obj("deck", L.box("deck", *lost.DECK[3:]))
+    dk.location = (lost.DECK[0] - lost.HEAP_X, lost.DECK[1] - lost.HEAP_Y, lost.DECK[2])
+    rigid([fl, dk], "PASSIVE", "BOX", friction=0.9)
     p, q = lost.beside_heap()
     rigid(tiles(p - [lost.HEAP_X, lost.HEAP_Y, 0], q, "by"), "PASSIVE", "BOX", friction=0.95, use_margin=True, collision_margin=0.0)
     print("beside it", len(p), flush=True)
@@ -98,7 +100,7 @@ def main():
         rr = np.sqrt((np.arange(m) + rng.uniform(0.2, 0.8)) / m) * wide
         for q in range(m):
             lx, ly = rr[q] * np.cos(a[q]), rr[q] * np.sin(a[q]) / 1.12
-            top = 1.95 * np.exp(-((rr[q] / 2.15) ** 2)) * (CORE + (1 - CORE) * k / N) + 0.15 + 0.35 * max(0.0, ly - 2.0)
+            top = 1.95 * np.exp(-((rr[q] / 2.15) ** 2)) * (CORE + (1 - CORE) * k / N) + 0.15 + 0.5 * max(0.0, ly - 1.3)
             t = L.quat_axis(rng.normal(size=3), np.array(rng.normal(0, 0.40)))
             b = L.quat_axis(np.array([1.0, 0, 0]), np.array(np.pi / 2 * rng.choice([-1, -1, 1])))
             P.append((lx, ly, top + 0.6 + GAP * sheet + rng.uniform(-0.12, 0.12)))

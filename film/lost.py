@@ -11,7 +11,8 @@ import mats as M
 import tile as TL
 
 HEAP_X = 27.75
-HEAP_Y = 0.75
+HEAP_Y = 1.50           # (a little behind the line: what falls off it lands on the side we see)
+DECK = (-16.75, -0.8, 0.45, 82.5, 6.8, 0.9)      # the old deck: its middle and its size
 CORE = 0.70            # (how high the mound beneath it stands, of 1.95 m)
 DATA = os.path.join(L.HERE, "data")
 
@@ -98,7 +99,7 @@ def rule(zone, seed, n):
 def heap():
     """The paid jobs under the broken end, as they were poured (sims/heap.py). No two cut through each other."""
     z = np.load(os.path.join(DATA, "heap.npz"))
-    return z["pos"].astype(float) + np.array([HEAP_X, 0.75, 0.0]), z["rot"].astype(float)
+    return z["pos"].astype(float) + np.array([HEAP_X, HEAP_Y, 0.0]), z["rot"].astype(float)
 
 
 def drifts(reps=range(-3, 4)):
@@ -151,7 +152,7 @@ class Lost:
             x = np.arange(-LX / 2 + min(reps) * LX, LX / 2 + max(reps) * LX + 0.01, 0.20) + sh
             clay_bed("bed." + nme, lambda X, Y, f=f, sh=sh, dy=dy: f(X - sh, Y - dy), x, np.linspace(y0, y1, 90) + dy, self.bed)
         a = np.linspace(-3.4, 3.4, 60)
-        clay_bed("bed.heap", pile, a, a / 1.12, self.bed, fade=0.9).location = (HEAP_X, 0.75, 0)
+        clay_bed("bed.heap", pile, a, a / 1.12, self.bed, fade=0.9).location = (HEAP_X, HEAP_Y, 0)
 
     def pose(self, t):
         """The last jobs come down on the heap, and it gives (sims/fall.py)."""
