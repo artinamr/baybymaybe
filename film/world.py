@@ -240,6 +240,8 @@ class World:
         self.board.pose(t)
         blow = t >= ST.SHAKE
         old = t < ST.SINK[1] + 0.05
+        if self.lost:
+            self.lost.pose(t)
         if blow and self.storm is None and self.lost:
             self.pose_old(ST.SHAKE)
             bpy.context.view_layer.update()

@@ -99,11 +99,11 @@ def up(m, lo=0.55, hi=0.95):
 
 
 def edges(m, amount=0.5, scale=7.0):
-    """1 where an edge has been rubbed bare."""
+    """1 where an edge has been rubbed bare: in long runs that come and go softly (short ones read as dashes from afar)."""
     g = m.node("ShaderNodeNewGeometry")
     p = m.ramp(g.outputs["Pointiness"], 0, 1, 0.505, 0.56)
-    n = m.noise(scale, 8, 0.66)
-    return m.math("MULTIPLY", m.ramp(m.add(p, m.mul(m.sub(n, 0.5), 1.5)), 0, 1, 1.05 - amount * 0.7, 1.35 - amount * 0.7), m.ramp(p, 0, 1, 0.0, 0.2))
+    n = m.noise(scale * 0.4, 5, 0.55)
+    return m.math("MULTIPLY", m.ramp(m.add(p, m.mul(m.sub(n, 0.5), 1.3)), 0, 1, 1.05 - amount * 0.7, 1.35 - amount * 0.7), m.ramp(p, 0, 1, 0.0, 0.2))
 
 
 @lru_cache(None)
@@ -115,7 +115,7 @@ def lacquer(name="lacquer", color=(0.0055, 0.0058, 0.0072), wear=0.22, dust=0.22
     e = edges(m, wear) if rubbed else 0.0
     d = m.mul(up(m, 0.6, 0.98), m.ramp(m.noise(3.1, 9, 0.62), 0, dust, 0.35, 0.75))
     base = m.mix(n, color, tuple(c * 1.9 + 0.002 for c in color))
-    c = m.mix(e, base, (0.23, 0.205, 0.18))
+    c = m.mix(e, base, (0.150, 0.130, 0.110))
     c = m.mix(d, c, (0.075, 0.072, 0.068))
     r = m.ramp(n, 0.13, 0.27, 0.3, 0.75)
     r = m.mixf(e, r, 0.42)
@@ -134,7 +134,7 @@ def iron(name="iron", tone=1.0):
     e = edges(m, 0.6, 9)
     d = m.mul(up(m, 0.6, 0.98), m.ramp(m.noise(2.3, 9, 0.6), 0, 0.6, 0.35, 0.75))
     c = m.mix(n, (0.018 * tone, 0.018 * tone, 0.02 * tone), (0.05 * tone, 0.046 * tone, 0.043 * tone))
-    c = m.mix(e, c, (0.30, 0.285, 0.27))
+    c = m.mix(e, c, (0.170, 0.160, 0.150))
     c = m.mix(d, c, (0.075, 0.071, 0.066))
     r = m.mixf(e, m.ramp(n, 0.36, 0.62, 0.3, 0.75), 0.3)
     m.bsdf(c, m.mixf(d, r, 0.8), m.mixf(d, 0.85, 0.1), normal=m.bump(m.add(m.mul(grain, 0.6), m.mul(n, 0.6)), 0.16, 0.006))
@@ -203,7 +203,7 @@ def plate(name="plate", scale=0.3, dark=0.78, day=None):
     c, r, n = scan(m, "metal_plate_02", scale, 0.9)
     e = edges(m, 0.5)
     c = m.mix(dark, c, (0.012, 0.0125, 0.0145))
-    b = m.bsdf(m.mix(e, c, (0.24, 0.23, 0.22)), m.ramp(r, 0.30, 0.66), 0.35, normal=n)
+    b = m.bsdf(m.mix(e, c, (0.150, 0.143, 0.136)), m.ramp(r, 0.30, 0.66), 0.35, normal=n)
     _turn(m, b, WHITE if day else None)
     return m.done()
 

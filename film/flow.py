@@ -316,7 +316,7 @@ def _seat_names():
 
 _seat_names()
 FOOT = CR.Z                    # a tile's middle on the platform: it stands on its own edge there
-GO = 26.10                     # Sam moves off: the way is open
+GO = 26.0                      # Sam moves off: the way is open
 SEAT = np.array([Q.x[Q.sam], Q.y[Q.sam]])
 FIRST_IN = 2                   # the first of the others takes the second place behind Sam's
 XF = -23.2                     # from here they all keep one pace, so they fall in line without touching

@@ -792,26 +792,23 @@ def _front(m):
 
 def _words(m, x, z, art, area, u, out, delay=0.17, lines=None):
     """
-    Words that come up through the glass: far inside they are a soft shadow,
-    and they sharpen as they reach the surface, a line at a time. `u` is
-    seconds since they were sent for, `out` 0..1 sinks them again.
+    Words written on the glass from the left, a line at a time, and taken off
+    the same way: at every moment each letter that is there is sharp. `u` is
+    seconds since they were sent for, `out` 0..1 takes them off.
     area = (x0, z0, w, h) metres. Returns the ink, 0..1.
     """
     x0, z0, w, h = area
-    uv = m.vec(m.math("DIVIDE", m.sub(x, x0), w), m.math("DIVIDE", m.sub(z, z0), h), 0)
+    xf = m.math("DIVIDE", m.sub(x, x0), w)
+    uv = m.vec(xf, m.math("DIVIDE", m.sub(z, z0), h), 0)
     sharp = m.crisp(m.image(os.path.join(NEW, art + ".png"), uv, data=True, ext="CLIP"))
-    sf = m.image(os.path.join(NEW, art + "-soft.png"), uv, data=True, interp="Linear", ext="CLIP")
-    near, far, _ = m.rgb(sf)
     # Which line of type this is (0 at the top), from the heights between lines.
     q = 0.0
     for edge in lines or ():
         q = m.add(q, m.step(m.sub(z0 + edge, z), 0.0)) if not isinstance(q, float) else m.step(m.sub(z0 + edge, z), 0.0)
-    wait = m.add(m.mul(q, delay), m.mul(m.math("DIVIDE", m.sub(x, x0), w), 0.16))
-    p = m.mul(m.math("DIVIDE", m.sub(u, wait), 0.62, clamp=True), m.sub(1.0, out))
-    k0 = m.ramp(p, 0, 1, 0.42, 0.90, smooth=True)
-    k1 = m.mul(m.ramp(p, 0, 0.85, 0.15, 0.50, smooth=True), m.ramp(p, 1, 0, 0.60, 0.95, smooth=True))
-    k2 = m.mul(m.ramp(p, 0, 0.8, 0.0, 0.30, smooth=True), m.ramp(p, 1, 0, 0.35, 0.70, smooth=True))
-    return m.big(m.mul(sharp, k0), m.big(m.mul(near, k1), m.mul(far, k2)))
+    wait = m.add(m.mul(q, delay), m.mul(xf, 0.50))
+    on = m.math("DIVIDE", m.sub(u, wait), 0.05, clamp=True)
+    off = m.math("DIVIDE", m.sub(m.mul(out, 1.08), xf), 0.07, clamp=True)
+    return m.mul(sharp, m.mul(on, m.sub(1.0, off)))
 
 
 # --------------------------------------------------------------------------

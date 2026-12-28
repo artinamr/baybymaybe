@@ -58,6 +58,8 @@ class Rig:
         self.sun = L.light("sun", "SUN", (0, 0, 40), 1.0, (1, 1, 1), 1.0, look=(0, 0, 0), coll=c)
         # In the storm, one light finds the person.
         self.key = L.light("eye.key", "SPOT", (0.0, -2.33, 18.0), 1.0, L.kelvin(4700), 0.3, look=(0.04, -2.30, 0.9), spot=8.4, blend=0.75, coll=c)
+        # Up the climb Sam's tile passes above the lamps, into the dark: a little light goes with it.
+        self.fill = L.light("sam.fill", "AREA", (0, 0, 0), 1.0, L.kelvin(3900), 1.3, coll=c)
         # The evening sky, through the roof.
         self.sky = L.light("sky.top", "AREA", (0, -7, 18.3), 1.0, (1, 1, 1), 112, 42, look=(0, -7, 0), coll=c, spread=150)
         for o in (self.mwall, self.mback, self.sky):
@@ -243,6 +245,15 @@ def at(t, w):
     r.mback.data.energy = 900 * moon * (1 + 1.2 * wide + 2.0 * storm)
     for o in (r.moon, r.mwall, r.mback):
         o.hide_render = moon < 1e-3
+    k = ss(t, 29.7, 30.4) * (1 - ss(t, 31.7, 32.5))
+    r.fill.hide_render = k < 1e-3
+    if k >= 1e-3:
+        import sam
+
+        p = np.asarray(sam.at(t)[0], float)
+        r.fill.location = p + (-0.8, -2.7, 1.1)
+        L.aim(r.fill, p)
+        r.fill.data.energy = 60.0 * k
     k = ss(t, 88.8, 89.6) * (1 - ss(t, 90.6, 91.9))
     r.key.data.energy = 30000.0 * k
     r.key.hide_render = k < 1e-3
@@ -282,16 +293,16 @@ def at(t, w):
     open_ = 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))
     g["ev"] += open_
     air = dict(sigma=lerp(0.010, 0.0032, day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.0055, 0.006, 0.0078)), q)))
-    if e > 1.0 and e > 1.8 * r.moon.data.energy:
-        shaft = dict(dir=tuple(sd), rgb=warm, power=e / SUN_E * lerp(0.50, 0.11, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0))
-    elif r.moon.data.energy > 0.05:
-        shaft = dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55))
-    else:
-        shaft = None
+    # (The sun's and the moon's, each as strong as it is: one goes as the other comes.)
+    shaft = []
+    if e > 0.02:
+        shaft.append(dict(dir=tuple(sd), rgb=warm, power=e / SUN_E * lerp(0.50, 0.11, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0)))
+    if r.moon.data.energy > 0.02:
+        shaft.append(dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55)))
     ev = w.evening
     if ev.k > 0.001:
         beam = dict(dir=tuple(ev.sun_d), rgb=(1.0, 0.72, 0.42), power=0.40 * ev.sun.data.energy / 19.0, gate=ev.gate())
-        shaft = [x for x in (shaft, beam) if x]
+        shaft.append(beam)
     return g, shaft, air
 
 

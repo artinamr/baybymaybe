@@ -11,12 +11,17 @@ import mats as M
 import tile as TL
 
 HEAP_X = 27.75
+HEAP_Y = 0.75
+CORE = 0.70            # (how high the mound beneath it stands, of 1.95 m)
 DATA = os.path.join(L.HERE, "data")
 
 
-def patch(name):
+def patch(name, whole=False):
     z = np.load(os.path.join(DATA, name + ".npz"))
-    return z["pos"].astype(float), z["rot"].astype(float), float(z["lx"])
+    k = np.ones(len(z["pos"]), bool)
+    if not whole:                   # (less the few that would cut through each other where the patch repeats)
+        k[np.load(os.path.join(DATA, f"under-{name}.npz"))["gone"]] = False
+    return z["pos"][k].astype(float), z["rot"][k].astype(float), float(z["lx"])
 
 
 LX = 16.0
@@ -41,8 +46,9 @@ def dune_of(zone):
 
 
 def pile(x, y):
-    """The heap under the broken end, the same way (about its own middle)."""
-    return 1.95 * np.exp(-((np.hypot(x, y * 1.12) / 2.15) ** 2)) + 0.12 * np.sin(1.7 * x + 0.6) * np.exp(-((np.hypot(x, y * 1.12) / 3.5) ** 2))
+    """What the heap under the broken end was poured on to (sims/heap.py), about its own middle."""
+    r = np.hypot(x, y * 1.12)
+    return CORE * 1.95 * np.exp(-((r / 2.15) ** 2)) + 0.12 * np.sin(1.7 * x + 0.6) * np.exp(-((r / 3.5) ** 2))
 
 
 def clay_bed(name, height, x, y, coll, fade=0.7, depth=0.085):
@@ -62,8 +68,14 @@ def clay_bed(name, height, x, y, coll, fade=0.7, depth=0.085):
     return L.obj(name, me, coll)
 
 
-def under(zone, seed, n):
-    """What lies beneath: the same drift (sims/sea.py), covered once, so no bare ground shows through."""
+def under(zone):
+    """What lies beneath, so no bare ground shows through: laid by `rule`, less what cuts through another (tools/under.py)."""
+    z = np.load(os.path.join(DATA, f"under-{zone}.npz"))
+    return z["pos"].astype(float), z["rot"].astype(float)
+
+
+def rule(zone, seed, n):
+    """The same drift (sims/sea.py), covered once."""
     Y0, Y1 = SPAN[zone]
     dune = dune_of(zone)
     rng = np.random.default_rng(seed + 1)
@@ -84,44 +96,39 @@ def under(zone, seed, n):
 
 
 def heap():
-    """The paid jobs under the broken end: what Bullet poured, over a mound that is covered all the way through."""
-    p, q = (lambda z: (z["pos"].astype(float), z["rot"].astype(float)))(np.load(os.path.join(DATA, "heap.npz")))
-    rng = np.random.default_rng(31)
-    n = 900
-    r = 3.7 * np.sqrt(rng.random(n)) ** 1.15
-    a = rng.uniform(0, 6.283, n)
-    x, y = r * np.cos(a), r * np.sin(a) / 1.12
+    """The paid jobs under the broken end, as they were poured (sims/heap.py). No two cut through each other."""
+    z = np.load(os.path.join(DATA, "heap.npz"))
+    return z["pos"].astype(float) + np.array([HEAP_X, 0.75, 0.0]), z["rot"].astype(float)
 
-    f = pile
-    e = 0.05
-    gx, gy = (f(x + e, y) - f(x - e, y)) / (2 * e), (f(x, y + e) - f(x, y - e)) / (2 * e)
-    nrm = np.stack([-gx, -gy, np.ones(n)], 1)
-    nrm /= np.linalg.norm(nrm, axis=1, keepdims=True)
-    lean = L.quat_axis(np.cross(np.tile([0, 0, 1.0], (n, 1)), nrm) + 1e-9, np.arccos(np.clip(nrm[:, 2], -1, 1)))
-    spin = L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), rng.uniform(0, 6.283, n))
-    jit = L.quat_axis(rng.normal(size=(n, 3)), np.abs(rng.normal(0, 0.24, n)))
-    lay = L.quat_axis(np.tile([1.0, 0, 0], (n, 1)), np.where(rng.random(n) < 0.7, -np.pi / 2, np.pi / 2))
-    P = np.concatenate([p, np.stack([x, y, f(x, y) + rng.uniform(-0.04, 0.12, n)], 1)])
-    Q = np.concatenate([q, L.quat_mul(lean, L.quat_mul(spin, L.quat_mul(jit, lay)))])
-    return P + np.array([HEAP_X, 0.75, 0.0]), Q
+
+def drifts(reps=range(-3, 4)):
+    """Every tile of the long drifts, before and behind the line."""
+    P, Q = [], []
+    for nme, dy in (("front", -0.95), ("back", 0.15)):
+        p, q, lx = patch(nme)
+        up, uq = under(nme)
+        p, q = np.concatenate([p, up]), np.concatenate([q, uq])
+        for r in reps:
+            a = p.copy()
+            a[:, 0] += r * lx + (lx * 0.37 if nme == "back" else 0)
+            a[:, 1] += dy
+            P.append(a)
+            Q.append(q)
+    return np.concatenate(P), np.concatenate(Q)
+
+
+def beside_heap(rx=5.6, y=(-6.4, 7.2)):
+    """The drifts' tiles that lie about the heap: it was poured against them."""
+    p, q = drifts()
+    k = (np.abs(p[:, 0] - HEAP_X) < rx) & (p[:, 1] > y[0]) & (p[:, 1] < y[1])
+    return p[k], q[k]
 
 
 class Lost:
     def __init__(self, reps=range(-3, 4), coll=None):
         self.c = coll or L.collection("lost")
         rng = np.random.default_rng(12)
-        P, Q = [], []
-        for nme, dy in (("front", -0.95), ("back", 0.15)):
-            p, q, lx = patch(nme)
-            up, uq = under(nme, SEED[nme], 1500 if nme == "front" else 1300)
-            p, q = np.concatenate([p, up]), np.concatenate([q, uq])
-            for r in reps:
-                a = p.copy()
-                a[:, 0] += r * lx + (lx * 0.37 if nme == "back" else 0)
-                a[:, 1] += dy
-                P.append(a)
-                Q.append(q)
-        self.pos, self.rot = np.concatenate(P), np.concatenate(Q)
+        self.pos, self.rot = drifts(reps)
         n = self.n = len(self.pos)
         self.id = rng.integers(0, 32, n)
         self.tone = rng.random(n)
@@ -132,6 +139,9 @@ class Lost:
         self.heap = L.Copies("heap.tiles", TL.mesh("heap", [M.china()]), k, self.c)
         self.hid, self.htone = rng.integers(0, 32, k), rng.random(k)
         self.heap.set(pos=self.hpos, rot=self.hrot, id=self.hid, tone=self.htone, glow=np.zeros(k))
+        z = np.load(os.path.join(DATA, "end.npz"))
+        self.knock = (float(z["t0"]), z["loose"].astype(int), z["loose_pos"].astype(float), z["loose_rot"].astype(float)) if "loose" in z.files else None
+        self.at = -1.0
         # Under them all (see clay_bed): the drifts, and the heap.
         self.bed = L.collection("lost.bed", self.c)
         for nme, dy in (("front", -0.95), ("back", 0.15)):
@@ -142,6 +152,20 @@ class Lost:
             clay_bed("bed." + nme, lambda X, Y, f=f, sh=sh, dy=dy: f(X - sh, Y - dy), x, np.linspace(y0, y1, 90) + dy, self.bed)
         a = np.linspace(-3.4, 3.4, 60)
         clay_bed("bed.heap", pile, a, a / 1.12, self.bed, fade=0.9).location = (HEAP_X, 0.75, 0)
+
+    def pose(self, t):
+        """The last jobs come down on the heap, and it gives (sims/fall.py)."""
+        if self.knock is None:
+            return
+        t0, i, P, Q = self.knock
+        f = float(np.clip((t - t0) * 60, 0, len(P) - 1.001))
+        if f == self.at:
+            return
+        self.at = f
+        j = int(f)
+        p, q = self.hpos.copy(), self.hrot.copy()
+        p[i], q[i] = P[j] + (P[j + 1] - P[j]) * (f - j), L.slerp(Q[j], Q[j + 1], f - j)
+        self.heap.set(pos=p, rot=q)
 
     def lie(self, gone):
         """`gone` 0: at rest. As the jobs lift, what lay under them sinks out of sight."""

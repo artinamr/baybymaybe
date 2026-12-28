@@ -24,6 +24,7 @@ FAST = 24      # pixels a sixtieth of a second: above this every picture is rend
 # Where something in the picture moves fast by itself: (from, to, one in so many)
 MUST = [
     (-4.0, 0.0, 1),        # the way in
+    (33.9, 39.3, 1),       # the night: bundles come down faster than their own depth
     (86.4, 96.6, 1),       # the storm
     (113.2, 114.2, 1),     # night falls, and what was written goes
     (117.2, 118.6, 1),     # and it is day again

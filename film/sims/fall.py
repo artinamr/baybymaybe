@@ -5,7 +5,8 @@ each other.
 
     blender -b -P film/sims/fall.py -- <in.npz> <out.npz>
 in: pos (n,3), rot (n,4), vel (n,3), spin (n,3 axis*rad/s), when (n,) s, t0, t1; boxes (k,6) centre+size static; keep-away none
-out: pos (f,n,3), rot (f,n,4) at 60 a second from t0
+    still_pos, still_rot: what lies there already; loose: which of those may be knocked about
+out: pos (f,n,3), rot (f,n,4) at 60 a second from t0; loose, loose_pos (f,m,3), loose_rot (f,m,4)
 """
 import math
 import os
@@ -55,6 +56,9 @@ def ground():
         Q = np.pad(Z, 1, mode="edge")
         Z = np.maximum(Z * 0.6, 0) + 0.4 * (Q[:-2, 1:-1] + Q[2:, 1:-1] + Q[1:-1, :-2] + Q[1:-1, 2:]) / 4
     gx, gy = np.meshgrid(x0 + np.arange(nx) * g, -22 + np.arange(ny) * g, indexing="ij")
+    if "hole" in I.files:           # (there the tiles themselves are given)
+        h = I["hole"]
+        Z[(gx > h[0]) & (gx < h[1]) & (gy > h[2]) & (gy < h[3])] = -0.8
     V = np.stack([gx, gy, Z], -1).reshape(-1, 3)
     i, j = np.meshgrid(np.arange(nx - 1), np.arange(ny - 1), indexing="ij")
     i, j = i.ravel(), j.ravel()
@@ -89,17 +93,24 @@ for k, b in enumerate(I["boxes"]):
     bx.append(o)
 if bx:
     rigid(bx, "PASSIVE", "BOX", friction=0.5, restitution=0.08)
-me = L.box("tile", 0.72, 0.056, 0.50)
+me = L.box("tile", 0.72, 0.066, 0.50)
 # What already lies there and does not move (the heap under the broken end).
 if "still_pos" in I.files:
     st = []
+    lie = L.box("lie", 0.72, 0.066, 0.50)
     for k in range(len(I["still_pos"])):
-        o = bpy.data.objects.new(f"s{k}", me)
+        o = bpy.data.objects.new(f"s{k}", lie)
         o.rotation_mode = "QUATERNION"
         o.location, o.rotation_quaternion = I["still_pos"][k], I["still_rot"][k]
         sc.collection.objects.link(o)
         st.append(o)
-    rigid(st, "PASSIVE", "BOX", friction=0.95, restitution=0.10, use_margin=True, collision_margin=0.0)
+    free = set(I["loose"].tolist()) if "loose" in I.files else set()
+    rigid([o for k, o in enumerate(st) if k not in free], "PASSIVE", "BOX", friction=0.95, restitution=0.10, use_margin=True, collision_margin=0.0)
+    # (They lie still until something comes down on them.)
+    lo = [st[k] for k in I["loose"].tolist()] if free else []
+    if lo:
+        rigid(lo, "ACTIVE", "BOX", mass=3.0, friction=0.95, restitution=0.02, linear_damping=0.10, angular_damping=0.30, use_margin=True, collision_margin=0.0,
+              use_deactivation=True, use_start_deactivated=True, deactivate_linear_velocity=0.25, deactivate_angular_velocity=0.35)
 objs = []
 for k in range(n):
     o = bpy.data.objects.new(f"t{k}", me)
@@ -135,6 +146,8 @@ for k, o in enumerate(objs):
 
 P = np.zeros((F, n, 3), np.float32)
 Q = np.zeros((F, n, 4), np.float32)
+lo = lo if "still_pos" in I.files else []
+LP, LQ = np.zeros((F, len(lo), 3), np.float32), np.zeros((F, len(lo), 4), np.float32)
 s0 = time.time()
 for f in range(1, F + 1):
     sc.frame_set(f)
@@ -143,5 +156,16 @@ for f in range(1, F + 1):
         m = o.evaluated_get(dg).matrix_world
         P[f - 1, k] = m.translation[:]
         Q[f - 1, k] = m.to_quaternion()[:]
-np.savez_compressed(a[1], pos=P, rot=Q, when=I["when"], t0=t0, t1=t1)
+    for k, o in enumerate(lo):
+        m = o.evaluated_get(dg).matrix_world
+        LP[f - 1, k] = m.translation[:]
+        LQ[f - 1, k] = m.to_quaternion()[:]
+if lo:
+    # Those that never stirred are left as they lay.
+    far = np.linalg.norm(LP - LP[:1], axis=2).max(0)
+    go = far > 0.004
+    print("stirred", int(go.sum()), "of", len(lo), "the most", far.max().round(2), "still going at the end", np.linalg.norm(LP[-1] - LP[-20], axis=1).max().round(4), flush=True)
+    np.savez_compressed(a[1], pos=P, rot=Q, when=I["when"], t0=t0, t1=t1, loose=I["index"][I["loose"][go]] if "index" in I.files else I["loose"][go], loose_pos=LP[:, go], loose_rot=LQ[:, go])
+else:
+    np.savez_compressed(a[1], pos=P, rot=Q, when=I["when"], t0=t0, t1=t1)
 print("FALL", a[1], F, "frames", n, "tiles", f"{time.time() - s0:.0f}s", "lowest", P[-1, :, 2].min().round(2), "highest", P[-1, :, 2].max().round(2), flush=True)
