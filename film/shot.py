@@ -149,11 +149,11 @@ for name, t in todo:
         h_, w_ = x.shape[:2]
         x = x[int(PART[1] * h_):int(PART[3] * h_), int(PART[0] * w_):int(PART[2] * w_)]
     if PLATES:
-        C.write(done + ".tmp.png", C.smaller(C.log(x, **C.plate_gain(w.grade)), W), 16)
+        C.write(done + ".tmp.png", C.smaller(C.log(x, **C.plate_gain(w.grade)), x.shape[1] * W // WR), 16)
         os.replace(done + ".tmp.png", done)
         C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
     else:
-        C.write(done, C.smaller(C.film(x, **w.grade), W), quality=95 if DEPTH else 92)
+        C.write(done, C.smaller(C.film(x, **w.grade), x.shape[1] * W // WR), quality=95 if DEPTH else 92)
         if DEPTH:
             C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
     print(f"FRAME {name} t={t:.2f} render {b - a:.1f}s finish {time.time() - b:.1f}s", flush=True)
