@@ -271,15 +271,34 @@ export class Score {
 
   setOn(on: boolean) {
     this.on = on;
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
+    this.heard(on);
+  }
+  /** The tab is hidden, or back: nothing plays to an empty room. */
+  hush(on: boolean) {
+    if (this.on) this.heard(!on);
+  }
+  /** Up, or down and then asleep (a context that runs costs power, silent or not). */
+  private heard(yes: boolean) {
+    const c = this.ctx;
+    if (!c) return;
+    const t = c.currentTime;
     this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setTargetAtTime(on ? 0.9 : 0, t, on ? 0.25 : 0.12);
-    if (on && this.ctx.state === "suspended" && typeof OfflineAudioContext !== "undefined" && !(this.ctx instanceof OfflineAudioContext)) void this.ctx.resume();
+    this.master.gain.setTargetAtTime(yes ? 0.9 : 0, t, yes ? 0.25 : 0.12);
+    clearTimeout(this.nap);
+    if (!this.live) return;
+    if (!yes) this.nap = window.setTimeout(() => void c.suspend(), 900);
+    else if (c.state === "suspended") void c.resume();
+  }
+  private nap = 0;
+  /** (A score played into a file, for the checks, has no loudspeaker to rest.) */
+  private get live() {
+    return !(typeof OfflineAudioContext !== "undefined" && this.ctx instanceof OfflineAudioContext);
   }
 
   dispose() {
     if (!this.ctx) return;
+    clearTimeout(this.nap);
+    if (this.live) void this.ctx.suspend();
     for (const source of this.loops) {
       try {
         source.stop();

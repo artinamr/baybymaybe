@@ -114,7 +114,10 @@ export function run(stage: HTMLElement): () => void {
     hand.cy = f.clientY;
   };
   const leave = () => (hand.has = false);
-  const hidden = () => player?.pause(document.hidden);
+  const hidden = () => {
+    player?.pause(document.hidden);
+    score.hush(document.hidden);
+  };
   const on = { passive: true, signal: stop.signal };
   window.addEventListener("pointermove", point, on);
   window.addEventListener("pointerdown", point, on);
