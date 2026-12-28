@@ -208,7 +208,7 @@ export const CHAPTERS: StoryChapter[] = [
     title: "You finish at six.",
     line: "New enquiries still get a reply tonight. The ones that need you wait until morning.",
     scene:
-      "Where the wheel stood there is a small table with a lamp, a closed laptop and a cup. The figure switches off the lamp and walks out as the wall turns to 6:00pm. Behind them the line keeps moving, every tile still on it.",
+      "Where the wheel stood there is a small round table with a lamp, a closed laptop and a cup. The wall turns to 6:00pm, and the figure switches off the lamp. The great door at the back of the hall rolls open on the sea, a low island and the evening sun.",
     machine: "new",
   },
   {
@@ -217,7 +217,7 @@ export const CHAPTERS: StoryChapter[] = [
     title: "Find your leaks.",
     line: "Free audit in two days.",
     scene:
-      "The camera rises until the pale wall fills the frame and becomes the page.",
+      "They walk out towards the sun, under the line, which keeps moving behind them with every tile still on it. The evening light fills the frame and becomes the page.",
     machine: "none",
   },
 ];

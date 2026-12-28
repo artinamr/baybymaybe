@@ -76,26 +76,31 @@ if (!only || only === "1") {
   const restTip = await page.$eval(".st-tip", (e) => e.hasAttribute("data-on"));
   ok(!restTip, `a part sliding under a resting pointer shows no label (under it: ${rest.hover ?? "nothing"})`);
 
-  // A part of the picture, wherever the footage says there is one while the film rests.
+  // A part of the picture, wherever the footage says there is one while the film rests: the middle of it.
   const spot = await page.evaluate(() => {
-    const { reel, player } = window.__story;
-    const k = innerWidth / document.querySelector(".st-film canvas").width;
-    for (const P of window.__story.state().rests)
-      for (let y = 0.3; y < 0.8; y += 0.05)
-        for (let x = 0.55; x < 0.95; x += 0.05) {
-          const part = P > 2.5 && P < 14.5 && reel.spot(reel.t(P), x, y);
-          if (part) return { P, part, xy: player.place(x, y).map((v) => v * k) };
+    const { reel } = window.__story;
+    for (const P of window.__story.state().rests) {
+      if (P < 2.5 || P > 14.5) continue;
+      const at = {};
+      for (let y = 0.3; y < 0.8; y += 0.04)
+        for (let x = 0.55; x < 0.92; x += 0.03) {
+          const part = reel.spot(reel.t(P), x, y);
+          if (part) (at[part] ??= []).push([x, y]);
         }
+      const [part, all] = Object.entries(at).sort((p, q) => q[1].length - p[1].length)[0] ?? [];
+      if (all?.length > 6) return { P, part, at: [0, 1].map((i) => all.reduce((n, v) => n + v[i], 0) / all.length) };
+    }
     return null;
   });
   if (!spot) console.log("  (this footage has no parts to point at)");
   else {
     await page.evaluate((P) => window.__story.jump(P), spot.P);
     await sleep(2500);
-    await page.mouse.move(...spot.xy);
+    const xy = await page.evaluate(([x, y]) => window.__story.player.place(x, y).map((v) => (v * innerWidth) / document.querySelector(".st-film canvas").width), spot.at);
+    await page.mouse.move(...xy);
     await sleep(1500);
     const tip = await page.$eval(".st-tip", (e) => (e.hasAttribute("data-on") ? e.textContent.trim() : ""));
-    ok(tip.length > 10, `hovering a part says what it is (${spot.part}: "${tip.slice(0, 50)}…")`);
+    ok(tip.length > 10, `hovering a part says what it is (${spot.part} at P ${spot.P}: "${tip.slice(0, 50)}…")`);
   }
 
   const s35 = await st();
