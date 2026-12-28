@@ -14,6 +14,7 @@ the film's floor (z=FLOOR). Every turn is told in the rest pose's own axes.
 """
 import math
 import os
+from functools import lru_cache
 
 import numpy as np
 
@@ -26,7 +27,7 @@ HUB = np.array([0.0, -1.6, FLOOR + 1.25])
 GRIP_R = 0.72          # the middles of the grips stand on this circle
 GRIP_T = 0.019         # half a grip's thickness
 ANKLE, HEEL, BALL = 0.073, -0.046, 0.128      # the ankle's height over the bare sole; the heel's and the ball's places from it
-HAND_R = 0.688         # the hands hold them a little nearer the rim (a grip runs from 0.635 to 0.805)
+HAND_R = 0.692         # the hands hold them a little nearer the rim (a grip runs from 0.635 to 0.805)
 CYCLE = math.pi        # the two hands' work repeats every half turn of the wheel
 
 
@@ -357,6 +358,19 @@ class Fig:
         self.bent[s] = (U, F, H, t, n, handR)
         self.elbow[s] = S + U
 
+    def turned(self, s, F, n, palm, flex, dev):
+        """The turn of a hand on a forearm that lies along F, its elbow's hinge along n: palm turned down, wrist towards the palm, wrist towards the little finger (degrees)."""
+        r = math.radians
+        V = unit(F)
+        T0 = cross(n, V)
+        N0 = cross(T0, V) if s == "r" else cross(V, T0)
+        c, d, p = r(flex), r(dev), -r(palm)
+        X = np.array([[1, 0, 0], [0, math.cos(p), -math.sin(p)], [0, math.sin(p), math.cos(p)]])
+        Z = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
+        Y = np.array([[math.cos(d), 0, math.sin(d)], [0, 1, 0], [-math.sin(d), 0, math.cos(d)]])
+        e = self.g.hand[s]
+        return np.stack([V, N0, T0], 1) @ X @ Z @ Y @ np.stack([e["F"], e["N"], e["T"]], 1).T
+
     def arm_by(self, s, a):
         """The arm by its joints (degrees): blade up, blade forward; arm forward, arm out, arm turned in; elbow; palm turned down; wrist towards the palm, wrist towards the little finger."""
         g, r, k = self.g, math.radians, (1 if s == "r" else -1)
@@ -369,16 +383,7 @@ class Fig:
         U = M @ np.array([0, 0, -1.0])
         n = about(U, -k * r(a[4])) @ M[:, 0]
         V = about(n, r(max(a[5], 1.0))) @ U
-        T0 = cross(n, V)
-        N0 = cross(T0, V) if s == "r" else cross(V, T0)
-        Q0 = np.stack([V, N0, T0], 1)
-        c, d = r(a[7]), r(a[8])
-        p = -r(a[6])
-        X = np.array([[1, 0, 0], [0, math.cos(p), -math.sin(p)], [0, math.sin(p), math.cos(p)]])
-        Z = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
-        Y = np.array([[math.cos(d), 0, math.sin(d)], [0, 1, 0], [-math.sin(d), 0, math.cos(d)]])
-        e = g.hand[s]
-        self._arm(s, S, U * l1, V * l2, n, Q0 @ X @ Z @ Y @ np.stack([e["F"], e["N"], e["T"]], 1).T)
+        self._arm(s, S, U * l1, V * l2, n, self.turned(s, V, n, a[6], a[7], a[8]))
 
     def arm_read(self, s):
         """The same nine numbers, read back from an arm that was told where to put its hand."""
@@ -416,11 +421,19 @@ class Fig:
         return np.degrees([elbow, pro, math.asin(np.clip(f @ N, -1, 1)) - math.asin(np.clip(v @ N, -1, 1)) * 0, -math.atan2(f @ T, f @ v)])
 
     # --- hands
-    def fingers(self, s, curl, thumb=(0, 0, 0, 0), spread=0.0, lay=0.0):
-        """curl: one row (knuckle, middle, end) of degrees for all four fingers, or four rows from the first finger to the little one. lay: the thumb laid in beside the hand."""
+    def fingers(self, s, curl, thumb=(0, 0, 0, 0), spread=0.0, lay=0.0, near=0.0, swing=(0, 0, 0, 0), cup=0.0):
+        """
+        curl: one row (knuckle, middle, end) of degrees for all four fingers, or
+        four rows from the first finger to the little one. lay: the thumb laid in
+        beside the hand. near: 0 as the hand was modelled, fanned; 1 the fingers together.
+        swing: each finger to the thumb's side (+) or away from it; cup: the palm's
+        outer edge folded in towards the thumb.
+        """
         h, g, r = self.g.hand[s], self.g, math.radians
         C = np.broadcast_to(np.asarray(curl, float), (4, 3))
-        self.now["h" + s] = np.array([*C.reshape(-1), *thumb, spread, lay], float)
+        self.now["h" + s] = np.array([*C.reshape(-1), *thumb, spread, lay, near, *swing, cup], float)
+        for b, q in ((f"meta3_{s}", 0.45), (f"meta4_{s}", 1.0)):
+            self.L[g.i[b]] = about(unit(cross(unit(g.tail[g.i[b]] - g.H(b)), h["N"])), r(cup * q))
         for k in range(4):
             f = k + 2
             j = [g.H(f"f{f}{m}_{s}") for m in (1, 2, 3)] + [g.tail[g.i[f"f{f}3_{s}"]]]
@@ -430,6 +443,8 @@ class Fig:
                 R = about(ax, r(C[k, m]))
                 if m == 0:
                     R = R @ about(h["N"], r(-sp))
+                    if near or swing[k]:
+                        R = about(h["N"], r(near * NEAR[k] - swing[k]) * (1 if s == "r" else -1)) @ R
                 self.L[g.i[f"f{f}{m + 1}_{s}"]] = R
         j = [g.H(f"f1{m}_{s}") for m in (1, 2, 3)] + [g.tail[g.i[f"f13_{s}"]]]
         # The thumb: first swung in front of the palm (the fourth number), then bent across it.
@@ -556,26 +571,45 @@ def uncarry(m, v):
 # --------------------------------------------------------------------------
 # hands: what they do
 # --------------------------------------------------------------------------
-GRIP = np.array([[21, 46, 30], [36, 50, 33], [41, 41, 27], [34, 28, 18]], float)
-GRIP_THUMB = (1, 2, 0, 47)
-OPEN = np.array([[4, 14, 8], [6, 16, 9], [8, 17, 10], [10, 16, 9]], float)
-OPEN_THUMB = (-14, 2, 4, 14)
-EASE = np.array([[-2, 18, 9], [3, 24, 12], [8, 28, 15], [12, 29, 16]], float)      # hanging, at ease: each finger a little more curled than the one before
+EASE = np.array([[3, 20, 10], [5, 23, 12], [10.7, 23.8, 13], [3.9, 13.2, 14]], float)      # hanging, at ease; each finger lies against the next (dev/together.py)
 EASE_THUMB = (0, 10, 14, -6)
-LAY = 27.0             # the thumb beside the first finger, not out in front of the palm
+LAY = 33.0             # the thumb beside the first finger, not out in front of the palm
+CLOSE = 1.1            # the fingers of a hand at ease lie together
+NEAR = (22.4, 2.1, -9.7, -23.2)      # how far each finger swings to lie beside the next (degrees)
 
 
-def hold(f, s, k, spread=(3.0, -5.0)):
-    """Fingers from open (0) to closed round a grip (1)."""
-    f.fingers(s, OPEN * (1 - k) + GRIP * k, tuple(a * (1 - k) + b * k for a, b in zip(OPEN_THUMB, GRIP_THUMB)), spread[0] * (1 - k) + spread[1] * k)
+def _hand(curl, thumb, spread=0.0, lay=0.0, near=0.0, swing=(0, 0, 0, 0), cup=0.0):
+    """A hand's posture as one row of numbers, so that one can become another."""
+    return np.array([*np.broadcast_to(np.asarray(curl, float), (4, 3)).reshape(-1), *thumb, spread, lay, near, *swing, cup], float)
+
+
+def _told(h):
+    """The same row, as Fig.fingers takes it."""
+    return h[:12].reshape(4, 3), h[12:16], h[16], h[17], h[18], h[19:23], h[23]
+
+
+# Closed round a handle of the wheel. Worked out from the hand's own skin and
+# the handle's own turning (dev/grip_fit.py): each part of each finger bent
+# until its flesh meets the wood, neighbours side by side, the thumb over the
+# other way with its end against the middle finger's.
+GRIP = _hand([[18.7, 39.9, 33.3], [47.5, 37.8, 41.8], [60.9, 22.2, 42.8], [60.5, 10.2, 27.3]], (-16.4, 13.9, 25.1, 46.9), 0, -2.2, 0, (-39.6, -4.3, -12.9, -16.8), 14)
+SLANT = 60.0           # the handle lies across the palm at this angle from the fingers' own direction (degrees)
+AXIS = (0.0760, 0.0395)     # and its middle is here: so far along the hand from the wrist, so far out of the palm (metres)
+OPEN = _hand([[3, 15, 7], [6, 18, 8], [12.6, 13.6, 9], [10.6, 3.8, 9]], (-22, 14, 20, 36), 0, 0, 0, (-25.5, -3.3, 8.9, 26.5))          # about to take hold
+HALF = _hand([[24, 43, 20], [28, 46, 22], [30.1, 43.8, 23], [26.6, 24.8, 24]], (2, 12, 14, 0), 0, 28, 0, (-28.4, -1.5, 11.5, 31.2))         # on its way through the air: half closed, the fingers together, the thumb beside them
 
 
 def on_bar(s, middle, out, palm):
     """The wrist and the turn of a hand that holds a bar: its middle, its direction towards the thumb, and where the palm faces."""
-    g = rig()
-    b0, n0 = g.grip_b[s], g.hand[s]["N"]
-    R = frame(out, palm) @ frame(b0, n0).T
-    return middle - R @ g.grip_c[s], R
+    h, a = rig().hand[s], math.radians(SLANT)
+    R = frame(out, palm) @ frame(math.cos(a) * h["F"] + math.sin(a) * h["T"], h["N"]).T
+    return middle - R @ _axis(s), R
+
+
+def _axis(s):
+    """The middle of a held handle, from the wrist, in a hand at rest."""
+    h = rig().hand[s]
+    return AXIS[0] * h["F"] + AXIS[1] * h["N"]
 
 
 # --------------------------------------------------------------------------
@@ -603,6 +637,37 @@ def wave(name, x):
     return A[0] + np.cos(k) @ A[1:n + 1] + np.sin(k) @ A[n + 1:]
 
 
+ROUND = {"r": 80.0, "l": 80.0}      # how far round the handle the palm is (degrees); the same all through a hold: the hand is one with the wheel
+LOOSE = (-46.0, 9.0, 5.0)          # a hand on its way: palm, wrist to the palm, wrist to the little finger, from its own forearm
+WAY = (0.0, 0.05, 0.10, 0.15, 0.20, 0.27, 0.35, 0.45, 0.55, 0.65, 0.73, 0.80, 0.85, 0.90, 0.95, 1.0)      # moments of a hand's way back, from letting go to taking hold
+OUT = {"r": (0, 0.0255, 0.0696, 0.1064, 0.1159, 0.1012, 0.0811, 0.0816, 0.0924, 0.1037, 0.1228, 0.1274, 0.1049, 0.0615, 0.0255, 0), "l": (0, 0.0229, 0.0548, 0.0958, 0.1161, 0.1195, 0.1001, 0.0849, 0.0948, 0.0883, 0.1, 0.1201, 0.1121, 0.0736, 0.0287, 0)}      # how far in front of the wheel it is then (metres)
+LIFT = {"r": (0, 0.0286, 0.0664, 0.0781, 0.0715, 0.06, 0.0509, 0.025, 0.0094, 0.0155, 0.0179, 0.0161, 0.0145, 0.0082, 0.0018, 0), "l": (0, 0.0028, 0.013, 0.0277, 0.0326, 0.0256, 0.0159, 0.0036, 0.0058, 0.0425, 0.0681, 0.0827, 0.0857, 0.0682, 0.0244, 0)}     # and how far back from the handle its palm is
+CARRY = {"r": (1.0, 1.0), "l": (1.0, 1.0)}       # how much of the wheel's own speed it leaves with, and arrives with
+
+
+@lru_cache(None)
+def _bend(T, V):
+    """Second slopes of the smooth curve through the values V at T that starts and ends level."""
+    h = np.diff(T)
+    n = len(T)
+    A, b = np.zeros((n, n)), np.zeros(n)
+    A[0, :2], A[-1, -2:] = (2 * h[0], h[0]), (h[-1], 2 * h[-1])
+    b[0], b[-1] = 6 * (V[1] - V[0]) / h[0], -6 * (V[-1] - V[-2]) / h[-1]
+    for i in range(1, n - 1):
+        A[i, i - 1:i + 2] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+        b[i] = 6 * ((V[i + 1] - V[i]) / h[i] - (V[i] - V[i - 1]) / h[i - 1])
+    return np.linalg.solve(A, b)
+
+
+def _curve(t, T, V):
+    """Through the values V at the times T without a kick anywhere, level at both ends."""
+    M = _bend(T, V)
+    i = min(max(int(np.searchsorted(T, t, side="right")) - 1, 0), len(T) - 2)
+    h = T[i + 1] - T[i]
+    a, b = (T[i + 1] - t) / h, (t - T[i]) / h
+    return a * V[i] + b * V[i + 1] + ((a ** 3 - a) * M[i] + (b ** 3 - b) * M[i + 1]) * h * h / 6
+
+
 def _hand_way(s, th):
     """One hand's work: (the clock angle its turn follows, where the middle of its grip is, how closed, how far through its way back; how far lifted off)."""
     (a0, a1), (t0, t1) = TAKE[s], ON[s]
@@ -611,24 +676,28 @@ def _hand_way(s, th):
     ring = lambda a: np.array([math.sin(math.radians(a)), 0, math.cos(math.radians(a))])
     if u <= w:
         # (the fingers go on closing a moment after the palm lands, and loosen just before it leaves)
-        k = min(soft(u, -7, 6), soft(u, w + 6, w - 5))
+        k = min(soft(u, -5, 7), soft(u, w + 5, w - 6))
         return a0 + u, HUB + ring(a0 + u) * HAND_R, k, 0.0, 0.0
     m = 180.0 - w
     v = (u - w) / m
     q, h = v * v, v * v * v
     b = (2 * h - 3 * q + 1, h - 2 * q + v, -2 * h + 3 * q, h - q)
-    L = HAND_R * math.radians(m) * 0.92
+    L0, L1 = (HAND_R * math.radians(m) * x for x in CARRY[s])
     tan = lambda a: np.array([math.cos(math.radians(a)), 0, -math.sin(math.radians(a))])
-    c = HUB + b[0] * HAND_R * ring(a1) + b[1] * L * tan(a1) + b[2] * HAND_R * ring(a0) + b[3] * L * tan(a0)
-    c[1] -= 0.17 * soft(v, 0.02, 0.45) * soft(v, 0.98, 0.55)
-    a = a1 + (a0 - a1) * smooth(v, 0.0, 1.0) + m * 0.35 * v * (1 - v) * (1 - 2 * v)
-    k = max(soft(u, w + 6, w - 5), soft(u, 180 - 7, 180 + 6))
-    lift = 0.05 * (soft(v, 0, 0.14) * soft(v, 0.5, 0.2) + soft(v, 1, 0.86) * soft(v, 0.5, 0.8))
+    c = HUB + b[0] * HAND_R * ring(a1) + b[1] * L0 * tan(a1) + b[2] * HAND_R * ring(a0) + b[3] * L1 * tan(a0)
+    c[1] -= _curve(v, WAY, OUT[s])
+    a = a1 + (a0 - a1) * smooth(v, 0.0, 1.0) + m * v * (1 - v) * (1 - 2 * v)
+    k = max(soft(u, w + 5, w - 6), soft(u, 180 - 5, 180 + 7))
+    lift = _curve(v, WAY, LIFT[s])
     return a, c, k, v, lift
 
 
-def _at_helm(th, c):
-    """The whole body at the wheel, from its channels."""
+def _at_helm(th, c, feet=None, off=None):
+    """
+    The whole body at the wheel, from its channels; `feet` where they stand if
+    not in the stroke's own places; `off`, once they let go: how far each palm
+    is off its handle, how far back towards them, how closed the hand still is.
+    """
     r = math.radians
     f = Fig()
     f.pelvis((c[0], -2.1 + c[1], FLOOR + rig().sole + 0.902 + c[2]), c[3], c[4], c[5])
@@ -637,17 +706,28 @@ def _at_helm(th, c):
     for i, s in enumerate("rl"):
         k = 1 if s == "r" else -1
         a, mid, grip, v, lift = _hand_way(s, th)
+        if off is not None:
+            lift, back, grip = off[s]
+            mid = mid - np.array([0, back, 0])
         out = np.array([math.sin(r(a)), 0, math.cos(r(a))])
         tan = np.array([math.cos(r(a)), 0, -math.sin(r(a))])
-        psi = r(c[9 + i])
+        psi = r(ROUND[s])
         palm = math.cos(psi) * np.array([0, 1.0, 0]) - k * math.sin(psi) * tan
         W, R = on_bar(s, mid - palm * lift, out, palm)
-        f.arm(s, W, R, np.array([k * c[11 + i], -c[13 + i], -0.7]), up=c[15 + i], fwd=c[17 + i])
-        hold(f, s, grip)
+        reach = dict(elbow=np.array([k * c[11 + i], -c[13 + i], -0.7]), up=c[15 + i], fwd=c[17 + i])
+        f.arm(s, W, R, **reach)
+        q = soft(v, 0.08, 0.42) * soft(v, 0.92, 0.56)
+        for _ in range(2 if q > 0 else 0):
+            # (between two holds the hand is its forearm's, not the wheel's)
+            _, F, _, _, n, _ = f.bent[s]
+            H = mat(slerp(quat(R), quat(f.turned(s, F, unit(n), *LOOSE)), q))
+            f.arm(s, mid - H @ (_axis(s) + rig().hand[s]["N"] * lift), H, **reach)
+        o = max(soft(v, 0.18, 0.05), soft(v, 0.80, 0.93))
+        f.fingers(s, *_told((HALF * (1 - o) + OPEN * o if off is None else FLAT) * (1 - grip) + GRIP * grip))
         hands[s] = mid
     # the feet stay where they are
     for s, (x, y, yaw) in FEET.items():
-        f.foot(s, (x, y, 0, yaw, 0, 0))
+        f.foot(s, (x, y, 0, yaw, 0, 0) if feet is None else feet[s])
     # the head follows the work, a little behind it
     w = 0.5 + 0.5 * math.sin(r(2 * (th - 52)))
     eye = f.pos("head") + np.array([0, 0.06, 0.08])
@@ -661,6 +741,68 @@ def helm(theta):
     f = _at_helm(th, wave("helm", th / 180.0))
     helm.last = f
     return f.done([("helm", th / 180.0, 1.0)])
+
+
+START_AT, START_TH = -4.0, 45.0      # when we first see them, and where in their pull they are then (degrees)
+START_ROWS = 3.2                     # seconds: how long the start's own channels run
+LUNGE = {"r": (0.24, -2.05, 0, -30, 0, 12), "l": (-0.4806, -2.32, 0, 30, -22, 3)}      # their feet then
+
+
+def start(t):
+    """
+    The first seconds, t = -4.0 to 0: both hands on the wheel, the whole body in
+    it, and nothing moves yet; it gives, and from there on it is the stroke.
+    Follows the timeline's own wheel, which has to start from rest (starts()).
+    """
+    T = min(max(t - START_AT, 0.0), -START_AT)
+    th = math.degrees(stroke(t)) % 180.0
+    if "start" not in _moves:
+        wave("helm", 0.0)
+    K = _moves["start"]
+    c = _path(T, np.linspace(0, START_ROWS, len(K)), K)
+    # the long leg pushes until the weight is off it, then comes in; the other goes back to where the stroke has it
+    feet = {}
+    for s, (a, b, up), heel in (("l", (1.18, 1.72, 0.055), -40), ("r", (2.42, 2.84, 0.045), -24)):
+        v = soft(T, a, b)
+        x, y, yaw = FEET[s]
+        p = np.array(LUNGE[s], float)
+        p, h = p * (1 - v) + np.array([x, y, 0, yaw, 0, 0]) * v, p[4]
+        p[2] = up * math.sin(math.pi * v)
+        p[4] = h * (1 - v) + (heel - h) * soft(T, a - 1.05, a) * soft(T, b, a + 0.05)
+        feet[s] = p
+    f = _at_helm(th, wave("helm", th / 180.0) + c[:19], feet)
+    f.neck(*(f.now["nk"] + c[19:22]))
+    start.last = f
+    return f.done([("start", T, 1.0)])
+
+
+def stroke(t):
+    """
+    Where in their pull they are at t (radians, as helm() takes it): the wheel's
+    own turn, but at the start as many handles ahead of it as put both hands up
+    at START_AT. That goes away from 22 to 43 s, when nobody can see them.
+    """
+    import timeline as TM
+
+    th = float(TM.wheel(t))
+    return th + math.radians(_ahead()) * (1 - soft(t, 22.0, 43.0)) if t < 43.0 else th
+
+
+@lru_cache(None)
+def _ahead():
+    import timeline as TM
+
+    a = (START_TH - math.degrees(float(TM.wheel(START_AT))) + 90) % 180 - 90
+    return 45.0 * round(a / 45.0) if starts() else 0.0
+
+
+@lru_cache(None)
+def starts():
+    """Whether the timeline's wheel starts from rest at START_AT with two handles where the hands are."""
+    import timeline as TM
+
+    a = math.degrees(float(TM.wheel(START_AT)))
+    return abs((a - START_TH + 22.5) % 45 - 22.5) < 0.5 and abs(math.degrees(float(TM.wheel(START_AT + 0.05))) - a) < 0.5
 
 
 # --------------------------------------------------------------------------
@@ -743,7 +885,7 @@ def _build(S):
     for s in "rl":
         h = S["h" + s]
         f.arm_by(s, S["a" + s])
-        f.fingers(s, h[:12].reshape(4, 3), h[12:16], h[16], h[17])
+        f.fingers(s, *_told(h))
         f.foot(s, S["f" + s])
     # a hanging arm gives way to the leg beside it
     for s in "rl":
@@ -806,10 +948,6 @@ def _path(t, T, V):
     return (2 * u ** 3 - 3 * u * u + 1) * V[i] + (u ** 3 - 2 * u * u + u) * h[i] * m[i] + (-2 * u ** 3 + 3 * u * u) * V[i + 1] + (u ** 3 - u * u) * h[i] * m[i + 1]
 
 
-def _hand(curl, thumb, spread=0.0, lay=0.0):
-    return np.array([*np.broadcast_to(np.asarray(curl, float), (4, 3)).reshape(-1), *thumb, spread, lay], float)
-
-
 STAND_Z = FLOOR + 0.028 + 0.902      # the pelvis over two nearly straight legs
 
 
@@ -818,7 +956,8 @@ STAND_Z = FLOOR + 0.028 + 0.902      # the pelvis over two nearly straight legs
 # --------------------------------------------------------------------------
 LETGO_TIME = 2.4       # seconds that let_go is made for
 WHEEL_RATE = 0.94      # the wheel's own pace before it
-AWAY = {"r": (0.225, -2.25, -20.0), "l": (-0.140, -2.43, 12.0)}      # where the feet are after the half step back
+AWAY = {"r": (0.225, -2.25, -20.0), "l": (-0.085, -2.415, 11.0)}     # where the feet are after the half step back: hip width
+MIDDLE = 0.0635        # where the pelvis is when both feet carry the same
 TAU = 2 * math.pi
 
 
@@ -832,12 +971,12 @@ def _watch_state(t):
     b = math.sin(TAU * t / 3.7 - 0.9) * deep
     sway = math.sin(TAU * t / 8.3)
     return dict(
-        p=np.array([0.034 + 0.006 * sway, -2.338, STAND_Z - 0.015 + 0.001 * b, -2.0, -0.5, -1.6 - 0.5 * sway]),
+        p=np.array([0.054 + 0.006 * sway, -2.338, STAND_Z - 0.015 + 0.001 * b, -2.0, -0.5, -1.6 - 0.5 * sway]),
         sp=np.array([12.5 - 1.3 * b, 1.6 + 0.5 * sway, 2.0]),
         nk=np.array([16.0 + 0.7 * b, 1.0, 1.5 + 1.0 * sway]),
         ar=np.array([-1.5 + 1.5 * b, 5.0, 4.0 - 0.6 * b, 14.6 + 0.7 * b + 0.9 * sway, 8.0, 17.0 + 1.2 * b, 24.0, 5.0, 3.0]),
         al=np.array([-2.5 + 1.5 * b, 6.5, 0.5 - 0.6 * b, 12.2 + 0.7 * b, 5.0, 21.0 + 1.2 * b, 22.0, 7.0, 2.0]),
-        hr=_hand(EASE, EASE_THUMB, 1.0, LAY), hl=_hand(EASE + [1.5, 2, 1], EASE_THUMB, 0.5, LAY + 2), **_feet(AWAY))
+        hr=_hand(EASE, EASE_THUMB, 0, LAY, CLOSE), hl=_hand(EASE + [1.5, 2, 1], EASE_THUMB, 0, LAY + 2, CLOSE), **_feet(AWAY))
 
 
 def _sky_state(t):
@@ -848,12 +987,12 @@ def _sky_state(t):
     nod = k * (4 * math.sin(TAU * t / 6.1 + 1.9) - 4 * math.sin(1.9))
     sway = k * math.sin(TAU * t / 7.3)
     return dict(
-        p=np.array([0.030 + 0.010 * sway, -2.372 + 0.006 * math.sin(TAU * t / 5.9) * k, STAND_Z - 0.013, -2 + 0.10 * turn, -4.5, -1.6 - 0.8 * sway]),
+        p=np.array([0.050 + 0.010 * sway, -2.372 + 0.006 * math.sin(TAU * t / 5.9) * k, STAND_Z - 0.013, -2 + 0.10 * turn, -4.5, -1.6 - 0.8 * sway]),
         sp=np.array([-10.0 - 1.1 * b, 1.4 + 0.8 * sway, 2 + 0.22 * turn]),
         nk=np.array([-37.0 + nod, 1.0 + 0.10 * turn, 2 + 0.55 * turn]),
         ar=np.array([1.0 + 1.3 * b, -4.0, -7.0 + 1.5 * sway, 19.0 + 0.8 * b, -4.0, 20.0 + 1.5 * b, -44.0 - 3 * sway, -7.0, 4.0]),
         al=np.array([0.5 + 1.3 * b, -5.0, -10.0 - 1.5 * sway, 17.5 + 0.8 * b, -3.0, 24.0 + 1.5 * b, -36.0 + 3 * sway, -5.0, 3.0]),
-        hr=_hand(EASE + [-4, -5, -2], (-3, 6, 8, 0), 3.5, LAY - 10), hl=_hand(EASE + [-2, -3, -1], (-2, 7, 9, 0), 2.5, LAY - 7), **_feet(AWAY))
+        hr=_hand(EASE + [-5, -4, -2], (-3, 6, 8, 0), 0, LAY - 12, CLOSE * 0.6), hl=_hand(EASE + [-3, -2, -1], (-2, 7, 9, 0), 0, LAY - 9, CLOSE * 0.7), **_feet(AWAY))
 
 
 STAND_CYCLE = 12.4     # the weight goes from one leg to the other and back
@@ -867,12 +1006,20 @@ def _stand_state(t, dx=0.0):
     look = 13 * math.sin(TAU * t / STAND_CYCLE + 2.4) + 5 * math.sin(2 * TAU * t / STAND_CYCLE + 0.4)
     z = STAND_Z
     return _rise(dict(
-        p=np.array([0.0425 + dx + 0.078 * w, -2.345, z, -2 + 1.5 * w, 0.5, -3.6 * w]),
+        p=np.array([MIDDLE + dx + 0.078 * w, -2.345, z, -2 + 1.5 * w, 0.5, -3.6 * w]),
         sp=np.array([4.0 - 1.0 * b, 4.6 * w, 1.5 - 1.5 * w + 0.08 * look]),
         nk=np.array([-13.0 + 2.0 * math.sin(TAU * t / STAND_CYCLE + 4.0), -1.6 * w + 0.12 * look, 1 + 0.75 * look]),
         ar=np.array([-1.0 + 1.1 * b - 0.8 * w, 3.0, 3.0 + 1.5 * w, 11.2 + 0.5 * b - 1.0 * w, 6.0, 15.0 + 0.8 * b + 2 * w, 26.0, 3.0, 3.0]),
         al=np.array([-1.0 + 1.1 * b + 0.8 * w, 4.0, 1.0 + 1.5 * w, 10.3 + 0.5 * b + 1.0 * w, 4.0, 18.0 + 0.8 * b - 2 * w, 22.0, 5.0, 2.0]),
-        hr=_hand(EASE, EASE_THUMB, 1.0, LAY), hl=_hand(EASE + [1.5, 1.5, 1], EASE_THUMB, 0.5, LAY + 2), **_feet(AWAY, dx)))
+        hr=_hand(EASE, EASE_THUMB, 0, LAY, CLOSE), hl=_hand(EASE + [1.5, 1.5, 1], EASE_THUMB, 0, LAY + 2, CLOSE), **_feet(AWAY, dx)))
+
+
+LATE = 0.05            # the left hand follows the right
+RIDE = 0.24            # how long they go along with the wheel
+BACK, BACKS = {"r": 0.17, "l": 0.15}, (0.04, 0.40)      # how far the hands slide back off the handles, and when
+FLAT = _hand([[0, 6, 3], [2, 8, 4], [5, 7, 4], [4, 2, 4]], (-20, 8, 10, 24), 0, 0, 0, (-25.5, -3.3, 8.9, 26.5))      # flat, to slide off
+DOWN = {"r": ([18, 3, 96, 54, 32, 61, -36, -16, 9], [12, 2, 64, 50, 14, 94, -24, -4, 6], [0, 4, 12, 21, 5, 95, -2, 8, 5]),
+        "l": ([22, 9, 112, 48, 43, 58, -36, -16, 9], [16, 6, 82, 50, 24, 91, -24, -4, 6], [0, 4, 13, 21, 2, 98, -2, 8, 5])}      # the arms on their way down, close to the body: just off the wheel, elbows sinking, half way (as Fig.arm_by takes them)
 
 
 def let_go(theta, u):
@@ -880,26 +1027,27 @@ def let_go(theta, u):
     T = min(max(u, 0.0), 1.0) * LETGO_TIME
     # the stroke runs on for a moment and dies away
     d = 0.36
-    w = min(T, d)
-    th = math.degrees(theta + WHEEL_RATE * (w - w * w / (2 * d))) % 180.0
-    A = _state(_at_helm(th, wave("helm", th / 180.0)))
+    w = min(max(T - RIDE, 0.0), d)
+    th = math.degrees(theta + WHEEL_RATE * (min(T, RIDE) + w - w * w / (2 * d))) % 180.0
+    # the hands open flat and ride along with the handles while they slide back off them
+    off = {}
+    for s, late in (("r", 0.0), ("l", LATE)):
+        t = T - late
+        off[s] = (0.014 * soft(t, 0.03, 0.16), BACK[s] * smooth(t, *BACKS), soft(t, 0.13, 0.0))
+    A = _state(_at_helm(th, wave("helm", th / 180.0), off=off))
     B = _watch_state(T - LETGO_TIME)
     S = _to(A, B, {"": 0.0, "p": smooth(T, 0.10, 1.95), "sp": smooth(T, 0.30, 2.3), "fr": 1.0})
     # over the right foot, then onto both
     S["p"] = S["p"] + np.array([0.100 * soft(T, 0.35, 0.95) * soft(T, 1.75, 1.2), 0, -0.016 * soft(T, 0.95, 1.45) * soft(T, 2.2, 1.6), 0, 0, -3.0 * soft(T, 0.5, 0.95) * soft(T, 1.7, 1.35)])
     # the eyes stay on the wheel; the head goes down with the breath that goes out
     S["nk"] = _path(T, [0, 0.45, 1.1, 2.0, LETGO_TIME], [A["nk"], A["nk"] * 0.5, [5, 0.5, 1], [15, 1, 1.4], B["nk"]])
-    for s, late in (("r", 0.0), ("l", 0.10)):
+    for s, late in (("r", 0.0), ("l", LATE)):
         a, b, t = A["a" + s], B["a" + s], T - late
         # off the handles and still up there, open; then they sink like the weights they are
-        off = a + np.array([-2, -7, -9, 1, -6, 27, 0, 0, 0])
-        off[6:] = -34, -18, 8
-        up = a + np.array([-5, -8, -19, -3, -12, 40, 0, 0, 0])
-        up[6:] = -24, -4, 6
-        mid = np.array([1, 4, 50, 17, 10, 70, 2, 10, 5.0])
+        away, up, mid = (np.array(x, float) for x in DOWN[s])
         low = b + np.array([-1.5, 2, 9, 3, 4, 17, -4, 6, 0])
-        S["a" + s] = _path(t, [0.06, 0.42, 0.72, 1.18, 1.62, 1.95, LETGO_TIME - 0.10], [a, off, up, mid, low, b + np.array([0, 0, -4.0, 0, 0, -3, 0, -2, 0]), b])
-        S["h" + s] = _path(t, [0.0, 0.26, 0.75, 1.5, LETGO_TIME - 0.10], [A["h" + s], _hand(OPEN * 0.5, OPEN_THUMB, 6.0, 5), _hand(OPEN * [1.4, 1.4, 1.4], OPEN_THUMB, 3.0, 14), _hand(EASE + [-2, -3, -1], EASE_THUMB, 1.5, LAY - 3), B["h" + s]])
+        S["a" + s] = _path(t, [0.22, 0.50, 0.84, 1.22, 1.64, 1.96, LETGO_TIME - LATE], [a, away, up, mid, low, b + np.array([0, 0, -4.0, 0, 0, -3, 0, -2, 0]), b])
+        S["h" + s] = _path(t, [0.28, 0.62, 0.95, 1.5, LETGO_TIME - LATE], [A["h" + s], OPEN, OPEN * 0.4 + HALF * 0.6, _hand(EASE + [-2, -3, -1], EASE_THUMB, 0, LAY - 3, CLOSE * 0.8), B["h" + s]])
     # half a step back
     a, b = A["fl"], B["fl"]
     v = soft(T, 0.92, 1.50)
@@ -932,12 +1080,12 @@ def look_down(t):
     U = OFF["down"] - OFF["look"]
     A, D = _sky_state(U + t - 2.0), _stand_state(t - (OFF["stand"] - OFF["down"]))
     b = math.sin(TAU * t / 4.1)
-    floor = dict(A, p=np.array([0.036, -2.335, STAND_Z - 0.020, -2, 3.0, -1.0]), sp=np.array([13.0 - b, 0.6, 1.0]), nk=np.array([33.0, 0, 3.0]),
-                 ar=np.array([-1, 5, 9, 13, 6, 24, 4, 2, 3.0]), al=np.array([-1.5, 6, 5, 14, 5, 28, 6, 3, 2.0]), hr=_hand(EASE + [-1, -2, -1], EASE_THUMB, 2.0, LAY - 2), hl=_hand(EASE + [-0.5, -1, 0], EASE_THUMB, 1.5, LAY - 1))
+    floor = dict(A, p=np.array([0.056, -2.335, STAND_Z - 0.020, -2, 3.0, -1.0]), sp=np.array([13.0 - b, 0.6, 1.0]), nk=np.array([33.0, 0, 3.0]),
+                 ar=np.array([-1, 5, 9, 13, 6, 24, 4, 2, 3.0]), al=np.array([-1.5, 6, 5, 14, 5, 28, 6, 3, 2.0]), hr=_hand(EASE + [-1, -2, -1], EASE_THUMB, 0, LAY - 2, CLOSE), hl=_hand(EASE + [-0.5, -1, 0], EASE_THUMB, 0, LAY - 1, CLOSE))
     turn = 26 * soft(t, 2.75, 3.5)
     hands = dict(floor, sp=np.array([9.5 - b, 0.4, 0.5]), nk=np.array([30.0, 0, -1.0]),
                  ar=np.array([0, 5, 15, 5, 24, 82, -76 + turn, 10, -2.0]), al=np.array([-0.5, 6, 11, 6, 22, 88, -70 + turn * 0.8, 12, -2.0]),
-                 hr=_hand(EASE + [-4, -3, 0], (-4, 8, 10, -3), 3.0, LAY - 7), hl=_hand(EASE + [-2, 0, 0], (-3, 8, 10, -3), 2.0, LAY - 5))
+                 hr=_hand(EASE + [-5, -3, 0], (-4, 8, 10, -3), 0, LAY - 10, CLOSE * 0.65), hl=_hand(EASE + [-3, 0, 0], (-3, 8, 10, -3), 0, LAY - 8, CLOSE * 0.75))
     S = _to(A, floor, {"": smooth(t, 0.1, 1.25), "nk": smooth(t, 0.0, 1.05), "fr": 0.0, "fl": 0.0})
     S["nk"] = S["nk"] + np.array([0, 0, 1.0]) * (9 * math.sin(TAU * (t - 0.9) / 2.2)) * soft(t, 0.9, 1.2) * soft(t, 2.1, 1.7)
     S = _to(S, hands, {"": smooth(t, 1.55, 2.6), "ar": smooth(t, 1.45, 2.55), "al": smooth(t, 1.65, 2.75), "fr": 0.0, "fl": 0.0})
@@ -960,6 +1108,7 @@ PRESS = 1.7            # when the finger goes down
 SWITCH = np.array([1.075, -2.095, FLOOR + 1.0875])    # the knob on top of the lamp's dome
 TOUCH = [np.array([0.62, 0.689, -0.375]), np.array([-0.145, -0.369, -0.918])]      # which way the hand points as it presses, and the palm faces
 ASIDE = 0.40           # how far to the right it takes them
+THERE = {s: (x + ASIDE, y, a) for s, (x, y, a) in AWAY.items()}      # the feet beside the table
 
 
 def _point(s, tip, along, palm):
@@ -970,58 +1119,81 @@ def _point(s, tip, along, palm):
     R[:, 2] = cross(R[:, 0], R[:, 1]) if s == "r" else cross(R[:, 1], R[:, 0])
     R = R @ np.stack([h["F"], h["N"], h["T"]], 1).T
     f = Fig()
-    f.fingers(s, POINT, POINT_THUMB, 0.0)
+    f.fingers(s, POINT, POINT_THUMB, 0.0, POINT_LAY, POINT_NEAR)
     M, t = f.at(f"f23_{s}")
     end = M @ g.tail[g.i[f"f23_{s}"]] + t - g.H(f"hand_{s}")
     return tip - R @ end, R
 
 
-POINT = np.array([[34, 18, 8], [50, 58, 30], [58, 62, 34], [62, 64, 36]], float)
-POINT_THUMB = (8, 14, 16, 22)
+# the hand on the lamp: the first finger on the knob, the others beside it, laid over the shade
+POINT = np.array([[26, 16, 8], [36, 26, 14], [42, 32, 18], [46, 36, 20]], float)
+POINT_THUMB = (2, 10, 12, 6)
+POINT_LAY, POINT_NEAR = 22.0, 0.7
 TIP = 0.0012           # from the end of the finger's last bone to the skin that touches
 
 
 def lamp_off(u):
     """
-    A step to the lamp on the table at their right, the finger goes down on its
-    switch (at u = PRESS / LAMP_TIME, 0.53), and up again. Starts as stand(0)
-    and ends the same way, ASIDE further to the right: where walk(0) starts.
+    To the lamp on the table at their right: the weight goes over to the left
+    foot, the right steps out, the left follows, and the hand comes to rest on
+    top of the shade, a finger on its switch (at u = PRESS / LAMP_TIME, 0.53);
+    a beat, and it comes down as they turn to the door. Starts as stand(0) and
+    ends where walk(0) starts, ASIDE further to the right.
     """
     T = min(max(u, 0.0), 1.0) * LAMP_TIME
     A, Z = _stand_state(0.0), _stand_state(0.0, ASIDE)
-    S = _to(A, Z, {"": 1.0, "fr": 0.0, "fl": 0.0, "p": 0.0})
-    # the pelvis: off the right foot, across, over it, and back between both
-    px = _path(T, [0, 0.45, 1.10, 1.55, 1.95, 2.75, LAMP_TIME], [A["p"][0], -0.030, 0.225, 0.352, 0.372, 0.500, Z["p"][0]])
-    reach = soft(T, 0.75, 1.50) * soft(T, 2.55, 1.88)
-    S["p"] = np.array([px, A["p"][1] + 0.040 * reach, A["p"][2] - 0.030 * soft(T, 0.45, 1.2) * soft(T, 2.55, 1.75), A["p"][3] - 16 * reach, 0.5 + 3.5 * reach, _path(T, [0, 0.45, 1.2, 1.6, 2.4, LAMP_TIME], [A["p"][5], 3.4, -0.5, -2.6, -3.2, Z["p"][5]])])
-    S["sp"] = A["sp"] + np.array([8, 5.5, -13]) * reach + np.array([0, -4, 0]) * soft(T, 0.1, 0.45) * soft(T, 1.0, 0.5)
-    look = soft(T, 0.0, 0.55) * soft(T, 2.6, 1.95)
-    S["nk"] = A["nk"] * (1 - look) + np.array([19, 6, -34.0]) * look
+    S = dict(A)
+    a, z = A["p"], Z["p"]
+    reach = soft(T, 1.05, 1.66) * soft(T, 2.80, 2.06)
+    # the pelvis: over the left foot, across with the step, and at rest over the right
+    x = _path(T, [0.0, 0.52, 0.74, 1.12, 1.52, 1.86, 2.6, LAMP_TIME], [a[0], -0.026, -0.010, 0.232, 0.480, z[0] + 0.010, z[0] + 0.004, z[0]])
+    low = 0.020 * soft(T, 0.45, 0.85) * soft(T, 1.35, 1.0) + 0.012 * soft(T, 1.1, 1.3) * soft(T, 1.75, 1.4)
+    S["p"] = np.array([x, a[1] + (z[1] - a[1]) * soft(T, 1.0, 1.7) + 0.022 * reach, a[2] - low, a[3] + (z[3] - a[3]) * soft(T, 1.0, 1.7) - 9.0 * reach, 0.5 + 1.0 * reach,
+                       _path(T, [0, 0.52, 1.05, 1.60, 2.4, LAMP_TIME], [a[5], 3.3, 1.0, -2.4, -3.2, z[5]])])
+    go = soft(T, 0.70, 1.10) * soft(T, 1.62, 1.18)             # (the trunk stays a little behind the hips as they go across)
+    S["sp"] = A["sp"] + np.array([5.0, 0.5, -13.0]) * reach + np.array([1.5, -8.0, 0]) * soft(T, 0.05, 0.52) * soft(T, 1.35, 0.75) + np.array([0, -2.5, 0]) * go
+    # the eyes: to the lamp before anything else moves; then up, to the door
+    look, up = soft(T, 0.0, 0.50) * soft(T, 2.70, 2.02), soft(T, 2.05, 2.75) * soft(T, LAMP_TIME, 2.75)
+    S["nk"] = A["nk"] * (1 - look) + np.array([18, 5, -34.0 + 12 * reach]) * look + np.array([3.0, 0, -1.0]) * up
     # the feet
-    v = soft(T, 0.42, 1.02)
-    S["fr"] = np.array([AWAY["r"][0] + ASIDE * v, AWAY["r"][1] + 0.03 * math.sin(math.pi * v), 0.045 * math.sin(math.pi * v), AWAY["r"][2] - 14 * v * soft(T, 2.9, 2.2), -16 * soft(T, 0.22, 0.45) * soft(T, 0.95, 0.5), 3.0])
-    v = soft(T, 2.05, 2.62)
-    S["fl"] = np.array([AWAY["l"][0] + ASIDE * v, AWAY["l"][1] + 0.05 * math.sin(math.pi * v), 0.045 * math.sin(math.pi * v), AWAY["l"][2], -34 * soft(T, 0.95, 1.6) * soft(T, 2.62, 2.12), 3.0])
-    S["al"] = S["al"] + np.array([0, 0, -6, 9, 0, 9, 0, 0, 0]) * reach
+    v = soft(T, 0.66, 1.12)
+    r0, r1 = AWAY["r"], THERE["r"]
+    S["fr"] = np.array([r0[0] + (r1[0] - r0[0]) * v, r0[1] + 0.022 * math.sin(math.pi * v), 0.040 * math.sin(math.pi * v) ** 0.9, r0[2] - 7 * math.sin(math.pi * v), -17 * soft(T, 0.42, 0.66) * soft(T, 0.92, 0.70) + 4 * soft(T, 0.90, 1.05) * soft(T, 1.24, 1.10), 3.0])
+    v = soft(T, 1.13, 1.56)
+    l0, l1 = AWAY["l"], THERE["l"]
+    S["fl"] = np.array([l0[0] + (l1[0] - l0[0]) * v, l0[1] + (l1[1] - l0[1]) * v + 0.030 * math.sin(math.pi * v), 0.040 * math.sin(math.pi * v) ** 0.9, l0[2] + (l1[2] - l0[2]) * v, -30 * soft(T, 0.80, 1.13) * soft(T, 1.44, 1.16) - 6 * soft(T, 1.42, 1.54) * soft(T, 1.76, 1.58), 3.0])
+    # the other arm hangs, and swings out a little as they stop
+    swing = math.exp(-max(T - 1.55, 0) * 2.6) * math.sin(max(T - 1.15, 0) * 5.2) * soft(T, 1.15, 1.40)
+    S["al"] = A["al"] + np.array([0, 0, -2.0, 3.0, 0, 5.0, 0, 0, 0]) * reach + np.array([0, 0, 0, -4.5, 0, 0, 0, 0, 0]) * swing + np.array([0, 0, 0, 3.5, 0, 0, 0, 0, 0]) * go
+    S["ar"] = A["ar"] + np.array([0, 0, 0, 2.5, 0, 3.0, 0, 0, 0]) * go
     S = _rise(S, 0.996, S["p"][2], 0.004)
     f = _build(S)
-    k = smooth(T, 0.62, 1.52) * smooth(T, 2.60, 1.86)
+    k = smooth(T, 0.78, 1.65) * smooth(T, 2.96, 2.02)
     if k > 0:
-        down = 0.004 * soft(T, PRESS - 0.09, PRESS) * soft(T, PRESS + 0.20, PRESS + 0.06)
-        over = 0.030 * (1 - soft(T, 1.42, PRESS - 0.03) * soft(T, PRESS + 0.30, PRESS + 0.08))
+        down = 0.004 * math.exp(-((T - PRESS) / 0.10) ** 2)
+        over = 0.026 * (1 - soft(T, 1.44, PRESS - 0.04) * soft(T, 2.26, 2.00))
         W, R = _point("r", SWITCH + np.array([0, 0, TIP + over - down]), *TOUCH)
-        S["hr"] = S["hr"] * (1 - soft(k, 0.15, 0.75)) + _hand(POINT, POINT_THUMB) * soft(k, 0.15, 0.75)
-        # from where the hanging arm has the hand to the switch, over a small arc, the elbow leading
+        q = soft(k, 0.10, 0.85)
+        S["hr"] = S["hr"] * (1 - q) + _hand(POINT, POINT_THUMB, 0, POINT_LAY, POINT_NEAR) * q
+        # from where the hanging arm has the hand to the switch, over an arc, the elbow leading;
+        # the wrist goes from how it hangs to how it rests, in its own terms
         f = _build(S)
-        e = rig().hand["r"]
-        H0 = f.bent["r"][5]
         W0, mid = f.pos("hand_r"), f.elbow["r"] - 0.5 * (f.pos("arm1_r") + f.pos("hand_r"))
-        hint = unit(mid) * (1 - k) + unit(np.array([0.45, -0.62, -0.30])) * k
-        H = mat(slerp(quat(H0), quat(R), k))
-        up = math.sin(math.pi * k)
-        f.arm("r", W0 * (1 - k) + W * k + np.array([-0.05, 0.02, 0.055]) * up, H, hint, S["ar"][0] * (1 - k), S["ar"][1] * (1 - k), rhythm=k)
+        f.arm("r", W, R, ELBOW)
+        w = S["ar"][6:] + (f.arm_read("r")[6:] - S["ar"][6:]) * smooth(k, 0.12, 1.0)
+        way = W0 * (1 - k) + W * k + np.array(ARC) * math.sin(math.pi * k)
+        H = R
+        for _ in range(3):
+            f.arm("r", way, H, unit(mid) * (1 - k) + unit(ELBOW) * k, S["ar"][0] * (1 - k), S["ar"][1] * (1 - k), rhythm=k)
+            _, F, _, _, n, _ = f.bent["r"]
+            H = f.turned("r", F, unit(n), *w)
+        f.arm("r", way, H, unit(mid) * (1 - k) + unit(ELBOW) * k, S["ar"][0] * (1 - k), S["ar"][1] * (1 - k), rhythm=k)
     lamp_off.last = f
     return f.done([("lamp", T / LAMP_TIME, 1.0)])
+
+
+ELBOW = np.array([0.45, -0.55, -0.55])      # where the elbow points as the hand rests on the lamp
+ARC = (-0.05, 0.0, 0.105)                   # how far the hand's way there bends off the straight line
 
 
 # --------------------------------------------------------------------------
@@ -1029,8 +1201,9 @@ def lamp_off(u):
 # --------------------------------------------------------------------------
 STEP = 0.64            # from one foot to the other
 FIRST, SECOND = 0.42, 0.60      # the first two are shorter
+LOW = 0.55             # how high the very first step goes, against the others
 AHEAD = 0.28           # how far the body is behind a foot as it lands
-START = np.array([0.0425 + ASIDE, -2.345])      # where the pelvis is at walk(0)
+START = np.array([MIDDLE + ASIDE, -2.345])      # where the pelvis is at walk(0)
 
 
 def _way(d):
@@ -1044,7 +1217,7 @@ def _way(d):
 def _steps(stop, far):
     """Every footfall: (side, how far along, how far out from the line, yaw, lands at, lifts at), in metres walked."""
     # (a foot lands while the body is still a step's half behind it, and leaves as the other has taken the weight)
-    F = [["l", AWAY["l"][1] - START[1], AWAY["l"][0] - 0.0425, AWAY["l"][2], -9.0, 0.012], ["r", AWAY["r"][1] - START[1], AWAY["r"][0] - 0.0425, AWAY["r"][2], -9.0, 0.30]]
+    F = [["l", THERE["l"][1] - START[1], THERE["l"][0] - START[0], THERE["l"][2], -9.0, 0.032], ["r", THERE["r"][1] - START[1], THERE["r"][0] - START[0], THERE["r"][2], -9.0, 0.30]]
     y, s, n = FIRST, "l", 0
     while y < far + 2 * STEP and (stop is None or y < stop - 0.12):
         F.append([s, y, (-1 if s == "l" else 1) * (0.056 + 0.03 * (n == 0)), (7 if s == "l" else -8), y - AHEAD + 0.055 * (n == 0), y + STEP - AHEAD + 0.13])
@@ -1079,7 +1252,7 @@ def walk(s, stop=None):
     rest = 1 - go
     S = {}
     bob = math.cos(2 * math.pi * (n - 0.13))      # highest over a straight leg, lowest between two
-    S["p"] = np.array([x + 0.021 * right * go + (A["p"][0] - 0.0425) * rest, y, A["p"][2] * rest + go * (STAND_Z - 0.0125 + 0.0165 * bob) - 0.030 * soft(s, 0.0, 0.15) * soft(s, 0.46, 0.18), yaw + 5.0 * lead(0) * go + A["p"][3] * rest, 2.5 * go + A["p"][4] * rest,
+    S["p"] = np.array([x + 0.021 * right * go + (A["p"][0] - MIDDLE) * rest, y, A["p"][2] * rest + go * (STAND_Z - 0.0125 + 0.0165 * bob) - 0.030 * soft(s, 0.0, 0.15) * soft(s, 0.46, 0.18), yaw + 5.0 * lead(0) * go + A["p"][3] * rest, 2.5 * go + A["p"][4] * rest,
                        go * 3.2 * math.cos(ph - 0.45) + A["p"][5] * rest])
     S["sp"] = go * np.array([8.0 + 0.8 * bob, -2.6 * math.cos(ph - 0.45), -9.5 * lead(0)]) + A["sp"] * rest
     S["nk"] = go * np.array([5.0 - 1.0 * bob, -0.6 * math.cos(ph - 0.45), 4.0 * lead(0)]) + A["nk"] * rest * np.array([1, 1, 0.6])
@@ -1119,6 +1292,10 @@ def _footfall(k, s, F):
             # (from standing: the heel comes up as soon as they set off)
             full = soft(lift, 0.0, 0.5)
             roll = -(66 * full + 30 * (1 - full)) * soft(s, lift * 0.1, lift)
+            if lift < 0.1:
+                # (the first one to go: evenly in time, not in metres, or it jumps up; and on into the swing without a stop)
+                u = math.sqrt(max(s, 0.0) / lift)
+                roll = -30 * u * u * (1.5 - 0.5 * u)
         elif lift < 90:
             n = min(whole, 0.77)
             m = q - (whole - n)
@@ -1132,6 +1309,10 @@ def _footfall(k, s, F):
     end = 17.0 * soft(n[4], -0.1, 0.5) if n[5] < 90 else 3.0
     roll = _path(v, [0, 0.10, 0.42, 0.72, 1.0], [-(66 * full + 30 * (1 - full)), -(70 * full + 28 * (1 - full)), -30 * full - 8 * (1 - full), 5, end])
     lift_ = 0.040 * math.sin(math.pi * min(v * 1.04, 1.0)) ** 2 + 0.030 * soft(v, 0, 0.16) * soft(v, 0.62, 0.25)
+    if lift < 0.1:
+        # (from standing: a short, low one)
+        roll = _path(v, [0, 0.12, 0.45, 0.72, 1.0], [-30, -31, -11, 4, end])
+        lift_ *= LOW
     return np.array([*(here[:2] * (1 - m) + there[:2] * m), lift_, here[2] * (1 - m) + there[2] * m, roll, 2.0])
 
 
@@ -1165,8 +1346,13 @@ def act(t):
 
     T = t - TM.LET_GO
     a, b = LAMP_AT - PRESS, LAMP_AT - PRESS + LAMP_TIME
-    if T < 0:
-        p = helm(float(TM.wheel(t)))
+    if t < 0 and starts():
+        p = start(t)
+        k = soft(t, -0.9, 0.0)
+        if k > 0:
+            p.cloth = [("start", t - START_AT, 1 - k), ("helm", (stroke(t) / math.pi) % 1.0, k)]
+    elif T < 0:
+        p = helm(stroke(t))
     elif T < LETGO_TIME:
         p = let_go(float(TM.wheel(TM.LET_GO)), T / LETGO_TIME)
     elif T < OFF["look"]:

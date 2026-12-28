@@ -86,6 +86,11 @@ def slow(t):
     return float(np.interp(t - DROP, w, c))
 
 
+def clock(t):
+    """The simulation's own seconds at film time t: everything on the heap keeps the time Sam's tile does."""
+    return t if t <= DROP else DROP + slow(t)
+
+
 def _slow_rate(w):
     s = lambda u: np.clip(u, 0, 1) ** 2 * (3 - 2 * np.clip(u, 0, 1))
     return 1 - 0.70 * s(w / 0.30) + 0.70 * s((w - 1.55) / 0.35)
@@ -152,7 +157,4 @@ def at(t):
     f = np.clip(slow(t) * 60, 0, len(P) - 1.001)
     i = int(f)
     q = L.slerp(Q[i], Q[i + 1], f - i)
-    # Half a cartwheel more on the way down. (Turned half round a tile takes up the
-    # same room, so it lands exactly as Bullet had it, with its name the right way up.)
-    q = L.quat_mul(q, L.quat_axis([0, 1.0, 0], np.array(np.pi * ss(slow(t), 0.03, 0.55))))
     return P[i] + (P[i + 1] - P[i]) * (f - i), q

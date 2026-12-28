@@ -158,8 +158,10 @@ class Lost:
         """The last jobs come down on the heap, and it gives (sims/fall.py)."""
         if self.knock is None:
             return
+        import sam
+
         t0, i, P, Q = self.knock
-        f = float(np.clip((t - t0) * 60, 0, len(P) - 1.001))
+        f = float(np.clip((sam.clock(t) - t0) * 60, 0, len(P) - 1.001))
         if f == self.at:
             return
         self.at = f

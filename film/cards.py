@@ -28,7 +28,10 @@ CARDS = [
     ("website", "beat", 23.4, 27.0, "Sam waited. 53 of these 100 didn’t.", ""),
     ("inbox", "main", 29.6, 38.0, "Sam’s message waits all night.", "It arrived at 7:40pm. By morning it’s at the bottom of the pile."),
     ("inbox", "beat", 40.5, 42.9, "You reply at 9:13am. Eleven others have gone.", ""),
-    ("admin", "main", 45.0, 54.2, "You type the same details three times.", "Once in the spreadsheet. Again in the quote. Again in the invoice."),
+    # (One beat to a press, and none of them up while the camera goes from one to the next.)
+    ("admin", "main", 45.0, 48.0, "You type the same details three times.", "Once in the spreadsheet."),
+    ("admin", "main", 49.4, 51.55, "Again in the quote.", ""),
+    ("admin", "main", 52.9, 54.6, "Again in the invoice.", ""),
     ("admin", "beat", 55.0, 57.7, "The deck is built, and Sam has paid.", ""),
     ("followup", "main", 58.6, 63.4, "Then nobody gets in touch again.", "No thank-you. No review request. No reminder when the deck needs oiling."),
     ("followup", "beat", 65.6, 68.2, "A year on, Sam needs you and can’t remember your name.", ""),

@@ -254,7 +254,7 @@ def at(t, w):
         r.fill.location = p + (-0.8, -2.7, 1.1)
         L.aim(r.fill, p)
         r.fill.data.energy = 60.0 * k
-    k = ss(t, 88.8, 89.6) * (1 - ss(t, 90.6, 91.9))
+    k = ss(t, 88.8, 89.6) * (1 - ss(t, 90.5, 91.15))       # (gone before the new floor comes round them)
     r.key.data.energy = 30000.0 * k
     r.key.hide_render = k < 1e-3
     # --- the louvres: night, a crack; then they open, from the middle out --------------

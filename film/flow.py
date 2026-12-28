@@ -587,7 +587,9 @@ class Ends:
     def at(self, t):
         """Slots that have gone over, pos, rot."""
         i = np.flatnonzero((t >= self.when[:-1]) & filled(self.SLOTS))
-        f = np.clip((t - self.t0) * 60, 0, len(self.p) - 1.001)
+        import sam
+
+        f = np.clip((sam.clock(t) - self.t0) * 60, 0, len(self.p) - 1.001)
         j = int(f)
         P = self.p[j, i] + (self.p[j + 1, i] - self.p[j, i]) * (f - j)
         R = L.slerp(self.q[j, i], self.q[j + 1, i], f - j) if len(i) else np.zeros((0, 4))
