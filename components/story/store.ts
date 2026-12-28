@@ -91,21 +91,25 @@ export function unlockAudio(): AudioContext | null {
 /**
  * Behind the door. The first context of a page opens the way to the loudspeaker, and some browsers hold the page up
  * for it, a quarter of a second or more: right in the click that starts the film. A blink of silence, loaded and never
- * played, opens it beforehand and beside the page. Then the context is made, and stays asleep until a click wants it.
+ * played, opens it beforehand and beside the page.
  */
-export async function readyAudio(): Promise<AudioContext | null> {
+export async function openAudio(): Promise<void> {
   try {
-    if (!audio.ctx) {
-      const hush = new Audio(`data:audio/wav;base64,UklGRmQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAAAACA${"gICA".repeat(21)}`);
-      hush.preload = "auto";
-      await new Promise<void>((done) => {
-        hush.oncanplaythrough = hush.onerror = () => done();
-        setTimeout(done, 900);
-        hush.load();
-      });
-    }
-    // (The door was passed meanwhile: then the click has made it, if it was asked for.)
-    if (audio.ctx || film.started) return audio.ctx;
+    if (audio.ctx) return;
+    const hush = new Audio(`data:audio/wav;base64,UklGRmQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAAAACA${"gICA".repeat(21)}`);
+    hush.preload = "auto";
+    await new Promise<void>((done) => {
+      hush.oncanplaythrough = hush.onerror = () => done();
+      setTimeout(done, 900);
+      hush.load();
+    });
+  } catch {
+    /* then the context opens it itself */
+  }
+}
+/** ...and then the context, which stays asleep until a click wants it. (To make it takes a frame or two.) */
+export function sleepingAudio(): AudioContext | null {
+  try {
     const ctx = context();
     void ctx?.suspend().catch(() => {});
     return ctx;

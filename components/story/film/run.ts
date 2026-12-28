@@ -1,5 +1,5 @@
 import { FILM_LEN, RESTS } from "../timeline";
-import { audio, cmd, events, film, readyAudio } from "../store";
+import { audio, cmd, events, film, openAudio, sleepingAudio } from "../store";
 import { Score } from "./audio";
 import { Clock } from "./clock";
 import { Dom } from "./dom";
@@ -44,6 +44,8 @@ export function run(stage: HTMLElement): () => void {
   let begun = false;
   /** Seconds of film before its first picture, on the way in (none: the scroll has the film). */
   let way: number | null = null;
+  /** What holds the page up for a frame or more, and is still to be done behind the door. */
+  const heavy = [() => clock.prepare()];
   const root = document.documentElement;
 
   const size = () => {
@@ -68,14 +70,15 @@ export function run(stage: HTMLElement): () => void {
     const { before } = player.reel;
     // (No journey for a reader who asked for less motion, nor to a place that was asked for.)
     way = before && !film.reduced && AT === null ? -before : null;
-    root.toggleAttribute("data-st-in", way !== null);
+    // (All that is asked of the page before anything is changed on it: it is laid out once in this click, not three times.)
     clock.start(stage, way !== null);
     if (AT !== null) requestAnimationFrame(() => clock.jump(Number(AT) || 0));
     else {
-      window.scrollTo(0, 0);
+      if (window.scrollY) window.scrollTo(0, 0);
       // It moves off by itself, to its first composed frame.
       if (way === null) requestAnimationFrame(() => clock.goto(RESTS[1]));
     }
+    root.toggleAttribute("data-st-in", way !== null);
     if (!HUD) root.setAttribute("data-st-clean", "");
     if (film.sound && audio.ctx) cmd.sound(true);
   };
@@ -84,6 +87,7 @@ export function run(stage: HTMLElement): () => void {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 0;
     last = now;
+    if (!begun) prepare(now, !player?.ready || player.still);
     if (!player) return;
     if (dpr !== window.devicePixelRatio) size();
     if (!player.ready) return player.wait(dt);
@@ -169,16 +173,27 @@ export function run(stage: HTMLElement): () => void {
     }),
   ];
 
-  // The sound, got ready behind the door, a few milliseconds at a time and while there is nothing else to do: the click
-  // that asks for it, and the way in that begins with it, are held up by none of it. (What is not done by then is done there.)
-  const idle = (fn: () => void) => ("requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 40));
-  const late = () => stop.signal.aborted || film.started;
-  const tune = () => {
-    if (late()) return;
-    if (!score.prepare(3)) return void idle(tune);
-    void readyAudio().then((ctx) => ctx && idle(() => late() || score.attach(ctx)));
+  // THE START IS HELD UP BY NOTHING. What has to be made before the page can scroll the film and sound it is made behind
+  // the door: as fast as it goes while only the still hangs there; once the lamp swings, a little in every frame that has
+  // the time, and what takes a frame of its own in the moment at which the lamp turns, when nobody sees that it was held.
+  // (After each frame, not in it: what fits into the rest of it costs nothing. What a quick reader leaves undone the score
+  // does by itself, as the film goes.)
+  const prepare = (now: number, still: boolean) => {
+    if (AT !== null) return;
+    setTimeout(() => {
+      if (stop.signal.aborted || begun) return;
+      const next = still && heavy.shift();
+      if (next) next();
+      else score.make(still ? 8 : Math.min(3, 9 - (performance.now() - now)), still);
+    });
   };
-  if (AT === null) idle(tune);
+  if (AT === null)
+    void openAudio().then(() =>
+      heavy.push(() => {
+        const ctx = begun ? null : sleepingAudio();
+        if (ctx) score.attach(ctx);
+      })
+    );
 
   film.progress = Math.max(film.progress, 0.05);
   loadReel(stop.signal)

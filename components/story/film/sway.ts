@@ -37,6 +37,8 @@ export class Sway {
   /** Where it is, and how fast it goes. */
   a = 0;
   v = 0;
+  /** It has just turned round: for a moment it stands. */
+  turned = false;
   private t = 0;
   private rest = 0;
   private lean = 0;
@@ -60,6 +62,7 @@ export class Sway {
    */
   step(dt: number, push: number, side: number | null): number {
     if (this.end) return this.straight(dt);
+    const was = this.v;
     const quick = clamp01((Math.abs(push) / Math.max(dt, 1e-3) - FLICK[0]) / (FLICK[1] - FLICK[0]));
     this.v += push * (PUSH[0] + (PUSH[1] - PUSH[0]) * quick);
     const lean = side === null ? 0 : LEAN * Math.tanh(1.5 * side);
@@ -84,6 +87,7 @@ export class Sway {
         this.v = 0;
       }
     }
+    this.turned = was * this.v <= 0;
     return this.a;
   }
 

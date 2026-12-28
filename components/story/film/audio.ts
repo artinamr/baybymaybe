@@ -1,5 +1,5 @@
 import type { Tally } from "./tally";
-import { range } from "./ease";
+import { range, smooth } from "./ease";
 import { B, BOARD_WAKES, LAMPS_ON, SECONDS, UNDO } from "./script";
 
 /**
@@ -25,6 +25,9 @@ import { B, BOARD_WAKES, LAMPS_ON, SECONDS, UNDO } from "./script";
  *   turn      the lamps out one by one; silence; a rise; a sub-bass hit as
  *             day breaks and the new floor goes out from your feet
  *   kept      a bell for every customer who stays, or comes back
+ *   year      a chord and three bells to each season, a month apart, down
+ *             into the winter and up again; and its weather: cicadas, dry
+ *             leaves going over stone, thin rain, a riroriro in the spring
  */
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -46,7 +49,17 @@ const MOODS: Record<string, Mood> = {
   gold: { notes: [41, 48, 53, 57, 60, 67], cut: 2400, vol: 0.9, sub: 0.6 },
   home: { notes: [38, 45, 50, 54, 57, 62], cut: 2000, vol: 0.8, sub: 0.55 },
   end: { notes: [41, 48, 53, 57, 60, 67], cut: 1600, vol: 0.45, sub: 0.3 },
+  // The year goes by, and comes home: from the gold of the summer through its fourth and its fifth.
+  autumn: { notes: [38, 45, 53, 57, 60, 64], cut: 1500, vol: 0.85, sub: 0.6 },
+  winter: { notes: [34, 41, 49, 53, 58, 60], cut: 620, vol: 0.95, sub: 0.8 },
+  spring: { notes: [36, 43, 52, 58, 62, 67], cut: 2300, vol: 0.85, sub: 0.5 },
 };
+/** Its seasons, and its twelve bells; and the two that ring as it is round. */
+const YEAR = ["gold", "autumn", "winter", "spring"];
+const MONTHS = [84, 81, 79, 77, 74, 72, 70, 65, 72, 76, 79, 82];
+const ROUND = [84, 89];
+/** A message's two notes, in the chord of its room: ours, and theirs. */
+const PINGS: Record<string, [number, number, number, number]> = { teal: [81, 88, 76, 83], platform: [83, 88, 78, 83], gold: [81, 88, 77, 84] };
 
 function moodAt(P: number): string {
   if (P < 2.4) return "open";
@@ -71,6 +84,8 @@ function teeth(t: number): number {
   return 2.4 * (Math.min(t, SECONDS.handsOff) + w - (w * w) / d + (w * w * w) / (3 * d * d));
 }
 
+/** Sam's five stars. */
+const STARS = [72, 74, 77, 81, 84];
 /** Notes of the current chord's scale for the bells and ticks (pentatonic over the root). */
 const PENTA = [0, 2, 4, 7, 9];
 
@@ -81,9 +96,25 @@ const PENTA = [0, 2, 4, 7, 9];
 const PAD = 0.27;
 const SUB = 0.065;
 
-/** The rate most loudspeakers run at, and how long the room rings. */
+/** The whole of it, against other films on the web (tools/qa/film-sound.mjs measures it); and what it never goes over. */
+const LOUD = 1.5;
+const MOST = 0.89;
+
+/** The rate most loudspeakers run at. */
 const RATE = 48000;
+/**
+ * How long the room rings (until a thousandth is left), how much of that is played (the rest is under everything), and in
+ * how many pieces: a browser takes an echo in at one go, 40 ms for the whole of it here, five times that on a slow machine.
+ * (Four together cost it a fiftieth of one of its processors more to play than two.)
+ */
 const RINGS = 4.6;
+const HEARD = 3.1;
+const PIECES = 4;
+
+/** A step of the score's making: part of a millisecond; as much as half a frame, in one go; only once there is a loudspeaker; not before the film is on its way to it. */
+type Step = "bit" | "dear" | "wait" | "late";
+/** From this screen of film on, the weather of the year is made ready. */
+const NEAR = 19;
 
 /**
  * How strong a band of the noise comes out (its peaks): a narrow one lets very little of it through, and more of it low
@@ -95,57 +126,184 @@ function through(f: number, q: number): number {
   return 1.4 * Math.hypot(0.55 + low, low * x) * Math.sqrt((Math.PI * f) / (q * RATE));
 }
 
+/** So many samples of what is made of noise at a time. */
+const BIT = 4096;
+
 /** Two seconds of noise, and the room: a cathedral's echo, two channels, darker as it fades. */
 class Air {
   readonly noise: Float32Array;
   readonly room: Float32Array[];
-  private work: Generator<undefined, void>;
-  private done = false;
+  private at = 0;
+  private seed = 0x2545f491;
+  private low = 0;
   constructor(readonly rate = RATE) {
     this.noise = new Float32Array(rate * 2);
-    this.room = [0, 1].map(() => new Float32Array(Math.floor(rate * RINGS)));
-    this.work = this.make();
+    this.room = [0, 1].map(() => new Float32Array(Math.floor((rate * HEARD) / PIECES) * PIECES));
   }
 
-  /** Some of it: for as many milliseconds. True once all of it is there. */
-  some(ms: number): boolean {
-    const t0 = performance.now();
-    while (!this.done && performance.now() - t0 < ms) this.done = !!this.work.next().done;
-    return this.done;
-  }
-
-  private *make(): Generator<undefined, void> {
-    const { rate, noise } = this;
-    let b = 0;
-    for (let i = 0; i < noise.length; i++) {
-      const w = Math.random() * 2 - 1;
-      b = 0.97 * b + 0.03 * w;
-      noise[i] = w * 0.55 + b * 3.2;
-      if (!(i & 4095)) yield;
-    }
-    for (const [ch, d] of this.room.entries()) {
-      let lp = 0;
-      for (let i = 0; i < d.length; i++) {
-        const t = i / rate;
-        const w = Math.random() * 2 - 1;
+  /** The next few thousand samples. False once all of it is there. */
+  bit(): boolean {
+    const { noise, room, rate, at } = this;
+    let s = this.seed;
+    let low = this.low;
+    if (at < noise.length) {
+      const to = Math.min(noise.length, at + BIT);
+      for (let i = at; i < to; i++) {
+        s ^= s << 13;
+        s ^= s >>> 17;
+        s ^= s << 5;
+        const w = s / 2147483648;
+        low = 0.97 * low + 0.03 * w;
+        noise[i] = w * 0.55 + low * 3.2;
+      }
+      this.at = to;
+    } else {
+      const n = room[0].length;
+      const ch = Math.floor((at - noise.length) / n);
+      const d = room[ch];
+      const from = at - noise.length - ch * n;
+      const to = Math.min(n, from + BIT);
+      if (!from) low = 0;
+      const dies = Math.exp(-6.9 / (RINGS * rate));
+      let v = 0.9 * Math.exp((-6.9 * from) / (RINGS * rate));
+      for (let i = from; i < to; i++) {
+        s ^= s << 13;
+        s ^= s >>> 17;
+        s ^= s << 5;
         // The longer it rings, the more it is filtered.
-        lp += (w - lp) * (1 - (0.06 + 0.9 * Math.min(1, t / RINGS)));
-        d[i] = lp * Math.exp(-t * (6.9 / RINGS)) * (t < 0.012 ? t / 0.012 : 1) * 0.9;
-        if (!(i & 4095)) yield;
+        low += (s / 2147483648 - low) * (0.94 - (0.9 * i) / (rate * RINGS));
+        d[i] = low * v * Math.min(1, i / (rate * 0.012), (n - i) / (rate * 0.4));
+        v *= dies;
       }
-      // A few early reflections.
-      for (let k = 0; k < 6; k++) {
-        const at = Math.floor(rate * (0.019 + k * 0.023 + ch * 0.007));
-        if (at < d.length) d[at] += (0.5 - k * 0.06) * (Math.random() > 0.5 ? 1 : -1);
+      this.at += to - from;
+      if (to === n) {
+        // A few early reflections.
+        for (let k = 0; k < 6; k++) {
+          const at = Math.floor(rate * (0.019 + k * 0.023 + ch * 0.007));
+          if (at < n) d[at] += (0.5 - k * 0.06) * ((s >> k) & 1 ? 1 : -1);
+        }
+        if (ch) this.level();
       }
     }
+    this.seed = s;
+    this.low = low;
+    return this.at < noise.length + 2 * room[0].length;
   }
+
+  /** As loud as the browser itself would make it (the Web Audio standard's own rule for an echo), were it handed over whole. */
+  private level() {
+    let power = 0;
+    for (const d of this.room) for (let i = 0; i < d.length; i++) power += d[i] * d[i];
+    const scale = (0.00125892541 * (44100 / this.rate)) / Math.sqrt(power / (2 * this.rate * RINGS));
+    for (const d of this.room) for (let i = 0; i < d.length; i++) d[i] *= scale;
+  }
+}
+
+/** Two seconds of weather for two ears, to be played round and round: three seasons' worth. */
+function* weather(rate: number): Generator<Step, Record<"heat" | "leaves" | "rain", Float32Array[]>> {
+  const n = rate * 2;
+  const pair = () => [new Float32Array(n), new Float32Array(n)];
+  let s = 0x1b873593;
+  const white = () => {
+    s ^= s << 13;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    return s / 2147483648;
+  };
+  const rnd = () => 0.5 + 0.5 * white();
+
+  // CICADAS: two choirs, a large kind and a small one, each rattling at its own rate.
+  const heat = pair();
+  for (const [ch, d] of heat.entries())
+    for (const [f, q, beat, v] of [
+      [4600 + 150 * ch, 11, 29 + 2 * ch, 1],
+      [7200 - 200 * ch, 14, 22 - 3 * ch, 0.75],
+    ]) {
+      const r = Math.exp((-Math.PI * f) / (q * rate));
+      const [a, b] = [2 * r * Math.cos((2 * Math.PI * f) / rate), -r * r];
+      let [y1, y2] = [0, 0];
+      for (let i = 0; i < n; i++) {
+        const y = white() + a * y1 + b * y2;
+        y2 = y1;
+        y1 = y;
+        const p = 0.5 + 0.5 * Math.sin((2 * Math.PI * beat * i) / rate + 2 * ch);
+        d[i] += v * y * (0.2 + 0.8 * p * p);
+        if (!(i & (BIT - 1))) yield "bit";
+      }
+    }
+
+  // DRY LEAVES, blown over stone: small scrapes, close together and then not.
+  const leaves = pair();
+  for (let k = 0; k < 280; k++) {
+    const len = Math.floor(rate * (0.006 + 0.026 * rnd()));
+    const from = Math.floor(rnd() * (n - len));
+    const v = 0.3 + 0.7 * rnd() ** 2;
+    const side = rnd();
+    let [was, low] = [0, 0];
+    for (let i = 0; i < len; i++) {
+      const w = white();
+      low += (w - 0.8 * was - low) * 0.45;
+      was = w;
+      const x = low * v * (1 - i / len) ** 2 * Math.min(1, i / 30);
+      leaves[0][from + i] += x * (1 - side);
+      leaves[1][from + i] += x * side;
+    }
+    if (!(k & 7)) yield "bit";
+  }
+
+  // THIN RAIN: the hiss of all that falls further off, the wind that whistles somewhere, and drops.
+  const rain = pair();
+  for (const d of rain) {
+    const r = Math.exp((-Math.PI * 640) / (22 * rate));
+    let [was, y1, y2] = [0, 0, 0];
+    for (let i = 0; i < n; i++) {
+      const w = white();
+      const y = w + 2 * r * Math.cos((2 * Math.PI * (640 + 50 * Math.sin((2 * Math.PI * i) / n))) / rate) * y1 - r * r * y2;
+      y2 = y1;
+      y1 = y;
+      d[i] = 0.05 * (w - 0.7 * was) + 0.0028 * y;
+      was = w;
+      if (!(i & (BIT - 1))) yield "bit";
+    }
+  }
+  for (let k = 0; k < 420; k++) {
+    const dies = rate * (0.002 + 0.005 * rnd());
+    const len = Math.floor(dies * 6);
+    const from = Math.floor(rnd() * (n - len));
+    const f = (2 * Math.PI * (1300 + 2600 * rnd() ** 1.5)) / rate;
+    const v = 0.2 + 0.6 * rnd() ** 3;
+    const side = rnd();
+    for (let i = 0; i < len; i++) {
+      const x = Math.sin(f * i * (1 + (0.12 * i) / len)) * Math.exp(-i / dies) * v;
+      rain[0][from + i] += x * (1 - side);
+      rain[1][from + i] += x * side;
+    }
+    if (!(k & 7)) yield "bit";
+  }
+
+  // All of them equally loud, and no drop or leaf much louder than the rest: what each is heard at is the mix's to say.
+  const all = { heat, leaves, rain };
+  for (const [l, r] of Object.values(all)) {
+    let power = 0;
+    for (let i = 0; i < n; i++) power += l[i] * l[i] + r[i] * r[i];
+    const by = 0.1 / Math.sqrt(power / (2 * n));
+    for (let i = 0; i < n; i++) {
+      l[i] = 0.26 * Math.tanh((l[i] * by) / 0.26);
+      r[i] = 0.26 * Math.tanh((r[i] * by) / 0.26);
+    }
+    yield "bit";
+  }
+  return all;
 }
 
 export class Score {
   private ctx: AudioContext | null = null;
-  private airs: Air | null = null;
   private on = false;
+  /** Its making: what is still to be done, of what kind the next step is, and whether there is enough to be heard. */
+  private steps = this.making();
+  private next: Step | null = "bit";
+  private built = false;
+  private dearT = 0;
   private master!: GainNode;
   private bus!: GainNode;
   /** Everything goes through this: the turn's silence is total (the room's tail too). */
@@ -163,6 +321,10 @@ export class Score {
   private windPan!: StereoPannerNode;
   private air!: { src: AudioBufferSourceNode; bp: BiquadFilterNode; g: GainNode };
   private climb!: { o: OscillatorNode; lp: BiquadFilterNode; g: GainNode };
+  /** The seasons' weather, and where the leaves are in the room. */
+  private seasons: Record<"heat" | "leaves" | "rain", GainNode> | null = null;
+  private blown!: StereoPannerNode;
+  private wasYear = 0;
   private lastMail = 0;
   private mailT = 0;
   private mood = "";
@@ -182,25 +344,46 @@ export class Score {
   private toothT = 0;
   private heartAcc = 0;
   private loops: (OscillatorNode | AudioBufferSourceNode)[] = [];
+  /** What can be set up a frame or two before it is heard: one of them a frame. */
+  private soon: (() => void)[] = [];
 
-  /** Behind the door: some of what is dear to make, for `ms`. True once there is no more of it. */
-  prepare(ms: number): boolean {
-    return !!this.ctx || (this.airs ??= new Air()).some(ms);
+  /**
+   * ITS MAKING, step by step. A page has one thread for all it does, and what holds that up is seen: so this goes on for
+   * `ms` and no longer, and what can't be cut small is done only if nothing on the screen moves (`still`).
+   */
+  make(ms: number, still = false) {
+    const t0 = performance.now();
+    while (this.next && performance.now() - t0 < ms) {
+      const { next } = this;
+      if (next === "dear" ? !still : next === "wait" ? !this.ctx : next === "late" && this.live && this.prevP < NEAR) return;
+      const { done, value } = this.steps.next();
+      this.next = done ? null : value;
+      if (next === "dear") return;
+    }
   }
 
+  /** The loudspeaker it plays to. (Played into a file it is made at once: there is nobody to hold up.) */
   attach(ctx: AudioContext) {
-    if (this.ctx) return;
-    this.ctx = ctx;
-    const c = ctx;
+    this.ctx ??= ctx;
+    while (!this.live && this.next) this.make(Infinity, true);
+  }
+
+  private buffer(d: Float32Array[]) {
+    const b = this.ctx!.createBuffer(d.length, d[0].length, this.ctx!.sampleRate);
+    d.forEach((x, ch) => b.getChannelData(ch).set(x));
+    return b;
+  }
+
+  private *making(): Generator<Step, void> {
+    let made = new Air();
+    while (made.bit()) yield "bit";
+    yield "wait";
+    const c = this.ctx!;
     // (What was made ahead does for a card that runs a little slower, too; for one that runs at twice the rate it is made again.)
-    const made = this.airs && c.sampleRate <= RATE && c.sampleRate > RATE * 0.9 ? this.airs : new Air(c.sampleRate);
-    made.some(Infinity);
-    this.airs = null;
-    const buffer = (d: Float32Array[]) => {
-      const b = c.createBuffer(d.length, d[0].length, c.sampleRate);
-      d.forEach((x, ch) => b.getChannelData(ch).set(x));
-      return b;
-    };
+    if (c.sampleRate > RATE || c.sampleRate <= RATE * 0.9) {
+      made = new Air(c.sampleRate);
+      while (made.bit()) yield "bit";
+    }
     this.master = c.createGain();
     this.master.gain.value = 0;
     const comp = c.createDynamicsCompressor();
@@ -209,23 +392,33 @@ export class Score {
     comp.ratio.value = 8;
     comp.attack.value = 0.004;
     comp.release.value = 0.3;
-    this.master.connect(comp).connect(c.destination);
+    // (What is struck hardest is rounded off, never cut: straight up to here, then less and less.)
+    const by = c.createGain();
+    by.gain.value = LOUD / 2;
+    const soft = c.createWaveShaper();
+    const from = 0.62;
+    const curve = new Float32Array(2049);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i - 1024) / 512;
+      const v = Math.abs(x);
+      curve[i] = v < from ? x : Math.sign(x) * (from + (MOST - from) * Math.tanh((v - from) / (MOST - from)));
+    }
+    soft.curve = curve;
+    this.master.connect(comp).connect(by).connect(soft).connect(c.destination);
     this.duck = c.createGain();
     this.duck.gain.value = 1;
     this.duck.connect(this.master);
     this.bus = c.createGain();
     this.bus.gain.value = 1;
     this.bus.connect(this.duck);
-    // The room.
-    const conv = c.createConvolver();
-    conv.buffer = buffer(made.room);
     this.rev = c.createGain();
     this.rev.gain.value = 1;
-    const revOut = c.createGain();
-    revOut.gain.value = 0.55;
-    this.rev.connect(conv).connect(revOut).connect(this.duck);
+    const room = c.createGain();
+    room.gain.value = 0.55;
+    room.connect(this.duck);
     // Noise, for everything that hisses, rolls and clicks.
-    this.noise = buffer([made.noise]);
+    this.noise = this.buffer([made.noise]);
+    yield "bit";
 
     // The pad.
     this.padF = c.createBiquadFilter();
@@ -247,6 +440,7 @@ export class Score {
     lfo.start();
     this.loops.push(lfo);
     for (let i = 0; i < 6; i++) {
+      yield "bit";
       const a = c.createOscillator();
       const bo = c.createOscillator();
       a.type = "sawtooth";
@@ -277,6 +471,7 @@ export class Score {
       this.loops.push(a, bo);
       this.pad.push({ a, b: bo, g });
     }
+    yield "bit";
     this.sub = c.createOscillator();
     this.sub.type = "sine";
     this.sub.frequency.value = mtof(26);
@@ -287,12 +482,14 @@ export class Score {
     this.loops.push(this.sub);
 
     // Rolling (our customer), and the machine's hum.
+    yield "bit";
     this.roll = this.loopNoise(300, 1.1, 0);
     this.hum = this.loopNoise(90, 0.6, 0.0);
     this.windPan = c.createStereoPanner();
     this.wind = this.loopNoise(320, 0.7, 0, this.windPan);
     this.windPan.connect(this.bus);
     // The rise before the day: air, and a note, that climb as the tiles do.
+    yield "bit";
     this.air = this.loopNoise(200, 3, 0);
     const o = c.createOscillator();
     o.type = "sawtooth";
@@ -312,6 +509,45 @@ export class Score {
     const humSend = c.createGain();
     humSend.gain.value = 0.6;
     this.hum.g.connect(humSend).connect(this.rev);
+    // It can be heard; the room's echo comes to it piece by piece.
+    this.built = true;
+    if (this.on) this.heard(true);
+    const n = made.room[0].length / PIECES;
+    for (let k = 0; k < PIECES; k++) {
+      yield "dear";
+      const conv = c.createConvolver();
+      conv.normalize = false;
+      conv.buffer = this.buffer(made.room.map((d) => d.subarray(k * n, (k + 1) * n)));
+      conv.connect(room);
+      if (!k) this.rev.connect(conv);
+      else {
+        const later = c.createDelay(HEARD);
+        later.delayTime.value = (k * n) / made.rate;
+        this.rev.connect(later).connect(conv);
+      }
+    }
+    yield "late";
+    const sky = yield* weather(c.sampleRate);
+    this.blown = c.createStereoPanner();
+    const seasons = {} as Record<keyof typeof sky, GainNode>;
+    for (const [k, d] of Object.entries(sky) as [keyof typeof sky, Float32Array[]][]) {
+      const src = c.createBufferSource();
+      src.buffer = this.buffer(d);
+      src.loop = true;
+      const g = (seasons[k] = c.createGain());
+      g.gain.value = 0;
+      const out = k === "leaves" ? this.blown : g;
+      src.connect(g);
+      if (out !== g) g.connect(out);
+      out.connect(this.bus);
+      const s = c.createGain();
+      s.gain.value = 0.3;
+      out.connect(s).connect(this.rev);
+      src.start();
+      this.loops.push(src);
+      yield "bit";
+    }
+    this.seasons = seasons;
   }
 
   private loopNoise(f: number, q: number, v: number, to: AudioNode = this.bus) {
@@ -344,8 +580,10 @@ export class Score {
     const c = this.ctx;
     if (!c) return;
     const t = c.currentTime;
-    this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setTargetAtTime(yes ? 0.9 : 0, t, yes ? 0.25 : 0.12);
+    if (this.built) {
+      this.master.gain.cancelScheduledValues(t);
+      this.master.gain.setTargetAtTime(yes ? 0.9 : 0, t, yes ? 0.25 : 0.12);
+    }
     clearTimeout(this.nap);
     if (!this.live) return;
     if (!yes) this.nap = window.setTimeout(() => void c.suspend(), 900);
@@ -370,7 +608,7 @@ export class Score {
     }
     this.loops = [];
     try {
-      this.master.disconnect();
+      this.master?.disconnect();
     } catch {
       /* already gone */
     }
@@ -450,7 +688,9 @@ export class Score {
   /** One customer's musical fingerprint: unresolved first, resolved later. */
   private theme(resolved: boolean, quiet = false) {
     const notes = resolved ? [74, 78, 81, 86] : [74, 77, 81, 76];
-    notes.forEach((note, i) => this.bell(note, (i - 1.5) * 0.13, quiet ? 0.024 : 0.045, 3.2, i * 0.48));
+    const c = this.ctx!;
+    const t = c.currentTime;
+    notes.forEach((note, i) => this.soon.push(() => this.bell(note, (i - 1.5) * 0.13, quiet ? 0.024 : 0.045, 3.2, Math.max(0, t + i * 0.48 - c.currentTime))));
   }
 
   /** The old machine's rhythm feels like the owner's heartbeat. */
@@ -637,7 +877,7 @@ export class Score {
 
   /** A soft thump as a title lands. */
   land() {
-    if (!this.ctx || !this.on) return;
+    if (!this.ctx || !this.on || !this.built) return;
     const c = this.ctx;
     const t = c.currentTime;
     const o = c.createOscillator();
@@ -684,16 +924,71 @@ export class Score {
   }
 
   /** A message arriving: two soft notes. */
-  private ping(high = false, v = 0.05) {
-    const root = high ? 81 : 76;
-    this.bell(root, 0.15, v, 1.4);
-    this.bell(root + 7, 0.2, v * 0.8, 1.6, 0.11);
+  private ping(ours = false, v = 0.05) {
+    const [a, b] = (PINGS[this.mood] ?? PINGS.teal).slice(ours ? 0 : 2);
+    this.bell(a, 0.15, v, 1.4);
+    this.bell(b, 0.2, v * 0.8, 1.6, 0.11);
+  }
+
+  /** A small bird, high up: notes that each slide a little (from, to, how long, and the silence after it: Hz and ms). */
+  private bird(notes: number[][], pan: number, v: number) {
+    const c = this.ctx!;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    g.gain.value = 0;
+    let t = c.currentTime + 0.01;
+    o.frequency.value = notes[0][0];
+    const from = t;
+    for (const [a, z, ms, gap] of notes) {
+      const d = ms / 1000;
+      o.frequency.setValueAtTime(a, t);
+      o.frequency.exponentialRampToValueAtTime(z, t + d);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(v, t + d * 0.25);
+      g.gain.setValueAtTime(v, t + d * 0.6);
+      g.gain.linearRampToValueAtTime(0, t + d);
+      t += d + gap / 1000;
+    }
+    const p = this.pan(pan);
+    o.connect(g).connect(p).connect(this.bus);
+    const s = c.createGain();
+    s.gain.value = 0.7;
+    p.connect(s).connect(this.rev);
+    o.start(from);
+    o.stop(t + 0.05);
+  }
+
+  /** THE YEAR: its weather where it is, a bell for every month that has gone, and the birds when it is spring. */
+  private year(y: number, fwd: boolean, moving: number, t: number) {
+    const was = this.wasYear;
+    this.wasYear = y;
+    const on = (a: number, b: number, c: number, d: number) => smooth(range(y, a, b)) * (1 - smooth(range(y, c, d)));
+    const heat = Math.max(on(-1.3, 0.2, 0.8, 1.2), on(3.7, 4.2, 4.6, 6));
+    const leaves = on(0.8, 1.2, 1.75, 2.1);
+    const rain = on(1.8, 2.15, 2.8, 3.1);
+    const live = 0.4 + 0.6 * Math.min(1, 1.8 * moving);
+    if (this.seasons) {
+      this.seasons.heat.gain.setTargetAtTime(0.32 * heat * live, t, 0.08);
+      this.seasons.leaves.gain.setTargetAtTime(0.72 * leaves * live, t, 0.07);
+      this.seasons.rain.gain.setTargetAtTime(0.6 * rain * live, t, 0.08);
+      this.blown.pan.setTargetAtTime(-0.8 + 1.6 * range(y, 0.9, 2), t, 0.1);
+    }
+    if (fwd && y > 0 && was < 4.02) {
+      const month = Math.floor(3 * Math.min(4, y) - 0.5);
+      if (month >= 0 && month < 12 && month !== Math.floor(3 * was - 0.5)) this.bell(MONTHS[month], -0.35 + 0.06 * month, 0.055, 1.9);
+      // (The riroriro: when it is heard it is time to plant.)
+      if (was < 3.1 && y >= 3.1) this.bird([[4300, 4650, 70, 25], [4650, 4250, 80, 20], [4200, 4550, 75, 25], [4600, 4150, 85, 30], [4100, 4400, 80, 25], [4450, 3900, 150, 0]], -0.45, 0.045);
+      if (was < 3.55 && y >= 3.55) this.bird([[2350, 2300, 60, 40], [3050, 3000, 70, 30], [2050, 1850, 190, 0]], 0.5, 0.045);
+      if (was < 4 && y >= 4) ROUND.forEach((n, i) => this.bell(n, i ? 0.25 : -0.25, 0.06 - 0.015 * i, 3.4));
+    }
+    // (Its wind: in gusts from the left over the leaves; low and steady in the winter.)
+    return { blow: (0.07 * leaves + 0.11 * rain) * live, f: leaves > rain ? 480 + 520 * Math.sin(Math.PI * range(y, 0.9, 2.05)) : 230, pan: leaves > rain ? -0.7 + 1.4 * range(y, 0.9, 2) : 0 };
   }
 
   /** A finger on glass: the pad of it, and the nail. */
   private tap() {
-    this.click(330, 1.6, 0.12, 0.05, 0.1, 0, 0.3);
-    this.click(1900, 2.2, 0.16, 0.018, 0.1, 0.004, 0.3);
+    this.click(330, 1.6, 0.16, 0.05, 0.1, 0, 0.3);
+    this.click(1900, 2.2, 0.24, 0.018, 0.1, 0.004, 0.3);
   }
 
   /**
@@ -703,7 +998,7 @@ export class Score {
   before(t: number, left: number) {
     const was = this.wayT;
     this.wayT = t;
-    if (!this.ctx || !this.on || t <= was || t - was > 0.5) return;
+    if (!this.on || !this.built || t <= was || t - was > 0.5) return;
     const x = (left + BOARD_WAKES.from) / (BOARD_WAKES.from - BOARD_WAKES.to);
     this.flaps(x, t - was);
     const { from, to, count } = LAMPS_ON;
@@ -735,10 +1030,18 @@ export class Score {
 
   update(P: number, tally: Tally, dt: number) {
     const c = this.ctx;
-    if (!c || !this.on) {
+    // (What isn't there yet comes as the film goes on: a bit a frame, what is dear not twice in a quarter of a second.)
+    if (this.on && this.next) {
+      const now = performance.now();
+      const dear = this.next === "dear" && now - this.dearT > 250;
+      if (dear) this.dearT = now;
+      this.make(2, dear);
+    }
+    if (!c || !this.on || !this.built) {
       this.prevP = P;
       return;
     }
+    this.soon.shift()?.();
     const t = c.currentTime;
     const prev = this.prevP < 0 ? P : this.prevP;
     this.prevP = P;
@@ -746,22 +1049,24 @@ export class Score {
     const crossed = (x: number) => fwd && prev < x && P >= x;
     const inW = (a: number, b: number) => P > a && P < b;
 
-    // The chord, per chapter.
-    const m = moodAt(P);
+    // The chord, per chapter; and as the year goes by, per season (then they follow one another quickly).
+    const y = tally.year;
+    const year = y > 0 && y < 4.4;
+    const m = y > 0 && y < 4 ? YEAR[Math.floor(y)] : moodAt(P);
     if (m !== this.mood) {
       const mood = MOODS[m];
-      const glide = m === "indigo" ? 0.05 : 0.9;
+      const glide = m === "indigo" ? 0.05 : year ? 0.12 : 0.9;
       this.pad.forEach((v, i) => {
         const f = mtof(mood.notes[i]);
         v.a.frequency.setTargetAtTime(f, t, glide);
         v.b.frequency.setTargetAtTime(f * (i === 5 ? 2 : 1), t, glide);
       });
       this.sub.frequency.setTargetAtTime(mtof(mood.notes[0] - 12), t, glide);
-      this.padF.frequency.setTargetAtTime(mood.cut, t, 1.2);
+      this.padF.frequency.setTargetAtTime(mood.cut, t, year ? 0.2 : 1.2);
       this.padF.Q.setTargetAtTime(mood.q ?? 0.7, t, 1.2);
       // The turn: everything stops, at once.
       const silent = m === "silence";
-      this.padG.gain.setTargetAtTime(mood.vol * PAD, t, silent ? 0.03 : m === "indigo" ? 0.08 : 1.4);
+      this.padG.gain.setTargetAtTime(mood.vol * PAD, t, silent ? 0.03 : m === "indigo" ? 0.08 : year ? 0.25 : 1.4);
       this.subG.gain.setTargetAtTime(mood.sub * SUB, t, silent ? 0.03 : 1.5);
       this.mood = m;
       this.pulseAcc = 0;
@@ -808,7 +1113,7 @@ export class Score {
         this.heartAcc -= 1;
         this.heartbeat(0.08);
       }
-    } else if (P >= 18 && P < 27.6) {
+    } else if (P >= 18 && P < 27.6 && !year) {
       // The new line's rhythm: clear, and unhurried.
       this.pulseAcc += Math.min(dt, 0.1) * 1.15;
       if (this.pulseAcc >= 1) {
@@ -822,9 +1127,10 @@ export class Score {
     // The storm: a wind that goes round the room, and china on china in it; thickest as they are laid.
     const up = range(P, B.tremble, B.storm) * (1 - range(P, B.calm, B.laid));
     const down = range(P, B.day, B.day + 0.2) * (1 - range(P, B.calm, B.laid));
-    this.wind.g.gain.setTargetAtTime(0.13 * up * (0.4 + 0.6 * moving), t, 0.25);
-    this.wind.bp.frequency.setTargetAtTime(320 + 420 * up + 260 * down + 90 * Math.sin(t * 1.7), t, 0.2);
-    this.windPan.pan.setTargetAtTime(Math.sin(t * 1.1) * 0.8 * up, t, 0.15);
+    const w = this.year(y, fwd, moving, t);
+    this.wind.g.gain.setTargetAtTime(0.13 * up * (0.4 + 0.6 * moving) + w.blow, t, up ? 0.25 : 0.12);
+    this.wind.bp.frequency.setTargetAtTime(w.blow ? w.f : 320 + 420 * up + 260 * down + 90 * Math.sin(t * 1.7), t, 0.2);
+    this.windPan.pan.setTargetAtTime(w.blow ? w.pan : Math.sin(t * 1.1) * 0.8 * up, t, 0.15);
     const clay = (up * 10 + down * 26) * moving;
     if (clay > 0 && Math.random() < dt * clay) this.clink(620 + Math.random() * 1500, (0.03 + 0.04 * down) * (0.5 + Math.random()), (Math.random() - 0.5) * 1.8, 0, 0.6, 0.8);
     // The rise before the day: it climbs as they do, whatever the pace, and stops as day breaks.
@@ -860,7 +1166,7 @@ export class Score {
           this.clink(780 + Math.random() * 520, 0.06 + 0.04 * Math.random(), e.pan, 0.55 + Math.random() * 0.2, 0.7);
         }
       } else if (e.type === "kept") {
-        if (this.bellsThisSec < 4) {
+        if (this.bellsThisSec < 4 && !year) {
           this.bellsThisSec++;
           const root = MOODS[this.mood]?.notes[0] ?? 41;
           const note = root + 36 + PENTA[Math.floor(Math.random() * PENTA.length)] + (Math.random() < 0.3 ? 12 : 0);
@@ -886,7 +1192,8 @@ export class Score {
       for (let i = 0; i < 4; i++) this.click(720 - i * 60, 3, 0.16 - i * 0.03, 0.035, 0.2, 0.012 + i * 0.045, 0.5);
     }
     if (crossed(B.open)) {
-      this.clang(170, 0.05, 0.6, 0.2);
+      this.clang(170, 0.07, 0.6, 0.2);
+      this.click(690, 2, 0.24, 0.05, 0.2, 0, 0.4);
       for (let i = 0; i < 15; i++) this.click(560 + i * 45, 2.4, 0.13, 0.03, 0.2, 0.66 * (i / 15) ** 0.7, 0.45);
     }
     if (crossed(B.up)) {
@@ -954,7 +1261,7 @@ export class Score {
     if (crossed(B.nAnswer)) this.ping(true, 0.05);
     if (crossed(B.nStamp[2])) this.ping(true, 0.07);
     if (crossed(B.nReview)) this.ping(false, 0.055);
-    B.nStars.forEach((s, i) => crossed(s) && this.bell(74 + PENTA[i], 0.2, 0.06, 1.8));
+    B.nStars.forEach((s, i) => crossed(s) && this.bell(STARS[i], 0.2, 0.06, 1.8));
     if (crossed(B.nThanks) || crossed(B.nRemind)) this.ping(true, 0.05);
     // The lamp clicks off, and the door rolls back.
     if (crossed(B.nLamp)) {

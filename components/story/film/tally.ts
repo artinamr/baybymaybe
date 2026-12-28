@@ -41,6 +41,14 @@ export const lostAt = (P: number): Lost => ({ website: past(when.website, P), in
 /** How many the new way has kept by P. */
 export const keptAt = (P: number) => Math.floor(94 * smooth(range(P, 18.5, 26.2)));
 
+/** How far the year has come: 0, it begins; 1 autumn; 2 winter; 3 spring; 4, it is round. (Counted on at the same pace before and after it.) */
+export const yearAt = (P: number) => {
+  const y = when.year;
+  let i = 0;
+  while (i < y.length - 2 && P >= y[i + 1]) i++;
+  return i + (P - y[i]) / (y[i + 1] - y[i]);
+};
+
 /** How many lie in the tray: Sam's, and all that came after it. */
 export const unreadAt = (P: number) => (P < B.land ? 0 : 1 + past(when.mail, P));
 
@@ -59,6 +67,7 @@ export class Tally {
   lost = lostAt(0);
   kept = 0;
   unread = 0;
+  year = yearAt(0);
   /** The second of film on the screen (its drift at rest and all). */
   t = 0;
   /** How much of the page's paper lies over the picture (0..1). */
@@ -84,6 +93,7 @@ export class Tally {
     this.lost = lostAt(P);
     this.kept = keptAt(P);
     this.unread = unreadAt(P);
+    this.year = yearAt(P);
 
     // The board: a rush of flaps as the words change, dying away as the last ones land; and as long as its clock runs
     // through the night, or back.

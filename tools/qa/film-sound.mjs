@@ -222,9 +222,10 @@ const EVENTS = [
   ["the question", S.nAsk, 660],
   ["it is booked", S.nStamp[0], 1800],
   ["it is accepted", S.nStamp[1], 1800],
-  ["it is paid", S.nStamp[2], 880],
-  ["the first star", S.nStars[0], 587],
-  ["the last star", S.nStars[4], 988],
+  ["it is paid", S.nStamp[2], 988],
+  ["the first star", S.nStars[0], 523],
+  ["the last star", S.nStars[4], 1047],
+  ["the year is round", C.year[4], 1397],
   ["the lamp is put out", S.nLamp, 2700],
 ].filter(([, t]) => t > FROM + 0.2 && t < TO - 0.2);
 let worst = Infinity;
@@ -246,10 +247,27 @@ if (FROM <= -W.from) {
   ok(a < b && b < c && a < -2 && c > 2, `the board wakes from its left to its right (${a.toFixed(1)}, ${b.toFixed(1)}, ${c.toFixed(1)} dB to the right)`);
   ok(db(during) - db(after) > 6, `and is quiet again before its title comes (${(db(during) - db(after)).toFixed(0)} dB)`);
 }
+if (FROM < 130 && TO > 142) {
+  // The year: each season is heard in the middle of itself, over what the others have there.
+  const y = C.year;
+  const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
+  const mid = (i) => [y[i] + 0.3 * (y[i + 1] - y[i]), y[i] + 0.65 * (y[i + 1] - y[i])];
+  const [summer, autumn, winter, spring] = [0, 1, 2, 3].map(mid);
+  for (const [what, [f, q], here, ...others] of [
+    ["summer's cicadas", [5200, 1.5], summer, winter, spring],
+    ["autumn's leaves", [6200, 2], autumn, winter, spring],
+    ["winter's rain", [2000, 1.5], winter, spring],
+    ["winter's wind", [640, 6], winter, summer, spring],
+    ["a bird in the spring", [4400, 4], spring, winter],
+  ]) {
+    const by = mean(f, q, ...here) - Math.max(...others.map((o) => mean(f, q, ...o)));
+    ok(by > 3, `${what}: ${by.toFixed(0)} dB over the rest of the year (at ${f} Hz)`);
+  }
+}
 if (FROM < 84 && TO > 86) ok(db(rms(S.still + 0.5, S.tremble - 0.05)) < -66, `the turn is silent: ${db(rms(S.still + 0.5, S.tremble - 0.05)).toFixed(0)} dB from ${(S.still + 0.5).toFixed(1)} to ${S.tremble} s`);
 let top = 0;
 for (const d of [left, right]) for (const v of d) top = Math.max(top, Math.abs(v));
-ok(top < 0.98, `it never clips: at most ${db(top).toFixed(1)} dB`);
+ok(top < 0.9, `it never clips: at most ${db(top).toFixed(1)} dB`);
 const loud = db(rms(Math.max(0, FROM), TO));
 ok(loud > -34 && loud < -14, `it is as loud as other films on the web, or a little quieter: ${loud.toFixed(0)} dB on average`);
 ok(!errs.length, `no errors${errs.length ? `: ${errs[0]}` : ""}`);

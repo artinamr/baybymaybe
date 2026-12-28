@@ -93,6 +93,57 @@ function Card({ c, part }: { c: StoryChapter; part: CardAt["part"] }) {
 
 const byId = Object.fromEntries(CHAPTERS.map((c) => [c.id, c])) as Record<string, StoryChapter>;
 
+// What the film's own loop writes to (film/dom.ts), and React never does again. Made once, out here: a click that
+// changes the page's state (the start, the sound, playing) doesn't go through six hundred elements to find them the same.
+const OVERLAY = (
+  <>
+    <div className="st-cards" aria-hidden>
+      {CARDS.map((k) => (
+        <Card key={`${k.id}-${k.part}`} c={byId[k.id]} part={k.part} />
+      ))}
+    </div>
+
+    <div className="st-count" aria-hidden data-mode="lost">
+      <p className="st-count-l">
+        <span className="st-count-lost">{COUNTER.lost}</span>
+        <span className="st-count-kept">{COUNTER.kept}</span>
+      </p>
+      <p className="st-count-n">0</p>
+      <ul className="st-count-by">
+        {(Object.keys(COUNTER.leaks) as (keyof typeof COUNTER.leaks)[]).map((k) => (
+          <li key={k} data-leak={k}>
+            <span>{COUNTER.leaks[k]}</span>
+            <b>0</b>
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div className="st-tip" aria-hidden>
+      <p className="st-tip-n" />
+      <p className="st-tip-l" />
+    </div>
+  </>
+);
+const PROGRESS = (
+  <div className="st-prog">
+    <span className="st-prog-track" aria-hidden>
+      <i className="st-prog-fill" />
+    </span>
+    <ol className="st-ticks">
+      {SPANS.map((s) => (
+        <li key={s.id} style={{ left: `${((s.P0 / FILM_LEN) * 100).toFixed(3)}%` } as CSSProperties}>
+          <button type="button" onClick={() => cmd.goto(entry(s.id))} aria-label={`Go to: ${byId[s.id].name}`}>
+            <span className="st-tick-l" aria-hidden>
+              {byId[s.id].name}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  </div>
+);
+
 /**
  * THE STORY'S PAGE, ITS LIVE PART: the door (sound or silence, and behind it
  * the hall, whose lamp swings with the reader's hand; first a still of it,
@@ -167,9 +218,11 @@ export function StoryFilm() {
   useEffect(() => {
     if (phase !== "wait" && phase !== "door") return;
     let raf = 0;
+    let was = "";
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      loadRef.current?.style.setProperty("--p", film.progress.toFixed(3));
+      const p = film.progress.toFixed(3);
+      if (p !== was) loadRef.current?.style.setProperty("--p", (was = p));
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -263,54 +316,14 @@ export function StoryFilm() {
       </div>
       <div className="st-veil" aria-hidden />
 
-      <div className="st-cards" aria-hidden>
-        {CARDS.map((k) => (
-          <Card key={`${k.id}-${k.part}`} c={byId[k.id]} part={k.part} />
-        ))}
-      </div>
-
-      <div className="st-count" aria-hidden data-mode="lost">
-        <p className="st-count-l">
-          <span className="st-count-lost">{COUNTER.lost}</span>
-          <span className="st-count-kept">{COUNTER.kept}</span>
-        </p>
-        <p className="st-count-n">0</p>
-        <ul className="st-count-by">
-          {(Object.keys(COUNTER.leaks) as (keyof typeof COUNTER.leaks)[]).map((k) => (
-            <li key={k} data-leak={k}>
-              <span>{COUNTER.leaks[k]}</span>
-              <b>0</b>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="st-tip" aria-hidden>
-        <p className="st-tip-n" />
-        <p className="st-tip-l" />
-      </div>
+      {OVERLAY}
 
       <div className="st-hud" role="group" aria-label="Film controls">
         <p className="st-now" aria-hidden>
           <span className="st-now-n">01</span>
           <span className="st-now-t">{CHAPTERS[0].name}</span>
         </p>
-        <div className="st-prog">
-          <span className="st-prog-track" aria-hidden>
-            <i className="st-prog-fill" />
-          </span>
-          <ol className="st-ticks">
-            {SPANS.map((s) => (
-              <li key={s.id} style={{ left: `${((s.P0 / FILM_LEN) * 100).toFixed(3)}%` } as CSSProperties}>
-                <button type="button" onClick={() => cmd.goto(entry(s.id))} aria-label={`Go to: ${byId[s.id].name}`}>
-                  <span className="st-tick-l" aria-hidden>
-                    {byId[s.id].name}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
+        {PROGRESS}
         <div className="st-hud-r">
           {/* Named for phones too, where the chip shows only its icon. */}
           <button

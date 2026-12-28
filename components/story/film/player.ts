@@ -125,6 +125,10 @@ export class Player {
   private tapeAt = 0;
   private motes: Motes | null = null;
   private door: Door | null = null;
+  /** Nothing moves on the start screen just now: its lamp is turning, or there is none that swings. */
+  get still() {
+    return !this.door?.ready || this.door.sway.turned;
+  }
   /** The start screen is behind us: the way in may run. */
   away = false;
   private fine = 0;

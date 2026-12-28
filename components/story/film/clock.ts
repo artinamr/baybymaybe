@@ -43,12 +43,24 @@ export class Clock {
   /** `settles`: at rest it goes on to the nearest composed frame (look-dev: it stays where it was put). */
   constructor(private settles = true) {}
 
-  start(stage: HTMLElement, held = false) {
-    const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false });
-    this.lenis = lenis;
+  /** Behind the door: what scrolls the page, made and held. (It measures the whole page: not in the click that starts the film.) */
+  prepare() {
+    if (this.lenis) return;
+    const lenis = (this.lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false }));
+    lenis.stop();
     this.measure();
+    const resize = () => this.measure();
+    window.addEventListener("resize", resize);
+    this.offs.push(() => {
+      window.removeEventListener("resize", resize);
+      lenis.destroy();
+    });
+  }
+
+  start(stage: HTMLElement, held = false) {
+    this.prepare();
     this.held = held;
-    if (held) lenis.stop();
+    if (!held) this.lenis!.start();
     const touched = () => {
       if (this.held) return;
       this.lastInput = performance.now();
@@ -110,7 +122,6 @@ export class Clock {
     const up = () => {
       this.drag = null;
     };
-    const resize = () => this.measure();
     window.addEventListener("wheel", wheel, { passive: true });
     window.addEventListener("touchstart", touch, { passive: true });
     window.addEventListener("touchend", touchEnd, { passive: true });
@@ -119,7 +130,6 @@ export class Clock {
     stage.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerup", up);
-    window.addEventListener("resize", resize);
     this.offs.push(() => {
       window.removeEventListener("wheel", wheel);
       window.removeEventListener("touchstart", touch);
@@ -129,8 +139,6 @@ export class Clock {
       stage.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("resize", resize);
-      lenis.destroy();
     });
   }
 
@@ -141,6 +149,7 @@ export class Clock {
   roll(to: number, v: number) {
     const lenis = this.lenis;
     if (!lenis || !this.held) return;
+    this.measure();
     this.held = false;
     lenis.start();
     // (The page a little ahead of the film, as it is whenever the film runs.)
@@ -170,7 +179,8 @@ export class Clock {
     film.vw = vw;
     const track = document.querySelector<HTMLElement>(".st-track");
     if (track) {
-      track.style.setProperty("--st-vh", `${film.vh}px`);
+      const vh = `${film.vh}px`;
+      if (track.style.getPropertyValue("--st-vh") !== vh) track.style.setProperty("--st-vh", vh);
       this.top = track.getBoundingClientRect().top + window.scrollY;
     }
   }

@@ -128,6 +128,8 @@ export const COUNTS = {
   ],
   /** The turn, as the hall's clock runs back: what was stamped on Sam's tile comes off again. Paid, the invoice, the quote, the sheet. */
   undo: [89.72, 90.2, 90.68, 91.16],
+  /** The year goes by: from here to the first autumn day, winter, spring, and until it is round. */
+  year: [136.1, 136.7, 137.25, 137.8, 138.35],
   /** What the board on the wall says changes: its flaps turn over, and are heard. (While it is a clock: `minuteAt`.) */
   board: [0.35, 9, 24.6, 27.2, 34, 46.6, 50.1, 53.6, 55.3, 59, 64.6, 70, 90.6, 113.7, 118.6, 121, 129.4, 132.4, 137.2, 143.6],
 };
