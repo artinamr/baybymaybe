@@ -150,7 +150,34 @@ def air(rgb, z, cam, lamps=(), sun=None, sigma=0.012, ambient=(0.0, 0.0, 0.0), l
     return rgb * trans + out
 
 
-def halation(rgb, amount=0.035, at=1.2):
+def smaller(a, w):
+    """A finished picture made smaller, evenly, with its edges kept (Mitchell and Netravali's kernel, a little crisper)."""
+    W = a.shape[1]
+    if W <= w:
+        return a
+    B, C_ = 0.20, 0.40
+    k = W / w
+    for ax in (0, 1):
+        n = a.shape[ax]
+        m = int(round(n / k))
+        c = (np.arange(m) + 0.5) * k - 0.5
+        lo = np.floor(c - 2 * k).astype(int)
+        out, tot = 0, 0
+        for q in range(int(np.ceil(4 * k)) + 2):
+            i = lo + q
+            x = np.abs(i - c) / k
+            v = np.where(x < 1, (12 - 9 * B - 6 * C_) * x ** 3 + (-18 + 12 * B + 6 * C_) * x ** 2 + 6 - 2 * B,
+                         np.where(x < 2, (-B - 6 * C_) * x ** 3 + (6 * B + 30 * C_) * x ** 2 + (-12 * B - 48 * C_) * x + 8 * B + 24 * C_, 0)).astype(np.float32)
+            s = [1] * a.ndim
+            s[ax] = m
+            v = v.reshape(s)
+            out = out + np.take(a, np.clip(i, 0, n - 1), ax) * v
+            tot = tot + v
+        a = out / tot
+    return np.clip(a, 0, 1)
+
+
+def halation(rgb, amount=0.035, at=1.2, scale=1.0):
     """What a real lens does round a naked bulb, and only there."""
     h, w = rgb.shape[:2]
     # (Measured on how bright it is, not on each colour by itself: warm light would glow red.)
@@ -160,6 +187,7 @@ def halation(rgb, amount=0.035, at=1.2):
     s = hot[: h // k * k, : w // k * k].reshape(h // k, k, w // k, k, 3).mean((1, 3))
     acc = 0
     for r, g in ((2, 0.5), (6, 0.3), (18, 0.2)):
+        r = max(1, int(round(r * scale)))
         b = s
         for _ in range(3):
             b = _box(_box(b, r, 0), r, 1)

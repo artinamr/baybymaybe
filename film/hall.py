@@ -410,13 +410,26 @@ class Board:
         """
         says: [(when, text for the middle row or a list of rows, day, how)]. Works out every flap
         that falls. how: "words", each letter runs through a few others first; "clock", each one
-        that changes turns straight over to the next.
+        that changes turns straight over to the next; "ripple", a wave of flaps runs across the
+        empty board, from the left, and leaves it empty.
         """
         rng = np.random.default_rng(4)
         lag = np.random.default_rng(6).uniform(0, 0.030, self.n)
         self.ev = [[(-1e9, 0, 0.0)] for _ in range(self.n)]  # (when it starts to fall, the glyph it shows, day)
         for when, text, day, *how in says:
             clock = bool(how) and how[0] == "clock"
+            if how and how[0] == "ripple":
+                run = np.random.default_rng(11)
+                for k in range(self.n):
+                    r, cidx = divmod(k, self.COLS)
+                    t0 = when + 0.056 * cidx + 0.085 * r + run.uniform(0, 0.10)
+                    last = 0
+                    for q in range(int(run.integers(3, 6))):
+                        last = (last + int(run.integers(5, 30))) % 36 + 1
+                        self.ev[k].append((t0, last, day))
+                        t0 += self.FLIP * (1.0 + 0.08 * q)
+                    self.ev[k].append((t0, 0, day))
+                continue
             rows = text if isinstance(text, (list, tuple)) else ["", text, ""]
             for r, s in enumerate(rows):
                 s = s.upper()

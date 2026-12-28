@@ -55,6 +55,7 @@ def told(a, b, day, at=3):
 # (In the picture until 10.4 s, from 15.1 to 21.9, 36.8 to 40.8, 76.3 to 88.6, 96.4 to 104.5, and from 152.9: tools/seen.py.)
 BOARD = [
     (-9.0, "", 0),
+    (-1.75, "", 0, "ripple"),                # (as the camera comes up to it: it wakes, and is empty again)
     (0.35, "THE QUIET LEAK", 0),
     *told(9.0, 24.5, 0),
     (24.6, "53%", 0),
@@ -266,7 +267,7 @@ class World:
             if blow:
                 import camera as CAM
 
-                p, q = self.storm.at(t, CAM.at(t)[0] if t < 97 else None, self.sam_storm(t)[0] if t < 94.5 else None)
+                p, q = self.storm.at(t)
                 self.flock.set(pos=p, rot=q)
                 self.pose_bed(t)
         if self.person:

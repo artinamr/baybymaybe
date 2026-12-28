@@ -31,6 +31,7 @@ jobs:
     needs: plan
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 350

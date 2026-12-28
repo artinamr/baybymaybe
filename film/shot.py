@@ -35,6 +35,10 @@ SPP = int(A.get("spp", 16))
 PLATES = A.get("plates", "0") == "1"
 DEPTH = A.get("z", "0") == "1"
 THR = float(A.get("thr", 0.03 if SPP > 8 else 0.2))
+# ss=1.5: drawn that much larger and made smaller again after the film curve, where an eye would do it: a white
+# edge against a dark one is then even, and small print holds. (With fewer rays a point it costs the same.)
+WR = int(round(W * float(A.get("ss", 1)) / 32)) * 32
+HR = WR * 9 // 16
 os.makedirs(OUT, exist_ok=True)
 
 
@@ -70,7 +74,9 @@ if "deal" in A:  # deal=3/20: every 20th, from the 3rd
 s0 = time.time()
 L.reset()
 w = WD.World(tuple(A["parts"].split(","))) if "parts" in A else WD.World()
-sc = L.cycles((W, W * 9 // 16), SPP, threshold=THR, device=A.get("device", "CPU"))
+sc = L.cycles((WR, HR), SPP, threshold=THR, device=A.get("device", "CPU"))
+if "least" in A:
+    sc.cycles.adaptive_min_samples = int(A["least"])
 if A.get("device", "CPU") != "CPU":
     got = L.device_gpu(A["device"]) or L.device_gpu("CUDA")
     print("GPU", got, flush=True)
@@ -106,6 +112,8 @@ for name, t in todo:
         c = TRY[name]
         e, l, f = c[:3], c[3:6], c[6]
     cam = L.camera(tuple(e), tuple(l), f)
+    # Nothing is let shine brighter than the film can show: one ray of a bulb or of the sun would else fill its whole point.
+    sc.cycles.sample_clamp_direct = 12.0 - 7.0 * w.grade.get("clean", 0.0)
     exr = os.path.join(OUT, name + ".exr")
     sc.render.filepath = exr
     if "split" in A:
@@ -119,7 +127,7 @@ for name, t in todo:
             sc.render.filepath = os.path.join(OUT, f"{name}.{k}.exr")
             bpy.ops.render.render(write_still=True)
         bpy.context.view_layer.update()
-        cm = C.Cam(cam, W, W * 9 // 16)
+        cm = C.Cam(cam, WR, HR)
         import pickle
         lights = dict(cam=cm, lamps=look.lamps_of(w.hall), deg=w.hall.blade_deg, bx=w.hall.blade_x, bw=w.hall.blade_w, grade=w.grade, air=w.air, t=t,
                       suns=[{q: v for q, v in u.items() if q != "gate"} for u in (w.sun if isinstance(w.sun, list) else [w.sun]) if u], k=w.evening.k)
@@ -135,17 +143,17 @@ for name, t in todo:
     os.remove(exr)
     bpy.context.view_layer.update()
     cm = C.Cam(cam, rgb.shape[1], rgb.shape[0])
-    x = C.air(rgb, z, cm, look.lamps_of(w.hall), w.sun, seed=t, low=max(2, W // 240), **w.air)
-    x = C.halation(x, at=2.4 + 2.6 * w.grade.get("clean", 0.0))
+    x = C.air(rgb, z, cm, look.lamps_of(w.hall), w.sun, seed=t, low=max(2, WR // 240), **w.air)
+    x = C.halation(x, at=2.4 + 2.6 * w.grade.get("clean", 0.0), scale=WR / W)
     if PART:
         h_, w_ = x.shape[:2]
         x = x[int(PART[1] * h_):int(PART[3] * h_), int(PART[0] * w_):int(PART[2] * w_)]
     if PLATES:
-        C.write(done + ".tmp.png", C.log(x, **C.plate_gain(w.grade)), 16)
+        C.write(done + ".tmp.png", C.smaller(C.log(x, **C.plate_gain(w.grade)), W), 16)
         os.replace(done + ".tmp.png", done)
         C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
     else:
-        C.write(done, C.film(x, **w.grade), quality=95 if DEPTH else 92)
+        C.write(done, C.smaller(C.film(x, **w.grade), W), quality=95 if DEPTH else 92)
         if DEPTH:
             C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
     print(f"FRAME {name} t={t:.2f} render {b - a:.1f}s finish {time.time() - b:.1f}s", flush=True)

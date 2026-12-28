@@ -33,7 +33,8 @@ def lay(im, t, shade=True):
     if shade:
         y, x = np.mgrid[0:H, 0:W].astype(np.float32)
         mid = any(c[0] == "turn" and c[1] == "beat" for c in cs)
-        r = np.hypot((x - 0.05 * W) / (0.50 * W), (y - 0.26 * H) / (0.52 * H)) if not mid else np.hypot((x - W / 2) / (0.6 * W), (y - 0.9 * H) / (0.3 * H))
+        low = any((c[0], c[1]) in K.LOW for c in cs)
+        r = np.hypot((x - 0.05 * W) / (0.50 * W), (y - (0.74 if low else 0.26) * H) / (0.52 * H)) if not mid else np.hypot((x - W / 2) / (0.6 * W), (y - 0.9 * H) / (0.3 * H))
         a = np.interp(r, [0, .42, .66, .86, 1], [.5, .46, .30, .10, 0])[..., None]
         bg = np.array([240, 239, 236] if lt else [5, 5, 7], np.float32)
         im = Image.fromarray(np.uint8(np.asarray(im, np.float32) * (1 - a) + bg * a))
@@ -46,7 +47,7 @@ def lay(im, t, shade=True):
         lh = (0.96 * 95 if big else 1.02 * 55); h = len(T) * lh + (18 + 28 * len(L) if L else 0)
         mid = c[0] == "turn" and c[1] == "beat"
         if mid: T = [c[4]]; h = lh
-        y = H - 104 - h if mid else 122
+        y = H - 104 - h if mid else 0.64 * H if (c[0], c[1]) in K.LOW else 122
         for s in T: d.text(((W - d.textlength(s, font=ft)) / 2 if mid else 40, y), s, font=ft, fill=fg); y += lh
         y += 18
         for s in L: d.text((40, y), s, font=fl, fill=fg); y += 28

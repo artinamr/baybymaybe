@@ -8,10 +8,10 @@ it will take; its way between them is worked out backwards from that place, so
 it arrives over it already moving with the wind and settles without a turn.
 
     s = Storm(pos, rot, id, tone)
-    p, q, size, clean = s.at(t)
-    s.blow(eye)        keeps the lens clear
+    p, q = s.at(t)
 """
 import math
+import os
 
 import numpy as np
 
@@ -91,6 +91,60 @@ def pair(A, B):
         a, b = a[np.argpartition(A[a, k], h)], b[np.argpartition(B[b, k], h)]
         todo += [(a[:h], b[:h]), (a[h:], b[h:])]
     return out
+
+
+def axes(q):
+    """The three axes of each quaternion (n,3,3): rows x, y, z."""
+    w, x, y, z = q.T
+    return np.stack([
+        np.stack([1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], 1),
+        np.stack([2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)], 1),
+        np.stack([2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)], 1)], 1)
+
+
+def near(p, r):
+    """Every pair closer to one another than r: two lists of numbers."""
+    c = np.floor((p - p.min(0)) / r).astype(np.int64) + 1
+    D = c.max(0) + 2
+    key = (c[:, 0] * D[1] + c[:, 1]) * D[2] + c[:, 2]
+    o = np.argsort(key, kind="stable")
+    k = key[o]
+    I, J = [], []
+    for dx in (0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                s = (dx * D[1] + dy) * D[2] + dz
+                if s < 0:
+                    continue
+                a, n = np.searchsorted(k, key + s, "left"), np.searchsorted(k, key + s, "right")
+                n = n - a
+                i = np.repeat(np.arange(len(p)), n)
+                j = o[np.repeat(a, n) + np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n)]
+                if s == 0:
+                    one = i < j
+                    i, j = i[one], j[one]
+                I.append(i)
+                J.append(j)
+    I, J = np.concatenate(I), np.concatenate(J)
+    m = ((p[I] - p[J]) ** 2).sum(1) < r * r
+    return I[m], J[m]
+
+
+def stamp(p0):
+    """To tell whether the making way was worked out for these heaps."""
+    return np.round(np.array([len(p0), np.abs(p0).sum(), (p0[:, 0] * np.arange(len(p0)) % 7.0).sum()]), 2)
+
+
+def room(p0):
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jostle.npz")
+    if os.path.exists(f):
+        z = np.load(f)
+        if np.allclose(z["check"], stamp(p0), atol=0.6):
+            return dict(ids=z["ids"], t0=float(z["t0"]), fps=float(z["fps"]), off=z["off"])
+        print("STORM: the making way was worked out for other heaps (run sims/jostle.py again)", flush=True)
+        if os.environ.get("FILM_STRICT"):
+            raise SystemExit("storm: jostle.npz does not fit")
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -190,6 +244,7 @@ class Storm:
         self.ph = rng.uniform(0, 2 * np.pi, n)
         self.dn = 2.15 + 0.55 * rng.random(n)
         self.dn = np.where(self.kind == 2, self.dn - 0.3, self.dn)
+        self.room = room(self.p0)
 
     # ----------------------------------------------------------------------
     def wind(self, t):
@@ -222,8 +277,10 @@ class Storm:
         q = L.quat_mul(L.quat_axis(Z, yaw), L.quat_axis(np.tile([1.0, 0, 0], (self.n, 1)), roll))
         return L.quat_mul(q, L.quat_axis(np.tile([0, 0, 1.0], (self.n, 1)), pitch))
 
-    def at(self, t, eye=None, sam=None):
-        n = self.n
+    def way(self, t, ids=None):
+        """Where the wind has each of them at t, how it lies, and how free it is to make way (0 on the heap and in its place)."""
+        if ids is not None:
+            return self.some(ids).way(t)
         p, q = self.p0.copy(), self.q0.copy()
         # 1. They tremble.
         e = ss(t, SHAKE, LIFT) * (t < self.a)
@@ -265,33 +322,42 @@ class Storm:
             q[m] = L.slerp(q[m], self.q1[m], ss(v, 0.30, 0.90)[m])
         done = t >= self.b
         p[done], q[done] = self.p1[done], self.q1[done]
-        if eye is not None:
-            p = self.clear(p, np.asarray(eye, float), done | (t < self.a))
-            p = self.sight(p, np.asarray(eye, float), 1 - np.maximum(done | (t < self.a), ss(v, 0.80, 0.98)))
-        if sam is not None:
-            p = self.clear(p, np.asarray(sam, float), done | (t < self.a), 1.15)
+        return p, q, np.where(done, 0.0, ss(u, 0.0, 0.30) * (1 - ss(v, 0.78, 0.97)))
+
+    def some(self, ids):
+        """The same storm with only these in it."""
+        if getattr(self, "_some", (None,))[0] is not ids:
+            o = object.__new__(Storm)
+            for k, v in self.__dict__.items():
+                if isinstance(v, np.ndarray) and v.ndim and len(v) == self.n:
+                    o.__dict__[k] = v[ids]
+                elif not k.startswith("_"):
+                    o.__dict__[k] = v
+            o.n = len(ids)
+            self._some = (ids, o)
+        return self._some[1]
+
+    def at(self, t):
+        """
+        And with the making way: for the lens, for the sight of the person, for Sam's and for one another
+        (worked out beforehand with weight and springs: sims/jostle.py).
+        """
+        p, q, _ = self.way(t)
+        J = self.room
+        if J is not None:
+            f = (t - J["t0"]) * J["fps"]
+            i = int(math.floor(f))
+            n = len(J["off"])
+            if -1 < f < n:
+                at = lambda k: J["off"][min(max(k, 0), n - 1)] / 4000.0
+                g = f - i
+                a, b, c, d = at(i - 1), at(i), at(i + 1), at(i + 2)
+                o = b + 0.5 * g * (c - a + g * (2 * a - 5 * b + 4 * c - d + g * (3 * (b - c) + d - a)))
+                k = J["ids"]
+                # (Gone again by the time a tile is laid.)
+                v = np.clip((t - (self.b[k] - self.dn[k])) / self.dn[k], 0, 1)
+                p[k] += o * (1 - ss(v, 0.78, 0.97))[:, None]
         return p, q
-
-    def clear(self, p, eye, still, r=3.3):
-        """They part round the lens (and round Sam's)."""
-        d = p - eye
-        k = np.linalg.norm(d, axis=1)
-        push = r * np.exp(-((k / r) ** 2) * 1.1) * ~still
-        return p + d / np.maximum(k, 1e-3)[:, None] * push[:, None]
-
-    def sight(self, p, eye, free):
-        """And nothing comes between the lens and the person: the way there is clear, a cone a little wider than they are."""
-        d = np.array([CX, CY, 1.75]) - eye
-        far = np.linalg.norm(d)
-        d /= far
-        v = p - eye
-        s = v @ d
-        side = v - s[:, None] * d
-        k = np.linalg.norm(side, axis=1)
-        s = s / far
-        r = 0.5 + 1.0 * np.clip(s, 0, 1)
-        push = r * np.exp(-1.1 * (k / r) ** 2) * ss(s, 0.05, 0.25) * (1 - ss(s, 1.02, 1.12)) * free
-        return p + side / np.maximum(k, 1e-3)[:, None] * push[:, None]
 
     def flowing(self, t):
         return LIFT < t < float(self.b.max())

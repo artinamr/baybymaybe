@@ -137,6 +137,7 @@ class Evening:
         x, _, z = s.xyz(s.coord("Position"))
         uv = s.vec(s.math("DIVIDE", s.add(x, hw), 2 * hw), s.math("DIVIDE", s.sub(z, z0), z1 - z0), 0)
         em = s.node("ShaderNodeEmission")
+        # (Toned by tools/eveningtone.py: the sun on the water runs up to white and no further, so whoever stands before it keeps a clean outline.)
         s.put(em.inputs[0], s.image(os.path.join(L.HERE, "tex", "evening.exr"), uv, data=True, interp="Cubic", ext="EXTEND"))
         self.skyk = s.node("ShaderNodeValue")
         self.skyk.outputs[0].default_value = 1.0

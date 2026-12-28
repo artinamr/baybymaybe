@@ -36,16 +36,18 @@ CARDS = [
     ("followup", "main", 58.6, 63.4, "Then nobody gets in touch again.", "No thank-you. No review request. No reminder when the deck needs oiling."),
     ("followup", "beat", 65.6, 68.2, "A year on, Sam needs you and can’t remember your name.", ""),
     ("you", "main", 72.0, 74.55, "And you turn the wheel by hand.", "Every enquiry, quote and invoice needs you at the desk, after hours."),
-    ("you", "beat", 76.5, 79.0, "It only runs while you do.", ""),
-    ("turn", "main", 79.8, 83.6, "Let go of the wheel.", ""),
+    ("you", "beat", 76.5, 78.85, "It only runs while you do.", ""),
+    ("turn", "main", 80.8, 82.9, "Let go of the wheel.", ""),
     ("turn", "beat", 94.9, 98.7, "Same evening. Same customers. No gaps in the line.", ""),
     ("new-website", "main", 99.9, 101.6, "The page opens straight away.", "One clear button and three questions. Sam’s request is sent by 7:40pm."),
     ("new-ai", "main", 108.0, 113.2, "Sam gets a reply in one minute.", "The assistant offers three times to come and measure."),
     ("new-ai", "beat", 114.8, 117.0, "What it can’t answer, it hands to you.", ""),
     ("new-platform", "main", 120.4, 130.2, "The details are entered once.", "Sam’s answers fill in the booking, the quote and the invoice. You check the price and send."),
-    ("new-followup", "main", 131.6, 141.5, "Sam hears from you again.", "A thank-you, a review request, and a reminder a year on. Sam books the oil."),
-    ("new-you", "main", 145.1, 150.5, "You finish at six.", "New enquiries still get a reply tonight. The ones that need you wait until morning."),
+    ("new-followup", "main", 131.9, 141.5, "Sam hears from you again.", "A thank-you, a review request, and a reminder a year on. Sam books the oil."),
+    ("new-you", "main", 145.8, 150.5, "You finish at six.", "New enquiries still get a reply tonight. The ones that need you wait until morning."),
 ]
+# These stand at the lower left (the upper left is where the names go by).
+LOW = {("new-ai", "beat")}
 # When the hall is light, the words are ink.
 LIGHT = [(93.0, 114.2), (117.4, 160.0)]
 

@@ -1,8 +1,8 @@
 {
- "id": "p2",
- "shards": 1,
+ "id": "n1",
+ "shards": 10,
  "os": [
-  "ubuntu-latest"
+  "windows-11-arm"
  ],
- "args": "tool=podtest"
+ "args": "w=640 spp=8 frames=2340:2910,-120:30"
 }

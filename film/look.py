@@ -190,7 +190,13 @@ LAMP_K[-1] = 0.42        # (the one over the heap hangs close)
 def lamps_at(t):
     """Each lamp's brightness, and how far it has been drawn up."""
     v, up = _lamps(t)
-    return v * LAMP_K, up
+    v, up = v * LAMP_K, up.copy()
+    # (The second one, by the way in, would hang behind the words about the slow page: it goes up
+    # while it is out of the picture, and burns brighter by what it is further away.)
+    k = s5(t, 13.0, 15.2)
+    up[1] = max(up[1], 3.6 * k)
+    v[1] *= 1 + 1.9 * k
+    return v, up
 
 
 def _lamps(t):
