@@ -217,18 +217,44 @@ differences too small to see). Keep them when changing the hall:
   in front of them (`renderOrder` 2 to 4), so hidden parts are never shaded.
 - **The scene is placed once a frame** (`matrixWorldAutoUpdate` off), not
   once for each pass.
-- **The scale adapts** (`Film.tsx` `Pace`): the ceiling is the screen's own
-  ratio up to 1.5. It is fitted while the door is still up, from the hall
-  idling behind it, and watched after that: a slow window (a median gap past
-  19 ms) brings it down, by more the slower it is, to 0.7 at the least; a
-  steady while tries a little more, and goes back for good if that is too
-  much. Nothing is drawn under the paper at the end, while
-  reading, or once the page is left.
+- **The scene is drawn at the size the machine can hold** (`Film.tsx` `Fit`,
+  `post.ts` `setScale`): four heavy moments are timed behind the door, once,
+  and the sharpest scene that fits is kept for the film (down to 0.6 of the
+  screen's pixels each way; slower still, the light in the air goes too). It
+  is timed by drawing, never by the gaps between frames: a browser saving the
+  battery looks just like a slow card. In the film only a machine that has
+  clearly slowed gives way, and only downward.
+- Nothing is drawn under the paper at the end, while reading, or once the
+  page is left.
 
 Drawing time against the version before (round 35 as first published), on a
 software renderer: the new half costs about half
 as much (18.36: 56% less, 26.24: 39% less); the old half costs more, for what
 is in it now (2.9: 29%, 14.42: 72%), and the storm about twice. Not measured: a real graphics card, a phone.
+
+**Never black, never blurred** (the client's verdict on the first published
+version: "blurred … a lot of black cutoffs"). Both came from one thing: the
+canvas itself was given a new size to keep up with a slow machine. A canvas
+given a size is emptied, and if that happens after the frame is drawn the
+browser shows it black; and at 0.7 of CSS pixels, stretched, everything was
+soft. So:
+
+- The canvas keeps the screen's own pixels. Only the scene's target behind it
+  changes size (`setScale`), and it is brought back up along its edges (FSR 1:
+  EASU, then RCAS) instead of being stretched. Never call `setDpr`.
+- When the window changes size the film is drawn again in the same task
+  (`Film.tsx`, the store subscription), before the browser can show the empty
+  canvas.
+- Nothing is out of focus: there is no depth of field, no colour fringe, no
+  trail. The letters on the wall are cut at their true edge (`wall.ts`
+  `letter`), shadows have an even edge (`mats.ts` `soften`, no noise), and the
+  half-size passes use a four-by-four pattern that a four-by-four blur removes
+  whole. There is no screen-space contact shade: it smudged white things and
+  drew dark halos round cards; the models carry their own.
+- Black enamel is read by what it reflects (`mats.ts` `LACQUER`, the strips in
+  `envs.ts`); without it the machines are holes in the picture.
+- The hall never goes dark as a whole: when the lamps go out at the turn the
+  one over the owner stays on.
 
 Traps: three shades every point light at every pixel (the light cull in
 `mats.ts` skips dark ones); uploading a canvas texture with `flipY` stalls the
@@ -255,6 +281,14 @@ freezes where it was.
   fastest or changes speed abruptly.
 - `node tools/qa/story-words.mjs <base>` measures the contrast of every word on
   the page against the picture behind it, through the whole film.
+- `node tools/qa/story-black.mjs <base>` plays the page and reads the canvas
+  back after every frame: no frame may be empty, whatever size the scene is
+  drawn at and while the window is being resized. (Screenshots, and copying the
+  canvas on to another one, miss it.)
+- `node tools/qa/story-dark.mjs <base> [from] [to] [step]` steps through the
+  film and fails where the picture goes mostly black for a moment.
+- `node tools/qa/story-gpu.mjs <base> <out dir> [WxH] [dpr]` is for a machine
+  with a real graphics card: each part's time, the film in real time, stills.
 - `node tools/qa/story-jolts.mjs <base> [from] [to]` plays the page frame by
   frame and lists any frame that differs far more from the last than its
   neighbours do: a cut, a flash, a layer or a word that snaps. The whole film in

@@ -411,7 +411,7 @@ export class World {
       return w.show(
         `${label}|${moon ? mx : ""}${f}`,
         (p) => {
-          if (down) p.text(label, 18.6, 11.2, 3.5);
+          if (down) p.text(label, 18.6, 12.3, 3.5);
           else p.text(label, 20.8, 16.6, 4.2);
           if (moon) {
             p.disc(mx, my, 1.5);
@@ -426,7 +426,8 @@ export class World {
     if (P < 10.3) {
       if (P < B.type[0][0]) return clear(17);
       const i = P < B.type[1][0] ? 0 : P < B.type[2][0] ? 1 : 2;
-      return say(["Once", "Twice", "3 times"][i], X.beds[i] + 4.4, 7.7, 2.8, X.beds[i]);
+      // (Between the claw that waits there and the press.)
+      return say(["Once", "Twice", "3 times"][i], X.beds[i] + [4.4, 5.75, 5.9][i], 7.7, [2.8, 2.25, 1.85][i], X.beds[i]);
     }
     if (P < 13.92) return clear(37, 0.02);
     if (P < 14.88) return say("11:47pm", 24.4, 14.6, 6.6, 24, 0.012);

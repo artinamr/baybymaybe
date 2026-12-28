@@ -678,7 +678,22 @@ film, rebuilt to look at. `docs/STORY.md` is it as built. In short:
 - **A bug of round 35, live until this ships:** the shadow map stopped
   updating after the warm-up, so shadows froze (R3F switches it off without
   the canvas's `shadows` prop).
-- NOT verified: a real graphics card, a phone. AWAITING THE CLIENT'S VERDICT.
+- **Verdict on the published version (2026-12-27): "a more terrible job …
+  blurred kind of … black cutoffs, one two frames … anything but polished".**
+  They were right, and every check here had missed it: they ran on a software
+  renderer, on stills. One cause for both: the film fitted itself to a slow
+  machine by giving the CANVAS a new size, after the frame was drawn. That
+  empties it (a black frame each time) and stretched a small picture (blur).
+  Fixed on the branch: the canvas is never resized but with the window
+  (`post.ts` `setScale`, `Film.tsx` `Fit`), FSR 1 brings a smaller scene up
+  sharp, no depth of field, no screen-space contact shade, even shadows, true
+  letter edges on the wall, black enamel that reflects, one lamp that stays on
+  at the turn. **Never call `setDpr` on the story, never blur it on purpose.**
+- Checks that would have caught it, now in `tools/qa`: `story-black.mjs`
+  (reads the canvas back after every frame), `story-dark.mjs`, and
+  `story-gpu.mjs`, which `.github/workflows/story-gpu.yml` runs on GitHub's
+  Mac (a real card) and Windows (Direct3D) machines when the story changes on
+  its working branch. Read its result before asking to publish.
 
 **ROUND 30 (2026-11-03/04, overnight: "improve the UX and UI to the fullest
 … don't make anything worse or break anything … homepage loading and

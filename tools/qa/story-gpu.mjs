@@ -30,7 +30,7 @@ async function open(query) {
   for (const k of ["drawArrays", "drawElements"]) {
     const f = WebGL2RenderingContext.prototype[k];
     WebGL2RenderingContext.prototype[k] = function (...a) {
-      if (bare && this.canvas.dataset?.engine && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) bare = false;
+      if (this.canvas.dataset?.engine && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) (bare = false), (window.__drew = true);
       return f.apply(this, a);
     };
   }
@@ -127,6 +127,9 @@ if (!only || only.includes("play")) {
       gl.readPixels(Math.floor(cv.width * 0.6), Math.floor(cv.height * 0.3), 8, 2, gl.RGBA, gl.UNSIGNED_BYTE, buf);
       for (let i = 0; i < 64; i += 4) s += buf[i] + buf[i + 1] + buf[i + 2];
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was);
+      // (Nothing drawn this time: the browser goes on showing what it has.)
+      if (!window.__drew) return;
+      window.__drew = false;
       L.push([+(window.__story?.state().Ps ?? 0).toFixed(2), +(now - last).toFixed(1), s, cv.width, window.__story?.state().scale ?? 0]);
       last = now;
     };

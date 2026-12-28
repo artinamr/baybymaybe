@@ -1010,11 +1010,14 @@ function tileGeometry() {
 const FACE_VERT = `varying vec2 vTile;\nvarying float vFront;`;
 const FACE_BEGIN = `vTile = position.xy / vec2(${TILE.w}, ${TILE.h}) + 0.5;\nvFront = step(0.5, normal.z);`;
 
+/** (In a pile, the tile above would smear a ragged line of shade along the edge of the one below.) */
+const OFF = "0.05 * step(abs(normal.z), 0.5)";
+
 function tileMat(u: Jobs["u"]) {
   return hook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, envMapIntensity: 1 }), {
     key: "tile",
     uniforms: u,
-    vert: { pars: `attribute float aFace;\nattribute float aTint;\nvarying float vFace;\nvarying float vTint;\n${FACE_VERT}`, begin: `${FACE_BEGIN}\nvFace = aFace;\nvTint = aTint;` },
+    vert: { pars: `attribute float aFace;\nattribute float aTint;\nvarying float vFace;\nvarying float vTint;\n${FACE_VERT}`, begin: `${FACE_BEGIN}\nvFace = aFace;\nvTint = aTint;`, off: OFF },
     frag: {
       pars: `uniform sampler2D tFace;\nuniform vec3 uClay;\nvarying float vFace;\nvarying float vTint;\nvarying vec2 vTile;\nvarying float vFront;`,
       color: /* glsl */ `
@@ -1049,7 +1052,7 @@ function samMat(tex: THREE.Texture, glow: { value: number }) {
   return hook(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0, envMapIntensity: 1 }), {
     key: "sam",
     uniforms: { tFace: { value: tex }, uGlow: glow },
-    vert: { pars: FACE_VERT, begin: FACE_BEGIN },
+    vert: { pars: FACE_VERT, begin: FACE_BEGIN, off: OFF },
     frag: {
       pars: `uniform sampler2D tFace;\nuniform float uGlow;\nvarying vec2 vTile;\nvarying float vFront;`,
       color: /* glsl */ `

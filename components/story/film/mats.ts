@@ -90,7 +90,7 @@ type Hook = {
   /** Baked occlusion in `aAO` (or, "attr", written to vAO by `vert.begin`). */
   ao?: boolean | "attr";
   uniforms?: Record<string, THREE.IUniform>;
-  vert?: { pars?: string; begin?: string; normal?: string };
+  vert?: { pars?: string; begin?: string; normal?: string; /** Where its shadow is asked for stands this much further off its sides (m). */ off?: string };
   frag?: { pars?: string; color?: string; rough?: string; metal?: string; emissive?: string; lit?: string; end?: string };
   key?: string;
 };
@@ -103,6 +103,7 @@ export function hook<M extends THREE.MeshStandardMaterial>(m: M, h: Hook = {}): 
       .replace("#include <common>", `#include <common>\nvarying vec3 vWPos;\n${h.ao === true ? "attribute float aAO;" : ""}\n${h.ao ? "varying float vAO;" : ""}\n${h.vert?.pars ?? ""}`)
       .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${h.vert?.normal ?? ""}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${h.ao === true ? "vAO = aAO;" : ""}\n${h.vert?.begin ?? ""}`)
+      .replace("#include <shadowmap_vertex>", h.vert?.off ? THREE.ShaderChunk.shadowmap_vertex.replace("directionalLightShadows[ i ].shadowNormalBias", `(directionalLightShadows[ i ].shadowNormalBias + ${h.vert.off})`) : "#include <shadowmap_vertex>")
       .replace(
         "#include <project_vertex>",
         `#include <project_vertex>

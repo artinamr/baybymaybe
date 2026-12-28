@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: story-gpu
+  group: story-gpu-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   play:
@@ -17,6 +17,7 @@ jobs:
       matrix:
         include:
           - { os: macos-15, chrome: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", size: 1536x864, dpr: 1.25 }
+          - { os: macos-14, chrome: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", size: 1440x900, dpr: 2 }
           - { os: windows-latest, chrome: "C:/Program Files/Google/Chrome/Application/chrome.exe", size: 960x540, dpr: 1 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25

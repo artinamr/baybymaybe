@@ -17,14 +17,14 @@ const page = await browser.newPage();
 await page.goto(`${base}/story/?at=0.3&freeze=1`, { waitUntil: "domcontentloaded", timeout: 300000 });
 await page.waitForFunction(() => window.__story?.frames() > 1, { timeout: 300000, polling: 300 });
 await page.evaluate(
-  (w, h) => {
+  () => {
     const s = document.createElement("style");
     s.id = "words-off";
-    s.textContent = ".st *{transition:none!important;animation:none!important}.st-card *,.st-now *,.st-bar *,.st-count *,.st-hud *{color:transparent!important}";
+    s.textContent = ".st *,.st *::before,.st *::after{transition:none!important;animation:none!important}.st-card *,.st-now *,.st-bar *,.st-count *,.st-hud *{color:transparent!important}";
     document.head.append(s);
     // (The picture at half size is enough to know how bright it is, and four times as quick.)
     const world = window.__story.world;
-    world.setSize(w, h, 0.5);
+    world.post.setScale(0.5);
     // (Each place is drawn twice, to settle, and then left alone.)
     const draw = world.render.bind(world);
     window.__draw = 0;
@@ -34,9 +34,7 @@ await page.evaluate(
         window.__draw--;
       }
     };
-  },
-  +W,
-  +H
+  }
 );
 const places = [];
 for (let P = 0.18; P < 28; P += +step) places.push(+P.toFixed(2));

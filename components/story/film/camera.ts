@@ -77,7 +77,7 @@ export const KEYS: Key[] = [
   ...hold(7.08, fix(13.1, 1.8, 8.0), fix(17.4, 2.7, 0), 38),
   // Out of the bottom of it, seen through the wheel that turns all this.
   { P: 7.34, eye: fix(15.8, 1.7, 8.2), at: fix(18.9, 2.0, 0), fov: 36 },
-  ...hold(7.58, fix(18.6, 1.6, 8.3), fix(20.4, 1.65, 0), 34, { half: 0.03 }),
+  ...hold(7.58, fix(18.6, 1.6, 8.3), fix(20.4, 1.65, 0), 34, { half: 0.03, ppy: 0.35 }),
   { P: 7.92, eye: fix(23.2, 1.9, 7.8), at: fix(25.4, 1.9, 0), fov: 37 },
   // THE ADMIN: the same frame three times.
   ...[0, 1, 2].flatMap((i) => hold([8.34, 8.98, 9.58][i], fix(X.beds[i] - 2.3, 2.2, 5.5), fix(X.beds[i] + 0.1, 2.0, 0), 38, { half: 0.09, ppy: 0.348 })),
@@ -87,7 +87,7 @@ export const KEYS: Key[] = [
   ...hold(11.0, fix(42.8, 1.35, 7.6), fix(41.4, 2.15, 0), 38),
   ...hold(11.68, fix(46.2, 1.2, 6.1), fix(43.3, 2.35, 0), 38),
   { P: 12.02, eye: fix(46.6, 1.7, 5.3), at: fix(44.4, 1.75, 0.3), fov: 36 },
-  ...hold(12.54, fix(46.2, 2.45, 4.2), fix(44.95, 1.12, 0.7), 32),
+  ...hold(12.54, fix(46.2, 2.45, 4.2), fix(44.95, 1.12, 0.7), 32, { ppy: 0.36 }),
   // YOU: back along the whole line to the one who turns it.
   { P: 13.0, eye: fix(39.0, 2.9, 12.4), at: fix(34.8, 2.3, 0.4), fov: 38 },
   ...hold(13.42, fix(28.0, 1.5, 9.1), fix(23.1, 2.45, 2.7), 35, { half: 0.08 }),

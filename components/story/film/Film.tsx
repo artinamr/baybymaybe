@@ -86,6 +86,9 @@ function Director() {
         world.update({ dt: 0, time: 0, P, pointer: { x: 0, y: 0, has: false } });
         world.render(0);
       }
+      // (The window may have changed size while all this went on.)
+      const now = store.getState();
+      world.setSize(now.size.width, now.size.height, now.viewport.dpr);
       fit.current = new Fit(gl, world);
       const k = Number(q.get("scale"));
       if (k > 0) world.post.setScale(k);
@@ -260,6 +263,8 @@ function Director() {
 class Fit {
   /** Down to this, and no further: past it the edges can no longer be put back. */
   static readonly LEAST = 0.6;
+  /** And no more pixels than this (a very fine screen shows no difference). */
+  static readonly MOST = 4.3e6;
   scale = 1;
   private px = new Uint8Array(4);
   private slow = 0;
@@ -290,7 +295,8 @@ class Fit {
 
   measure() {
     const W = this.world;
-    let least = 1;
+    const { width, height } = this.gl.domElement;
+    let least = Math.min(1, Math.sqrt(Fit.MOST / Math.max(1, width * height)));
     // (The storm is brief, and may take the whole of its frame; the rest leaves room.)
     for (const [P, budget] of [
       [6.0, 11.5],
@@ -353,9 +359,9 @@ const SHADOWS = { type: THREE.PCFShadowMap };
 
 /** THE FILM: its own canvas. Loaded on /story/ only, behind the door. */
 export default function Film() {
-  // The screen's own pixels (up to some four million of them), and that is that: the canvas
+  // The screen's own pixels (up to some six million of them), and that is that: the canvas
   // keeps them. How much of them the scene is drawn at is the Fit's to say.
-  const start = typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio || 1, DETECT.phone ? 1.75 : 2, Math.sqrt(4.3e6 / Math.max(1, window.innerWidth * window.innerHeight)));
+  const start = typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio || 1, DETECT.phone ? 1.75 : 2.5, Math.sqrt(6.4e6 / Math.max(1, window.innerWidth * window.innerHeight)));
   return (
     <Canvas
       gl={{ antialias: false, alpha: false, depth: true, stencil: false, powerPreference: "high-performance" }}

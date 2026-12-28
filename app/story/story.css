@@ -431,6 +431,11 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   background:
     radial-gradient(70vw 72vh at 0 112%, rgba(240, 239, 236, 0.96) 0%, rgba(240, 239, 236, 0.92) 42%, rgba(240, 239, 236, 0.62) 66%, rgba(240, 239, 236, 0.18) 87%, rgba(240, 239, 236, 0) 100%);
 }
+/* (Down among the fallen tiles, every one of them has words on it too: the ground is deeper.) */
+.st-cards:has(.st-card-beat[data-ch="followup"]:is([data-on], [data-out]))::before {
+  background:
+    radial-gradient(76vw 78vh at 0 112%, rgba(5, 5, 7, 0.96) 0%, rgba(5, 5, 7, 0.94) 50%, rgba(5, 5, 7, 0.84) 68%, rgba(5, 5, 7, 0.34) 87%, rgba(5, 5, 7, 0) 100%);
+}
 /* (Said in the middle, the turn has its ground in the middle.) */
 .st-cards:has(.st-card-beat[data-ch="turn"]:is([data-on], [data-out]))::before {
   background: linear-gradient(to top, rgba(5, 5, 7, 0.82) 0%, rgba(5, 5, 7, 0.62) 18%, rgba(5, 5, 7, 0) 46%);

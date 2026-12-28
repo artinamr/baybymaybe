@@ -25,7 +25,7 @@ await page.evaluateOnNewDocument(() => {
   for (const k of ["drawArrays", "drawElements"]) {
     const f = WebGL2RenderingContext.prototype[k];
     WebGL2RenderingContext.prototype[k] = function (...a) {
-      if (bare && this.canvas.dataset?.engine && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) bare = false;
+      if (this.canvas.dataset?.engine && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) (bare = false), (window.__drew = true);
       return f.apply(this, a);
     };
   }
