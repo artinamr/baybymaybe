@@ -30,7 +30,8 @@ LABEL = (3.70, 0.66)              # the strip its label is set in
 
 # The big bubble's text area (metres), and the small one's.
 SAY = dict(w=5.20, h=2.20, ppm=800)
-SAY2 = dict(w=3.30, h=1.30, ppm=1000)
+SAY2 = dict(w=3.30, h=1.66, ppm=900)
+MONTHS = ("March", "June", "September", "December")
 PILLS = [(-1.62, 1.46), (0.0, 1.46), (1.62, 1.46)]   # middle, width
 PILL_H = 0.47
 PILL_Z = 0.30                     # their middle, up from the text area's foot
@@ -231,7 +232,7 @@ def page():
     # Under the photo: what they do, and what happens next.
     sz = s.fit("Decks built to last.", m(42), SEMI, -0.034, X(338))
     s.text(X(25), Z(455), "Decks built to last.", sz, SEMI, -0.034)
-    s.text(X(26), Z(486), "Free quote in a day.", m(21), REG, -0.012)
+    s.text(X(26), Z(486), "Measured and priced in a day.", m(21), REG, -0.012)
     s.text(X(195), Z(723), "Three questions. That\u2019s it.", m(18.5), REG, -0.008, "m")
     s.pill(X(128), Z(803), X(262), Z(798), m(2.5))
     s.save("page-ink.png")
@@ -240,8 +241,8 @@ def page():
 def button():
     w, h = LABEL
     s = Sheet(w, h, 1100)
-    t = "Get a free quote"
-    sz = s.fit(t, 0.43, SEMI, -0.022, w - 0.06)
+    t = "Get a quote"
+    sz = s.fit(t, 0.50, SEMI, -0.024, w - 0.06)
     s.text(w / 2, h / 2 - Face(SEMI).cap * sz / 2, t, sz, SEMI, -0.022, "m")
     s.save("button.png")
 
@@ -259,7 +260,7 @@ def say():
     room = W - 2 * M
     b = "When could we come and measure?"
     sz = s.fit(b, 0.315, SEMI, -0.022, room)
-    s.text(M, 1.475, "Hi Sam, thanks for the photos.", sz, SEMI, -0.022)
+    s.text(M, 1.475, "Hi Sam, thanks for the details.", sz, SEMI, -0.022)
     s.text(M, 1.055, b, sz, SEMI, -0.022)
     s.save("say-reply.png")
     soften(s, "say-reply-soft.png")
@@ -282,23 +283,31 @@ def say():
     s.save("say-night.png")
     soften(s, "say-night-soft.png")
 
-    # The follow-up, at the bend.
+    # The follow-up, at the bend: over the five stars. When it was sent, small, as in the first bubble.
     W, H = SAY2["w"], SAY2["h"]
-    M = 0.14
+    M = 0.12
+    room = W - 2 * M
     s = Sheet(W, H, SAY2["ppm"])
-    q = 0.40
-    s.text(M, 0.80, "How\u2019s the new", q, SEMI, -0.028)
-    s.text(M, 0.29, "deck, Sam?", q, SEMI, -0.028)
+    s.text(M + 0.01, 1.405, "Deck finished", 0.180, TMED, -0.006)
+    b = "How\u2019s the new deck?"
+    q = s.fit(b, 0.40, SEMI, -0.026, room)
+    s.text(M, 0.90, "Thanks, Sam.", q, SEMI, -0.026)
+    s.text(M, 0.90 - q * 1.27, b, q, SEMI, -0.026)
     s.save("say-review.png")
-    soften(s, "say-review-soft.png", 8)
 
     s = Sheet(W, H, SAY2["ppm"])
+    s.text(M + 0.01, 1.405, "One year on", 0.180, TMED, -0.006)
     a, b, c = "Your deck is due for", "an oil. Same day", "as last time?"
-    q = s.fit(a, 0.325, SEMI, -0.026, W - 2 * M)
+    q = s.fit(a, 0.345, SEMI, -0.026, room)
     for i, t in enumerate((a, b, c)):
-        s.text(M, 0.95 - i * 0.385, t, q, SEMI, -0.026)
+        s.text(M, 0.95 - i * q * 1.20, t, q, SEMI, -0.026)
     s.save("say-year.png")
-    soften(s, "say-year-soft.png", 8)
+
+    # And the months, as the year goes by in the tree.
+    for i, t in enumerate(MONTHS):
+        s = Sheet(W, H, SAY2["ppm"])
+        s.text(M - 0.02, 0.62, t, 0.61, SEMI, -0.030)
+        s.save(f"say-month{i}.png")
 
 
 # --------------------------------------------------------------------------

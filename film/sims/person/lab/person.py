@@ -1340,15 +1340,8 @@ POINT_LAY, POINT_NEAR = 22.0, 0.7
 TIP = 0.0012           # from the end of the finger's last bone to the skin that touches
 
 
-def lamp_off(u):
-    """
-    To the lamp on the table at their right: the weight goes over to the left
-    foot, the right steps out, the left follows, and the hand comes to rest on
-    top of the shade, a finger on its switch (at u = PRESS / LAMP_TIME, 0.53);
-    a beat, and it comes down as they turn to the door. Starts as stand(0) and
-    ends where walk(0) starts, ASIDE further to the right.
-    """
-    T = min(max(u, 0.0), 1.0) * LAMP_TIME
+def _lamp_state(T):
+    """The body T seconds into the lamp, its right arm still hanging."""
     # (the sway and the breath of standing run on for a moment under the first of it)
     x = min(T / 0.9, 1.0)
     A, Z = _stand_state(0.9 * (x - x ** 4 * (2.5 - 3 * x + x * x))), _ready(ASIDE)
@@ -1379,13 +1372,45 @@ def lamp_off(u):
     S["al"] = S["al"] + np.array([0, 0, -2.0, 3.0, 0, 5.0, 0, 0, 0]) * reach + np.array([0, 0, 0, -2.0, 0, 0, 0, 0, 0]) * swing + np.array([0, 0, 0, 3.5, 0, 0, 0, 0, 0]) * go + np.array([0, 0, 0, 1.6, 0, 0, 0, 0, 0]) * smooth(T, 1.0, 1.35) * smooth(T, 1.85, 1.40)
     # (and this one keeps out of the way of the leg that comes up beside it)
     S["ar"] = S["ar"] + np.array([0, 0, 0, 2.5, 0, 3.0, 0, 0, 0]) * go + np.array([0, 0, 0, 5.5, 0, 0, 0, 0, 0]) * smooth(T, 0.28, 0.84) * smooth(T, 1.55, 1.0)
-    S = _down_to(S, 0.996, smooth(T, 0.0, 0.5) * smooth(T, LAMP_TIME, LAMP_TIME - 0.4))
+    return _down_to(S, 0.996, smooth(T, 0.0, 0.5) * smooth(T, LAMP_TIME, LAMP_TIME - 0.4))
+
+
+def _on_lamp(T):
+    """The wrist and the turn of the hand whose finger is on the switch, or as good as."""
+    down = 0.004 * math.exp(-((T - PRESS) / 0.10) ** 2)
+    over = 0.026 * (1 - soft(T, 1.44, PRESS - 0.04) * soft(T, 2.24, 1.98))
+    return _point("r", SWITCH + np.array([0, 0, TIP + over - down]), *TOUCH)
+
+
+LANDED = 1.62          # from here on the arm reaches the lamp with ease
+
+
+def _landing():
+    """How the wrist is bent as the hand comes to rest there."""
+    if not _landing.known:
+        f = _build(_lamp_state(LANDED))
+        f.arm("r", *_on_lamp(LANDED), ELBOW)
+        _landing.known.append(f.arm_read("r")[6:])
+    return _landing.known[0]
+
+
+_landing.known = []
+
+
+def lamp_off(u):
+    """
+    To the lamp on the table at their right: the weight goes over to the left
+    foot, the right steps out, the left follows, and the hand comes to rest on
+    top of the shade, a finger on its switch (at u = PRESS / LAMP_TIME, 0.53);
+    a beat, and it comes down as they turn to the door. Starts as stand(0) and
+    ends where walk(0) starts, ASIDE further to the right.
+    """
+    T = min(max(u, 0.0), 1.0) * LAMP_TIME
+    S = _lamp_state(T)
     f = _build(S)
     k = smooth(T, 0.78, 1.65) * smooth(T, 2.90, 1.98)
     if k > 0:
-        down = 0.004 * math.exp(-((T - PRESS) / 0.10) ** 2)
-        over = 0.026 * (1 - soft(T, 1.44, PRESS - 0.04) * soft(T, 2.24, 1.98))
-        W, R = _point("r", SWITCH + np.array([0, 0, TIP + over - down]), *TOUCH)
+        W, R = _on_lamp(T)
         q = soft(k, 0.10, 0.85)
         S["hr"] = S["hr"] * (1 - q) + _hand(POINT, POINT_THUMB, 0, POINT_LAY, POINT_NEAR) * q
         # from where the hanging arm has the hand to the switch, over an arc, the elbow leading;
@@ -1393,7 +1418,9 @@ def lamp_off(u):
         f = _build(S)
         W0, mid = f.pos("hand_r"), f.elbow["r"] - 0.5 * (f.pos("arm1_r") + f.pos("hand_r"))
         f.arm("r", W, R, ELBOW)
-        w = S["ar"][6:] + (f.arm_read("r")[6:] - S["ar"][6:]) * smooth(k, 0.12, 1.0)
+        # (while the lamp is still out of reach: how it will be bent there)
+        w = _landing() + (f.arm_read("r")[6:] - _landing()) * smooth(T, 1.27, LANDED)
+        w = S["ar"][6:] + (w - S["ar"][6:]) * smooth(k, 0.12, 1.0)
         way = W0 * (1 - k) + W * k + np.array(ARC) * math.sin(math.pi * k)
         H = R
         for _ in range(3):
@@ -1767,6 +1794,10 @@ class Person:
             for k, n in (("S", "seam"), ("H", "hem")):
                 if k in q:
                     me.attributes.new(n, "FLOAT", "POINT").data.foreach_set("value", q[k].astype(np.float32))
+            if "S" in q:
+                # (half way between two seams the way to the nearest changes sides at once: no seam to be sewn there)
+                u = np.clip((0.024 - np.abs(q["S"])) / 0.012, 0, 1)
+                me.attributes.new("sewn", "FLOAT", "POINT").data.foreach_set("value", (u * u * (3 - 2 * u)).astype(np.float32))
             ob = L.obj("person " + name, me, self.c)
             if name in ("cloth", "hands", "pockets"):
                 m = ob.modifiers.new("smooth", "SUBSURF")
@@ -1801,17 +1832,17 @@ class Person:
     def _cloth(self, L):
         """Matt, finely woven, sewn: laps and stitching along the seams, a turned-up hem, a little dust in the deep folds."""
         m = L.Mat("person cloth")
-        v, s, h = self._at(m, "rest", True), self._at(m, "seam"), self._at(m, "hem")
+        v, s, h, at_seam = self._at(m, "rest", True), self._at(m, "seam"), self._at(m, "hem"), self._at(m, "sewn")
         uv = m.coord("UV")
         # threads of uneven thickness, both ways
         warp, weft = m.noise(1.0, 2, 0.5, vec=m.scaled(uv, (850, 42, 1))), m.noise(1.0, 2, 0.5, vec=m.scaled(uv, (42, 850, 1)))
         weave = m.add(m.mul(warp, 0.5), m.mul(weft, 0.5))
         rough_ = m.noise(34, 3, 0.55, vec=v)
         # the lap of a felled seam: one edge on the seam, the other 8 mm away, a row of stitches along each
-        lap = m.mul(m.ramp(s, 0, 1, 0.0, 0.0009, smooth=True), m.ramp(s, 1, 0, 0.0076, 0.0088, smooth=True))
-        sew = m.add(self._line(m, s, 0.0018, 0.0011), self._line(m, s, 0.0066, 0.0011))
+        lap = m.mul(at_seam, m.mul(m.ramp(s, 0, 1, 0.0, 0.0009, smooth=True), m.ramp(s, 1, 0, 0.0076, 0.0088, smooth=True)))
+        sew = m.mul(at_seam, m.add(self._line(m, s, 0.0018, 0.0011), self._line(m, s, 0.0066, 0.0011)))
         # the cloth is drawn up a little beside its seams
-        near = m.ramp(m.math("ABSOLUTE", s), 1, 0, 0.002, 0.022, smooth=True)
+        near = m.mul(at_seam, m.ramp(m.math("ABSOLUTE", s), 1, 0, 0.002, 0.022, smooth=True))
         pucker = m.mul(near, m.sub(m.noise(115, 1, 0.4, vec=v), 0.5))
         turn = m.ramp(h, 1, 0, 0.0205, 0.0220, smooth=True)
         hemmed = self._line(m, h, 0.0190, 0.0012)

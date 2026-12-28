@@ -220,7 +220,8 @@ class Inbox:
         if t < SM.LAND:
             return len(FL.day_tray(t)[0])
         if t > FL.EVE:
-            return FL.eve_count(t)
+            # (One lands as another leaves: that is no change, not one picture of 58.)
+            return min(FL.eve_count(t), FL.eve_count(t + 0.1)) if t < 83.5 else FL.eve_count(t)
         n = int((self.pile.land <= t).sum())
         if t > TM.SLIDE + 0.55:
             n = N - int(np.clip((t - TM.SLIDE - 0.55) / 0.75, 0, 1) * SLIDERS)

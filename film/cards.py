@@ -24,7 +24,7 @@ def T(p):
 CARDS = [
     ("open", "main", 9.9, 12.7, "Every tile is a job someone wants done.", "They come in on the left. Watch where they fall off."),
     ("open", "beat", 13.0, 15.4, "This one is Sam’s. A new deck, 20 square metres.", ""),
-    ("website", "main", 16.2, 22.8, "Your website is slow to load.", "Sam is on a phone, ready to ask for a quote. The page is still loading."),
+    ("website", "main", 16.2, 22.8, "Your website is slow to load.", "Sam is on a phone, ready to ask for a quote."),
     ("website", "beat", 23.4, 27.0, "Sam waited. 53 of these 100 didn’t.", ""),
     ("inbox", "main", 29.6, 38.0, "Sam’s message waits all night.", "It arrived at 7:40pm. By morning it’s at the bottom of the pile."),
     ("inbox", "beat", 40.5, 42.9, "You reply at 9:13am. Eleven others have gone.", ""),
@@ -40,10 +40,12 @@ CARDS = [
     ("turn", "main", 80.8, 82.9, "Let go of the wheel.", ""),
     ("turn", "beat", 94.9, 98.7, "Same evening. Same customers. No gaps in the line.", ""),
     ("new-website", "main", 99.9, 101.6, "The page opens straight away.", "One clear button and three questions. Sam’s request is sent by 7:40pm."),
-    ("new-ai", "main", 108.0, 113.2, "Sam gets a reply in one minute.", "The assistant offers three times to come and measure."),
+    ("new-ai", "main", 108.0, 113.2, "Sam gets a reply in one minute.", "An AI assistant offers Sam three visit times to choose from."),
     ("new-ai", "beat", 114.8, 117.0, "What it can’t answer, it hands to you.", ""),
     ("new-platform", "main", 120.4, 130.2, "The details are entered once.", "Sam’s answers fill in the booking, the quote and the invoice. You check the price and send."),
-    ("new-followup", "main", 131.9, 141.5, "Sam hears from you again.", "A thank-you, a review request, and a reminder a year on. Sam books the oil."),
+    # (While the year goes by there are no words: it is for looking at.)
+    ("new-followup", "main", 132.0, 135.1, "Sam hears from you again.", "A thank-you and a review request."),
+    ("new-followup", "beat", 139.9, 142.0, "A year on, your reminder arrives. Sam books again.", ""),
     ("new-you", "main", 145.8, 150.5, "You finish at six.", "New enquiries still get a reply tonight. The ones that need you wait until morning."),
 ]
 # These stand at the lower left (the upper left is where the names go by).

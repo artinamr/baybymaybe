@@ -30,6 +30,8 @@ TEX = {
 }
 MODELS = {"hanging_industrial_lamp": "2k", "overhead_crane": "2k", "modular_industrial_pipes_01": "2k", "island_tree_01": "2k", "desk_lamp_arm_01": "2k", "modern_arm_chair_01": "2k"}
 HDRIS = {}
+# Of these only the scans of the bark (the shape of the tree is in film/data/tree.npz).
+PARTS = {"jacaranda_tree": ("2k", ("trunk", "branches"))}
 
 MAPS = {"diff": ("Diffuse", "diffuse", "Color"), "nor": ("nor_gl",), "rough": ("Rough", "rough"), "ao": ("AO",), "disp": ("Displacement",)}
 
@@ -61,7 +63,8 @@ def files(i):
 def plan():
     jobs = []
     with cf.ThreadPoolExecutor(8) as ex:
-        F = dict(zip([*TEX, *MODELS, *HDRIS], ex.map(files, [*TEX, *MODELS, *HDRIS])))
+        every = [*TEX, *MODELS, *HDRIS, *PARTS]
+        F = dict(zip(every, ex.map(files, every)))
     for i, (res, maps) in TEX.items():
         for m in maps:
             key = next((k for k in MAPS[m] if k in F[i]), None)
@@ -74,6 +77,10 @@ def plan():
         jobs.append((g["url"], os.path.join(OUT, "models", i, f"{i}.gltf")))
         for rel, inc in g["include"].items():
             jobs.append((inc["url"], os.path.join(OUT, "models", i, rel)))
+    for i, (res, parts) in PARTS.items():
+        for rel, inc in F[i]["gltf"][res]["gltf"]["include"].items():
+            if any(f"_{p}_" in rel for p in parts):
+                jobs.append((inc["url"], os.path.join(OUT, "models", i, rel)))
     for i, res in HDRIS.items():
         jobs.append((F[i]["hdri"][res]["hdr"]["url"], os.path.join(OUT, "hdri", f"{i}.hdr")))
     return jobs

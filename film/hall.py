@@ -346,7 +346,7 @@ class Board:
         for s, (sx, sz) in (("t", (0, 1)), ("b", (0, -1))):
             L.obj("board.rim", L.box("rim", W + 0.6, 0.66, 0.09, 0.012, 2, [lac]), c).location = (0, y + 0.14, z + H / 2 + sz * (H / 2 + 0.27))
         for s in (-1, 1):
-            L.obj("board.side", L.box("side", 0.09, 0.66, H + 0.6, 0.012, 2, [lac]), c).location = (s * (W / 2 + 0.27), y + 0.14, z + H / 2)
+            L.obj("board.side", L.box("side", 0.09, 0.645, H + 0.46, 0.012, 2, [lac]), c).location = (s * (W / 2 + 0.27), y + 0.14, z + H / 2)
         # Hung on chains from the roof, stayed back to the wall.
         for x in (-W / 2 + 0.6, -W / 6, W / 6, W / 2 - 0.6):
             L.obj("board.rod", L.lathe("rod", [(0.03, z + H + 0.3), (0.03, ROOF)], 10, mats=[M.steel()]), c).location = (x, y + 0.14, 0)

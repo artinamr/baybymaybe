@@ -1,7 +1,7 @@
 """
 The person in motion from the film's own camera, in the film's light, every 30th of a second, only the part of the picture they are in:
 
-    bl.py motion.py -- out=DIR from=72 to=80 spp=12 parts=hall,board,drive,person [h=360] [every=1]
+    bl.py motion.py -- out=DIR from=72 to=80 spp=12 parts=hall,board,drive,person [h=360] [every=1] [rate=30] [most=2700, the tallest whole picture]
 
 Every picture is the same window of the place round them, brought to the same size (h pixels for 2.35 m), whatever the
 camera's distance; the window goes along with the walk but not with the body's own sway. <frame>.png at 30 a second.
@@ -31,7 +31,7 @@ from bpy_extras.object_utils import world_to_camera_view
 
 ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
 A = dict(a.split("=", 1) for a in L.argv() if "=" in a)
-OUT, SPP, TH, EVERY = A["out"], int(A.get("spp", 12)), int(A.get("h", 360)), int(A.get("every", 1))
+OUT, SPP, TH, EVERY, RATE, MOST = A["out"], int(A.get("spp", 12)), int(A.get("h", 360)), int(A.get("every", 1)), int(A.get("rate", 30)), int(A.get("most", 2700))
 TW = int(round(TH * 0.8 / 2)) * 2
 UP, DOWN = 1.27, 1.08          # metres of the place above and below the hips' height
 os.makedirs(OUT, exist_ok=True)
@@ -75,10 +75,10 @@ st.color_depth = "16"
 st.exr_codec = "DWAA"
 r = sc.render
 print(f"BUILT {time.time() - s0:.1f}s", flush=True)
-f0, f1 = (int(round(float(A[k]) * 30)) for k in ("from", "to"))
+f0, f1 = (int(round(float(A[k]) * RATE)) for k in ("from", "to"))
 n, s1 = 0, time.time()
 for f in range(f0, f1 + 1, EVERY):
-    t = f / 30
+    t = f / RATE
     done = os.path.join(OUT, f"{f:05d}.png")
     if os.path.exists(done):
         continue
@@ -94,7 +94,7 @@ for f in range(f0, f1 + 1, EVERY):
         continue
     # (from above a body is short in the picture; the window is never narrower than the place's 1.88 m)
     tall = max(abs(a.y - b.y), abs(q[0].x - q[1].x) * 16 / 9 / 0.8)
-    H = int(min(max(TH / max(tall, 1e-3), 200), 2700)) // 2 * 2
+    H = int(min(max(TH / max(tall, 1e-3), 200), MOST)) // 2 * 2
     W = int(round(H * 16 / 9 / 2)) * 2
     cx, cy, h = (a.x + b.x) / 2 * W, (1 - (a.y + b.y) / 2) * H, tall * H
     x0, x1, y0, y1 = cx - 0.4 * h, cx + 0.4 * h, cy - h / 2, cy + h / 2
@@ -125,5 +125,5 @@ for f in range(f0, f1 + 1, EVERY):
     C.write(done, full, 8)
     n += 1
     if n % 30 == 0:
-        print(f"{t:.2f} of {f1 / 30:.2f}, {(time.time() - s1) / n:.1f}s a picture", flush=True)
+        print(f"{t:.2f} of {f1 / RATE:.2f}, {(time.time() - s1) / n:.1f}s a picture", flush=True)
 print(f"DONE {n} pictures, {time.time() - s0:.0f}s", flush=True)

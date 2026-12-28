@@ -151,19 +151,23 @@ def sun_at(t):
         az, el, kel, e = lerp(80, 60, k), lerp(22, 31, k), lerp(2700, 4300, k), SUN_E * s5(t, 89.2, 92.2)
     elif t < 118:
         az, el, kel, e = 60, 31, 4300, SUN_E
-    elif t < 137.0:
+    elif t < 142.0:
         # The days that follow: a little higher, further round.
         k = s5(t, 117.0, 131.0)
         az, el, kel, e = lerp(66, 50, k), lerp(33, 38, k), lerp(4300, 4700, k), SUN_E
-    elif t < 140.2:
-        # A year in two breaths: three suns go over.
-        u = (t - 137.0) / 3.2
-        w = (3 * s5(u, 0, 1)) % 1.0 if u < 1 else 0.0
-        az, el, kel, e = lerp(88, -10, w), 14 + 46 * math.sin(math.pi * (0.12 + 0.76 * w)), 4600, SUN_E * (0.25 + 0.75 * math.sin(math.pi * min(1, max(0, w))) ** 0.6)
-        k = ss(t, 137.0, 137.3) * (1 - ss(t, 139.8, 140.2))
-        az, el, e = lerp(50, az, k), lerp(38, el, k), lerp(SUN_E, e, k)
+        # And the year (tree.py): one slow swing over and back, as the sun really goes. High and white
+        # in summer, low and gold in autumn, low and pale in winter; nothing in it flashes.
+        import newline as NL
+
+        a, b = NL.B["year"]
+        u = (t - (a - 0.35)) / (b - a + 0.75)
+        if 0 < u < 1:
+            u -= 0.85 * math.sin(2 * math.pi * u) / (2 * math.pi)      # (it sets off and comes to rest gently)
+            U = (0.0, 0.10, 0.36, 0.62, 0.82, 1.0)
+            f = lambda *v: float(L.spline(np.array(U), np.array(v, float), u))
+            az, el, kel, e = f(50, 41, -6, -34, 8, 50), f(38, 44, 57, 35, 27, 38), f(4700, 4800, 5400, 3900, 5600, 4700), SUN_E * f(1, 1, 1.02, 1, 0.80, 1)
     else:
-        k = s5(t, 141.0, 152.0)
+        k = s5(t, 142.0, 152.0)
         az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k - 0.53 * s5(t, 150.4, 155.0))
     a, b = math.radians(az), math.radians(el)
     return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), sun_rgb(t), e
@@ -196,6 +200,10 @@ def lamps_at(t):
     k = s5(t, 13.0, 15.2)
     up[1] = max(up[1], 3.6 * k)
     v[1] *= 1 + 1.9 * k
+    # (And the one to the left of the tray, behind the words about the night: the same.)
+    k = s5(t, 33.45, 35.4) * (1 - s5(t, 41.6, 44.6))
+    up[3] = max(up[3], 7.6 * k)
+    v[3] *= 1 + 2.4 * k
     return v, up
 
 
@@ -268,11 +276,22 @@ def at(t, w):
     n = len(h.blade_x)
     pat = np.array(OPEN, float)[np.floor(np.abs(h.blade_x) / h.blade_w + 0.001).astype(int) % 10 if False else np.arange(n) % len(OPEN)]
     edge = math.degrees(math.atan2(sd[2], -sd[0]))
+    # Over the tree the roof goes with the sun: whichever louvres it has to be, it stands in the
+    # light. While the story is there, the wall to its left (the bubble, the words) is in the shade.
+    x = h.blade_x - (28.5 + sd[0] / sd[2] * (H.ROOF - 8.6))            # (from the middle of the crown, along the light)
+    gap = lambda a, b: np.clip((np.minimum(x - a, b - x) + 0.76) / 1.3, 0, 1)
+    pat = np.maximum(pat, gap(-8.6, 6.0))
+    k = s5(t, 127.5, 131.0) * (1 - s5(t, 142.0, 145.0))
+    if k > 0:
+        want = np.zeros(n)
+        for a, b in ((-60.0, -41.0), (-34.0, -26.0), (-15.0, -12.6), (-8.6, 6.0), (12.0, 15.0), (22.0, 40.0)):
+            want = np.maximum(want, gap(a, b))
+        pat = lerp(pat, want, k)
     go = np.clip((t - (87.7 + 0.030 * np.abs(h.blade_x))) / 1.5, 0, 1)
     go = go * go * (3 - 2 * go)
     if dark > 0:
         edge = lerp(edge, 24.0, dark)
-    h.open_roof(night_blades(h.blade_x) * (1 - go) + go * np.where(pat > 0.5, edge, 2.0))
+    h.open_roof(night_blades(h.blade_x) * (1 - go) + go * (2.0 + (edge - 2.0) * pat * pat * (3 - 2 * pat)))
     # --- the sun -------------------------------------------------------------------------
     e = e * (1 - dark)
     r.aim(r.sun, sd)
@@ -281,13 +300,13 @@ def at(t, w):
     r.sun.data.angle = math.radians(1.0)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
-    r.sky.data.energy = L.K("sky", 12000.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
+    r.sky.data.energy = L.K("sky", 7000.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
-    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, L.K("bg", 2.05) * (1 - 0.45 * late), q))
+    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, L.K("bg", 1.4) * (1 - 0.45 * late), q))
     if 88 < t < 97:
         h.fog(s5(t, 90.7, 91.9), (0.62, 0.78, 1.0), 0.012 + 0.20 * q)
     # --- the finishes ------------------------------------------------------------------------

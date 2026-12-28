@@ -36,6 +36,10 @@ print("person from", P.__file__, flush=True)
 s0 = time.time()
 L.reset()
 w = WD.World(tuple(A.get("parts", "hall,board,person").split(",")))
+if "mat" in A:
+    sys.path.insert(0, "C:/Nerodyn/story-film/person/dev")
+    import mats_try
+    mats_try.apply(w.person, A["mat"])
 sc = L.cycles((W, H), SPP, threshold=float(A.get("thr", 0.03)), device="CPU")
 look.passes()
 st = sc.render.image_settings

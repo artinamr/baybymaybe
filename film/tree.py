@@ -1,0 +1,580 @@
+"""
+THE TREE. Where the old line let its customers fall on a heap, the new line
+turns back, and in that turn stands a big jacaranda in flower. Sam's tile is
+carried towards it all through the day. When the job is done a year goes by in
+it: the flowers come down, it is green, gold, bare, and it flowers again.
+
+    T = Tree(); T.pose(t)
+
+The wood is a scan (Poly Haven's jacaranda, CC0) turned and pruned for the
+line by sims/tree/prune.py -> data/tree.npz. Every flower, leaf and petal is a
+real small shape: nothing here is a see-through card. All of it is a pure
+function of t.
+"""
+import math
+import os
+
+import bpy
+import numpy as np
+
+import lib as L
+import mats as M
+import newline as NL
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ON = 98.6                   # it stands there from here on (first in the picture at 99.6)
+TEXD = os.path.join(HERE, "..", "assets", "models", "jacaranda_tree", "textures")
+FLOOR = NL.FLOOR
+BED_R, BED_H = 1.36, 0.17   # the round bed it stands in: outer radius, height over the floor
+
+
+def step(x, a, b):
+    u = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
+    return u * u * (3 - 2 * u)
+
+
+def year(t):
+    """0..1: how far the year has gone."""
+    y = L.K("tree.y", None)
+    if y is not None:
+        return y
+    a, b = NL.B["year"]
+    return float(np.clip((t - a) / (b - a), 0, 1))
+
+
+def when(u):
+    a, b = NL.B["year"]
+    return a + (b - a) * np.asarray(u, float)
+
+
+# --------------------------------------------------------------------------
+# shapes. Each point carries (how far along 0..1, a number of its flower's own, what it is).
+# --------------------------------------------------------------------------
+def _flower(rng, open_=1.0, n=15):
+    """One jacaranda flower, 45 mm long: a bent trumpet with five lobes. Its foot at 0, along +Z."""
+    th = np.arange(n) / n * 2 * np.pi
+    lob = np.abs(np.cos(2.5 * th)) ** 0.7
+    rings = [(0.000, 0.0022, 0), (0.007, 0.0034, 0), (0.017, 0.0078, 0), (0.028, 0.0100, 0), (0.036, 0.0142 * open_ + 0.004 * (1 - open_), 0.30), (0.0395, 0.0232 * open_ + 0.003, 1.0)]
+    V, K = [], []
+    for i, (z, r, l) in enumerate(rings):
+        rr = r * (1 - 0.40 * l * (1 - lob))
+        zz = z + l * 0.0045 * (lob - 0.4) * (1 if open_ > 0.5 else 0) - l * 0.0035 * open_
+        V.append(np.stack([rr * np.cos(th), rr * np.sin(th), np.full(n, zz) if np.isscalar(zz) else zz], 1))
+        K.append(np.full(n, i / (len(rings) - 1)))
+    V, K = np.concatenate(V), np.concatenate(K)
+    V[:, 0] += 0.010 * (V[:, 2] / 0.04) ** 2
+    F = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(len(rings) - 1) for j in range(n)]
+    return V, np.array(F), K
+
+
+def _basis(d, roll):
+    """Turns with +Z along d (k,3) and a roll about it."""
+    d = d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-12)
+    a = np.where(np.abs(d[:, 2:3]) < 0.92, np.array([[0, 0, 1.0]]), np.array([[1.0, 0, 0]]))
+    x = np.cross(a, d)
+    x /= np.linalg.norm(x, axis=1, keepdims=True)
+    y = np.cross(d, x)
+    c, s = np.cos(roll)[:, None], np.sin(roll)[:, None]
+    return np.stack([x * c + y * s, y * c - x * s, d], -1)
+
+
+def quats(R):
+    """The same as L.quat_from, for a whole stack of turns (n,3,3)."""
+    r = lambda i, j: R[:, i, j]
+    K = np.array([
+        [r(0, 0) + r(1, 1) + r(2, 2), r(2, 1) - r(1, 2), r(0, 2) - r(2, 0), r(1, 0) - r(0, 1)],
+        [r(2, 1) - r(1, 2), r(0, 0) - r(1, 1) - r(2, 2), r(1, 0) + r(0, 1), r(0, 2) + r(2, 0)],
+        [r(0, 2) - r(2, 0), r(1, 0) + r(0, 1), r(1, 1) - r(0, 0) - r(2, 2), r(2, 1) + r(1, 2)],
+        [r(1, 0) - r(0, 1), r(0, 2) + r(2, 0), r(2, 1) + r(1, 2), r(2, 2) - r(0, 0) - r(1, 1)],
+    ])
+    q = np.linalg.eigh(np.moveaxis(K, 2, 0))[1][:, :, -1]
+    return np.where(q[:, :1] < 0, -q, q)
+
+
+def _rod(a, b, r0, r1):
+    """A thin three-sided stalk."""
+    B = _basis((b - a)[None], np.array([0.3]))[0]
+    th = np.arange(3) / 3 * 2 * np.pi
+    q = np.stack([np.cos(th), np.sin(th), np.zeros(3)], 1) @ B.T
+    V = np.concatenate([a + q * r0, b + q * r1])
+    return V, np.array([(i, (i + 1) % 3, 3 + (i + 1) % 3, 3 + i) for i in range(3)])
+
+
+class _Heap:
+    """Puts small shapes together into one mesh."""
+
+    def __init__(self):
+        self.V, self.F, self.K, self.n = [], [], [], 0
+
+    def add(self, V, F, k0, k1, k2):
+        self.V.append(V)
+        self.F.append(F + self.n)
+        self.K.append(np.stack([np.broadcast_to(k0, len(V)), np.full(len(V), k1), np.full(len(V), k2)], 1))
+        self.n += len(V)
+
+    def mesh(self, name, mats):
+        F = np.concatenate(self.F)
+        me = L.mesh_from(name, np.concatenate(self.V), F, mats=mats)
+        a = me.attributes.new("k", "FLOAT_VECTOR", "POINT")
+        a.data.foreach_set("vector", np.concatenate(self.K).astype(np.float32).ravel())
+        return me
+
+
+def panicle(seed, mat, flowers=19, buds=9):
+    """A head of flowers, 21 cm: a stalk, its side stalks, open flowers below, buds at the tip."""
+    rng = np.random.default_rng(seed)
+    h = _Heap()
+    top = np.array([0.012, 0.0, 0.205])
+    ax = lambda u: np.array([0.012 * u * u, 0.0, 0.205 * u])
+    V, F = _rod(ax(0), ax(0.55), 0.0022, 0.0016)
+    h.add(V, F, 0.0, 0.5, 1.0)
+    V, F = _rod(ax(0.55), top, 0.0016, 0.0008)
+    h.add(V, F, 0.0, 0.5, 1.0)
+    n = flowers + buds
+    for i in range(n):
+        u = 0.14 + 0.86 * (i + 0.5) / n + rng.normal() * 0.02
+        a = i * 2.39996 + rng.normal() * 0.35
+        bud = i >= flowers
+        r = (0.074 * (1 - 0.72 * u) + 0.010) * (0.80 + 0.45 * rng.random())
+        out = np.array([math.cos(a), math.sin(a), 0])
+        p0 = ax(min(u, 1.0))
+        p1 = p0 + out * r + np.array([0, 0, r * (0.10 + 0.5 * u)])
+        V, F = _rod(p0, p1, 0.0011, 0.0008)
+        h.add(V, F, 0.0, 0.5, 1.0)
+        d = out * (1.0 - 0.45 * u) + np.array([0, 0, -0.42 + 1.35 * u]) + rng.normal(size=3) * 0.22
+        B = _basis(d[None], np.array([rng.random() * 6.283]))[0]
+        V, F, K = _flower(rng, 0.0 if bud else 1.0, 9 if bud else 15)
+        s = (0.42 + 0.35 * rng.random()) if bud else (0.92 + 0.26 * rng.random())
+        h.add((V * s) @ B.T + p1, F, K, rng.random(), 0.0)
+    return h.mesh(f"panicle{seed}", (mat,))
+
+
+def bloom(seed, mat):
+    """One flower by itself, as it falls and lies: its middle at 0."""
+    h = _Heap()
+    V, F, K = _flower(np.random.default_rng(seed))
+    h.add((V - np.array([0.003, 0, 0.022])) * 1.12, F, K, 0.5, 0.0)
+    return h.mesh(f"bloom{seed}", (mat,))
+
+
+def _pinna(rng, n, w):
+    """One side leaf, along +X, 1 long: small leaflets in two rows on a stalk."""
+    V, F, K = [], [], []
+    k = 0
+    for i in range(n):
+        u = 0.10 + 0.86 * i / (n - 1)
+        ln = w * (0.55 + 1.0 * math.sin(math.pi * min(1, 0.18 + 0.80 * u)))
+        for s in (-1, 1):
+            a = math.radians(58 - 26 * u) * s
+            d = np.array([math.cos(a), math.sin(a), 0.0])
+            q = np.array([-d[1], d[0], 0.0])
+            o = np.array([u, 0, 0])
+            z = np.array([0, 0, 1.0])
+            b = ln * 0.24
+            V += [o, o + d * ln * 0.45 + q * b + z * ln * 0.05, o + d * ln - z * ln * 0.10, o + d * ln * 0.45 - q * b + z * ln * 0.05]
+            F += [(k, k + 1, k + 2, k + 3)]
+            K += [0.0, 0.5, 1.0, 0.5]
+            k += 4
+    return np.array(V), np.array(F), np.array(K)
+
+
+def frond(seed, mat, pairs=11):
+    """A jacaranda leaf, 1 long, along +X, its upper side +Z: a fern of side leaves, bowing a little."""
+    rng = np.random.default_rng(seed)
+    h = _Heap()
+    bow = lambda x: -0.20 * x ** 2.2
+    X = np.linspace(0, 1, 6)
+    for a, b in zip(X, X[1:]):
+        V, F = _rod(np.array([a, 0, bow(a)]), np.array([b, 0, bow(b)]), 0.0075 * (1 - 0.7 * a), 0.0075 * (1 - 0.7 * b))
+        h.add(V, F, 0.0, 0.5, 1.0)
+    for i in range(pairs):
+        u = 0.20 + 0.80 * (i + 0.4) / pairs
+        ln = 0.36 * math.sin(math.pi * min(1, 0.16 + 0.74 * u)) + 0.04
+        for s in (-1, 1):
+            V, F, K = _pinna(rng, 9, 0.17)
+            a = math.radians(62 - 30 * u) * s
+            c, q = math.cos(a), math.sin(a)
+            V = V * ln * (0.92 + 0.16 * rng.random())
+            V[:, 2] -= 0.35 * (V[:, 0] ** 2) / max(ln, 1e-3)
+            tw = 0.35 * s + rng.normal() * 0.16                      # (each hangs a little on its own)
+            V = V @ np.array([[1, 0, 0], [0, math.cos(tw), math.sin(tw)], [0, -math.sin(tw), math.cos(tw)]])
+            V = np.stack([V[:, 0] * c - V[:, 1] * q, V[:, 0] * q + V[:, 1] * c, V[:, 2]], 1)
+            h.add(V + np.array([u, 0, bow(u)]), F, K, rng.random(), 0.0)
+    return h.mesh(f"frond{seed}", (mat,))
+
+
+def sprig(seed, mat):
+    """A piece of a gold leaf as it falls: 10 cm."""
+    h = _Heap()
+    V, F, K = _pinna(np.random.default_rng(seed), 9, 0.17)
+    V = (V - np.array([0.5, 0, 0])) * 0.098
+    V[:, 2] -= 3.4 * V[:, 0] ** 2
+    h.add(V, F, K, 0.5, 0.0)
+    return h.mesh(f"sprig{seed}", (mat,))
+
+
+def stone(seed, mat):
+    rng = np.random.default_rng(seed)
+    n, k = 10, 6
+    V, F = [], []
+    for i in range(k + 1):
+        a = math.pi * i / k
+        for j in range(n):
+            b = 2 * math.pi * j / n
+            V.append((math.sin(a) * math.cos(b), 0.78 * math.sin(a) * math.sin(b), 0.52 * math.cos(a)))
+    V = np.array(V)
+    V *= 1 + 0.10 * np.sin(V @ rng.normal(size=(3, 5)) * 2.1 + rng.random(5) * 6).sum(1, keepdims=True) / 2.2
+    F = np.array([(i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n) for i in range(k) for j in range(n)])
+    return L.mesh_from(f"stone{seed}", V * 0.5, F, mats=(mat,))
+
+
+# --------------------------------------------------------------------------
+# surfaces
+# --------------------------------------------------------------------------
+def thin(m, color, through, amount, normal=None):
+    """Something the light comes through: a petal, a leaf."""
+    a = m.node("ShaderNodeBsdfDiffuse")
+    m.put(a.inputs["Color"], color)
+    b = m.node("ShaderNodeBsdfTranslucent")
+    m.put(b.inputs["Color"], through)
+    x = m.node("ShaderNodeMixShader")
+    m.put(x.inputs[0], amount)
+    m.nt.links.new(a.outputs[0], x.inputs[1])
+    m.nt.links.new(b.outputs[0], x.inputs[2])
+    return x.outputs[0]
+
+
+def _k(m):
+    n = m.node("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="k")
+    return m.xyz(n.outputs["Vector"])
+
+
+def petal_mat(name="petal"):
+    """Violet near the brand's indigo. Deep in the lobes, a lighter throat; no two heads quite the same."""
+    m = L.Mat(name)
+    along, own, stalk = _k(m)
+    tone = m.attr("tone")
+    deep, mid, warm = L.K("petal.deep", (0.150, 0.070, 0.62)), L.K("petal.mid", (0.310, 0.165, 0.86)), L.K("petal.warm", (0.430, 0.190, 0.84))
+    q = m.add(m.mul(tone, 0.72), m.mul(own, 0.28))
+    c = m.mix(m.ramp(q, 0, 1, 0.15, 0.70), deep, mid)
+    c = m.mix(m.ramp(q, 0, 1, 0.62, 1.00), c, warm)
+    c = m.mix(m.ramp(along, 0.42, 0.0, 0.10, 0.80), c, (0.42, 0.33, 0.74))
+    c = m.mix(stalk, c, (0.10, 0.075, 0.050))
+    t = m.mix(1.0, c, (1.30, 1.05, 1.15), "MULTIPLY")
+    m.surface(thin(m, c, t, m.mixf(stalk, L.K("petal.thin", 0.44), 0.0)))
+    return m.done()
+
+
+def leaf_mat(name="leaf"):
+    """tone 0 fresh, 0.5 full summer, 1 gold."""
+    m = L.Mat(name)
+    along, own, stalk = _k(m)
+    tone, i = m.attr("tone"), m.attr("id")
+    q = m.add(tone, m.mul(m.sub(own, 0.5), 0.10))
+    c = m.mix(m.ramp(q, 0, 1, 0.02, 0.42), L.K("leaf.fresh", (0.270, 0.440, 0.045)), L.K("leaf.full", (0.115, 0.255, 0.040)))
+    c = m.mix(m.ramp(q, 0, 1, 0.56, 0.80), c, (0.70, 0.56, 0.045))
+    c = m.mix(m.ramp(q, 0, 1, 0.78, 1.00), c, L.K("leaf.gold", (0.86, 0.500, 0.045)))
+    c = m.mix(1.0, c, m.mix(i, (0.80, 0.80, 0.80), (1.16, 1.16, 1.16)), "MULTIPLY")
+    c = m.mix(stalk, c, m.mix(0.5, c, (0.16, 0.12, 0.05)))
+    t = m.mix(1.0, c, (1.55, 1.35, 0.75), "MULTIPLY")
+    sh = thin(m, c, t, m.mixf(stalk, 0.50, 0.0))
+    g = m.node("ShaderNodeBsdfGlossy")
+    m.put(g.inputs["Color"], (1, 1, 1))
+    m.put(g.inputs["Roughness"], 0.38)
+    x = m.node("ShaderNodeMixShader")
+    m.put(x.inputs[0], 0.035)
+    m.nt.links.new(sh, x.inputs[1])
+    m.nt.links.new(g.outputs[0], x.inputs[2])
+    m.surface(x.outputs[0])
+    return m.done()
+
+
+def bark_mat(part):
+    m = L.Mat("bark." + part)
+    uv = m.coord("UV")
+    p = os.path.join(TEXD, f"jacaranda_tree_{part}_%s_2k.jpg")
+    c = m.image(p % "diff", uv)
+    _, r, _ = m.rgb(m.image(p % "arm", uv, data=True))
+    n = m.normal_map(m.image(p % "nor_gl", uv, data=True), 1.0)
+    h = m.node("ShaderNodeHueSaturation")
+    m.put(h.inputs["Saturation"], L.K("bark.sat", 0.72))
+    m.put(h.inputs["Value"], L.K("bark.val", 1.25))
+    m.put(h.inputs["Color"], c)
+    m.bsdf(h.outputs[0], m.ramp(r, 0.55, 0.95), normal=n, spec=0.35)
+    return m.done()
+
+
+def cut_mat():
+    """Where a limb was taken off, years ago: weathered as dark as the bark."""
+    m = L.Mat("bark.cut")
+    n = m.noise(16, 5, 0.6)
+    m.bsdf(m.mix(n, (0.055, 0.043, 0.033), (0.125, 0.100, 0.078)), 0.85, spec=0.2)
+    return m.done()
+
+
+def gravel_mat():
+    m = L.Mat("gravel")
+    i = m.attr("id")
+    n = m.noise(30, 4, 0.6)
+    c = m.mix(i, (0.30, 0.295, 0.285), (0.64, 0.62, 0.585))
+    m.bsdf(m.mix(m.mul(n, 0.5), c, (0.22, 0.215, 0.21)), 0.72, spec=0.4)
+    return m.done()
+
+
+def earth_mat():
+    m = L.Mat("earth")
+    n = m.noise(26, 6, 0.7)
+    m.bsdf(m.mix(n, (0.030, 0.024, 0.018), (0.095, 0.080, 0.064)), 0.95, spec=0.2, normal=m.bump(n, 0.9, 0.012))
+    return m.done()
+
+
+# --------------------------------------------------------------------------
+class Tree:
+    FALL = 14000             # flowers that come down as the year begins
+    GOLD = 9000              # pieces of gold leaf in its autumn
+    EASY = 150               # and the few that always do, on a still day
+
+    def __init__(self):
+        c = self.c = L.collection("tree")
+        Z = np.load(os.path.join(HERE, "data", "tree.npz"))
+        self.at = np.array([float(Z["at"][0]), float(Z["at"][1]), FLOOR + 0.035])
+        e = self.e = bpy.data.objects.new("tree", None)
+        e.location = self.at
+        L.link(e, c)
+        mats = dict(trunk=bark_mat("trunk"), branch=bark_mat("branches"), cut=cut_mat())
+        for k in ("trunk", "branch", "cut"):
+            V, F, UV = Z[k + "V"], Z[k + "F"], Z[k + "UV"]
+            if len(F):
+                o = L.obj("tree." + k, L.mesh_from("tree." + k, V, F, uvs=UV[F.ravel()], mats=(mats[k],), smooth=k != "cut"), c)
+                o.parent = e
+        foot, way, flat = (Z[k].astype(float) for k in ("foot", "way", "flat"))
+        self.foot = foot
+        n = len(foot)
+        rng = np.random.default_rng(12)
+        # --- a place's own delay in every season: from the outside and the top in, and from the left over to the right
+        out = foot - np.array([0, 0, 5.0])
+        far = np.linalg.norm(out * [1, 1, 1.15], axis=1)
+        far = np.clip(far / np.percentile(far, 98), 0, 1)
+        side = (foot[:, 0] - foot[:, 0].min()) / np.ptp(foot[:, 0])
+        rnd = rng.random(n)
+        self.w = np.clip(0.42 * (1 - far) + 0.34 * side + 0.24 * rnd, 0, 1)
+        self.w = (self.w - self.w.min()) / np.ptp(self.w)
+        o = out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-9)
+        wn = way / (np.linalg.norm(way, axis=1, keepdims=True) + 1e-9)
+
+        # --- in flower
+        self.petal, self.leaf = petal_mat(), leaf_mat()
+        patch = np.sin(foot @ (rng.normal(size=(3, 9)) * 1.5) + rng.random(9) * 6.283).sum(1) / 2.1
+        self.has = rng.random(n) < np.clip(L.K("tree.full", 0.74) + 0.10 * patch, 0.3, 1.0)
+        kind = rng.integers(0, 3, n)
+        d = 0.28 * wn + 0.42 * o + np.array([0, 0, 0.72]) + rng.normal(size=(n, 3)) * 0.20
+        Q = quats(_basis(d, rng.random(n) * 6.283))
+        tone = np.clip(0.5 + 0.20 * patch + rng.normal(size=n) * 0.17, 0, 1)
+        size = L.K("tree.head", 1.12) * (0.78 + 0.50 * rng.random(n))
+        self.heads = []
+        for k in range(3):
+            i = np.nonzero(self.has & (kind == k))[0]
+            cp = L.Copies(f"tree.heads{k}", panicle(40 + k, self.petal), len(i), c)
+            cp.ob.parent = e
+            cp.set(pos=foot[i] + 0.25 * way[i], rot=Q[i], tone=tone[i], id=rng.random(len(i)), size=np.repeat(size[i, None], 3, 1))
+            self.heads.append((cp, i, size[i]))
+
+        # --- in leaf
+        up = np.where(flat[:, 2:3] < 0, -flat, flat) + np.array([0, 0, 0.55])
+        X = wn + rng.normal(size=(n, 3)) * 0.12 + np.array([0, 0, -0.10])
+        X /= np.linalg.norm(X, axis=1, keepdims=True)
+        Y = np.cross(up, X)
+        Y /= np.linalg.norm(Y, axis=1, keepdims=True) + 1e-9
+        Q = quats(np.stack([X, Y, np.cross(X, Y)], -1))
+        lk = rng.integers(0, 2, n)
+        self.lsize = np.clip(np.linalg.norm(way, axis=1), 0.17, 0.40) * L.K("tree.leaf", 0.86)
+        self.fronds = []
+        for k in range(2):
+            i = np.nonzero(lk == k)[0]
+            cp = L.Copies(f"tree.fronds{k}", frond(60 + k, self.leaf), len(i), c)
+            cp.ob.parent = e
+            cp.set(pos=foot[i], rot=Q[i], id=rng.random(len(i)), size=np.zeros((len(i), 3)))
+            self.fronds.append((cp, i, rng.random(len(i))))
+        self.falls(rng)
+        self.bed(rng)
+        self.pose(100.0)
+
+    # ------------------------------------------------------------------
+    def bed(self, rng):
+        """A low round of porcelain, gravel in it, and the tree out of that."""
+        r, h, w = BED_R, BED_H, 0.15
+        q = 0.045
+        a = np.linspace(0, math.pi / 2, 7)
+        prof = [(r, -0.05), (r, h - q)] + [(r - q + q * math.cos(v), h - q + q * math.sin(v)) for v in a[1:]] + [(r - w + q * 0.6 - q * 0.6 * math.sin(v), h - q * 0.6 + q * 0.6 * math.cos(v)) for v in a] + [(r - w, 0.05)]
+        k = L.obj("tree.kerb", L.lathe("tree.kerb", prof, 160, mats=(NL.porcelain("nl.kerb"),)), self.c)
+        k.location = (self.at[0], self.at[1], FLOOR)
+        me = L.lathe("tree.earth", [(1e-3, 0.128), (0.5, 0.124), (r - w + 0.01, 0.110)], 96, mats=(earth_mat(),))
+        k = L.obj("tree.earth", me, self.c)
+        k.location = (self.at[0], self.at[1], FLOOR)
+        g = gravel_mat()
+        for j in range(3):
+            n = 1300
+            rad = (r - w - 0.02) * np.sqrt(rng.random(n))
+            th = rng.random(n) * 6.283
+            s = 0.016 + 0.030 * rng.random(n) ** 2.2
+            p = np.stack([self.at[0] + rad * np.cos(th), self.at[1] + rad * np.sin(th), FLOOR + 0.118 + 0.10 * s], 1)
+            cp = L.Copies(f"tree.gravel{j}", stone(j, g), n, self.c)
+            cp.set(pos=p, rot=L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), rng.random(n) * 6.283), L.quat_axis(rng.normal(size=(n, 3)), rng.normal(size=n) * 0.35)), id=rng.random(n), size=np.repeat(s[:, None], 3, 1))
+
+    # ------------------------------------------------------------------
+    def floor_z(self, P):
+        """How high the ground is at (x, y): the floor, the kerb, the gravel; or -1 where nothing may lie."""
+        x, y = P[:, 0], P[:, 1]
+        r = np.hypot(x - self.at[0], y - self.at[1])
+        z = np.full(len(P), FLOOR + 0.010)
+        z = np.where(r < BED_R - 0.15, FLOOR + 0.150, z)
+        z = np.where((r >= BED_R - 0.17) & (r < BED_R + 0.02), -1.0, z)          # (not on the kerb's edge)
+        return np.where(r < 0.55, -1.0, z)
+
+    def way_free(self, A, B):
+        """Does something falling from A to B miss the line, the jobs on it and the bubble?"""
+        ok = np.ones(len(A), bool)
+        for u in np.linspace(0, 1, 40):
+            P = A + (B - A) * u
+            x, y, z = P.T
+            dy = y - NL.LINE_Y - NL.WIDE / 2
+            d = np.where(x < NL.X1, np.abs(np.abs(dy) - NL.WIDE / 2), np.abs(np.hypot((x - NL.X1) * 0.93, dy) - NL.WIDE / 2))
+            ok &= ~((d < 0.42) & (z > 3.2) & (z < 4.0) & (x < NL.X1 + 3.4))
+            ok &= ~((np.abs(x - NL.SAY2_X) < 1.95) & (np.abs(y - NL.SAY2_Y) < 0.30) & (z < 7.2))
+        return ok
+
+    def drops(self, n, src, rng, wind, spread):
+        """n starting places (in the world) out of `src`, and where each comes to lie."""
+        A, B, I = [], [], []
+        while sum(len(a) for a in A) < n:
+            i = rng.choice(src, n)
+            a = self.at + self.foot[i] + rng.normal(size=(n, 3)) * 0.06
+            f = (a[:, 2:3] - FLOOR) / 8.0
+            b = a + np.array([*wind, 0.0]) * f + rng.normal(size=(n, 3)) * [spread, spread, 0] * np.sqrt(f)
+            b[:, 2] = self.floor_z(b)
+            ok = (b[:, 2] > 0) & self.way_free(a, b)
+            A.append(a[ok]), B.append(b[ok]), I.append(i[ok])
+        return np.concatenate(A)[:n], np.concatenate(B)[:n], np.concatenate(I)[:n]
+
+    def falls(self, rng):
+        c = self.c
+        has = np.nonzero(self.has)[0]
+        lie = lambda n: L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), rng.random(n) * 6.283), L.quat_axis(np.tile([0, 1.0, 0], (n, 1)), np.radians(rng.normal(size=n) * 14 + 84)))
+        # 1. The flowers, as the year begins.
+        n = self.FALL
+        A, B, i = self.drops(n, has, rng, (0.7, -0.5), 0.75)
+        t0 = when(self.u_drop(self.w[i])) + 0.10 * rng.random(n)
+        self.f1 = dict(A=A, B=B, t0=t0, D=0.55 + 0.070 * (A[:, 2] - B[:, 2]) + 0.30 * rng.random(n), q1=lie(n), ax=rng.normal(size=(n, 3)), om=rng.normal(size=n) * 7, ph=rng.random(n) * 6.283, r=0.10 + 0.22 * rng.random(n), s=0.85 + 0.40 * rng.random(n),
+                       off=when(0.30 + 0.16 * rng.random(n)))
+        self.c1 = L.Copies("tree.fall", bloom(1, self.petal), n, c)
+        self.c1.set(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
+        # 2. The gold.
+        n = self.GOLD
+        A, B, i = self.drops(n, np.arange(len(self.foot)), rng, (1.1, -0.4), 0.9)
+        t0 = when(self.u_gold(self.w[i])) + 0.10 * rng.random(n)
+        flat = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), rng.random(n) * 6.283), L.quat_axis(rng.normal(size=(n, 3)) * [1, 1, 0.01], np.radians(rng.normal(size=n) * 9)))
+        self.f2 = dict(A=A, B=B, t0=t0, D=0.42 + 0.050 * (A[:, 2] - B[:, 2]) + 0.28 * rng.random(n), q1=flat, ax=rng.normal(size=(n, 3)), om=rng.normal(size=n) * 6, ph=rng.random(n) * 6.283, r=0.16 + 0.30 * rng.random(n), s=0.80 + 0.55 * rng.random(n),
+                       off=when(0.86 + 0.09 * rng.random(n)))
+        self.c2 = L.Copies("tree.goldfall", sprig(2, self.leaf), n, c)
+        self.c2.set(tone=0.80 + 0.20 * rng.random(n), id=rng.random(n))
+        # 3. What lies round it while it is in flower: before the year, and again after it.
+        n = 5200
+        A, B, i = self.drops(n, has, rng, (0.35, -0.25), 0.55)
+        self.c3 = L.Copies("tree.carpet", bloom(3, self.petal), n, c)
+        self.c3.set(pos=B, rot=lie(n), tone=np.clip(0.42 + rng.normal(size=n) * 0.22, 0, 1), id=rng.random(n))
+        self.s3, self.o3 = 0.85 + 0.40 * rng.random(n), rng.random(n)
+        # 4. The one or two that always come down, at the pace they really do.
+        n, k = self.EASY, 14
+        A, B, i = self.drops(n * k, has, rng, (0.5, -0.35), 0.5)
+        self.easy = dict(A=A.reshape(n, k, 3), B=B.reshape(n, k, 3), T=11.0 + 5.0 * rng.random(n), ph=rng.random(n), ax=rng.normal(size=(n, 3)), q1=lie(n), s=0.90 + 0.35 * rng.random(n), r=0.10 + 0.16 * rng.random(n))
+        self.c4 = L.Copies("tree.easy", bloom(4, self.petal), n, c)
+        self.c4.set(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
+
+    # --- the seasons, for a place whose delay is w ------------------------------------
+    u_drop = staticmethod(lambda w: 0.025 + 0.165 * w)
+    u_leaf = staticmethod(lambda w: 0.150 + 0.130 * w)
+    u_turn = staticmethod(lambda w: 0.395 + 0.100 * w)
+    u_gold = staticmethod(lambda w: 0.565 + 0.110 * w)
+    u_back = staticmethod(lambda w: 0.825 + 0.100 * w)
+
+    @staticmethod
+    def path(f, t):
+        """Where falling things are: (place, turn, size)."""
+        u = (t - f["t0"]) / f["D"]
+        s = np.clip(u, 0, 1)
+        a = 0.14
+        h = (s - a * (1 - np.exp(-s / a))) / (1 - a * (1 - math.exp(-1 / a)))
+        P = f["A"] + (f["B"] - f["A"]) * h[:, None]
+        w = np.sin(np.pi * s) ** 0.7 * f["r"]
+        g = f["ph"] + 5.2 * (t - f["t0"])
+        P[:, 0] += w * np.cos(g)
+        P[:, 1] += w * np.sin(g)
+        q = L.quat_axis(f["ax"], f["ph"] + f["om"] * (t - f["t0"]))
+        k = step(s, 0.90, 1.0)
+        on = k > 0
+        if on.any():
+            q[on] = L.slerp(q[on], f["q1"][on], k[on])
+        z = f["s"] * (u > 0) * (1 - step(t, f["off"], f["off"] + 0.22))
+        return P, q, z
+
+    def pose(self, t):
+        u = year(t)
+        t = float(when(u)) if L.K("tree.y", None) is not None else float(t)
+        # In flower.
+        shown = False
+        for cp, i, s in self.heads:
+            w = self.w[i]
+            a = self.u_drop(w)
+            b = self.u_back(w)
+            k = 1 - step(u, a, a + 0.045)
+            v = np.clip((u - b) / 0.075, 0, 1)
+            k = k + np.where(v > 0, 1 - (1 - v) ** 2.4 * np.cos(v * 1.4), 0)
+            k = np.where(k < 0.02, 0, k)
+            on = bool((k > 0).any())
+            cp.ob.hide_render = not on
+            if on:
+                cp.set(size=np.repeat((s * k)[:, None], 3, 1))
+            shown |= on
+        # In leaf.
+        for cp, i, r in self.fronds:
+            w = self.w[i]
+            a, b, g = self.u_leaf(w), self.u_gold(w), self.u_turn(w)
+            v = np.clip((u - a) / 0.115, 0, 1)
+            k = (1 - (1 - v) ** 2.2) * (1 - step(u, b, b + 0.03))
+            k = np.where(k < 0.03, 0, k)
+            on = bool((k > 0).any())
+            cp.ob.hide_render = not on
+            if on:
+                cp.set(size=np.repeat((self.lsize[i] * k * (0.88 + 0.30 * r))[:, None], 3, 1), tone=np.clip(0.50 * step(u, a + 0.04, a + 0.20) + 0.50 * step(u, g, g + 0.11) + 0.10 * (r - 0.5), 0, 1))
+        # Coming down, and lying.
+        for f, cp in ((self.f1, self.c1), (self.f2, self.c2)):
+            on = f["t0"].min() < t < f["off"].max() + 0.25
+            cp.ob.hide_render = not on
+            if on:
+                P, q, z = self.path(f, t)
+                cp.set(pos=P, rot=q, size=np.repeat(z[:, None], 3, 1))
+        z = self.s3 * (1 - step(u, 0.30 + 0.14 * self.o3, 0.33 + 0.14 * self.o3) + step(u, 0.93 + 0.05 * self.o3, 0.96 + 0.04 * self.o3) * 0.8)
+        self.c3.ob.hide_render = not (z > 0.01).any()
+        self.c3.set(size=np.repeat(z[:, None], 3, 1))
+        # The few on a still day (none while the year flies).
+        f = self.easy
+        x = t / f["T"] + f["ph"]
+        c = np.floor(x).astype(int) % f["A"].shape[1]
+        s = (x - np.floor(x)) * f["T"]
+        j = np.arange(len(c))
+        A, B = f["A"][j, c], f["B"][j, c]
+        D = (A[:, 2] - B[:, 2]) / 1.15
+        h = np.clip(s / D, 0, 1)
+        P = A + (B - A) * h[:, None]
+        w = np.sin(np.pi * h) ** 0.6 * f["r"]
+        P[:, 0] += w * np.cos(3.1 * s + f["ph"] * 40)
+        P[:, 1] += w * np.sin(3.1 * s + f["ph"] * 40)
+        q = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (len(s), 1)), 4.2 * s * np.sign(f["ph"] - 0.5)), L.quat_axis(f["ax"], 0.9 + 0.35 * np.sin(2.3 * s)))
+        k = step(h, 0.96, 1.0)
+        q = np.where((k > 0)[:, None], L.slerp(q, f["q1"], k), q)
+        z = f["s"] * (1 - step(s, f["T"] - 0.5, f["T"])) * (1 - step(u, 0.0, 0.04) + step(u, 0.97, 1.0))
+        self.c4.set(pos=P, rot=q, size=np.repeat(z[:, None], 3, 1))
+        self.c4.ob.hide_render = not (z > 0.01).any()
+
+    def show(self, on):
+        self.c.hide_render = self.c.hide_viewport = not on

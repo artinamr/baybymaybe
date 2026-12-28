@@ -66,8 +66,7 @@ BOARD = [
     (53.6, "3 TIMES", 0),
     (55.3, "PAID", 0),
     (59.0, "", 0),
-    (64.6, "A YEAR LATER", 0),
-    *told(70.0, 88.0, 0),
+    *told(71.0, 88.0, 0),
     # The turn: the clock runs back, and the board has turned its flaps to their white side.
     *told(90.6, 100.0, 1),
     (103.6, "    7:40 PM   ", 1, "clock"),
@@ -77,13 +76,12 @@ BOARD = [
     (121.0, "ONCE", 1),
     (129.4, "PAID", 1),
     (132.4, "", 1),
-    (137.2, "ONE YEAR ON", 1),
     (143.6, "    6:00 PM   ", 1),
 ]
 
 
 class World:
-    def __init__(self, parts=("hall", "board", "lost", "drive", "old", "phone", "inbox", "presses", "person", "new")):
+    def __init__(self, parts=("hall", "board", "lost", "drive", "old", "phone", "inbox", "presses", "person", "new", "tree")):
         self.parts = parts
         self.hall = H.Hall()
         self.board = H.Board()
@@ -138,6 +136,7 @@ class World:
 
         self.rig_works()
         self.storm = None
+        self.tree = None                     # (built when it is first wanted: the night does without it)
         import evening as EV
 
         self.evening = EV.Evening()
@@ -277,6 +276,15 @@ class World:
             self.new.show(on)
             if on:
                 self.new.pose(t)
+        if "tree" in self.parts:
+            import tree as TR
+
+            if t >= TR.ON and self.tree is None:
+                self.tree = TR.Tree()
+            if self.tree is not None:
+                self.tree.show(t >= TR.ON)
+                if t >= TR.ON:
+                    self.tree.pose(t)
         self.sam_pose(t)
         self.hall.open_door(self.evening.pose(t))
         self.hall.flex(3, 1 - ss(t, 29.2, 29.7) * (1 - ss(t, 32.35, 32.75)))     # (it would hang across Sam's name)
