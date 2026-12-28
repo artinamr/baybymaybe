@@ -67,3 +67,9 @@ crystal.glb
 
 # overnight runs (docs/AUTORUN.md): the lock and notes stay local
 /.autorun/
+
+# The story's film: stand-in footage only, for now (tools/film/standin.py makes it,
+# tools/film/encode.py encodes it). The real footage IS committed: take these two
+# lines out when it arrives.
+/public/story/film/
+/public/story/film.json
