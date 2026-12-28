@@ -171,11 +171,12 @@ SAM0 = s_at(-27.13)                  # where Sam's tile is at t = 98
 _vg = _speed(_tg)
 _run = lambda v: (lambda f: f - np.interp(98.0, _tg, f))(np.concatenate([[0], np.cumsum((v[1:] + v[:-1]) / 2) * 0.005]))
 # Past the sheets: Sam's tile comes under each as its line of light starts down,
-# and is still there when it is stamped. Before and after, the line is where `_V` has it.
+# and is still there when it is stamped. (The last time it is on its way out of the
+# picture, and the camera goes after it.) Before and after, the line is where `_V` has it.
 _x = lambda t: X0 + SAM0 + float(np.interp(t, _tg, _run(_vg)))
 _a, _b, _q = _x(PAST[0]), _x(PAST[1]), SHEET_X
 _t, _v = _gentlest(PAST[0], float(np.interp(PAST[0], _tg, _vg)), PAST[1], float(np.interp(PAST[1], _tg, _vg)),
-                   [(B["fill"][0], _q[0] - 1.20 - _a), (B["stamp"][0], _q[0] + 0.85 - _a), (125.2, _q[1] - 0.10 - _a), (B["stamp"][2], _q[2] + 1.50 - _a), (PAST[1], _b - _a)])
+                   [(B["fill"][0], _q[0] - 1.20 - _a), (B["stamp"][0], _q[0] + 0.85 - _a), (125.2, _q[1] - 0.10 - _a), (B["stamp"][2], _q[2] + 0.90 - _a), (PAST[1], _b - _a)])
 _vg = np.where((_tg >= PAST[0]) & (_tg <= PAST[1]), np.interp(_tg, _t, _v), _vg)
 _fg = _run(_vg)
 
@@ -1474,7 +1475,7 @@ class NewLine:
         """What Sam's tile says: the old words, the new ones, and how far they have changed."""
         F = PN.FACES.index
         door = PHONE_X - 0.21
-        steps = [("sent", None), ("wed", B["pick"] + 0.15), ("accepted", B["stamp"][1] + 0.1), ("paid", B["stamp"][2] + 0.1), ("stars", B["thanks"]), ("booked", B["booked"])]
+        steps = [("sent", None), ("wed", B["pick"] + 0.15), ("accepted", B["stamp"][1] + 0.1), ("paid", B["stamp"][2] - 0.30), ("stars", B["thanks"]), ("booked", B["booked"])]
         was, now, w = "time", "time", 1.0
         for key, at in steps:
             if at is None:

@@ -270,6 +270,9 @@ def at(t, w):
     M.shed(ss(t, 87.2, 89.4))
     # --- the air ------------------------------------------------------------------------------
     g = grade(day, dark)
+    # (In the eye of it there is only the moon: the lens opens a little.)
+    open_ = 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))
+    g["ev"] += open_
     air = dict(sigma=lerp(0.010, 0.0032, day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.0055, 0.006, 0.0078)), q)))
     if e > 1.0 and e > 1.8 * r.moon.data.energy:
         shaft = dict(dir=tuple(sd), rgb=warm, power=e / SUN_E * lerp(0.50, 0.11, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0))

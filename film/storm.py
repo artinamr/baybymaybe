@@ -262,7 +262,7 @@ class Storm:
             p = self.clear(p, np.asarray(eye, float), done | (t < self.a))
         return p, q
 
-    def clear(self, p, eye, still, r=2.7):
+    def clear(self, p, eye, still, r=3.3):
         """They part round the lens."""
         d = p - eye
         k = np.linalg.norm(d, axis=1)

@@ -27,6 +27,7 @@ OUT = os.path.abspath(A["out"])
 W = int(A.get("w", 960))
 SPP = int(A.get("spp", 16))
 PLATES = A.get("plates", "0") == "1"
+DEPTH = A.get("z", "0") == "1"
 THR = float(A.get("thr", 0.03 if SPP > 8 else 0.2))
 os.makedirs(OUT, exist_ok=True)
 
@@ -113,6 +114,8 @@ for name, t in todo:
         os.replace(done + ".tmp.png", done)
         C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
     else:
-        C.write(done, C.film(x, **w.grade), quality=92)
+        C.write(done, C.film(x, **w.grade), quality=95 if DEPTH else 92)
+        if DEPTH:
+            C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
     print(f"FRAME {name} t={t:.2f} render {b - a:.1f}s finish {time.time() - b:.1f}s", flush=True)
 print(f"DONE {len(todo)} in {time.time() - s0:.0f}s", flush=True)
