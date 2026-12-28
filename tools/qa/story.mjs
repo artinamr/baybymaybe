@@ -1,9 +1,10 @@
 // The story (/story/), used: the door, the film starting, scroll, settling on a
-// composed frame, the keys, sending an enquiry of your own, a part's label on hover,
-// play and pause, the end on paper; then no WebGL, "Rather read it?", reduced
+// composed frame, the keys, a part's label on hover, play and pause, the last words
+// waiting for the paper; then a film that can't be had, "Rather read it?", reduced
 // motion, and the transcript in the HTML. PASS/FAIL per check; exits 1 on a FAIL.
+// (The picture itself, frame by frame, is tools/qa/film-player.mjs.)
 // usage: node tools/qa/story.mjs <base> [part]   (serve a plain build of out/ first)
-//   part: 1 the film, used · 2 no WebGL · 3 reading, reduced motion, the HTML (default: all three;
+//   part: 1 the film, used · 2 no film to be had · 3 reading, reduced motion, the HTML (default: all three;
 //   they don't depend on each other, so they can run side by side)
 // The browser: CHROME=<path>; on Windows the real GPU (ANGLE/D3D11), elsewhere
 // SwiftShader (slow: the film draws about a frame a second, so allow minutes).
@@ -75,54 +76,64 @@ if (!only || only === "1") {
   const restTip = await page.$eval(".st-tip", (e) => e.hasAttribute("data-on"));
   ok(!restTip, `a part sliding under a resting pointer shows no label (under it: ${rest.hover ?? "nothing"})`);
 
-  await page.evaluate(() => window.__story.jump(2.9));
-  await sleep(2500);
-  const before = (await st()).yours;
-  await page.click(".st-drop");
-  await sleep(1500);
-  const after = (await st()).yours;
-  ok(after > before, `"Send an enquiry" adds a customer of yours (${before} → ${after})`);
-
-  const xy = await page.evaluate(() => {
-    const w = window.__story.world;
-    const part = w.parts.find((p) => p.id === "phone");
-    const c = part.box.getCenter(part.box.min.clone());
-    c.project(w.camera);
-    return { x: (c.x * 0.5 + 0.5) * innerWidth, y: (-c.y * 0.5 + 0.5) * innerHeight };
+  // A part of the picture, wherever the footage says there is one while the film rests.
+  const spot = await page.evaluate(() => {
+    const { reel, player } = window.__story;
+    const k = innerWidth / document.querySelector(".st-film canvas").width;
+    for (const P of window.__story.state().rests)
+      for (let y = 0.3; y < 0.8; y += 0.05)
+        for (let x = 0.55; x < 0.95; x += 0.05) {
+          const part = P > 2.5 && P < 14.5 && reel.spot(reel.t(P), x, y);
+          if (part) return { P, part, xy: player.place(x, y).map((v) => v * k) };
+        }
+    return null;
   });
-  await page.mouse.move(xy.x, xy.y);
-  await sleep(3000);
-  const tip = await page.$eval(".st-tip", (e) => (e.hasAttribute("data-on") ? e.textContent.trim() : ""));
-  ok(tip.length > 10, `hovering the phone says what it is ("${tip.slice(0, 50)}…")`);
+  if (!spot) console.log("  (this footage has no parts to point at)");
+  else {
+    await page.evaluate((P) => window.__story.jump(P), spot.P);
+    await sleep(2500);
+    await page.mouse.move(...spot.xy);
+    await sleep(1500);
+    const tip = await page.$eval(".st-tip", (e) => (e.hasAttribute("data-on") ? e.textContent.trim() : ""));
+    ok(tip.length > 10, `hovering a part says what it is (${spot.part}: "${tip.slice(0, 50)}…")`);
+  }
 
+  const s35 = await st();
   await page.click(".st-play");
   await sleep(9000);
   const s4 = await st();
-  ok(s4.playing && s4.P > 3.0, `play runs the film (P ${s4.P.toFixed(2)})`);
+  ok(s4.playing && s4.P > s35.P + 0.1, `play runs the film (P ${s35.P.toFixed(2)} to ${s4.P.toFixed(2)})`);
   await page.keyboard.press("k");
   await sleep(600);
   ok((await st()).playing === false, "K pauses it");
 
+  // The last picture stands alone; the page's last words come when it has turned to paper.
+  const said = () => page.$eval(".st-end-in", (e) => Number(getComputedStyle(e).opacity));
+  await page.evaluate(() => window.__story.jump(29));
+  await sleep(1200);
+  ok((await said()) === 0 && (await attr("html", "data-st-paper")) === null, "the last picture has no words on it");
   await page.keyboard.press("End");
-  await sleep(3500);
-  ok((await attr("html", "data-st-paper")) !== null, "the end turns to paper");
+  await sleep(4500);
+  ok((await attr("html", "data-st-paper")) !== null && (await said()) === 1, "the end turns to paper, and the offer is on it");
   ok((await page.$eval(".st-end h2", (e) => e.textContent)).includes("Find your leaks"), "it ends on the offer");
   ok(errs.length === 0, `no errors${errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""}`);
   await browser.close();
 }
 
-// 2. No WebGL: it says so, and the story is there to read.
+// 2. No film to be had: it says so, and the story is there to read.
 if (!only || only === "2") {
-  const browser = await launch(["--disable-gpu", "--disable-webgl", "--disable-3d-apis"]);
+  const browser = await launch(GL);
   const page = await browser.newPage();
   const errs = [];
   page.on("pageerror", (e) => errs.push(e.message));
   await page.setViewport({ width: 1280, height: 800 });
+  await page.setRequestInterception(true);
+  page.on("request", (r) => (r.url().includes("/story/film.json") ? r.abort() : r.continue()));
   await page.goto(`${B}/story/`, { waitUntil: "networkidle0", timeout: 120000 });
   await sleep(1500);
   const r = await page.evaluate(() => ({ st: document.documentElement.getAttribute("data-st"), sorry: !!document.querySelector(".st-door-sorry"), tr: !!document.getElementById("transcript") }));
-  ok(r.st === "nofilm" && r.sorry && r.tr, `no WebGL: a plain message and the transcript (${JSON.stringify(r)})`);
-  ok(errs.length === 0, `no WebGL: no errors${errs.length ? ": " + errs[0] : ""}`);
+  ok(r.st === "nofilm" && r.sorry && r.tr, `no film: a plain message and the transcript (${JSON.stringify(r)})`);
+  ok(errs.length === 0, `no film: no errors${errs.length ? ": " + errs[0] : ""}`);
   await browser.close();
 }
 

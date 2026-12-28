@@ -52,7 +52,7 @@ Backups: tags `pre-round26` (before 2026-10-20's story rebuild) and
      background; reuse it if it already answers on 3100). Then the page
      checks that cover what you changed (`tools/qa/`: `overflow.mjs`,
      `blog.mjs`, `work.mjs`, `live.mjs`, `vitals.mjs`, axe via the scripts
-     that have it; `story.mjs`, `story-camera.mjs`, `story-overlap.mjs` for
+     that have it; `story.mjs`, `film-player.mjs`, `story-words.mjs` for
      /story/). Read a script's header before running it.
    - **Look before you push**: a before and after still of what changed
      (headless Chrome with `--use-angle=d3d11 --ignore-gpu-blocklist --enable-gpu`;

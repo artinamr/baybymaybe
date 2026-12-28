@@ -446,9 +446,11 @@ const run = {
     {
       const { browser, page, errs } = await open();
       await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-      await film(page, 8.34);
-      await sleep(1500);
+      await film(page);
       const r = await page.evaluate(async () => {
+        const { rests } = window.__story.state();
+        window.__story.jump(rests[Math.round(rests.length / 3)]);
+        await window.__sleep(1500);
         const a = window.__story.state().wanted;
         await window.__sleep(4000);
         return [a, window.__story.state().wanted];

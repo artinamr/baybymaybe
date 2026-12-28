@@ -28,8 +28,8 @@ export class Posters {
     this.sheets = this.d.sheets.map((file) => ({ file, blob: null, tex: null, busy: false, used: 0, fails: 0 }));
   }
 
-  /** Fetch them, the ones round the playhead first; one at a time. */
-  tick(frame: number) {
+  /** Fetch them, the ones round the playhead first; one at a time (`all` false: only the one it is on). */
+  tick(frame: number, all = true) {
     if (this.closed) return;
     const s = this.sheetOf(frame);
     this.unpack(s);
@@ -38,7 +38,7 @@ export class Posters {
     let near = Infinity;
     this.sheets.forEach((q, i) => {
       const d = Math.abs(i - s);
-      if (!q.blob && q.fails < 3 && d < near) {
+      if (!q.blob && q.fails < 3 && d < near && (all || !d)) {
         near = d;
         best = q;
       }

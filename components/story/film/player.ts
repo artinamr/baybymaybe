@@ -214,9 +214,10 @@ export class Player {
       }
       can.push({ stream, hard });
     }
-    // AV1 has the better picture in half the bytes. The card decodes it on newer machines; elsewhere the
-    // processor may, if there is enough of it (and it is tried before it is trusted). Phones only on the card.
-    const worth = (c: Choice) => (c.stream.name === "av1" ? (c.hard ? 3 : !this.o.phone && this.o.threads >= 8 ? 2 : 0) : c.hard ? 1.5 : 1);
+    // AV1 has the same picture in fewer bytes, where the card decodes it (newer machines). Without that it would
+    // keep the whole processor busy (and a first visit waiting, to find out whether it can): then H.264, which
+    // nearly every card takes; AV1 by the processor only where there is no H.264.
+    const worth = (c: Choice) => (c.stream.name === "av1" ? (c.hard ? 3 : this.o.phone ? 0 : 0.5) : c.hard ? 2 : 1);
     return can.sort((a, b) => worth(b) - worth(a));
   }
 
@@ -236,7 +237,7 @@ export class Player {
     const room = pic.grow(4);
     const built = pic.built();
     shelf.tick(0, 1, 10);
-    this.posters?.tick(0);
+    this.posters?.tick(0, false);
     const first = Math.round(2.4 * fps);
     film.progress = Math.max(film.progress, 0.12 + 0.08 * (built ? 1 : 0) + 0.7 * shelf.part(first));
     if (this.waited > 25 && !shelf.fetched) return this.fall(new Error("the film doesn't arrive"));

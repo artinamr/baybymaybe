@@ -1,4 +1,5 @@
 import type { PartId } from "@/content/story";
+import { early } from "../store";
 import { Track, road, type Curve } from "./curve";
 
 /**
@@ -126,7 +127,9 @@ export class Reel {
 
 /** Fetch film.json (checked with the server every time: it names the current film's files). */
 export async function loadReel(signal: AbortSignal): Promise<Reel> {
-  const res = await fetch(`${BASE}film.json`, { cache: "no-cache", signal });
+  const first = early.reel;
+  early.reel = null;
+  const res = (await first?.catch(() => null)) ?? (await fetch(`${BASE}film.json`, { cache: "no-cache", signal }));
   if (!res.ok) throw new Error(`film.json: ${res.status}`);
   const doc = (await res.json()) as FilmDoc;
   if (doc.v !== 1 || !doc.frames || !doc.streams?.length) throw new Error("film.json: not a film this page can play");

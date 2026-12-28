@@ -14,7 +14,8 @@ const CHROME = process.env.CHROME || (win ? "C:/Program Files/Google/Chrome/Appl
 const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 600000, args: ["--no-sandbox", ...GL], defaultViewport: { width: +W, height: +H } });
 const page = await browser.newPage();
-await page.goto(`${base}/story/?at=0.3&freeze=1`, { waitUntil: "domcontentloaded", timeout: 300000 });
+// (The picture at three quarters of its size is enough to know how bright it is.)
+await page.goto(`${base}/story/?at=0.3&freeze=1&scale=0.75`, { waitUntil: "domcontentloaded", timeout: 300000 });
 await page.waitForFunction(() => window.__story?.frames() > 1, { timeout: 300000, polling: 300 });
 await page.evaluate(
   () => {
@@ -22,16 +23,14 @@ await page.evaluate(
     s.id = "words-off";
     s.textContent = ".st *,.st *::before,.st *::after{transition:none!important;animation:none!important}.st-card *,.st-now *,.st-bar *,.st-count *,.st-hud *{color:transparent!important}";
     document.head.append(s);
-    // (The picture at half size is enough to know how bright it is, and four times as quick.)
-    const world = window.__story.world;
-    world.post.setScale(0.5);
-    // (Each place is drawn twice, to settle, and then left alone.)
-    const draw = world.render.bind(world);
-    window.__draw = 0;
-    world.render = (t) => {
-      if (window.__draw > 0) {
-        draw(t);
-        window.__draw--;
+    // The right picture is up, and has been for two frames.
+    window.__there = async () => {
+      const raf = () => new Promise((r) => requestAnimationFrame(r));
+      const t0 = performance.now();
+      for (let n = 0; n < 2 && performance.now() - t0 < 8000; ) {
+        await raf();
+        const s = window.__story.state();
+        n = s.kind === "film" && Math.abs(s.shown - s.wanted) < 1 && !s.fading ? n + 1 : 0;
       }
     };
   }
@@ -43,9 +42,8 @@ let bad = 0;
 for (const P of places.filter((_, i) => i % of === k - 1)) {
   await page.evaluate((P) => {
     window.__story.jump(P);
-    window.__draw = 2;
+    return window.__there();
   }, P);
-  await page.waitForFunction(() => window.__draw === 0, { timeout: 120000, polling: 60 });
   const words = await page.evaluate(() => {
     const off = document.getElementById("words-off");
     off.disabled = true;

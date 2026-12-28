@@ -30,7 +30,8 @@ await page.waitForFunction(() => !!window.__story, { timeout: 300000, polling: 5
 await new Promise((r) => setTimeout(r, 3500));
 for (const P of Ps) {
   await page.evaluate((P) => window.__story.jump(P), P);
-  await new Promise((r) => setTimeout(r, 1800));
+  await page.waitForFunction(() => ((s) => s.kind === "tape" || (Math.abs(s.shown - s.wanted) < 1 && !s.fading))(window.__story.state()), { timeout: 20000, polling: 50 }).catch(() => console.log("not there yet:", P));
+  await new Promise((r) => setTimeout(r, 1500));
   const file = `${out}/P${P.toFixed(2).padStart(5, "0")}.jpg`;
   await page.screenshot({ path: file, type: "jpeg", quality: 84 });
 }

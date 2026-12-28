@@ -49,6 +49,9 @@ export const cmd: {
   sound: () => {},
 };
 
+/** The film's description, asked for as soon as the page's scripts run (film/reel.ts takes it from here). */
+export const early: { reel: Promise<Response> | null } = { reel: null };
+
 type Handler = (v?: unknown) => void;
 const handlers = new Map<string, Set<Handler>>();
 

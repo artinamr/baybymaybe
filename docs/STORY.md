@@ -5,59 +5,66 @@ production line in a dark hall. Every tile on it is a job someone wants
 done. We follow one tile, Sam's (a new deck, 20 square metres), past the
 places where jobs fall off: a slow website, a full inbox, the same details
 typed three times, and no follow-up. One person turns the whole line by
-hand. Then they let go of the wheel, the hall turns over, and the same
-evening runs again on a line with no gaps.
+hand. Then they let go of the wheel, every tile the line ever lost lifts and
+lies down as a new floor, and the same evening runs again on a line with no
+gaps.
+
+Since round 37 the picture is a **film**: 160 seconds, path-traced in Blender
+beforehand and played by the scroll, forwards and back. Before that it was
+drawn live in the browser (rounds 22 to 36, in the git history); the owner
+judged it "simple mathematical things rather than actual models". What is
+live now is the page over it: the words, the clock, the sound, and in the
+picture itself the light in the reader's hand, the dust, a little depth under
+the pointer, and the slow drift of a rest.
 
 Keep the order of decisions: **the problem, the route, the words, then the
-effects.** The factory came back on request (December 2026), after the
-marble machine of round 22 was rejected ("the roller coaster thingy …
-doesn't have spreadsheet or reply automation … too far of a metaphor and
-too complicated for the target audience"). So the factory follows three
-rules that the machine broke:
+effects.** Three rules hold the metaphor together (an earlier version lost
+its readers for want of them):
 
 - **Every station is the real thing, at giant size.** The gate is a phone
-  with a page that will not load. The hopper is a black in-tray marked Inbox,
-  with a red badge that counts. The presses are iron rubber stamps marked
-  Spreadsheet, Quote and Invoice, and what they print is a filled-in form. The assistant is a speech bubble with
-  its actual reply in it. Nobody should need the metaphor explained.
+  with a page that will not load. The rack is marked Inbox, with a red badge
+  that counts. The presses say Spreadsheet, Quote and Invoice. The assistant
+  is a speech bubble with its actual reply in it. Nobody should need the
+  metaphor explained.
 - **One line, left to right, one tile to follow.** Sam's is the only one
-  with an amber edge. No loops, no marbles, no branching tracks. The camera
-  goes where Sam goes.
+  with an amber edge. No marbles, no branching tracks. The camera goes where
+  Sam goes.
 - **The new line stands where the old one stood.** The same phone, the
-  bubble over the in-tray's place, a sheet for each stamp, a bend where the
-  belt ended, a table and a lamp where the wheel was. The comparison makes
-  itself.
+  bubble over the rack's place, a sheet for each press, a bend where the
+  belt ended, a small desk and a lamp where the wheel was. The comparison
+  makes itself.
 
 The words live in `content/story.ts`. The film, the progress controls, the
 part labels and the transcript all use it. `docs/BLOG-GUIDE.md` applies:
 plain New Zealand English, no em dashes, facts checked and cited, no
 invented clients or business results. The client asked for no fluff: each
-title says what happens, in the fewest plain words. Text drawn inside the
-film (`components/story/film/faces.ts`) follows the same rules: first names
-only, `sam@example.com`, `yourbusiness.example`, no phone numbers.
+title says what happens, in the fewest plain words. What is printed inside
+the picture follows the same rules: first names only, `sam@example.com`, no
+phone numbers.
 
 ## The route (thirteen chapters)
 
-Chapter IDs are stable (the clock, the camera, the score and the overlay
-refer to them). Timings: `components/story/timeline.ts` (chapter spans, card
-windows, composed rests) and `components/story/film/script.ts` (every beat,
-the clock, and where Sam's tile is).
+Chapter IDs are stable (the clock, the score and the overlay refer to them).
+Timings: `components/story/timeline.ts` (chapter spans, card windows, rests
+and how long each is held) in `P`, screens of scroll; and
+`components/story/film/script.ts` (when each thing in the picture happens) in
+seconds of film. The two meet in `film.json`'s `map`.
 
-| Chapter | P | What happens |
-|---|---|---|
-| open | 0–2.4 | The whole hall under its lamps, "The quiet leak" on the back wall in letters five metres high, and round the line, out into the mist, every tile it has ever dropped. Down to the tiles coming in, and to Sam's. |
-| website | 2.4–5.0 | A phone the height of a house, a shutter where its button should be, a spinner. The wall counts 1s, 2s, 3s. Then 53 of a hundred tiles tip off the belt, one after another, into the ones already lying there. The shutter lifts for Sam. |
-| inbox | 5.0–7.8 | Up a climb and down between the rods of the in-tray. The night passes on the wall (7:40pm, 8pm, 11pm, 2am, 4am, 8am, a moon going over) while the pile grows taller than anyone thought it would need to be: the badge stops at 128. 9:13am: Sam's comes out of the bottom. |
-| admin | 7.8–10.6 | Three presses, one frame three times: Spreadsheet, Quote, Invoice. Each types name, job and email again; each blow is felt in the tiles around it. The wall counts Once, Twice, 3 times. Claws carry the tile between them and drop others. PAID comes down. |
-| followup | 10.6–12.8 | The last belt climbs and stops in mid-air. Sam's tile teeters, goes over, and lands on a heap of finished, paid jobs. |
-| you | 12.8–15.0 | Back along the line to one white figure turning an iron wheel twice their height. Out to the whole hall: 11:47pm, and the count of what was lost where. |
-| turn | 15.0–18.0 | They let go. The wheel runs down, the lamps go out from the ends in, silence; one light stays, over them. Every tile lifts: a small round of floor is laid under their feet, and the rest go round them in one great bowl. Then the day spreads from where they stand, and the tiles lay themselves down as the new floor. When it clears the hall is white and it is 7:38pm again. |
-| new-website | 18.0–19.8 | The same phone, open: a photo of a deck and one indigo button, which is the doorway. Straight through. "Sent 7:40pm". |
-| new-ai | 19.8–21.8 | The bubble answers at 7:41pm with three times; Sam picks Wednesday. The hall goes dark for 3:12am with only the bubble lit: Aroha asks about council consent, it says a person will reply by 10am, and her tile goes on the shelf marked For you. |
-| new-platform | 21.8–23.8 | Booking, Quote, Invoice: three boards that fill themselves in as Sam's tile passes. Accepted. Paid online. |
-| new-followup | 23.8–25.8 | The line bends round and carries on. Five stars. One year on, a reminder; Sam books the oil. |
-| new-you | 25.8–28.0 | Evening: a low warm sun, long cool shadows, a small table where the wheel stood. The lamp off, the wall says 6:00pm, the figure walks out, stops halfway to look up at it, and goes. The line keeps moving. |
-| end | 28.0–29.6 | Up, until the pale wall is all there is, and it is the page. "Find your leaks." and the free audit. |
+| Chapter | P | Film | What happens |
+|---|---|---|---|
+| open | 0 to 2.4 | 0 to 14 s | The plates of a station board turn over and spell "The quiet leak". Back, to the whole hall: one long line, a great wheel, presses, and drifts of tiles that fell off before. Down to the line, and to Sam's tile. |
+| website | 2.4 to 5.0 | 14 to 29 s | A phone the height of a house, a shutter where its button should be, a spinner that counts the seconds: Still loading. Fifty-three of a hundred tip off the deck. The shutter lifts for Sam. |
+| inbox | 5.0 to 7.8 | 29 to 44 s | Up a climb and down into a tall rack marked Inbox. The night passes, the pile grows on top of Sam's, the badge reads 128. Eleven slide off. 9:13am: Sam's comes out of the bottom. |
+| admin | 7.8 to 10.6 | 44 to 58 s | Three presses, numbered: Spreadsheet, Quote, Invoice. The same name, job and email each time. One more blow: Paid. |
+| followup | 10.6 to 12.8 | 58 to 68 s | The last belt climbs and ends in mid-air. Sam's tile goes over the edge, on to a heap of finished, paid jobs. |
+| you | 12.8 to 15.0 | 68 to 79 s | Back along the line to one white figure at a brass hand wheel, which turns the great one. Out to the whole hall: 11:47pm. |
+| turn | 15.0 to 18.0 | 79 to 98 s | They let go. The wheel runs down, the lamps go out, silence. Every tile lifts and turns round them in one storm; seen from above, the tiles lay themselves down as a floor, and it is day. The board says 7:38pm again. |
+| new-website | 18.0 to 19.8 | 98 to 108 s | The same phone, open: a photo of a deck and one indigo button, which is the doorway. Straight through. "Sent 7:40pm". |
+| new-ai | 19.8 to 21.8 | 108 to 120 s | The bubble answers at 7:41pm with three times; Sam picks Wednesday. Then 3:12am, in moonlight: Aroha asks about council consent, and her tile goes on the shelf marked For you. |
+| new-platform | 21.8 to 23.8 | 120 to 131 s | Booking, Quote, Invoice: three sheets that fill themselves in as Sam's tile passes. |
+| new-followup | 23.8 to 25.8 | 131 to 143 s | Five stars. One year on, a reminder; Sam books the oil. |
+| new-you | 25.8 to 28.0 | 143 to 156 s | The figure beside a small round desk with a lamp. The lamp off, the great door opens on the evening, 6:00pm, and they walk out under a line that keeps moving. |
+| end | 28.0 to 29.6 | 156 to 160 s | After them, under the line, until the sky fills the frame and turns to the page's paper. "Find your leaks." and the free audit. |
 
 ## An illustrative story, with one research finding
 
@@ -86,66 +93,114 @@ only sources a chapter cites.
 | Picture | Meaning |
 |---|---|
 | A tile with a name and a job on it | One customer's job. |
-| The amber edge | Sam's: the one to follow. The only warm colour in the new half. |
-| The sea of tiles | Every job this line has ever dropped. It was there before the film began. |
-| A tile falling into it | A customer lost, and where. They stay there; the counter counts these. |
+| The amber edge | Sam's: the one to follow. The only warm accent in the new half. |
+| The drifts of tiles | Every job this line has ever dropped. They were there before the film began. |
+| A tile falling into them | A customer lost, and where. The counter counts these. |
 | The phone's shutter | A page that has not loaded: nobody gets through. |
-| The tray's growing stack | The inbox overnight, the oldest at the bottom. |
-| Three stamps, the same three lines | The same details typed three times. |
-| A claw that drops one | A job that slips between two tools. |
+| The rack's growing pile | The inbox overnight, the oldest at the bottom. |
+| Three presses, the same three lines | The same details typed three times. |
 | The belt that ends in the air | No follow-up after the job. |
 | The heap under it | Paid customers nobody spoke to again. |
 | The wheel | The owner drives all of it by hand. When they stop, it stops. |
-| The wall of plates | The time, and the few numbers that matter. |
+| The board and the clock | The time, and the few numbers that matter. |
 | Lamps in the dark, then daylight | After hours; then not. |
-| The storm, and the floor it lays | The lost jobs are what the new business stands on: nothing is moved in from somewhere else. |
+| The storm, and the floor it lays | The lost jobs are what the new business stands on. |
 | Indigo | Work the system does (the button, the reply, the ticks, the light in the rail). |
 | The shelf marked For you | What still needs a person. |
 | The loop | The line has no end: a finished job is the start of the next. |
-
-## The look
-
-Almost no colour, so the few that are there mean something. **Old:** black
-enamel, iron and brass, ivory tiles, pools of warm light from lamps hung in
-mist. The only accents are Sam's amber edge and the red badge. **New:** the
-same hall in daylight. Porcelain, pale metal, one line of indigo light inside
-a rail; the sun comes through the roof's long windows and lies in slanted
-panes. At six it is low and warm, and the shade goes cool (`uShade`).
-
-One light casts shadows in each half, masked in the shader (`atmos.ts`
-`poolMask`): the lamps' pools by night, the roof's windows by day, and at the
-turn the day spreading out from the owner. A quarter-size pass walks the view
-through the same mask and the same shadow map, so light stands in the air
-where it really falls (`post.ts`, the shafts). Everything takes the air
-between it and the lens (`airTo`), so far things are drawn in tone and
-nothing falls into plain black.
-
-The figure is white and blank, with no face or hair and no gender
-(`figure.ts`). It is a real body in plain clothes, modelled from the CC0
-MakeHuman base (an even mix of the library's woman and man, a plain egg for
-a head, a flat chest) with a draped jumper and trousers. The print on a tile
-is matt and holds back from white under a lamp, so a name can always be read
-(`jobs.ts` `PRINT_LIT`).
+| The light in your hand | By night it lifts what is near it. You are the one looking for the leaks. |
 
 Rejected, never revive: marbles, tracks and roller coasters; wires or halo
 rings in the air; a system of light over a town; the drop of liquid glass
-(rounds 22 to 26). They are in the git history.
+(rounds 22 to 26); anything that looks like primitives with materials on
+them.
+
+## The footage, and how it becomes a film
+
+The shots are made elsewhere (Blender; its own notes live with it). What
+arrives here is a folder of numbered pictures, a folder of depth pictures
+(grey, white is near), and one `film.meta.json`. One command turns them into
+what the page plays, in `public/story/`:
+
+    python tools/film/encode.py --frames <pictures> --depth <depth pictures> \
+        --meta <film.meta.json> --fps 60 --work <a folder for finished parts>
+
+`--quick` makes a preview in a few minutes (H.264 only). Any 16:9 size and
+any rate will do: smaller pictures are scaled up. It can be stopped and
+started again (finished parts are kept in `--work`), and only parts whose
+pictures changed are made again. `python tools/film/encode.py --help` has the
+rest. The page needs no rebuild for a new film, only the new files; when they
+are committed, take `/public/story/` out of `.gitignore`.
+
+**A coded frame** is 1920 by 1152: the picture on top, and under it the depth
+picture, a quarter of its width, cut into four strips side by side. So a
+picture and its depth can never come apart. The shadows are lifted before
+the encoder and put back by the shader (`ungrade`): half of this film is
+night, and an encoder is careless with the dark.
+
+**`film.json`** says what there is and what goes with it. Times are seconds
+of film, positions are parts of the picture from its top left corner:
+
+| Field | What it is |
+|---|---|
+| `fps`, `frames`, `size`, `coded` | The film's measures. |
+| `depth` | Where the strips are, and what white and black mean (`near`, `far` in metres, `curve`). |
+| `map` | `[P, t]`: scroll to seconds. Straight from key to key, corners rounded in the player. |
+| `focus` | `[t, x, y]`: what must stay in view when the window is not the picture's shape. |
+| `lamp`, `dust`, `parallax`, `creep` | `[t, 0..1]`: the reader's light, the dust, the give under the pointer, the drift at rest. |
+| `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
+| `paper` | `[P0, P1]`: where the last picture turns to the page's paper. The page's last words wait for it. |
+| `camera` | Where the camera was, for the dust. |
+| `streams` | The encodes (AV1, H.264): codec, distance between key frames, files. |
+| `posters`, `tape` | A small picture for every half second; and the film as a plain video. |
+
+Files are named by their contents, so a browser may keep them for good;
+`film.json` alone is asked for again.
+
+## The player (components/story/film)
+
+`run.ts` is the frame loop: the clock, the picture, the words and the sound
+move together. `player.ts` puts the right picture on the screen for where the
+clock stands. `shelf.ts` fetches the encoded film round the playhead, then
+ahead, then the rest. `decode.ts` (WebCodecs) keeps the pictures that matter
+most round the playhead in textures, both ways. `picture.ts` and `glsl.ts`
+draw: plain WebGL2, no library. `reel.ts` reads `film.json`; `curve.ts` its
+tracks; `camera.ts` and `motes.ts` the dust; `posters.ts` the small stand-in
+pictures; `tape.ts` the plain video. `creep.ts` is the living rest. `clock.ts`
+is the scroll, `script.ts` the beats, `tally.ts` the counters, `dom.ts` the
+words and controls, `audio.ts` the score.
+
+Rules it keeps:
+
+- **Never black, never a hard stop.** What isn't there yet is held back by
+  slowing the clock (`film.wait`), then by the nearest picture, then by its
+  small stand-in, and dissolves into the real one. A canvas that is given a
+  new size is drawn again in the same task.
+- **A film that stands shows one picture**, never two mixed; the slower it
+  goes, the shorter the change from one to the next (`creep.ts` `share`).
+- **At rest it breathes**: half a second of film each way, slowly, and gives
+  way the moment the reader moves. Not with reduced motion.
+- **It is only as sharp as the machine can draw in time**: timed once behind
+  the door, and afterwards it only ever gives way downward.
+- **Which encode:** AV1 where the graphics card decodes it, else H.264.
+  Without WebCodecs the plain video goes through the same shader; without
+  WebGL it is shown as it is; without any of them the page says so and
+  carries on in words.
+- Nothing runs while the tab is hidden, under the paper, while reading, or
+  once the page is left. No three.js anywhere on this page.
 
 ## Rules the film keeps
 
-- **The words come first.** They stand bottom left, title over one line, on a
-  ground of the hall's own dark or pale (`story.css` `.st-cards`); a research
-  finding takes the line's place, so nothing moves when it arrives. The
-  compositions keep the subject clear of them, and what the wall says stays
-  clear of both. Every word is checked against what is behind it through the
-  whole film: `story-words.mjs`, 4.5 to 1, or 3 to 1 for large type.
-- **Nothing appears, vanishes or jumps in view.** Check with
-  `story-pops.mjs`.
-- **A held frame still lives**: the wheel turns, the lamps dip, the tiles
-  come, the camera breathes. All of it is a function of `P` and the time, so
-  any moment looks the same when you come back to it.
-- **The scroll drives, the loop runs.** In the two wide views of the new
-  line the loop also runs on its own.
+- **The words come first.** They stand upper left, title over one line, on a
+  breath of the hall's own dark or pale (`story.css` `.st-cards`); the shots
+  leave that corner calm. A research finding takes the line's place, so
+  nothing moves when it arrives. On a phone held upright the picture has the
+  upper two thirds and the words stand under it. Ink where the picture is
+  light, paper white where it is dark (`timeline.ts` `lightAt`). Every word
+  is checked against what is behind it: `story-words.mjs`.
+- **Nothing appears, vanishes or jumps in view.** `story-jolts.mjs`.
+- **The scroll drives.** Everything in the picture is a function of the
+  second of film, so any moment looks the same when you come back to it.
 
 ## Reading and control
 
@@ -164,136 +219,27 @@ appear in the film. Reduced motion and unavailable WebGL still reach the
 text.
 
 Scrolling sets the film clock `P`, in screens. Play, the arrow keys and
-chapter selection use the same positions. Move the pointer over the wall and
-its plates stir, over the tiles and they lift; hover a part to read what it is in a business; "Send an
-enquiry" drops a tile of your own on the line (it may not make it, the old
-way). `lib/storyLength.ts` works out the length the home page quotes ("a
+chapter selection use the same positions. The pointer carries a light by
+night, and hovering a part says what it is in a business.
+`lib/storyLength.ts` works out the length the home page quotes ("a
 five-minute film") from the rests: check it after changing them.
-
-## The parts (components/story/film)
-
-`world.ts` runs the script: light, camera, people, what the wall says, the
-grade. `line.ts` has every place on both lines (belts, beds, the loop, the
-lamps). `sea.ts` is every tile already lost: 26,866 of them, laid one on
-another on a map of heights, their storm at the turn, and the places they
-take in the new floor. `jobs.ts` is the tiles on the line: where each is at
-any `P`, Sam's, and yours. `oldline.ts` and `newline.ts` move the two lines.
-`wall.ts` is the back wall (plates that turn over; the letters are printed on
-them at a finer grain than the plates). `floor.ts` is the new floor and its
-reflection. `atmos.ts` is the light and the air. `faces.ts` draws everything
-printed; `ui.ts` its type. `figure.ts` and `people.ts` are the figure and its
-poses. `camera.ts` is the shot list (Hermite keys, holds at every rest,
-smoothed). `script.ts` is the beats and the clock. `mats.ts`, `model.ts`,
-`build.ts`, `envs.ts`, `post.ts`, `audio.ts`, `clock.ts`, `dom.ts`,
-`Film.tsx` as named.
-
-**The models** (`public/story/line.bin`, `figure.bin`, 1.1 MB, fetched behind
-the door with the film) are made by `tools/story3d`: Blender's Python module
-builds the machines (`old.py`, `new.py` on `kit.py`) and the figure
-(`figure.py`), bakes their shading into the corners, and `pack.py` writes the
-two files that `pack.ts` reads. `make.sh <python with bpy> <mpfb2 data dir>
-<work dir> "old:wheel figure"` rebuilds the parts named. The body's data is
-MakeHuman's (CC0), as packed in the `anny` wheel on PyPI.
-
-## What a frame costs, and how it is kept down
-
-Each of these was proved against the finished picture (the same pixels, or
-differences too small to see). Keep them when changing the hall:
-
-- **A tile's flight is worked out once a frame** (`sea.ts` `step`), into a
-  small texture of places and turns, and read from there by every corner of
-  every tile in every pass. Not at all while the tiles lie still. (A card that
-  cannot write 32-bit numbers to a texture does the sum at each corner.)
-- **What is on top is drawn first**: in each patch of the sea the tiles that
-  lie on others, and the nearest patch before the rest; in the storm, where
-  they are many deep, a pass for depth alone settles which one is in front.
-  Only patches in the shot are drawn, the near ones with their full shape.
-- **The tiles on the line** are handed over each frame by `Jobs.cull`: those
-  in the shot, then those in the reflection or the shadow map's box.
-- **Only light that arrives is worked out.** `poolMask` skips the lamps by
-  day, the windows by night, and lamps that are out; a face turned from the
-  light skips both and the shadow map.
-- **The dear shaders go last.** Floor and wall draw after what stands on and
-  in front of them (`renderOrder` 2 to 4), so hidden parts are never shaded.
-- **The scene is placed once a frame** (`matrixWorldAutoUpdate` off), not
-  once for each pass.
-- **The scene is drawn at the size the machine can hold** (`Film.tsx` `Fit`,
-  `post.ts` `setScale`): four heavy moments are timed behind the door, once,
-  and the sharpest scene that fits is kept for the film (down to 0.6 of the
-  screen's pixels each way; slower still, the light in the air goes too). It
-  is timed by drawing, never by the gaps between frames: a browser saving the
-  battery looks just like a slow card. In the film only a machine that has
-  clearly slowed gives way, and only downward.
-- Nothing is drawn under the paper at the end, while reading, or once the
-  page is left.
-
-Drawing time against the version before (round 35 as first published), on a
-software renderer: the new half costs about half
-as much (18.36: 56% less, 26.24: 39% less); the old half costs more, for what
-is in it now (2.9: 29%, 14.42: 72%), and the storm about twice. Not measured: a real graphics card, a phone.
-
-**Never black, never blurred** (the client's verdict on the first published
-version: "blurred … a lot of black cutoffs"). Both came from one thing: the
-canvas itself was given a new size to keep up with a slow machine. A canvas
-given a size is emptied, and if that happens after the frame is drawn the
-browser shows it black; and at 0.7 of CSS pixels, stretched, everything was
-soft. So:
-
-- The canvas keeps the screen's own pixels. Only the scene's target behind it
-  changes size (`setScale`), and it is brought back up along its edges (FSR 1:
-  EASU, then RCAS) instead of being stretched. Never call `setDpr`.
-- When the window changes size the film is drawn again in the same task
-  (`Film.tsx`, the store subscription), before the browser can show the empty
-  canvas.
-- Nothing is out of focus: there is no depth of field, no colour fringe, no
-  trail. The letters on the wall are cut at their true edge (`wall.ts`
-  `letter`), shadows have an even edge (`mats.ts` `soften`, no noise), and the
-  half-size passes use a four-by-four pattern that a four-by-four blur removes
-  whole. There is no screen-space contact shade: it smudged white things and
-  drew dark halos round cards; the models carry their own.
-- Black enamel is read by what it reflects (`mats.ts` `LACQUER`, the strips in
-  `envs.ts`); without it the machines are holes in the picture.
-- The hall never goes dark as a whole: when the lamps go out at the turn the
-  one over the owner stays on.
-
-Traps: three shades every point light at every pixel (the light cull in
-`mats.ts` skips dark ones); uploading a canvas texture with `flipY` stalls the
-frame (`Board` draws upside down instead); and the canvas needs its `shadows`
-prop, or R3F switches the shadow map off after the warm-up and every shadow
-freezes where it was.
 
 ## Checking it
 
-- Look-dev: `/story/?at=<P>&freeze=1&hud=0`; `q=low|high`; `?cam=x,y,z,ax,ay,az,fov`;
-  `?perf=1`; `window.__story` exposes `jump`, `frames`, `state`, `bench`, `world`.
+- Look-dev: `/story/?at=<P>&freeze=1&hud=0`; `codec=av1|h264|tape`;
+  `scale=<pixels drawn to one of the page's>`; `window.__story` has `jump`,
+  `frames`, `state`, `player`, `reel`, `Score`. A film encoded after the build
+  plays without a new one: `node tools/qa/serve.mjs out 3100 --over public`.
+- `node tools/qa/film-units.mjs` (no browser, a second): the sums.
+- `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real
+  graphics card. It says how busy the machine already was; its numbers are
+  only fair on a quiet one. `tools/film/standin.py` makes footage that carries
+  its own frame numbers, which the check reads off the screen.
 - `node tools/qa/story.mjs <base> [1|2|3]` uses the page: the door, scroll,
-  rests, keys, sending an enquiry, hover labels, play, the end; no WebGL;
-  reading. The three parts can run side by side.
-- `node tools/qa/story-camera.mjs [step] [--phone]` (no browser) flies the
-  film's camera through the built hall and fails on any surface within
-  0.2 m of the lens, a tile within 0.25 m, or an eye under the floor or
-  behind the wall.
-- `node tools/qa/story-pops.mjs [step]` (no browser) lists anything that
-  turns on or off, or jumps, in the frame. Expected: emails falling fast into
-  the tray at night, the storm rising and settling, and the spare tiles going
-  under the new floor at P 17.5.
-- `node tools/qa/story-flow.mjs` (no browser) lists where the picture moves
-  fastest or changes speed abruptly.
-- `node tools/qa/story-words.mjs <base>` measures the contrast of every word on
-  the page against the picture behind it, through the whole film.
-- `node tools/qa/story-black.mjs <base>` plays the page and reads the canvas
-  back after every frame: no frame may be empty, whatever size the scene is
-  drawn at and while the window is being resized. (Screenshots, and copying the
-  canvas on to another one, miss it.)
-- `node tools/qa/story-dark.mjs <base> [from] [to] [step]` steps through the
-  film and fails where the picture goes mostly black for a moment.
-- `node tools/qa/story-gpu.mjs <base> <out dir> [WxH] [dpr]` is for a machine
-  with a real graphics card: each part's time, the film in real time, stills.
-- `node tools/qa/story-jolts.mjs <base> [from] [to]` plays the page frame by
-  frame and lists any frame that differs far more from the last than its
-  neighbours do: a cut, a flash, a layer or a word that snaps. The whole film in
-  two halves is about ten minutes on a software renderer. Nothing on this page
-  may change in one frame: words, badges and shades fade (a gradient cannot, so
-  two are crossed), the bubble is printed part by part, a lamp dies away.
+  rests, keys, a part's label, play, the end; no film to be had; reading.
+- `node tools/qa/story-words.mjs <base>`: the contrast of every word, through
+  the whole film.
+- `node tools/qa/story-jolts.mjs <base> [from] [to]`: the page played frame by
+  frame; anything that changes in one frame.
 - `node tools/qa/story-stills.mjs`, `storycard.mjs` (the share card).
 - Judge motion in motion (recordings), not only from stills.
