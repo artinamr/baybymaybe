@@ -1,8 +1,8 @@
 {
- "id": "l1",
+ "id": "p1",
  "shards": 1,
  "os": [
   "ubuntu-latest"
  ],
- "args": "times=74.4,104.0,157.0 w=960 spp=16 plates=1"
+ "args": "tool=podtest"
 }
