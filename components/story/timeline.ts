@@ -66,8 +66,8 @@ export const CARDS: Card[] = [
   { id: "new-ai", part: "main", in: 19.8, out: 20.67 },
   { id: "new-ai", part: "beat", in: 20.93, out: 21.3 },
   { id: "new-platform", part: "main", in: 21.87, out: 23.65 },
-  { id: "new-followup", part: "main", in: 23.9, out: 25.63 },
-  { id: "new-you", part: "main", in: 26.1, out: 27.2 },
+  { id: "new-followup", part: "main", in: 23.9, out: 25.55 },
+  { id: "new-you", part: "main", in: 26.15, out: 27.2 },
 ];
 
 /** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */
