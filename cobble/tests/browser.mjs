@@ -2,6 +2,7 @@
 //
 //   npm run build && npm run test:browser          (needs Playwright with Chromium)
 //   BASE=http://localhost:4400/ npm run test:browser   to test a server that is already up
+//   … -- --part=1/3                                    a third of it (run the parts side by side)
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
@@ -12,10 +13,11 @@ if (!process.env.BASE) { process.env.PORT = "4417"; process.argv.push("--quiet")
 const BASE = process.env.BASE ?? "http://localhost:4417/";
 const browser = await playwright.chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
+const [part, parts] = (process.argv.find((a) => a.startsWith("--part="))?.slice(7) ?? "1/1").split("/").map(Number);
 
-let failed = 0, passed = 0;
+let failed = 0, passed = 0, count = 0;
 async function test(name, options, fn) {
-  if (only && !name.includes(only)) return;
+  if ((only && !name.includes(only)) || count++ % parts !== part - 1) return;
   const { hash = "", ...ctx } = options;
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...ctx });
   await context.addInitScript(() => { window.drawAnyway = true; });   // there is no graphics chip on a test machine
