@@ -269,7 +269,7 @@ for n in range(N0 - 2, N1 + 1):
         for k, v in c.vals.items():
             d = abs(v - 2 * b.vals[k] + a.vals[k])
             if d > 0.12 * top[k]:
-                ev.append((n - 1, "light", k, 1, 100 * d / top[k], 0, 0, 0, None))
+                ev.append((n - 1, "light", k, 1, d, 0, 0, 0, None))
     a, b = b, c
     SPENT["match"] += time.time() - s1
     if (n - N0) % 120 == 0:
@@ -279,6 +279,9 @@ for n in range(N0 - 2, N1 + 1):
 L.Copies.real = True
 sc = bpy.context.scene
 keep = []
+# (How much of a light's full strength a step is can only be said once its full strength is known.)
+ev = [e if e[1] != "light" else (*e[:4], 100 * e[4] / top[e[2]], *e[5:]) for e in ev]
+ev = [e for e in ev if e[1] != "light" or e[4] > 12]
 by = {}
 for e in ev:
     by.setdefault(e[0], []).append(e)

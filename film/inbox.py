@@ -236,10 +236,13 @@ class Inbox:
                 return float(h.max()) + 1 if len(k) else 0.0
             if t > FL.EVE:
                 return float(FL.EVE_N)
-            n = float(np.interp(t, self.pile.land, np.arange(N))) + 1
+            # (Six land at once at the height of the night: each is taken in over half a second, or it would climb in steps.)
+            n = float(TM._s5(np.clip((t - self.pile.land[1:]) / 0.5 + 0.5, 0, 1)).sum()) + 1
             n -= SLIDERS * float(TM._s5((t - TM.SLIDE - 0.3) / 0.9))
             return n - float(TM._s5((t - SM.OUT - FL.CLEAR) / 0.3))
-        return float(np.mean([f(t + d) for d in np.linspace(-0.22, 0.22, 9)]))
+        u = np.linspace(-0.96, 0.96, 25)
+        k = np.cos(u * np.pi / 2) ** 2
+        return float((k * [f(t + 0.24 * d) for d in u]).sum() / k.sum())
 
     def pose(self, t):
         self.clock.pose(TM.hours(t))

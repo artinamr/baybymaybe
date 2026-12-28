@@ -409,7 +409,7 @@ SLIDERS = 11                   # go over in the morning
 SINGLES = 6
 BUNDLES = [3, 4, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 1]
 assert SINGLES + sum(BUNDLES) == N - 1, SINGLES + sum(BUNDLES)
-WAITING = [1, 2, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 1]     # still on the belt when it stops
+WAITING = [0, 2, 1, 1, 2, 1, 2, 1, 1, 1, 2, 1, 1]     # still on the belt when it stops (the first shoe goes over the top just before: empty)
 AHEAD = 0.53                   # a bundle's middle is this far ahead of the shoe that pushes it
 LAST_SLOT = FIRST_IN + SINGLES + len(BUNDLES)         # the first that is not wanted any more
 LAYER = 0.0035                 # and it comes loose a little as it falls
