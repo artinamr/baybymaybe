@@ -1,0 +1,111 @@
+# cobble.video
+
+The website for Cobble, the iPhone video editor you talk to. **The page is a video you edit
+by asking**: type “cut the pauses” or “put the price first” and the page is re-cut in front
+of you, with a measured result and an Undo.
+
+- The idea and the rules it follows: [docs/CONCEPT.md](docs/CONCEPT.md)
+- Where every claim comes from, and what to confirm: [docs/SOURCES.md](docs/SOURCES.md)
+
+Plain HTML, CSS and JavaScript. No framework, no trackers, no cookies, nothing loaded from
+anyone else. This folder stands on its own and shares nothing with the rest of this
+repository.
+
+## Run it
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+It opens on http://localhost:4400 and rebuilds when a file changes.
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Builds the site into `dist/` |
+| `npm run preview` | Builds it and serves it on http://localhost:4400 |
+| `npm run single` | The home page as one file to send to someone: `preview/cobble.html` |
+| `npm test` | What people type, and what the page makes of it (and the physics) |
+| `npm run test:browser` | The whole page in a real browser. Needs Playwright |
+| `npm run legal` | Copies the privacy, terms, support and delete-my-data text from the live site again |
+
+`SITE_URL`, `BASE_PATH` and `NOINDEX` change the address it is built for: see the top of
+`build.mjs`.
+
+## Putting it live
+
+### In the Next.js site Cobble has now (recommended)
+
+This changes the home page and nothing else. The privacy, terms and support pages, `/gift`,
+`/launch`, `/studio`, `/classic`, the waitlist and the unsubscribe links all stay as they
+are. It was tried on a copy of the site on 28 December 2026 and every one of them answered.
+
+1. Build it, then copy it into the site's `public` folder, leaving out what the site already has:
+
+```bash
+npm run build
+```
+
+```bash
+rsync -a --exclude /privacy --exclude /terms --exclude /support --exclude /delete-data --exclude /404.html --exclude /favicon.ico --exclude /icon.svg --exclude /apple-icon.png dist/ ../website/public/
+```
+
+(`../website` is wherever the site is. `robots.txt` and `llms.txt` are replaced on purpose.)
+
+2. Add this to `next.config.ts`, inside `nextConfig`:
+
+```ts
+async rewrites() {
+  return { beforeFiles: [{ source: "/", destination: "/index.html" }], afterFiles: [], fallback: [] };
+},
+```
+
+3. Deploy as usual. To go back to the old home page, take those three lines out.
+
+The icons are left out because the site makes its own. For the app's icon in the browser
+tab, put `public/icon.svg`, `favicon.ico` and `apple-icon.png` over the ones in the site's
+`app/` folder.
+
+### On its own
+
+Any static host works: put `dist/` online. The addresses (`/privacy`, `/support` …) are the
+same as today's. The waitlist, the unsubscribe links and the other pages above would be
+gone, so don't point cobble.video at it while emails with those links are still out there.
+
+## Links that carry a cut
+
+Whatever is asked for goes into the address, so any version of the page can be shared:
+
+| Link | Good for |
+|---|---|
+| `cobble.video/#15s` | A TikTok or Instagram bio: the whole thing on one screen |
+| `cobble.video/#price-first` | “How much is it?” |
+| `cobble.video/#no-pauses,punchy` | People who scroll fast |
+| `cobble.video/#dark` · `#still` | Dark, or without motion |
+
+The names are in `src/js/tokens.js`.
+
+## Changing things
+
+| To change | Edit |
+|---|---|
+| A price, a link, a question, a plan | `src/content/site.mjs` (the page, the ask bar and the search data follow) |
+| The words of a section | `src/pages/home.mjs`. Each headline has a short version, for “make it punchier” |
+| What the ask bar understands | `src/js/say.js`, and add the phrase to `tests/say.test.js` |
+| What it answers | `src/js/ask.js` |
+| The reel | `tools/assets.py` makes the videos and pictures; the cut times are in `src/content/reel.mjs` |
+| The icon or the share card | `public/icon.svg`, then `node tools/icons.mjs` (and `node tools/icons.mjs card`) |
+
+## What it does when something is missing
+
+- **Without JavaScript**: every word, picture, price, answer and link, and the reel with the
+  browser's own controls.
+- **Less motion** (the phone's setting, or by asking): the same page, standing still.
+- **Without WebGL, or a phone held sideways**: the plain version of “How it works”.
+
+---
+
+Engineered by [Nerodyn](https://nerodyn.com).

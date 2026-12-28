@@ -1,0 +1,4 @@
+# This folder sits in the same repository as nerodyn.com, whose build (Tailwind) reads every
+# text file it finds for class names: a word like "lowercase" in here would add a rule to that
+# site. This file keeps it out of all of this. Search tools read .rgignore instead.
+*

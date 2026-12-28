@@ -1,0 +1,125 @@
+// Builds the whole site into dist/: plain HTML, CSS inside each page, one small script and
+// one that is fetched only when the moving parts are wanted.
+//
+//   node build.mjs            build
+//   node build.mjs --watch    build, serve on :4400, build again on every change
+//   node build.mjs --serve    build and serve
+//
+//   BASE_PATH=/cobble/   if it isn't served from the root of a domain
+//   SITE_URL=https://…   the address it will live at (canonical, share card, sitemap)
+//   NOINDEX=1            keep a preview out of search
+import { cp, mkdir, readFile, readdir, rm, writeFile, watch } from "node:fs/promises";
+import { createServer } from "node:http";
+import { existsSync, readdirSync } from "node:fs";
+import { gzipSync } from "node:zlib";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import * as esbuild from "esbuild";
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const at = (...p) => path.join(ROOT, ...p);
+const BASE = `/${(process.env.BASE_PATH ?? "").replace(/^\/|\/$/g, "")}/`.replace("//", "/");
+const URL_ = (process.env.SITE_URL ?? "https://www.cobble.video").replace(/\/$/, "");
+const NOINDEX = process.env.NOINDEX === "1";
+const args = new Set(process.argv.slice(2));
+const DEV = args.has("--watch");
+// The working copy has its own folder, so it can never be put online by mistake. These two are
+// emptied before each build. Any other folder has to start out empty.
+const OUT = process.env.OUT_DIR ? path.resolve(process.env.OUT_DIR) : DEV ? at("node_modules/.cache/dev") : at("dist");
+if (process.env.OUT_DIR && existsSync(OUT) && readdirSync(OUT).length) { console.error(`${OUT} isn't empty, so nothing was built. Name a new folder.`); process.exit(1); }
+
+const css = async (...names) => {
+  const src = (await Promise.all(names.map((n) => readFile(at("src/css", n), "utf8")))).join("\n");
+  const { code } = await esbuild.transform(src, { loader: "css", minify: true, target: ["chrome111", "safari16.4", "firefox121"] });
+  // The addresses in the styles are written from the site's root.
+  return code.trim().replace(/url\("?(fonts|img)\//g, (_, d) => `url(${BASE}${d}/`).replace(/url\((\/[^")]+)"\)/g, "url($1)");
+};
+
+let n = 0;
+async function build() {
+  const t = performance.now();
+  // Pages and copy are modules: a fresh query string loads the latest version of each one
+  // when watching (esbuild bundles them first so what they import is fresh too).
+  const bundled = await esbuild.build({ entryPoints: [at("src/pages/index.mjs")], bundle: true, format: "esm", platform: "node", write: false, logLevel: "silent" });
+  const tmp = at("node_modules/.cache", `pages-${process.pid}-${n++}.mjs`);
+  await mkdir(path.dirname(tmp), { recursive: true });
+  await writeFile(tmp, bundled.outputFiles[0].text);
+  const { pages, files } = await import(pathToFileURL(tmp).href);
+  await rm(tmp);
+
+  await rm(OUT, { recursive: true, force: true });
+  await mkdir(OUT, { recursive: true });
+  await cp(at("public"), OUT, { recursive: true });
+
+  const js = await esbuild.build({
+    entryPoints: { main: at("src/js/main.js"), plain: at("src/js/plain.js") },
+    bundle: true, format: "esm", splitting: true, minify: !DEV, sourcemap: DEV ? "inline" : false,
+    target: ["chrome111", "safari16.4", "firefox121"],
+    outdir: path.join(OUT, "js"), entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]",
+    define: { __BASE__: JSON.stringify(BASE), __DEV__: String(DEV) }, loader: { ".glsl": "text" },
+    metafile: true, logLevel: "warning",
+  });
+  const chunk = (name) => {
+    const hit = Object.entries(js.metafile.outputs).find(([f, o]) => o.entryPoint && path.basename(f).startsWith(`${name}-`));
+    if (!hit) throw new Error(`no script called ${name}`);
+    return `${BASE}js/${path.basename(hit[0])}`;
+  };
+
+  const styles = { home: await css("base.css", "home.css", "dock.css"), plain: await css("base.css", "plain.css") };
+  const ctx = { url: URL_, base: BASE, noindex: NOINDEX, css: styles, script: (name) => `<script type="module" src="${chunk(name)}"></script>` };
+  const sizes = [];
+  for (const p of pages(ctx)) {
+    const html = p.html.replaceAll("{{base}}", BASE);
+    const left = html.match(/\{\{\w+\}\}|undefined|\[object Object\]/);
+    if (left) throw new Error(`${p.file}: "${left[0]}" left in the page`);
+    const f = path.join(OUT, p.file);
+    await mkdir(path.dirname(f), { recursive: true });
+    await writeFile(f, html);
+    sizes.push([p.file, html.length, gzipSync(html).length]);
+  }
+  for (const [f, text] of Object.entries(files(ctx))) await writeFile(path.join(OUT, f), text);
+  for (const f of await readdir(path.join(OUT, "js"))) {
+    const b = await readFile(path.join(OUT, "js", f));
+    sizes.push([`js/${f}`, b.length, gzipSync(b).length]);
+  }
+  if (!args.has("--quiet")) {
+    for (const [f, a, b] of sizes) console.log(`${f.padEnd(34)}${(a / 1024).toFixed(1).padStart(8)} KB ${(b / 1024).toFixed(1).padStart(8)} KB gz`);
+  }
+  console.log(`built in ${Math.round(performance.now() - t)} ms → ${path.relative(process.cwd(), OUT) || "."}`);
+}
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff2": "font/woff2", ".mp4": "video/mp4", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml", ".webmanifest": "application/manifest+json", ".json": "application/json" };
+/** Serves dist/ the way a static host does: gzip, byte ranges for the video, the 404 page. */
+export function serve(dir = OUT, port = 4400) {
+  const server = createServer(async (req, res) => {
+    let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    if (BASE !== "/" && p.startsWith(BASE)) p = p.slice(BASE.length - 1);
+    let f = path.join(dir, path.normalize(p));
+    if (!f.startsWith(dir)) return res.writeHead(403).end();
+    if (f.endsWith(path.sep) || (existsSync(f) && !path.extname(f))) f = path.join(f, "index.html");
+    let code = 200;
+    if (!existsSync(f)) { f = path.join(dir, "404.html"); code = 404; }
+    const type = TYPES[path.extname(f)] ?? "application/octet-stream";
+    const body = await readFile(f);
+    const head = { "content-type": type, "cache-control": DEV || type.startsWith("text/html") ? "no-cache" : "public, max-age=31536000", "accept-ranges": "bytes" };
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? "");
+    if (range) {
+      const a = +range[1], b = range[2] ? Math.min(+range[2], body.length - 1) : body.length - 1;
+      return res.writeHead(206, { ...head, "content-range": `bytes ${a}-${b}/${body.length}`, "content-length": b - a + 1 }).end(body.subarray(a, b + 1));
+    }
+    if (/text|javascript|json|xml|svg/.test(type) && /gzip/.test(req.headers["accept-encoding"] ?? "")) return res.writeHead(code, { ...head, "content-encoding": "gzip", vary: "accept-encoding" }).end(gzipSync(body));
+    res.writeHead(code, { ...head, "content-length": body.length }).end(body);
+  });
+  server.listen(port, () => console.log(`http://localhost:${port}${BASE}`));
+  return server;
+}
+
+await build();
+if (args.has("--watch") || args.has("--serve")) serve(OUT, Number(process.env.PORT ?? 4400));
+if (DEV) {
+  // One build at a time; a change during one starts another when it is done.
+  let timer, busy = false, more = false;
+  const go = async () => { if (busy) { more = true; return; } busy = true; await build().catch((e) => console.error(e.message)); busy = false; if (more) { more = false; go(); } };
+  const again = () => { clearTimeout(timer); timer = setTimeout(go, 80); };
+  for (const d of ["src", "public"]) (async () => { for await (const _ of watch(at(d), { recursive: true })) again(); })();
+}

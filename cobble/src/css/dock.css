@@ -1,0 +1,124 @@
+/* The page's own timeline, and the box you ask. Calm: this is the tool, not the stage. */
+.dock { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: var(--dock); background: var(--bg); border-top: 1px solid var(--line); }
+.dock-row { display: flex; align-items: center; gap: 10px; height: 67px; padding: 0 12px; }
+.round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--s2); }
+.round:hover { background: var(--line); }
+[data-play] .ic:last-child, [data-play][aria-pressed="true"] .ic:first-child { display: none; }
+[data-play][aria-pressed="true"] .ic:last-child { display: block; }
+[data-play] .ic:first-child { fill: currentColor; stroke-width: 1.2; }
+.tc { display: none; flex: none; font: 500 13px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+.tc span:first-child { color: var(--text); }
+.tc i { font-style: normal; padding: 0 .4em; }
+
+.track { position: absolute; left: 0; right: 0; top: -5px; height: 9px; touch-action: none; }
+.clips { position: relative; height: 5px; top: 2px; }
+.clips a, .clips i { position: absolute; top: 0; height: 100%; width: 0; opacity: 0; transition: left .42s var(--snap), width .42s var(--snap), opacity .1s; }
+.clips [data-on] { opacity: 1; }
+.clips a { display: block; text-decoration: none; }
+.clips a::before { content: ""; position: absolute; inset: 0 1px; border-radius: 3px; background: var(--line); }
+.clips a span { display: none; }
+.clips a[data-new]::before { animation: fresh 1.6s; }
+@keyframes fresh { 0%, 50% { background: var(--accent); } }
+.head { position: absolute; left: 0; top: 0; width: 3px; height: 9px; border-radius: 2px; margin-left: -1.5px; background: var(--accent); will-change: transform; }
+
+.tip { display: none; }
+
+.ask { position: relative; flex: 1; min-width: 0; }
+.ask input { width: 100%; height: 48px; padding: 0 50px 0 18px; border-radius: 24px; background: var(--s1); border: 1px solid var(--line); font-size: 16px; text-overflow: ellipsis; }
+.ask input::placeholder { color: var(--muted); opacity: 1; }
+.ask input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.send { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 20px; background: var(--text); color: var(--bg); }
+.send[disabled] { background: none; color: var(--muted); cursor: default; }
+.result[data-plain] { grid-template-columns: 1fr; }
+.result[data-plain] .acts { grid-column: 1; }
+.result .why { grid-column: 2; }
+.result[data-plain] .why { grid-column: 1; }
+.dock .btn-s { flex: none; }
+.b-short { display: none; }
+@media (max-width: 899px) { [data-undo]:not([hidden]) ~ .btn-s { .b-long { display: none; } .b-short { display: inline; } } }
+@media (max-width: 374px) { .b-long { display: none; } .b-short { display: inline; } }
+html:not([data-dock-get]) .dock-row .btn-s, html[data-panel-get] .dock-row .btn-s { background: var(--s2); color: var(--text); }
+html:not([data-dock-get]) .dock-row .btn-s:hover, html[data-panel-get] .dock-row .btn-s:hover { background: var(--line); }
+
+.fly span { position: fixed; z-index: 60; font-size: 16px; white-space: pre; color: var(--text); pointer-events: none; will-change: transform; }
+.panel { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 14px); padding: 14px 16px; border-radius: 20px; background: var(--s1); border: 1px solid var(--line); }
+.panel[data-new] { animation: rise .24s var(--snap); }
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+.result { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; align-items: start; }
+.result:empty { display: none; }
+.result .tick { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; background: var(--accent); color: #171514; animation: settle .5s 1s both; }
+.result .tick .ic { width: 16px; height: 16px; stroke-width: 2.6; }
+@keyframes settle { to { background: var(--s2); color: var(--text); } }
+.result .said { font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.result .said b { font-weight: 500; }
+.result .why { margin-top: 4px; font-size: 15px; color: var(--muted); }
+.result .acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 2px; }
+.result .acts button, .result .acts a { min-height: 44px; display: inline-flex; align-items: center; font-size: 15px; font-weight: 500; color: var(--muted); text-decoration: none; }
+.result .acts button:hover, .result .acts a:hover { color: var(--text); text-decoration: underline; }
+.result .acts .btn { color: var(--on-accent); text-decoration: none; margin: 8px 0 4px; }
+.result .x { position: absolute; right: 6px; top: 6px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+.result .x .ic { width: 20px; height: 20px; }
+.result .said { padding-right: 36px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.result:not(:empty) + .chips:not(:empty) { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.chips:empty { display: none; }
+.chips button { min-height: 44px; padding: 0 16px; border-radius: 14px; background: var(--s2); font-size: 15px; font-weight: 500; }
+.chips button:hover { background: var(--line); }
+.honest { margin-top: 10px; font-size: 13px; color: var(--muted); }
+
+.rider { position: fixed; z-index: 39; left: 0; top: 0; width: 58px; height: 53.7px; margin: -50.4px 0 0 -29px; transform-origin: 50% 93.9%; pointer-events: none; will-change: transform; }
+.sweep { position: fixed; z-index: 38; top: 0; bottom: 0; left: 0; width: 4px; margin-left: -2px; background: var(--accent); visibility: hidden; }
+
+@media (max-width: 599px) { .ask input { padding: 0 46px 0 16px; } }
+@media (max-width: 899px) { .rider { width: 46px; height: 42.6px; margin: -40px 0 0 -23px; } }
+@media (min-width: 900px) {
+  .dock-row { gap: 16px; height: 75px; padding: 0 24px; }
+  .tc { display: block; }
+  .track { position: relative; flex: 1; top: 0; height: 36px; min-width: 0; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+  .clips { height: 36px; top: 0; }
+  .clips a { color: var(--muted); font-size: 13px; line-height: 36px; white-space: nowrap; overflow: hidden; cursor: inherit; }
+  .clips a::before { border-radius: 8px; background: var(--s2); }
+  .clips a span { position: relative; display: block; padding: 0 0 0 11px; overflow: hidden; }
+  .clips a:hover::before { background: var(--line); }
+  .clips a:hover, .clips a[aria-current] { color: var(--text); }
+  .clips i { background: radial-gradient(circle, var(--muted) 1px, transparent 1.4px) center / 5px 3px repeat-x; }
+  .head { top: -20px; height: 58px; width: 3px; pointer-events: none; }
+  .tip:not([hidden]) { display: flex; gap: 9px; position: absolute; z-index: 2; bottom: calc(100% + 28px); translate: -50% 0; padding: 8px 11px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 13px; line-height: 1; font-weight: 500; white-space: nowrap; pointer-events: none; }
+  .tip[data-up] { bottom: calc(100% + 76px); }
+  .tip time { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .ask { flex: 0 1 380px; }
+  .panel { left: auto; right: 24px; width: min(560px, calc(100vw - 48px)); padding: 18px 20px; bottom: calc(100% + 18px); }
+}
+
+/* ---- a page edit: the line sweeps, the new cut is behind it, dots at its edge ---- */
+.dock { view-transition-name: dock; }
+.rider { view-transition-name: rider; }
+.sweep { view-transition-name: sweep; }
+::view-transition-group(dock) { z-index: 10; }
+::view-transition-group(sweep) { z-index: 11; animation: none; }
+::view-transition-group(rider) { z-index: 9; animation: none; }
+::view-transition-old(dock), ::view-transition-old(rider), ::view-transition-old(sweep) { display: none; }
+::view-transition-new(dock), ::view-transition-new(rider), ::view-transition-new(sweep) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html[data-wipe]::view-transition { background: var(--bg); }
+html[data-wipe="on"]::view-transition-new(root) {
+  z-index: 2;
+  -webkit-mask: linear-gradient(#000, #000) no-repeat, var(--fringe) repeat-y; mask: linear-gradient(#000, #000) no-repeat, var(--fringe) repeat-y;
+  -webkit-mask-size: 100vw 100%, 126px 9px; mask-size: 100vw 100%, 126px 9px;
+  animation: wipe var(--wipe, .72s) linear both;
+}
+html[data-wipe="back"]::view-transition-old(root) {
+  z-index: 2;
+  -webkit-mask: linear-gradient(#000, #000) no-repeat, var(--fringe) repeat-y; mask: linear-gradient(#000, #000) no-repeat, var(--fringe) repeat-y;
+  -webkit-mask-size: 100vw 100%, 126px 9px; mask-size: 100vw 100%, 126px 9px;
+  animation: wipe var(--wipe, .72s) linear reverse both;
+}
+html[data-wipe="on"]::view-transition-new(sweep) { animation: sweep var(--wipe, .72s) linear both; }
+html[data-wipe="back"]::view-transition-new(sweep) { animation: sweep var(--wipe, .72s) linear reverse both; }
+html[data-wipe] .sweep { visibility: visible; }
+/* The line leads, the old page breaks into dots behind it, then the new one is there. Both move
+   by the same kind of animation, so they can't drift apart. */
+@keyframes wipe { from { -webkit-mask-position: calc(-100vw - 125px) 0, -126px 0; mask-position: calc(-100vw - 125px) 0, -126px 0; } to { -webkit-mask-position: 1px 0, 100vw 0; mask-position: 1px 0, 100vw 0; } }
+@keyframes sweep { from { left: -4px; } to { left: calc(100vw + 122px); } }
+
+@media print { .dock, .rider, .sweep, .stage, .pause, .cut, .nums, .says { display: none !important; } }

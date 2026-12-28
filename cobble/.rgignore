@@ -1,0 +1,5 @@
+# Undoes .ignore for searching (ripgrep, VS Code): everything here can be found.
+!*
+node_modules/
+dist/
+preview/
