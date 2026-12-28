@@ -135,6 +135,7 @@ html.live {
     .beat .h2 { font-size: calc(clamp(30px, 9.4vw, 52px) * min(var(--cap), 1.1) * var(--fit, 1)); max-width: 12.5em; }
     .beat .p { margin-top: 8px; max-width: none; font-size: 16px; }
     .says { font-size: 15px; }
+    .says span.good { width: min(250px, calc(50vw - 32px)); }
   }
 }
 

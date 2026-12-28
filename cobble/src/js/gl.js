@@ -80,12 +80,12 @@ uniform vec2 uRes; uniform float uGround, uTall; out vec2 vAt;
 void main(){ vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1); vAt = vec2(c.x * uRes.x, uGround - uTall * c.y); gl_Position = vec4(vAt / uRes * vec2(2., -2.) + vec2(-1., 1.), 0., 1.); }`;
 const FLOOR_F = `#version 300 es
 precision highp float;
-in vec2 vAt; uniform float uGround, uDpr, uNow, uAlpha; uniform vec3 uInk; uniform vec4 uHeap, uPhone; uniform vec4 uHit[6]; out vec4 o;
+in vec2 vAt; uniform float uGround, uDpr, uNow, uAlpha; uniform float uRight; uniform vec3 uInk; uniform vec4 uHeap, uPhone; uniform vec4 uHit[6]; out vec4 o;
 float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
   vec2 g = vec2(vAt.x, uGround - vAt.y), m = (floor(g / 9.) + .5) * 9.;
-  // uHeap: middle, spread, height, and how much of it is there
-  float w = (m.x - uHeap.x) / uHeap.y, h = uHeap.z * exp(-w * w) * (.8 + .4 * rnd(vec2(m.x, 3.)));
+  // uHeap: middle, spread, height, and how much of it is there. uRight: its spread on the right
+  float w = (m.x - uHeap.x) / (m.x > uHeap.x ? uRight : uHeap.y), h = uHeap.z * exp(-w * w) * (.8 + .4 * rnd(vec2(m.x, 3.)));
   float v = clamp(1. - m.y / max(h, 1.), 0., 1.) * uHeap.w;
   for (int i = 0; i < 6; i++) {
     float age = uNow - uHit[i].y;
@@ -155,7 +155,7 @@ export function renderer(canvas) {
       const { p, at } = floor;
       gl.useProgram(p); gl.bindVertexArray(empty);
       gl.uniform2f(at.uRes, w, h); gl.uniform1f(at.uDpr, dpr); gl.uniform1f(at.uGround, u.ground); gl.uniform1f(at.uTall, 270); gl.uniform1f(at.uNow, u.now); gl.uniform1f(at.uAlpha, u.alpha);
-      gl.uniform3fv(at.uInk, u.ink); gl.uniform4fv(at.uHeap, u.heap); gl.uniform4fv(at.uHit, u.hits); gl.uniform4fv(at.uPhone, u.phone);
+      gl.uniform3fv(at.uInk, u.ink); gl.uniform4fv(at.uHeap, u.heap); gl.uniform1f(at.uRight, u.right); gl.uniform4fv(at.uHit, u.hits); gl.uniform4fv(at.uPhone, u.phone);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     draw(which, texture, data, n, u) {

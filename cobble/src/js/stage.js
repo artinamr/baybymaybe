@@ -27,7 +27,8 @@ const shapes = FEED.map((_, i) => pebble(i + 3));
 const g = {};
 let R, clips, shots, raws = [], outs = [], total = 0, knots = [], cells = null;
 let pile = null, cob = null, ready = false, born = 0, colours = {};
-let hits = new Float32Array(24).fill(-9), hitAt = 0, seconds = 0;
+const none = new Float32Array(24).fill(-9), hits = none.slice();   // where stones landed, and when
+let hitAt = 0, seconds = 0;
 
 // ---- where things are ------------------------------------------------------------------------
 /** Every line of words in an element, where it is now. */
@@ -95,7 +96,7 @@ function lay() {
   if (was.rowH !== g.rowH || was.rowY !== g.rowY || was.ground !== g.ground) { strip(); if (was.rowH !== g.rowH) dust(); }
   const d = $("[data-device]").getBoundingClientRect();
   g.phone = [d.left + d.width / 2, d.top + y + d.height / 2, d.width / 2, d.height / 2];
-  g.says = says.map((el) => el.offsetWidth);
+  g.says = says.map((el) => el.offsetWidth); g.quote = says[9].offsetHeight;
   if (was.w !== g.w || !pile) { heap(!pile && !root.classList.contains("seen") && scrollY < innerHeight * 0.5, Boolean(pile)); g.list = cut.list.join(); }
   else {
     const d = g.ground - was.ground, list = cut.list.join();
@@ -128,6 +129,17 @@ function read() {
     return t > g.ground ? h : Math.min(h, Math.max(9, g.ground - b) / (1.2 * Math.exp(-off * off)));
   }, g.big ? 175 : 150)];
 }
+/** In the film the dots pile up where they land, just left of the line. The pile grows with
+ *  what has been cut, but stays under the footage, and its right side stays under what he says
+ *  there. Gives its middle, its spread, its height and its spread on the right. */
+function mound(fill, open) {
+  const lean = Math.max(50, g.w * 0.06), foot = g.rowY + g.rowH / 2, spread = 60 + g.w * (0.1 + 0.2 * fill);
+  const high = 24 + clamp((g.ground - foot - 6) / 1.2 - 24, 0, 170) * Math.sqrt(fill);
+  // How wide it can be on the right and still be under words this deep, this far from the line
+  const under = (deep, off) => { const k = (high * 1.2) / Math.max(12, g.ground - foot - 14 - deep - 10); return k > 1 ? Math.min(spread, (lean + off) / Math.sqrt(Math.log(k))) : spread; };
+  const kept = (raws[9].x + raws[9].w) / total;
+  return [g.cx - lean, spread, high, mix(mix(under(g.quote, 16), under(18, 6), span(fill, kept, kept + 0.12)), spread, open)];
+}
 const over = (x0, y0, x1, y1) => words.some(([l, t, r, b]) => x1 > l && x0 < r && y1 > t && y0 < b);
 const covers = (b) => { const xs = b.wp.map((p) => p[0]), ys = b.wp.map((p) => p[1]); return over(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); };
 
@@ -145,10 +157,10 @@ function strip() {
     o += wide + h * 0.022;
     r.wide += wide + h * 0.022;
   }
-  // How far the strip has gone at each point of the scroll: a beat for the pauses, longer for
-  // the six tries, then faster and faster, and on until the slowest dot has landed (gl.js, DOT_V).
+  // How far the strip has gone at each point of the scroll: a beat for the pauses, a moment for
+  // each try that broke off and a good look at the one that didn't, then faster and faster, and on until the slowest dot has landed (gl.js, DOT_V).
   const end = total + PACE * h * ((190 + Math.sqrt(36100 + 3760 * (g.ground - g.rowY + h / 2))) / 1880);
-  knots = curve([[0, -h * 0.62], [0.05, -h * 0.34], [0.25, raws[4].x - gap * 0.55], [0.58, raws[10].x - gap * 0.3], [0.82, total + h * 0.08], [0.94, end], [1, end]]);
+  knots = curve([[0, -h * 0.62], [0.05, -h * 0.34], [0.25, raws[4].x - gap * 0.55], [0.455, raws[9].x - gap * 0.3], [0.6, raws[10].x - gap * 0.3], [0.82, total + h * 0.08], [0.94, end], [1, end]]);
 }
 /** A smooth curve through points that never goes back (Fritsch and Butland's tangents). */
 function curve(p) {
@@ -376,11 +388,11 @@ function frame(now, dt) {
   }
 
   R.clear();
-  const near = smooth(q), fill = clamp(s / total);
+  const near = smooth(q), fill = clamp(s / total), pileUp = mound(fill, open);
   R.floor({
     ground: g.ground - Math.min(0, top), now: seconds, alpha: (theme() === "dark" ? 1 : 0.7) * (1 - span(-top, 0, vh * 0.3)), ink: colours.dot,
-    heap: [mix(g.heap[0], g.cx - g.w * 0.06 * near, near), mix(g.heap[1], 60 + g.w * (0.1 + 0.2 * fill), near), mix(g.heap[2], 24 + 170 * Math.sqrt(fill), near), mix(!work ? clamp((seconds - born - 0.3) * 1.1) : 0, clamp(0.25 + fill * 3), near)],
-    hits, phone: [g.phone[0], g.phone[1] - y - top, g.phone[2], g.phone[3]],
+    heap: [...[0, 1, 2].map((i) => mix(g.heap[i], pileUp[i], near)), mix(!work ? clamp((seconds - born - 0.3) * 1.1) : 0, clamp(0.25 + fill * 3), near)],
+    right: mix(g.heap[1], pileUp[3], near), hits: near < 0.6 ? hits : none, phone: [g.phone[0], g.phone[1] - y - top, g.phone[2], g.phone[3]],
   });
   const u = { line: g.cx, s, rowY: g.rowYc, fringe: h * 0.52, cell: g.cell, round: 0 };
   R.fall({ ...u, ground: g.ground - Math.min(0, top), pace: h * PACE, show: q >= 1 ? 1 : 0, right: g.w, accent: colours.accent, muted: colours.muted });
@@ -400,10 +412,13 @@ function frame(now, dt) {
   const a = clock(sec), b = left > 0 ? (left === 20 ? "20 clips" : `${left} to go`) : "";
   if (a !== lastOut) nOut.textContent = lastOut = a;
   if (b !== lastIn) nIn.textContent = lastIn = b;
+  // What he says on each clip, or its length. One that would touch the one before it waits, and
+  // the whole sentence waits until there is room for all of it.
+  let edge = -1e5;
   raws.forEach((r, i) => {
     const el = says[i], x0 = g.cx + r.x - s, x1 = x0 + r.w, lw = g.says[i];
-    const x = Math.min(Math.max(x0 + 8, g.cx + 16), Math.max(x1 - lw, r.good ? g.cx + 16 : -1e4)), on = q > 0.97 && lw > 0 && x1 > g.cx + 4 && x0 < g.w && x > g.cx + 6;
-    if (on) put(el, "transform", `translateX(${x.toFixed(1)}px)`);
+    const x = Math.min(Math.max(x0 + 8, g.cx + 16), Math.max(x1 - lw, r.good ? g.cx + 16 : -1e4)), on = q > 0.97 && lw > 0 && x1 > g.cx + 4 && x0 < g.w && x > g.cx + 6 && x > edge && !(r.good && x + lw > g.w - 8);
+    if (on) { put(el, "transform", `translateX(${x.toFixed(1)}px)`); edge = x + lw + 12; }
     put(el, "opacity", on ? "1" : "0");
   });
   flag(gate, "data-on", open > 0);

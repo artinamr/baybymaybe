@@ -3,7 +3,7 @@
 // from it, undo drops the last step, and it is what the address bar carries, so any cut of
 // the page is a link. Nothing is stored.
 import { $, $$, still } from "./loop.js";
-import { cutTo, holding, main, measure, page } from "./page.js";
+import { cutTo, holding, length, main, measure, page } from "./page.js";
 import { setTheme, theme } from "./theme.js";
 import { isEdit, orderOf, without } from "./tokens.js";
 
@@ -165,14 +165,12 @@ export async function set(list, { back = false, top = false, y, quiet = false, r
   heard.forEach((fn) => fn(cut));
   return { was, is: page.total / page.speed };
 }
-/** What the page would measure as this cut, without showing it. */
-export function tryOn(list) {
-  const y = scrollY;
-  draw(list);
-  measure(true);
-  const seconds = page.total / page.speed;
+/** What the page would measure as other cuts, without showing them: fn gets a function that
+ *  says how long a cut would be, and can ask as often as it likes. */
+export function trying(fn) {
+  const y = scrollY, out = fn((list) => { draw(list); return length(); });
   draw(cut.list);
   measure(true);
   if (scrollY !== y) cutTo(y);
-  return seconds;
+  return out;
 }

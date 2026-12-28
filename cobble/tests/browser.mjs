@@ -364,6 +364,27 @@ await test("the film’s words keep clear of its footage, at any size you ask fo
   }
 });
 
+await test("what he says on one clip never runs into the next", {}, async (p) => {
+  for (const [w, h] of [[1440, 900], [1280, 600], [375, 553]]) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.waitForTimeout(500);
+    const r = await p.evaluate(async () => {
+      const box = document.querySelector(".how").getBoundingClientRect(), top = box.top + scrollY, far = box.height - innerHeight, touching = new Set(), said = new Set();
+      const frame = () => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+      for (let i = 0; i <= 90; i++) {
+        scrollTo({ top: top + (far * i) / 90, behavior: "instant" });
+        await frame(); await frame();
+        const on = [...document.querySelectorAll(".says span")].filter((e) => getComputedStyle(e).opacity === "1" && e.textContent);
+        for (const e of on) { const b = e.getBoundingClientRect(); if (e.matches(".good") && (b.right > innerWidth || b.bottom > document.querySelector("[data-dock]").getBoundingClientRect().top)) touching.add("the edge"); said.add(e.textContent); }
+        on.forEach((a, n) => on.slice(n + 1).forEach((b) => { if (a.getBoundingClientRect().right > b.getBoundingClientRect().left) touching.add(`${a.textContent} / ${b.textContent}`); }));
+      }
+      return { touching: [...touching], said: [...said].filter((t) => t.startsWith("“")).length };
+    });
+    assert.deepEqual(r.touching, [], `${w} × ${h}`);
+    assert.equal(r.said, 6, "all six tries are heard");
+  }
+});
+
 await test("one word at a time: that is how the film says it", { hash: "#one-word" }, async (p) => {
   await p.waitForSelector("canvas[data-ready]", { state: "attached" });
   const got = await p.evaluate(async () => {

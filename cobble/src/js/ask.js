@@ -4,7 +4,7 @@
 import { APP_STORE, CTA, FAQ, LINKS, PRICE, usd } from "../content/site.mjs";
 import { $, $$, still, wake } from "./loop.js";
 import { GAP, clipAt, cutTo, page, secs, timeAt, words, main } from "./page.js";
-import { canPop, cut, link, onCut, set, tryOn, without } from "./edits.js";
+import { canPop, cut, link, onCut, set, trying, without } from "./edits.js";
 import { PARTS, say } from "./say.js";
 import { CUTTABLE, orderOf, placeOf } from "./tokens.js";
 import { mood, where } from "./rider.js";
@@ -199,9 +199,12 @@ const WONDER = {
 /** The least that can go, in the order it goes, until the page fits. */
 const SPARE = ["no-pauses", "punchy", "no-wont", "no-people", "no-questions", "no-ask", "no-style", "no-how"];
 function fit(target) {
-  if (target <= 20) return ["15s"];
-  let plan = [], before = tryOn(cut.list.filter((t) => t !== "15s"));
-  const saves = new Map(), length = () => tryOn(plan.reduce((l, t) => [...without(l, t), t], cut.list.filter((t) => t !== "15s")));
+  return target <= 20 ? ["15s"] : trying((long) => search(target, long));
+}
+function search(target, long) {
+  const kept = cut.list.filter((t) => t !== "15s"), saves = new Map();
+  let plan = [], before = long(kept);
+  const length = () => long(plan.reduce((l, t) => [...without(l, t), t], kept));
   for (const t of SPARE) {
     if (before <= target) break;
     if (cut.list.includes(t)) continue;

@@ -25,11 +25,18 @@ export function words(el) {
   return text.trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
 
+// The parts and the gaps that are on the page, and how long each of them lasts.
+const shown = () => $$("[data-clip],[data-pause]", main).filter((el) => !el.closest("[hidden]"));
+const closed = (el) => el.hasAttribute("data-pause") && (document.documentElement.dataset.pauses === "cut" || el.hasAttribute("data-cut"));
+const lasts = (el) => (closed(el) ? 0 : el.hasAttribute("data-pause") ? GAP : Number(el.dataset.fixed) + words(el) / WORDS_A_SECOND);
+/** How long the page is as it stands. Nothing has to be laid out to know that. */
+export const length = () => shown().reduce((t, el) => t + lasts(el), 0) / page.speed;
+
 const heard = [];
 export const onMeasure = (fn) => { heard.push(fn); };
 
 /** Read the page as it is now: what is on it, where, and how long each part takes.
- *  Quietly, when it is only to try something out. */
+ *  Quietly, when nothing has changed and nobody needs to hear about it. */
 export function measure(quiet) {
   const vh = innerHeight, y = scrollY;
   page.vh = vh;
@@ -38,14 +45,10 @@ export function measure(quiet) {
   page.max = Math.max(0, document.documentElement.scrollHeight - vh);
   const dock = $("[data-dock]");
   page.dockTop = dock && !dock.hidden ? vh - dock.offsetHeight : vh;
-  const seen = $$("[data-clip],[data-pause]", main).filter((el) => !el.closest("[hidden]"));
-  const items = seen.map((el) => {
-    const pause = el.hasAttribute("data-pause");
-    const top = el.getBoundingClientRect().top + y;
-    const cut = pause && (document.documentElement.dataset.pauses === "cut" || el.hasAttribute("data-cut"));
-    const seconds = pause ? (cut ? 0 : GAP) : Number(el.dataset.fixed) + words(el) / WORDS_A_SECOND;
-    return { el, pause, cut, id: pause ? "" : el.id || "top", name: el.dataset.clip ?? "", brief: el.dataset.brief ?? "", y0: top, bottom: top + el.offsetHeight, seconds };
-  }).filter((it) => !it.cut);
+  const items = shown().filter((el) => !closed(el)).map((el) => {
+    const pause = el.hasAttribute("data-pause"), top = el.getBoundingClientRect().top + y;
+    return { el, pause, id: pause ? "" : el.id || "top", name: el.dataset.clip ?? "", brief: el.dataset.brief ?? "", y0: top, bottom: top + el.offsetHeight, seconds: lasts(el) };
+  });
   items.forEach((it, i) => { it.y1 = items[i + 1]?.y0 ?? it.bottom; });
 
   // Time is read at a line 40% down the screen; near the very top it slides up to meet it.
