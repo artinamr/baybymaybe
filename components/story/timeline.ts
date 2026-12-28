@@ -64,7 +64,7 @@ export const CARDS: Card[] = [
   { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.68 },
   // (The clock on the wall comes down through this corner between the two.)
   { id: "you", part: "main", in: 13.6, out: 14.08, ground: 0.5 },
-  { id: "you", part: "beat", in: 14.5, out: 14.97 },
+  { id: "you", part: "beat", in: 14.52, out: 14.97 },
   // (While the hands come off the wheel, close by; and gone before something bright goes by behind it.)
   { id: "turn", part: "main", in: 15.29, out: 15.59 },
   { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.25 },
