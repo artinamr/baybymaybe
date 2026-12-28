@@ -751,7 +751,9 @@ class Job:
                 for i, _ in enumerate(pool.map(lambda q: self.stretch(codec, shape, crf, *q, preset), parts)):
                     say(f"  part {i + 1} of {len(parts)}")
         chunks, cur, first, total = [], [], 0, 0
-        target = a.chunk * 1e6
+        # (The lighter film is for thin lines: there a landing waits for every byte that comes before its picture, and so
+        # does a film that changes over to it midway. A second of film in each, more or less.)
+        target = a.chunk * (0.25 if shape is LIGHT else 1) * 1e6
 
         def close():
             nonlocal cur, first
@@ -1299,7 +1301,7 @@ def main():
     p.add_argument("--lift", type=float, default=1.0, help="how far shadows are drawn apart for the encoder (0: not at all); the page takes it back")
     p.add_argument("--dilate", type=int, default=2, help="how far what is near is widened in the depth picture (its own pixels)")
     p.add_argument("--soften", type=float, default=1.1, help="how much the depth picture is softened")
-    p.add_argument("--chunk", type=float, default=1.6, help="size of a chunk, MB")
+    p.add_argument("--chunk", type=float, default=1.2, help="size of a chunk, MB (of the lighter film a quarter of that)")
     p.add_argument("--poster-quality", type=int, default=48)
     p.add_argument("--tape", type=int, default=25, help="quality of the fallback MP4 (CRF)")
     p.add_argument("--way", help="the way in: the pictures before the film's first")

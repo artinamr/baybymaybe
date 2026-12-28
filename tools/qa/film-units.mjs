@@ -29,7 +29,7 @@ const { Reel } = await film("film/reel");
 const { STRAIGHT, Sway } = await film("film/sway");
 const { COUNTS, SECONDS, at, minuteAt } = await film("film/script");
 const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
-const { CARDS, FACT_DELAY, FILM_LEN, RESTS, SPANS, cardOn, dwellAt, journey, travelDuration } = await film("timeline");
+const { CARDS, FACT_DELAY, FILM_LEN, RESTS, SPANS, cardOn, dwellAt, journey, said, travelDuration } = await film("timeline");
 const { CHAPTERS } = await import(new URL("content/story.ts", root).href);
 
 let fails = 0;
@@ -343,6 +343,13 @@ if (doc) {
 
 /* ---- the timeline ---- */
 {
+  // (Every word of the story is on a card, once, in its order.)
+  for (const c of CHAPTERS) {
+    const cards = CARDS.filter((k) => k.id === c.id).map((k) => said(c, k.part));
+    const all = [c.title, c.line, c.beat].filter(Boolean).join(" ");
+    const on = cards.flatMap((k) => [k.title, k.line]).filter(Boolean).join(" ");
+    if (cards.length && on !== all) ok(false, `${c.id}: its cards say "${on}", the story "${all}"`);
+  }
   const words = CARDS.filter((c) => c.out <= c.in);
   const both = CARDS.filter((c, i) => CARDS.some((d, j) => j > i && c.in < d.out && d.in < c.out));
   ok(!words.length && !both.length, `${CARDS.length} cards, never two at a time`);
@@ -371,12 +378,13 @@ if (doc) {
   // (How they come up: app/story/story.css, st-rise and st-up; a word is as good as there after six tenths of a second.)
   const rows = [];
   for (const c of CARDS) {
-    const { title, line, beat, fact } = CHAPTERS.find((k) => k.id === c.id);
-    const main = c.part === "main";
-    const n = words(main ? title : beat);
-    const up = Math.max(0.09 + 0.046 * (n - 1) + 0.62, main && line ? 0.42 + 0.54 : 0);
-    const cut = main && fact ? c.in + FACT_DELAY : c.out;
-    rows.push([`${c.id} ${c.part}`, n + (main ? words(line) : 0), secs(c.in, cut) - up]);
+    const chapter = CHAPTERS.find((k) => k.id === c.id);
+    const { title, line } = said(chapter, c.part);
+    const fact = c.part === "main" ? chapter.fact : null;
+    const n = words(title);
+    const up = Math.max(0.09 + 0.046 * (n - 1) + 0.62, line ? 0.42 + 0.54 : 0);
+    const cut = fact ? c.in + FACT_DELAY : c.out;
+    rows.push([`${c.id} ${c.part}`, n + words(line), secs(c.in, cut) - up]);
     if (cut < c.out) rows.push([`${c.id} finding`, words(fact.text), secs(cut, c.out) - 0.26 - 0.54]);
   }
   const spare = rows.map(([name, n, up]) => [up - 0.8 - 0.28 * n, `${name}: ${n} words, up for ${up.toFixed(1)} s of the ${(0.8 + 0.28 * n).toFixed(1)} they need`]).sort((a, b) => a[0] - b[0]);

@@ -1,4 +1,5 @@
-import { BASE, type Stream } from "./reel";
+import type { Line } from "./line";
+import type { Stream } from "./reel";
 
 /**
  * THE SHELF: the film's encoded pictures, as they arrive. The stream comes in
@@ -22,11 +23,15 @@ type Chunk = {
   /** Where each picture starts in `data` (one more than there are pictures), once the header is in. */
   at: Uint32Array | null;
   stop: AbortController | null;
+  /** When its last bytes came; how often it has failed; and when it may be tried again. */
+  heard: number;
   fails: number;
   again: number;
 };
 
 const LITTLE = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+/** Milliseconds without a byte after which a file is asked for again. */
+const DEAF = 8000;
 
 export type ShelfOptions = {
   /** Encoded bytes kept in memory. */
@@ -42,18 +47,17 @@ export class Shelf {
   private held = 0;
   private closed = false;
   private paused = false;
-  /** Bytes and the seconds they took, the latest counting most. */
-  private got = 0;
-  private took = 0;
-  private last = 0;
   /** Called when more pictures can be had. */
   onMore: () => void = () => {};
   fetched = 0;
+  /** Nothing more will come to it (another film is to take over): what is here is all there is. */
+  halted = false;
   private x = 0;
   private dir = 0;
   private fps: number;
 
   constructor(
+    private line: Line,
     readonly stream: Stream,
     readonly frames: number,
     fps: number,
@@ -71,6 +75,7 @@ export class Shelf {
       got: 0,
       at: null,
       stop: null,
+      heard: 0,
       fails: 0,
       again: 0,
     }));
@@ -87,23 +92,10 @@ export class Shelf {
     return this.chunks[a];
   }
 
-  /** Bytes a second, as they really came (0: nothing has yet). */
-  get rate() {
-    return this.took > 0.02 ? this.got / this.took : this.got ? Infinity : 0;
-  }
-  /** Enough has come to trust that number. */
-  get sure() {
-    return this.fetched > 260e3 && this.took > 0.12;
-  }
-  /** Some more has arrived. (Not counted: the wait for a file's first byte, unless another was on its way.) */
-  private clock(bytes: number, first: boolean) {
-    const now = performance.now();
-    const dt = (now - this.last) / 1000;
-    this.last = now;
-    if (first && dt > 0.05) return;
-    const k = Math.exp(-dt / 3);
-    this.got = this.got * k + bytes;
-    this.took = this.took * k + dt;
+  /** The bytes that come in while a request is on its way: with no more than that to come, the next file is asked for. */
+  private get trail() {
+    const { line } = this;
+    return line.sure ? line.rate * (line.lag + 0.1) : 0;
   }
 
   /** The encoded picture, if it has arrived. */
@@ -157,6 +149,7 @@ export class Shelf {
     this.dir = dir;
     const now = performance.now();
     let coming = 0;
+    let left = 0;
     let next: Chunk | null = null;
     let nextFar = Infinity;
     let worst: Chunk | null = null;
@@ -164,7 +157,12 @@ export class Shelf {
     for (const c of this.chunks) {
       const d = this.far(c);
       if (c.state === "coming") {
+        if (now - c.heard > DEAF * (1 + c.fails)) {
+          this.fail(c);
+          continue;
+        }
         coming++;
+        left += c.bytes - c.got;
         if (d > worstFar) {
           worst = c;
           worstFar = d;
@@ -174,14 +172,21 @@ export class Shelf {
         nextFar = d;
       }
     }
+    // The line has got thin under two of them: the farther one waits until the other is in.
+    if (coming > 1 && worst && this.line.sure && left - (worst.bytes - worst.got) > this.line.least && worst.got < worst.bytes * 0.6) return this.drop(worst);
     if (!next || nextFar > (this.o.spare ? Math.min(reach, 30) : reach)) return;
-    // One at a time, two for what is needed soon (the second is on its way by the time the first is in), three for what is needed now.
     const near = nextFar < 14;
-    if (coming >= (nextFar < 2 ? 3 : near ? 2 : 1)) {
-      // The playhead has jumped: what was on its way to the old place makes room.
-      if (near && worst && worstFar > nextFar + 15) this.drop(worst);
-      else return;
+    if (coming && left > this.trail) {
+      // What is needed first has the line to itself; the next one follows as the last of it comes in.
+      if (nextFar >= worstFar) return;
+      // (The playhead has jumped: what was on its way to the old place makes room.)
+      if (worst && worstFar > nextFar + 15) {
+        this.drop(worst);
+        coming--;
+      }
     }
+    // One at a time of what is far off, two of what is needed soon, three of what is needed now.
+    if (coming >= (nextFar < 2 ? 3 : near ? 2 : 1)) return;
     if (!this.room(next.bytes, nextFar)) return;
     void this.fetch(next, near && nextFar < 6 && !this.o.quiet);
   }
@@ -216,29 +221,33 @@ export class Shelf {
     c.state = "none";
   }
 
+  private fail(c: Chunk) {
+    this.drop(c);
+    // Again in a moment, and more slowly each time.
+    c.fails++;
+    c.again = performance.now() + Math.min(8000, 400 * 2 ** c.fails);
+  }
+
   private async fetch(c: Chunk, urgent: boolean) {
+    // (What an earlier try has left.)
+    this.drop(c);
     c.state = "coming";
+    c.heard = performance.now();
     const stop = (c.stop = new AbortController());
     const data = (c.data = new Uint8Array(c.bytes));
     this.held += c.bytes;
-    const mine = () => c.data === data && !this.closed;
+    const mine = () => c.stop === stop && !this.closed;
     try {
-      const res = await fetch(BASE + c.file, { signal: stop.signal, cache: "force-cache", priority: urgent ? "high" : "low" } as RequestInit);
-      if (!res.ok || !res.body) throw new Error(`${res.status}`);
-      const read = res.body.getReader();
-      let first = true;
-      for (;;) {
-        const { done, value } = await read.read();
-        if (done || !mine()) break;
-        if (c.got + value.length > data.length) throw new Error("longer than it should be");
-        data.set(value, c.got);
-        c.got += value.length;
-        this.fetched += value.length;
-        this.clock(value.length, first);
-        first = false;
+      await this.line.read(c.file, stop.signal, urgent, (part) => {
+        if (!mine()) return;
+        if (c.got + part.length > data.length) throw new Error("longer than it should be");
+        data.set(part, c.got);
+        c.got += part.length;
+        this.fetched += part.length;
+        c.heard = performance.now();
         if (!c.at) this.open(c, data);
         if (c.at) this.onMore();
-      }
+      });
       if (!mine()) return;
       if (c.got !== data.length || !c.at) throw new Error("cut short");
       c.state = "here";
@@ -246,11 +255,7 @@ export class Shelf {
       c.fails = 0;
       this.onMore();
     } catch {
-      if (!mine()) return;
-      this.drop(c);
-      // Again in a moment, and more slowly each time.
-      c.fails++;
-      c.again = performance.now() + Math.min(8000, 400 * 2 ** c.fails);
+      if (mine()) this.fail(c);
     }
   }
 
@@ -275,8 +280,29 @@ export class Shelf {
   pause(on: boolean) {
     this.paused = on;
   }
+  /** The line is wanted for something else: what is on its way stops (unless it is all but in). What has come of it can still be shown. */
+  halt() {
+    this.paused = this.halted = true;
+    const { trail } = this;
+    for (const c of this.chunks) {
+      if (c.state !== "coming" || c.bytes - c.got < trail) continue;
+      c.stop?.abort();
+      c.stop = null;
+      c.state = "none";
+    }
+  }
   get memory() {
     return this.held;
+  }
+  /** Bytes a second of film takes from `x` on: the next few seconds of it, one way. */
+  pull(x: number, dir: number): number {
+    let bytes = 0;
+    let n = 0;
+    for (let c: Chunk | undefined = this.find(x); c && n < 5 * this.fps; c = this.chunks[c.i + (dir < 0 ? -1 : 1)]) {
+      bytes += c.bytes;
+      n += c.end - c.first;
+    }
+    return (bytes / n) * this.fps;
   }
   /** Seconds of film held from `x` on, one way. */
   ahead(x: number, dir: number): number {

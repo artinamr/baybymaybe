@@ -37,7 +37,7 @@ export function chapterAt(P: number): number {
 }
 
 /** When each card shows: [in, out] in P; and how strong the ground behind its words is at its middle (GROUND, if not said). */
-export type Card = { id: ChapterId; part: "main" | "beat"; in: number; out: number; ground?: number };
+export type Card = { id: ChapterId; part: "main" | "second" | "third" | "beat"; in: number; out: number; ground?: number };
 
 /** Enough where the picture is calm. A card over something busier, or brighter, asks for more. */
 export const GROUND = 0.42;
@@ -54,12 +54,16 @@ export const CARDS: Card[] = [
   { id: "website", part: "beat", in: 4.03, out: 4.65 },
   { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.5 },
   { id: "inbox", part: "beat", in: 7.15, out: 7.6, ground: 0.56 },
-  { id: "admin", part: "main", in: 8.0, out: 9.84, ground: 0.66 },
+  // (A beat for each press, up as its stamp comes down, and gone before the camera moves on to the next.)
+  { id: "admin", part: "main", in: 8.0, out: 8.6, ground: 0.3 },
+  { id: "admin", part: "second", in: 8.88, out: 9.31, ground: 0.3 },
+  { id: "admin", part: "third", in: 9.58, out: 9.92, ground: 0.3 },
   { id: "admin", part: "beat", in: 10.0, out: 10.54 },
   { id: "followup", part: "main", in: 10.73, out: 11.79 },
   { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.68 },
-  { id: "you", part: "main", in: 13.4, out: 14.24, ground: 0.5 },
-  { id: "you", part: "beat", in: 14.44, out: 15.0 },
+  // (The clock on the wall comes down through this corner between the two.)
+  { id: "you", part: "main", in: 13.6, out: 14.08, ground: 0.5 },
+  { id: "you", part: "beat", in: 14.5, out: 15.0 },
   { id: "turn", part: "main", in: 15.13, out: 15.73 },
   { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.25 },
   // (Gone before the page's own large words come up behind it.)
@@ -68,7 +72,8 @@ export const CARDS: Card[] = [
   { id: "new-ai", part: "beat", in: 20.93, out: 21.3 },
   { id: "new-platform", part: "main", in: 21.87, out: 23.65 },
   { id: "new-followup", part: "main", in: 23.9, out: 25.6 },
-  { id: "new-you", part: "main", in: 26.15, out: 27.2 },
+  // (Gone, its last third of a second too, before the line comes up behind it.)
+  { id: "new-you", part: "main", in: 26.15, out: 27.03 },
 ];
 
 /** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */
@@ -96,9 +101,9 @@ const STOPS: [number, number][] = [
   // (3.75: the finding has taken the line's place, and this is the time to read it.)
   [2.43, 3.4], [3.2, 4.2], [3.75, 4.3], [4.36, 3.6],
   [5.34, 3.4], [5.98, 2.4], [6.94, 2.6], [7.49, 3.4],
-  [8.44, 3.2], [9.14, 2.2], [9.73, 2.4], [10.25, 3.0],
+  [8.48, 3.2], [9.2, 2.2], [9.84, 2.4], [10.25, 3.0],
   [11.6, 3.8], [12.62, 3.8],
-  [13.9, 3.8], [14.88, 3.2],
+  [13.9, 4.6], [14.88, 3.2],
   [15.38, 4.0], [15.76, 2.2], [17.21, 2.6], [17.98, 4.0],
   [18.45, 4.8], [19.01, 1.8],
   // (20.27: the reply in the picture wants reading too.)
@@ -116,6 +121,17 @@ export function dwellAt(P: number): number {
   let best = STOPS[0];
   for (const s of STOPS) if (Math.abs(s[0] - P) < Math.abs(best[0] - P)) best = s;
   return best[1];
+}
+
+/**
+ * What a card says. (Where a chapter has a "second" card, the sentences of the line under its title are dealt
+ * out: the first stands under it, and the others follow as beats of their own.)
+ */
+export function said(c: { id: ChapterId; title: string; line?: string; beat?: string }, part: Card["part"]): { title: string; line?: string } {
+  if (part === "beat") return { title: c.beat ?? "" };
+  if (!CARDS.some((k) => k.id === c.id && k.part === "second")) return { title: c.title, line: c.line };
+  const each = (c.line?.match(/[^.]+\./g) ?? []).map((s) => s.trim());
+  return part === "main" ? { title: c.title, line: each[0] } : { title: each[part === "second" ? 1 : 2] ?? "" };
 }
 
 /** Where a chapter is entered (the ticks on the bar): its first rest with its first words up. */

@@ -101,6 +101,9 @@ export class Projector {
   private fps: number;
   /** Shown right now: never thrown out. */
   private pins: [number, number] = [-1, -1];
+  /** Pictures that finer ones have taken the place of, since the last frame and before it (what was on the screen may still be needed, to fade from). */
+  private old: Slot[] = [];
+  private older: Slot[] = [];
   /** Enough lies ready: no hurry, only as many pictures as there are in the purse. */
   private easy = false;
   private purse = 0;
@@ -172,7 +175,7 @@ export class Projector {
     }
   }
 
-  /** Another stream of the same film: what is decoded stays. */
+  /** Another stream of the same film: what is decoded stays (until it can be had finer, and there is nothing else to do). */
   change(shelf: Shelf) {
     this.shelf = shelf;
     this.strikes = this.well = 0;
@@ -204,10 +207,10 @@ export class Projector {
     }
     return -1;
   }
-  /** How many pictures in a row are ready from the playhead on, one way. */
-  ready(dir: number, most: number): number {
+  /** How many pictures in a row are ready from the playhead (or from `x`) on, one way. */
+  ready(dir: number, most: number, x = this.x): number {
     const last = this.shelf.frames - 1;
-    let f = dir >= 0 ? Math.floor(this.x) : Math.ceil(this.x);
+    let f = dir >= 0 ? Math.floor(x) : Math.ceil(x);
     let n = 0;
     while (n < most) {
       if (f < 0 || f > last) return most;
@@ -224,6 +227,9 @@ export class Projector {
    */
   want(x: number, dir: number, speed: number, enough = 0) {
     const now = performance.now();
+    this.free.push(...this.older);
+    this.older = this.old;
+    this.old = [];
     this.purse = Math.min(2, this.purse + ((now - this.asked) / 1000) * CALM * this.fps);
     this.asked = now;
     this.x = x;
@@ -246,16 +252,22 @@ export class Projector {
     return d >= -1 ? Math.abs(d) : -d * this.back;
   }
 
-  /** The cheapest picture that is neither here nor coming (-1: all that fit are). */
+  /** Of a lighter film than the one that plays now. */
+  private coarse(s: Slot) {
+    return s.w < this.pic.wide(this.shelf.stream);
+  }
+
+  /** The cheapest picture that is neither here nor coming; or else one that can be had finer (-1: all that fit are here). */
   private missing(): number {
     const last = this.shelf.frames - 1;
+    let poor = -1;
     const s = this.dir < 0 ? -1 : 1;
     let a = s > 0 ? Math.floor(this.x) : Math.ceil(this.x);
     let b = a - s;
     for (let n = this.all - 3; n > 0; ) {
       const inA = a >= 0 && a <= last;
       const inB = b >= 0 && b <= last;
-      if (!inA && !inB) return -1;
+      if (!inA && !inB) break;
       let f: number;
       if (inA && (!inB || this.cost(a) <= this.cost(b))) {
         f = a;
@@ -265,9 +277,13 @@ export class Projector {
         b -= s;
       }
       n--;
-      if (!this.held.has(f) && !this.landing.has(f) && !this.inside.includes(f)) return f;
+      const here = this.held.get(f);
+      if (here && (poor >= 0 || !this.coarse(here))) continue;
+      if (this.landing.has(f) || this.inside.includes(f)) continue;
+      if (!here) return f;
+      poor = f;
     }
-    return -1;
+    return poor;
   }
 
   /** The next key frame on the way, when there is no time for the ones between. */
@@ -297,7 +313,10 @@ export class Projector {
       const room = ((this.all - 3) * this.back) / (1 + this.back);
       if (this.cost(key) > room) return -1;
     }
-    return key;
+    // (And once there is something new to be had: what comes out before it may be here, and its own data not.)
+    let first = key;
+    while (first < m && this.held.has(first)) first++;
+    return this.shelf.has(first) ? key : -1;
   }
 
   pump() {
@@ -333,7 +352,8 @@ export class Projector {
     }
     const now = performance.now();
     if (!this.stuck || this.lastOut > this.stuck) this.stuck = now;
-    if (now - this.stuck < 24 || this.inside.length >= this.queue || this.cost(this.inside[0]) > 12) return;
+    if (now - this.stuck < 24 || this.inside.length >= this.queue) return;
+    if (this.cost(this.inside[0]) > 12 && !(this.shelf.halted && !this.shelf.has(this.run))) return;
     this.stuck = now;
     if (this.run % this.shelf.stream.gop !== 0 && this.next() === this.run && this.shelf.has(this.run)) return;
     this.run = -1;
@@ -362,7 +382,8 @@ export class Projector {
 
   /** A texture for this picture: a free one, or that of the one that matters least (none, if this one does). */
   private place(f: number): Slot | null {
-    if (this.held.has(f) || this.landing.has(f)) return null;
+    const here = this.held.get(f);
+    if ((here && !this.coarse(here)) || this.landing.has(f)) return null;
     return this.free.pop() ?? this.least(this.cost(f) + 0.5);
   }
   /** The texture of the picture that costs the most, if that is more than `most`. */
@@ -409,6 +430,8 @@ export class Projector {
       this.landing.delete(f);
       if (this.closed) return;
       if (how === "in") {
+        const here = this.held.get(f);
+        if (here) this.old.push(here);
         this.held.set(f, slot);
         this.onPicture();
       } else this.free.push(slot);
@@ -428,7 +451,7 @@ export class Projector {
     this.epoch++;
     this.shut();
     this.held.clear();
-    this.free.length = 0;
+    this.free.length = this.old.length = this.older.length = 0;
     this.intake.close();
   }
 }

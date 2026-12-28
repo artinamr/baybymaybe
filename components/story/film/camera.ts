@@ -1,4 +1,5 @@
-import { BASE, type FilmDoc } from "./reel";
+import type { Line } from "./line";
+import type { FilmDoc } from "./reel";
 
 /**
  * THE FILM'S CAMERA, if the footage came with it: where it was, which way it
@@ -21,11 +22,9 @@ export class Camera {
     this.up = up;
   }
 
-  static async load(doc: FilmDoc, signal: AbortSignal): Promise<Camera | null> {
+  static async load(doc: FilmDoc, line: Line, signal: AbortSignal): Promise<Camera | null> {
     if (!doc.camera) return null;
-    const res = await fetch(BASE + doc.camera.file, { signal, cache: "force-cache", priority: "low" } as RequestInit);
-    if (!res.ok) return null;
-    const buf = await res.arrayBuffer();
+    const buf = await (await line.whole(doc.camera.file, signal)).arrayBuffer();
     return buf.byteLength === doc.camera.keys * 36 ? new Camera(buf, doc.camera.keys, doc.camera.up) : null;
   }
   /** The first moment it knows of. */

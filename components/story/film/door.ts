@@ -1,5 +1,6 @@
 import { Intake, type Projector } from "./decode";
 import { clamp01 } from "./ease";
+import type { Line } from "./line";
 import type { Picture, Slot } from "./picture";
 import type { DoorDoc, Stream } from "./reel";
 import { Shelf } from "./shelf";
@@ -38,6 +39,7 @@ export class Door {
   constructor(
     pic: Picture,
     private proj: Projector,
+    line: Line,
     private doc: DoorDoc,
     private stream: Stream,
     /** Every so many of them are kept (a phone: every second). */
@@ -46,7 +48,7 @@ export class Door {
     this.mid = doc.count >> 1;
     this.sway = new Sway(doc.reach);
     this.intake = new Intake(pic);
-    this.shelf = new Shelf(stream, doc.count, 1, { budget: Infinity, spare: false, quiet: true });
+    this.shelf = new Shelf(line, stream, doc.count, 1, { budget: Infinity, spare: false, quiet: true });
     const [codedWidth, codedHeight] = stream.coded;
     this.dec = new VideoDecoder({ output: (f) => this.take(f), error: () => this.stop() });
     this.dec.configure({ codec: stream.codec, codedWidth, codedHeight, optimizeForLatency: false });

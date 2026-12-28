@@ -181,7 +181,14 @@ night, and an encoder is careless with the dark.
 **Two sizes.** The film as it is, and a lighter one of 1280 by 720 (laid out
 the same way in 1280 by 768), at well under half the weight. A window that
 could not show more than about 1,600 pixels across gets the lighter one, and
-so do phones, people who save data and slow lines.
+so do phones, people who save data and slow lines. All that is fetched goes
+through one meter (`line.ts`), and what is needed first has the line to itself
+(`shelf.ts`). When a line gets thin on the way, the film slows down, gently,
+long before it would run out, to the pace the line can hold; it plays out what
+is in hand, and the lighter one goes on from exactly there. So nothing stands
+and nothing is fetched twice. The whole one comes back once the line can bring
+it easily, and at a rest the picture that stands is then taken from it again
+(`player.ts` `thin`, `keepUp`, `hand`, `outgrow`; `film-player.mjs lean`).
 
 **`film.json`** says what there is and what goes with it. Times are seconds
 of film, positions are parts of the picture from its top left corner:
@@ -210,13 +217,14 @@ Files are named by their contents, so a browser may keep them for good;
 
 `run.ts` is the frame loop: the clock, the picture, the words and the sound
 move together. `player.ts` puts the right picture on the screen for where the
-clock stands. `shelf.ts` fetches the encoded film round the playhead, then
-ahead, then the rest. `decode.ts` (WebCodecs) keeps the pictures that matter
-most round the playhead in textures, both ways. `picture.ts` and `glsl.ts`
-draw: plain WebGL2, no library. `reel.ts` reads `film.json`; `curve.ts` its
-tracks; `camera.ts` and `motes.ts` the dust; `posters.ts` the small stand-in
-pictures; `tape.ts` the plain video. `door.ts` is the start screen's picture
-and `sway.ts` the lamp in the hand; `creep.ts` the living rest, `sharp.ts` its
+clock stands. `line.ts` fetches, and knows how fast things come in; `shelf.ts`
+says what of the encoded film comes next: round the playhead, then ahead, then
+the rest. `decode.ts` (WebCodecs) keeps the pictures that matter most round
+the playhead in textures, both ways. `picture.ts` and `glsl.ts` draw: plain
+WebGL2, no library. `reel.ts` reads `film.json`; `curve.ts` its tracks;
+`camera.ts` and `motes.ts` the dust; `posters.ts` the small stand-in pictures;
+`tape.ts` the plain video. `door.ts` is the start screen's picture and
+`sway.ts` the lamp in the hand; `creep.ts` the living rest, `sharp.ts` its
 stills. `clock.ts` is the scroll, `script.ts` the beats, `tally.ts` the
 counters, `dom.ts` the words and controls, `audio.ts` the score.
 
@@ -263,7 +271,10 @@ Rules it keeps:
   breath of the hall's own dark or pale (`story.css` `.st-cards`; how strong,
   each card says for itself: `ground`, `timeline.ts`); the shots leave that
   corner calm. A research finding takes the line's place, so
-  nothing moves when it arrives. On a phone held upright the picture has the
+  nothing moves when it arrives. The admin's line comes a sentence at a time,
+  one to each press, as its stamp comes down (`timeline.ts` `said`): between
+  them the camera moves on, and no words stand while it does.
+  On a phone held upright the picture has the
   upper two thirds and the words stand under it. The turn's answer stands low
   instead, one half on each side of the person who has let go. Ink where the
   picture is light, paper white where it is dark (`timeline.ts` `lightAt`).

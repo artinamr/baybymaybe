@@ -1,5 +1,6 @@
-import { BASE, type RestDoc } from "./reel";
+import { kind, type Line } from "./line";
 import type { Fine, Picture } from "./picture";
+import type { RestDoc } from "./reel";
 
 /**
  * THE SHARP STILLS. The film is 1920 pixels wide; on a large or dense screen a
@@ -25,7 +26,8 @@ export class Stills {
 
   constructor(
     private pic: Picture,
-    private doc: RestDoc
+    private doc: RestDoc,
+    private line: Line
   ) {}
 
   /** The rest at this place in the film (none: -1). */
@@ -96,9 +98,8 @@ export class Stills {
     const one: One = { fine: null, img: null, row: 0, stop, here: false };
     this.have.set(i, one);
     try {
-      const res = await fetch(BASE + this.doc.items[i][1], { signal: stop.signal, cache: "force-cache", priority: "low" } as RequestInit);
-      if (!res.ok) throw new Error(`${res.status}`);
-      const data = await res.blob();
+      const file = this.doc.items[i][1];
+      const data = await this.line.whole(file, stop.signal, kind(file));
       this.fetched += data.size;
       const img = await createImageBitmap(data, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
       const [w, h] = this.doc.size;

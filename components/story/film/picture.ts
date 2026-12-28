@@ -165,11 +165,15 @@ export class Picture {
   }
   /** A slot takes the size of the film that goes into it (it may change midway: see Player). */
   private suit(s: Slot, film: Layout) {
-    const w = Math.min(film.size[0], this.o.most[0]);
+    const w = this.wide(film);
     const h = Math.min(film.size[1], this.o.most[1]);
     if (s.w === w && s.h === h) return;
     this.empty(s);
     Object.assign(s, this.sheets(w, h));
+  }
+  /** How wide it is kept. */
+  wide(film: Layout) {
+    return Math.min(film.size[0], this.o.most[0]);
   }
   /** Bytes in textures. */
   get memory() {

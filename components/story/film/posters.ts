@@ -1,6 +1,7 @@
 import { share } from "./creep";
+import { kind, type Line } from "./line";
 import type { Picture, Slot } from "./picture";
-import { BASE, type FilmDoc } from "./reel";
+import type { FilmDoc } from "./reel";
 
 /**
  * THE STAND-INS: the whole film as small pictures, one for every half second,
@@ -21,6 +22,7 @@ export class Posters {
   constructor(
     private pic: Picture,
     doc: FilmDoc,
+    private line: Line,
     private signal: AbortSignal
   ) {
     this.d = doc.posters!;
@@ -53,9 +55,7 @@ export class Posters {
   private async fetch(q: Sheet) {
     q.busy = true;
     try {
-      const res = await fetch(BASE + q.file, { signal: this.signal, cache: "force-cache", priority: "low" } as RequestInit);
-      if (!res.ok) throw new Error();
-      q.blob = await res.blob();
+      q.blob = await this.line.whole(q.file, this.signal, kind(q.file));
     } catch {
       q.fails++;
     }

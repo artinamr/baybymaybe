@@ -653,21 +653,38 @@ const run = {
         const f = (now) => {
           requestAnimationFrame(f);
           const s = window.__story.state();
-          window.__log.push([now, s.kind, s.codec]);
+          window.__log.push([now, s.kind, s.codec, s.t]);
         };
         requestAnimationFrame(f);
       });
-      const t0 = Date.now();
-      while (Date.now() - t0 < 45000 && (await wide(page))[0] === was[0]) {
-        await page.mouse.wheel({ deltaY: 160 });
-        await sleep(60);
-      }
+      const on = async (seconds, until) => {
+        const t0 = Date.now();
+        while (Date.now() - t0 < seconds * 1000 && !(until && until(await wide(page)))) {
+          await page.mouse.wheel({ deltaY: 160 });
+          await sleep(60);
+        }
+        return (Date.now() - t0) / 1000;
+      };
+      const after = await on(20, (w) => w[0] !== was[0]);
       const now = await wide(page);
-      const after = (Date.now() - t0) / 1000;
-      await sleep(4000);
+      await on(5);
       const log = await page.evaluate(() => window.__log);
-      ok(was[1] === Math.max(...was[2]) && now[1] === Math.min(...now[2]), `30 Mbit/s, then 4, scrolling on: ${was[0]}, then ${now[0]} after ${after.toFixed(0)} s`);
+      ok(was[1] === Math.max(...was[2]) && now[1] === Math.min(...now[2]), `30 Mbit/s, then 4, scrolling on: ${was[0]}, then ${now[0]} after ${after.toFixed(1)} s`);
       ok(log.every((l) => l[1] !== "none"), `never nothing: ${[...new Set(log.map((l) => l[1]))].map((k) => `${k} ${((log.filter((l) => l[1] === k).length / log.length) * 100).toFixed(0)}%`).join(", ")}`);
+      // How long it as good as stood (under a fifth of its own pace, a second at a time) though the reader went on.
+      let stood = 0;
+      let from = null;
+      for (let i = 0, k = 0; i < log.length; i++) {
+        while (log[i][0] - log[k][0] > 1000) k++;
+        if (log[i][0] - log[0][0] < 1000) continue;
+        if (log[i][3] - log[k][3] < 0.2) from ??= log[k][0];
+        else from = null;
+        if (from !== null) stood = Math.max(stood, (log[i][0] - from) / 1000);
+      }
+      ok(stood < 3, `it stood for ${stood.toFixed(1)} s at the longest`);
+      await at(60);
+      const back = await on(45, (w) => w[1] === Math.max(...w[2]));
+      ok((await wide(page))[1] === Math.max(...was[2]), `the line gets better: the whole film again after ${back.toFixed(0)} s`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Pill } from "@/components/chrome/Pills";
 import { CHAPTERS, CONTROLS, COUNTER, DOOR, ENDING, SOURCES, type StoryChapter } from "@/content/story";
-import { CARDS, FILM_LEN, SPANS, entry } from "./timeline";
+import { CARDS, FILM_LEN, SPANS, entry, said, type Card as CardAt } from "./timeline";
 import { cmd, early, events, film } from "./store";
 import { setSound, SoundIcon } from "./StoryBar";
 
@@ -57,13 +57,14 @@ function Halves({ text }: { text: string }) {
 }
 
 /** One card: what it says, and under it what that means. (Where we are is on the bar below it.) */
-function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
+function Card({ c, part }: { c: StoryChapter; part: CardAt["part"] }) {
   const key = `${c.id}-${part}`;
-  if (part === "beat") {
+  const { title, line } = said(c, part);
+  if (part !== "main") {
     return (
       <div className="st-card st-card-beat" data-card={key} data-ch={c.id}>
         <p className="st-t">
-          {c.id === "turn" ? <Halves text={c.beat ?? ""} /> : <Words text={c.beat ?? ""} />}
+          {c.id === "turn" ? <Halves text={title} /> : <Words text={title} />}
         </p>
       </div>
     );
@@ -72,12 +73,12 @@ function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
     <div className="st-card" data-card={key} data-ch={c.id}>
       <div className="st-card-a">
         <p className="st-t">
-          <Words text={c.title} />
+          <Words text={title} />
         </p>
       </div>
-      {c.line ? (
+      {line ? (
         <div className="st-card-b">
-          <p className="st-l">{c.line}</p>
+          <p className="st-l">{line}</p>
           {c.fact ? (
             <div className="st-fact">
               <p className="st-fact-t">{c.fact.text}</p>
