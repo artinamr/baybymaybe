@@ -231,7 +231,7 @@ class Inbox:
         ink = m.image(os.path.join(M.PRINT, "badge.png"), uv, data=True, interp="Cubic", ext="EXTEND")
         n = m.noise(4, 7, 0.6)
         c = m.mix(ink, m.mix(n, (0.62, 0.018, 0.012), (0.72, 0.028, 0.018)), (0.86, 0.84, 0.80))
-        m.bsdf(c, m.ramp(n, 0.07, 0.16), coat=1.0, coat_rough=0.03, emit=c, emit_strength=0.30)
+        m.bsdf(c, m.ramp(n, 0.07, 0.16), coat=1.0, coat_rough=0.03, emit=c, emit_strength=m.mixf(ink, 0.15, 0.55))
         self.bn = v
         return m.done()
 

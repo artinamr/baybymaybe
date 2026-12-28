@@ -24,6 +24,11 @@ import timeline as TM
 import world as WD
 
 A = dict(a.split("=", 1) for a in L.argv() if "=" in a)
+if "tool" in A:          # (the farm runs only this file: tool=jolts hands over to tools/jolts.py)
+    import runpy
+
+    runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", A["tool"] + ".py"), run_name="__main__")
+    sys.exit(0)
 OUT = os.path.abspath(A["out"])
 W = int(A.get("w", 960))
 SPP = int(A.get("spp", 16))
