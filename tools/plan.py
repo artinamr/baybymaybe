@@ -23,7 +23,7 @@ END = 160
 FAST = 24      # pixels a sixtieth of a second: above this every picture is rendered
 # Where something in the picture moves fast by itself: (from, to, one in so many)
 MUST = [
-    (-3.2, 0.0, 1),        # the way in
+    (-4.0, 0.0, 1),        # the way in
     (86.4, 96.6, 1),       # the storm
     (113.2, 114.2, 1),     # night falls, and what was written goes
     (117.2, 118.6, 1),     # and it is day again

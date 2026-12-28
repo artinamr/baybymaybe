@@ -10,6 +10,8 @@ for k in ("bpy", "bmesh", "mathutils", "mathutils.noise"): sys.modules[k] = Magi
 import numpy as np
 import camera as CAM
 import cards as K
+import crowd as CR
+import flow as FL
 import newline as NL
 import sam as SM
 import timeline as TM
@@ -92,7 +94,11 @@ def box(x0, x1, y, z0, z1):
 
 
 # The old works, as boxes in the hall (a function of t where it moves).
-tower = lambda t: box(-9.6, -7.7, 0.35, 1.0, 3.0 + 7.3 * float(np.clip(TM._night(t), 0, 1)))
+_land = np.sort(FL.Night(*[np.zeros(FL.N)] * 3).land)
+def tower(t):
+    """The pile in the in-tray, as high as it is at t."""
+    n = float(np.interp(t, _land, np.arange(len(_land)))) - FL.SLIDERS * float(TM._s5((t - TM.SLIDE - 0.3) / 0.9))
+    return box(-9.6, -7.7, 0.35, 1.0, FL.TRAY + FL.DZ * n + 0.25)
 OLD = [
     ("phone", box(-22.9, -17.6, 0.0, 0.9, 11.2), 16.4, 26.4), ("inbox", tower, 33.2, 42.6),
     ("admin", box(5.9, 9.1, -0.4, 0.9, 8.4), 45.0, 48.0), ("admin", box(11.4, 14.6, -0.4, 0.9, 8.4), 48.9, 51.6), ("admin", box(16.9, 20.1, -0.4, 0.9, 8.4), 52.4, 56.6),
@@ -114,6 +120,13 @@ def spots():
     return out
 
 
+def counts():
+    """When each of a thing happens, for the sound and the numbers on the page."""
+    r = lambda v: [round(float(x), 2) for x in sorted(v)]
+    c = CR.Crowd()
+    return dict(page=[round(16.2 + i, 2) for i in range(10)], website=r(c.off[c.go]), mail=r(_land[1:]), followup=r(FL.ends().when), undo=[89.72, 90.20, 90.68, 91.16])
+
+
 def main():
     out = sys.argv[1]
     m = dict(
@@ -126,6 +139,9 @@ def main():
         spots=spots(),
         paper=[29.15, 29.6],
         depth=dict(near=0.7, far=90.0, curve="log"),
+        counts=counts(),
+        # The start screen: how far the lamp swings (degrees), where its light falls in the picture, what it hangs from, the camera.
+        door=dict(reach=16, focus=[0.6, 0.42], lamp=dict(pivot=[0, -2.3, 19.0], hang=11.5), camera=dict(eye=[5.4, -15.6, 2.1], at=[-3.6, 1.3, 4.75], across=53)),
         camera=camera(), up="z")
     json.dump(m, open(out, "w"), separators=(",", ":"))
     print(out, round(os.path.getsize(out) / 1024), "KB", {k: len(v) for k, v in m.items() if hasattr(v, "__len__")})

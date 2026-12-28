@@ -25,7 +25,18 @@ JOBS = [
     ("Nina", "Deck, 40 m²", "9:15pm"), ("Luca", "Fence, 32 m", "10:02pm"), ("Freya", "Planter boxes", "11:20pm"), ("Tane", "Boundary fence", "1:10am"),
     ("Bella", "Deck repair", "3:12am"), ("Leo", "Clothesline deck", "5:55am"), ("Grace", "Courtyard deck", "7:08am"), ("Noah", "Privacy screen", "8:30am"),
 ]
-COLS, ROWS = 8, 4
+# The ones that come in on the belt round Sam's, in the order they come, three a minute (flow.py: the first is number -28).
+EVENING = [
+    ("Nikau", "Deck, 18 m²", "7:31pm"), ("Sophie", "Gate and latch", "7:32pm"), ("Arjun", "Pool deck", "7:32pm"), ("Moana", "Front steps", "7:32pm"),
+    ("Ben", "Fence, 24 m", "7:33pm"), ("Chloe", "Trellis", "7:33pm"), ("James", "Deck repair", "7:33pm"), ("Leilani", "Balcony rail", "7:34pm"),
+    ("George", "Bike shed", "7:34pm"), ("Lucy", "Side gate", "7:34pm"), ("Rawiri", "Carport", "7:35pm"), ("Emma", "Deck, 14 m²", "7:35pm"),
+    ("Vikram", "Retaining wall", "7:35pm"), ("Rose", "Raised beds", "7:36pm"), ("Pita", "Boundary fence", "7:36pm"), ("Jess", "Outdoor stairs", "7:36pm"),
+    ("Theo", "Pergola", "7:37pm"), ("Mere", "New deck, 28 m²", "7:37pm"), ("Harry", "Fence repair", "7:37pm"), ("Alice", "Deck oil", "7:38pm"),
+    ("Ivy", "Window seat", "7:38pm"), ("Caleb", "Ramp and rail", "7:38pm"), ("Yuki", "Screen fence", "7:38pm"), ("Daniel", "Deck extension", "7:39pm"),
+    ("Olivia", "Handrail", "7:39pm"), ("Tui", "Deck stain", "7:39pm"), ("Amelia", "Garden gate", "7:40pm"), ("Manaia", "New deck, 36 m²", "7:40pm"),
+    ("Jonah", "Courtyard deck", "7:40pm"), ("Harriet", "Planter boxes", "7:41pm"), ("Arlo", "Fence, 40 m", "7:41pm"), ("Maeve", "Privacy screen", "7:41pm"),
+]
+COLS, ROWS = 8, 8
 CW, CH = 1024, 711  # one tile's face, 0.72 x 0.50 m
 
 
@@ -65,7 +76,7 @@ def tile_face(d, x, y, name, job, foot, k=1.0):
 def atlas():
     im = Image.new("L", (COLS * CW, ROWS * CH), 255)
     d = ImageDraw.Draw(im)
-    for i, (n, j, t) in enumerate(JOBS):
+    for i, (n, j, t) in enumerate(JOBS + EVENING):
         tile_face(d, (i % COLS) * CW, (i // COLS) * CH, n, j, t)
     im.save(os.path.join(OUT, "jobs.png"), optimize=True)
 

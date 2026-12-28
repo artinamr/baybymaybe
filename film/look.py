@@ -56,6 +56,8 @@ class Rig:
         self.mwall = L.light("moon.wall", "AREA", (0, 8.5, 17.6), 700, L.kelvin(8600), 60, 4, look=(0, 15, 5), coll=c, spread=140)
         self.mback = L.light("moon.back", "AREA", (6, 10.5, 17.8), 900, L.kelvin(8200), 60, 3, look=(0, -8, 0), coll=c, spread=110)
         self.sun = L.light("sun", "SUN", (0, 0, 40), 1.0, (1, 1, 1), 1.0, look=(0, 0, 0), coll=c)
+        # In the storm, one light finds the person.
+        self.key = L.light("eye.key", "SPOT", (0.0, -2.33, 18.0), 1.0, L.kelvin(4700), 0.3, look=(0.04, -2.30, 0.9), spot=8.4, blend=0.75, coll=c)
         # The evening sky, through the roof.
         self.sky = L.light("sky.top", "AREA", (0, -7, 18.3), 1.0, (1, 1, 1), 112, 42, look=(0, -7, 0), coll=c, spread=150)
         for o in (self.mwall, self.mback, self.sky):
@@ -241,6 +243,9 @@ def at(t, w):
     r.mback.data.energy = 900 * moon * (1 + 1.2 * wide + 2.0 * storm)
     for o in (r.moon, r.mwall, r.mback):
         o.hide_render = moon < 1e-3
+    k = ss(t, 88.8, 89.6) * (1 - ss(t, 90.6, 91.9))
+    r.key.data.energy = 30000.0 * k
+    r.key.hide_render = k < 1e-3
     # --- the louvres: night, a crack; then they open, from the middle out --------------
     sd, warm, e = sun_at(t)
     n = len(h.blade_x)
@@ -266,6 +271,8 @@ def at(t, w):
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
     r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 2.05 * (1 - 0.45 * late), q))
+    if 88 < t < 97:
+        h.fog(s5(t, 90.7, 91.9), (0.62, 0.78, 1.0), 0.012 + 0.20 * q)
     # --- the finishes ------------------------------------------------------------------------
     M.turn(ss(t, 89.6, 95.2) if t < 100 else 1.0)
     M.shed(ss(t, 87.2, 89.4))

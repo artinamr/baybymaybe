@@ -26,6 +26,7 @@ from mathutils import Matrix, Vector
 import lib as L
 import mats as M
 import prints_new as PN
+import storm as ST
 import tile as TL
 from lib import Rx, Ry, Rz, S, T
 
@@ -189,6 +190,11 @@ def flow(t):
 
 def speed(t):
     return np.interp(np.asarray(t, float), _tg, _vg)
+
+
+def opens(x):
+    """When the floor opens for the line at a place x: as soon as the last tile there is down."""
+    return np.maximum(92.52, ST.front(np.hypot(np.asarray(x, float) - ST.CX, LINE_Y - ST.CY)) + 0.47)
 
 
 def sam_s(t):
@@ -822,7 +828,8 @@ class NewLine:
         self.t_door = float(np.interp(s_at(PHONE_X), sam_s(tt), tt))   # Sam's tile is in the doorway
         self.up = {}          # stations: name -> (object, how far down it hides, k from, k to)
         self.shut = []        # the slides that close the floor behind them
-        self.k = None
+        self.k = self.whole = None
+        self.plates = []      # what the stations stand in: (object, where along the hall)
         self.materials()
         self.band()
         self.phone()
@@ -871,6 +878,7 @@ class NewLine:
         """
         me = plate("inlay", [rrect(w, d, 0.09)] + ([rrect(slot[0], slot[1], slot[2] if len(slot) > 2 else 0.012, c, seg=5) for c in at] if slot else []), 0.12, 0.010, 3, (self.por,))
         e = self.rig(name + ".foot", (x, y, FLOOR + lid - 0.06))
+        self.plates.append((e, x))
         e.rotation_euler = (0, 0, turn)
         self.add(name + ".plate", me, e, turn=(math.radians(-90), 0, 0))
         if slot:
@@ -927,7 +935,9 @@ class NewLine:
             self.lips.append((self.add("lip", me), np.array([v.co[:] for v in me.vertices]), len(q), sgn))
         P = p.copy()
         P[:, 2] = FLOOR + 0.0015
+        P[:, 2] = FLOOR + 0.0068
         self.slot = self.add("slot", loft("slot", P, h, np.array([(0.05, 0.0), (-0.05, 0.0), (-0.05, -0.001), (0.05, -0.001)]), np.array([(0, 1), (0, 1), (0, -1), (0, -1)]), (self.gap,)))
+        self.slotv = np.array([v.co[:] for v in self.slot.data.vertices])
         self.xy = p[:, :2].copy()
         # The fins: between the stations, never in front of one.
         gap = (SHEET_X[0] + SHEET_X[1]) / 2
@@ -1453,8 +1463,7 @@ class NewLine:
 
     def lift(self, x):
         """How far up (0..1) the band is over a place x, for the rise's own number."""
-        c = 0.10
-        a = 0.03 + 0.36 * (np.sqrt((np.asarray(x) / 49.0) ** 2 + c * c) - c) / (math.sqrt(1 + c * c) - c)
+        a = (np.maximum(opens(x) + 0.52, 93.12) - B["rise"][0]) / (B["rise"][1] - B["rise"][0])
         u = np.clip((self.k - a) / 0.30, 0, 1)
         return u * u * u * (u * (6 * u - 15) + 10)
 
@@ -1465,7 +1474,12 @@ class NewLine:
         z = L.lerp(self.REST, TOP - BAND_H / 2, self.lift(x))
         return z, -math.pi / 2 * (1 - L.smoothstep(z, 1.30, TOP - BAND_H / 2 - 0.05))
 
-    def rise(self, k):
+    def come(self, x, t):
+        """0..1: how far the floor has opened at a place x (the slot parts, the plates grow, the names come up)."""
+        u = np.clip((t - opens(x)) / 0.50, 0, 1)
+        return u * u * u * (u * (6 * u - 15) + 10)
+
+    def rise(self, k, t=1e9):
         """
         0..1. The jobs lie in the floor, print up, a hair from a long slot. Out
         of the slot comes the band, on edge, like a blade; it lifts from the
@@ -1476,9 +1490,14 @@ class NewLine:
         runs out along the thread.
         """
         k = float(np.clip(k, 0, 1))
-        if self.k == k:
+        came = self.come(self.bx, t)
+        whole = bool(came.min() >= 1)
+        if self.k == k and self.whole and whole:
             return
-        self.k = k
+        self.k, self.whole = k, whole
+        for e, x in self.plates:
+            v = max(1e-3, float(self.come(x, t)))
+            e.scale = (v, v, 1)
         z, a = self.carried(self.bx)
         left = np.stack([-np.sin(self.bh), np.cos(self.bh)], 1)
         c, sn = np.cos(a)[:, None], np.sin(a)[:, None]
@@ -1491,12 +1510,20 @@ class NewLine:
             o.data.vertices.foreach_set("co", A.ravel())
             o.data.update()
         # Its slot closes once it is well clear.
-        shut = L.smoothstep(z, 1.7, 3.0)
+        shut = np.maximum(L.smoothstep(z, 1.7, 3.0), 1 - np.clip((came - 0.35) / 0.65, 0, 1))
         for o, V, n, sgn in self.lips:
             A = V.copy()
             A[:, :2] -= np.repeat(left * (sgn * 0.0455 * shut)[:, None], n, 0)
+            A[:, 2] -= np.repeat(0.018 * (1 - np.clip(came / 0.35, 0, 1)), n)       # (at first they are under the floor)
             o.data.vertices.foreach_set("co", A.astype(np.float32).ravel())
             o.data.update()
+        A = self.slotv.copy()
+        n = len(A) // len(z)
+        mid = np.repeat(self.xy, n, 0)
+        A[:, :2] = mid + (A[:, :2] - mid) * np.repeat(1 - shut, n)[:, None]
+        A[:, 2] -= np.repeat(0.02 * (shut > 0.995), n)
+        self.slot.data.vertices.foreach_set("co", A.astype(np.float32).ravel())
+        self.slot.data.update()
         self.slot.hide_render = bool(shut.min() > 0.999)
         # The fins, under it.
         z, a = self.carried(self.fp[:, 0])
@@ -1506,8 +1533,9 @@ class NewLine:
         at = lambda zz: np.stack([self.fp[:, 0], self.fp[:, 1], zz], 1)
         self.fins.set(pos=at(under - self.finh - 0.004), rot=q)
         self.pads.set(pos=at(under - 0.003), rot=q)
-        self.feet.set(pos=at(np.full(n, FLOOR + 0.0)), rot=q)
-        self.gaps.set(pos=at(np.full(n, FLOOR + 0.0245)), rot=q)
+        size = np.repeat(np.maximum(1e-3, self.come(self.fp[:, 0], t))[:, None], 3, 1)
+        self.feet.set(pos=at(np.full(n, FLOOR + 0.0)), rot=q, size=size)
+        self.gaps.set(pos=at(np.full(n, FLOOR + 0.0245)), rot=q, size=size)
         # The stations: up, a finger past, and down on to their seats.
         self.seat = {}
         for name, (e, z0, deep, a, b) in self.up.items():
@@ -1546,7 +1574,7 @@ class NewLine:
         t = float(t)
         g = self.gain
         a, b = B["rise"]
-        self.rise((t - a) / (b - a) if rise is None else rise)
+        self.rise((t - a) / (b - a) if rise is None else rise, t if rise is None else 1e9)
         night = float(night_at(t))
         wake = self.wake
         ss = lambda x0, x1: float(L.smoothstep(t, x0, x1))
@@ -1650,7 +1678,9 @@ class NewLine:
             sit = float(L.smoothstep(u, D * 0.92, D + 0.45))
             AP[2] = RIDE - (GAP - 0.001) * sit
             AQ = np.array([1.0, 0, 0, 0])
-        self.line.set(pos=P, rot=Q, size=size, id=self.tid, tone=self.ttone, glow=np.zeros(self.n))
+        c = self.come(P[:, 0], t)
+        P[:, 2] -= 0.016 * (1 - np.clip(c / 0.4, 0, 1))           # (a blank tile of the floor, until its name comes up)
+        self.line.set(pos=P, rot=Q, size=size, id=self.tid + 0.45 * (1 - np.clip((c - 0.25) / 0.75, 0, 1)), tone=self.ttone, glow=np.zeros(self.n))
         m["jobs"].set(warm=ss(150.9, 154.2))        # as the great door opens
         m["aroha"].set(wipe=ss(B["ask"], B["ask"] + 0.55), lamp=ASKED * ss(B["ask"] - 0.05, B["ask"] + 0.60) * (1 - ss(116.9, 118.2)))
         self.aroha.location = AP
@@ -1659,6 +1689,7 @@ class NewLine:
         p, h = ribbon(np.array([sam_s(t)]))
         P, Q = self.stand(p, h)
         self.sam.location = P[0]
+        self.sam.hide_render = 89 < t < 95.4            # (it is still in the wind)
         self.sam.rotation_mode = "QUATERNION"
         self.sam.rotation_quaternion = Q[0]
         i, j, w, q0, q1 = self.words(t)
@@ -1685,7 +1716,7 @@ class NewLine:
         out = -np.sin(a) * d
         P[:, 0] -= np.sin(h) * out
         P[:, 1] += np.cos(h) * out
-        lie = FLOOR + 0.0025 - TL.D / 2
+        lie = FLOOR + 0.0085 - TL.D / 2                 # (proud of its neighbours, which lie a hair askew)
         u = (z + d * np.cos(a) - lie) / 0.022
         P[:, 2] = lie + 0.022 * np.logaddexp(0.0, u)
         q = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (len(p), 1)), h), L.quat_axis(np.tile([1.0, 0, 0], (len(p), 1)), a))

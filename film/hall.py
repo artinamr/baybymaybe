@@ -69,6 +69,11 @@ class Hall:
         riv += [(x, y0 - 0.047, DECK - 0.055) for x in np.arange(X0 + 0.3, DECK_X1, 0.38)]
         L.bolts("deck.rivets", riv, 0.017, 0.012, "-Y", lac, d, hexed=False)
 
+    def fog(self, k, rgb, e):
+        """How far the shade has closed over the pit (0..1), its colour and strength."""
+        c, s, f = self.mist
+        c.default_value, s.default_value, f.default_value = (*rgb, 1), float(e), float(k)
+
     # ------------------------------------------------------------------
     def wall(self):
         c = self.c
@@ -97,6 +102,15 @@ class Hall:
             o.location = (ix, iy, DECK)
         drum = L.lathe("islanddrum", [(ir - 0.03, -0.012), (ir - 0.03, -0.05), (ir - 0.10, -0.09), (0.42, -0.20), (0.30, -0.42), (0.30, -20.0)], 96, mats=[M.lacquer()])
         L.obj("islanddrum", drum, p).location = (ix, iy, DECK)
+        # What the pit fills with once everything is down in it: a soft shade, wall to wall, so
+        # the gaps between the tiles go from night to evening with everything else.
+        fm = L.Mat("mist")
+        em, tr, mx = fm.node("ShaderNodeEmission"), fm.node("ShaderNodeBsdfTransparent"), fm.node("ShaderNodeMixShader")
+        self.mist = em.inputs[0], em.inputs[1], mx.inputs[0]
+        fm.nt.links.new(tr.outputs[0], mx.inputs[1])
+        fm.nt.links.new(em.outputs[0], mx.inputs[2])
+        fm.surface(mx.outputs[0])
+        L.obj("mist", L.box("mist", X1 - X0, WALL_Y - SOUTH_Y, 0.02, 0, 1, [fm.done()]), p).location = (0, (WALL_Y + SOUTH_Y) / 2, -5.6)
         q.hide_render = True
         p.hide_render = True
         for s in (-1, 1):
@@ -232,7 +246,7 @@ class Hall:
         L.autosmooth(shade, 40)
         collar = L.lathe("collar", [(0.09, 0.47), (0.098, 0.465), (0.098, 0.45), (0.09, 0.445)], 40, mats=[M.brass()])
         bulb = L.lathe("bulb", [(1e-3, -0.055), (0.05, -0.045), (0.085, -0.01), (0.092, 0.03), (0.07, 0.08), (0.036, 0.13), (0.034, 0.2)], 32)
-        flex = L.lathe("flex", [(0.011, 0.55), (0.011, 14.0)], 8, mats=[M.lacquer()])
+        flex = L.lathe("flex", [(0.008, 0.55), (0.008, 14.0)], 8, mats=[M.lacquer()])
         self.lampo = []
         warm = L.kelvin(3550)
         for i, (x, z) in enumerate(LAMPS):
@@ -394,12 +408,15 @@ class Board:
     # ------------------------------------------------------------------
     def script(self, says):
         """
-        says: [(when, text for the middle row or a list of rows, day)]. Works out
-        every flap that falls: each letter runs through a few others first.
+        says: [(when, text for the middle row or a list of rows, day, how)]. Works out every flap
+        that falls. how: "words", each letter runs through a few others first; "clock", each one
+        that changes turns straight over to the next.
         """
         rng = np.random.default_rng(4)
+        lag = np.random.default_rng(6).uniform(0, 0.030, self.n)
         self.ev = [[(-1e9, 0, 0.0)] for _ in range(self.n)]  # (when it starts to fall, the glyph it shows, day)
-        for when, text, day in says:
+        for when, text, day, *how in says:
+            clock = bool(how) and how[0] == "clock"
             rows = text if isinstance(text, (list, tuple)) else ["", text, ""]
             for r, s in enumerate(rows):
                 s = s.upper()
@@ -411,6 +428,9 @@ class Board:
                     g = GI[ch]
                     t, cur, cd = self.ev[k][-1]
                     if g == cur and cd == day:
+                        continue
+                    if clock:
+                        self.ev[k].append((max(when + float(lag[k]), t + self.FLIP * 1.05), g, day))
                         continue
                     steps = int(rng.integers(3, 8)) if (g or cur) else int(rng.integers(1, 3))
                     t0 = when + 0.028 * abs(cidx - 6.5) * 2 + 0.05 * abs(r - 1) + rng.uniform(0, 0.16)

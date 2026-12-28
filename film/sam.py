@@ -4,14 +4,15 @@ import os
 import numpy as np
 
 import crowd as CR
+import flow as FL
 import lib as L
 import oldpaths as OP
 import tile as TL
 import timeline as TM
 
 Y = TM.LINE_Y
-SLOT_A = -9   # its place on the first belt
-SLOT_B = 39   # and on the second
+SLOT_A = FL.SAM_A  # its place on the first belt
+SLOT_B = FL.SAM_B  # and on the second
 
 
 def ss(t, a, b):
@@ -28,16 +29,19 @@ def qy(a):
     return np.array([np.cos(a / 2), 0, np.sin(a / 2), 0])
 
 
-SEAT = (CR.X0 - CR.RP * CR.SAM_ROW, Y + (CR.SAM_LANE - (CR.LANES - 1) / 2) * CR.LP)
-JOIN = 14.9      # leaves the single belt for the platform
-SIT = 17.7       # stands in the queue
-GO = 26.75       # the shutter is up
-THROUGH = 28.55  # on the climbing belt
-TOP = 32.35      # over the top
-LAND = TOP + 0.10 + np.sqrt(2 * 6.95 / 9.81)
-TRAY = 2.235     # the tray's floor
-OUT = 42.35      # pushed out at the bottom
-UP = 43.35       # and stood up on the belt
+ME = FL.Q.sam
+SEAT = tuple(FL.SEAT)
+JOIN = float(FL.ARR[ME])  # leaves the single belt for the platform
+SIT = float(FL.SIT[ME])  # stands in the queue
+GO = 26.0  # the shutter is up
+THROUGH = FL.THROUGH  # in a shoe of the climbing belt
+_tt = np.linspace(28, 36, 8001)
+TOP = float(np.interp(OP.CLIMB.len, FL.climb(_tt), _tt))  # over the top
+HANG = 0.03
+TRAY = FL.TRAY  # the tray's floor
+_z0, _z1 = OP.CLIMB.p[-1, 1] + FL.STAND, TRAY + TL.D / 2
+LAND = TOP + HANG + float(np.sqrt(2 * (_z0 - _z1) / FL.G))
+OUT = float(FL.starts_out(SLOT_B))  # pushed out at the bottom
 _fall = None
 
 
@@ -51,13 +55,13 @@ def fall():
     return _fall
 
 
-TIP = 62.05       # its middle comes to the last roller
+TIP = 62.05       # its middle comes to the edge
 DROP = 63.55      # and over it goes
-EDGE = (27.45, TM.RAMP[2])  # what it pivots on
+EDGE = (27.45, TM.RAMP[2])  # what it pivots on: the lip of the last plate
 
 
 def teeter(w):
-    """Standing on the last roller, w seconds after TIP: position, turn."""
+    """Standing on the lip, w seconds after TIP: position, turn."""
     T = DROP - TIP
     u = np.clip(w / T, 0, 1)
     a = 0.115 * np.sin(2 * np.pi * w / 0.98) * np.exp(-(((w - 0.52) / 0.34) ** 2)) + 0.92 * u ** 5.2
@@ -66,6 +70,12 @@ def teeter(w):
     x = EDGE[0] + cx * np.cos(a) + h * np.sin(a)
     z = EDGE[1] - cx * np.sin(a) + h * np.cos(a)
     return np.array([x, Y, z]), qy(a), a
+
+
+def settle(t, xb):
+    """Its shoe turns under with the belt, and it stands on the plate itself: a finger lower."""
+    e = FL.JOIN_B + OP.RAMP.len
+    return -0.023 * ss(xb, e - FL.SHORT, e - 0.06) * (1 - ss(t, TIP + 0.5, DROP))
 
 
 def slow(t):
@@ -85,72 +95,59 @@ def at(t):
     """(position, rotation) of Sam's tile at t, t < 90."""
     qz = lambda a: CR.qz(np.array(a))
     if t < JOIN:
-        x = -58 + t - SLOT_A * TM.PITCH
-        return np.array([x, Y, TM.RIDE + 0.005]), qz(0.0)
+        return np.array([FL.A0 + float(FL.first(t)) - SLOT_A * TM.PITCH, Y, TM.BELT + FL.STAND]), qz(0.0)
     if t < GO:
-        x0 = -58 + JOIN - SLOT_A * TM.PITCH
-        T = SIT - JOIN
-        u = np.clip((t - JOIN) / T, 0, 1)
-        # Starts at the belt's speed, comes to rest.
-        d = SEAT[0] - x0
-        m = 1.0 * T
-        h = u * u * (3 - 2 * u)
-        x = x0 + d * h + m * (u - 2 * u * u + u ** 3)
-        k = sm(t, JOIN + 0.25, SIT - 0.35)
-        rock = 0.02 * ss(t, 20, 22) * np.sin(1.7 * t)
-        return np.array([x, Y + (SEAT[1] - Y) * k, TM.RIDE + 0.005]), qz(np.pi / 2 * sm(t, JOIN + 0.35, SIT - 0.2) + rock)
+        p, yaw = FL.arriving(t, np.array([ME]))
+        rock = 0.02 * ss(t, 20, 22) * (1 - ss(t, GO - 0.9, GO)) * np.sin(1.7 * t)
+        return p[0], qz(yaw[0] + rock)
     if t < THROUGH:
         # Through the doorway, and round to face us again on the far side.
         T = THROUGH - GO
         u = (t - GO) / T
-        x1 = OP.CLIMB.at(0.6)[0]
-        v1 = OP.climb_speed * T
-        h01 = u * u * (3 - 2 * u)
-        x = SEAT[0] + (x1 - SEAT[0]) * h01 + v1 * (u ** 3 - u * u)
+        d = FL.XB - SEAT[0]
+        x = SEAT[0] + d * u * u * (3 - 2 * u) + FL.V * T * (u ** 3 - u * u)
         y = SEAT[1] + (Y - SEAT[1]) * sm(t, GO + 0.1, GO + 1.0)
-        return np.array([x, y, TM.RIDE + 0.005]), qz(np.pi / 2 * (1 - sm(t, GO + 1.15, THROUGH)))
+        z = FL.FOOT + (TM.BELT + FL.STAND - FL.FOOT) * ss(x, -19.45, -19.0)
+        return np.array([x, y, z]), qz(np.pi / 2 * (1 - sm(t, THROUGH - 0.84, THROUGH - 0.17)))
     if t < TOP:
-        s = 0.6 + OP.climb_speed * (t - THROUGH)
-        return OP.ride(OP.CLIMB, s)
-    s1 = 0.6 + OP.climb_speed * (TOP - THROUGH)
+        p, q = FL.on(OP.CLIMB, float(FL.climb(t)))
+        return p[0], q[0]
     if t < OUT:
-        p0, q0 = OP.ride(OP.CLIMB, s1)
+        xe, d = OP.CLIMB.p[-1, 0], TM.INBOX_X - OP.CLIMB.p[-1, 0]
         w = t - TOP
-        land = np.array([TM.INBOX_X, Y, TRAY + TL.D / 2])
         T = LAND - TOP
         u = np.clip(w / T, 0, 1)
-        p = p0 + (land - p0) * np.array([1 - (1 - u) ** 1.6, 1, 0])
-        z = p0[2] + 0.10 * np.clip(w / 0.1, 0, 1) * 0 - 0.5 * 9.81 * np.clip(w - 0.10, 0, None) ** 2
-        # Tips forward over the end and turns over once more on the way down.
-        roll = -np.pi / 2 * (sm(t, TOP - 0.05, TOP + 0.55)) - 2 * np.pi * 0
-        p[2] = max(z, land[2])
-        q = L.quat_mul(qz(0.22 * np.sin(6 * u) * (1 - u)), L.quat_mul(np.array([np.cos(roll / 2), np.sin(roll / 2), 0, 0]), qy(-0.5 * np.sin(np.pi * u))))
+        x = xe + d * np.tanh(FL.V * w / d)
+        z = max(_z0 - 0.5 * FL.G * max(w - HANG, 0) ** 2, _z1)
+        # Tips forward over the end, turns its face up, and lies.
+        roll = -np.pi / 2 * sm(t, TOP + 0.02, TOP + 0.72)
+        yaw = 0.24 * np.sin(np.pi * u) ** 2 * np.cos(2.2 * u)
+        nose = 0.46 * np.sin(np.pi * np.clip(u / 0.92, 0, 1)) * (1 - 0.25 * u)
+        q = L.quat_mul(qy(nose), L.quat_mul(qz(yaw), FL.qx(roll)))
         b = t - LAND
         if b > 0:
-            p[2] += 0.10 * np.exp(-b * 9) * abs(np.sin(b * 16))
-            q = np.array([np.cos(-np.pi / 4), np.sin(-np.pi / 4), 0, 0])
-            q = L.quat_mul(qy(0.05 * np.exp(-b * 8) * np.sin(b * 34)), q)
-        return p, q
-    if t < 62.05 and t >= OUT:
-        xb = -7.6 + float(TM.phase(t)) - 0.85 - SLOT_B * TM.PITCH
-        if t < UP + 0.6 and t < 44.0:
-            # Out from under all of them, lying down; then the belt's shoe stands it up.
-            k = sm(t, OUT, UP)
-            x = TM.INBOX_X * (1 - k) + xb * k if t < UP else xb
-            r = -np.pi / 2 * (1 - sm(t, OUT + 0.42, UP + 0.05))
-            z0 = TRAY + TL.D / 2
-            z = z0 + (TM.RIDE + 0.005 - z0) * np.sin(np.pi / 2 * (1 + r / (np.pi / 2))) ** 1.0 if r < 0 else TM.RIDE + 0.005
-            return np.array([x, Y, z]), np.array([np.cos(r / 2), np.sin(r / 2), 0, 0])
-        if xb < 18.8:
-            return np.array([xb, Y, TM.RIDE + 0.005]), np.array([1.0, 0, 0, 0])
-        return OP.ride(OP.RAMP, xb - 18.8)
+            z += 0.085 * np.exp(-b * 9) * abs(np.sin(b * 16))
+            q = L.quat_mul(qy(0.05 * np.exp(-b * 8) * np.sin(b * 34)), FL.FLAT)
+        return np.array([x, Y, z]), q
+    xb = float(FL.slot_x(t, SLOT_B))
+    if t < TIP:
+        if xb < FL.UP:
+            # Out from under all of them, lying down; then up on its edge, and into its shoe.
+            p, q = FL.out_of(xb, np.array([TM.INBOX_X, Y, _z1]), 0.0)
+        else:
+            p, q = FL.ride_second(xb)
+        return p[0] + np.array([0, 0, settle(t, xb)]), q[0]
     # The end of the line.
     if t < DROP:
         w = t - TIP
         p, q, _ = teeter(w)
-        p0, q0 = OP.ride(OP.RAMP, -7.6 + float(TM.phase(TIP)) - 0.85 - SLOT_B * TM.PITCH - 18.8)
-        k = ss(t, TIP, TIP + 0.25)
-        return p0 + (p - p0) * k, L.slerp(q0, q, k)
+        e = float(FL.slot_x(TIP, SLOT_B))
+        p0, q0 = FL.ride_second(e)
+        v = (float(FL.slot_x(TIP, SLOT_B)) - float(FL.slot_x(TIP - 1 / 120, SLOT_B))) * 120
+        # It comes to rest there from the belt's pace, within a hand's breadth.
+        k = ss(t, TIP, TIP + 0.30)
+        slide = np.array([v * 0.10 * np.tanh(w / 0.10) * (1 - k), 0, settle(t, e)])
+        return p0[0] + (p - p0[0]) * k + slide, L.slerp(q0[0], q, k)
     P, Q = fall()
     f = np.clip(slow(t) * 60, 0, len(P) - 1.001)
     i = int(f)

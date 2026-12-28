@@ -266,10 +266,11 @@ def _china(m, fresh=0.0):
 
 
 @lru_cache(None)
-def china(name="china", cols=8, rows=4, old=0.28):
+def china(name="china", cols=8, rows=8, old=0.28):
     """
     A job. Its number ("id") picks the print; "tone" varies the clay; "glow"
     lights it from within (the turn). `old` is how long it has lain there.
+    (A number and a bit, up to 0.45, is a tile not yet printed: its ink runs in from the left.)
     """
     m = L.Mat(name)
     c, r, gl = _china(m)
@@ -286,6 +287,9 @@ def china(name="china", cols=8, rows=4, old=0.28):
     g = m.node("ShaderNodeTexCoord")
     front = m.ramp(m.xyz(g.outputs["Normal"])[1], 1, 0, -0.9, -0.6)
     ink = m.mul(ink, front)
+    if old == 0:
+        bare = m.math("DIVIDE", m.sub(m.attr("id"), i), 0.45)
+        ink = m.mul(ink, m.ramp(m.sub(m.mul(m.sub(1.0, bare), 1.12), u), 0, 1, 0.0, 0.10))
     geo = m.node("ShaderNodeNewGeometry")
     P = geo.outputs["Position"]
     chip = m.mul(edges(m, 0.30, 11), 0.8)

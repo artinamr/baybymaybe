@@ -19,7 +19,7 @@ def sam_mesh(face, name="sam", edge=None):
 def shoe(name="shoe"):
     """The small brass foot that holds a tile up on the belt."""
     prof = [(-0.055, 0.0), (0.055, 0.0), (0.055, 0.022), (0.043, 0.040), (0.040, 0.062), (0.0325, 0.062), (0.0315, 0.020), (-0.0315, 0.020), (-0.0325, 0.062), (-0.040, 0.062), (-0.043, 0.040), (-0.055, 0.022)]
-    me = L.extrude(name, prof, 0.30, 0.003, 2, axis="X", mats=[M.brass()])
+    me = L.extrude(name, prof, 0.22, 0.003, 2, axis="X", mats=[M.brass()])
     return me
 
 

@@ -321,10 +321,11 @@ class Drive:
         k = 4.0  # (the upright and the line shaft are geared up)
         by = SHAFT_Y
         a = th * 0.9
-        self.b1.matrix_world = T(0, by - 0.34, GEAR_Z) @ Rx(-90) @ Rz(math.degrees(g))
-        self.b2.matrix_world = T(0, by, GEAR_Z + 0.34) @ Rx(180) @ Rz(math.degrees(-g) + 180 / 26)
-        self.b3.matrix_world = T(0, by, SHAFT_Z - 0.34) @ Rz(math.degrees(g))
-        self.b4.matrix_world = T(0.34, by, SHAFT_Z) @ Ry(-90) @ Rz(math.degrees(-g) + 180 / 26)
+        # (matrix_basis: they hang on the frame that takes the old works down.)
+        self.b1.matrix_basis = T(0, by - 0.34, GEAR_Z) @ Rx(-90) @ Rz(math.degrees(g))
+        self.b2.matrix_basis = T(0, by, GEAR_Z + 0.34) @ Rx(180) @ Rz(math.degrees(-g) + 180 / 26)
+        self.b3.matrix_basis = T(0, by, SHAFT_Z - 0.34) @ Rz(math.degrees(g))
+        self.b4.matrix_basis = T(0.34, by, SHAFT_Z) @ Ry(-90) @ Rz(math.degrees(-g) + 180 / 26)
         self.up.rotation_euler = (0, 0, g)
         for o in self.spin:
             o.rotation_euler = (a, 0, 0)

@@ -120,7 +120,9 @@ class Storm:
         nw = len(WX)
         # What is over lies under the floor, a second layer (the first to be laid).
         nu = max(0, n - nf - nw)
-        k = rng.choice(nf, nu, replace=nu > nf)
+        # (None by the round the person stands on: they would come down through them.)
+        off = np.flatnonzero(np.hypot(fx - ISLE[0], fy - ISLE[1]) > ISLE[2] + 1.45)
+        k = off[rng.choice(len(off), nu, replace=nu > len(off))]
         ux, uy = fx[k] + PX * 0.5 * (1 - 2 * (rng.random(nu) < 0.5)), fy[k] + PY * 0.5
         self.kind = np.concatenate([np.zeros(nf, int), np.ones(nw, int), np.full(nu, 2)])[:n]
         cx = np.concatenate([fx, WX, ux])[:n]
@@ -220,7 +222,7 @@ class Storm:
         q = L.quat_mul(L.quat_axis(Z, yaw), L.quat_axis(np.tile([1.0, 0, 0], (self.n, 1)), roll))
         return L.quat_mul(q, L.quat_axis(np.tile([0, 0, 1.0], (self.n, 1)), pitch))
 
-    def at(self, t, eye=None):
+    def at(self, t, eye=None, sam=None):
         n = self.n
         p, q = self.p0.copy(), self.q0.copy()
         # 1. They tremble.
@@ -265,14 +267,31 @@ class Storm:
         p[done], q[done] = self.p1[done], self.q1[done]
         if eye is not None:
             p = self.clear(p, np.asarray(eye, float), done | (t < self.a))
+            p = self.sight(p, np.asarray(eye, float), 1 - np.maximum(done | (t < self.a), ss(v, 0.80, 0.98)))
+        if sam is not None:
+            p = self.clear(p, np.asarray(sam, float), done | (t < self.a), 1.15)
         return p, q
 
     def clear(self, p, eye, still, r=3.3):
-        """They part round the lens."""
+        """They part round the lens (and round Sam's)."""
         d = p - eye
         k = np.linalg.norm(d, axis=1)
         push = r * np.exp(-((k / r) ** 2) * 1.1) * ~still
         return p + d / np.maximum(k, 1e-3)[:, None] * push[:, None]
+
+    def sight(self, p, eye, free):
+        """And nothing comes between the lens and the person: the way there is clear, a cone a little wider than they are."""
+        d = np.array([CX, CY, 1.75]) - eye
+        far = np.linalg.norm(d)
+        d /= far
+        v = p - eye
+        s = v @ d
+        side = v - s[:, None] * d
+        k = np.linalg.norm(side, axis=1)
+        s = s / far
+        r = 0.5 + 1.0 * np.clip(s, 0, 1)
+        push = r * np.exp(-1.1 * (k / r) ** 2) * ss(s, 0.05, 0.25) * (1 - ss(s, 1.02, 1.12)) * free
+        return p + side / np.maximum(k, 1e-3)[:, None] * push[:, None]
 
     def flowing(self, t):
         return LIFT < t < float(self.b.max())

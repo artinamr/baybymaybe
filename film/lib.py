@@ -427,6 +427,37 @@ def quat_rot(q, v):
     return v + w * t + np.cross(u, t)
 
 
+def spline(X, Y, x):
+    """The smooth curve through the points (X, Y), at x: its bend never jumps. (Straight on past the ends.)"""
+    X, Y = np.asarray(X, float), np.asarray(Y, float)
+    n, h = len(X), np.diff(X)
+    A, r = np.eye(n), np.zeros(n)
+    for i in range(1, n - 1):
+        A[i, i - 1 : i + 2] = h[i - 1], 2 * (h[i - 1] + h[i]), h[i]
+        r[i] = 6 * ((Y[i + 1] - Y[i]) / h[i] - (Y[i] - Y[i - 1]) / h[i - 1])
+    M = np.linalg.solve(A, r)
+    x = np.asarray(x, float)
+    i = np.clip(np.searchsorted(X, x) - 1, 0, n - 2)
+    a, b = X[i + 1] - x, x - X[i]
+    y = (M[i] * a ** 3 + M[i + 1] * b ** 3) / (6 * h[i]) + (Y[i] / h[i] - M[i] * h[i] / 6) * a + (Y[i + 1] / h[i] - M[i + 1] * h[i] / 6) * b
+    s0, s1 = (Y[1] - Y[0]) / h[0] - h[0] * M[1] / 6, (Y[-1] - Y[-2]) / h[-1] + h[-1] * M[-2] / 6
+    return np.where(x < X[0], Y[0] + s0 * (x - X[0]), np.where(x > X[-1], Y[-1] + s1 * (x - X[-1]), y))
+
+
+def quat_from(R):
+    """The turn that takes X, Y, Z to the three columns of R (3,3), as w, x, y, z."""
+    R = np.asarray(R, float)
+    K = np.array([
+        [R[0, 0] + R[1, 1] + R[2, 2], R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]],
+        [R[2, 1] - R[1, 2], R[0, 0] - R[1, 1] - R[2, 2], R[1, 0] + R[0, 1], R[0, 2] + R[2, 0]],
+        [R[0, 2] - R[2, 0], R[1, 0] + R[0, 1], R[1, 1] - R[0, 0] - R[2, 2], R[2, 1] + R[1, 2]],
+        [R[1, 0] - R[0, 1], R[0, 2] + R[2, 0], R[2, 1] + R[1, 2], R[2, 2] - R[0, 0] - R[1, 1]],
+    ])
+    w, V = np.linalg.eigh(K)
+    q = V[:, -1]
+    return q if q[0] >= 0 else -q
+
+
 def slerp(a, b, t):
     a = np.asarray(a, float)
     b = np.asarray(b, float)

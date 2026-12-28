@@ -6,6 +6,7 @@ import bpy
 import numpy as np
 
 import crowd as CR
+import flow as FL
 import lib as L
 import mats as M
 import tile as TL
@@ -19,6 +20,7 @@ Z0 = TM.DECK
 ZC = Z0 + H / 2
 GATE = (2.55, 1.42, 2.12)  # width, height, sill (z)
 TURN = Rz(-90)  # the page looks down the line at whoever is coming
+COUNT = 16.2    # its seconds start here
 
 
 def lit_page():
@@ -48,7 +50,7 @@ def lit_page():
     u = m.add(m.math("DIVIDE", x, sw), 0.5)
     v = m.add(m.math("DIVIDE", m.sub(z, zs - 0.02), sh), 0.5)
     inside = m.mul(m.mul(m.math("GREATER_THAN", u, 0), m.math("LESS_THAN", u, 1)), m.mul(m.math("GREATER_THAN", v, 0), m.math("LESS_THAN", v, 1)))
-    d = m.image(os.path.join(M.PRINT, "seconds.png"), m.vec(m.math("DIVIDE", m.add(dig.outputs[0], m.ramp(u, 0.01, 0.99)), 6), v, 0), data=True, interp="Cubic", ext="EXTEND")
+    d = m.image(os.path.join(M.PRINT, "seconds.png"), m.vec(m.math("DIVIDE", m.add(dig.outputs[0], m.ramp(u, 0.01, 0.99)), 10), v, 0), data=True, interp="Cubic", ext="EXTEND")
     c = m.mix(m.mul(sp, 0.93), page, (0.02, 0.02, 0.028))
     c = m.mix(m.mul(m.mul(d, inside), 0.95), c, (0.02, 0.02, 0.028))
     # An old backlight: a little uneven, dimmer at the edges.
@@ -135,13 +137,12 @@ class Phone:
         self.glow = l.data
         self.platform(c)
         # The queue.
-        self.q = CR.Crowd()
+        self.q = FL.Q
         z = np.load(os.path.join(L.HERE, "data", "crowd.npz"))
         self.fp, self.fr, self.ft0, self.ft1 = z["pos"].astype(float), z["rot"].astype(float), float(z["t0"]), float(z["t1"])
         n = self.q.n
         self.sam = self.q.sam
         self.tiles = L.Copies("queue", TL.mesh("queuetile", [M.china("china.new", old=0.10)]), n, c)
-        self.shoes = L.Copies("queue.shoes", TL.shoe("qshoe"), n, c)
 
     def shutter_mat(self):
         m = L.Mat("shutter")
@@ -175,6 +176,16 @@ class Phone:
             for y in (PY_ - 2.35, PY_ + 1.0):
                 L.obj("pf.leg", leg, c).location = (x, y, TM.DECK)
         L.obj("pf.beam", L.box("pbm", ln - 0.3, 0.14, 0.2, 0.012, 2, [lac]), c).location = (xc, PY_ + 3.0, TM.BELT - 0.34)
+        # From the platform through the doorway to the climbing belt: a worn steel plate, chequered, its edges brass.
+        x0, x1 = F1 - 0.02, -19.455
+        wd = GATE[0] - 0.36
+        st = M.steel()
+        L.obj("pf.sill", L.box("sill", x1 - x0, wd, 0.030, 0.006, 3, [M.tread("sill.tread")]), c).location = ((x0 + x1) / 2, PY_, TM.BELT - 0.016)
+        for s in (-1, 1):
+            L.obj("pf.sill.edge", L.box("sille", x1 - x0, 0.03, 0.042, 0.006, 2, [br]), c).location = ((x0 + x1) / 2, PY_ + s * (wd / 2 + 0.012), TM.BELT - 0.018)
+        L.obj("pf.sill.lip", L.box("silll", 0.03, wd, 0.042, 0.010, 3, [br]), c).location = (x1 - 0.012, PY_, TM.BELT - 0.021)
+        for x in (F1 + 0.10, x1 - 0.12):
+            L.obj("pf.sill.beam", L.box("sillb", 0.07, wd, 0.10, 0.010, 2, [lac]), c).location = (x, PY_, TM.BELT - 0.082)
 
     # ------------------------------------------------------------------
     def lift(self, t):
@@ -187,68 +198,32 @@ class Phone:
     def pose(self, t):
         nt = self.page.node_tree.nodes
         nt["spin"].outputs[0].default_value = -(math.floor(t * 10) / 12) * 2 * math.pi  # it steps, as they do
-        s = np.clip(t - 17.4, 0, 5) if t < 25.9 else 5
-        nt["sec"].outputs[0].default_value = math.floor(float(s))
+        # (At three the first of them turns away. It gets to nine.)
+        nt["sec"].outputs[0].default_value = math.floor(float(np.clip(t - COUNT + 1e-6, 0, 9)))
         nt["light"].outputs[0].default_value = 0.95
         self.glow.energy = 520.0
         up = self.lift(t)
+        up += TM.BELT + 0.004 - GATE[2]            # (down on the plate, not through it)
         z = self.gzc - self.gh / 2 + (np.arange(self.k + 1) + 0.5) * self.pitch + up
         self.slats.set(pos=np.stack([np.zeros(self.k + 1), np.full(self.k + 1, -0.12), z], 1), rot=np.tile([1.0, 0, 0, 0], (self.k + 1, 1)), size=np.repeat((z < self.gzc + self.gh / 2 + 0.25).astype(float)[:, None], 3, 1))
-        self.bar.matrix_world = self.base @ T(0, -0.12, self.gzc - self.gh / 2 + 0.045 + up)
+        self.bar.matrix_basis = self.base @ T(0, -0.12, self.gzc - self.gh / 2 + 0.045 + up)
         self.queue(t)
 
     def queue(self, t):
+        """All of them: coming off the single belt, standing, over the edge, or in through the doorway and up (flow.py)."""
         q = self.q
-        p, yaw = q.stand(t)
-        r = CR.qz(yaw)
-        on = np.ones(q.n)
-        shoe = np.ones(q.n)
-        sp, sr = p.copy(), r.copy()
-        sp[:, 2] = TM.BELT
-        # Coming in: off the single line, fanning out to a place, turning to face the page.
-        e = np.clip((t - (q.arrive - 2.2)) / 2.6, 0, 1)
-        k = e * e * (3 - 2 * e)
-        x0 = TM.FORECOURT[0] - 0.8 - 0.0 * q.seat[:, 0]
-        late = e < 1
-        p[late, 0] = (x0 + (p[:, 0] - x0) * k)[late]
-        ky = np.clip((e - 0.15) / 0.75, 0, 1)
-        ky = ky * ky * (3 - 2 * ky)
-        p[late, 1] = (TM.LINE_Y + (p[:, 1] - TM.LINE_Y) * ky)[late]
-        r2 = CR.qz(yaw * np.clip((e - 0.25) / 0.6, 0, 1) ** 1.0)
-        r[late] = r2[late]
-        sp[:, :2], sr = p[:, :2], r.copy()
-        on[e <= 0] = 0
-        shoe[e <= 0] = 0
-        # Over the edge.
+        p, r, see = FL.queue(t)
         g = q.go
         off = t >= q.off[g]
         if off.any():
             f = np.clip((t - self.ft0) * 60, 0, len(self.fp) - 1.001)
             i = int(f)
             u = f - i
-            a, b = self.fp[i], self.fp[min(i + 1, len(self.fp) - 1)]
+            a, b = self.fp[i], self.fp[i + 1]
             m = g[off]
             p[m] = (a + (b - a) * u)[off]
-            r[m] = L.slerp(self.fr[i], self.fr[min(i + 1, len(self.fr) - 1)], u)[off]
-            shoe[m] = 0
-        on[self.sam] = 0  # (Sam's is its own tile)
-        # Once the way is open the rest go in, front row first.
-        w = np.clip(t - (26.9 + 0.55 * q.seat[:, 0] + 0.16 * np.abs(q.seat[:, 1] - 3.0)), 0, None)
-        stay = ~np.isfinite(q.when)
-        go = stay & (w > 0)
-        adv = 0.5 * 2.2 * np.minimum(w, 0.8) ** 2 + 1.76 * np.clip(w - 0.8, 0, None)
-        gate = PX - 0.6
-        fx = np.minimum(p[:, 0] + adv, 99)
-        fr = np.clip(adv / np.maximum(gate - q.x - 0.4, 0.3), 0, 1)
-        fr = fr * fr * (3 - 2 * fr)
-        p[go, 0] = fx[go]
-        p[go, 1] = (p[:, 1] + (TM.LINE_Y - p[:, 1]) * fr)[go]
-        gone = go & (p[:, 0] > PX + 1.5)
-        on[gone] = 0
-        sp[:, :2] = np.where(go[:, None], p[:, :2], sp[:, :2])
-        shoe[gone] = 0
-        self.tiles.set(pos=p, rot=r, size=np.repeat(on[:, None], 3, 1), id=q.id, tone=0.55 + 0.45 * q.tone, glow=np.zeros(q.n))
-        self.shoes.set(pos=sp, rot=sr, size=np.repeat(shoe[:, None], 3, 1))
+            r[m] = L.slerp(self.fr[i], self.fr[i + 1], u)[off]
+        self.tiles.set(pos=p, rot=r, size=np.repeat(see.astype(float)[:, None], 3, 1), id=q.id, tone=q.tone, glow=np.zeros(q.n))
 
     def show(self, on):
         self.c.hide_render = not on

@@ -1215,15 +1215,20 @@ def sam_face_material(name="sam.pressed"):
     The face of Sam's tile, whatever has been printed on it. Two Value nodes
     set it: "which" (0 the job, 1 the spreadsheet, 2 the quote, 3 the invoice,
     4 the invoice stamped PAID) and "wet" (1 at the blow, 0 once dry).
-    Presses.pose(t) sets both; set_sam_print does it by hand.
+    Presses.pose(t) sets both; set_sam_print does it by hand. A third, "undo",
+    takes the last of them off again, from the right edge to the left.
     """
     m = L.Mat(name)
     which = m.node("ShaderNodeValue", name="which", label="which").outputs[0]
     wet = m.node("ShaderNodeValue", name="wet", label="wet").outputs[0]
+    undo = m.node("ShaderNodeValue", name="undo", label="undo").outputs[0]
     c, r, gl = M._china(m)
     c = m.mix(0.55, c, (0.86, 0.80, 0.69))
     uv = m.coord("UV")
     front = m.ramp(m.xyz(m.node("ShaderNodeTexCoord").outputs["Normal"])[1], 1, 0, -0.9, -0.6)
+    past = m.sub(m.xyz(uv)[0], m.sub(1.03, m.mul(undo, 1.06)))         # (how far a place is past the line that takes it off)
+    which = m.sub(which, m.math("GREATER_THAN", past, 0.0))
+    spark = m.mul(m.mul(front, m.ramp(m.math("ABSOLUTE", past), 1, 0, 0.0, 0.014)), m.ramp(m.math("ABSOLUTE", m.sub(undo, 0.5)), 1, 0, 0.44, 0.5))
 
     def on(k):
         """1 while print number k is the one to show (3 stays on under PAID)."""
@@ -1254,14 +1259,14 @@ def sam_face_material(name="sam.pressed"):
     tack = m.mul(m.noise(95, 3, 0.6), 0.10)
     hh = m.add(m.mul(film, m.add(1.0, tack)), m.mul(m.math("MAXIMUM", ink, red), 0.12))
     m.bsdf(c, m.mixf(shine, m.mixf(ink, r, 0.42), 0.05), coat=m.mixf(shine, 0.6, 1.0), coat_rough=m.mixf(shine, 0.07, 0.02),
-           coat_normal=m.bump(hh, 0.9, 0.0016, normal=gl), normal=m.bump(hh, 0.5, 0.0016), spec=0.5)
+           coat_normal=m.bump(hh, 0.9, 0.0016, normal=gl), normal=m.bump(hh, 0.5, 0.0016), spec=0.5, emit=(1.0, 0.42, 0.06), emit_strength=m.mul(spark, 1.6))
     FACES.append(m.done())
     return FACES[-1]
 
 
-def set_sam_print(mat, which, wet=0.0):
+def set_sam_print(mat, which, wet=0.0, undo=0.0):
     """Show a print on Sam's tile: set_sam_print(m, *sam_print(t))."""
-    for k, v in (("which", which), ("wet", wet)):
+    for k, v in (("which", which), ("wet", wet), ("undo", undo)):
         mat.node_tree.nodes[k].outputs[0].default_value = float(v)
 
 
@@ -1416,17 +1421,19 @@ def rattle(old, t):
     """The blow goes through every tile on the old line: call it after OldLine.pose(t)."""
     if not any(-0.01 < t - ts < 0.75 for ts in STAMPS):
         return
-    P, Q, _i = old.at
-    n = len(P)
-    dz, rock = hop(t, P[:, 0])
-    me = old.riders.tiles.me
-    V, R = np.zeros(len(me.vertices) * 3, np.float32), np.zeros(len(me.vertices) * 4, np.float32)
-    me.vertices.foreach_get("co", V)
-    me.attributes["rot"].data.foreach_get("value", R)
-    V, R = V.reshape(-1, 3), R.reshape(-1, 4)
-    V[:n] = P + np.stack([0 * dz, 0 * dz, dz], 1)
-    R[:n] = L.quat_mul(np.stack([np.cos(rock / 2), 0 * rock, np.sin(rock / 2), 0 * rock], 1), Q)
-    old.riders.tiles.set(pos=V, rot=R)
+    dz, rock = hop(t, old.now[1][:, 0])
+    old.nudge(dz, np.stack([np.cos(rock / 2), 0 * rock, np.sin(rock / 2), 0 * rock], 1))
+
+
+def tons(t, k):
+    """What press k's gauge says: idling at six, thrown up by a blow within a twelfth of a second, and swinging back to rest."""
+    v = 6.0 + 0.35 * math.sin(2.2 * t + k)
+    for ts, *_ in strokes(k):
+        b = t - ts
+        if -0.02 < b < 1.6:
+            up = float(L.smoothstep(b, -0.02, 0.065))
+            v += 40.0 * up * math.exp(-max(b - 0.04, 0) / 0.30) * (0.78 + 0.22 * math.cos(2 * math.pi * 2.9 * max(b - 0.065, 0)))
+    return v
 
 
 def sam_print(t):
@@ -2289,10 +2296,7 @@ class Presses:
             m("jack", T(PULLEY_X, JACK_Y, ZC) @ Matrix.Rotation(jw % (2 * math.pi), 4, "X"))
             m("head", T(PULLEY_X, JACK_Y, SHAFT_Z) @ Matrix.Rotation(jw * PULLEY_R / SHAFT_R % (2 * math.pi), 4, "X"))
             # The gauge kicks and comes back; the oil in the glasses jumps.
-            tons = 6.0 + 0.35 * math.sin(2.2 * t + k)
-            for b in blows:
-                tons += 44.0 * math.exp(-b / 0.16) * (0.80 + 0.20 * math.cos(2 * math.pi * 7.5 * b)) * min(1.0, b / 0.018 + 0.25)
-            m("needle", T(COLX, FY - PAD - 0.0222, PLATE_Z) @ Ry(-135 + 4.5 * tons))
+            m("needle", T(COLX, FY - PAD - 0.0222, PLATE_Z) @ Ry(-135 + 4.5 * tons(t, k)))
             lev = 0.052 + 0.0011 * math.sin(3.0 * t + 1.7 * k) + 0.016 * abs(jolt)
             for i, sx in enumerate((-1, 1)):
                 m(f"oil{i}", T(sx * 1.05, PY, PZ + 0.126 + 0.0412) @ S(1, 1, lev * (1.0 if i else 0.72)))

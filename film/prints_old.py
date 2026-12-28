@@ -54,10 +54,10 @@ def spinner():
 
 
 def seconds():
-    """0 to 5, one digit a cell, for the seconds counted on the glass."""
-    im = Image.new("L", (6 * 256, 384), 0)
+    """0 to 9, one digit a cell, for the seconds counted on the glass."""
+    im = Image.new("L", (10 * 256, 384), 0)
     d = ImageDraw.Draw(im)
-    for i in range(6):
+    for i in range(10):
         text(d, (i * 256 + 128, 300), str(i), font("SemiBold", 300), 255, 0, "ms")
     im.save(os.path.join(OUT, "seconds.png"))
 

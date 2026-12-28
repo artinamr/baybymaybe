@@ -16,7 +16,7 @@ import look
 
 N = 65
 A = 16.0            # degrees each way
-T0 = -3.2
+T0 = -4.0
 
 X = np.array([l[0] for l in H.LAMPS])
 ONE = int(np.argmin(np.abs(X)))
@@ -34,18 +34,18 @@ def light(w, t, deg=0.0):
     a = np.zeros(len(X))
     a[ONE] = deg
     w.hall.swing_lamps(a)
-    w.board.lit(0.25 + 0.75 * look.s5(t, -2.1, -0.4))
+    w.board.lit(0.25 + 0.75 * look.s5(t, -2.7, -0.5))
     r = look._rig
     for ob, e in ((r.moon, 1.15), (r.mwall, 300.0), (r.mback, 420.0)):
         ob.data.energy = e + (ob.data.energy - e) * u
     if isinstance(w.sun, dict):
         w.sun = dict(w.sun, power=w.sun["power"] * (0.45 + 0.55 * u))
     # Nothing on the left that calls for attention: the title stands there.
-    quiet(w, t < -1.0, 0.12 + 0.88 * u)
+    quiet(w, t < -1.6, 0.12 + 0.88 * u)
 
 
 def quiet(w, badge, clock):
-    """The red badge and the wall clock are left out until the camera has turned away from them (it goes up at -2.2)."""
+    """The red badge and the wall clock are left out until the camera has turned away from them (it goes up at -3)."""
     if w.inbox:
         import bpy
 

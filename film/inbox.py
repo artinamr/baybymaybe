@@ -12,29 +12,23 @@ import numpy as np
 
 import lib as L
 import mats as M
-import oldpaths as OP
+import crowd as CR
+import flow as FL
 import sam as SM
 import tile as TL
 import timeline as TM
 from lib import Rx, Ry, Rz, S, T
 
 X, Y = TM.INBOX_X, TM.LINE_Y
-FLOOR = SM.TRAY
-DZ = 0.0565
-N = 128
-G = 9.81
-SLIDERS = 11
-UPLIFT = 0.0
-LEFT = 58        # still there at 11:47 at night
-
-
-def rank():
-    rng = np.random.default_rng(71)
-    return rng
+FLOOR = FL.TRAY
+DZ = FL.DZ
+N = FL.N
+G = FL.G
+SLIDERS = FL.SLIDERS
 
 
 class Pile:
-    """No Blender: where each of the 128 lies, when it lands, how it falls."""
+    """No Blender: how each of the 128 lies in the morning, and how the whole stack moves (its way there: flow.Night)."""
 
     def __init__(self):
         rng = np.random.default_rng(71)
@@ -52,56 +46,38 @@ class Pile:
         self.yaw = 0.05 * np.convolve(np.cumsum(rng.normal(0, 1, n)) / 6, k, "same") + rng.normal(0, 0.026, n)
         self.yaw = np.clip(self.yaw, -0.13, 0.13)
         self.x[0], self.y[0], self.yaw[0] = X, Y, 0
-        # When it lands: the k-th at the moment the night's count reaches k.
-        tt = np.linspace(TM.PILE[0], TM.PILE[1], 4000)
-        self.land = np.interp(i, 1 + (n - 1) * TM._night(tt), tt)
+        self.night = FL.Night(self.x, self.y, self.yaw)
+        self.land = self.night.land.copy()
         self.land[0] = SM.LAND
-        self.top = 9.62
-        h = np.maximum(self.top - self.z, 0.02)
-        self.fall = np.sqrt(2 * h / G)
-        self.id = rng.integers(0, 32, n)
-        self.tone = 0.55 + 0.45 * rng.random(n)
-        self.spin = rng.normal(0, 0.5, n)
-        self.side = rng.normal(0, 0.10, (n, 2))
+        self.id, self.tone = self.night.id, self.night.tone
 
     def lean(self, t):
         """The whole stack sways as it grows, and more when it is about to give."""
-        c = TM._night(t) * 1.0
-        k = 0.05 * float(c) * math.sin(1.9 * t) + 0.13 * float(TM._s5((t - (TM.SLIDE - 0.85)) / 0.85)) * (1 - float(TM._s5((t - TM.SLIDE - 0.1) / 1.2)))
-        return k
+        c = TM._night(t) * (1 - float(TM._s5((t - TM.SLIDE - 0.4) / 1.0)))
+        return 0.05 * float(c) * math.sin(1.9 * t) + 0.13 * float(TM._s5((t - (TM.SLIDE - 0.85)) / 0.85)) * (1 - float(TM._s5((t - TM.SLIDE - 0.1) / 1.2)))
 
     def at(self, t):
-        n = self.n
-        u = np.clip((t - (self.land - self.fall)) / self.fall, 0, 1)
-        z = self.top - 0.5 * G * (u * self.fall) ** 2
-        z = np.maximum(z, self.z)
-        on = t >= self.land - self.fall
-        e = u * u * (3 - 2 * u)
-        x0 = X - 0.78
-        x = x0 + (self.x - x0) * np.clip(1 - (1 - u) ** 1.7, 0, 1) + self.side[:, 0] * np.sin(np.pi * u) * np.minimum(self.fall, 1)
-        y = Y + (self.y - Y) * e + self.side[:, 1] * np.sin(np.pi * u) * np.minimum(self.fall, 1)
-        # It leaves the belt standing and lies down in the air.
-        roll = -np.pi / 2 * np.clip(u / 0.45, 0, 1) ** 0.8
-        tw = self.spin * np.sin(np.pi * u) * np.minimum(self.fall, 1)
-        b = np.maximum(t - self.land, 0)
-        z = z + 0.05 * np.exp(-b * 11) * np.abs(np.sin(b * 19)) * (b > 0) * np.minimum(self.fall, 1)
-        q = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), self.yaw * e + tw), L.quat_axis(np.tile([1.0, 0, 0], (n, 1)), roll))
-        # The lean: sheared, more towards the top; towards us.
-        h = np.clip((z - FLOOR) / (N * DZ), 0, 1)
-        k = self.lean(t) if t < TM.SLIDE + 1.4 else 0.0
-        landed = u >= 1
-        y = y - np.where(landed, k * h ** 2.2, 0)
-        x = x + np.where(landed, 0.35 * k * h ** 2.2, 0)
+        """All 128 (Sam's is the first, and its own tile): pos, rot, seen."""
+        nt = self.night
+        p, q, on, down = nt.at(t)
+        on[0] = t >= SM.LAND
+        if on[0]:
+            p[0], q[0] = (self.x[0], self.y[0], self.z[0]), FL.FLAT
+        # The lean: sheared, more towards the top; towards us. (It takes each one in as it comes down.)
+        u = np.clip((t - nt.go) / nt.T, 0, 1)
+        k = self.lean(t) * np.where(np.arange(self.n) == 0, 1, u * u * (3 - 2 * u))
+        h = np.clip((p[:, 2] - FLOOR) / (N * DZ), 0, 1)
+        p[:, 1] -= k * h ** 2.2
+        p[:, 0] += 0.35 * k * h ** 2.2
         # The bottom one is drawn out from under them, and they all come down by one.
-        d = DZ * float(np.clip((t - (SM.OUT + 0.36)) / 0.09, 0, 1)) ** 2
-        wob = 0.012 * math.exp(-max(0.0, t - SM.OUT - 0.45) * 5) * math.sin(max(0.0, t - SM.OUT - 0.45) * 26)
-        z = z - np.where(i_gt0(self.i), d, 0)
-        x = x + np.where(landed & (self.i > 0), wob * h, 0)
-        return np.stack([x, y, z], 1), q, on
-
-
-def i_gt0(i):
-    return i > 0
+        a = SM.OUT + FL.CLEAR
+        d = DZ * float(np.clip((t - a) / 0.10, 0, 1)) ** 2
+        b = max(0.0, t - a - 0.10)
+        wob = 0.012 * math.exp(-b * 5) * math.sin(b * 26)
+        i = np.arange(self.n) > 0
+        p[:, 2] -= np.where(i & down, d, 0)
+        p[:, 0] += np.where(i & down, wob * h, 0)
+        return p, q, on
 
 
 def clock_face():
@@ -118,7 +94,7 @@ def clock_face():
 
 
 class Clock:
-    """A railway clock on two iron rods, lit a little from inside."""
+    """A railway clock on two thin wires (they cross the board behind), lit a little from inside."""
 
     def __init__(self, c, at=(-5.55, 6.0, 6.35), roof=16.6):
         self.at = at
@@ -128,7 +104,7 @@ class Clock:
         parts = [(L.lathe("case", case, 112, axis="Y"), T(), lac)]
         parts.append((L.lathe("bz", [(r + 0.004, -0.118), (r + 0.004, -0.128), (r - 0.022, -0.134), (r - 0.030, -0.122), (r - 0.030, -0.108)], 112, axis="Y"), T(), br))
         for s in (-1, 1):
-            parts.append((L.lathe("rod", [(0.020, 0.0), (0.020, roof - at[2])], 14), T(s * 0.42, 0.05, r * 0.86), lac))
+            parts.append((L.lathe("rod", [(0.004, 0.0), (0.004, roof - at[2])], 8), T(s * 0.42, 0.05, r * 0.86), lac))
             parts.append((L.lathe("boss", [(0.0001, 0.16), (0.032, 0.155), (0.05, 0.12), (0.055, 0.0)], 24), T(s * 0.42, 0.05, r * 0.88), br))
         me = L.join("clock", parts)
         L.autosmooth(me, 40)
@@ -173,6 +149,8 @@ class Inbox:
                     continue  # (open to the front: you see every edge)
                 parts.append((L.box("h", px * 2, 0.018, 0.045, 0.004, 2), T(0, sy * py, z), lac))
             for sx in (-1, 1):
+                if sx < 0 and z > 9:
+                    continue  # (and to the left at the top: they come in there)
                 parts.append((L.box("h", 0.018, py * 2, 0.045, 0.004, 2), T(sx * px, 0, z), lac))
         # The tray itself: a shallow iron pan, its lip rolled, open where the bottom one leaves.
         parts.append((L.box("pan", px * 2 + 0.16, py * 2 + 0.16, 0.05, 0.014, 3), T(0, 0, FLOOR - 0.03), lac))
@@ -200,7 +178,8 @@ class Inbox:
         self.car = L.obj("carriage", car, c)
         self.px, self.py = px, py
         self.pile = Pile()
-        self.tiles = L.Copies("pile", TL.mesh("piletile", [M.china("china.new", old=0.10)]), N, c)
+        self.ntiles = N + sum(FL.WAITING) + (FL.DAY[1] - FL.DAY[0] + 1) + FL.EVE_MANY
+        self.tiles = L.Copies("pile", TL.mesh("piletile", [M.china("china.new", old=0.10)]), self.ntiles, c)
         self.clock = Clock(c)
         z = os.path.join(L.HERE, "data", "slide.npz")
         self.sl = np.load(z) if os.path.exists(z) else None
@@ -237,45 +216,86 @@ class Inbox:
 
     # ------------------------------------------------------------------
     def count(self, t):
+        """What the badge says: how many are in the tray."""
         if t < SM.LAND:
-            return 0
+            return len(FL.day_tray(t)[0])
+        if t > FL.EVE:
+            return FL.eve_count(t)
         n = int((self.pile.land <= t).sum())
         if t > TM.SLIDE + 0.55:
             n = N - int(np.clip((t - TM.SLIDE - 0.55) / 0.75, 0, 1) * SLIDERS)
-        if t > SM.OUT + 0.4:
+        if t > SM.OUT + FL.CLEAR:
             n = N - SLIDERS - 1
-        if t > 47.0:
-            # (A day's answering, while we are looking elsewhere: by late evening half are left.)
-            n = int(round(n - (n - LEFT) * min(1.0, (t - 47.0) / 19.0)))
         return n
 
+    def top(self, t):
+        """How high the pile is, in tiles, without a step: what the badge's carriage follows."""
+        def f(t):
+            if t < SM.LAND:
+                k, h = FL.day_tray(t)
+                return float(h.max()) + 1 if len(k) else 0.0
+            if t > FL.EVE:
+                return float(FL.EVE_N)
+            n = float(np.interp(t, self.pile.land, np.arange(N))) + 1
+            n -= SLIDERS * float(TM._s5((t - TM.SLIDE - 0.3) / 0.9))
+            return n - float(TM._s5((t - SM.OUT - FL.CLEAR) / 0.3))
+        return float(np.mean([f(t + d) for d in np.linspace(-0.22, 0.22, 9)]))
+
     def pose(self, t):
-        p, q, on = self.pile.at(t)
-        size = on.astype(float)
-        size[0] = 0.0  # (Sam's is its own tile)
-        if t >= TM.SLIDE and self.sl is not None:
-            f = np.clip((t - float(self.sl["t0"])) * 60, 0, len(self.sp) - 1.001)
-            i = int(f)
-            u = f - i
-            m = np.arange(N - SLIDERS, N)
-            a, b = self.sp[i], self.sp[min(i + 1, len(self.sp) - 1)]
-            p[m] = a + (b - a) * u
-            q[m] = L.slerp(self.sr[i], self.sr[min(i + 1, len(self.sr) - 1)], u)
-        n = self.count(t)
-        if t > 47.0:
-            size[n + 1:N - SLIDERS] = 0.0
-        self.tiles.set(pos=p, rot=q, size=np.repeat(size[:, None], 3, 1), id=self.pile.id, tone=self.pile.tone, glow=np.zeros(N))
-        self.bn.outputs[0].default_value = float(n)
-        # The carriage follows the top of the pile.
-        z = FLOOR + 0.42 + DZ * float(np.clip(1 + (N - 1) * TM._night(t), 1, N)) - DZ * SLIDERS * float(TM._s5((t - TM.SLIDE - 0.3) / 0.9))
-        if t > 47.0:
-            z = FLOOR + 0.42 + DZ * n
-        z = max(z, FLOOR + 0.62)
-        self.car.location = (X + self.px, Y - self.py, z)
-        for o in (self.badge, self.ring):
-            o.location = (X + self.px + 0.50, Y - self.py - 0.10, z)
-        k = 1.0 + 0.0
         self.clock.pose(TM.hours(t))
+        t = min(t, 85.9)               # (then the wind has them)
+        n = self.ntiles
+        P, Q, O = np.zeros((n, 3)), np.tile([1.0, 0, 0, 0], (n, 1)), np.zeros(n)
+        I, K = np.zeros(n), np.ones(n)
+        day = t < 33.0
+        eve = t > FL.EVE
+        # The night's.
+        if not day and not eve:
+            p, q, on = self.pile.at(t)
+            if t >= TM.SLIDE and self.sl is not None:
+                f = np.clip((t - float(self.sl["t0"])) * 60, 0, len(self.sp) - 1.001)
+                i = int(f)
+                u = f - i
+                m = np.arange(N - SLIDERS, N)
+                a, b = self.sp[i], self.sp[i + 1]
+                p[m] = a + (b - a) * u
+                q[m] = L.slerp(self.sr[i], self.sr[i + 1], u)
+            P[:N], Q[:N], O[:N] = p, q, on
+            O[0] = 0                       # (Sam's is its own tile)
+        elif eve and self.sl is not None:
+            # (The eleven lie where they fell.)
+            m = np.arange(N - SLIDERS, N)
+            P[m], Q[m], O[m] = self.sp[-1], self.sr[-1], 1
+        I[:N], K[:N] = self.pile.id, self.pile.tone
+        # Still on the climbing belt when it stops in the morning.
+        o = N
+        p, q, i = FL.waiting(t)
+        P[o + i], Q[o + i], O[o + i] = p, q, 1
+        w = sum(FL.WAITING)
+        I[o:o + w], K[o:o + w] = FL.prints(59, FL.LATE)[0][:w], FL.prints(59, FL.LATE)[1][:w]
+        # The day's own.
+        o += w
+        if t < 34:
+            k, h = FL.day_tray(t)
+            p, a = FL.lies(k)
+            i = o + k - FL.DAY[0]
+            p[:, 2] += h * DZ
+            P[i], Q[i], O[i] = p, L.quat_mul(CR.qz(a), np.tile(FL.FLAT, (len(k), 1))), 1
+            I[i], K[i] = FL.face_second(k)
+        # And another evening's, a year on: as many come as go.
+        o += FL.DAY[1] - FL.DAY[0] + 1
+        if eve:
+            k, p, q = FL.evening(t)
+            i = o + np.mod(k, FL.EVE_MANY)
+            P[i], Q[i], O[i] = p, q, 1
+            I[i], K[i] = FL.face_second(k)
+        self.tiles.set(pos=P, rot=Q, size=np.repeat(O[:, None], 3, 1), id=I, tone=K, glow=np.zeros(n))
+        self.bn.outputs[0].default_value = float(self.count(t))
+        # The carriage follows the top of the pile.
+        z = max(FLOOR + 0.42 + DZ * self.top(t), FLOOR + 0.62)
+        self.car.location = (X + self.px, Y - self.py, z)
+        for b in (self.badge, self.ring):
+            b.location = (X + self.px + 0.50, Y - self.py - 0.10, z)
 
     def show(self, on):
         self.c.hide_render = not on
