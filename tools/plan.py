@@ -1,7 +1,6 @@
 """
 WHICH PICTURES OF THE FILM ARE RENDERED, and which are worked out between them (RIFE): the film
-plays at 60 a second; where little moves every fourth is enough, where the camera travels every
-second one, and in the fast turns and the storm all of them.
+plays at 60 a second; every second one is rendered, and in the fast turns and the storm all of them.
 
     python tools/plan.py [film/plan.txt]        writes the list of frames (60 a second), prints what it costs
 """
@@ -21,12 +20,14 @@ import camera as CAM
 
 FPS = 60
 END = 160
-FAST, SLOW = 34, 7      # pixels a sixtieth of a second
+FAST = 24      # pixels a sixtieth of a second: above this every picture is rendered
 # Where something in the picture moves fast by itself: (from, to, one in so many)
 MUST = [
+    (-3.2, 0.0, 1),        # the way in
     (86.4, 96.6, 1),       # the storm
-    (0.0, 0.8, 2), (8.8, 16.2, 2), (20.2, 26.2, 2), (33.6, 41.4, 2), (56.8, 60.2, 2), (81.8, 86.4, 2), (96.6, 99.0, 2),
-    (99.0, 102.0, 2), (104.0, 108.6, 2), (119.0, 124.0, 2), (136.8, 140.4, 1), (150.2, 155.0, 2), (152.0, 160.0, 2),
+    (113.2, 114.2, 1),     # night falls, and what was written goes
+    (117.2, 118.6, 1),     # and it is day again
+    (136.8, 140.4, 1),     # a year of suns
 ]
 
 
@@ -61,7 +62,7 @@ def main():
     n = END * FPS + 1
     p = np.array([pace(i / FPS) for i in range(0, n, 6)])
     p = np.interp(np.arange(n), np.arange(0, n, 6), p)
-    step = np.where(p > FAST, 1, np.where(p > SLOW, 2, 4))
+    step = np.where(p > FAST, 1, 2)
     for a, b, k in MUST:
         i = slice(int(a * FPS), int(b * FPS) + 1)
         step[i] = np.minimum(step[i], k)

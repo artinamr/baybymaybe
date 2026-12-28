@@ -19,11 +19,15 @@ def patch(name):
     return z["pos"].astype(float), z["rot"].astype(float), float(z["lx"])
 
 
-def under(zone, seed, n):
-    """What lies beneath: the same drift (sims/sea.py), covered once, so no bare ground shows through."""
-    LX = 16.0
-    Y0, Y1 = (-21.0, -3.4) if zone == "front" else (3.0, 14.4)
-    ph = np.random.default_rng(seed).uniform(0, 2 * np.pi, 12)
+LX = 16.0
+SEED = {"front": 11, "back": 23}
+SPAN = {"front": (-21.0, -3.4), "back": (3.0, 14.4)}
+
+
+def dune_of(zone):
+    """The drift's own shape (as sims/sea.py has it): a height for every place."""
+    Y0, Y1 = SPAN[zone]
+    ph = np.random.default_rng(SEED[zone]).uniform(0, 2 * np.pi, 12)
     k = 2 * np.pi / LX
 
     def dune(x, y):
@@ -33,6 +37,35 @@ def under(zone, seed, n):
             return np.clip(w, 0.05, None) * (0.32 + 0.75 * np.exp(-(((v - 0.8) / 0.2) ** 2)) + 0.45 * np.exp(-(((v - 0.33) / 0.22) ** 2)))
         return np.clip(w, 0.08, None) * (0.4 + 2.9 * v ** 1.35)
 
+    return dune
+
+
+def pile(x, y):
+    """The heap under the broken end, the same way (about its own middle)."""
+    return 1.95 * np.exp(-((np.hypot(x, y * 1.12) / 2.15) ** 2)) + 0.12 * np.sin(1.7 * x + 0.6) * np.exp(-((np.hypot(x, y * 1.12) / 3.5) ** 2))
+
+
+def clay_bed(name, height, x, y, coll, fade=0.7, depth=0.085):
+    """
+    The jobs lie several deep. Where all that are modelled happen to leave a
+    gap, this is what is seen in it: more clay, not a black hole. It dips
+    away at its own edges and is gone before anything has lifted.
+    """
+    X, Y = np.meshgrid(x, y)
+    out = np.minimum(np.minimum(X - x[0], x[-1] - X), np.minimum(Y - y[0], y[-1] - Y)) if fade else np.full_like(X, 9.0)
+    k = np.clip(out / max(fade, 1e-6), 0, 1)
+    Z = height(X, Y) - depth - 0.6 * (1 - k * k * (3 - 2 * k))
+    nx, ny = len(x), len(y)
+    i = (np.arange(ny - 1)[:, None] * nx + np.arange(nx - 1)[None]).ravel()
+    F = np.stack([i, i + 1, i + nx + 1, i + nx], 1)
+    me = L.mesh_from(name, np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1), F, mats=[M.bedclay()])
+    return L.obj(name, me, coll)
+
+
+def under(zone, seed, n):
+    """What lies beneath: the same drift (sims/sea.py), covered once, so no bare ground shows through."""
+    Y0, Y1 = SPAN[zone]
+    dune = dune_of(zone)
     rng = np.random.default_rng(seed + 1)
     x, y = rng.uniform(-LX / 2, LX / 2, n), rng.uniform(Y0, Y1, n)
     z = dune(x, y)
@@ -59,9 +92,7 @@ def heap():
     a = rng.uniform(0, 6.283, n)
     x, y = r * np.cos(a), r * np.sin(a) / 1.12
 
-    def f(x, y):
-        return 1.95 * np.exp(-((np.hypot(x, y * 1.12) / 2.15) ** 2)) + 0.12 * np.sin(1.7 * x + 0.6) * np.exp(-((np.hypot(x, y * 1.12) / 3.5) ** 2))
-
+    f = pile
     e = 0.05
     gx, gy = (f(x + e, y) - f(x - e, y)) / (2 * e), (f(x, y + e) - f(x, y - e)) / (2 * e)
     nrm = np.stack([-gx, -gy, np.ones(n)], 1)
@@ -82,7 +113,7 @@ class Lost:
         P, Q = [], []
         for nme, dy in (("front", -0.95), ("back", 0.15)):
             p, q, lx = patch(nme)
-            up, uq = under(nme, 11 if nme == "front" else 23, 1500 if nme == "front" else 1300)
+            up, uq = under(nme, SEED[nme], 1500 if nme == "front" else 1300)
             p, q = np.concatenate([p, up]), np.concatenate([q, uq])
             for r in reps:
                 a = p.copy()
@@ -101,3 +132,19 @@ class Lost:
         self.heap = L.Copies("heap.tiles", TL.mesh("heap", [M.china()]), k, self.c)
         self.hid, self.htone = rng.integers(0, 32, k), rng.random(k)
         self.heap.set(pos=self.hpos, rot=self.hrot, id=self.hid, tone=self.htone, glow=np.zeros(k))
+        # Under them all (see clay_bed): the drifts, and the heap.
+        self.bed = L.collection("lost.bed", self.c)
+        for nme, dy in (("front", -0.95), ("back", 0.15)):
+            y0, y1 = SPAN[nme]
+            sh = LX * 0.37 if nme == "back" else 0.0
+            f = dune_of(nme)
+            x = np.arange(-LX / 2 + min(reps) * LX, LX / 2 + max(reps) * LX + 0.01, 0.20) + sh
+            clay_bed("bed." + nme, lambda X, Y, f=f, sh=sh, dy=dy: f(X - sh, Y - dy), x, np.linspace(y0, y1, 90) + dy, self.bed)
+        a = np.linspace(-3.4, 3.4, 60)
+        clay_bed("bed.heap", pile, a, a / 1.12, self.bed, fade=0.9).location = (HEAP_X, 0.75, 0)
+
+    def lie(self, gone):
+        """`gone` 0: at rest. As the jobs lift, what lay under them sinks out of sight."""
+        self.bed.hide_render = gone >= 1
+        for ob in self.bed.objects:
+            ob.location.z = -3.4 * gone

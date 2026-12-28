@@ -133,10 +133,15 @@ class Storm:
         turned = L.quat_mul(L.quat_axis(np.concatenate([rng.normal(size=(m, 1)), np.zeros((m, 1)), rng.normal(size=(m, 1))], 1), np.radians(np.abs(rng.normal(0, 0.42, m)))), np.tile(L.quat_axis([0, 0, 1.0], math.pi), (m, 1)))
         self.floor_n = nf
         cq = np.where((self.kind == 1)[:, None], turned, L.quat_mul(tilt, flat))
-        cz = cz + np.where(self.kind == 0, rng.normal(0, 0.0008, m), 0)
         # Those the round of deck lies over go in under it, from the side.
         ir = np.hypot(cx - ISLE[0], cy - ISLE[1])
-        cz = cz - np.where(self.kind == 0, 0.016 * (1 - ss(ir, ISLE[2] + 0.5, ISLE[2] + 1.9)), 0)
+        near = np.where(self.kind == 0, ss(ir, ISLE[2] + 0.35, ISLE[2] + 1.9), 1.0)      # (by the round they lie true)
+        cz = cz + np.where(self.kind == 0, rng.normal(0, 0.0008, m) * near, 0)
+        less = tilt * near[:, None] + np.array([1.0, 0, 0, 0]) * (1 - near[:, None])
+        less /= np.linalg.norm(less, axis=1, keepdims=True)
+        cq = np.where((self.kind == 0)[:, None], L.quat_mul(less, flat), cq)
+        # (A long, shallow way down: neighbours a few millimetres apart in height leave a black joint.)
+        cz = cz - np.where(self.kind == 0, 0.0070 * (1 - ss(ir, ISLE[2] + 0.45, ISLE[2] + 2.6)), 0)
         under = (self.kind == 0) & (ir < ISLE[2] + 0.55)
         out = np.stack([cx - ISLE[0], cy - ISLE[1]], 1) / np.maximum(ir, 1e-3)[:, None] * 1.25 * under[:, None]
         # --- when each is laid -----------------------------------------------------

@@ -73,6 +73,11 @@ w = WD.World(tuple(A["parts"].split(","))) if "parts" in A else WD.World()
 sc = L.cycles((W, W * 9 // 16), SPP, threshold=THR, device=A.get("device", "CPU"))
 if A.get("device", "CPU") != "CPU":
     print("GPU", L.device_gpu(A["device"]))
+PART = [float(v) for v in A["part"].split(",")] if "part" in A else None     # part=0.4,0.5,0.7,0.9: only this much of the picture (from the left, from the top)
+if PART:
+    r = sc.render
+    r.use_border, r.use_crop_to_border = True, False
+    r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = PART[0], PART[2], 1 - PART[3], 1 - PART[1]
 look.passes()
 st = sc.render.image_settings
 st.media_type = "MULTI_LAYER_IMAGE"
@@ -128,6 +133,9 @@ for name, t in todo:
     cm = C.Cam(cam, rgb.shape[1], rgb.shape[0])
     x = C.air(rgb, z, cm, look.lamps_of(w.hall), w.sun, seed=t, low=max(2, W // 240), **w.air)
     x = C.halation(x, at=2.4 + 2.6 * w.grade.get("clean", 0.0))
+    if PART:
+        h_, w_ = x.shape[:2]
+        x = x[int(PART[1] * h_):int(PART[3] * h_), int(PART[0] * w_):int(PART[2] * w_)]
     if PLATES:
         C.write(done + ".tmp.png", C.log(x, **C.plate_gain(w.grade)), 16)
         os.replace(done + ".tmp.png", done)

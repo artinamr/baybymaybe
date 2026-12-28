@@ -1,8 +1,8 @@
 {
- "id": "j1",
- "shards": 20,
+ "id": "w1",
+ "shards": 8,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=jolts from=-3 to=160"
+ "args": "times=-3.2:0.001:0.0333333 w=960 spp=24"
 }

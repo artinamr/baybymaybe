@@ -238,6 +238,8 @@ class World:
             self.start_storm()
         if old:
             self.pose_old(t)
+        if self.lost:
+            self.lost.lie(ss(t, ST.LIFT - 0.3, ST.LIFT + 1.8))
         for c in self.old_c:
             c.hide_render = not old
         if not old and self.phone:
@@ -246,6 +248,7 @@ class World:
         self.works.location = (0, 0, -d)
         self.hall.pit.hide_render = not (d > 0 and t < 96.0)
         self.hall.isle.hide_render = not d > 0
+        self.hall.oak.outputs[0].default_value = ss(t, 91.2, 96.8)     # (day comes, and it is clean oak)
         if self.storm:
             for cp in self.taken:
                 cp.ob.hide_render = blow

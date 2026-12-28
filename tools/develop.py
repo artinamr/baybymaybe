@@ -36,15 +36,15 @@ def grade_at(t):
 
 
 def read16(path):
-    """A 16 bit colour png as 0..1."""
-    import cv2
-    a = cv2.imread(path, cv2.IMREAD_UNCHANGED)
-    return a[..., ::-1].astype(np.float32) / 65535
+    """A plate as 0..1 (kept as png or, smaller, as jxl)."""
+    import keep
+    return keep.read(path)
 
 
 def when(name):
-    """The moment a picture's name stands for: six figures are thousandths of a second, five a sixtieth."""
-    return int(name) / (1000 if len(name) == 6 else 60)
+    """The moment a picture's name stands for: six figures are thousandths of a second, five a sixtieth; n before them: so long before the start."""
+    n = name.lstrip("n")
+    return (-1 if name[0] == "n" else 1) * int(n) / (1000 if len(n) == 6 or name[0] == "n" else 60)
 
 
 def develop(p, t):
@@ -56,9 +56,11 @@ if __name__ == "__main__":
 
     src, out = sys.argv[1], sys.argv[2]
     h = int(sys.argv[3]) if len(sys.argv) > 3 else 0
-    lo, hi = (float(sys.argv[4]), float(sys.argv[5])) if len(sys.argv) > 5 else (0, 1e9)
+    lo, hi = (float(sys.argv[4]), float(sys.argv[5])) if len(sys.argv) > 5 else (-9, 1e9)
     os.makedirs(out, exist_ok=True)
-    fs = sorted(f for f in os.listdir(src) if re.match(r"\d+\.png$", f) and lo <= when(f[:-4]) <= hi)
+    import keep
+
+    fs = [f + ".png" for f in keep.names(src) if lo <= when(f) <= hi]
 
     def one(f):
         a = develop(read16(os.path.join(src, f)), when(f[:-4]))

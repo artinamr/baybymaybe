@@ -606,7 +606,7 @@ INK = (0.0014, 0.0014, 0.0020)
 WHITE = (0.875, 0.868, 0.852)        # one white: paper, glass, enamel, porcelain
 PALE = (0.26, 0.26, 0.27)            # a form not yet filled in
 LOW_SUN = (0.0399, 0.9946, 0.0958)   # towards the evening sun, through the door (evening.SUN)
-CLAY = (0.29, 0.25, 0.21)            # the bare body of a tile, where its glaze stops
+CLAY = (0.45, 0.395, 0.335)            # the bare body of a tile, where its glaze stops
 OWN = 0.05                           # white glass is never quite unlit: this much light of its own
 ASKED = 0.62                         # how bright Aroha's question is, in the night
 
@@ -692,6 +692,9 @@ def porcelain(name="nl.porcelain", color=WHITE, rough=0.40):
     return m.done()
 
 
+EDGE = (0.80, 0.87, 0.85)
+
+
 def clear(name="nl.clear", rough=0.0, tint=(0.962, 0.985, 0.978)):
     """
     Polished clear glass. Light passes straight through it to what is inside
@@ -704,7 +707,16 @@ def clear(name="nl.clear", rough=0.0, tint=(0.962, 0.985, 0.978)):
     m.put(t.inputs[0], (0.985, 0.992, 0.99))
     x = m.node("ShaderNodeMixShader")
     m.put(x.inputs[0], m.math("MAXIMUM", lp.outputs["Is Shadow Ray"], lp.outputs["Is Diffuse Ray"]))
-    m.nt.links.new(g.outputs[0], x.inputs[1])
+    # What is caught inside, going from wall to wall, would be given up as
+    # black in the end: a pane's edge would be a black line. It is what a real
+    # edge is, the pale green-grey of all the light in the pane.
+    d = m.node("ShaderNodeBsdfDiffuse")
+    m.put(d.inputs[0], EDGE)
+    q = m.node("ShaderNodeMixShader")
+    m.put(q.inputs[0], m.math("GREATER_THAN", lp.outputs["Glossy Depth"], 1.5))
+    m.nt.links.new(g.outputs[0], q.inputs[1])
+    m.nt.links.new(d.outputs[0], q.inputs[2])
+    m.nt.links.new(q.outputs[0], x.inputs[1])
     m.nt.links.new(t.outputs[0], x.inputs[2])
     m.surface(x.outputs[0])
     return m.done()

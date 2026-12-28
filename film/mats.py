@@ -121,7 +121,7 @@ def lacquer(name="lacquer", color=(0.0055, 0.0058, 0.0072), wear=0.22, dust=0.22
     r = m.mixf(e, r, 0.42)
     r = m.mixf(d, r, 0.72)
     b = m.bsdf(c, r, m.mul(e, 0.85), normal=m.bump(fine, 0.035, 0.004), spec=0.5, coat=m.sub(0.7, m.mul(m.math("MAXIMUM", d, e), 0.7)), coat_rough=0.07)
-    _turn(m, b, WHITE if day else None)
+    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else WHITE) if day else None)
     return m.done()
 
 
@@ -179,6 +179,21 @@ def planks(name="planks", scale=0.42, dark=0.62):
     c, r, n = scan(m, "dark_wooden_planks", scale, 1.0)
     m.bsdf(m.mix(dark, c, (0.016, 0.0145, 0.0135)), m.ramp(r, 0.25, 0.8), normal=n)
     return m.done()
+
+
+def isle():
+    """The round of the old deck that stays: by day the same boards, sanded back to clean oak. -> material, how far (0 to 1)"""
+    m = L.Mat("isleplanks")
+    c, r, n = scan(m, "dark_wooden_planks", 0.42, 1.0)
+    old = m.mix(0.62, c, (0.016, 0.0145, 0.0135))
+    # The scan's own light and dark, spread out, drive the oak's: the grain and the joints stay where they were.
+    x, y, z = m.xyz(c)
+    g = m.ramp(m.add(m.mul(x, 0.5), m.mul(y, 0.5)), 0.0, 1.0, 0.030, 0.098)
+    k = m.node("ShaderNodeValue")
+    k.outputs[0].default_value = 0.0
+    new = m.mix(g, (0.37, 0.215, 0.104), (0.74, 0.505, 0.292))
+    m.bsdf(m.mix(k.outputs[0], old, new), m.mixf(k.outputs[0], m.ramp(r, 0.25, 0.8), m.ramp(r, 0.30, 0.52)), normal=n, coat=0.12, coat_rough=0.25)
+    return m.done(), k
 
 
 @lru_cache(None)
@@ -245,7 +260,7 @@ def _china(m, fresh=0.0):
     m.shed = m.node("ShaderNodeValue")
     m.shed.outputs[0].default_value = fresh
     SHED.append(m.shed)
-    warm = m.mix(m.shed.outputs[0], warm, m.mix(w, (0.735, 0.715, 0.675), (0.87, 0.86, 0.83)))
+    warm = m.mix(m.shed.outputs[0], warm, m.mix(w, (0.79, 0.775, 0.742), (0.87, 0.86, 0.83)))
     ripple = m.add(m.noise(5.5, 2, 0.5), m.mul(m.noise(60, 3, 0.6), 0.05))
     return warm, m.ramp(n, 0.32, 0.46, 0.3, 0.7), m.bump(ripple, 0.10, 0.012)
 
@@ -281,6 +296,15 @@ def china(name="china", cols=8, rows=4, old=0.28):
     c = m.mix(m.mul(grime, 0.6), c, (0.30, 0.265, 0.22))
     m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, 0.55, 0.05), coat_rough=0.09, coat_normal=gl,
            normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=(1.0, 0.86, 0.66), emit_strength=m.attr("glow"))
+    return m.done()
+
+
+@lru_cache(None)
+def bedclay(name="bedclay"):
+    """The jobs at the bottom of a drift, seen only through the gaps between the others: dusty clay."""
+    m = L.Mat(name)
+    P = m.node("ShaderNodeNewGeometry").outputs["Position"]
+    m.bsdf(m.mix(m.noise(1.3, 4, 0.6, vec=P), (0.44, 0.40, 0.335), (0.60, 0.56, 0.485)), 0.7, spec=0.2)
     return m.done()
 
 

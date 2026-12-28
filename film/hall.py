@@ -84,13 +84,14 @@ class Hall:
         for nme, sx, sy, x, y in (("n", X1 - X0, 0.5, 0, WALL_Y + 0.25), ("s", X1 - X0, 0.5, 0, SOUTH_Y - 0.25), ("e", 0.5, 46, X1, -7), ("w", 0.5, 46, X0, -7)):
             L.obj("pit." + nme, L.box("pit." + nme, sx, sy, 20, mats=[pm]), p).location = (x, y, -10.02)
         # What the person stands on: a round of the old deck, on one column. It stays, when
-        # everything else has gone: a plate of dark wood with a brass edge, in the white floor.
+        # everything else has gone: a plate of its wood with a brass edge, in the white floor.
         import storm as ST
 
         ix, iy, ir = ST.ISLE
+        im, self.oak = M.isle()
         q = self.isle = L.collection("isle", c)
-        isl = L.lathe("island", [(1e-3, 0.0), (ir - 0.012, 0.0), (ir - 0.012, -0.012), (1e-3, -0.012)], 128, mats=[M.planks()], smooth=False)
-        rim = L.lathe("islerim", [(ir - 0.012, -0.012), (ir - 0.012, 0.0008), (ir - 0.0105, 0.0018), (ir - 0.0015, 0.0018), (ir, 0.0004), (ir, -0.012), (ir - 0.012, -0.012)], 160, mats=[M.brass("islebrass", 0.9)])
+        isl = L.lathe("island", [(1e-3, 0.0), (ir - 0.012, 0.0), (ir - 0.012, -0.005), (1e-3, -0.005)], 128, mats=[im], smooth=False)
+        rim = L.lathe("islerim", [(ir - 0.012, -0.005), (ir - 0.012, 0.0008), (ir - 0.0105, 0.0018), (ir - 0.0015, 0.0018), (ir, 0.0004), (ir, -0.005), (ir - 0.012, -0.005)], 160, mats=[M.brass("islebrass", 0.9)])
         for me in (isl, rim):
             o = L.obj(me.name, me, q)
             o.location = (ix, iy, DECK)
@@ -316,7 +317,7 @@ class Board:
         self.y = y
         W, H = self.COLS * self.CW, self.ROWS * self.CH
         self.z0 = z
-        lac = M.lacquer("boardcase", (0.008, 0.008, 0.009), 0.35, 0.5)
+        lac = M.lacquer("boardcase", (0.008, 0.008, 0.009), 0.35, 0.5, True, (0.62, 0.615, 0.60))     # (by day it is as pale as the hall: it hangs behind the words)
         holes = []
         self.cx = (np.arange(self.COLS) - (self.COLS - 1) / 2) * self.CW
         self.cz = z + H - (np.arange(self.ROWS) + 0.5) * self.CH

@@ -29,7 +29,7 @@ def lerp(a, b, k):
     return a + (b - a) * k
 
 
-_DAY = dict(cev=-0.80, ccontrast=1.43, csat=1.18, shade=(0.925, 0.978, 1.11), sun=(1.022, 1.0, 0.966))
+_DAY = dict(cev=-0.80, ccontrast=1.43, csat=1.18, shade=(0.940, 0.982, 1.085), sun=(1.022, 1.0, 0.966))
 GRADES = {
     "night": dict(ev=1.50, contrast=1.68, sat=1.14, tint=(0.95, 1.0, 1.08), clean=0.0, **_DAY),
     "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, **_DAY),
