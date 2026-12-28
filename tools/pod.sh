@@ -99,7 +99,7 @@ while true; do
   if [ -n "$id" ] && [ "$id" != "$last" ]; then
     say "job $id"
     for k in $kids; do kill "$k" 2>/dev/null; done
-    pkill -f "film/shot.py" 2>/dev/null; pkill -f keep.sh 2>/dev/null; sleep 2
+    pkill -f "$D/job-" 2>/dev/null; pkill -f keep.sh 2>/dev/null; sleep 2
     last=$id; kids=""
     args=$(python3 -c "import json;print(json.load(open('film/farm/pod.json'))['args'])")
     k=$(python3 -c "import json;print(json.load(open('film/farm/pod.json')).get('each',4))")
