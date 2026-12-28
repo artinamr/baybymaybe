@@ -1,8 +1,8 @@
 {
- "id": "m2",
- "shards": 20,
+ "id": "l1",
+ "shards": 1,
  "os": [
-  "windows-11-arm"
+  "ubuntu-latest"
  ],
- "args": "w=640 spp=8 z=1 frames=-120:0:2,0:4800:2"
+ "args": "times=74.4,104.0,157.0 w=960 spp=16 plates=1"
 }

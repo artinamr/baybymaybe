@@ -437,6 +437,9 @@ class Board:
                     t0 = max(t0, t + self.FLIP * 1.05)
                     for q in range(steps):
                         nxt = g if q == steps - 1 else int(rng.integers(1, 37))
+                        # (No flap falls to show the letter that was there already.)
+                        while q < steps - 1 and (nxt == self.ev[k][-1][1] or (q == steps - 2 and nxt == g)):
+                            nxt = nxt % 36 + 1
                         self.ev[k].append((t0, nxt, day))
                         t0 += self.FLIP * (1.0 + 0.10 * q)
 

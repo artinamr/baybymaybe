@@ -822,7 +822,10 @@ def cycles(res=(1920, 1080), samples=64, denoise=True, threshold=0.02, bounces=(
 
 def device_gpu(kind):
     p = bpy.context.preferences.addons["cycles"].preferences
-    p.compute_device_type = kind
+    try:
+        p.compute_device_type = kind
+    except TypeError:       # (this Blender knows no such card)
+        return []
     p.get_devices()
     on = []
     for d in p.devices:

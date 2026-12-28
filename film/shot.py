@@ -72,7 +72,11 @@ L.reset()
 w = WD.World(tuple(A["parts"].split(","))) if "parts" in A else WD.World()
 sc = L.cycles((W, W * 9 // 16), SPP, threshold=THR, device=A.get("device", "CPU"))
 if A.get("device", "CPU") != "CPU":
-    print("GPU", L.device_gpu(A["device"]))
+    got = L.device_gpu(A["device"]) or L.device_gpu("CUDA")
+    print("GPU", got, flush=True)
+    if not got:
+        raise SystemExit("no graphics card to draw on")
+    sc.cycles.denoising_use_gpu = True
 PART = [float(v) for v in A["part"].split(",")] if "part" in A else None     # part=0.4,0.5,0.7,0.9: only this much of the picture (from the left, from the top)
 if PART:
     r = sc.render
@@ -87,7 +91,7 @@ st.exr_codec = "DWAA"
 print(f"BUILT {time.time() - s0:.1f}s, {len(todo)} frames", flush=True)
 for name, t in todo:
     done = os.path.join(OUT, name + (".png" if PLATES else ".jpg"))
-    if os.path.exists(done):
+    if os.path.exists(done) or os.path.exists(done[:-4] + ".jxl"):
         continue
     a = time.time()
     if "door" in A:
