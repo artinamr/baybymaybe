@@ -59,6 +59,7 @@ html[data-st] body {
 }
 html[data-st-paper] .st-bar {
   color: var(--ink);
+  --st-pill: rgba(255, 255, 255, 0.7);
 }
 .st-brand {
   display: inline-flex;
@@ -946,6 +947,21 @@ html[data-st-paper] .st-hud {
   display: grid;
   justify-items: center;
 }
+/* While the film runs it lies over the last picture, and stays unseen until that has turned to paper. */
+html[data-st="film"] .st-end-in {
+  transition:
+    opacity 800ms ease,
+    transform 1100ms var(--ease-expo);
+}
+html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) {
+  background: none;
+  pointer-events: none;
+}
+html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in {
+  opacity: 0;
+  transform: translateY(26px);
+  transition-duration: 240ms;
+}
 .st-end-t {
   font-family: var(--display);
   font-weight: 500;
@@ -1179,20 +1195,49 @@ html[data-st-paper] .st-hud {
     justify-content: center;
     height: 52px;
   }
-  /* (Held upright, the picture takes the upper part of the glass and the words stand under it.) */
-  .st-cards::before {
-    inset: auto 0 0;
-    height: 74%;
-    background: linear-gradient(to top, rgb(5 5 7 / 0.94) 0%, rgb(5 5 7 / 0.9) 44%, rgb(5 5 7 / 0.55) 68%, rgb(5 5 7 / 0.16) 87%, rgb(5 5 7 / 0) 100%);
+  /* Held upright, the picture has the upper part of the glass (and so half as much again of its width),
+     and the words stand under it, on the room's own tone. */
+  #st-stage {
+    transition: background-color 900ms ease;
   }
+  html[data-st-light] #st-stage {
+    background: var(--paper);
+  }
+  .st-film {
+    bottom: 34%;
+  }
+  .st-film::before,
+  .st-film::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 30%;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 900ms ease;
+  }
+  .st-film::before {
+    background: linear-gradient(to top, rgb(5 5 7) 0%, rgb(5 5 7 / 0.86) 16%, rgb(5 5 7 / 0.5) 44%, rgb(5 5 7 / 0.14) 76%, rgb(5 5 7 / 0) 100%);
+  }
+  .st-film::after {
+    background: linear-gradient(to top, rgb(246 245 242) 0%, rgb(246 245 242 / 0.86) 16%, rgb(246 245 242 / 0.5) 44%, rgb(246 245 242 / 0.14) 76%, rgb(246 245 242 / 0) 100%);
+  }
+  html:not([data-st-light]) .st-film::before,
+  html[data-st-light] .st-film::after {
+    opacity: 1;
+  }
+  .st-cards::before,
   .st-cards::after {
-    inset: auto 0 0;
-    height: 74%;
-    background: linear-gradient(to top, rgb(240 239 236 / 0.95) 0%, rgb(240 239 236 / 0.91) 44%, rgb(240 239 236 / 0.56) 68%, rgb(240 239 236 / 0.16) 87%, rgb(240 239 236 / 0) 100%);
+    content: none;
+  }
+  .st-hud::before,
+  .st-hud::after {
+    content: none;
   }
   .st-card {
     top: auto;
-    bottom: 104px;
+    bottom: 92px;
     right: var(--g);
     width: auto;
   }

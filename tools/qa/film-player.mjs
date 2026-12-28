@@ -1,0 +1,474 @@
+// The story's film, played: does the right picture show at the right moment? It runs on any film
+// that carries the frame's number as a row of squares (tools/film/standin.py draws them, and says
+// how), which are read back off the screen; without them the player's own word is taken.
+//
+// usage: node tools/qa/film-player.mjs <base> [part,...]      (serve a plain build of out/ first)
+//   rests   at every rest the frame on the screen is the frame wanted, within one
+//   scroll  the wheel thrown as fast as it goes, on and back: frames on time, gaps, how old the oldest was
+//   jumps   40 leaps anywhere, once the film is here: how long until the right picture
+//   alive   at rest the film breathes: its value and its speed are continuous, and so is leaving it
+//   black   never an empty picture: the window given other sizes, leaps, the shutter of every frame checked
+//   first   a first visit at 20 Mbit/s: the door, the first picture, the first scroll
+//   fall    what is left when the browser has less: the video alone, no graphics, reduced motion
+// Without a part all of them run, one after another. PASS or FAIL for each; exits 1 on a FAIL.
+// (The film's small sums, the living rest's curve and the counters: tools/qa/film-units.mjs.)
+// How busy the machine already was is said before each part: its numbers are only fair on a quiet one.
+// env: CODEC=av1|h264|tape (default: what the player picks) · W, H, DPR · SEED · MBIT=20 · CHROME=<path>
+import { cpus } from "node:os";
+import puppeteer from "puppeteer-core";
+
+const [, , base = "http://127.0.0.1:3140", want = "rests,scroll,jumps,alive,black,first,fall"] = process.argv;
+const parts = want.split(",");
+const env = process.env;
+const W = +(env.W || 1920);
+const H = +(env.H || 1080);
+const DPR = +(env.DPR || 1);
+const win = process.platform === "win32";
+const CHROME = env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium");
+const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let fails = 0;
+const ok = (c, m) => {
+  if (!c) fails++;
+  console.log(c ? "PASS" : "FAIL", m);
+  return c;
+};
+const q = (a, p) => (a.length ? [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(p * a.length))] : NaN);
+const spread = (a, d = 0) => `median ${q(a, 0.5).toFixed(d)}, p95 ${q(a, 0.95).toFixed(d)}, worst ${q(a, 1).toFixed(d)}`;
+
+/** How much of the processor others are using, before we begin. */
+async function busy() {
+  const sum = () => cpus().reduce(([i, t], c) => [i + c.times.idle, t + Object.values(c.times).reduce((a, b) => a + b, 0)], [0, 0]);
+  const [i0, t0] = sum();
+  await sleep(700);
+  const [i1, t1] = sum();
+  return 1 - (i1 - i0) / Math.max(1, t1 - t0);
+}
+
+async function open(args = GL, size = [W, H, DPR]) {
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 600000, args: ["--no-sandbox", ...args, `--window-size=${size[0]},${size[1]}`], defaultViewport: { width: size[0], height: size[1], deviceScaleFactor: size[2] } });
+  const page = await browser.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message.slice(0, 200)));
+  return { browser, page, errs };
+}
+
+/** The film, running in silence from P (nothing but the player at work: `data-st-clean` hides the words). */
+async function film(page, P = 0.32, more = "") {
+  await page.goto(`${base}/story/?at=${P}&hud=0${env.CODEC ? `&codec=${env.CODEC}` : ""}${more}`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__story?.frames() > 5, { timeout: 60000, polling: 100 });
+  await page.evaluate(() => {
+    const S = window.__story;
+    const p = S.player;
+    window.__sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.__raf = () => new Promise((r) => requestAnimationFrame(r));
+    // The number on the screen: the squares, read from what was just drawn (-1: no squares to read).
+    window.__number = () => {
+      const [W, H] = S.reel.doc.size;
+      const at = (i) => {
+        const [x, y] = p.place((656 + 40 * i) / W, 44 / H);
+        const c = p.context;
+        const px = new Uint8Array(4);
+        const cv = c.canvas;
+        c.readPixels(Math.round(x), cv.height - 1 - Math.round(y), 1, 1, c.RGBA, c.UNSIGNED_BYTE, px);
+        return (px[0] + px[1] + px[2]) / 3;
+      };
+      const lit = at(0);
+      const dark = at(15);
+      if (lit < 110 || lit - dark < 70) return -1;
+      const mid = (lit + dark) / 2;
+      let n = 0;
+      let b = 0;
+      for (let i = 1; i < 15; i++) {
+        b ^= at(i) > mid ? 1 : 0;
+        n = (n << 1) | b;
+      }
+      return n;
+    };
+    // Read inside the frame it was drawn in (afterwards the canvas has been handed over and is empty).
+    window.__seen = () =>
+      new Promise((r) => {
+        p.probe = () => {
+          p.probe = null;
+          r(window.__number());
+        };
+      });
+  });
+}
+const all = (page, s = 90) =>
+  page.waitForFunction(
+    () => {
+      const st = window.__story.state();
+      const d = window.__story.reel.doc.streams.find((x) => x.name === st.codec);
+      return !d || st.memory.film >= d.bytes * 0.999 || st.memory.film > 1.5e8;
+    },
+    { timeout: s * 1000, polling: 200 }
+  );
+const what = (s) => `${s.codec}${s.hard ? " (card)" : ""}, canvas ${s.canvas.join("x")}, a frame costs the card ${s.cost.toFixed(1)} ms at 1080p, decodes ${s.fps.toFixed(0)} a second`;
+
+/* ---------------------------------------------------------------------------------------------- */
+
+const run = {
+  async rests() {
+    const { browser, page, errs } = await open();
+    await film(page);
+    await all(page);
+    const r = await page.evaluate(async () => {
+      const S = window.__story;
+      const out = [];
+      for (const P of S.state().rests.filter((P) => P < 29.4)) {
+        S.jump(P);
+        const t0 = performance.now();
+        let s;
+        do {
+          await window.__raf();
+          s = S.state();
+        } while (!(s.kind === "film" && Math.abs(s.shown - s.wanted) < 1 && !s.fading) && performance.now() - t0 < 4000);
+        const ms = performance.now() - t0;
+        await window.__sleep(250);
+        const n = await window.__seen();
+        s = S.state();
+        out.push({ P, ms, n, wanted: s.wanted, shown: s.shown, kind: s.kind });
+      }
+      return [out, S.state()];
+    });
+    const [list, s] = r;
+    const squares = list.every((x) => x.n >= 0);
+    const off = list.map((x) => Math.abs((squares ? x.n : x.shown) - x.wanted));
+    console.log(`  ${what(s)}`);
+    ok(squares, `the squares can be read at every rest${squares ? "" : ` (not at ${list.filter((x) => x.n < 0).map((x) => x.P).join(", ")})`}`);
+    ok(off.every((d) => d <= 1.01) && list.every((x) => x.kind === "film"), `${list.length} rests: on the screen within one frame of the wanted one (worst ${q(off, 1).toFixed(2)}; ${list.filter((_, i) => off[i] > 1.01).map((x) => `P ${x.P}: ${x.n} for ${x.wanted.toFixed(1)}`).join(", ") || "none off"})`);
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+  },
+
+  async scroll() {
+    const { browser, page, errs } = await open();
+    await film(page, 5.2);
+    await all(page);
+    await page.mouse.move(8, H - 8);
+    await page.evaluate(() => {
+      const S = window.__story;
+      const log = (window.__log = []);
+      let last = 0;
+      const f = (now) => {
+        requestAnimationFrame(f);
+        const s = S.state();
+        log.push([now, last ? now - last : 0, s.Ps, s.wanted, s.shown, s.kind, s.wait, s.ready]);
+        last = now;
+      };
+      requestAnimationFrame(f);
+    });
+    const fps = await page.evaluate(() => window.__story.reel.doc.fps);
+    for (const [name, sign, secs] of [
+      ["on", 1, 20],
+      ["back", -1, 20],
+    ]) {
+      await page.evaluate(() => (window.__log.length = 0));
+      const t0 = Date.now();
+      while (Date.now() - t0 < secs * 1000) {
+        await page.mouse.wheel({ deltaY: 260 * sign });
+        await sleep(30);
+      }
+      const log = await page.evaluate(() => window.__log.slice());
+      // (The first second is the wheel getting up to speed.)
+      const L = log.filter((l) => l[0] > log[0][0] + 1000);
+      const time = (L[L.length - 1][0] - L[0][0]) / 1000;
+      const on = L.filter((l) => l[5] === "film" && Math.abs(l[3] - l[4]) < 1).length / L.length;
+      const old = L.map((l) => (l[5] === "poster" ? 0 : (Math.abs(l[3] - l[4]) / fps) * 1000));
+      const film = Math.abs(L[L.length - 1][3] - L[0][3]) / fps / time;
+      const small = L.filter((l) => l[5] === "poster").length / L.length;
+      const gaps = L.map((l) => l[1]);
+      let worst = 0;
+      let run = 0;
+      for (const l of L) {
+        run = l[5] === "film" && Math.abs(l[3] - l[4]) < 1 ? 0 : run + l[1];
+        worst = Math.max(worst, run);
+      }
+      const held = L.reduce((s, l) => s + l[6], 0) / L.length;
+      console.log(`  ${name}: ${time.toFixed(1)} s, ${L.length} frames, P ${L[0][2].toFixed(2)} to ${L[L.length - 1][2].toFixed(2)}, ${film.toFixed(2)} s of film a second (${(film * fps).toFixed(0)} frames)`);
+      console.log(`    gaps between frames (ms): ${spread(gaps, 1)}; over 34 ms: ${gaps.filter((g) => g > 34).length}`);
+      console.log(`    ready ahead: ${spread(L.map((l) => -l[7])).replace(/-/g, "")} frames; the clock held back ${(held * 100).toFixed(1)}% on average, most ${(Math.max(...L.map((l) => l[6])) * 100).toFixed(0)}%`);
+      ok(on > 0.95, `${name}: ${(on * 100).toFixed(1)}% of the frames shown on time; stand-ins ${(small * 100).toFixed(1)}%`);
+      ok(q(old, 1) < 120 && worst < 300, `${name}: the oldest picture was ${q(old, 1).toFixed(0)} ms of film behind; longest without the exact one ${worst.toFixed(0)} ms`);
+    }
+    console.log(`  ${what(await page.evaluate(() => window.__story.state()))}`);
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+  },
+
+  async jumps() {
+    const { browser, page, errs } = await open();
+    await film(page);
+    await all(page);
+    const r = await page.evaluate(async (seed) => {
+      const S = window.__story;
+      const p = S.player;
+      const out = [];
+      let s = seed;
+      const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+      for (let i = 0; i < 40; i++) {
+        const P = 0.2 + rnd() * 28.6;
+        const from = S.state().Ps;
+        if (Math.abs(P - from) < 0.4) continue;
+        const kinds = [];
+        let blank = 0;
+        const t0 = performance.now();
+        S.jump(P);
+        let land = 0;
+        p.probe = () => {
+          if (window.__number() < 0) blank++;
+        };
+        for (;;) {
+          await window.__raf();
+          const st = S.state();
+          if (st.kind !== kinds[kinds.length - 1]) kinds.push(st.kind);
+          const there = st.kind === "film" && Math.abs(st.shown - st.wanted) < 1;
+          if (there && !land) land = performance.now() - t0;
+          if ((there && !st.fading) || performance.now() - t0 > 4000) break;
+        }
+        const full = performance.now() - t0;
+        p.probe = null;
+        await window.__sleep(300);
+        const n = await window.__seen();
+        out.push({ P, land: land || 4000, full, kinds, blank, off: n < 0 ? 0 : Math.abs(n - S.state().wanted) });
+      }
+      return [out, S.state()];
+    }, +(env.SEED || 7));
+    const [list, s] = r;
+    const land = list.map((x) => x.land);
+    console.log(`  ${what(s)}`);
+    ok(q(land, 0.95) < 250, `${list.length} leaps, the film at hand: the right picture after (ms) ${spread(land)}; dissolved into it after ${spread(list.map((x) => x.full))}`);
+    ok(list.every((x) => x.off <= 1.01), `each on its frame (worst ${q(list.map((x) => x.off), 1).toFixed(2)})`);
+    ok(list.every((x) => !x.blank), `nothing empty on the way (${list.reduce((a, x) => a + x.blank, 0)} frames)`);
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+  },
+
+  async alive() {
+    const { browser, page, errs } = await open();
+    await film(page, 8.34);
+    await sleep(1500);
+    const r = await page.evaluate(async () => {
+      const S = window.__story;
+      const { fps } = S.reel.doc;
+      const watch = async (ms, log = []) => {
+        const t0 = performance.now();
+        let now;
+        do {
+          now = await window.__raf();
+          const s = S.state();
+          log.push([now, s.wanted / fps, s.shown / fps, s.kind, s.drift]);
+        } while (now - t0 < ms);
+        return log;
+      };
+      const out = [];
+      const { rests } = S.state();
+      for (const P of [0.3, 0.5, 0.92].map((k) => rests[Math.round(k * (rests.length - 1))])) {
+        S.jump(P);
+        out.push([P, await watch(9500), 1 / fps]);
+      }
+      // Leaving it: the reader scrolls while the film is adrift.
+      const go = watch(2500);
+      for (let i = 0; i < 6; i++) {
+        window.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true }));
+        window.scrollBy(0, -90);
+        await window.__sleep(60);
+      }
+      out.push(["leaving", await go]);
+      return out;
+    });
+    for (const [P, log, one] of r) {
+      const L = log.filter((l) => l[0] > log[0][0] + (P === "leaving" ? 0 : 400));
+      const v = L.slice(1).map((l, i) => (l[1] - L[i][1]) / Math.max(1, l[0] - L[i][0]) * 1000);
+      // (Speeds over a few frames: the screen's own clock jitters.)
+      const mv = v.map((_, i) => v.slice(Math.max(0, i - 4), i + 5).reduce((a, b) => a + b, 0) / v.slice(Math.max(0, i - 4), i + 5).length);
+      const jerk = Math.max(...mv.slice(1).map((x, i) => Math.abs(x - mv[i])));
+      const t = L.map((l) => l[1]);
+      const exact = L.filter((l) => l[3] === "film" && Math.abs(l[1] - l[2]) < one).length / L.length;
+      if (P === "leaving") {
+        ok(jerk < 0.35, `leaving a rest: no jump (speed changes by at most ${jerk.toFixed(3)} s/s from one frame to the next)`);
+        continue;
+      }
+      const range = [Math.min(...t) - t[0], Math.max(...t) - t[0]];
+      ok(range[1] - range[0] > 0.3 && range[1] - range[0] < 1.1 && Math.max(...mv.map(Math.abs)) < 0.35 && jerk < 0.02 && exact > 0.99,
+        `at rest at ${P}: it drifts ${range.map((x) => x.toFixed(2)).join(" to ")} s, at most ${Math.max(...mv.map(Math.abs)).toFixed(2)} s a second, changing speed by at most ${jerk.toFixed(4)} a frame; exact ${(exact * 100).toFixed(1)}%`);
+    }
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+  },
+
+  async black() {
+    const { browser, page, errs } = await open(GL, [1280, 720, 1]);
+    // A canvas given a size is emptied: unless it is drawn on before the page is next shown, it shows black.
+    await page.evaluateOnNewDocument(() => {
+      window.__empty = 0;
+      window.__sizes = 0;
+      let bare = false;
+      for (const k of ["width", "height"]) {
+        const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k);
+        Object.defineProperty(HTMLCanvasElement.prototype, k, { ...d, set(v) { if (this.isConnected) (bare = true), window.__sizes++; d.set.call(this, v); } });
+      }
+      const draw = WebGL2RenderingContext.prototype.drawArrays;
+      WebGL2RenderingContext.prototype.drawArrays = function (...a) {
+        draw.apply(this, a);
+        if (this.canvas.isConnected && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) bare = false;
+      };
+      const tick = () => {
+        requestAnimationFrame(tick);
+        if (bare) window.__empty++;
+        bare = false;
+      };
+      requestAnimationFrame(tick);
+    });
+    await film(page, 3.5);
+    await page.evaluate(() => {
+      window.__n = [0, 0];
+      window.__empty = 0;
+      window.__story.player.probe = () => {
+        window.__n[0]++;
+        if (window.__number() < 0) window.__n[1]++;
+      };
+    });
+    for (let i = 0; i < 14; i++) {
+      await page.setViewport({ width: 1280 - i * 26, height: 720 - (i % 4) * 34, deviceScaleFactor: i % 5 === 4 ? 1.5 : 1 });
+      await page.mouse.wheel({ deltaY: 150 });
+      await sleep(330);
+    }
+    const a = await page.evaluate(() => [window.__n, window.__empty, window.__sizes]);
+    ok(a[1] === 0 && a[2] > 10, `the window given ${a[2] >> 1} sizes: shown empty after ${a[1]} of them`);
+    ok(a[0][1] === 0, `${a[0][0]} frames drawn meanwhile, ${a[0][1]} with nothing in them`);
+    await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1 });
+    // Leaps while the film is still on its way (stand-ins, dissolves).
+    await film(page, 1.7);
+    await page.evaluate(() => {
+      window.__n = [0, 0];
+      window.__empty = 0; // (Before its first picture the canvas is not seen.)
+      window.__kinds = new Set();
+      window.__story.player.probe = () => {
+        window.__n[0]++;
+        window.__kinds.add(window.__story.state().kind);
+        if (window.__number() < 0) window.__n[1]++;
+      };
+    });
+    const cdp = await page.createCDPSession();
+    await cdp.send("Network.enable");
+    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 60, downloadThroughput: 6e6 / 8, uploadThroughput: 1e6 / 8 });
+    for (const P of [24.3, 12.5, 20.5, 6.5, 27.7, 9.6]) {
+      await page.evaluate((P) => window.__story.jump(P), P);
+      await sleep(1500);
+    }
+    const b = await page.evaluate(() => [window.__n, [...window.__kinds], window.__empty]);
+    ok(b[0][1] === 0 && b[2] === 0, `leaps on a slow line (6 Mbit/s): ${b[0][0]} frames drawn (${b[1].join(", ")}), ${b[0][1]} with nothing in them`);
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+  },
+
+  async first() {
+    const mbit = +(env.MBIT || 20);
+    for (let i = 0; i < 3; i++) {
+      const { browser, page, errs } = await open();
+      const cdp = await page.createCDPSession();
+      await cdp.send("Network.enable");
+      await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+      await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 40, downloadThroughput: (mbit * 1e6) / 8, uploadThroughput: 5e6 / 8 });
+      await page.evaluateOnNewDocument(() => {
+        const see = () => {
+          if (document.documentElement?.hasAttribute("data-st-lit")) window.__lit = performance.now();
+          else requestAnimationFrame(see);
+        };
+        requestAnimationFrame(see);
+      });
+      await page.goto(`${base}/story/${env.CODEC ? `?codec=${env.CODEC}` : ""}`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__lit && window.__story, { timeout: 60000, polling: 50 });
+      const lit = await page.evaluate(() => window.__lit);
+      const paint = await page.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0);
+      await page.evaluate(() => {
+        window.__log = [];
+        const f = (now) => {
+          requestAnimationFrame(f);
+          const s = window.__story.state();
+          window.__log.push([now, s.Ps, s.kind, Math.abs(s.wanted - s.shown), s.wait]);
+        };
+        requestAnimationFrame(f);
+      });
+      // Straight in, and off down the page as fast as the wheel goes.
+      const go = Date.now();
+      await page.evaluate(() => document.querySelector(".st-btn:not(.st-btn-pri)")?.click());
+      await sleep(400);
+      while (Date.now() - go < 9000) {
+        await page.mouse.wheel({ deltaY: 200 });
+        await sleep(40);
+      }
+      const log = await page.evaluate(() => window.__log);
+      const s = await page.evaluate(() => window.__story.state());
+      const L = log.filter((l) => l[1] > 0.02);
+      const on = L.filter((l) => l[2] === "film" && l[3] < 1).length / L.length;
+      const held = L.reduce((a, l) => a + l[4], 0) / L.length;
+      ok(lit < 4000, `visit ${i + 1} at ${mbit} Mbit/s: words after ${(paint / 1000).toFixed(2)} s, the film ready after ${(lit / 1000).toFixed(2)} s (${s.codec}); then nine seconds of hard scrolling to P ${s.Ps.toFixed(2)}: ${(on * 100).toFixed(1)}% exact, the clock held back ${(held * 100).toFixed(1)}%, ${(s.fetched / 1e6).toFixed(1)} MB fetched`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
+  },
+
+  async fall() {
+    // The video through the card.
+    {
+      const { browser, page, errs } = await open();
+      await film(page, 2.9, "&codec=tape");
+      await sleep(1500);
+      const out = [];
+      for (const P of [4.28, 9.58, 21.36]) {
+        await page.evaluate((P) => window.__story.jump(P), P);
+        await sleep(2500);
+        out.push(await page.evaluate(async () => [await window.__seen(), window.__story.state().wanted]));
+      }
+      const off = out.map(([n, w]) => (n < 0 ? 0 : Math.abs(n - w)));
+      ok(Math.max(...off) <= 3, `the video alone: within ${Math.max(...off).toFixed(1)} frames after a leap`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
+    // No graphics at all: the video as it is.
+    {
+      const { browser, page, errs } = await open(["--disable-gpu", "--disable-3d-apis"]);
+      await page.goto(`${base}/story/?at=4.28&hud=0`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__story || document.documentElement.dataset.st === "nofilm", { timeout: 60000, polling: 200 });
+      await sleep(3000);
+      const r = await page.evaluate(() => {
+        const v = document.querySelector(".st-film video");
+        return { st: document.documentElement.dataset.st, video: !!v, at: v?.currentTime, wanted: window.__story?.state().t };
+      });
+      ok(r.video && Math.abs(r.at - r.wanted) < 0.1, `no WebGL: the video on the page, at ${r.at?.toFixed(2)} s for ${r.wanted?.toFixed(2)}`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
+    // Reduced motion: nothing drifts.
+    {
+      const { browser, page, errs } = await open();
+      await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+      await film(page, 8.34);
+      await sleep(1500);
+      const r = await page.evaluate(async () => {
+        const a = window.__story.state().wanted;
+        await window.__sleep(4000);
+        return [a, window.__story.state().wanted];
+      });
+      ok(r[0] === r[1], "reduced motion: at rest the film stands still");
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
+  },
+};
+
+for (const p of parts) {
+  if (!run[p]) {
+    console.log(`no such part: ${p}`);
+    fails++;
+    continue;
+  }
+  console.log(`${p}: (others are using ${((await busy()) * 100).toFixed(0)}% of the processor)`);
+  const t = Date.now();
+  await run[p]();
+  console.log(`  (${((Date.now() - t) / 1000).toFixed(0)} s)`);
+}
+process.exit(fails ? 1 : 0);

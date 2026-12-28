@@ -126,7 +126,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "Once in the spreadsheet. Again in the quote. Again in the invoice.",
     beat: "The deck is built, and Sam has paid.",
     scene:
-      "Three iron and brass presses stand in a row: Spreadsheet, Quote, Invoice. Each one prints Sam’s name, job and email on the tile from scratch, a line at a time, while the wall counts once, twice, three times. A claw carries the tile between them, and other tiles are dropped on the way. The last press comes down once more: Paid.",
+      "Three black iron presses stand in a row along the belt: Spreadsheet, Quote, Invoice. Sam’s tile stops under each one, and each one prints the same name, job and email on it. The wall counts them: once, twice, three times. It is the same typing every time, and it costs an evening. Then the last press comes down once more: Paid.",
     machine: "old",
   },
   {

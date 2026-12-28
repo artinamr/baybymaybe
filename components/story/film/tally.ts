@@ -65,6 +65,8 @@ export class Tally {
   unread = 0;
   /** The second of film on the screen (its drift at rest and all). */
   t = 0;
+  /** How much of the page's paper lies over the picture (0..1). */
+  paper = 0;
   /** This frame's beats (the score plays them; going back, there are none). */
   beats: Beat[] = [];
   /** How much of the board is turning over right now (0..1). */

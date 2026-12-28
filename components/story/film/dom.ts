@@ -136,8 +136,9 @@ export class Dom {
       if (this.nowT) this.nowT.textContent = ch.name;
       this.ticks.forEach((li, k) => li.toggleAttribute("data-past", k <= ci));
     });
-    const paper = P > FILM_LEN - 0.8;
-    // (The controls bow out before the page's last sheet comes up over them.)
+    // The page's last words lie over the film's last picture, unseen, until its paper is all but whole.
+    const paper = tally.paper > 0.9 || P > FILM_LEN - 0.05;
+    // (The controls bow out before them: nothing but the evening is left to look at.)
     const last = P > FILM_LEN - 1.2;
     this.set("last", last, () => document.documentElement.toggleAttribute("data-st-last", last));
     this.set("paper", paper, () => document.documentElement.toggleAttribute("data-st-paper", paper));

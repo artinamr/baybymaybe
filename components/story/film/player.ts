@@ -2,7 +2,7 @@ import type { PartId } from "@/content/story";
 import { film } from "../store";
 import { FILM_LEN } from "../timeline";
 import { Camera, type Step } from "./camera";
-import { Creep } from "./creep";
+import { Creep, share } from "./creep";
 import { Projector } from "./decode";
 import { clamp01, range, smooth, spring } from "./ease";
 import { Motes } from "./motes";
@@ -140,6 +140,8 @@ export class Player {
   get t() {
     return Math.max(0, this.x) / this.reel.doc.fps;
   }
+  /** How much of the page's paper lies over the picture (0..1). */
+  paper = 0;
   /** Called after every picture drawn (the checks look at it then). */
   probe: ((p: Player) => void) | null = null;
 
@@ -252,7 +254,8 @@ export class Player {
     }
     const proj = this.proj;
     proj.want(0, 1, 0);
-    if (proj.decoded < Math.min(run, 48)) {
+    // (A phone's ring holds fewer than that: then all it holds.)
+    if (proj.decoded < Math.min(run, 48, pic.slots.length - 4)) {
       if ((this.trial += this.dt) > 12) this.fall(new Error("the film can't be decoded"));
       return;
     }
@@ -436,7 +439,8 @@ export class Player {
       const landing = this.since < Infinity;
       if (a && b && (this.kind !== "poster" || ready >= lead * 0.66 || !push)) {
         kind = "film";
-        mix = j === i ? 0 : f;
+        mix = j === i ? 0 : share(f, this.v);
+        at = i + mix;
         this.late = 0;
       } else {
         this.late += dt * 1000;
@@ -465,7 +469,7 @@ export class Player {
         this.since = Infinity;
       }
       if (kind === "poster") {
-        const p = this.posters!.pair(x);
+        const p = this.posters!.pair(x, this.v);
         if (p) {
           a = p.a;
           b = p.b;
@@ -491,7 +495,7 @@ export class Player {
     this.reach(n, l, t);
     const { paper } = reel.doc;
     // (All of it before the last picture is drawn: the page's own paper comes up over it.)
-    l.paper = smooth(range(n.P, paper[0], Math.min(paper[1], FILM_LEN - 0.06)));
+    l.paper = this.paper = smooth(range(n.P, paper[0], Math.min(paper[1], FILM_LEN - 0.06)));
     l.dust = reel.dust(t);
     l.time = n.time;
     l.still = still;

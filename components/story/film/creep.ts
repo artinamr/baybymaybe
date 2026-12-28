@@ -1,4 +1,4 @@
-import { smooth, spring } from "./ease";
+import { clamp01, smooth, spring } from "./ease";
 
 /**
  * THE LIVING REST. When the reader stops, the film does not freeze: it drifts
@@ -16,6 +16,22 @@ export const CREEP_WAIT = 0.6;
 export const CREEP_REACH = 0.5;
 /** Seconds for one breath: there, back, and there again. */
 export const CREEP_TURN = 15;
+
+/** Seconds one picture takes to give way to the next, when the film goes too slowly to show each of them once. */
+export const CHANGE = 0.04;
+
+/**
+ * Between two pictures: how much of the second is seen `f` (0..1) of the way
+ * to it, at `pace` pictures a second. As the film plays the one fades into the
+ * other all the way, so it never steps. The slower it goes, the shorter the
+ * change is against the time each picture is held; and when it stands there
+ * is ONE picture, the nearest, never two mixed.
+ */
+export function share(f: number, pace: number, change = CHANGE): number {
+  const w = Math.min(0.5, (Math.abs(pace) * change) / 2);
+  if (w < 0.004) return f < 0.5 ? 0 : 1;
+  return clamp01((f - 0.5) / (2 * w) + 0.5);
+}
 
 export class Creep {
   private s = { x: 0, v: 0 };

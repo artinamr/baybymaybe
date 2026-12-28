@@ -26,6 +26,7 @@ const HUD = q.get("hud") !== "0";
 export function run(stage: HTMLElement): () => void {
   // (Made here, not by React: a canvas whose graphics were given back can't be used again.)
   const canvas = document.createElement("canvas");
+  canvas.style.visibility = "hidden";
   stage.appendChild(canvas);
   const stop = new AbortController();
   const { phone, threads } = machine();
@@ -78,6 +79,8 @@ export function run(stage: HTMLElement): () => void {
     if (!player) return;
     if (dpr !== window.devicePixelRatio) size();
     if (!player.ready) return player.wait(dt);
+    // (Never an empty one: it is seen from its first picture on.)
+    if (canvas.style.visibility && player.frames) canvas.style.visibility = "";
     time += dt;
     if (!film.started || !begun) {
       // The door is up: the film's first moments idle behind it.
@@ -91,6 +94,7 @@ export function run(stage: HTMLElement): () => void {
     if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, hand, freeze: FREEZE });
     tally.hover = player.under(hand);
     tally.t = player.t;
+    tally.paper = player.paper;
     tally.update(P, dt);
     if (dom.update(P, tally, hand)) score.land();
     score.update(P, tally, dt);

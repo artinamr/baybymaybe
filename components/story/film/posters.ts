@@ -1,3 +1,4 @@
+import { share } from "./creep";
 import type { Picture, Slot } from "./picture";
 import { BASE, type FilmDoc } from "./reel";
 
@@ -97,7 +98,7 @@ export class Posters {
   }
 
   /** The two small pictures round a frame, and how far it is from the first to the second. */
-  pair(frame: number): { a: Slot; b: Slot; mix: number } | null {
+  pair(frame: number, pace: number): { a: Slot; b: Slot; mix: number } | null {
     if (!this.has(frame)) return null;
     const x = Math.min(this.d.count - 1, Math.max(0, frame) / this.d.step);
     const i = Math.floor(x);
@@ -115,7 +116,7 @@ export class Posters {
     };
     const a = slot(i, j);
     const b = slot(j, i);
-    return { a: this.pic.stand[a], b: this.pic.stand[b], mix: x - i };
+    return { a: this.pic.stand[a], b: this.pic.stand[b], mix: share(x - i, pace / this.d.step, 0.3) };
   }
 
   close() {
