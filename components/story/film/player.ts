@@ -195,6 +195,8 @@ export class Player {
     // (A phone keeps small frames, whichever film they come from.)
     const { phone } = this.o;
     const most: [number, number] = phone ? (lighter?.size ?? [1280, 720]) : doc.size;
+    // (Asked first, so the answer is there by the time the card is ready.)
+    const asked = this.choices.length ? null : this.choose();
     try {
       this.pic = new Picture(this.canvas, doc, { slots: RING[phone ? "phone" : this.light ? "light" : "full"], size: (this.light && lighter?.size) || most, most });
     } catch {
@@ -209,9 +211,9 @@ export class Player {
     const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 60));
     idle(() => !this.closed && pic.noise(blueNoise()));
 
-    if (!this.choices.length) this.choices = await this.choose();
+    if (asked) this.choices = await asked;
     if (this.closed || this.down) return;
-    if (!this.choices.length) return this.openTape(false);
+    if (!this.stream && !this.choices.length) return this.openTape(false);
     this.stream ??= this.choices.shift()!;
     this.shelf ??= this.shelve(this.stream.stream);
   }

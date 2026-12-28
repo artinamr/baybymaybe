@@ -12,6 +12,8 @@ export class Tape {
   private seekAt = 0;
   private want = 0;
   private fps: number;
+  /** The system won't let it play (a phone saving its battery): it is only ever sought through. */
+  private barred = false;
   /** The film time of the picture it shows. */
   shown = 0;
   /** A new picture since it was last asked. */
@@ -58,10 +60,10 @@ export class Tape {
     const off = t - v.currentTime;
     // (Half a frame in, so rounding never lands on the one before.)
     const at = Math.max(0, t + 0.5 / this.fps);
-    if (speed > 0.12 && off > -0.12 && off < 0.6) {
+    if (!this.barred && speed > 0.12 && off > -0.12 && off < 0.6) {
       const rate = Math.min(4, Math.max(0.1, speed + off * 3));
       if (Math.abs(v.playbackRate - rate) > 0.04) v.playbackRate = rate;
-      if (v.paused) void v.play().catch(() => {});
+      if (v.paused) void v.play().catch((e: DOMException) => (this.barred ||= e.name === "NotAllowedError"));
     } else {
       if (!v.paused) v.pause();
       if (Math.abs(off) > 0.6 / this.fps && (!this.seeking || now - this.seekAt > 600)) {
