@@ -9,6 +9,7 @@
 //   alive   at rest the film breathes: its value and its speed are continuous, and so is leaving it
 //   black   never an empty picture: the window given other sizes, leaps, the shutter of every frame checked
 //   first   a first visit at 20 Mbit/s: the door, the first picture, the first scroll
+//   lean    which of the film's two sizes: by the window, by the line at the door, by a line that dies midway
 //   fall    what is left when the browser has less: the video alone, no graphics, reduced motion
 // Without a part all of them run, one after another. PASS or FAIL for each; exits 1 on a FAIL.
 // (The film's small sums, the living rest's curve and the counters: tools/qa/film-units.mjs.)
@@ -17,7 +18,7 @@
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
 
-const [, , base = "http://127.0.0.1:3140", want = "rests,scroll,jumps,alive,black,first,fall"] = process.argv;
+const [, , base = "http://127.0.0.1:3140", want = "rests,scroll,jumps,alive,black,first,lean,fall"] = process.argv;
 const parts = want.split(",");
 const env = process.env;
 const W = +(env.W || 1920);
@@ -409,6 +410,72 @@ const run = {
       const on = L.filter((l) => l[2] === "film" && l[3] < 1).length / L.length;
       const held = L.reduce((a, l) => a + l[4], 0) / L.length;
       ok(lit < 4000, `visit ${i + 1} at ${mbit} Mbit/s: words after ${(paint / 1000).toFixed(2)} s, the film ready after ${(lit / 1000).toFixed(2)} s (${s.codec}); then nine seconds of hard scrolling to P ${s.Ps.toFixed(2)}: ${(on * 100).toFixed(1)}% exact, the clock held back ${(held * 100).toFixed(1)}%, ${(s.fetched / 1e6).toFixed(1)} MB fetched`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
+  },
+
+  async lean() {
+    const line = async (page, mbit) => {
+      const cdp = await page.createCDPSession();
+      await cdp.send("Network.enable");
+      await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+      const at = (m) => cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 40, downloadThroughput: (m * 1e6) / 8, uploadThroughput: 5e6 / 8 });
+      await at(mbit);
+      return at;
+    };
+    const wide = (page) => page.evaluate(() => [window.__story.state().codec, window.__story.reel.doc.streams.find((s) => s.name === window.__story.state().codec)?.size[0], window.__story.reel.doc.streams.map((s) => s.size[0])]);
+    // By the window.
+    for (const [w, h, d, full] of [[1366, 768, 1, false], [1920, 1080, 1, true], [1536, 730, 1.25, true]]) {
+      const { browser, page, errs } = await open(GL, [w, h, d]);
+      await film(page, 2.9);
+      const [name, size, sizes] = await wide(page);
+      if (new Set(sizes).size < 2) {
+        await browser.close();
+        return ok(true, "this film has the one size");
+      }
+      ok(size === (full ? Math.max(...sizes) : Math.min(...sizes)), `a window of ${w}x${h} at ${d}: ${name}, ${size} wide`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
+    // By the line: slow from the start; and one that is quick, then slow.
+    {
+      const { browser, page, errs } = await open();
+      await line(page, 5);
+      const t0 = Date.now();
+      await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__story, { timeout: 90000, polling: 50 });
+      const [name, size, sizes] = await wide(page);
+      ok(size === Math.min(...sizes), `5 Mbit/s: ${name}, ready after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
+    {
+      const { browser, page, errs } = await open();
+      const at = await line(page, 30);
+      await film(page, 2.9);
+      const was = await wide(page);
+      await at(4);
+      await page.evaluate(() => {
+        window.__log = [];
+        const f = (now) => {
+          requestAnimationFrame(f);
+          const s = window.__story.state();
+          window.__log.push([now, s.kind, s.codec]);
+        };
+        requestAnimationFrame(f);
+      });
+      const t0 = Date.now();
+      while (Date.now() - t0 < 45000 && (await wide(page))[0] === was[0]) {
+        await page.mouse.wheel({ deltaY: 160 });
+        await sleep(60);
+      }
+      const now = await wide(page);
+      const after = (Date.now() - t0) / 1000;
+      await sleep(4000);
+      const log = await page.evaluate(() => window.__log);
+      ok(was[1] === Math.max(...was[2]) && now[1] === Math.min(...now[2]), `30 Mbit/s, then 4, scrolling on: ${was[0]}, then ${now[0]} after ${after.toFixed(0)} s`);
+      ok(log.every((l) => l[1] !== "none"), `never nothing: ${[...new Set(log.map((l) => l[1]))].map((k) => `${k} ${((log.filter((l) => l[1] === k).length / log.length) * 100).toFixed(0)}%`).join(", ")}`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }

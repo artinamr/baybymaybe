@@ -318,8 +318,12 @@ export class Player {
     }
     if (!this.tried) {
       this.tried = true;
-      // Too slow by the processor: the next stream, from the start.
-      if (!stream.hard && av1(stream.stream) && this.choices.length && !this.o.codec && proj.rate < QUICK * fps) return this.take(0);
+      // Too slow by the processor: one that asks less of it, from the start.
+      if (!stream.hard && av1(stream.stream) && proj.rate < QUICK * fps) {
+        const wide = stream.stream.size[0];
+        const i = this.choices.findIndex((c) => (c.stream.size[0] <= wide && (c.hard || !av1(c.stream))) || c.stream.size[0] < wide);
+        if (i >= 0) return this.take(i);
+      }
     }
     // Enough to begin with, for the line it comes down: the first seconds if it comes quicker than it plays, more if not.
     const need = (this.pull(this.stream!.stream) * 1.4) / Math.max(1, shelf.rate);

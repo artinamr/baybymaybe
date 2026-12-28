@@ -16,9 +16,9 @@ THE STORY'S FILM: from a folder of frames to what the page plays.
 It writes public/story/film.json and public/story/film/ (the chunks, the poster sheets, the
 fallback MP4). Everything in that folder is named by its content, so browsers may keep it for good.
 
-WHAT A CODED FRAME LOOKS LIKE. 1920x1152: the picture in rows 0 to 1079; four rows of guard (the
-picture's last rows again, so nothing leaks across the seam); then, from row 1084, the depth picture
-in four pieces of 480x68 side by side. Colour and depth can never come apart.
+WHAT A CODED FRAME LOOKS LIKE. 1920x1152: the picture in rows 0 to 1079; four rows to keep the two
+apart (each piece's first row again); then, from row 1084, the depth picture in four pieces of
+480x68 side by side. Colour and depth can never come apart.
 
 TWO CODECS: AV1 (half the weight for the same picture) and H.264 (every browser, nearly always in
 hardware). Closed groups of pictures of a fixed length: any frame is at most one group away from a
@@ -26,7 +26,7 @@ key frame, forward or backward. No B-frames in the H.264.
 
 TWO SIZES: the film as it is, and one of 1280x720 ("h264-720", "av1-720") for windows that could not
 show more, for phones and for slow lines: well under half the weight. Laid out the same way in
-1280x768 (two rows of guard, the depth picture at 320x180 in pieces of 320x45 from row 722).
+1280x768 (two rows between, the depth picture at 320x180 in pieces of 320x45 from row 722).
 
 THE WORK IS KEPT (--work, by default a folder beside the frames): the film is encoded in parts of
 19.2 seconds, and a part whose frames and settings have not changed is not encoded again. Stop it
@@ -246,12 +246,18 @@ def picture_chain(src, lift, size=(W, H), curve=None):
     )
 
 
-def coded_graph(shape, has_depth, lift, dilate, soften):
-    """Picture on top, guard, and the depth in four pieces underneath."""
+def coded_graph(shape, has_depth, lift, dilate, soften, rim=True):
+    """
+    Picture on top, the depth in four pieces underneath. What an encoder spills across the edge between
+    them must not reach a piece (it would be a line right across the picture's middle): so each piece's
+    own first and last rows are repeated above and below it (`rim`; else the picture is mirrored there).
+    """
     (w, h), (cw, ch), (dw, dh) = shape.size, shape.coded, shape.depth
-    room = ch - shape.y
-    g = [f"{picture_chain('[0:v]', lift, shape.size)},split=2[p][q]"]
-    g.append(f"[q]crop={w}:{shape.guard}:0:{h - shape.guard},vflip[guard]")
+    rim = rim and has_depth
+    room = ch - (h if rim else shape.y)
+    g = [picture_chain("[0:v]", lift, shape.size) + ("[p]" if rim else ",split=2[p][q]")]
+    if not rim:
+        g.append(f"[q]crop={w}:{shape.guard}:0:{h - shape.guard},vflip[guard]")
     if has_depth:
         # What is near is given a little more ground than it has (the picture slides there), then
         # everything is softened, so the encoder has nothing hard to ring on.
@@ -265,11 +271,13 @@ def coded_graph(shape, has_depth, lift, dilate, soften):
         for i in range(4):
             rows = min(shape.rows, dh - i * shape.rows)
             pad = f",pad={dw}:{room}:0:0:black" if rows < room else ""
+            if rim:
+                pad = f",pad={dw}:{room}:0:{shape.guard}:black,fillborders=top={shape.guard}:bottom={room - shape.guard - rows}:mode=smear"
             g.append(f"[d{i}]crop={dw}:{rows}:0:{i * shape.rows}{pad}[s{i}]")
         g.append("[s0][s1][s2][s3]hstack=4,scale=in_range=pc:out_range=tv,format=yuv420p,setsar=1[depth]")
     else:
         g.append(f"color=black:s={cw}x{room}:r=60,format=yuv420p,setsar=1[depth]")
-    g.append("[p][guard][depth]vstack=3:shortest=1[out]")
+    g.append(("[p][depth]vstack=2" if rim else "[p][guard][depth]vstack=3") + ":shortest=1[out]")
     return ";".join(g)
 
 
@@ -380,7 +388,7 @@ class Job:
         if self.a.coded:
             graph = None
         else:
-            graph = coded_graph(shape, self.dep is not None, self.lift, self.a.dilate, self.a.soften)
+            graph = coded_graph(shape, self.dep is not None, self.lift, self.a.dilate, self.a.soften, rim=not self.a.quick)
         cargs = codec_args(codec, crf, gop, preset, shape.level["at"])
         key = hashlib.sha1(json.dumps([self.pic.stamp(a, n), self.dep.stamp(a, n) if self.dep else "", graph, cargs, n]).encode()).hexdigest()[:16]
         dst = self.work / f"{tag}-{codec}{shape.tag}-{a:06d}-{key}.{SUFFIX[codec]}"

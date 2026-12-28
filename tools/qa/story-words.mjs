@@ -39,6 +39,8 @@ const places = [];
 for (let P = 0.18; P < 28; P += +step) places.push(+P.toFixed(2));
 let texts = 0;
 let bad = 0;
+// The weakest of each, to set the ground behind a card by (timeline.ts `ground`).
+const weak = new Map();
 for (const P of places.filter((_, i) => i % of === k - 1)) {
   await page.evaluate((P) => {
     window.__story.jump(P);
@@ -98,11 +100,14 @@ for (const P of places.filter((_, i) => i % of === k - 1)) {
     // (A button that is put away for this part of the film is meant to be faint.)
     if (w.a < 0.5) return;
     texts++;
+    const was = weak.get(w.text);
+    if (!was || found[i] < was.r) weak.set(w.text, { r: found[i], P, what: w.what, size: w.size });
     if (found[i] >= (w.size >= 24 ? 3 : 4.5)) return;
     console.log(`FAIL P ${P}  ${found[i].toFixed(1)} to 1  ${w.what} "${w.text}"`);
     bad++;
   });
 }
 await browser.close();
+for (const [text, w] of [...weak].sort((a, b) => a[1].P - b[1].P)) if (w.what.startsWith("st-t") || w.what.startsWith("st-l") || w.what.startsWith("st-fact")) console.log(`  ${w.r.toFixed(1).padStart(5)} to 1 at P ${w.P.toFixed(2).padStart(5)}  ${String(Math.round(w.size)).padStart(3)} px  ${text}`);
 console.log(`${texts} words and lines measured, ${bad} hard to read`);
 process.exit(bad ? 1 : 0);

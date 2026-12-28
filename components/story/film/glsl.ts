@@ -75,6 +75,7 @@ void main() {
 /** The depth picture put together again from its strips, and softened a little (the encoder's own marks go). */
 export const TO_DEPTH = (planes: boolean) => /* glsl */ `${HEAD}${planes ? "#define PLANES\n" : ""}${FRAME}
 uniform ivec4 uStrips; // first row, width, height, rows to a strip
+uniform vec4 uTo;
 out vec4 o;
 float at(ivec2 p) {
   p = clamp(p, ivec2(0), uStrips.yz - 1);
@@ -82,6 +83,20 @@ float at(ivec2 p) {
   return lightAt(ivec2(p.x + k * uStrips.y, uStrips.x + p.y - k * uStrips.w));
 }
 void main() {
+  if (uStrips.y != int(uTo.x)) {
+    // The lighter film's is smaller: a cubic through its own pixels.
+    vec2 q = gl_FragCoord.xy * vec2(uStrips.yz) * uTo.zw - 0.5;
+    vec2 f = fract(q), f2 = f * f, f3 = f2 * f;
+    vec2 w[4];
+    w[0] = 1.0 - 3.0 * f + 3.0 * f2 - f3;
+    w[1] = 4.0 - 6.0 * f2 + 3.0 * f3;
+    w[2] = 1.0 + 3.0 * f + 3.0 * f2 - 3.0 * f3;
+    w[3] = f3;
+    float d = 0.0;
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) d += w[x].x * w[y].y * at(ivec2(floor(q)) + ivec2(x - 1, y - 1));
+    o = vec4(d / 36.0);
+    return;
+  }
   ivec2 p = ivec2(gl_FragCoord.xy);
   float s = 4.0 * at(p);
   s += 2.0 * (at(p + ivec2(1, 0)) + at(p - ivec2(1, 0)) + at(p + ivec2(0, 1)) + at(p - ivec2(0, 1)));
