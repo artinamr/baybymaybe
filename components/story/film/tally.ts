@@ -1,5 +1,5 @@
 import type { PartId } from "@/content/story";
-import { B, CLOCK, COUNTS, at, minuteAt } from "./script";
+import { B, CLOCK, COUNTS, HOURS, at, minuteAt } from "./script";
 import { range, smooth } from "./ease";
 
 /**
@@ -8,17 +8,24 @@ import { range, smooth } from "./ease";
  * film's time P alone, so they are right wherever you land and whichever way
  * you go. When each thing happens stands in one place (script.ts, COUNTS).
  */
-export type Counts = Partial<Record<keyof typeof COUNTS, number[]>>;
+type When = Record<keyof typeof COUNTS, number[]>;
+/** (`clock`: what the wall's clock says, as HOURS has it.) */
+export type Counts = Partial<When> & { clock?: [number, number][] };
 
-const placed = (c: Counts) => Object.fromEntries(Object.entries(c).map(([k, list]) => [k, [...list].sort((a, b) => a - b).map(at)])) as Record<keyof typeof COUNTS, number[]>;
+const placed = (c: When) => Object.fromEntries(Object.entries(c).map(([k, list]) => [k, [...list].sort((a, b) => a - b).map(at)])) as When;
 let when = placed(COUNTS);
+let hours = HOURS;
 /** The film brings its own list of when things happen in it. */
-export const follow = (own?: Counts) => {
-  when = placed({ ...COUNTS, ...own });
+export const follow = (own: Counts = {}) => {
+  const { clock, ...list } = own;
+  when = placed({ ...COUNTS, ...list });
+  hours = clock ?? HOURS;
 };
 
 /** The bells of the new way: one for every so much film. */
 const BELL = 0.21;
+/** How long the board's flaps stay when the clock flies (seconds): more minutes than that go by unseen, in the rustle. */
+const STAY = 0.15;
 
 const past = (list: number[], P: number) => {
   let n = 0;
@@ -39,9 +46,9 @@ export const unreadAt = (P: number) => (P < B.land ? 0 : 1 + past(when.mail, P))
 
 /**
  * Something happened in the film: one lost, one kept, a second counted on the slow page, a minute gone by on the
- * wall. `pan`: where it is heard, left to right; `n`: which second it is.
+ * wall, a mark coming off Sam's tile. `pan`: where it is heard, left to right; `n`: which second, or mark, it is.
  */
-export type Beat = { type: "lost" | "kept" | "second" | "minute"; pan: number; n?: number };
+export type Beat = { type: "lost" | "kept" | "second" | "minute" | "undo"; pan: number; n?: number };
 
 const rnd = (n: number) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -65,6 +72,9 @@ export class Tally {
   private P = -1;
   private turning = 0;
   private minute = -1;
+  /** How many minutes go by in a second, and how long the last one shown has stood. */
+  private flow = 0;
+  private stood = 0;
 
   update(P: number, dt: number) {
     const was = this.P < 0 ? P : this.P;
@@ -76,13 +86,17 @@ export class Tally {
     this.unread = unreadAt(P);
 
     // The board: a rush of flaps as the words change, dying away as the last ones land; and as long as its clock runs
-    // through the night.
+    // through the night, or back.
     for (const w of when.board) if (was < w !== P < w) this.turning = 1;
     this.turning = Math.max(0, this.turning - dt / 1.1);
-    const minute = this.t > CLOCK[0] && this.t < CLOCK[1] ? minuteAt(this.t) : -1;
+    const minute = CLOCK.some(([a, b]) => this.t > a && this.t < b) ? minuteAt(this.t, hours) : -1;
     const gone = minute < 0 || this.minute < 0 ? 0 : Math.abs(minute - this.minute);
     this.minute = minute;
-    const to = Math.max(this.turning > 0 ? Math.pow(this.turning, 1.6) : 0, gone > 1 ? Math.min(0.7, gone / Math.max(dt, 0.008) / 200) : 0);
+    this.flow += (gone / Math.max(dt, 0.004) - this.flow) * Math.min(1, dt * 12);
+    this.stood += dt;
+    const flap = gone > 0 && this.stood >= STAY;
+    if (flap) this.stood = 0;
+    const to = Math.max(this.turning > 0 ? Math.pow(this.turning, 1.6) : 0, Math.min(0.7, Math.max(0, this.flow - 1 / STAY) / 200));
     this.rustle += (to - this.rustle) * Math.min(1, dt * 14);
 
     if (!(P > was && P - was < 0.5)) return;
@@ -95,7 +109,9 @@ export class Tally {
     add(this.lost.followup - before.followup, "lost", (i) => 0.1 + 0.4 * rnd(this.lost.followup - i));
     const second = past(when.page, P);
     if (second > past(when.page, was)) this.beats.push({ type: "second", pan: 0.15, n: second - 1 });
-    if (gone === 1) this.beats.push({ type: "minute", pan: 0 });
+    if (flap) this.beats.push({ type: "minute", pan: 0 });
+    const marks = past(when.undo, P);
+    if (marks > past(when.undo, was)) this.beats.push({ type: "undo", pan: 0.25, n: marks - 1 });
     const bell = Math.floor(P / BELL);
     if (P > 18.5 && P < 26.6 && bell !== Math.floor(was / BELL)) this.beats.push({ type: "kept", pan: (rnd(bell) - 0.5) * 1.3 });
   }

@@ -1,6 +1,6 @@
 import type { Tally } from "./tally";
 import { range } from "./ease";
-import { B, LAMPS_ON, SECONDS } from "./script";
+import { B, LAMPS_ON, SECONDS, UNDO } from "./script";
 
 /**
  * THE SCORE, made live (Web Audio: no files, nothing licensed). Half of the
@@ -459,6 +459,44 @@ export class Score {
     this.click(base * 6, 1, v * 0.8, 0.05, pan, 0, 0.3);
   }
 
+  /** A press's blow backwards: it swells out of nothing, and stops dead where the blow was. A mark comes off again. */
+  private unstamp(paid: boolean, pan: number) {
+    const c = this.ctx!;
+    const t = c.currentTime;
+    const end = t + UNDO;
+    const all = c.createGain();
+    all.gain.setValueAtTime(0.0008, t);
+    all.gain.exponentialRampToValueAtTime(0.13, end);
+    all.gain.linearRampToValueAtTime(0, end + 0.012);
+    const p = this.pan(pan);
+    all.connect(p).connect(this.bus);
+    const s = c.createGain();
+    s.gain.value = 0.5;
+    p.connect(s).connect(this.rev);
+    // The iron rings back into the blow...
+    const base = paid ? 70 : 52;
+    for (const r of [1, 2.76, 5.4, 8.93]) {
+      const o = c.createOscillator();
+      o.frequency.value = base * r * (0.99 + Math.random() * 0.02);
+      const g = c.createGain();
+      g.gain.value = 0.5 / r;
+      o.connect(g).connect(all);
+      o.start(t);
+      o.stop(end + 0.03);
+    }
+    // ...and the ink is drawn off the card: a breath that rises, and is gone.
+    const src = c.createBufferSource();
+    src.buffer = this.noise;
+    const bp = c.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 1.6;
+    bp.frequency.setValueAtTime(260, t);
+    bp.frequency.exponentialRampToValueAtTime(paid ? 2600 : 1900, end);
+    src.connect(bp).connect(all);
+    src.start(t, Math.random() * 1.5);
+    src.stop(end + 0.03);
+  }
+
   /** The hit at the turn: a sub that drops, with a crack of noise. */
   private hit() {
     const c = this.ctx!;
@@ -702,6 +740,8 @@ export class Score {
       } else if (e.type === "second") {
         // The slow page counts: dry, and at three, when the first of them turns away, a little lower.
         if (e.n) this.click(e.n < 3 ? 2700 : 2100, 11, 0.1, 0.035, e.pan, 0, 0.4);
+      } else if (e.type === "undo") {
+        this.unstamp(!e.n, e.pan);
       } else if (e.type === "minute") {
         // One flap of the clock on the wall.
         this.click(1700, 5, 0.05, 0.03, e.pan, 0, 0.55);

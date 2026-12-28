@@ -7,10 +7,6 @@ export const smooth = (x: number) => {
   const t = clamp01(x);
   return t * t * (3 - 2 * t);
 };
-export const smoother = (x: number) => {
-  const t = clamp01(x);
-  return t * t * t * (t * (t * 6 - 15) + 10);
-};
 /** Critically damped spring toward a target (value and velocity in an object). */
 export function spring(s: { x: number; v: number }, target: number, w: number, dt: number) {
   const d = s.x - target;

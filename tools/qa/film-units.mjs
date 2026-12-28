@@ -311,10 +311,10 @@ if (doc) {
   said += t.beats.length;
   ok(said === 64, "going back, or leaping, it is silent");
   // The slow page's count, the clock on the wall and the night's email, as they are heard.
-  const heard = { second: [], minute: [], mail: 0 };
+  const heard = { second: [], minute: [], undo: [], mail: 0 };
   const u = new Tally();
   let mail = 0;
-  for (let s = 14; s < 47; s += 1 / 60) {
+  for (let s = 9.1; s < 114; s += 1 / 60) {
     u.t = s;
     u.update(at(s), 1 / 60);
     for (const b of u.beats) if (heard[b.type]) heard[b.type].push([s, b.n]);
@@ -323,10 +323,20 @@ if (doc) {
   }
   const lag = heard.second.map(([s, n]) => Math.abs(s - (16.2 + n)));
   ok(heard.second.length === 10 && Math.max(...lag) < 0.02 && COUNTS.website[0] > 19.2 && COUNTS.website[52] < SECONDS.open, `the slow page counts to nine, a second at a time, from ${heard.second[0][0].toFixed(1)} to ${heard.second[9][0].toFixed(1)}; the first is over the edge at ${COUNTS.website[0]}, the last at ${COUNTS.website[52]}, the shutter goes up at ${SECONDS.open}`);
-  ok(minuteAt(9) === 19 * 60 + 28 && minuteAt(33) === 19 * 60 + 40 && minuteAt(40) === 33 * 60 + 13 && heard.minute.length > 5, `the clock on the wall: 7:40pm as Sam writes, 9:13am when it is read; ${heard.minute.length} minutes heard one by one, the night in a rush`);
+  const says = (s) => ((m) => `${((Math.floor(m / 60) + 11) % 12) + 1}:${String(m % 60).padStart(2, "0")}`)(minuteAt(s));
+  const clock = [9.5, 13, 33, 41, 91, 97, 105, 110].map(says).join(" ");
+  ok(clock === "7:36 7:38 7:40 9:13 11:43 7:38 7:40 7:41", `the clock on the wall: ${clock}; ${heard.minute.length} minutes heard one by one, the night and the way back in a rush`);
+  ok(heard.undo.length === 4 && heard.undo.every(([s, n], i) => n === i && Math.abs(s - COUNTS.undo[i]) < 0.02), `four marks come off again, from ${heard.undo[0]?.[0].toFixed(2)} to ${heard.undo[3]?.[0].toFixed(2)}`);
   ok(unreadAt(at(33)) === 0 && unreadAt(at(SECONDS.land + 0.1)) === 1 && unreadAt(at(39)) === 128, "the pile grows from Sam's alone to 128");
-  follow({ website: [20, 21, 22] });
-  ok(lostAt(at(21.5)).website === 2 && lostAt(at(41.9)).inbox === 11, "a film that brings its own list is followed, and the script where it says nothing");
+  follow({ website: [20, 21, 22], clock: [[0, 600], [100, 700]] });
+  const v = new Tally();
+  let minutes = 0;
+  for (let s = 10; s < 20; s += 1 / 60) {
+    v.t = s;
+    v.update(at(s), 1 / 60);
+    minutes += v.beats.filter((b) => b.type === "minute").length;
+  }
+  ok(lostAt(at(21.5)).website === 2 && lostAt(at(41.9)).inbox === 11 && Math.abs(minutes - 10) <= 1, "a film that brings its own list is followed, its clock too, and the script where it says nothing");
   follow();
 }
 

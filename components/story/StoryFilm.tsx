@@ -41,6 +41,21 @@ function Words({ text, base = 0 }: { text: string; base?: number }) {
   );
 }
 
+/** A line said in two halves, on the left and on the right of whoever stands in the middle of the picture. */
+function Halves({ text }: { text: string }) {
+  const [a, b] = [text.slice(0, text.lastIndexOf(". ") + 1), text.slice(text.lastIndexOf(". ") + 2)];
+  return (
+    <>
+      <span className="st-half">
+        <Words text={a} />
+      </span>{" "}
+      <span className="st-half">
+        <Words text={b} base={a.split(" ").length} />
+      </span>
+    </>
+  );
+}
+
 /** One card: what it says, and under it what that means. (Where we are is on the bar below it.) */
 function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
   const key = `${c.id}-${part}`;
@@ -48,7 +63,7 @@ function Card({ c, part }: { c: StoryChapter; part: "main" | "beat" }) {
     return (
       <div className="st-card st-card-beat" data-card={key} data-ch={c.id}>
         <p className="st-t">
-          <Words text={c.beat ?? ""} />
+          {c.id === "turn" ? <Halves text={c.beat ?? ""} /> : <Words text={c.beat ?? ""} />}
         </p>
       </div>
     );

@@ -70,9 +70,9 @@ and how long each is held) in `P`, screens of scroll; and
 `components/story/film/script.ts` (when each thing in the picture happens) in
 seconds of film. The two meet in `film.json`'s `map`. What the page counts
 (the 53, the pile, the seconds on the slow page, the minutes on the wall)
-stands in `script.ts` too (`COUNTS`), once, for the counters and the score;
-a film that brings its own list (`counts` in `film.meta.json`) is followed
-instead.
+stands in `script.ts` too (`COUNTS`, and `HOURS` for the clock), once, for
+the counters and the score; a film that brings its own list (`counts` in
+`film.meta.json`) is followed instead.
 
 | Chapter | P | Film | What happens |
 |---|---|---|---|
@@ -82,7 +82,7 @@ instead.
 | admin | 7.8 to 10.6 | 44 to 58 s | Three presses, numbered: Spreadsheet, Quote, Invoice. The same name, job and email each time. One more blow: Paid. |
 | followup | 10.6 to 12.8 | 58 to 68 s | The last belt climbs and ends in mid-air. Sam's tile goes over the edge, on to a heap of finished, paid jobs. |
 | you | 12.8 to 15.0 | 68 to 79 s | Back along the line to one white figure at a brass hand wheel, which turns the great one. Out to the whole hall: 11:47pm. |
-| turn | 15.0 to 18.0 | 79 to 98 s | They let go. The wheel runs down, the lamps go out, silence. Every tile lifts and turns round them in one storm; seen from above, the tiles lay themselves down as a floor, and it is day. The board says 7:38pm again. |
+| turn | 15.0 to 18.0 | 79 to 98 s | They let go. The wheel runs down, the lamps go out, silence. Every tile lifts and turns round them in one storm; seen from above, the tiles lay themselves down as a floor, and it is day. The clock on the wall runs back from 11:43 to 7:38pm, and what was stamped on Sam's tile comes off again, mark by mark. |
 | new-website | 18.0 to 19.8 | 98 to 108 s | The same phone, open: a photo of a deck and one indigo button, which is the doorway. Straight through. "Sent 7:40pm". |
 | new-ai | 19.8 to 21.8 | 108 to 120 s | The bubble answers at 7:41pm with three times; Sam picks Wednesday. Then 3:12am, in moonlight: Aroha asks about council consent, and her tile goes on the shelf marked For you. |
 | new-platform | 21.8 to 23.8 | 120 to 131 s | Booking, Quote, Invoice: three sheets that fill themselves in as Sam's tile passes. |
@@ -196,7 +196,7 @@ of film, positions are parts of the picture from its top left corner:
 | `lamp`, `dust`, `parallax`, `creep` | `[t, 0..1]`: the reader's light, the dust, the give under the pointer, the drift at rest (none where the camera is quick). |
 | `rest` | The sharp stills: which picture of the stream each one is, its file, its weight, and how far the picture moves there from one to the next (pixels). |
 | `door` | The start screen: how far the lamp swings, what stays in view, where its light falls, its pictures. |
-| `counts` | When things are counted in the picture, in seconds, if the film says so itself. |
+| `counts` | When things are counted in the picture, in seconds, if the film says so itself: the names of `COUNTS` (`script.ts`), and `clock`, `[t, minutes]`, what the wall says. |
 | `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
 | `paper` | `[P0, P1]`: where the last picture turns to the page's paper. The page's last words wait for it. |
 | `camera` | Where the camera was, for the dust. |
@@ -264,9 +264,10 @@ Rules it keeps:
   each card says for itself: `ground`, `timeline.ts`); the shots leave that
   corner calm. A research finding takes the line's place, so
   nothing moves when it arrives. On a phone held upright the picture has the
-  upper two thirds and the words stand under it. Ink where the picture is
-  light, paper white where it is dark (`timeline.ts` `lightAt`). Every word
-  is checked against what is behind it: `story-words.mjs`.
+  upper two thirds and the words stand under it. The turn's answer stands low
+  instead, one half on each side of the person who has let go. Ink where the
+  picture is light, paper white where it is dark (`timeline.ts` `lightAt`).
+  Every word is checked against what is behind it: `story-words.mjs`.
 - **Nothing appears, vanishes or jumps in view.** `story-jolts.mjs`.
 - **The scroll drives.** Everything in the picture is a function of the
   second of film, so any moment looks the same when you come back to it.

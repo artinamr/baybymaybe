@@ -31,7 +31,7 @@ export function run(stage: HTMLElement): () => void {
   stage.appendChild(canvas);
   const stop = new AbortController();
   const { phone, threads } = machine();
-  const clock = new Clock();
+  const clock = new Clock(!FREEZE);
   const dom = new Dom();
   const score = new Score();
   const tally = new Tally();

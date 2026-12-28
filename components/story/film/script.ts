@@ -1,5 +1,4 @@
 import { SPANS } from "../timeline";
-import { smoother } from "./ease";
 
 /**
  * THE FILM'S BEATS, in seconds of film: when each thing in the picture
@@ -107,11 +106,12 @@ export const COUNTS = {
   ],
   /** The email of the night, one on another on top of Sam's: a hundred and twenty-seven. */
   mail: [
-    34.32, 34.59, 34.81, 34.99, 35.15, 35.3, 35.35, 35.37, 35.38, 35.48, 35.49, 35.51, 35.52, 35.6, 35.61, 35.62, 35.64, 35.65, 35.71, 35.72, 35.73, 35.75, 35.76, 35.77, 35.81, 35.82,
-    35.84, 35.85, 35.86, 35.87, 35.91, 35.92, 35.94, 35.95, 35.96, 35.98, 36.01, 36.03, 36.04, 36.05, 36.06, 36.08, 36.11, 36.13, 36.14, 36.15, 36.16, 36.18, 36.21, 36.22, 36.24, 36.25,
-    36.26, 36.28, 36.31, 36.32, 36.34, 36.35, 36.36, 36.37, 36.41, 36.42, 36.43, 36.44, 36.46, 36.47, 36.5, 36.51, 36.53, 36.54, 36.55, 36.56, 36.59, 36.6, 36.62, 36.63, 36.64, 36.66,
-    36.68, 36.69, 36.71, 36.72, 36.73, 36.75, 36.77, 36.78, 36.79, 36.81, 36.82, 36.83, 36.85, 36.87, 36.88, 36.89, 36.9, 36.92, 36.93, 36.94, 36.96, 36.97, 36.98, 37.02, 37.03, 37.04,
-    37.06, 37.07, 37.11, 37.12, 37.13, 37.15, 37.21, 37.22, 37.24, 37.25, 37.32, 37.33, 37.34, 37.45, 37.46, 37.47, 37.59, 37.6, 37.76, 37.77, 37.96, 37.98, 38.22,
+    34.32, 34.59, 34.81, 34.99, 35.15, 35.3, 35.35, 35.36, 35.36, 35.48, 35.48, 35.49, 35.49, 35.6, 35.6, 35.6, 35.61, 35.61, 35.71, 35.71, 35.71, 35.72, 35.72, 35.72, 35.81,
+    35.81, 35.82, 35.82, 35.82, 35.83, 35.91, 35.92, 35.92, 35.92, 35.93, 35.93, 36.01, 36.02, 36.02, 36.02, 36.03, 36.03, 36.11, 36.12, 36.12, 36.12, 36.13, 36.13, 36.21, 36.22,
+    36.22, 36.22, 36.23, 36.23, 36.31, 36.31, 36.32, 36.32, 36.32, 36.33, 36.41, 36.41, 36.41, 36.42, 36.42, 36.42, 36.5, 36.5, 36.51, 36.51, 36.51, 36.52, 36.59, 36.6, 36.6,
+    36.6, 36.61, 36.61, 36.68, 36.68, 36.69, 36.69, 36.7, 36.7, 36.77, 36.77, 36.78, 36.78, 36.78, 36.79, 36.85, 36.86, 36.86, 36.86, 36.87, 36.87, 36.93, 36.94, 36.94, 36.94,
+    36.95, 37.02, 37.02, 37.03, 37.03, 37.03, 37.11, 37.11, 37.11, 37.12, 37.21, 37.21, 37.22, 37.22, 37.32, 37.32, 37.32, 37.45, 37.45, 37.45, 37.59, 37.59, 37.76, 37.76, 37.96,
+    37.97, 38.22,
   ],
   /** In the morning eleven go off the top of the pile, all at once. */
   inbox: Array.from({ length: 11 }, (_, i) => SECONDS.slide + 0.7 + i * 0.06),
@@ -121,18 +121,36 @@ export const COUNTS = {
   followup: [
     58.29, 58.87, 59.44, 60.02, 60.6, 61.23, 63.55,
   ],
-  /** What the board on the wall says changes: its flaps turn over, and are heard. (Its clock is `minuteAt`.) */
-  board: [0.35, 9, 24.6, 27.2, 46.6, 50.1, 53.6, 55.3, 59, 64.6, 70, 90.6, 93.4, 94.3, 95.1, 95.9, 103.6, 108.8, 113.7, 118.6, 121, 129.4, 132.4, 137.2, 143.6],
+  /** The turn, as the hall's clock runs back: what was stamped on Sam's tile comes off again. Paid, the invoice, the quote, the sheet. */
+  undo: [89.72, 90.2, 90.68, 91.16],
+  /** What the board on the wall says changes: its flaps turn over, and are heard. (While it is a clock: `minuteAt`.) */
+  board: [0.35, 9, 24.6, 27.2, 34, 46.6, 50.1, 53.6, 55.3, 59, 64.6, 70, 90.6, 113.7, 118.6, 121, 129.4, 132.4, 137.2, 143.6],
 };
 
-/** The clock on the wall is a true one from here to here (seconds of film). */
-export const CLOCK = [9, 46.6] as const;
+/** How long a mark takes to come off (seconds of film). */
+export const UNDO = 0.38;
 
-/** What it shows, in minutes after the first midnight: the evening goes by, then all of the night in a rush, then the morning. */
-export function minuteAt(t: number): number {
-  const [a, b] = SECONDS.night;
-  const evening = 19 * 60 + 40;
-  if (t < SECONDS.drop) return Math.round(19 * 60 + 24 + (16 * Math.max(0, t)) / SECONDS.drop);
-  if (t < 44) return Math.round(evening + 813 * smoother(Math.min(1, Math.max(0, (t - a) / (b - a)))));
-  return Math.round(evening + 813 + ((t - 44) / 14) * 372);
+/** The clock on the wall, minute by minute, where the board shows it: from, to (seconds of film). */
+export const CLOCK: [number, number][] = [
+  [9, 24.6],
+  [27.2, 46.6],
+  [90.6, 113.7],
+];
+
+/**
+ * What it says there: [second of film, minutes since the first midnight], straight in between. The evening goes by, then all
+ * of the night in a rush, then the morning; at the turn it runs back to the evening, and Sam writes again.
+ */
+export const HOURS: [number, number][] = [
+  [9, 1176], [12.2, 1178], [27.2, 1179], [32.6, 1180], [33.95, 1180.8], [34.2, 1182.9], [34.4, 1191.7], [34.58, 1208.3], [34.68, 1221], [34.78, 1236.2], [34.9, 1256.5],
+  [35.05, 1285.8], [37.75, 1839.7], [38.02, 1892], [38.25, 1931], [38.47, 1958.9], [38.68, 1977.9], [38.9, 1988.6], [38.93, 1989.5], [38.98, 1990.7], [39.02, 1991.4],
+  [39.07, 1992.1], [39.12, 1992.6], [39.17, 1992.8], [39.3, 1993], [44, 1994.7], [46.6, 1994.7], [90.4, 2867], [90.8, 2866.2], [91.12, 2862.5], [91.42, 2855.3],
+  [91.72, 2844], [92.03, 2827.4], [92.38, 2804.3], [92.75, 2776], [93.77, 2691.9], [94.08, 2669.2], [94.38, 2651], [94.73, 2634.9], [95.08, 2624.5], [95.45, 2619.2],
+  [95.9, 2618], [103.59, 2618], [103.6, 2620], [108.79, 2620], [108.8, 2621], [113.7, 2621],
+];
+export function minuteAt(t: number, hours = HOURS): number {
+  let i = 0;
+  while (i < hours.length - 2 && t >= hours[i + 1][0]) i++;
+  const [[a, m], [b, n]] = [hours[i], hours[i + 1]];
+  return Math.floor(m + (n - m) * Math.min(1, Math.max(0, (t - a) / (b - a))) + 0.03);
 }

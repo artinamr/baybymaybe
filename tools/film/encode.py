@@ -1095,7 +1095,8 @@ class Job:
         if m.get("spots"):
             out["spots"] = [{"part": s["part"], "keys": [[round(float(v), 4) for v in q] for q in thin(sorted(s["keys"]), 0.004)]} for s in m["spots"]]
         if m.get("counts"):
-            out["counts"] = {k: [round(float(t), 2) for t in sorted(v)] for k, v in m["counts"].items()}
+            two = lambda v: [round(float(x), 2) for x in v]
+            out["counts"] = {k: [two(q) for q in sorted(v)] if k == "clock" else two(sorted(v)) for k, v in m["counts"].items()}
         out["paper"] = m.get("paper", [29.0, 29.48])
         return out
 

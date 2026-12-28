@@ -17,7 +17,8 @@
 // Without a part all of them run, one after another. PASS or FAIL for each; exits 1 on a FAIL.
 // (The film's small sums, the living rest's curve and the counters: tools/qa/film-units.mjs.)
 // How busy the machine already was is said before each part: its numbers are only fair on a quiet one.
-// env: CODEC=av1|h264|tape, SET=full|light (default: what the player picks) · W, H, DPR · SEED · MBIT=20 · CHROME=<path>
+// env: CODEC=av1|h264|tape, SET=full|light (default: what the player picks) · HUD=1 (words and controls on the picture too)
+//      W, H, DPR · SEED · MBIT=20 · CHROME=<path>
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
 
@@ -57,9 +58,9 @@ async function open(args = GL, size = [W, H, DPR]) {
   return { browser, page, errs };
 }
 
-/** The film, running in silence from P (nothing but the player at work: `data-st-clean` hides the words). */
+/** The film, running in silence from P (nothing but the player at work: `data-st-clean` hides the words, unless HUD). */
 async function film(page, P = 0.32, more = "") {
-  await page.goto(`${base}/story/?at=${P}&hud=0${env.CODEC ? `&codec=${env.CODEC}` : ""}${env.SET ? `&set=${env.SET}` : ""}${more}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${base}/story/?at=${P}${env.HUD ? "" : "&hud=0"}${env.CODEC ? `&codec=${env.CODEC}` : ""}${env.SET ? `&set=${env.SET}` : ""}${more}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__story?.frames() > 5, { timeout: 60000, polling: 100 });
   await page.evaluate(() => {
     const S = window.__story;

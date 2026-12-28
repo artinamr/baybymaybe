@@ -40,6 +40,9 @@ export class Clock {
   /** The way in is playing: nothing moves the page. */
   private held = false;
 
+  /** `settles`: at rest it goes on to the nearest composed frame (look-dev: it stays where it was put). */
+  constructor(private settles = true) {}
+
   start(stage: HTMLElement, held = false) {
     const lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false });
     this.lenis = lenis;
@@ -62,6 +65,7 @@ export class Clock {
     };
     const touchEnd = () => {
       this.touching = false;
+      this.lastInput = performance.now();
     };
     const key = (e: KeyboardEvent) => {
       if (!film.started || this.held || this.P > FILM_LEN + 0.2) return;
@@ -189,8 +193,8 @@ export class Clock {
     this.P = Math.max(0, (scrollY - this.top) / film.vh);
 
     if (film.playing && this.auto) this.play_(now, dt);
-    else if (!film.playing && lenis && film.started && !this.gliding && now - this.lastInput > 1150 && this.P < FILM_LEN - 0.02) {
-      // At rest: settle on the nearest composed frame, biased the way you were going.
+    else if (this.settles && !film.playing && lenis && film.started && !this.gliding && !this.touching && !this.drag?.moved && now - this.lastInput > 1150 && this.P < FILM_LEN - 0.02) {
+      // At rest (and nothing holds the picture): settle on the nearest composed frame, biased the way you were going.
       const v = Math.abs(lenis.velocity ?? 0);
       if (v < 0.4) {
         const r = this.nearest(this.P, this.dir);

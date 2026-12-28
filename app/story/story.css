@@ -10,17 +10,16 @@
   --st-dim: color-mix(in oklab, var(--st-fg) 76%, transparent);
   --st-faint: color-mix(in oklab, var(--st-fg) 60%, transparent);
   --st-hair: color-mix(in oklab, var(--st-fg) 16%, transparent);
-  --st-glass: color-mix(in oklab, #14141c 78%, transparent);
-  /* What the controls stand on: never the picture alone, so they read over a lit screen and a dark hall. */
-  --st-pill: rgba(16, 16, 21, 0.66);
+  /* What the controls stand on: never the picture alone, so they read over a lit screen and a dark hall. (No
+     frosted glass: behind it the browser would blur the film again for every frame.) */
+  --st-pill: rgba(16, 16, 21, 0.78);
   --st-vh: 100lvh;
 }
 
 /* The new half is daylight: ink on porcelain. */
 html[data-st-light] .st {
   --st-fg: #0a0b10;
-  --st-glass: color-mix(in oklab, #ffffff 82%, transparent);
-  --st-pill: rgba(255, 255, 255, 0.7);
+  --st-pill: rgba(255, 255, 255, 0.82);
 }
 
 /* (Said without the script's word, so the first paint has it too. The bar the page scrolls by keeps its place even
@@ -66,7 +65,7 @@ html[data-st] body {
 }
 html[data-st-paper] .st-bar {
   color: var(--ink);
-  --st-pill: rgba(255, 255, 255, 0.7);
+  --st-pill: rgba(255, 255, 255, 0.82);
 }
 .st-brand {
   display: inline-flex;
@@ -87,6 +86,10 @@ html[data-st-paper] .st-bar {
   padding-left: 18px;
   border-left: 1px solid color-mix(in oklab, currentColor 25%, transparent);
   line-height: 1;
+}
+/* (By night a lit lamp may pass behind these two.) */
+html:not([data-st-light], [data-st-paper]) :is(.st-brand, .st-bar-title) {
+  text-shadow: 0 0 3px rgba(5, 5, 7, 0.6), 0 0 12px rgba(5, 5, 7, 0.7);
 }
 .st-bar-r {
   margin-left: auto;
@@ -109,8 +112,6 @@ html[data-st-paper] .st-bar {
   color: inherit;
   background: var(--st-pill);
   border: 1px solid color-mix(in oklab, currentColor 16%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
   transition:
     background 250ms ease,
     border-color 250ms ease,
@@ -483,12 +484,11 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
 .st-cards::after {
   background: radial-gradient(48vw 54vh at 5% 26%, rgb(240, 239, 236) 0%, rgb(240, 239, 236) 42%, rgba(240, 239, 236, 0.97) 52%, rgba(240, 239, 236, 0.87) 60%, rgba(240, 239, 236, 0.71) 68%, rgba(240, 239, 236, 0.51) 76%, rgba(240, 239, 236, 0.3) 84%, rgba(240, 239, 236, 0.11) 92%, rgba(240, 239, 236, 0) 100%);
 }
-/* (Said in the middle, the turn has its ground in the middle.) */
-.st-cards:has(.st-card-beat[data-ch="turn"]:is([data-on], [data-out]))::before {
-  background: linear-gradient(to top, rgb(5, 5, 7) 0%, rgba(5, 5, 7, 0.78) 18%, rgba(5, 5, 7, 0) 46%);
-}
-.st-cards:has(.st-card-beat[data-ch="turn"]:is([data-on], [data-out]))::after {
-  background: linear-gradient(to top, rgb(238, 237, 234) 0%, rgba(238, 237, 234, 0.8) 18%, rgba(238, 237, 234, 0) 44%);
+/* (The turn's answer stands low, on both sides of the person: so does its ground, and leaves them alone.) */
+.st-cards:has(.st-card-beat[data-ch="turn"][data-on])::after,
+.st-cards:has(.st-card-beat[data-ch="turn"][data-out]):not(:has(.st-card[data-on]))::after {
+  background: linear-gradient(to right, rgb(240, 239, 236) calc(50% - 14 * var(--pic)), rgba(240, 239, 236, 0) calc(50% - 3 * var(--pic)), rgba(240, 239, 236, 0) calc(50% + 7 * var(--pic)), rgb(240, 239, 236) calc(50% + 15 * var(--pic)));
+  mask-image: linear-gradient(to top, transparent 60px, #000 112px, #000 148px, transparent 230px);
 }
 html:not([data-st-light]) .st-cards::before,
 html[data-st-light] .st-cards::after {
@@ -623,13 +623,21 @@ html[data-st-light] .st-cards::after {
 .st-card-beat .st-t {
   max-width: 19ch;
 }
-/* The turn: said large; and its answer, in the middle. */
+/* (In two lines: the clock on the wall is right beside it.) */
+.st-card-beat[data-ch="you"] .st-t {
+  max-width: 10ch;
+}
+/* The turn: said large; and its answer, on the left and the right of the person who has let go. (`--pic`: a
+   hundredth of the picture's width, which is as wide as the window, or wider.) */
+.st-cards {
+  --pic: max(1vw, 1.7778vh);
+}
 .st-card-beat[data-ch="turn"] {
   top: auto;
   bottom: 104px;
-  right: var(--g);
+  left: 0;
+  right: 0;
   width: auto;
-  text-align: center;
 }
 /* (Its ground is a different shape from the corner's: it keeps it until it has faded.) */
 .st-card-beat[data-ch="turn"]:not([data-on]) {
@@ -640,6 +648,14 @@ html[data-st-light] .st-cards::after {
 }
 .st-card-beat[data-ch="turn"] .st-t {
   max-width: none;
+  font-size: min(calc(2.92 * var(--pic)), 2.92vw, 64px);
+  white-space: nowrap;
+  display: grid;
+  grid-template-columns: calc(50% - 5.6 * var(--pic)) 1fr;
+  column-gap: calc(16 * var(--pic));
+}
+.st-half:first-child {
+  text-align: right;
 }
 .st-card[data-ch="turn"]:not(.st-card-beat) {
   width: 52vw;
@@ -676,10 +692,8 @@ html[data-st-light] .st-cards::after {
   padding: 7px 16px;
   border-radius: 22px;
   color: var(--st-fg);
-  background: color-mix(in oklab, var(--st-glass) 82%, transparent);
+  background: var(--st-pill);
   border: 1px solid var(--st-hair);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  backdrop-filter: blur(16px) saturate(1.2);
   pointer-events: none;
   opacity: 0;
   transform: translateY(-8px);
@@ -777,10 +791,8 @@ html[data-st-clean] .st-tip {
   padding: 12px 15px 13px;
   border-radius: 14px;
   color: var(--st-fg);
-  background: var(--st-glass);
+  background: var(--st-pill);
   border: 1px solid var(--st-hair);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  backdrop-filter: blur(16px) saturate(1.3);
   box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.7);
   pointer-events: none;
   opacity: 0;
@@ -1365,7 +1377,16 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     width: auto;
   }
   .st-card-beat[data-ch="turn"] {
-    text-align: left;
+    left: var(--g);
+    right: var(--g);
+  }
+  .st-card-beat[data-ch="turn"] .st-t {
+    display: block;
+    font-size: clamp(28px, 8vw, 40px);
+    white-space: normal;
+  }
+  .st-card-beat[data-ch="you"] .st-t {
+    max-width: 19ch;
   }
   .st-card[data-ch="turn"]:not(.st-card-beat) {
     width: auto;
@@ -1389,11 +1410,48 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-fact-t {
     font-size: 14.5px;
   }
+  /* The counter has its place in the bar's row, where it hides nothing; what it adds up stands under the
+     picture, if there is room before the words. */
   .st-count {
-    top: 66px;
+    top: 9px;
+    right: calc(var(--g) + 50px);
+    height: 40px;
+    padding: 0 14px;
+    column-gap: 10px;
+    transform: none;
+  }
+  .st-count-l {
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+  .st-count-lost {
+    display: block;
+    max-width: 8.2em;
+    text-wrap: balance;
   }
   .st-count-n {
-    font-size: 28px;
+    font-size: 22px;
+  }
+  .st-count-by {
+    position: fixed;
+    left: var(--g);
+    right: var(--g);
+    bottom: calc(34% - 14px);
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    font-size: 12px;
+    max-height: none;
+    padding: 0;
+  }
+  .st-count[data-full] .st-count-by {
+    max-height: none;
+    padding: 0;
+  }
+  .st-count-by li {
+    gap: 8px;
+  }
+  .st-count-by b {
+    min-width: 0;
   }
   .st-hud {
     left: 14px;
@@ -1437,6 +1495,18 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   }
   .st-tr-name {
     grid-row: auto;
+  }
+}
+
+/* (Too low for it, or too narrow.) */
+@media (max-height: 759px) and (max-width: 760px) and (max-aspect-ratio: 5/4), (max-width: 339px) {
+  .st-count-by {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .st-brand span {
+    display: none;
   }
 }
 

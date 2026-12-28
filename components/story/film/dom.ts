@@ -95,7 +95,7 @@ export class Dom {
     const lost = by.website + by.inbox + by.admin + by.followup;
     const mode = P >= B.day ? "kept" : "lost";
     const show = (P > 3.44 && P < B.handsOff) || (P > 18.56 && P < 27.2);
-    const full = P > 13.9 && P < B.handsOff;
+    const full = P > 13.8 && P < B.handsOff;
     this.set("cmode", mode, () => this.count?.setAttribute("data-mode", mode));
     this.set("cshow", show, () => this.count?.toggleAttribute("data-show", show));
     this.set("cfull", full, () => this.count?.toggleAttribute("data-full", full));

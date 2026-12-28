@@ -53,7 +53,7 @@ export const CARDS: Card[] = [
   { id: "website", part: "main", in: 2.78, out: 3.93 },
   { id: "website", part: "beat", in: 4.03, out: 4.65 },
   { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.5 },
-  { id: "inbox", part: "beat", in: 7.24, out: 7.78, ground: 0.56 },
+  { id: "inbox", part: "beat", in: 7.15, out: 7.6, ground: 0.56 },
   { id: "admin", part: "main", in: 8.0, out: 9.84, ground: 0.66 },
   { id: "admin", part: "beat", in: 10.0, out: 10.54 },
   { id: "followup", part: "main", in: 10.73, out: 11.79 },
@@ -61,22 +61,27 @@ export const CARDS: Card[] = [
   { id: "you", part: "main", in: 13.4, out: 14.24, ground: 0.5 },
   { id: "you", part: "beat", in: 14.44, out: 15.0 },
   { id: "turn", part: "main", in: 15.13, out: 15.73 },
-  { id: "turn", part: "beat", in: 17.51, out: 17.97, ground: 0.9 },
-  { id: "new-website", part: "main", in: 18.34, out: 18.9, ground: 0.48 },
+  { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.25 },
+  // (Gone before the page's own large words come up behind it.)
+  { id: "new-website", part: "main", in: 18.34, out: 18.64 },
   { id: "new-ai", part: "main", in: 19.8, out: 20.67 },
   { id: "new-ai", part: "beat", in: 20.93, out: 21.3 },
   { id: "new-platform", part: "main", in: 21.87, out: 23.65 },
-  { id: "new-followup", part: "main", in: 23.9, out: 25.55 },
+  { id: "new-followup", part: "main", in: 23.9, out: 25.6 },
   { id: "new-you", part: "main", in: 26.15, out: 27.2 },
 ];
 
 /** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */
 export const FACT_DELAY = 0.76;
 
-/** Where the picture is light, and the words and controls on it are ink. */
+/**
+ * Where the picture is light, and the words and controls on it are ink. (Never from a resting place on: it
+ * would stand on the edge. The last evening is dusk, until the page's paper comes up.)
+ */
 const LIGHT: [number, number][] = [
-  [17.21, 20.83],
-  [21.37, Infinity],
+  [17.14, 20.83],
+  [21.37, 27.5],
+  [29.2, Infinity],
 ];
 export const lightAt = (P: number) => LIGHT.some(([a, b]) => P >= a && P < b);
 
@@ -89,18 +94,18 @@ export const lightAt = (P: number) => LIGHT.some(([a, b]) => P >= a && P < b);
 const STOPS: [number, number][] = [
   [0, 1.0], [0.58, 2.6], [1.44, 2.6], [2.06, 3.0],
   // (3.75: the finding has taken the line's place, and this is the time to read it.)
-  [2.43, 3.4], [3.2, 3.6], [3.75, 3.0], [4.41, 3.6],
-  [5.34, 3.4], [6.05, 2.4], [6.94, 2.6], [7.56, 3.4],
-  [8.44, 3.2], [9.14, 2.2], [9.7, 2.4], [10.2, 3.0],
-  [11.35, 3.6], [11.6, 2.0], [12.62, 3.8],
-  [14.12, 3.8], [14.88, 3.2],
-  [15.38, 4.0], [15.95, 2.2], [17.02, 2.6], [17.75, 4.0],
-  [18.56, 3.4], [19.01, 1.8],
+  [2.43, 3.4], [3.2, 3.6], [3.75, 3.0], [4.36, 3.6],
+  [5.34, 3.4], [5.98, 2.4], [6.94, 2.6], [7.49, 3.4],
+  [8.44, 3.2], [9.14, 2.2], [9.73, 2.4], [10.25, 3.0],
+  [11.6, 3.8], [12.62, 3.8],
+  [13.9, 3.8], [14.88, 3.2],
+  [15.38, 4.0], [15.76, 2.2], [17.21, 2.6], [17.98, 4.0],
+  [18.45, 3.4], [19.01, 1.8],
   [20.27, 3.8], [21.17, 3.8],
-  [22.15, 3.8], [22.82, 2.4], [23.55, 3.2],
-  [24.53, 3.6], [25.35, 3.6],
+  [22.15, 3.8], [22.82, 2.4], [23.5, 3.2],
+  [24.65, 3.6], [25.5, 3.6],
   // (The person beside the lit lamp, to read; then the door open and the way home, without a word on it.)
-  [26.68, 4.2], [27.73, 3.4],
+  [26.88, 4.2], [27.76, 3.4],
   [FILM_LEN, 0],
 ];
 export const RESTS: number[] = STOPS.map((s) => s[0]);
