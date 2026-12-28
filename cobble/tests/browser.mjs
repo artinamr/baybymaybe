@@ -102,6 +102,57 @@ await test("it says when it can’t, and never makes things up", {}, async (p) =
   assert.equal(await hash(p), "");
 });
 
+await test("parts go where you put them", {}, async (p) => {
+  const order = () => p.evaluate(() => [...document.querySelectorAll("#main > :not([hidden]):not([data-pause])")].map((e) => e.id || "?").join(" "));
+  const whole = "top style ask wont price people questions end";
+  assert.equal(await order(), whole);
+  for (const [text, words, want] of [
+    ["put the questions before the price", /^Moved “Questions” to just before “Price”\.$/, "top style ask wont questions price people end"],
+    ["swap your style and the price", /^Swapped “Your style” and “Price”\.$/, "top price ask wont style people questions end"],
+    ["move sid and peter up", /^Moved “Sid and Peter” to just before “Price”\.$/, "top style ask wont people price questions end"],
+    ["cut everything after the price", /^Cut “Sid and Peter”, [\d.]+ s\. Cut “Questions”, [\d.]+ s\./, "top style ask wont price end"],
+    ["cut everything before the questions", /^Cut 7 parts, [\d.]+ s in total\./, "questions end"],
+  ]) {
+    await ask(p, text);
+    assert.match(await said(p), words);
+    assert.equal(await order(), want, text);
+    assert.equal(await p.evaluate(() => document.activeElement.id), "q", "you can keep typing");
+    const link = await hash(p);
+    await ask(p, "undo");
+    assert.equal(await order(), whole, `${text}, undone`);
+    await p.evaluate((h) => { location.hash = h; }, link);
+    await p.reload({ waitUntil: "load" });
+    await p.waitForTimeout(500);
+    assert.equal(await order(), want, `${text}, as a link`);
+    await ask(p, "undo everything");
+  }
+  await ask(p, "price first"); await ask(p, "sid and peter first"); await ask(p, "price first");
+  assert.equal(await order(), "price people top style ask wont questions end", "asked again, it goes in front again");
+  await ask(p, "price first");
+  assert.equal(await said(p), "“Price” is already first.");
+});
+
+await test("a length you ask for is a length you get", {}, async (p) => {
+  const length = () => p.evaluate(() => { const [m, s] = document.querySelector("[data-total]").textContent.split(":").map(Number); return m * 60 + s; });
+  const whole = await length();
+  for (const [text, least, most] of [["make it a minute", 45, 60], ["make it 30 seconds", 20, 30], ["cut it to 15 seconds", 13, 15], ["cut this in half", whole / 3, whole / 2], ["cut 10 seconds", whole - 20, whole - 10], ["2x", whole / 2 - 1, whole / 2 + 1]]) {
+    await ask(p, text);
+    const is = await length();
+    assert.ok(is >= least - 1 && is <= most, `${text}: ${is} s, from ${whole} s`);
+    await ask(p, "undo");
+    assert.equal(await length(), whole);
+  }
+});
+
+await test("a button that goes to a part puts it back if you had cut it", { hash: "#no-style" }, async (p) => {
+  await ask(p, "how does it choose the clips");
+  await p.locator("[data-result] button", { hasText: "See the style card" }).click();
+  await p.waitForFunction(() => !document.querySelector("#style").hidden && !document.documentElement.dataset.wipe);
+  await p.waitForTimeout(300);
+  assert.ok(await p.evaluate(() => Math.abs(document.querySelector("#style").getBoundingClientRect().top) < 160));
+  assert.equal(await hash(p), "");
+});
+
 await test("cutting a part out, keeping only one, and going forwards again", {}, async (p) => {
   const shown = () => p.evaluate(() => [...document.querySelectorAll("#main [data-clip]")].filter((e) => !e.closest("[hidden]")).map((e) => e.id || "top"));
   await ask(p, "cut how it works");
@@ -324,13 +375,13 @@ await test("one word at a time: that is how the film says it", { hash: "#one-wor
   assert.ok(got.join(" ").includes("It keeps the best try of each line."), got.join(" "));
 });
 
-await test("he never stands in front of a word or a picture", {}, async (p) => {
+await test("he never stands in front of a word, a picture or a button", {}, async (p) => {
   const small = await browser.newContext({ ...phone, viewport: { width: 390, height: 664 } });
   await small.addInitScript(() => { window.drawAnyway = true; });
   const pages = [p, await small.newPage()];
   await pages[1].goto(BASE, { waitUntil: "load" });
   await pages[1].waitForTimeout(900);
-  for (const q of pages) for (const [id, off, text] of [["style", 60, "is it free?"], ["ask", 40, "cut the pauses"], ["price", 200, "make the captions bigger"], ["questions", 40, "blah"]]) {
+  for (const q of pages) for (const [id, off, text] of [["style", 60, "is it free?"], ["ask", 40, "cut the pauses"], ["price", 200, "make the captions bigger"], ["questions", 40, "blah"], ["questions", 120, "put the questions before the price"]]) {
     await q.evaluate(([id, off]) => scrollTo({ top: document.getElementById(id).getBoundingClientRect().top + scrollY + off, behavior: "instant" }), [id, off]);
     await q.evaluate((t) => { const i = document.querySelector("#q"); i.readOnly = false; i.value = t; document.querySelector("[data-form]").requestSubmit(); }, text);
     await q.waitForFunction(() => !document.documentElement.dataset.wipe && !document.querySelector(".fly") && !document.querySelector("[data-panel]").hidden);
@@ -338,8 +389,9 @@ await test("he never stands in front of a word or a picture", {}, async (p) => {
     const on = await q.evaluate((words) => {
       const el = document.querySelector("[data-rider]"), r = el.getBoundingClientRect(), k = r.width / 214, card = document.querySelector("[data-panel]").getBoundingClientRect();
       const him = { left: r.left + 14 * k, right: r.left + 200 * k, top: r.top + 33 * k, bottom: Math.min(r.top + 186 * k, r.top < card.top ? card.top : innerHeight) };
+      if (him.top >= him.bottom) return [];   // right down behind the card
       const over = (b) => b.left < him.right && b.right > him.left && b.top < him.bottom && b.bottom > him.top;
-      return [...eval(words)(document.querySelector("#main")).filter(over).map((b) => b.t), ...[...document.querySelectorAll("#main img, #main video")].filter((e) => e.checkVisibility() && !e.closest(".pin") && over(e.getBoundingClientRect())).map((e) => e.className || e.alt)];
+      return [...eval(words)(document.querySelector("#main")).filter(over).map((b) => b.t), ...[...document.querySelectorAll("#main :is(img, video, input, .btn, summary svg, .tryit i, :not(.tryit li) > button)")].filter((e) => e.checkVisibility() && !e.closest(".pin") && over(e.getBoundingClientRect())).map((e) => e.className?.baseVal ?? (e.className || e.alt || e.localName))];
     }, words);
     assert.deepEqual(on, [], `after “${text}” at ${id}`);
   }

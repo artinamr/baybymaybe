@@ -47,10 +47,12 @@ Checked on 28 December 2026 against:
 | An account | A random number per install, not linked to a name | Privacy policy |
 | Reviews | New, out since December 2026, see the App Store. The rating isn't quoted: 2 people have rated it | App Store (released 8 December 2026) |
 | A yearly plan | There is one; the App Store shows the price | App Store |
+| Posting for you | It doesn't publish without you | FAQ, “Is it going to replace me?” |
+| Its languages, its age rating | The App Store shows them. The page doesn't guess | |
 | The mascot | “A chill little cobblestone who does the boring part of your edit” | `docs/brand/brand.md` |
 | Anything else | It says it doesn't know, and links to support | |
 
-Questions about the page itself (“Cut 8 pauses, 9.60 s in total”) are answered with
+Questions about the page itself (“Cut 7 pauses, 8.40 s in total”) are answered with
 measurements of the page, made when you ask.
 
 ## Footage and pictures

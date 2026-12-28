@@ -1,4 +1,4 @@
-import { FAQ, LINKS, PLANS, PRICE_SMALL, REQUIRES } from "../content/site.mjs";
+import { FAQ, LINKS, PLANS, PRICE_SMALL, PRICE_SMALL_SHORT, REQUIRES } from "../content/site.mjs";
 import { CAPTIONS, CUTS, END, FEED, FOCUS, SAID } from "../content/reel.mjs";
 import { CARD, plan, strip } from "../content/card.mjs";
 import { IC, both, esc, footer, getButton, rider, top, words } from "./parts.mjs";
@@ -150,7 +150,7 @@ const price = () => `<section class="sec" id="price" data-clip="Price" data-fixe
           <p class="this" data-this>This one covers you</p>
         </article>`).join("\n        ")}
       </div>
-      <p class="small" data-same>${esc(PRICE_SMALL)}</p>
+      <p class="small" ${both(esc(PRICE_SMALL), PRICE_SMALL_SHORT)}</p>
     </div>
   </section>`;
 

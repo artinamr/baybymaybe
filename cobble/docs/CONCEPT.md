@@ -8,16 +8,16 @@ re-cut in front of you, with a real number and an Undo.**
 
 ## Why this and not a nicer landing page
 
-The founders' own review rounds kept stopping at the same wall: there is almost
-no footage of the app turning words into a cut, so every version *told* people
-about it. This one needs no extra footage. The visitor's own words are the
-footage. Ten seconds in, they have used the product's one idea (say it, see it
-happen, undo it) without installing anything.
+There is hardly any footage yet of the app turning words into a cut, so any
+ordinary page can only *tell* people about it. This one needs no extra footage.
+The visitor's own words are the footage. Ten seconds in, they have used the
+product's one idea (say it, see it happen, undo it) without installing anything.
 
 It also makes the page more useful, not less:
 
 - Busy? "Cut it to 15 seconds" gives a one-screen version.
-- Here for the price? "Put the price first."
+- Here for the price? "Put the price first." Or "cut everything after the price."
+- In a different order? "Swap the price and the questions."
 - A question? "Does it work on Android?" gets the real answer from the FAQ.
 - Sharing it? Every cut is a link. `cobble.video/#15s` is a page for a TikTok bio.
 
@@ -32,14 +32,15 @@ the order the brand rules ask for.
 | **The orange line** | An edit is happening here, now. It cuts the headline, it makes the reel, it sweeps the page when you ask |
 | **Dots** | What got cut. It breaks into dots, falls, and becomes the glow on the floor (the brand's dither, but now it is *made of* something) |
 | **The timeline at the bottom** | This page, as a video: a clip per section, sized by how long it takes to play |
-| **The mascot** | Starts as one stone in the pile, then sits on the playhead and rides it (brand rule K2: he sits on a progress bar and moves with the fill) |
+| **The mascot** | Starts as one stone in the pile, then sits on the playhead and rides it (brand rule K2: he sits on a progress bar and moves with the fill). He never stands in front of a word, a picture or a button: he ducks, or finds a gap |
 
 ## The page clock is real
 
 The page has a length in seconds: words on screen ÷ 6 a second, plus a fixed
 time for things you watch, plus 1.2 s for each empty gap between sections. Press
-Play and it plays in exactly that time. So "Cut 8 pauses, 9.60 s in total. This
-page is now 61.20 s, down from 70.80 s." is a measurement, not a joke.
+Play and it plays in exactly that time. So "Cut 7 pauses, 8.40 s in total. This
+page is now 132.83 s, down from 141.23 s." is a measurement, not a joke. Ask for
+30 seconds and it leaves out what matters least until it fits.
 
 ## The sequence
 

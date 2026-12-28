@@ -17,7 +17,7 @@ export function words(el) {
       if (n.nodeType === 3) return NodeFilter.FILTER_ACCEPT;
       if (n.matches(SKIP) && !n.matches("[data-ask]")) return NodeFilter.FILTER_REJECT;
       if (n.parentElement?.matches("details:not([open])") && n.localName !== "summary") return NodeFilter.FILTER_REJECT;
-      return n.checkVisibility && !n.checkVisibility() ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
+      return n.checkVisibility && !n.checkVisibility({ visibilityProperty: true }) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
     },
   });
   let text = "";

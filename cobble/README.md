@@ -9,7 +9,8 @@ of you, with a measured result and an Undo.
 
 Plain HTML, CSS and JavaScript. No framework, no trackers, no cookies, nothing loaded from
 anyone else. This folder stands on its own and shares nothing with the rest of this
-repository.
+repository (`.ignore` keeps it out of the other site's build; delete that file, and
+`.rgignore`, when the folder moves to a home of its own).
 
 ## Run it
 
@@ -84,6 +85,7 @@ Whatever is asked for goes into the address, so any version of the page can be s
 | `cobble.video/#15s` | A TikTok or Instagram bio: the whole thing on one screen |
 | `cobble.video/#price-first` | “How much is it?” |
 | `cobble.video/#no-pauses,punchy` | People who scroll fast |
+| `cobble.video/#questions-before-price` | Any order you like: `-first`, `-last`, `-before-…`, `-after-…` |
 | `cobble.video/#dark` · `#still` | Dark, or without motion |
 
 The names are in `src/js/tokens.js`.
@@ -104,7 +106,10 @@ The names are in `src/js/tokens.js`.
 - **Without JavaScript**: every word, picture, price, answer and link, and the reel with the
   browser's own controls.
 - **Less motion** (the phone's setting, or by asking): the same page, standing still.
-- **Without WebGL, or a phone held sideways**: the plain version of “How it works”.
+- **Without WebGL or a graphics chip, or on a phone held sideways**: the plain version of
+  “How it works”. If the graphics give out halfway, the page changes over and keeps your place.
+  (Test machines have no graphics chip: set `window.drawAnyway = true` before the page loads,
+  the way `tests/browser.mjs` does, to see the live version there.)
 
 ---
 

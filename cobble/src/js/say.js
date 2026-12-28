@@ -5,6 +5,8 @@
 // say("cut the pauses and make the captions bigger")
 //   → [{ do: "add", token: "no-pauses" }, { do: "add", token: "bigger" }]
 
+import { MOVABLE } from "./tokens.js";
+
 /** The parts of the page: their titles, how they go in a sentence, and the words people use. */
 export const PARTS = {
   top: { name: "Intro", said: "the intro", re: /\b(intro(?:duction)?|hero|opening screen|top bit|first bit|start screen)\b/ },
@@ -22,7 +24,7 @@ const NUMBERS = { five: 5, ten: 10, fifteen: 15, twenty: 20, "twenty five": 25, 
 const MINUTES = { a: 1, one: 1, two: 2, three: 3, "one and a half": 1.5, "a minute and a half": 1.5 };
 
 // Words the rules know, for putting small typing mistakes right.
-const KNOWN = "pauses pause silence silences captions caption bigger smaller larger punchier punchy shorter longer seconds second minute price pricing first last dark light mode highlight capitals uppercase lowercase words word undo download questions question founders style intro remove delete faster slower android iphone privacy footage everything except headline headlines section opening switch theme share start video videos claude cobble change page make translate music works stock generated replace monthly yearly watermark animations motion mascot button".split(" ");
+const KNOWN = "pauses pause silence silences captions caption bigger smaller larger punchier punchy shorter longer seconds second minute price pricing first last dark light mode highlight capitals uppercase lowercase words word undo download questions question founders style intro remove delete faster slower android iphone privacy footage everything except headline headlines section opening switch theme share start video videos claude cobble change page make translate music works stock generated replace monthly yearly watermark animations motion mascot button before after behind twice".split(" ");
 const near = (a, b) => {
   if (Math.abs(a.length - b.length) > 1) return false;
   if (a.length === b.length) {
@@ -43,7 +45,8 @@ const fix = (w) => {
 export const tidy = (s) =>
   s.toLowerCase().normalize("NFKC").replace(/[’‘`´]/g, "'").replace(/[“”"]/g, " ").replace(/(\d)\s*["″]/g, "$1 seconds")
     .replace(/[^\p{L}\p{N}'$%&.\s,;+-]/gu, " ").replace(/(\d)[.,](?=\d)/g, "$1·").replace(/\.(?=\s|$)/g, " ; ").replace(/·/g, ".")
-    .replace(/\bjust ask\b/g, "asking part").replace(/\b(?:sid (?:and|&) peter|peter (?:and|&) sid)\b/g, "founders")
+    .replace(/\b(what|who|how|where|when|that)s\b/g, "$1's").replace(/\b(do|ca|does|is|wo)nt\b/g, (w) => `${w.slice(0, -1)}'t`).replace(/\bim\b/g, "i'm")
+    .replace(/\bblack (?:and|&|n) white\b/g, "monochrome").replace(/\bjust ask\b/g, "asking part").replace(/\b(?:sid (?:and|&) peter|peter (?:and|&) sid)\b/g, "founders")
     .replace(/\b(please|pls|plz|kindly|cobble,|hey cobble|can you|could you|would you|will you|i want you to|i'd like you to|i would like you to|just|really|a bit|a little(?! (?:below|guy|stone|man|dude|rock))|slightly|maybe|now)\b/g, " ")
     .split(/\s+/).map((w) => w.replace(/^[\p{L}']+/u, fix)).join(" ").trim();
 
@@ -53,6 +56,14 @@ const go = (id) => ({ do: "go", id });
 const faq = (id) => ({ do: "faq", id });
 const tell = (id) => ({ do: "tell", id });
 const wonder = (id) => ({ do: "wonder", id });
+/** Put one part next to another. The intro and the film are one shot: "how" is both. */
+const FILM = (id) => id === "top" || id === "how";
+function place(a, before, b) {
+  if (a === "end") return tell("end");
+  if (FILM(a)) return FILM(b) || b === "end" ? wonder("move") : place(b, !before, a);
+  if (b === "end") return add(`${a}-last`);
+  return add(`${a}-${before ? "before" : "after"}-${FILM(b) ? "how" : b}`);
+}
 const partIn = (t) => Object.keys(PARTS).find((id) => PARTS[id].re.test(t));
 
 const CUT = /\b(cut|remove|delete|trim|lose|no|kill|get rid of|without|drop|skip|hide|take out|close|tighten|strip|chop|snip|ditch|clear|erase|shorten|end|don'?t (?:need|want|care about)|not interested in|do i need)\b/;
@@ -61,15 +72,18 @@ const BACK = /\b(put back|bring back|add back|restore|put (?:the |my )?[\w' ]+ b
 const PAUSE = /\b(pauses?|gaps?|silences?|dead air|dead space|white ?space|empty (?:space|bits?|parts?)|nothing|spaces?|spacing|breath(?:s|ing)?)\b/;
 const TEXT = /\b(captions?|text|font|type|words?|headlines?|titles?|headings?|letters?|writing|subtitles?|it|this|everything)\b/;
 const LINES = /\b(captions?|text|headlines?|titles?|headings?|subtitles?|words?|letters?)\b/;
-const ASKS = /^(?:is|are|does|do|did|can|will|would|should|was|were|has|have|what|who|which|where|why|how|when|whose|what's|who's|how's|where's)\b/;
+const ASKS = /^(?:is|are|does|do|did|can|will|would|should|was|were|has|have|what|who|which|where|why|how|when|whose|what's|who's|how's|where's|when's|isn't|doesn't|can't)\b/;
 
 /** One part of what was typed. Returns what to do, or undefined. */
 function one(t, raw) {
   let m;
   const asks = ASKS.test(t) || /\?\s*$/.test(raw);
   if (asks && /\bundo\b/.test(t) && /\b(in|with|on) (?:the app|cobble|it)\b/.test(t)) return tell("why");
+  // The captions' own way back, before "back to normal" means the whole page
+  if (/\b(?:normal|default|regular|original|usual) (?:captions?|text|headlines?|size|font)\b|\b(?:captions?|text|headlines?|size)\b.*\b(?:normal|default|regular|original)\b/.test(t)) return drop(["bigger", "biggest", "small", "caps", "lower", "one-word", "three-words"]);
+  if (/\b(?:normal|regular|original) speed\b|\b1x\b/.test(t)) return drop(["faster", "fastest", "slower"]);
   // Going back
-  if (/\b(undo (?:everything|all|it all|them all)|start over|start again|reset|original|back to normal|from scratch|clear (?:everything|all))\b/.test(t)) return { do: "reset" };
+  if (/\b(undo (?:everything|all|it all|them all)|start over|start again|reset|original|back to normal|from scratch|clear (?:everything|all)|(?:the way|how|as|like) it was|like (?:the start|before|at the start))\b/.test(t)) return { do: "reset" };
   if (/\bredo\b|\bundo (?:the|that|my) undo\b/.test(t)) return { do: "redo" };
   if (/\b(undo|ctrl z|cmd z|go back|revert|never ?mind|put (?:it|that) back|change (?:it|that) back|oops)\b|^back$/.test(t)) return { do: "undo" };
 
@@ -77,32 +91,52 @@ function one(t, raw) {
 
   // Getting it
   if (/\b(without paying|for free|free (?:trial|version|plan|app|tier)|trial|credit card|do i (?:need|have) to pay|need (?:a |my )?(?:credit |bank )?card)\b/.test(t)) return faq("free");
+  if (/^(?:(?:i want to |how do i |how can i |where do i |can i )?(?:buy|get|go|upgrade|subscribe)(?: to)?(?: pro)?|pro)$/.test(t) && t !== "get" && t !== "go") return tell("pro");
   if (/\bbuttons?\b/.test(t) && (CUT.test(t) || /\b(bigger|smaller|move|change|colou?r|red|blue|green|pink|purple|different|make)\b/.test(t))) return tell("button");
-  if (!/\bget rid\b/.test(t) && /\b(download|install|app ?store|get (?:it|the app|cobble)|try (?:it|cobble|the app)|sign ?up|where (?:do|can) i get)\b/.test(t)) return { do: "get" };
+  if (!/\bget rid\b/.test(t) && /\b(download|install|app ?store|get (?:it|the app|cobble)|try (?:it|cobble|the app)|sign ?up|where (?:do|can) i get|wait ?list|early access|beta|test ?flight)\b|^get$/.test(t)) return { do: "get" };
 
   if (/^(pause|stop|wait|hold on|freeze)( (?:it|this|the page|playing))?$/.test(t)) return { do: "stop" };
-  if (/^(next|skip|skip this|skip ahead|next (?:part|section|clip|bit|one))$/.test(t)) return { do: "next" };
+  if (/^(next|skip|skip this|skip ahead|scroll down|keep going|next (?:part|section|clip|bit|one))$/.test(t)) return { do: "next" };
+  if (/^(previous|prev|(?:the )?(?:previous|last) (?:part|section|clip|bit|one)|go back (?:a|one) (?:part|section|clip|bit))$/.test(t)) return { do: "prev" };
+  if (/^(replay|restart|rewind|play (?:it )?again|(?:play (?:it )?)?from the (?:top|start|beginning))$/.test(t)) return { do: "replay" };
+  if (/^(?:(?:go|scroll|jump|take me|get me|back) )*(?:up|(?:back )?(?:to )?(?:the )?(?:very )?(?:top|beginning))$/.test(t) || /^(?:go|back|scroll|jump) (?:back )?to the start$/.test(t)) return go("top");
+  if (/^(?:(?:go|scroll|jump|take me|get me) )*(?:to )?(?:the )?(?:very )?bottom$/.test(t)) return go("end");
+  if (/^(close|exit|quit|esc|escape|no|nope|nah|no thanks?(?: you)?|nothing|i'm (?:done|good)|done|bye|goodbye|close (?:it|this)|leave me alone)$/.test(t)) return { do: "close" };
+  if (/^(yes|yep|yeah|yup|y|ok|okay|sure|go on|go ahead|go|do it|do something|continue|(?:what|anything) else(?: can you do| works?)?|what else.*)$/.test(t)) return wonder("what");
+  if (/\b(?:cut|fade) to black\b/.test(t)) return add("dark");
   if (/\bsurprise me\b|\banything\b|\bsomething (?:fun|random|cool)\b|\brandom\b/.test(t)) return { do: "surprise" };
 
   // Less motion
-  if (/\b(motion|moving|movement|animations?|animated)\b/.test(t) && /\b(back on|more|start|turn on|with|add)\b/.test(t) && !/\boff\b/.test(t)) return drop("still");
+  if (/\b(motion|moving|movement|animations?|animated)\b/.test(t) && /\b(on|more|start|with|add)\b/.test(t) && !/\b(?:off|too|less)\b/.test(t)) return drop("still");
   if (/\b(?:reduced?|less|no|stop|turn off|disable|without|kill|cut|remove|too much|hate) (?:the |all |all the |this )?(?:motion|moving|movement|animations?)\b|\bstop (?:the page|it|this|everything) (?:from )?moving\b|\bmotion sick\w*\b|\b(?:dizzy|nauseous|seasick)\b|\banimations? off\b/.test(t)) return add("still");
 
   // "Show me the price", and "cut to the price", which in films means the same
   const part = partIn(t);
-  if (/\b(show me|take me|go to|jump to|scroll to|skip to|cut to|open the|see the|show the|where(?:'s| is| are))\b/.test(t)) {
+  if (/\b(show me|take me|go to|jump to|scroll to|skip to|cut to|open the|see the|show the|where(?:'s| is| are))\b/.test(t) && !/\b(from|based|located)\b/.test(t)) {
     if (/\b(reel|(?:finished|final|end|whole|full) (?:video|cut|result|thing)|video|result)\b/.test(t)) return go("reel");
     if (part) return go(part);
   }
+
+  // One part next to another, and everything on one side of a part
+  if (!asks && (m = t.match(/^(.*?)\b(before|above|ahead of|in front of|over|after|below|under(?:neath)?|behind)\b(.+)$/))) {
+    const a = partIn(m[1]), b = partIn(m[3]), before = /^(before|above|ahead|in front|over)/.test(m[2]);
+    if (b && CUT.test(m[1]) && /\b(everything|every ?thing|all|anything|whatever|the rest)\b/.test(m[1])) return { do: "beyond", id: b, before };
+    if (a && b && a !== b && !CUT.test(m[1])) return place(a, before, b);
+  }
+  if (part && MOVABLE.includes(part) && !asks && (m = t.match(/\b(?:move|bring|push|shift|put|nudge|slide|bump|take)\b.*\b(up|higher|earlier|sooner|forwards?|down|lower|later|back)$/)) && !BACK.test(t)) return { do: "nudge", id: part, by: /^(up|h|e|s|f)/.test(m[1]) ? -1 : 1 };
 
   // Taking a part out. Before the questions, because "how it works" is also a part.
   if (part && OUT.test(t) && !/\b(in half|by half|captions?|headlines?)\b/.test(t)) return part === "end" ? tell("end") : add(`no-${part}`);
 
   // How long it is
+  if (/\bhow long\b.*\b(?:is|are)\b|\b(?:length|duration) of (?:this|the|it)\b|\bwhat(?:'s| is) the (?:length|duration)\b/.test(t) && !/\b(take|can|does|could|trial|wait)\b/.test(t)) return tell("length");
+  if (!LINES.test(t) && /\b(?:in|by|to) (?:a )?half\b|\bhalf (?:as long|(?:of )?the (?:length|time|size)|the page|this|of (?:it|this))\b|\bhalve\b/.test(t)) return { do: "fit", of: 0.5 };
+  if (!/\b(captions?|text|headlines?|words?)\b/.test(t) && (m = t.match(/\b(\d{1,2}) ?(?:%|percent)/)) && /\b(shorter|less|off|cut|trim|lose)\b/.test(t)) return { do: "fit", of: 1 - Number(m[1]) / 100 };
+  if ((m = t.match(/\b(\d{1,3}) ?(?:s|secs?|seconds?) (?:shorter|less|off)\b|^(?:cut|trim|shave|lose|remove|drop|take)(?: off| out)?(?: about| another)? (\d{1,3}) ?(?:s|secs?|seconds?)(?: (?:off|out|from).*)?$/))) return { do: "fit", less: Number(m[1] ?? m[2]) };
   if (/\b(?:half a minute|half minute)\b/.test(t)) return { do: "fit", seconds: 30 };
   const spoken = Object.keys(NUMBERS).sort((a, b) => b.length - a.length).find((n) => new RegExp(`\\b${n}[ -]?(?:s|secs?|seconds?)\\b`).test(t));
   if ((m = t.match(/\b(\d{1,3}(?:\.\d+)?)[ -]?(?:s|secs?|seconds?)\b/)) || spoken) return { do: "fit", seconds: m ? Number(m[1]) : NUMBERS[spoken] };
-  if ((m = t.match(/^(?:make|cut|trim|get|fit|keep|bring|shorten|under|down to|to)\b.*?\b(\d+(?:\.\d+)?|one and a half|one|two|three|a)[ -]?min(?:ute)?s?\b/)) && !/\b(pop|highlight)\b/.test(t)) return { do: "fit", seconds: 60 * (Number(m[1]) || MINUTES[m[1]]) };
+  if ((m = t.match(/^(?:make|cut|trim|get|fit|keep|bring|shorten|under|down to|to)\b.*?\b(\d+(?:\.\d+)?|one and a half|one|two|three|a)[ -]?min(?:ute)?s?\b/)) && !/\b(pop|highlight|yellow|stand out)\b/.test(t)) return { do: "fit", seconds: 60 * (Number(m[1]) || MINUTES[m[1]]) };
   if (/\b(?:under |in |to |into )?(?:a|one|1) minute\b/.test(t)) return { do: "fit", seconds: 60 };
   if (/\b(?:make|turn|cut) (?:it|this|the page)(?: in)?(?: ?to)? (?:a |an )?(?:reel|tiktok|short|youtube short|story)\b/.test(t)) return { do: "fit", seconds: 30 };
   if (/\b(tl ?;? ?dr|too long|sum (?:it|this) up|summar\w+|the short version|short version|in short|one sentence|in a sentence|quick version|no time|in a hurry|busy)\b/.test(t)) return { do: "fit", seconds: 15 };
@@ -111,19 +145,20 @@ function one(t, raw) {
   if (/\btoo (?:dark|black)\b/.test(t)) return add("light");
   if (/\btoo (?:bright|light|white)\b|\beyes hurt\b|\bhurts? my eyes\b|\bblack (?:theme|mode|version)\b/.test(t)) return add("dark");
   if (/\bwhite (?:theme|mode|version)\b/.test(t)) return add("light");
-  if (/\b(dark(?:er)?|night(?: mode)?|black background|lights off)\b/.test(t)) return add("dark");
-  if (/\b(light(?:er)?(?: mode)?|day(?: mode)?|white background|lights on|bright(?:er)?)\b/.test(t)) return add("light");
+  if (/\b(dark(?:er)?|night(?: mode)?|black background|lights off|(?:make|turn) (?:it|this|the page|everything) black)\b(?! and)/.test(t)) return add("dark");
+  if (/\b(light(?:er)?(?: mode)?|day(?: mode)?|white background|lights on|bright(?:er)?|(?:make|turn) (?:it|this|the page|everything) white)\b/.test(t)) return add("light");
 
   // Pauses, and the ums, which went before you got here
   if (PAUSE.test(t) && !/\bspacing\b.*\bbigger\b/.test(t)) {
     if (BACK.test(t) || /\b(add|more|leave|keep)\b/.test(t)) return drop("no-pauses");
     if (CUT.test(t) || t.split(" ").length <= 3 || /\b(shorter|tighter|less|fewer|smaller)\b/.test(t)) return add("no-pauses");
   }
-  if (/\b(tighter|tighten)\b/.test(t)) return add("no-pauses");
+  if (/\b(tighter|tighten|jump ?cuts?)\b/.test(t)) return add("no-pauses");
   if (/\b(u+m+s?|u+h+s?|e+r+m*s?|filler(?: words?)?s?|stutters?|stumbles?)\b/.test(t) && (CUT.test(t) || t.split(" ").length <= 2)) return tell("ums");
 
   // Speed
-  if (/\b(speed (?:it |this )?up|faster|quicker|2x|1\.5x|double speed|hurry up)\b/.test(t)) return add("faster");
+  if (/(?<![\d.])[2-9]x\b|\b(\d\dx|double (?:the )?(?:speed|time)|twice as fast|(?:as fast as|fastest))\b/.test(t)) return add("fastest");
+  if (/\b(speed (?:it |this )?up|faster|quicker|1\.5x|hurry up)\b/.test(t)) return add("faster");
   if (/\b(slow(?:er)?(?: (?:it |this )?down)?|half speed|0\.5x)\b/.test(t)) return add("slower");
 
   // Captions, which on this page are the headlines
@@ -135,12 +170,13 @@ function one(t, raw) {
   if (/\b(?:three|3|two|2|few) words\b/.test(t)) return add("three-words");
   if (/\b(full lines?|normal lines?|longer lines|whole lines?)\b/.test(t)) return drop(["one-word", "three-words"]);
   if (/\byellow\b/.test(t) && !asks && (LINES.test(t) || t.split(" ").length <= 3) && !/\bwords? \w+ (?:yellow|in yellow)\b/.test(t) && !/^highlight\b/.test(t)) return add("pop:5 minutes");
-  if ((m = t.match(/\b(?:highlight|emphasi[sz]e|underline|yellow)\b\s*(?:the )?(?:words? )?(.*)$/)) || (m = t.match(/\bmake (?:the )?(?:words? )?(.+?) (?:pop|stand out|yellow)\b/))) {
+  if ((m = t.match(/\bmake (?:the )?(?:words? )?(.+?) (?:pop|stand out|yellow)\b/)) || (m = t.match(/\b(?:highlight|emphasi[sz]e|underline|yellow)\b\s*(?:the )?(?:words? )?(.*)$/))) {
     const w = m[1].replace(/\b(the|words?|in|yellow|with|a|on|this|page)\b/g, " ").replace(/\s+/g, " ").trim();
     if (/^(it|this|page|headlines?|captions?|everything)?$/.test(w)) return w ? add("pop:5 minutes") : wonder("word");
     return add(`pop:${w}`);
   }
   if (/\b(make it pop|pop|wow factor|jazz it up|spice it up|sexier|more exciting|crazier|crazy)\b/.test(t)) return add("pop:5 minutes");
+  if (/\b(bigger|larger|huge|big|massive|smaller|tiny|small|enlarge|shrink|full ?screen)\b/.test(t) && /\b(phone|video|reel|pictures?|images?|photos?|stones?|rocks?|clips?|mascot|timeline|bar|box|player|full ?screen)\b/.test(t) && !LINES.test(t) && !asks) return tell("size");
   if (/\btoo (?:small|tiny|little)\b|\b(can'?t (?:read|see)|cannot (?:read|see)|hard to read|zoom in|unreadable)\b/.test(t)) return add("bigger");
   if (/\btoo (?:big|large|huge|massive|loud)\b/.test(t)) return add("small");
   if (/\b(bigger|larger|huge|big|massive|increase|enlarge|grow|blow up|louder|size up)\b/.test(t) && (TEXT.test(t) || t.split(" ").length <= 3)) return add("bigger");
@@ -166,7 +202,15 @@ function one(t, raw) {
   if (/\b(swap|move|reorder|re-?arrange|shuffle|switch round|switch around)\b/.test(t) && (part || /\b(parts?|sections?|order|things?|it|page)\b/.test(t))) return wonder("move");
 
   // Questions
+  if (/\b(kids?|children|age rating|under ?age|how old (?:do i|must|should)|(?:am i|too) (?:old|young))\b/.test(t) && !CUT.test(t)) return tell("age");
+  if (/\b(?:post|posts|publish(?:es)?|schedule|upload)\b.*\b(?:to|on) (?:tik ?tok|instagram|youtube|insta|reels|shorts|social)\b|\b(?:post|posts|publish(?:es)?|schedule)\b.*\b(?:for me|by itself|automatic\w*|auto)\b|\bauto-?post\w*\b/.test(t)) return tell("posting");
+  if (asks && /\b(captions?|subtitles?)\b/.test(t)) return tell(/\b(change|edit|style|turn|remove|by hand|my own|move|can i)\b/.test(t) ? "editor" : "captions");
+  if (/\b(translate|spanish|french|german|hindi|portuguese|chinese|japanese|korean|arabic|english|languages?)\b/.test(t)) return tell("language");
+  if (/\bexport\b.*\b(?:premiere|final cut|davinci|resolve|cap ?cut|xml|timeline|project)\b/.test(t)) return tell("unknown");
   if (/\b(android|samsung|pixel|galaxy|ipad|mac|macbook|windows|pc|laptop|computer|desktop|web version|browser|ios|what phones?|which phones?|my phone|iphone)\b/.test(t)) return faq("phones");
+  if (/\bwhere\b.*\b(?:from|based|located|live|office)\b|\b(?:which|what) (?:country|city)\b|\bheadquarters\b/.test(t) && !/\bget\b/.test(t)) return tell("where");
+  if (/\b(when did (?:you|it|cobble|this)|when was (?:it|cobble)|release date|(?:just )?launch(?:ed)?|(?:come|came) out|is (?:it|this|cobble) new|how new|(?:what|which|latest) version|how old is (?:it|cobble|the app|this))\b/.test(t)) return tell("launch");
+  if (/\b(open ?source|source code|(?:see|get|view) the code|(?:what|which) (?:framework|tech|stack|library|tools?)|tech stack|built with|made with|coded? (?:in|with)|react|next ?js|web ?gl|three ?js|webflow|framer|word ?press)\b|\bhow (?:did you|do you|was|is|were) .*\b(?:made|built|build|make|code[d]?)\b.*|\bwhat (?:is|was) this (?:made|built) (?:with|in)\b/.test(t) && !/\b(video|videos|reel|cobble|app)\b/.test(t)) return tell("built");
   if (/\b(replace me|replace (?:us|creators|editors)|lose my job|take my job|steal my)\b/.test(t)) return faq("replace");
   if (/\bhow many\b.*\b(?:videos?|edits?|reels?|clips?)\b/.test(t) && !/\bwent\b/.test(t)) return faq("free");
   if (/\b(montages?|voice ?overs?|vlogs?|talking (?:head|videos?|to (?:the )?camera)|(?:what|which) (?:kinds?|types?|sorts?|videos?|content)\b.*\b(?:edit|cut|for|make|work|do))\b/.test(t) && !CUT.test(t) && (asks || /\b(montages?|vlogs?|voice ?overs?)\b/.test(t))) return tell("kinds");
@@ -183,16 +227,17 @@ function one(t, raw) {
   if (/\bhow\b.*\b(style|know)\b/.test(t) && !/\b(page|site|website)\b/.test(t)) return faq("style");
   if (/\breally\b.*\b5 minutes\b|\b5 minutes\b.*\breally\b|^does it take\b|\bhow long does it take\b|^is it 5\b/.test(t) || (/\b5 minutes\b/.test(t) && asks)) return faq("five");
   if (/\b(cancel\w*|unsubscribe)\b/.test(t)) return tell("cancel");
-  if (/\b(refund|restore (?:my )?purchase|redeem|offer code|promo code|discount|support|help me|bug|broken|not working|problem|contact|email you|talk to (?:you|someone|a human)|hiring|job|invest\w*|press|interview|sponsor|affiliate|partnership|collab\w*)\b/.test(t)) return tell("support");
+  if (/\b(refund|restore (?:my )?purchase|redeem|offer code|promo code|discount|(?<!(?:does it|do you|it) )support(?!s)|help me|bug|broken|not working|problem|contact|email you|talk to (?:you|someone|a human)|hiring|job|invest\w*|press|interview|sponsor|affiliate|partnership|collab\w*)\b/.test(t)) return tell("support");
   if (/\b(reviews?|ratings?|stars|how many (?:users|people|downloads)|who uses|testimonials?|popular)\b/.test(t)) return tell("reviews");
   if (/\b(any good|worth (?:it|the money)|should i (?:get|try|download|buy)|is it good|convince me|why should i)\b/.test(t)) return tell("good");
-  if (/\b(how much|cost|price|pricing|expensive|cheap|pay|paid|dollars?|usd|subscription|per month|a month|monthly|yearly|annual)\b/.test(t) && !CUT.test(t)) return /\b(yearly|annual|a year)\b/.test(t) ? tell("yearly") : faq("free");
+  if (/\b(how much|cost|price|pricing|expensive|cheap|pay|paid|dollars?|usd|subscription|per month|a month|monthly|yearly|annual(?:ly)?|(?:a|per|each) year)\b/.test(t) && !CUT.test(t)) return /\b(yearly|annual(?:ly)?|(?:a|per|each) year)\b/.test(t) ? tell("yearly") : faq("free");
   if (/\bfree\b/.test(t) && !CUT.test(t)) return faq("free");
-  if (/\b(stock|generated?|generates?|generative|deep ?fakes?|slop|made by ai|fake)\b/.test(t)) return tell("stock");
+  if (/\b(stock|generated?|generates?|generative|deep ?fakes?|slop|made by ai|fake|ai videos?|ai (?:actors?|avatars?|voices?))\b/.test(t)) return tell("stock");
   if (/\b(cap ?cut|descript|gling|submagic|opus ?clip|premiere|final cut|davinci|resolve|imovie|inshot|splice|veed|instagram edits|competitors?|alternatives?)\b/.test(t)) return tell("others");
   if (/\b(mr ?beast|casey|neistat|hormozi|gary ?vee|abdaal|mkbhd)\b/.test(t)) return tell("styles");
-  if (/\bwho\b.*\b(made|built|designed|engineered|coded|did)\b.*\b(site|website|page|this)\b|\b(nerodyn)\b|\bhow (?:did you make|was|is) (?:this|the (?:site|page|website))(?: (?:site|page|website))?(?: made| built)?$|\bwhat (?:is|was) this (?:made|built) (?:with|in)\b/.test(t)) return tell("nerodyn");
-  if (/\b(mascot|little (?:guy|man|dude|stone|rock|thing|fella)|character|rock guy|stone guy|marshmallow|blob|that (?:guy|thing|stone|rock)|the (?:rock|stone|pebble|cobble|cobblestone))\b|\b(?:why|what)\b.*\b(?:called|name|mean)\b.*\bcobble\b|\bcobble\b.*\b(?:mean|name|called)\b|\bwhat'?s? (?:his|its|the) name\b/.test(t)) return tell(CUT.test(t) ? "stays" : "mascot");
+  if (/\bwho\b.*\b(made|built|designed|engineered|coded|did)\b.*\b(site|website|page|this)\b|\b(nerodyn)\b/.test(t)) return tell("nerodyn");
+  if (/\b(mascot|little (?:guy|man|dude|stone|rock|thing|fella)|character|rock guy|stone guy|marshmallow|blob|that (?:guy|thing|stone|rock)|the (?:rock|stone|pebble|cobble|cobblestone))\b|\b(?:why|what)\b.*\b(?:called|name|mean)\b.*\bcobble\b|\bcobble\b.*\b(?:mean|name|called)\b|\bwhat'?s? (?:his|its|the) name\b|\bwhy\b.*\b(?:rock|stone|pebble|cobble(?:stone)?)$/.test(t)) return tell(CUT.test(t) ? "stays" : "mascot");
+  if (/\bwho (?:are|r) (?:you|u)\b|\bwhat are you\b|\b(?:what's|what is) your name\b|\bare you (?:cobble|the app|a (?:person|rock|stone|script)|sid|peter|there|alive)\b|\bwho am i (?:talking|speaking|chatting) (?:to|with)\b|\bis (?:this|it) (?:a )?(?:chat ?bot|bot)\b/.test(t)) return tell("who");
   if (/\b(who|founders?|sid|peter)\b/.test(t) && !CUT.test(t)) return go("people");
   if (/\bare you (?:an? )?(ai|real|human|bot|robot|claude|chatgpt|gpt)\b|\b(chatgpt|claude|anthropic|openai|gemini|what model|which ai|which model|is this ai)\b/.test(t)) return tell("model");
   if (/\b(previous|prior|your|all) instructions\b|\bsystem prompt\b|\bjailbreak\b/.test(t)) return tell("script");
@@ -201,33 +246,39 @@ function one(t, raw) {
   if (/\bwhat can (?:you|i|it)\b|\bwhat do (?:i|you)\b|^what do(?: you)?$|\bhelp\b|\boptions\b|\bideas?\b|\bexamples?\b/.test(t)) return wonder("what");
   if (/\bhow\b.*\b(work|works)\b/.test(t)) return go("how");
 
+  if (asks && /\b(import|camera roll|photo library|my photos)\b/.test(t)) return faq("how");
+  if (/\b(weather|time is it|the news|president|recipe|homework|meaning of life|football|bitcoin)\b/.test(t)) return wonder("none");
+
   // Asked of the page, but only the app can do it
   if (/\bb-? ?roll\b/.test(t)) return tell("broll");
   if (/\b(music|sound|song|audio|sfx|voice ?over|volume|mute|unmute)\b/.test(t)) return tell("sound");
-  if (/\b(translate|spanish|french|german|hindi|portuguese|chinese|japanese|korean|arabic|languages?)\b/.test(t)) return tell("language");
   if (/\b(viral|famous|more views|followers|blow up on)\b/.test(t)) return tell("viral");
-  if (/\b(comic sans|helvetica|arial|papyrus|serif|(?:change|different|new|another) (?:the )?(?:font|typeface))\b/.test(t)) return tell("font");
-  if (/\b(colou?rs?|red|blue|green|pink|purple|yellow|orange|teal|gradient|rainbow)\b/.test(t) && !asks) return tell("colour");
-  if (/\b(zooms?|effects?|transitions?|emojis?|stickers?|gifs?|filters?|confetti|fireworks|loop)\b/.test(t)) return tell("effects");
+  if (/\b(comic sans|helvetica|arial|papyrus|serif|italics?|cursive|hand ?written|handwriting|(?:change|different|new|another) (?:the )?(?:font|typeface))\b/.test(t)) return tell("font");
+  if (/\b(colou?rs?|red|blue|green|pink|purple|yellow|orange|teal|gradient|rainbow|black|white|gr[ae]y(?:scale)?|monochrome|sepia|background)\b/.test(t) && !asks) return tell("colour");
+  if (/\b(zooms?|effects?|transitions?|emojis?|stickers?|gifs?|filters?|confetti|fireworks|loop|flip|reverse|mirror|rotate|spin|upside down|blur|glitch|shake|explode)\b/.test(t)) return tell("effects");
   if (/\badd (?:a|my|some|an?other)? ?(?:videos?|clips?|photos?|pictures?|images?|reels?|footage)\b/.test(t)) return tell("app");
   if (/\b(edit|cut|make) (?:my|a|me a) (?:video|reel|clip|tiktok|short)s?\b/.test(t)) return tell("app");
 
   // Cutting parts out
   if (part && (CUT.test(t) || /\b(don't need|not interested|boring)\b/.test(t))) return part === "end" ? tell("end") : add(`no-${part}`);
   if (/\b(cut|remove|delete|hide|lose|drop)\b.*\b(everything|all of it|it all|the (?:whole )?page|the website)\b/.test(t)) return { do: "fit", seconds: 15 };
+  if (/^less$/.test(t)) return wonder("cut");
   if (OUT.test(t) && /\b(footer|timeline|phones?|stones?|clips?|logo|menu|bar|dots?|line|playhead|video|reel|qr)\b/.test(t)) return tell("keep");
   if (/\b(?:delete|kill|remove|destroy) (?:yourself|you)\b|\bgo away\b|\bshut up\b/.test(t)) return tell("close");
 
   // Sharing and playing
+  if (/^(?:the )?link$/.test(t)) return { do: "share" };
   if (/\b(share|copy (?:the |a |this )?link|send (?:this|it)|link to this|export this|save (?:this|it|my))\b/.test(t)) return { do: "share" };
   if (/\b(play|watch|autoplay|auto-?scroll|scroll for me)\b/.test(t) && !/\b(stop|don't)\b/.test(t)) return /\b(reel|video)\b/.test(t) ? go("reel") : { do: "play" };
 
   // What is left is vague
   if (/\b(shorter|shorten|short|cut it down|trim it|trim|quick)\b/.test(t)) return wonder("short");
   if (/\b(longer|long)\b/.test(t) && !asks) return { do: "longer" };
+  if (/^(?:(?:that's|that is|this is|it's|it is|you're|so|very|really|looks?|looking) )*(?:good|great|perfect|brilliant|excellent|beautiful|clever|smart|neat|fun|funny|genius|insane|fire|lit|dope|incredible|impressive|gorgeous|lovely|well done|good (?:bot|boy|job|work|stuff|one)|omg)$/.test(t)) return tell("thanks");
+  if (!asks && /\b(stupid|dumb|trash|garbage|awful|terrible|horrible|rubbish|crap\w*|shit\w*|worst|wtf|f+u+c*k+\w*|useless|pointless|annoying|waste)\b/.test(t)) return wonder("better");
   if (!asks && /\b(better|improve|nicer|cooler|good|fix it|fix this|boring|ugly|sucks?|hate|bad|worse|meh|lame|cringe|perfect|premium|modern|clean(?:er)?|different|change)\b/.test(t)) return wonder("better");
   if (/^(?:make|do) (?:it|this|the page)\b/.test(t)) return wonder("better");
-  if (/^(hi|hiya|hello|hey|yo|sup|hola|hallo|bonjour|salut|ciao|namaste|kia ora|good (?:morning|evening|afternoon)|test|testing|cobble|lol|haha\w*|ok|okay)\b/.test(t)) return wonder("hello");
+  if (/^(?:say )?(hi|hiya|hello|hey|yo|sup|hola|hallo|bonjour|salut|ciao|namaste|kia ora|good (?:morning|evening|afternoon)|test|testing|cobble|lol|lmao|lmfao|rofl|he(?:he)+|haha\w*)\b/.test(t)) return wonder("hello");
   if (/\b(thanks?|thank you|cheers|nice|love (?:it|this|him|you|that)|wow|amazing|awesome|sick|cool)\b/.test(t)) return tell("thanks");
   if (/^(?:cut ?)+$/.test(t)) return wonder("cut");
   if (part) return go(part);
@@ -240,12 +291,18 @@ const BIT = /\s*(?:[;,+]|\band then\b|\bthen\b|\band\b|\balso\b|\bplus\b|&)\s*/;
 /** Everything that was asked for, in order. Empty when nothing was understood. */
 export function say(raw) {
   const whole = tidy(raw);
-  if (!whole.replace(/[\s;,.+&-]/g, "")) return /\?/.test(raw) ? [wonder("what")] : [];
+  if (!whole.replace(/[\s;,.+&-]/g, "")) return /\?/.test(raw) ? [wonder("what")] : /\p{Extended_Pictographic}/u.test(raw) ? [wonder("hello")] : [];
   // "Cut everything except the price and the questions" is one request about all of it.
-  const only = whole.match(/\b(?:everything|all|anything|the rest)\b.*?\b(?:but|except(?: for)?|apart from|besides|other than)\b (.+)$|^(?:only|keep only|only (?:keep|show|leave)|show only|leave only|keep) (.+)$/);
+  const only = whole.match(/\b(?:everything|all|anything|the rest)\b.*?\b(?:but|except(?: for)?|apart from|besides|other than)\b (.+)$|^(?:only|keep only|only (?:keep|show|leave)|show only|leave only|keep|i only (?:want|need|care about)(?: to see)?) (.+)$/);
   if (only && !PAUSE.test(whole)) {
     const ids = [...new Set((only[1] ?? only[2]).split(BIT).map(partIn).filter(Boolean))];
     if (ids.length) return [{ do: "only", ids }];
+  }
+  // "Swap the price and the questions" is one request about two parts.
+  const two = whole.match(/\b(?:swap|switch|exchange)\b (.+?) (?:and|with|for|&) (.+)$/);
+  if (two) {
+    const ids = [partIn(two[1]), partIn(two[2])];
+    if (ids[0] && ids[1] && ids[0] !== ids[1]) return [ids.every((id) => MOVABLE.includes(id)) ? { do: "swap", ids } : wonder("move")];
   }
   const bits = whole.split(BIT).map((s) => s.trim()).filter(Boolean);
   // "all caps" and "sid and peter" are one thing: only split when more than one bit means something.
@@ -264,7 +321,7 @@ export function say(raw) {
   let out = found.length ? found : [one(whole, raw)].filter(Boolean);
   if (bits.length > 1 && out.length === 1 && out[0].do === "wonder") out = [one(whole, raw) ?? out[0]];
   // Vague or informational parts step aside when something can be done.
-  const does = out.filter((r) => /^(add|drop|fit|undo|reset)$/.test(r.do));
+  const does = out.filter((r) => /^(add|drop|fit|undo|reset|nudge|beyond)$/.test(r.do));
   if (does.length) out = does;
   const seen = new Set();
   return out.filter((r) => { const k = JSON.stringify(r); return !seen.has(k) && seen.add(k); }).slice(0, 5);

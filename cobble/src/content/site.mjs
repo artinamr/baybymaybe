@@ -37,6 +37,7 @@ export const PLANS = [
   },
 ];
 export const PRICE_SMALL = `New subscribers may get their first month for ${usd(PRICE.first)}. Bought in the app through the App Store. Prices in US dollars; the App Store shows your local price.`;
+export const PRICE_SMALL_SHORT = `New subscribers may get month one for ${usd(PRICE.first)}. US dollars, through the App Store.`;
 
 // The founders' own answers, word for word.
 export const FAQ = [

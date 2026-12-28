@@ -5,7 +5,7 @@
 import { $, $$, still } from "./loop.js";
 import { cutTo, holding, main, measure, page } from "./page.js";
 import { setTheme, theme } from "./theme.js";
-import { MOVABLE, isEdit, without } from "./tokens.js";
+import { isEdit, orderOf, without } from "./tokens.js";
 
 export { without };
 const root = document.documentElement;
@@ -67,16 +67,8 @@ export function draw(list) {
   text(has("punchy"), list.find((t) => t.startsWith("pop:"))?.slice(4));
 
   // The order of the parts, and which are in
-  let order = [...MOVABLE, "end"];
-  const front = [];
-  for (const t of list) {
-    const m = t.match(/^(\w+)-(first|last)$/);
-    if (!m || !order.includes(m[1])) continue;
-    order = order.filter((id) => id !== m[1]);
-    if (m[2] === "first") front.unshift(m[1]);
-    else order.splice(order.indexOf("end"), 0, m[1]);
-  }
-  const parts = [...front.map((id) => document.getElementById(id)), reel, ...order.map((id) => document.getElementById(id))];
+  const order = orderOf(list), front = order.indexOf("reel");
+  const parts = order.map((id) => (id === "reel" ? reel : document.getElementById(id)));
   const on = (el) => !only && !(el === reel ? gone.has("top") && gone.has("how") : gone.has(el.id));
   const intro = $(".intro"), how = $("#how");
   intro.hidden = gone.has("top");
@@ -98,7 +90,7 @@ export function draw(list) {
   for (const el of want.slice(0, mid)) main.insertBefore(el, reel);
   let last = reel;
   for (const el of want.slice(mid + 1)) { if (last.nextElementSibling !== el) last.after(el); last = el; }
-  root.toggleAttribute("data-no-intro", !only && (gone.has("top") || front.length > 0));
+  root.toggleAttribute("data-no-intro", !only && (gone.has("top") || front > 0));
   root.toggleAttribute("data-fifteen", only);
 
   const t = has("dark") ? "dark" : has("light") ? "light" : null;

@@ -31,8 +31,8 @@ export function mood(name, ms = 0) {
 }
 export const where = () => pos;
 
-// Every line of text and every picture on the page and where it is, read again whenever the
-// page is measured.
+// Every line of text, every picture and everything you can press on the page and where it
+// is, read again whenever the page is measured.
 let lines = null;
 const live = () => document.documentElement.classList.contains("live"), gate = $(".gate");
 const SKIP = ".sr,.dock,[hidden],[aria-hidden='true']:not(.giant),svg,script,style,noscript,html.live .how .pin";
@@ -45,7 +45,7 @@ function read() {
     r.selectNodeContents(walk.currentNode);
     for (const b of r.getClientRects()) if (b.width > 1) out.push([b.left, b.top + y, b.right, b.bottom + y]);
   }
-  for (const n of document.querySelectorAll("#main :is(img, video, .sv, .floor b)")) {
+  for (const n of document.querySelectorAll("#main :is(img, video, .sv, .floor b, input, .btn, summary svg, .tryit i, :not(.tryit li) > button)")) {
     const b = n.getBoundingClientRect();
     if (b.width > 1 && !(live() && n.closest(".pin"))) out.push([b.left, b.top + y, b.right, b.bottom + y]);
   }
@@ -56,7 +56,7 @@ export const stale = () => { lines = null; };
 onMeasure(stale);
 // Some words move on their own, like Peter's name when the gap between them is cut.
 document.addEventListener("transitionend", (e) => { if (e.propertyName === "transform" && e.target.closest?.("#main")) stale(); });
-/** Is there a word or a picture in the box this high above (x, y)? */
+/** Is there anything to read, see or press in the box this high above (x, y)? */
 function behind(x, y, high, half) {
   const hit = (l, t, r, b, y0) => l < x + half && r > x - half && t < y0 + y && b > y0 + y - high;
   if ((lines ??= read()).some(([l, t, r, b]) => hit(l, t, r, b, scrollY))) return true;
@@ -64,8 +64,8 @@ function behind(x, y, high, half) {
   const b = gate.getBoundingClientRect();
   return hit(b.left, b.top, b.right, b.bottom, 0);
 }
-/** How tall he stands, how much of him shows when he peeks, and half his width. */
-const size = (s = 1) => { const tall = (wide.matches ? 41.5 : 33) * s; return [tall, wide.matches ? 14 : 11, tall * 0.62]; };
+/** How tall he stands, how much of him shows when he peeks, and half his width and a bit. */
+const size = (s = 1) => { const tall = (wide.matches ? 41.5 : 33) * s; return [tall, wide.matches ? 14 : 11, tall * 0.62 + 3]; };
 /** The place nearest x, from a to b along the line at y, where he covers nothing. */
 export function clear(x, a, b, y) {
   const [tall, peek, half] = size();
