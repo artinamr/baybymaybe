@@ -932,6 +932,7 @@ def lamp_off(u):
     v = soft(T, 2.05, 2.62)
     S["fl"] = np.array([AWAY["l"][0] + ASIDE * v, AWAY["l"][1] + 0.05 * math.sin(math.pi * v), 0.045 * math.sin(math.pi * v), AWAY["l"][2], -34 * soft(T, 0.95, 1.6) * soft(T, 2.62, 2.12), 3.0])
     S["al"] = S["al"] + np.array([0, 0, -6, 9, 0, 9, 0, 0, 0]) * reach
+    S = _rise(S, 0.996, S["p"][2], 0.004)
     f = _build(S)
     k = smooth(T, 0.62, 1.52) * smooth(T, 2.60, 1.86)
     if k > 0:
@@ -947,7 +948,7 @@ def lamp_off(u):
         hint = unit(mid) * (1 - k) + unit(np.array([0.45, -0.62, -0.30])) * k
         H = mat(slerp(quat(H0), quat(R), k))
         up = math.sin(math.pi * k)
-        f.arm("r", W0 * (1 - k) + W * k + np.array([-0.05, 0.02, 0.055]) * up, H, hint, rhythm=k)
+        f.arm("r", W0 * (1 - k) + W * k + np.array([-0.05, 0.02, 0.055]) * up, H, hint, S["ar"][0] * (1 - k), S["ar"][1] * (1 - k), rhythm=k)
     lamp_off.last = f
     return f.done([("lamp", T / LAMP_TIME, 1.0)])
 

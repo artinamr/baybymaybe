@@ -1,8 +1,8 @@
 {
- "id": "c1",
- "shards": 9,
+ "id": "b2",
+ "shards": 11,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=960 spp=64 split=1 times=90,91.5,98,103,110,125,134,147,155.5 parts=hall,board,lost,drive,old,phone,inbox,person,new"
+ "args": "w=480 spp=6 times=79:160.2:0.4 parts=hall,board,lost,drive,old,phone,inbox,new"
 }

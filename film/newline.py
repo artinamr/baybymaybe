@@ -901,7 +901,12 @@ class NewLine:
         # The back: white glass, and what a good back has on it.
         wm = L.Mat("nl.backglass")
         wm.bsdf((0.83, 0.822, 0.80), 0.5, spec=0.5, coat=1.0, coat_rough=0.02)
-        self.add("phone.back", plate("phone.back", [inner, door(0.05)], 0.05, 0.020, 5, (wm.done(),)), e, (0, D / 2 - 0.024, 0), turn=None)
+        bm = self.lit("back")
+        x, _, z = bm.xyz(bm.coord())
+        d = bm.rbox(x, bm.sub(z, dz), dw / 2 + 0.13, dh / 2 + 0.13, dr + 0.13)
+        near = bm.exp(bm.mul(bm.big(d, 0.0), -5.5))
+        bm.bsdf(bm.mix(bm.mul(near, 0.85), (0.83, 0.822, 0.80), (0.10, 0.06, 0.62)), 0.5, spec=0.5, coat=1.0, coat_rough=0.02, emit=INDIGO, emit_strength=bm.mul(near, bm.value("glow", 0.5)))
+        self.add("phone.back", plate("phone.back", [inner, door(0.05)], 0.05, 0.020, 5, (bm.done(), wm.done())), e, (0, D / 2 - 0.024, 0))
 
         # The button: a cushion of indigo glass, standing proud of the page.
         bw, bh = PN.BUTTON
@@ -985,7 +990,7 @@ class NewLine:
         zc = dz + dh / 2 + 0.405
         uv = m.vec(m.add(m.math("DIVIDE", x, w), 0.5), m.add(m.math("DIVIDE", m.sub(z, zc), h), 0.5), 0)
         ink = m.mul(m.crisp(m.image(os.path.join(NEW, "button.png"), uv, data=True, ext="CLIP")), _front(m))
-        g = m.mul(m.add(0.62, m.mul(near, 0.95)), m.value("glow", 1.0))
+        g = m.mul(m.add(0.64, m.mul(near, 0.52)), m.value("glow", 1.0))
         col = m.mix(ink, m.tone(g, INDIGO), m.tone(m.value("label", 2.6), (1.0, 0.99, 0.97)))
         m.bsdf(m.mix(ink, DEEP, (0.8, 0.8, 0.8)), 0.35, spec=0.0, coat=1.0, coat_rough=0.035, emit=col, emit_strength=1.0)
         return m.done()
@@ -999,8 +1004,8 @@ class NewLine:
         # The words' area sits with even room round it.
         self.say_area = (-PN.SAY["w"] / 2, z0 + 0.17, PN.SAY["w"], PN.SAY["h"])
         self.glass_slab("say", e, self.speech(W, z0, z1, 0.54, tail=(-1.72, 0.50, 0.34)), 0.34, self.say_mat(), rim=0.062, skin=0.026, edge=(0.150, 0.150))
-        self.stem("say", e, 0.0, z0, 0.40)
-        self.inlay("say", SAY_X, SAY_Y, W + 0.44, 0.80, (W + 0.05, 0.39, 0.02), doors=0.225)
+        self.stem("say", e, 0.0, z0, 0.30)
+        self.inlay("say", SAY_X, SAY_Y, W + 0.44, 0.80, (W + 0.05, 0.39, 0.02), doors=0.115)
         self.up["say"] = (e, 0.0, z1 - FLOOR + 0.06, 0.26, 0.80)
 
     def speech(self, W, z0, z1, r, tail):
@@ -1030,13 +1035,14 @@ class NewLine:
         co = self.add(name + ".core", plate(name + ".core", [inner], depth - 2 * skin, min(0.022, depth * 0.2), 4, (core_mat,)), e)
         return sh, co
 
-    def stem(self, name, e, x, z0, w):
-        """One porcelain blade, from the floor into the glass."""
-        h = z0 - FLOOR + 0.02
-        me = plate(name + ".stem", [rrect(w, h + 1.0, 0.03, 0, FLOOR - 1.0 + (h + 1.0) / 2, 6)], 0.085, 0.030, 5, (self.por,))
-        self.add(name + ".stem", me, e, (x, 0, 0))
-        me = plate(name + ".collar", [rrect(w + 0.05, 0.05, 0.02, 0, 0, 5)], 0.135, 0.012, 3, (self.stl,))
-        self.add(name + ".collar", me, e, (x, 0, z0 - 0.018))
+    def stem(self, name, e, x, z0, deep):
+        """One porcelain fin, from under the floor up into the glass."""
+        h = z0 - FLOOR + 0.03
+        me = blade(name + ".stem", h, (self.por,))
+        me.transform(S(2.7, deep / 0.38, 1))
+        self.add(name + ".stem", me, e, (x, 0, FLOOR - 0.02))
+        me = plate(name + ".collar", [rrect(0.205, deep + 0.012, 0.05, 0, 0, 6)], 0.030, 0.007, 3, (self.stl,))
+        self.add(name + ".collar", me, e, (x, 0, z0 - 0.010), turn=(math.radians(-90), 0, 0))
 
     def say_mat(self):
         m = self.lit("say")
@@ -1066,8 +1072,8 @@ class NewLine:
         ind = m.mul(m.big(fill, line), m.sub(1.0, m.mul(lab, fill)))
         f = _front(m)
         ink, ind, halo = m.mul(ink, f), m.mul(ind, f), m.mul(halo, f)
-        base = m.mix(ind, m.mix(ink, WHITE, INK), DEEP)
-        light = m.mul(m.sub(1.0, m.big(ink, ind)), m.value("white"))
+        base = m.mix(f, DEEP, m.mix(ind, m.mix(ink, WHITE, INK), DEEP))
+        light = m.mul(m.mul(m.sub(1.0, m.big(ink, ind)), f), m.value("white"))
         glow = m.add(m.mul(ind, m.value("bright", 1.0)), m.mul(m.mul(halo, m.sub(1.0, ink)), m.value("halo", 0.0)))
         em = m.sum(m.tone(light, (1.0, 0.975, 0.935)), m.tone(glow, INDIGO))
         # The core's edge carries a line of the same light, seen through the polished rim.
@@ -1209,8 +1215,8 @@ class NewLine:
         for s in (-1, 1):
             self.add("ledge.cheek", cheek, e, (s * (W / 2 - 0.075), -0.11 - 0.0675, z0 + 0.46 + (self.ledge - z0 - 0.50) / 2))
         self.add("ledge.floor", L.box("ledge.floor", W - 1.0, 0.137, 0.03, 0.004, 2, (self.por,)), e, (0, -0.11 - 0.0675, z0 + 0.05))
-        self.stem("say2", e, 0.0, z0, 0.34)
-        self.inlay("say2", SAY2_X, SAY2_Y - 0.07, W + 0.40, 0.90, (W + 0.05, 0.46, 0.02), doors=0.19)
+        self.stem("say2", e, 0.0, z0, 0.20)
+        self.inlay("say2", SAY2_X, SAY2_Y - 0.07, W + 0.40, 0.90, (W + 0.05, 0.48, 0.02), doors=0.115)
         self.up["say2"] = (e, 0.0, z1 - FLOOR + 0.06, 0.38, 0.88)
         # The stars.
         me = star_mesh("star", mats=(gold(), gold("nl.gold.edge", 0.14)))
@@ -1242,8 +1248,8 @@ class NewLine:
             halo = h if halo is None else m.big(halo, h)
         f = _front(m)
         ink, ind, halo = m.mul(ink, f), m.mul(fill, f), m.mul(halo, f)
-        base = m.mix(ind, m.mix(ink, WHITE, INK), DEEP)
-        light = m.mul(m.sub(1.0, m.big(ink, ind)), m.value("white"))
+        base = m.mix(f, DEEP, m.mix(ind, m.mix(ink, WHITE, INK), DEEP))
+        light = m.mul(m.mul(m.sub(1.0, m.big(ink, ind)), f), m.value("white"))
         glow = m.add(m.mul(ind, m.value("bright", 1.0)), m.mul(halo, m.value("halo", 0.0)))
         em = m.sum(m.tone(light, (1.0, 0.975, 0.935)), m.tone(glow, INDIGO))
         em = m.sum(em, m.tone(self.edge_light(m, f), INDIGO))
@@ -1253,7 +1259,7 @@ class NewLine:
     def edge_light(self, m, front):
         """What glows along the core's edge, under the polished rim: never even, and never still."""
         n = m.noise(0.42, 1.0, 0.4, w=m.value("time", 0.0))
-        k = m.ramp(n, 0.16, 1.7, 0.34, 0.68, smooth=True)
+        k = m.ramp(n, 0.22, 1.35, 0.34, 0.68, smooth=True)
         return m.mul(m.mul(m.sub(1.0, front), k), m.value("rim", 0.0))
 
     # ------------------------------------------------------------------
@@ -1438,11 +1444,12 @@ class NewLine:
         # --- light in the glass ------------------------------------------------
         for q in ("say", "say2"):
             m[q].set(time=t * 0.16)
-        m["thread"].set(glow=g * (2.4 - 1.5 * night))
+        m["thread"].set(glow=g * (1.30 - 0.35 * night))
         pressed = math.exp(-((t - self.t_door) / 0.42) ** 2)
         m["page"].set(glow=g * wake * (2.7 - 2.45 * night))
         m["button"].set(glow=g * wake * (1.0 + 0.35 * pressed - 0.72 * night), label=g * wake * (2.6 - 2.2 * night))
-        m["tunnel"].set(glow=g * wake * (1.6 + 1.3 * pressed - 1.2 * night))
+        m["tunnel"].set(glow=g * wake * (1.12 + 0.35 * pressed - 0.75 * night))
+        m["back"].set(glow=g * wake * (0.62 + 0.30 * pressed - 0.40 * night))
         self.btn.location.y = self.btn_y + 0.022 * pressed
 
         # --- the assistant -----------------------------------------------------
@@ -1465,7 +1472,7 @@ class NewLine:
                          l0=lv[0] * (1 - open_), l1=max(lv[1] * (1 - open_), pick * (1 - sink)), l2=lv[2] * (1 - open_))
         else:
             m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=0.125, soft=0.030, ring=0.0, labels=0.0, halo=0.30 * idle * g, l0=lv[0] * idle, l1=lv[1] * idle, l2=lv[2] * idle)
-        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (0.34 + 2.06 * night), bright=g * (1.0 + 0.25 * night), rim=g * wake * (0.62 + 0.38 * dots))
+        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (0.34 + 2.06 * night), bright=g * (1.0 + 0.25 * night), rim=g * wake * (0.72 + 0.28 * dots))
         # --- the shelf ----------------------------------------------------------
         lit = ss(self.at - 0.2, self.at + 0.9) * (1 - ss(B["night"][1] + 0.4, B["night"][1] + 1.6))
         m["foryou"].set(glow=g * lit * 1.9)
@@ -1486,7 +1493,7 @@ class NewLine:
         away = ss(B["year"][0], B["year"][0] + 0.55)
         still = 1 - ss(r - 0.45, r + 0.05)
         l = [v * still for v in lv]
-        m["say2"].set(review=t - r, review_out=away, year=t - B["remind"], year_out=0.0, white=g * wake * (0.34 + 0.25 * night), bright=g, rim=g * wake * (0.62 + 0.38 * still), halo=0.30 * still * g, l0=l[0], l1=l[1], l2=l[2])
+        m["say2"].set(review=t - r, review_out=away, year=t - B["remind"], year_out=0.0, white=g * wake * (0.34 + 0.25 * night), bright=g, rim=g * wake * (0.72 + 0.28 * still), halo=0.30 * still * g, l0=l[0], l1=l[1], l2=l[2])
         hide = self.ledge - 0.335
         self.star_light.data.energy = 9.0 * g * wake * (1 - 0.7 * night)
         for i, o in enumerate(self.stars):

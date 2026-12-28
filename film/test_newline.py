@@ -25,7 +25,7 @@ import lib as L
 RIG = dict(az=62.0, el=30.0, k=(1.0, 0.72, 0.45), e=22.0, soft=1.2, sky=4800.0, skyc=(0.42, 0.66, 1.0), world=0.32, air=0.07, sigma=0.002, amb=0.01, open=(1, 1, 1, 1, 1, 0, 0, 0, 0, 0))
 
 
-DAY = dict(ev=0.25, contrast=1.5, sat=1.05, tint=(0.965, 1.0, 1.055))                          # what I would change in the day grade
+DAY = dict(ev=0.45, contrast=1.6, sat=1.12, tint=(0.95, 1.0, 1.085))                          # what I would change in the day grade
 
 
 def colour(k):
@@ -180,7 +180,7 @@ def views(N):
         # name: (t, eye, at, lens)
         "door": (100.7, lambda t: ((sx(t) - 3.0, 0.05, 3.98), (sx(t) + 4.5, 0.86, 3.86), 52)),
         "in": (102.6, lambda t: ((sx(t) - 2.6, 0.52, 3.80), (sx(t) + 4.5, 0.76, 3.66), 56)),
-        "phone": (101.6, lambda t: ((-32.4, -6.9, 4.3), (-20.6, 0.55, 5.95), 57)),
+        "phone": (101.6, lambda t: ((-33.6, -6.4, 4.9), (-20.4, 0.15, 6.35), 62)),
         "back": (105.0, lambda t: ((-9.8, -6.6, 4.4), (-19.4, 0.8, 6.0), 58)),
         "say": (111.2, lambda t: ((-9, -8, 4.2), (-9, 2.4, 4.75), 40)),
         "sheets": (126.4, lambda t: ((sx(t) - 0.6, -6.5, 4.7), (sx(t) + 0.5, 2.35, 4.95), 46)),
