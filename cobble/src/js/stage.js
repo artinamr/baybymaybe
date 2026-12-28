@@ -113,7 +113,7 @@ function lay() {
 
 /** The words and the button in the first screen: nothing in the pile may lie on them, and
  *  the dots stay under them. */
-let words = [], moved = false;
+let words = [], moved = false, app = [0, 0, 0, 0];
 function read() {
   const r = document.createRange(), y = scrollY - g.top, was = words;
   words = g.intro ? $$(".h1 .ln, .lede, .get > *", intro).flatMap((el) => {
@@ -121,6 +121,9 @@ function read() {
     const b = (el.matches(".btn,.qr") ? el : r).getBoundingClientRect();
     return b.width ? [[b.left - 6, b.top + y - 4, b.right + 6, b.bottom + y + 3]] : [];
   }) : [];
+  // The reel's title and picture on the app's screen: stones may lie there, he doesn't sit there.
+  const v = $(".live-reel").getBoundingClientRect();
+  app = [v.left, v.top + y + v.height * 0.25, v.right, v.top + y + v.height * 0.67];
   moved = words.length !== was.length || words.some((b, i) => b.some((v, k) => Math.abs(v - was[i][k]) > 3));
   // The dots pile up like a hill (gl.js): as high as they can be under every line of text.
   const x = g.w * (g.big ? 0.62 : 0.5), spread = g.w * 0.34;
@@ -140,7 +143,8 @@ function mound(fill, open) {
   const kept = (raws[9].x + raws[9].w) / total;
   return [g.cx - lean, spread, high, mix(mix(under(g.quote, 16), under(18, 6), span(fill, kept, kept + 0.12)), spread, open)];
 }
-const over = (x0, y0, x1, y1) => words.some(([l, t, r, b]) => x1 > l && x0 < r && y1 > t && y0 < b);
+const meets = ([l, t, r, b], x0, y0, x1, y1) => x1 > l && x0 < r && y1 > t && y0 < b;
+const over = (...box) => words.some((w) => meets(w, ...box));
 const covers = (b) => { const xs = b.wp.map((p) => p[0]), ys = b.wp.map((p) => p[1]); return over(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)); };
 
 /** The film's strip: raw clips with pauses between them, and what each one becomes. */
@@ -240,11 +244,11 @@ function heap(tossed, now) {
       }
     }
     const size = big ? 1.5 : 1.42, base = big ? 58 : 46, u = (base * size) / 214, want = g.w * (big ? 0.585 : 0.36);
-    // He sits on top of a stone with room around him and no words behind him, the nearest one to
+    // He sits on top of a stone with room around him and nothing to read behind him, the nearest one to
     // where we want him. Where there is no such place he waits on the playhead.
     const tops = pile.bodies.map((b) => b.wp.reduce((p, q) => (q[1] < p[1] ? q : p)));
     const cost = ([x, y]) => Math.abs(x - want) + (g.ground - y) * 0.3;
-    const [spot] = tops.filter(([x, y]) => x > 120 * u && x < g.w - 104 * u && !over(x - 104 * u, y - 176 * u, x + 104 * u, y)
+    const [spot] = tops.filter(([x, y]) => x > 120 * u && x < g.w - 104 * u && ![...words, app].some((b) => meets(b, x - 104 * u, y - 176 * u, x + 104 * u, y))
       && tops.every(([ox, oy]) => oy >= y - 6 * u || Math.abs(ox - x) > 100 * u + w * 0.42)).sort((p, q) => cost(p) - cost(q));
     if (spot) {
       cob = pile.add({ pts: hull(COB.map(([px, py]) => [(px - 101) * u, (py - 112) * u])), x: spot[0], y: spot[1] - 50 * u, upright: 160, density: 0.8 });

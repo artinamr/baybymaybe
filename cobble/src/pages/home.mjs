@@ -30,7 +30,7 @@ const phone = () => {
   const caps = CAPTIONS.map(([t], i) => `<s style="--x:${(t * S).toFixed(1)};--w:${(((CAPTIONS[i + 1]?.[0] ?? END) - t) * S - 5).toFixed(1)}"></s>`).join("");
   return `<div class="device" data-device>
       <div class="screen">
-        <img src="{{base}}img/editor.webp" width="940" height="2036" alt="Cobble’s editor on an iPhone, with Peter’s reel on the timeline and a box that says Ask Cobble to edit." decoding="async">
+        <img src="{{base}}img/editor.webp" srcset="{{base}}img/editor-640.webp 640w, {{base}}img/editor.webp 940w" sizes="(min-width: 900px) min(23.5vw, 40svh, 460px), min(74vw, 340px)" width="940" height="2036" fetchpriority="high" alt="Cobble’s editor on an iPhone, with Peter’s reel on the timeline and a box that says Ask Cobble to edit." decoding="async">
         <video class="live-reel" muted playsinline preload="none" poster="{{base}}img/reel.webp" width="720" height="1280" aria-hidden="true" tabindex="-1" data-src="{{base}}video/reel-small.mp4"></video>
         <button type="button" class="dev-play js-only" data-dev-play aria-label="Play the reel">${IC.play}${IC.pause}</button>
         <button type="button" class="dev-ask js-only" data-dev-ask tabindex="-1" aria-hidden="true"></button>

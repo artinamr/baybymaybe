@@ -52,6 +52,7 @@ shots.save(OUT / "img/shots.webp", quality=80, method=6)
 frame(0.60).save(OUT / "img/reel.webp", quality=82, method=6)
 ed = Image.open(SRC / "board/editor.webp").convert("RGB")
 ed.save(OUT / "img/editor.webp", quality=88, method=6)
+ed.resize((640, 1386), Image.LANCZOS).save(OUT / "img/editor-640.webp", quality=88, method=6)   # for screens that can't show more
 Image.open(SRC / "board/ask.webp").convert("RGB").save(OUT / "img/ask.webp", quality=90, method=6)
 for n, who in ((1, "sid"), (2, "peter")):
     Image.open(SRC / f"hero/founder-{n}.jpg").convert("RGB").save(OUT / f"img/{who}.webp", quality=88, method=6)

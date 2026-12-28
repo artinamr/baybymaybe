@@ -455,6 +455,24 @@ await test("he never stands in front of a word, a picture or a button", {}, asyn
   await small.close();
 });
 
+await test("on the pile he leaves the reel on the app’s screen alone, on any phone, tablet or desk", {}, async () => {
+  for (const [w, h, small] of [[390, 664, true], [390, 844, true], [412, 915, true], [440, 870, true], [600, 900, true], [768, 1024, true], [1440, 900, false], [2560, 1300, false]]) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: small, hasTouch: small });
+    await c.addInitScript(() => { window.drawAnyway = true; });
+    const q = await c.newPage();
+    await q.goto(BASE, { waitUntil: "load" });
+    await q.waitForSelector("canvas[data-ready]", { state: "attached" });
+    await q.waitForTimeout(3300);
+    const on = await q.evaluate(() => {
+      const rider = document.querySelector("[data-rider]"), r = rider.getBoundingClientRect(), k = r.width / 214, v = document.querySelector(".live-reel").getBoundingClientRect();
+      const x = Math.min(r.left + 200 * k, v.right) - Math.max(r.left + 14 * k, v.left), y = Math.min(r.top + 186 * k, v.top + v.height * 0.66) - Math.max(r.top + 33 * k, v.top + v.height * 0.26);
+      return rider.hidden ? 0 : x > 0 && y > 0 ? Math.round(Math.min(x, y)) : 0;
+    });
+    assert.ok(on <= 2, `${on}px over the reel at ${w} by ${h}`);
+    await c.close();
+  }
+});
+
 await test("while the line sweeps, he keeps off the old page and the new one", {}, async (p) => {
   const small = await browser.newContext({ ...phone, viewport: { width: 390, height: 664 } });
   await small.addInitScript(() => { window.drawAnyway = true; });

@@ -27,6 +27,7 @@ html = html.replace("<style>", `<style>:root{${(await Promise.all(kept.map(async
 
 // Everything else goes where it is used.
 html = html.replace(/<link rel="preload"[^>]*>\n?/g, "").replace(/<link rel="(?:canonical|apple-touch-icon)"[^>]*>\n?/g, "").replace(/<link rel="icon" href="\/favicon\.ico"[^>]*>\n?/, "").replace("</title>", "</title>\n<meta name=\"robots\" content=\"noindex\">");
+html = html.replace(/ srcset="[^"]*" sizes="[^"]*"/g, "");
 html = await swap(html, /(src|poster|href)="\/((?:img\/[\w-]+\.webp)|icon\.svg)"/g, async (_, a, f) => `${a}="${await data(f)}"`);
 html = html.replace(/ (src|data-src)="\/(video\/[\w-]+\.mp4)"/g, (_, a, f) => ` data-file="${path.basename(f, ".mp4")}"${a === "data-src" ? ' data-src=""' : ""}`);
 html = html.replace(/href="\/((?:privacy|terms|support|delete-data)?)"/g, (_, p) => (p ? `href="${LIVE}${p}"` : 'href="#top"'));
@@ -52,7 +53,7 @@ const files = (await Promise.all(videos.map(async (f) => `<script type="text/pla
 const end = `${files}\n<script>${boot}</script>\n<script type="module">${js.outputFiles[0].text.replace(/<\/script/g, "<\\/script")}</script>\n</body>`;
 html = html.replace("</body>", () => end);
 
-const left = html.replace(/base64,[A-Za-z0-9+/=]+/g, "").match(/(?:src|href|url\()=?"?\/(?!\/)[\w-]+/);
+const left = html.replace(/base64,[A-Za-z0-9+/=]+/g, "").match(/(?:src|srcset|href|url\()=?"?\/(?!\/)[\w-]+/);
 if (left) throw new Error(`"${left[0]}" would not load from a single file`);
 await mkdir(at("preview"), { recursive: true });
 await writeFile(at("preview/cobble.html"), html);

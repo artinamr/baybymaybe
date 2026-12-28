@@ -72,7 +72,7 @@ nothing else: no retouching, nothing generated, nothing enlarged.
 |---|---|
 | `video/reel.mp4`, `reel-small.mp4`, `img/reel.webp`, `img/shots.webp` | Peter's finished reel, and its 16 shots |
 | `img/clips.webp` | Stills of his 20 raw clips |
-| `img/editor.webp`, `img/ask.webp` | The app's own screens |
+| `img/editor.webp`, `img/editor-640.webp`, `img/ask.webp` | The app's own screens |
 | `img/sid.webp`, `img/peter.webp` | The founders' photos from cobble.video |
 | `icon.svg`, `apple-icon.png`, `favicon.ico` | The three stones, traced from the App Store icon |
 
