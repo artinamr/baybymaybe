@@ -80,9 +80,26 @@ ${footer()}`,
 };
 
 const today = () => new Date().toISOString().slice(0, 10);
-export const files = (ctx) => ({
+/** A preview. Nothing in it goes into a search engine: the pages say so themselves, and for the
+ *  pictures and videos, which can't, the host does (_headers is what Cloudflare and Netlify
+ *  read). Nobody is kept out, or a link to it would unfold without its picture in a chat. */
+const preview = ({ base }) => ({
+  "robots.txt": "User-agent: *\nAllow: /\n",
+  _headers: `${base}*
+  X-Robots-Tag: noindex
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+${base}js/*
+  Cache-Control: public, max-age=31536000, immutable
+${base}fonts/*
+  Cache-Control: public, max-age=2592000
+${base}img/*
+  Cache-Control: public, max-age=86400
+`,
+});
+export const files = (ctx) => (ctx.noindex ? preview(ctx) : {
   // Everyone is welcome, the assistants by name, as on the site before this one.
-  "robots.txt": ctx.noindex ? "User-agent: *\nDisallow: /\n" : `${["*", "GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended"].map((a) => `User-agent: ${a}\nAllow: /\n`).join("\n")}\nSitemap: ${ctx.url}/sitemap.xml\n`,
+  "robots.txt": `${["*", "GPTBot", "OAI-SearchBot", "ClaudeBot", "PerplexityBot", "Google-Extended"].map((a) => `User-agent: ${a}\nAllow: /\n`).join("\n")}\nSitemap: ${ctx.url}/sitemap.xml\n`,
   "sitemap.xml": `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${["/", ...LEGAL.map(([s]) => `/${s}`)].map((p) => `  <url><loc>${ctx.url}${p}</loc><lastmod>${today()}</lastmod></url>`).join("\n")}\n</urlset>\n`,
   // The site in plain text, for assistants and anyone who asks one about Cobble.
   "llms.txt": `# Cobble

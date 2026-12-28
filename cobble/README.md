@@ -32,9 +32,24 @@ It opens on http://localhost:4400 and rebuilds when a file changes.
 | `npm test` | What people type, and what the page makes of it (and the physics) |
 | `npm run test:browser` | The whole page in a real browser. Needs Playwright |
 | `npm run legal` | Copies the privacy, terms, support and delete-my-data text from the live site again |
+| `npm run deploy` | Puts the preview on cobble.nerodyn.com (below) |
 
 `SITE_URL`, `BASE_PATH` and `NOINDEX` change the address it is built for: see the top of
 `build.mjs`.
+
+## The preview at cobble.nerodyn.com
+
+```bash
+npm run deploy
+```
+
+Builds the preview and puts it on Cloudflare, which looks after nerodyn.com's addresses. The
+first time, it opens a browser to sign in to that account. Cloudflare makes the address and its
+certificate, and touches nothing else on the domain. The settings are in `wrangler.jsonc`, the
+address is in `host/preview.env`.
+
+It is the whole site, with one difference: search engines are asked not to list it, so it
+never competes with cobble.video. Links to it still unfold with their picture.
 
 ## Putting it live
 
@@ -72,9 +87,11 @@ tab, put `public/icon.svg`, `favicon.ico` and `apple-icon.png` over the ones in 
 
 ### On its own
 
-Any static host works: put `dist/` online. The addresses (`/privacy`, `/support` …) are the
-same as today's. The waitlist, the unsubscribe links and the other pages above would be
-gone, so don't point cobble.video at it while emails with those links are still out there.
+Any static host that can send part of a file works: put `dist/` online. (Safari won't play a
+video it can't ask for in pieces. Vercel does this by itself, Cloudflare needs
+`host/worker.js`.) The addresses (`/privacy`, `/support` …) are the same as today's. The
+waitlist, the unsubscribe links and the other pages above would be gone, so don't point
+cobble.video at it while emails with those links are still out there.
 
 ## Links that carry a cut
 

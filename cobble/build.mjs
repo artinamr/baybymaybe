@@ -7,7 +7,7 @@
 //
 //   BASE_PATH=/cobble/   if it isn't served from the root of a domain
 //   SITE_URL=https://…   the address it will live at (canonical, share card, sitemap)
-//   NOINDEX=1            keep a preview out of search
+//   NOINDEX=1            a preview: out of search, and with rules for its host (host/)
 import { cp, mkdir, readFile, rm, writeFile, watch } from "node:fs/promises";
 import { createServer } from "node:http";
 import { existsSync, readdirSync } from "node:fs";
@@ -79,7 +79,8 @@ async function build() {
 
   await rm(OUT, { recursive: true, force: true });
   await mkdir(OUT, { recursive: true });
-  await cp(at("public"), OUT, { recursive: true });
+  // Google’s proof that a site is Cobble’s belongs on Cobble’s own address only.
+  await cp(at("public"), OUT, { recursive: true, filter: (f) => !(NOINDEX && /google\w+\.html$/.test(f)) });
   for (const [f, body] of made) {
     await mkdir(path.dirname(path.join(OUT, f)), { recursive: true });
     await writeFile(path.join(OUT, f), body);
