@@ -1,6 +1,6 @@
 "use client";
 
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useStore, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { World } from "./world";
@@ -40,8 +40,8 @@ function Director() {
   const gl = useThree((s) => s.gl);
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
-  const setDpr = useThree((s) => s.setDpr);
-  const pace = useRef(new Pace());
+  const store = useStore();
+  const fit = useRef<Fit | null>(null);
   const rig = useRef<Rig | null>(null);
   const pointer = useRef({ x: 0, y: 0, cx: 0, cy: 0, has: false, moved: 0 });
   const frames = useRef(0);
@@ -86,6 +86,10 @@ function Director() {
         world.update({ dt: 0, time: 0, P, pointer: { x: 0, y: 0, has: false } });
         world.render(0);
       }
+      fit.current = new Fit(gl, world);
+      const k = Number(q.get("scale"));
+      if (k > 0) world.post.setScale(k);
+      else if (!FREEZE && !PERF) fit.current.measure();
       world.update({ dt: 0, time: 0, P: 0, pointer: { x: 0, y: 0, has: false } });
       const clock = new Clock();
       const dom = new Dom();
@@ -116,7 +120,7 @@ function Director() {
       (window as unknown as { __story?: object }).__story = {
         jump: (P: number) => clock.jump(P),
         frames: () => frames.current,
-        state: () => ({ P: film.P, Ps: film.Ps, playing: film.playing, sound: film.sound, rests: RESTS, lost: world.sim.lost, kept: world.sim.kept, yours: world.sim.yoursIn, hover: world.hover, dpr: gl.getPixelRatio() }),
+        state: () => ({ P: film.P, Ps: film.Ps, playing: film.playing, sound: film.sound, rests: RESTS, lost: world.sim.lost, kept: world.sim.kept, yours: world.sim.yoursIn, hover: world.hover, dpr: gl.getPixelRatio(), scale: world.post.scale }),
         // Cost of a frame at P: the update (CPU) and the draw, and what the draw holds.
         bench: (P: number, n = 20) => {
           const f = { dt: 1 / 60, time: 10, P, pointer: { x: 0, y: 0, has: false } };
@@ -195,9 +199,19 @@ function Director() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl]);
 
-  useEffect(() => {
-    rig.current?.world.setSize(size.width, size.height, dpr);
-  }, [size.width, size.height, dpr]);
+  // The window has a new size: the canvas has just been given it, and is empty.
+  // Draw it again at once, before the browser can show that.
+  useEffect(
+    () =>
+      store.subscribe((s, was) => {
+        if (s.size === was.size && s.viewport.dpr === was.viewport.dpr) return;
+        const r = rig.current;
+        if (!r) return;
+        r.world.setSize(s.size.width, s.size.height, s.viewport.dpr);
+        r.world.render(s.clock.elapsedTime);
+      }),
+    [store]
+  );
 
   useFrame((state, delta) => {
     const r = rig.current;
@@ -206,8 +220,6 @@ function Director() {
       const st = document.documentElement.dataset.st;
       if (st === "door" || st === "wait") {
         behindDoor(r.world, pointer.current, state.clock.elapsedTime, delta, film.reduced);
-        // (The sharpness this machine can hold is found here, before the film starts.)
-        if (!FREEZE && !PERF && !film.reduced) pace.current.watch(30, gl.getPixelRatio(), setDpr);
       }
       return;
     }
@@ -226,7 +238,7 @@ function Director() {
     r.world.update({ dt, time, P, pointer: p });
     r.world.render(time);
     frames.current++;
-    if (!FREEZE && !PERF) pace.current.watch(60, gl.getPixelRatio(), setDpr);
+    if (!FREEZE && !PERF) fit.current?.watch(state.clock.elapsedTime);
     if (r.dom.update(P, r.world, p)) r.score.land();
     r.score.update(P, r.world, dt);
   }, 1);
@@ -235,73 +247,97 @@ function Director() {
 }
 
 /**
- * How sharp the picture is drawn, fitted to the machine. The gaps between
- * frames are watched a window at a time. Slow (a median past 19 ms): the scale
- * comes down, by more the slower it is, to 0.7 at the least. Steady for a
- * while: it tries a little more, and if that is too much it goes back and
- * stays there. And where a softer picture is no quicker (a browser saving the
- * battery draws 30 a second whatever it is given), the sharpness comes back.
+ * HOW SHARP THE PICTURE IS DRAWN, fitted to the machine once, behind the door:
+ * three of the film's heavy moments are drawn there at two sizes with the
+ * clock on them, and what a frame costs at any size follows. The sharpest the
+ * machine can hold is kept for the whole film. (Not by watching the gaps
+ * between frames: a browser saving the battery, or a busy moment behind the
+ * door, looks just like a slow card.)
+ *
+ * It is the scene's own size that changes, never the canvas's: a canvas given
+ * a new size goes black for a frame.
  */
-class Pace {
-  private scale = 0;
-  private ceiling = 0;
+class Fit {
+  /** Down to this, and no further: past it the edges can no longer be put back. */
+  static readonly LEAST = 0.6;
+  scale = 1;
+  private px = new Uint8Array(4);
+  private slow = 0;
   private gaps: number[] = [];
   private last = 0;
-  private good = 0;
-  /** Windows to let pass: the start's own hitches, and the one after a change. */
-  private skip = 1;
-  private trying = 0;
-  private before = 0;
-  private spent = 0;
-  /** The gap the screen itself keeps, once that is known. */
-  private cap = 16.7;
-  /** Where the way down began: the gap then, and the scale. */
-  private from = { gap: 0, scale: 0 };
 
-  watch(size: number, now: number, set: (scale: number) => void) {
+  constructor(private gl: THREE.WebGLRenderer, private world: World) {}
+
+  /** Wait until the card has drawn everything it was asked for. */
+  private done() {
+    const c = this.gl.getContext();
+    c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, this.px);
+  }
+  private cost(P: number, k: number, n: number) {
+    this.world.post.setScale(k);
+    const at = { dt: 0, time: 0, P, pointer: { x: 0, y: 0, has: false } };
+    this.world.update(at);
+    this.world.render(0);
+    this.done();
     const t = performance.now();
-    if (!this.ceiling) this.ceiling = this.scale = now;
-    if (this.last) {
-      this.gaps.push(Math.min(200, t - this.last));
-      this.spent += this.gaps[this.gaps.length - 1];
+    for (let i = 0; i < n; i++) {
+      this.world.update(at);
+      this.world.render(0);
     }
-    this.last = t;
-    // (A window is so many frames, or most of a second of very slow ones.)
-    if (this.gaps.length < size && (this.gaps.length < 8 || this.spent < 900)) return;
-    this.spent = 0;
-    const median = this.gaps.sort((a, b) => a - b)[this.gaps.length >> 1];
-    this.gaps.length = 0;
-    if (this.skip > 0) {
-      this.skip--;
-      return;
-    }
-    const slow = median > this.cap * 1.14;
-    if (slow && this.scale > 0.7) {
-      if (!this.from.gap) this.from = { gap: median, scale: this.scale };
-      if (this.trying > 0) this.to((this.ceiling = this.before), set);
-      else this.to(this.scale * (median > this.cap * 1.55 ? Math.max(0.62, Math.sqrt((this.cap * 0.93) / median)) : 0.85), set);
-      this.trying = 0;
-      this.good = 0;
-    } else if (slow) {
-      // (As sharp as it will go down to, and no quicker for it: the screen's own pace, not the picture's.)
-      if (this.from.gap && median > this.from.gap * 0.94 && median < 36) {
-        this.cap = median;
-        this.to(this.from.scale, set);
-      }
-      this.from.gap = 0;
-    } else if (median < this.cap * 1.055 && this.scale < this.ceiling && ++this.good >= 4) {
-      this.from.gap = 0;
-      this.before = this.scale;
-      this.to(this.scale * 1.1, set);
-      this.trying = 3;
-      this.good = 0;
-    } else if (this.trying > 0) this.trying--;
+    this.done();
+    return (performance.now() - t) / n;
   }
 
-  private to(scale: number, set: (scale: number) => void) {
-    this.scale = Math.max(0.7, Math.min(this.ceiling, +scale.toFixed(2)));
-    this.skip = 1;
-    set(this.scale);
+  measure() {
+    const W = this.world;
+    let least = 1;
+    // (The storm is brief, and may take the whole of its frame; the rest leaves room.)
+    for (const [P, budget] of [
+      [6.0, 11.5],
+      [8.34, 11.5],
+      [16.2, 14.5],
+      [21.0, 11.5],
+    ] as const) {
+      const half = this.cost(P, 0.5, 2);
+      // (No card at all: nothing to be gained by looking further.)
+      if (half > 60) {
+        least = Fit.LEAST;
+        break;
+      }
+      const one = this.cost(P, 1, 3);
+      const px = Math.max(0.01, (one - half) / 0.75);
+      const fixed = Math.max(0, one - px);
+      least = Math.min(least, Math.sqrt(Math.max(0.05, (budget - fixed) / px)));
+    }
+    this.set(least);
+    // Too slow even so: the beams in the air go (they need the whole scene drawn once more).
+    if (least < Fit.LEAST * 0.92) W.post.depthOn = false;
+    W.update({ dt: 0, time: 0, P: 0, pointer: { x: 0, y: 0, has: false } });
+    W.render(0);
+  }
+  private set(k: number) {
+    // (Close to all of it is all of it: the step up to the screen has a cost of its own.)
+    this.scale = k > 0.94 ? 1 : Math.max(Fit.LEAST, Math.floor(k * 25) / 25);
+    this.world.post.setScale(this.scale);
+  }
+
+  /** In the film: only a machine that has clearly slowed (hot, or busy) gives way, and only downward. */
+  watch(time: number) {
+    const t = performance.now();
+    if (this.last) this.gaps.push(t - this.last);
+    this.last = t;
+    if (this.gaps.length < 90) return;
+    const median = this.gaps.sort((a, b) => a - b)[45];
+    this.gaps.length = 0;
+    this.slow = median > 24 ? this.slow + 1 : 0;
+    if (this.slow < 2 || this.scale <= Fit.LEAST) return;
+    this.slow = 0;
+    // Is it the picture, or the browser keeping its own pace?
+    this.done();
+    const s = performance.now();
+    this.world.render(time);
+    this.done();
+    if (performance.now() - s > 15) this.set(this.scale * 0.84);
   }
 }
 
@@ -317,10 +353,9 @@ const SHADOWS = { type: THREE.PCFShadowMap };
 
 /** THE FILM: its own canvas. Loaded on /story/ only, behind the door. */
 export default function Film() {
-  // The ceiling: the screen's own ratio up to 1.5 (the type is DOM, so the
-  // picture need not be sharper than that); the Director steps it down on a
-  // machine that cannot hold the frame (phones: 1.75, their screens are small).
-  const start = Math.min(typeof window === "undefined" ? 1 : window.devicePixelRatio || 1, DETECT.phone ? 1.75 : 1.5);
+  // The screen's own pixels (up to some four million of them), and that is that: the canvas
+  // keeps them. How much of them the scene is drawn at is the Fit's to say.
+  const start = typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio || 1, DETECT.phone ? 1.75 : 2, Math.sqrt(4.3e6 / Math.max(1, window.innerWidth * window.innerHeight)));
   return (
     <Canvas
       gl={{ antialias: false, alpha: false, depth: true, stencil: false, powerPreference: "high-performance" }}

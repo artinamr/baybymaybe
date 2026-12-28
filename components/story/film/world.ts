@@ -56,7 +56,7 @@ export class World {
   camOverride: { eye: { x: number; y: number; z: number }; at: { x: number; y: number; z: number }; fov: number; ppx?: number; ppy?: number } | null = null;
   readonly parts: { id: PartId; box: THREE.Box3; on: [number, number] }[] = [];
 
-  private gl: THREE.WebGLRenderer;
+  readonly gl: THREE.WebGLRenderer;
   private floor: Floor;
   private mirror: Mirror | null;
   readonly sea: Sea;
@@ -208,7 +208,7 @@ export class World {
     this.face(P, hours);
     this.wall.wave(wave >= 1 ? 1 : spread);
     this.lights(P, time, wave);
-    this.wall.update(dt, time, snap, this.reduced ? 0 : P >= B.wave[1] ? 2 : 1);
+    this.wall.update(dt, time, snap, this.reduced ? 0 : 1 - 0.7 * wave);
     this.pointer(f.pointer, P, dt);
     this.look(P);
 
@@ -279,7 +279,6 @@ export class World {
       c.fov = o.fov;
       c.ppx = o.ppx ?? 0.5;
       c.ppy = o.ppy ?? 0.41;
-      c.dof = 0;
     }
     const dist = c.eye.distanceTo(c.at);
     // Alive: a slow drift, a breath of the pointer. (Reduced motion: none.)
@@ -308,8 +307,7 @@ export class World {
     cam.projectionMatrix.elements[9] = 2 * c.ppy - 1;
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     cam.updateMatrixWorld(true);
-    this.grade.focus = dist;
-    this.grade.aperture = Math.max(0, c.dof);
+    this.grade.near = dist;
   }
 
   /* ---- the one who runs it ------------------------------------------ */
@@ -428,7 +426,7 @@ export class World {
     if (P < 10.3) {
       if (P < B.type[0][0]) return clear(17);
       const i = P < B.type[1][0] ? 0 : P < B.type[2][0] ? 1 : 2;
-      return say(["Once", "Twice", "3 times"][i], X.beds[i] + 4.4, 8.4, 2.8, X.beds[i]);
+      return say(["Once", "Twice", "3 times"][i], X.beds[i] + 4.4, 7.7, 2.8, X.beds[i]);
     }
     if (P < 13.92) return clear(37, 0.02);
     if (P < 14.88) return say("11:47pm", 24.4, 14.6, 6.6, 24, 0.012);
@@ -465,17 +463,19 @@ export class World {
     return clear(24, 0.02);
   }
 
+  private eye_ = 0;
   /* ---- light -------------------------------------------------------- */
 
   private lights(P: number, time: number, wave: number) {
     LAMPS.forEach((_, i) => {
       LIGHT.uPools.value[i].w = lampK(i, P, time);
     });
-    // In the silence one light comes back, over the one in the middle of it.
-    const eye_ = smooth(range(P, B.rise[0] - 0.02, B.rise[0] + 0.3)) * (1 - smooth(range(P, B.wave[0] + 0.1, B.wave[1])));
+    // The hall goes out round one light, over the one in the middle of it: that one never does.
+    const eye_ = smooth(range(P, B.lampsOut[0] + 0.02, B.lampsOut[1] - 0.08)) * (1 - smooth(range(P, B.wave[0] + 0.1, B.wave[1])));
     const own = LIGHT.uPools.value[4];
     own.z = lerp(LAMPS[4].r, 5.0, eye_);
-    own.w += 0.62 * eye_;
+    own.w = Math.max(own.w, 0.6 * eye_);
+    this.eye_ = eye_;
     KEY.value = eye_;
     const on = 1 - smooth(range(P, B.lampsOut[0], B.lampsOut[1]));
     const float = smooth(range(P, B.lampsOut[1], B.rise[1])) * (1 - smooth(range(P, B.wave[0], B.wave[1])));
@@ -489,16 +489,15 @@ export class World {
 
     LIGHT.uFill.value = 0.06 * on + 0.085 * float;
     LIGHT.uShade.value.setRGB(lerp(1, 0.86, six), lerp(1, 0.96, six), lerp(1, 1.2, six));
-    this.scene.environmentIntensity = P >= B.wave[0] + 0.06 ? lerp(lerp(0.4, 0.05, n3), 0.32, Math.max(six * 0.6, dark)) : 1.15 * on + 0.1 + 0.3 * float;
+    this.scene.environmentIntensity = P >= B.wave[0] + 0.06 ? lerp(lerp(0.4, 0.05, n3), 0.32, Math.max(six * 0.6, dark)) : 1.15 * on + 0.1 + 0.22 * eye_ + 0.1 * float;
 
     const s = this.sun;
     const t = s.target.position;
     const c = this.cam;
     // The shadow map follows the view: tight when close, wide for the hall.
-    const reach = Math.min(26, Math.max(7.5, c.eye.distanceTo(c.at) * 0.72));
+    const reach = Math.min(26, Math.max(5.6, c.eye.distanceTo(c.at) * 0.72));
     this.reach = Math.max(reach, this.sun.shadow.camera.right);
-    const snapTo = (v: number) => Math.round(v * 2) / 2;
-    t.set(snapTo(lerp(c.at.x, c.eye.x, 0.12)), 0, snapTo(lerp(c.at.z, c.eye.z, 0.1)));
+    t.set(lerp(c.at.x, c.eye.x, 0.12), 0, lerp(c.at.z, c.eye.z, 0.1));
     if (d) {
       // While the year goes by, the shadows go round.
       const y = range(P, B.nYear[0], B.nYear[1] + 0.02);
@@ -522,6 +521,19 @@ export class World {
       sc.top = reach;
       sc.bottom = -reach;
       sc.updateProjectionMatrix();
+    }
+    // The map moves by whole texels, seen from the light: its edges stand still while the lens moves.
+    {
+      const texel = (2 * sc.right) / s.shadow.mapSize.x;
+      _z.subVectors(s.position, t).normalize();
+      _x.crossVectors(_up, _z).normalize();
+      _y.crossVectors(_z, _x);
+      for (const ax of [_x, _y]) {
+        const at = t.dot(ax);
+        const by = Math.round(at / texel) * texel - at;
+        t.addScaledVector(ax, by);
+        s.position.addScaledVector(ax, by);
+      }
     }
     s.target.updateMatrixWorld();
 
@@ -573,27 +585,19 @@ export class World {
     g.threshold = lerp(1.0, 1.25, w);
     g.vignette = lerp(0.3, 0.12, w);
     g.grain = lerp(0.03, 0.012, w);
-    g.aberration = 0.3;
     g.contrast = lerp(0.2, 0.22, w);
     g.sat = lerp(1.0, 1.02, w);
     g.split = lerp(0.1, 0, w);
-    g.shadow.set(-0.22, -0.02, 0.26);
+    g.shadow.set(-0.08, -0.02, 0.1);
     g.high.set(0.22, 0.08, -0.2);
-    g.lift.set(0, 0, 0);
-    g.gamma.set(1, 1, 1);
-    g.gain.set(1, 1, 1);
-    // The silence: the room goes down to almost nothing.
-    g.black = 0;
     g.fill = smooth(range(P, B.end[0], B.end[1])) * 0.9;
-    g.flashColor.set(0.965, 0.961, 0.949);
+    g.fillColor.set(0.965, 0.961, 0.949);
     g.paper = smooth(range(P, B.end[1] - 0.5, B.end[1] - 0.02));
-    g.flash = 0;
-    g.ao = lerp(0.85, 0.75, w);
     const six = smooth(range(P, 25.7, 26.2));
     const on = 1 - smooth(range(P, B.lampsOut[0], B.lampsOut[1]));
     const far = lerp(1, 0.66, smooth(range(this.cam.eye.z, 11, 27)));
     g.shafts = 1 - smooth(range(P, B.end[0], B.end[1]));
-    g.lampAir.set(1, 0.8, 0.58).multiplyScalar(0.034 * on * far);
+    g.lampAir.set(1, 0.8, 0.58).multiplyScalar(0.034 * Math.max(on, 0.95 * this.eye_) * far);
     g.sunAir.set(1, lerp(0.95, 0.8, six), lerp(0.86, 0.56, six)).multiplyScalar(lerp(0.0055, 0.011, six) * (1 - 0.97 * n3));
   }
 
@@ -670,4 +674,7 @@ const _from = new THREE.Vector3();
 const _v2 = new THREE.Vector2();
 const _r = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
+const _x = new THREE.Vector3();
+const _y = new THREE.Vector3();
+const _z = new THREE.Vector3();
 const _white = new THREE.Color(1, 1, 1);

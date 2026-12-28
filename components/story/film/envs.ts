@@ -42,8 +42,10 @@ export function bakeEnvs(gl: THREE.WebGLRenderer) {
       [2.2, 1.1, 2, 9.2, 3, 9, 6.0, 3.4],
       [2.2, 1.1, 9, 9, 2, 8, 5.4, 3.1],
       // A tall cold window behind the camera's left shoulder, and a sliver on the right.
-      [3.2, 11, -17, 3, 9, 0.75, 0.95, 1.45],
-      [0.7, 12, 17, 3, 11, 0.9, 1.0, 1.3],
+      [5.5, 13, -17, 3, 7, 1.7, 1.95, 2.5],
+      [1.6, 13, 17, 3, 10, 1.9, 2.0, 2.3],
+      // And one behind, high: it draws the far edge of everything.
+      [16, 2.4, -2, 8.4, -17, 1.9, 1.75, 1.6],
       // A long low line of light across the front: an edge on every rail and tile.
       [30, 0.5, 0, 2.6, 18, 1.5, 1.35, 1.2],
       [26, 0.35, 0, 7.4, -18, 0.8, 0.62, 0.45],

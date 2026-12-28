@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { hook } from "./mats";
+import { hook, LACQUER } from "./mats";
 import { FIGURE, type FigurePack } from "./figure";
 
 
@@ -129,6 +129,7 @@ vec2 hB = uPalB[vM / 2];
       rough: `roughnessFactor = clamp(mix(hA.a * (0.82 + 0.42 * hUse), 0.34, hWorn), 0.05, 1.0);`,
       metal: `metalnessFactor = max(hB.x, hWorn);`,
       emissive: extra.emissive,
+      lit: LACQUER,
     },
   });
 export const hero = () => (made ??= build("hero", {}));

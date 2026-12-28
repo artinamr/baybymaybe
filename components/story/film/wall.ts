@@ -168,7 +168,8 @@ void main() {
     }
   }
   // A slow swell passes over it, so the light on it is never quite still; each sits a hair off true.
-  float a = (r - 0.5) * 0.07;
+  // (By day the light is even, and every plate off true would show as a stain.)
+  float a = (r - 0.5) * 0.07 * (0.2 + 0.8 * uBreath);
   a += uBreath * (0.075 * sin(w.x * 0.21 - uTime * 0.5 + sin(w.y * 0.17 + uTime * 0.23) * 1.7) + 0.05 * sin(w.x * 0.09 + w.y * 0.32 + uTime * 0.37));
   for (int i = 0; i < ${RIPS}; i++) {
     if (i >= uRipN) break;
@@ -216,6 +217,22 @@ float edge(float d, float w, float half_) {
   float c = clamp((A - d) / w + 0.5, 0.0, 1.0);
   return d <= half_ ? 1.0 - (1.0 - c) * min(1.0, 2.0 * max(half_ - A, 0.0) / w) : c;
 }
+/**
+ * The letters' own edge, drawn as a line and not as the picture's squares: the
+ * print read smoothly (a cubic B-spline in four taps), and cut where it is half
+ * ink, one pixel of the screen wide. (Up close a square of the print is three pixels.)
+ */
+float letter(sampler2D t, vec2 q, vec2 px) {
+  vec2 p = q * ${OVER}.0 - 0.5;
+  vec2 i = floor(p), f = p - i;
+  vec2 g = 1.0 - f;
+  vec2 w0 = g * g * g / 6.0, w1 = 2.0 / 3.0 - f * f * (1.0 - 0.5 * f), w2 = 2.0 / 3.0 - g * g * (1.0 - 0.5 * g), w3 = f * f * f / 6.0;
+  vec2 a = w0 + w1, b = w2 + w3;
+  vec2 size = ${SIZE} * ${OVER}.0;
+  vec2 ta = (i - 0.5 + w1 / a) / size, tb = (i + 1.5 + w3 / b) / size;
+  float v = a.y * (a.x * textureLod(t, ta, 0.0).r + b.x * textureLod(t, vec2(tb.x, ta.y), 0.0).r) + b.y * (a.x * textureLod(t, vec2(ta.x, tb.y), 0.0).r + b.x * textureLod(t, tb, 0.0).r);
+  return clamp((v - 0.5) * max(1.0, 1.9 / (${OVER}.0 * max(px.x, px.y))) + 0.5, 0.0, 1.0);
+}
 /** How much of this point a plate in row j covers, how far it stands out, and its turn. */
 vec3 meet(vec2 q, float j, float slope, vec2 px, out float ang, out float pale, out float day, out float pr) {
   vec2 cell = vec2(floor(q.x), floor(q.y) + j);
@@ -237,9 +254,15 @@ vec3 meet(vec2 q, float j, float slope, vec2 px, out float ang, out float pale, 
   float gx = edge(abs(fract(q.x) - 0.5), px.x, 0.5);
   pale = k < 0.0 ? 1.0 : 0.0;
   // The letter, where it crosses this plate. (One only passing round shows its whole other face.)
-  vec2 at = vec2(q.x, floor(q.y) + j + 0.5 + clamp(k < 0.0 ? -t : t, -0.5, 0.5)) / ${SIZE};
-  pr = max(textureLod(tPrint, at, 0.0).r, textureLod(tWas, at, 0.0).r * uWas);
-  pr = max(pr, 1.0 - smoothstep(0.35, 0.65, s.x));
+  // (Coming round into the day it is bare: only a letter's plates are inked.)
+  float bare = 1.0 - step(0.5, day);
+  pr = bare;
+  if (s.x > 0.35) {
+    vec2 at = vec2(q.x, floor(q.y) + j + 0.5 + clamp(k < 0.0 ? -t : t, -0.5, 0.5));
+    pr = letter(tPrint, at, px);
+    if (uWas > 0.0) pr = max(pr, letter(tWas, at, px) * uWas);
+    pr = max(pr, bare * (1.0 - smoothstep(0.35, 0.65, s.x)));
+  }
   return vec3(cov * gx, t * sa, t);
 }
 vec3 shade(float ang, float pale, float day, float pr, vec3 rd, vec2 cell) {
@@ -251,7 +274,7 @@ vec3 shade(float ang, float pale, float day, float pr, vec3 rd, vec2 cell) {
   vec3 night = pale > 0.5 ? mix(uDark, uPale, pn) : uDark;
   const vec3 clay = vec3(0.8, 0.795, 0.78);
   vec3 light = pale > 0.5 ? clay : mix(clay, uInk, pr);
-  vec3 alb = mix(night, light, step(0.5, day)) * (0.96 + 0.08 * r + pr * (0.02 - 0.05 * r));
+  vec3 alb = mix(night, light, step(0.5, day)) * (1.0 + (0.08 * r - 0.04) * (1.0 - 0.6 * day) + pr * (0.02 - 0.05 * r));
   vec3 rfl = reflect(rd, n);
   float fr = 0.04 + 0.96 * pow(clamp(1.0 + dot(rd, n), 0.0, 1.0), 5.0);
   // Night: a cold light falls down it from the roof, the lamps' warmth comes up it from the line.
@@ -312,7 +335,7 @@ void main() {
   C0 = meet(q, -1.0, slope, px, an2, p2, d2, r2);
   vec2 cell = floor(q);
   // By day the letters are ink: no pale lines between their plates, and little of the air over them.
-  float ink = textureLod(tPrint, q / ${SIZE}, 0.0).r * smoothstep(0.5, 1.0, d0) * (1.0 - p0);
+  float ink = p0 < 0.5 && d0 > 0.5 ? letter(tPrint, q, px) * smoothstep(0.5, 1.0, d0) : 0.0;
   col = mix(col, uInk * 0.55, ink);
   vec3 c0 = shade(an0, p0, d0, r0, rd, cell);
   vec3 c1 = B0.x > 0.0 ? shade(an1, p1, d1, r1, rd, cell + vec2(0.0, 1.0)) : vec3(0.0);

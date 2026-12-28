@@ -44,8 +44,39 @@ if (!THREE.ShaderChunk.lights_fragment_begin.includes("if ( directLight.visible 
   THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(/(\t+)RE_Direct\( directLight/g, "$1if ( directLight.visible ) RE_Direct( directLight");
 }
 // (And a face turned away from the light needs neither the lamps nor the shadow map.)
-const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.visible = dot( geometryNormal, directLight.direction ) > 0.0;\n\t\tif ( directLight.visible ) directLight.color *= poolMask( vWPos );");
-if (!LIGHTS.includes("poolMask")) throw new Error("story: three's light loop has changed (mats.ts)");
+const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace("getShadow( directionalShadowMap", "soften( directionalShadowMap").replace("getDirectionalLightInfo( directionalLight, directLight );", "getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.visible = dot( geometryNormal, directLight.direction ) > 0.0;\n\t\tif ( directLight.visible ) directLight.color *= poolMask( vWPos );");
+if (!LIGHTS.includes("poolMask") || !LIGHTS.includes("soften(")) throw new Error("story: three's light loop has changed (mats.ts)");
+
+/**
+ * A shadow's edge, five texels wide and perfectly even (nine taps the card
+ * blends itself, weighted so that the steps between texels vanish: Castaño's
+ * filter, "Shadow Mapping Summary", 2013). Three's own five are scattered by a
+ * noise, and up close its edges looked torn.
+ */
+const SHADOW = /* glsl */ `
+float soften(sampler2DShadow map, vec2 size, float strength, float bias, float radius, vec4 at) {
+  vec3 c = at.xyz / at.w;
+  c.z += bias;
+  if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
+  vec2 uv = c.xy * size;
+  vec2 b = floor(uv + 0.5);
+  vec2 s = uv + 0.5 - b;
+  vec2 inv = 1.0 / size;
+  b = (b - 0.5) * inv;
+  vec2 w0 = 4.0 - 3.0 * s, w2 = 1.0 + 3.0 * s;
+  vec2 o0 = b + ((3.0 - 2.0 * s) / w0 - 2.0) * inv, o1 = b + ((3.0 + s) / 7.0) * inv, o2 = b + (s / w2 + 2.0) * inv;
+  float sum = w0.y * (w0.x * texture(map, vec3(o0.x, o0.y, c.z)) + 7.0 * texture(map, vec3(o1.x, o0.y, c.z)) + w2.x * texture(map, vec3(o2.x, o0.y, c.z)));
+  sum += 7.0 * (w0.x * texture(map, vec3(o0.x, o1.y, c.z)) + 7.0 * texture(map, vec3(o1.x, o1.y, c.z)) + w2.x * texture(map, vec3(o2.x, o1.y, c.z)));
+  sum += w2.y * (w0.x * texture(map, vec3(o0.x, o2.y, c.z)) + 7.0 * texture(map, vec3(o1.x, o2.y, c.z)) + w2.x * texture(map, vec3(o2.x, o2.y, c.z)));
+  return sum / 144.0;
+}`;
+
+/** Black enamel and iron are read by what they reflect: a coat of lacquer over the dark ones (night's lamps and windows, a good deal stronger than bare paint would give them). */
+export const LACQUER = /* glsl */ `
+{
+  float deep = 1.0 - smoothstep(0.03, 0.22, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+  reflectedLight.indirectSpecular *= 1.0 + 3.4 * deep * (1.0 - 0.6 * metalnessFactor) * (1.0 - dayAt(vWPos));
+}`;
 
 /** While the day spreads, the room's own light arrives with it. */
 const SPREAD = /* glsl */ `
@@ -84,7 +115,7 @@ export function hook<M extends THREE.MeshStandardMaterial>(m: M, h: Hook = {}): 
 }`
       );
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vWPos;\n${POOL_FN}\n${AIR_FN}\n${h.ao ? "varying float vAO;" : ""}\n${h.frag?.pars ?? ""}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 vWPos;\n${POOL_FN}\n${AIR_FN}\n${SHADOW}\n${h.ao ? "varying float vAO;" : ""}\n${h.frag?.pars ?? ""}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n${h.frag?.color ?? ""}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>\n${h.frag?.rough ?? ""}`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>\n${h.frag?.metal ?? ""}`)
@@ -115,7 +146,7 @@ ${h.frag?.lit ?? ""}`
 
 /** Painted, moulded or turned parts: the colour is in the vertices. */
 export function part(rough = 0.42, metal = 0, env = 1) {
-  return hook(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: rough, metalness: metal, envMapIntensity: env }), { ao: true });
+  return hook(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: rough, metalness: metal, envMapIntensity: env }), { ao: true, key: "part", frag: { lit: LACQUER } });
 }
 
 /** Light itself (a bulb, a seam): unlit, brighter than the page's white so it blooms. */

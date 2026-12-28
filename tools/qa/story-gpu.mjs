@@ -19,9 +19,26 @@ async function open(query) {
   await page.setViewport({ width: W, height: H, deviceScaleFactor: Number(D) });
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => /error|warn/.test(m.type()) && errors.push(m.text().slice(0, 300)));
+  await page.evaluateOnNewDocument(() => {
+  // A canvas given a size is emptied; if nothing is drawn on it before the browser next shows the page, it shows black.
+  window.__empty = 0;
+  let bare = false;
+  for (const k of ["width", "height"]) {
+    const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k);
+    Object.defineProperty(HTMLCanvasElement.prototype, k, { ...d, set(v) { if (this.dataset.engine) bare = true; d.set.call(this, v); } });
+  }
+  for (const k of ["drawArrays", "drawElements"]) {
+    const f = WebGL2RenderingContext.prototype[k];
+    WebGL2RenderingContext.prototype[k] = function (...a) {
+      if (bare && this.canvas.dataset?.engine && !this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)) bare = false;
+      return f.apply(this, a);
+    };
+  }
+  window.__shown = () => { if (bare) window.__empty++; bare = false; };
+  });
   await page.goto(`${B}/story/${query}`, { waitUntil: "domcontentloaded" });
   const t = Date.now();
-  await page.waitForFunction(() => window.__story, { timeout: 400000, polling: 100 });
+  await page.waitForFunction(() => window.__story && ((window.__empty = 0), true), { timeout: 400000, polling: 100 });
   return { page, ready: Date.now() - t };
 }
 
@@ -35,38 +52,57 @@ async function open(query) {
   }));
   say("film ready after", ready, "ms");
   if (!only || only.includes("cost")) {
-    say("\nP      ms/frame   update  | by pass (ms)");
-    for (const P of [0.4, 2.3, 3.5, 6.0, 7.0, 8.34, 10.2, 12.56, 14.4, 15.8, 16.2, 16.7, 17.7, 19.0, 20.5, 21.4, 22.6, 25.0, 26.9, 27.7]) {
+    say("\nms a frame: all of it, then without one part of it, then at a smaller size; then each pass by the card's own clock");
+    say("P        all  update | no mirror  no shadow  no beams |   0.75    0.6 |");
+    for (const P of [0.4, 2.3, 6.0, 8.34, 10.2, 12.56, 14.4, 15.8, 16.2, 16.7, 17.7, 20.5, 21.4, 25.0, 26.9, 27.7]) {
       const r = await page.evaluate(async (P) => {
-        const s = window.__story;
-        const w = s.world;
+        const w = window.__story.world;
         const gl = document.querySelector("canvas[data-engine]").getContext("webgl2");
         const px = new Uint8Array(4);
         const done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        const f = { dt: 1 / 60, time: 10, P, pointer: { x: 0, y: 0, has: false } };
-        for (let i = 0; i < 4; i++) { w.update({ ...f, time: 10 + i / 60 }); w.render(10); }
-        done();
-        const N = 24;
+        const f = { dt: 1 / 60, P, pointer: { x: 0, y: 0, has: false } };
+        const time = (n) => {
+          for (let i = 0; i < 3; i++) { w.update({ ...f, time: 10 + i / 60 }); w.render(10); }
+          done();
+          const t = performance.now();
+          for (let i = 0; i < n; i++) { w.update({ ...f, time: 10 + i / 60 }); w.render(10 + i / 60); }
+          done();
+          return +((performance.now() - t) / n).toFixed(1);
+        };
+        const N = time(2) > 80 ? 2 : 14;
+        const all = time(N);
         let t = performance.now();
-        for (let i = 0; i < N; i++) { w.update({ ...f, time: 10 + i / 60 }); w.render(10 + i / 60); }
-        done();
-        const all = (performance.now() - t) / N;
-        t = performance.now();
-        for (let i = 0; i < N; i++) w.update({ ...f, time: 10 + i / 60 });
-        const upd = (performance.now() - t) / N;
-        // Each pass alone, by timer where the card has one.
+        for (let i = 0; i < 20; i++) w.update({ ...f, time: 10 + i / 60 });
+        const upd = +((performance.now() - t) / 20).toFixed(1);
+        const m = w.mirror;
+        w.mirror = null;
+        const noMirror = time(N);
+        w.mirror = m;
+        const sm = w.gl?.shadowMap;
+        if (sm) sm.enabled = false;
+        const noShadow = sm ? time(N) : NaN;
+        if (sm) sm.enabled = true;
+        w.post.depthOn = false;
+        const noBeams = time(N);
+        w.post.depthOn = true;
+        w.post.setScale(0.75);
+        const k75 = time(N);
+        w.post.setScale(0.6);
+        const k60 = time(N);
+        w.post.setScale(1);
         const g = (window.__perf ??= {}).gpu;
         let by = null;
         if (g) {
+          time(1);
           for (const k in g) delete g[k];
-          for (let i = 0; i < 12; i++) { w.render(10); await new Promise(requestAnimationFrame); }
+          for (let i = 0; i < 10; i++) { w.render(10); await new Promise(requestAnimationFrame); }
           await new Promise((r) => setTimeout(r, 120));
           w.post.timer?.poll();
-          by = Object.fromEntries(Object.entries(g).map(([k, v]) => [k, +(v.sum / v.n).toFixed(2)]));
+          by = Object.entries(g).map(([k, v]) => `${k} ${(v.sum / v.n).toFixed(1)}`).join(", ");
         }
-        return { all: +all.toFixed(2), upd: +upd.toFixed(2), by };
+        return [all, upd, noMirror, noShadow, noBeams, k75, k60, by];
       }, P);
-      say(String(P).padEnd(6), String(r.all).padStart(7), String(r.upd).padStart(8), " |", r.by ? JSON.stringify(r.by) : "-");
+      say(String(P).padEnd(6), ...r.slice(0, 7).map((v) => String(v).padStart(8)), " |", r[7] ?? "-");
     }
   }
   await page.close();
@@ -83,17 +119,15 @@ if (!only || only.includes("play")) {
     let last = performance.now();
     const tick = () => {
       requestAnimationFrame(tick);
+      window.__shown();
       const now = performance.now();
       const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
       let s = 0;
-      for (let i = 1; i <= 3; i++) {
-        gl.readPixels(Math.floor((cv.width * i) / 4), Math.floor((cv.height * i) / 4), 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(256).subarray(0, 256));
-      }
       gl.readPixels(Math.floor(cv.width * 0.6), Math.floor(cv.height * 0.3), 8, 2, gl.RGBA, gl.UNSIGNED_BYTE, buf);
       for (let i = 0; i < 64; i += 4) s += buf[i] + buf[i + 1] + buf[i + 2];
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was);
-      L.push([+(window.__story?.state().Ps ?? 0).toFixed(2), +(now - last).toFixed(1), s, cv.width]);
+      L.push([+(window.__story?.state().Ps ?? 0).toFixed(2), +(now - last).toFixed(1), s, cv.width, window.__story?.state().scale ?? 0]);
       last = now;
     };
     requestAnimationFrame(tick);
@@ -109,7 +143,7 @@ if (!only || only.includes("play")) {
     let black = 0;
     for (let i = 1; i < log.length - 1; i++) if (log[i][2] === 0 && log[i - 1][2] > 60 && log[i + 1][2] > 60) black++;
     const w = [...new Set(log.map((l) => l[3]))];
-    say(name.padEnd(10), `${log.length} frames, median ${gaps[gaps.length >> 1]} ms, 95% under ${gaps[Math.floor(gaps.length * 0.95)]}, longest ${gaps.at(-1)}, over 25 ms: ${gaps.filter((g) => g > 25).length}, black: ${black}, canvas width ${w.join(" > ")}`);
+    say(name.padEnd(10), `${log.length} frames, median ${gaps[gaps.length >> 1]} ms, 95% under ${gaps[Math.floor(gaps.length * 0.95)]}, longest ${gaps.at(-1)}, over 25 ms: ${gaps.filter((g) => g > 25).length}, black: ${black}, canvas width ${w.join(" > ")}, scene at ${[...new Set(log.map((l) => l[4]))].join(" > ")}`);
   };
   say("");
   show("the door", door);
@@ -120,6 +154,14 @@ if (!only || only.includes("play")) {
     await new Promise((r) => setTimeout(r, name === "the turn" ? 12000 : 5000));
     show(name, await page.evaluate(() => { const l = window.__log.splice(0); [...document.querySelectorAll("button")].find((b) => /pause/i.test(b.textContent + b.ariaLabel))?.click(); return l; }));
   }
+  // And the window itself, given one size after another.
+  await page.evaluate(() => void (window.__log.length = 0));
+  for (let i = 0; i < 12; i++) {
+    await page.setViewport({ width: W - i * 16, height: H - (i % 4) * 18, deviceScaleFactor: Number(D) });
+    await new Promise((r) => setTimeout(r, 260));
+  }
+  show("resized", await page.evaluate(() => window.__log.splice(0)));
+  say(`shown empty after a change of size: ${await page.evaluate(() => window.__empty)}`);
   await page.close();
 }
 
