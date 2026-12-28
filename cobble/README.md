@@ -51,6 +51,9 @@ address is in `host/preview.env`.
 It is the whole site, with one difference: search engines are asked not to list it, so it
 never competes with cobble.video. Links to it still unfold with their picture.
 
+Cloudflare adds its own visit counter to every page on nerodyn.com, so to these too. It isn't part
+of the site, and it won't be there on cobble.video.
+
 ## Putting it live
 
 ### In the Next.js site Cobble has now (recommended)
