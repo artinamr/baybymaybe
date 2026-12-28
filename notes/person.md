@@ -54,9 +54,12 @@ Needs: Python 3.14 with numpy and Pillow (the system's own `python`), no Blender
 
     cd C:/Nerodyn/story-film/person/dev        (or the copy in film/sims/person)
     python make.py list                         what each step does and writes, and when it was last written
-    python make.py to=figure                    the parts of the figure (about 5 minutes)
+    python make.py to=figure                    the parts of the figure (about 2 minutes)
     python make.py only=fall                    the falling arms (40 s)
     python make.py from=B                       all the clothes, then packed (about 25 minutes)
+
+Tried on 29 December from the copy in git, in an empty folder: `make.py to=figure` gave `rig.npz` and `figure.npz` exactly
+as they are in use, to the last bit (90 seconds in all).
 
 `NEW` (the folder with the person.py in work, default `person/lab`) and `WORKDIR` (large files, default `work/final/`)
 choose other folders. If the scripts are run on an empty machine: put `person.py` in `<NEW>/`, `kept/moves.npz` in
@@ -128,8 +131,9 @@ first, the left is left hanging in the air and follows about half a second later
 on the right foot before the left steps back.
 
 Half done:
-1. The clothes of the new acting are being simulated and packed again (see `work/final/log`, `work/end_all.txt`).
-2. Not yet looked at in motion with the new clothes from the film's own camera.
+1. The clothes of the new acting are simulated and packed in `lab/` (29 December, 00:48; A, E, steps, bake; B and S are older
+   and fit, but get one more run at the very end so that everything is of one piece).
+2. Being looked at in motion from the film's own camera now.
 
 Known weak places: see the end of this file.
 

@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 00:55 NZDT)
+# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 01:05 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -47,17 +47,41 @@ Night (0 to 88): an old black factory; every tile is a customer's job; one with 
 The words are in the site's `content/story.ts` (unchanged but for one beat: "What it can't answer, it hands to you."). When each stands: `film/cards.py`; the player keeps the same. They stand at the upper left (the 3:12am one at the lower left).
 Where things are and when: `film/timeline.py`, `film/newline.py` (`B`), `film/storm.py`, `film/camera.py`.
 
-## Where it stands (29 Dec, 00:55)
+## Where it stands (29 Dec, 01:05)
 - Night half: finished in stills and in motion at preview quality, rich.
 - The whole film as a moving preview: job m2 (640 wide), in the player.
 - Judged at large size: the DAY HALF was too pale and flat beside the night. Being lifted now:
   * done in the code, looks right: handmade glazed tiles (each its own white, each catching the light a little differently: mats._china), a cedar ceiling (mats TIMBER on the louvres), less sky so the shade is deeper. Tried with `try=sky:7000/bg:1.4`; these numbers are to be made the standard ones in look.py; the shade perhaps a little bluer in the grade.
-  * next: **the tree**. Where the old line dropped its customers on a heap (x 27.75, y 1.5) the new line bends back; there a big jacaranda stands (Poly Haven, CC0, `assets/models/jacaranda_tree`, 24 x 19 x 19 m, to be made smaller), its blossom near the brand's indigo. While the year goes by it runs through its seasons: blossom, petals falling, green, yellow, bare, blossom again. The chapter 129 to 146 s gets a new camera and new times for it (stars, thanks, year, reminder, booked). Wood from the model with fewer triangles; blossom and leaves as real small shapes on the model's 60,378 leaf places (no see-through cards).
   * then: the sheets and speech bubbles as thicker, finer objects; the tray of stars under the second bubble is clumsy; sun on the person at 146 to 150; look at the band and posts of the new line close up.
 - Then every scene once more at full size (job r1), realism and the biggest moments, everything in motion, and only then the final drawing.
 
+### The tree (being built, 29 Dec)
+Meaning: where the old line dropped its customers on a heap (x 27.75, y 1.5) the new line bends back, and inside that bend a big jacaranda stands. Sam's tile is carried towards it all through the day half (it is in the picture, far away, from 100 s on, in full blossom, in the middle at 104.5 to 106). Its blossom is deep violet, near the brand's indigo, NEVER pale lavender. While Sam gives the stars it is in full blossom; then the year goes by in one great wide shot: petals fall, green, gold, bare, blossom again; then back in to the bubble.
+- Model: `assets/models/jacaranda_tree` (Poly Haven, CC0; z up after a turn; 24 x 19 x 19.3 m; trunk 230,112 triangles, branches 1,231,286 in 30,337 pieces, 60,378 leaves 0.15 to 0.75 m long, median 0.31). `film/sims/tree/parts.py` takes it apart into `C:/Nerodyn/story-film/tree/parts.npz` (every leaf's foot, way and flat side; the wood by pieces).
+- Place: scale 0.62 (12 m tall), trunk at about (28.2, 3.35), turned 105 degrees (then no stem is in the line's way, and the crown's left end is at x 22.6, right 33, front y -3.7, back 9.5; `turn.py`, `turnlook.py`). The line's bend moves out with it: newline.py X1 26.0 -> 27.5. What still crosses the jobs' way (z 2.85 to 4.15 along the loop) and the space before the second bubble (x 22 to 26, z 3.6 to 7.5, y below 3.9) is pruned, and whatever hangs on nothing afterwards goes too.
+- It stands in a low round bed with a kerb (that hides the floor's tiles under it: the storm and its physics stay as they are); it is there from t = 98.5 on (first seen at 99.6).
+- Blossom and leaves: real small shapes on the leaf places, three kinds of blossom, one fern-like leaf; no see-through cards. Petals fall as a pure function of t, and lie on the white floor.
+- The great wide shot: eye about (18, -20, 3.5), looking at (22, 3, 6.5), 55 to 58 degrees wide. Words at the upper left: nothing busy left of x = 22.
+- New times, to be tried: stars 132.9 to 134.7, thanks 135.1, the year 135.6 to about 139.2, reminder 139.3, booked 140.7, away by 142. Then `B` in newline.py, look.sun_at, the board's "ONE YEAR ON", cards.py, meta and the player's table all follow.
+- NO FLASHES: the light of the whole picture may go dark and light at most about once a second of film (the player's helper measured four to seven a second in m2 while the year goes by: over the safety limit for photosensitive people). The seasons do the counting, the sun moves smoothly.
+
+### Faults found by the player's helper in m2, to be mended in the film
+1. The year going by flashes (above).
+2. 113.4 to 113.7: when the reply is wiped, the chosen "Wed 2pm" loses its middle first and looks crossed out: it must go as one piece with the rest (newline.py `sink`, `on`, `left`).
+3. 77.27, 78.33, 79.47, 80.53, 81.67: the red badge says 58 for one single picture, then 57 again.
+4. 35.6 to 36.6: a lit lamp passes right behind the inbox title: move it for that stretch.
+5. 69.3 to 70.2: the board says "A YEAR..." cut by the top edge of the picture: all of it in the picture, or a blank board.
+6. 42 s: "Eleven others have gone." ends at the tray's left brass rod: about 3% more room on the left (camera).
+7. Start screen and way in must get the same grade (the way in was 1.6 times as light).
+8. 49.4: the last letter of the first press's plate still stands at the left edge (small).
+
 ## Out now
-- r1: 47 moments of the whole film at final quality, log plates (how good, and how long one takes). `python tools/farm.py get r1`.
+- r1: 47 moments of the whole film at final quality, log plates (how good, and how long one takes: about 7 minutes each). `python tools/farm.py get r1`.
+
+## If everything was stopped in the middle
+1. `git fetch` in C:/Nerodyn/wt/farm and C:/Nerodyn/wt/story; the newest state is on farm/film and story/film, and every quarter of an hour also on the branches save/film and save/story (what was in the folders at that moment, half finished or not; `git diff farm/film save/film` shows it).
+2. Read this file, then `save/player.md` and `save/person.md`.
+3. Look at the pinned plan: tree and biggest moments, then everything in motion, then the final drawing.
 
 ## Older notes that still hold
 - `film/flow.py` knows where every tile of the old line is at any moment; belts are closed loops; the in-tray empties while the page is stuck, then fills all night (127 emails), eleven slide off, Sam's comes out at the bottom at 9:13.

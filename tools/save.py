@@ -3,6 +3,9 @@ THE FULL SAVE: everything needed to pick the film up again after the laptop has 
 
     python tools/save.py             on the laptop and online
     python tools/save.py --local     on the laptop only
+    python tools/save.py --auto 15   every 15 minutes, quietly, until stopped: what is in the two working folders at that
+                                     moment goes online as the branches save/film and save/story (nobody's work is touched:
+                                     no commit here, no index, no branch moves)
 
 On the laptop, in C:/Nerodyn/story-film/save:
     all-branches.bundle    every branch of the site's repository, also those never pushed (git clone it like a repository)
@@ -109,8 +112,46 @@ def online():
         print(f"{b}: {'SAVED ONLINE' if here == there else 'NOT THE SAME ONLINE'} {here[:7]}" + (f" ({dirty} files not committed yet)" if dirty else ""))
 
 
+def snap():
+    """What is in the two working folders right now, half finished or not, as one commit on a branch of its own."""
+    out = []
+    for f in ["C:/Nerodyn/story-film/NOTES.md", *glob.glob(SAVE + "/*.md")]:
+        shutil.copy2(f, os.path.join(FARM, "notes", os.path.basename(f)))
+    for d, b in ((FARM, "save/film"), (STORY, "save/story")):
+        idx = git(d, "rev-parse", "--git-path", "index").strip()
+        idx = idx if os.path.isabs(idx) else os.path.join(d, idx)
+        tmp = os.path.join(tempfile.gettempdir(), "nd-" + b.replace("/", "-") + ".index")
+        shutil.copy2(idx, tmp)
+        env = dict(os.environ, GIT_INDEX_FILE=tmp)
+        run = lambda *a: subprocess.run(["git", "-C", d, *a], capture_output=True, text=True, encoding="utf8", errors="replace", env=env)
+        run("add", "-A")
+        tree = run("write-tree").stdout.strip()
+        head = git(d, "rev-parse", "HEAD").strip()
+        msg = "Automatic save: what was in the folder\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
+        c = run("commit-tree", tree, "-p", head, "-m", msg).stdout.strip()
+        os.remove(tmp)
+        if not c:
+            out.append(b + ": NO COMMIT")
+            continue
+        r = run("push", "-q", "--force", "origin", f"{c}:refs/heads/{b}")
+        there = git(d, "ls-remote", "origin", "refs/heads/" + b).split("\t")[0].strip()
+        out.append(f"{b}: {'online' if there == c else 'NOT ONLINE ' + r.stderr.strip()[-200:]} {c[:7]}")
+    if SCRATCH and os.path.isdir(SCRATCH):
+        copy(SCRATCH, os.path.join(SAVE, "scratch"))
+    copy(os.path.join(CLAUDE, "memory"), os.path.join(SAVE, "session", "memory"))
+    return out
+
+
 if __name__ == "__main__":
     a = time.time()
+    if "--auto" in sys.argv:
+        every = float(sys.argv[sys.argv.index("--auto") + 1]) * 60
+        while True:
+            try:
+                print(time.strftime("%H:%M"), " | ".join(snap()), flush=True)
+            except Exception as e:
+                print(time.strftime("%H:%M"), "THE SAVE FAILED:", e, flush=True)
+            time.sleep(every)
     if "--local" not in sys.argv:
         online()
     local()
