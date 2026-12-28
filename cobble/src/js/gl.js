@@ -26,7 +26,7 @@ out vec4 o;
 // How far inside the outline a point is, in px. The same outline the physics uses.
 float inside(vec2 q){
   if (vTurn.z > .5) { vec2 p = abs(q * vBox.zw) - vBox.zw + uRound; return uRound - length(max(p, 0.)) - min(max(p.x, p.y), 0.); }
-  float a = atan(q.y, q.x), r = length(q), n = vShape.x;
+  float a = atan(q.y, abs(q.x) < 1e-6 ? 1e-6 : q.x), r = length(q), n = vShape.x;
   float R = pow(pow(abs(cos(a)), n) + pow(abs(sin(a)), n), -1. / n) * (.95 + vShape.y * cos(a + vPhase.x) + vShape.z * cos(2. * a + vPhase.y) + vShape.w * cos(3. * a + vPhase.z));
   return (R - r) * length(q * vBox.zw) / max(r, .001);
 }
@@ -69,7 +69,7 @@ void main(){
   }
   if (p.x > uRight) show = 0.;
   vR = r * uDpr; vColor = vec4(c, show * uShow);
-  gl_PointSize = show > 0. ? 2. * vR + 2. : 0.;
+  gl_PointSize = show > 0. ? 2. * vR + 2. : 1.;
   gl_Position = show > 0. ? vec4(p / uRes * vec2(2., -2.) + vec2(-1., 1.), 0., 1.) : vec4(2., 2., 0., 1.);
 }`;
 const DOT_F = `#version 300 es

@@ -112,7 +112,7 @@ const ask = () => `<section class="sec" id="ask" data-clip="Just ask" data-brief
           <figcaption>In the app</figcaption>
         </figure>
       </div>
-      <p class="small js-only" data-same>On this page it’s a small script that only knows this page, and nothing you type leaves it. In the app, the AI is Anthropic’s Claude.</p>
+      <p class="small js-only" data-same>The box below is a small script that only knows this page, and nothing you type leaves it. In the app, the AI is Anthropic’s Claude.</p>
     </div>
   </section>`;
 

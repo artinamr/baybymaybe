@@ -3,12 +3,13 @@
 // 141.23 s." When it isn't sure it asks a small question back.
 import { APP_STORE, CTA, FAQ, LINKS, PRICE, usd } from "../content/site.mjs";
 import { $, $$, still, wake } from "./loop.js";
-import { GAP, clipAt, cutTo, page, secs, timeAt, words, main } from "./page.js";
+import { GAP, WORDS_A_SECOND, clipAt, cutTo, page, secs, timeAt, words, main } from "./page.js";
 import { canPop, cut, link, onCut, set, trying, without } from "./edits.js";
 import { PARTS, say } from "./say.js";
 import { CUTTABLE, orderOf, placeOf } from "./tokens.js";
 import { mood, where } from "./rider.js";
 import { play, reseat } from "./dock.js";
+import { theme } from "./theme.js";
 
 const root = document.documentElement;
 const form = $("[data-form]"), input = $("#q"), send = $(".send"), panel = $("[data-panel]"), result = $("[data-result]"), chips = $("[data-chips]"), back = $("[data-undo]");
@@ -24,6 +25,9 @@ const seconds = (id) => (page.clips.find((c) => c.id === id)?.seconds ?? 0) / pa
 const length = () => page.total / page.speed;
 /** The parts this cut shows, in order. "reel" is the intro and the film, one shot. */
 const line = (l = cut.list) => orderOf(l).filter((id) => (id === "reel" ? !(l.includes("no-top") && l.includes("no-how")) : !l.includes(`no-${id}`)));
+/** What "this" and "it" mean: the part under the playhead, and the one last talked about. */
+const here = () => clipAt(timeAt(scrollY))?.id;
+let about = "";
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
 // ---- what it says back --------------------------------------------------------------------
@@ -136,7 +140,7 @@ const TELL = {
   support: () => ({ said: "That one’s for a person. The support page covers restoring a purchase, cancelling and offer codes, and how to reach Peter.", href: `${__BASE__}support`, label: "Open support" }),
   unknown: () => ({ said: "I don’t know that one. The support page says how to reach Peter. These I do know:", href: `${__BASE__}support`, label: "Open support", more: ["Is it free?", "Which phones does it work on?", "Where does my footage go?"] }),
   account: () => ({ said: "The app gives each install a random number to count its AI videos. It isn’t linked to your name or an account. Pro is bought through the App Store.", href: `${__BASE__}privacy`, label: "Read the privacy page" }),
-  catch: () => ({ said: "Free stops at 3 AI videos a month and leaves a small Cobble mark on what you export. It needs an iPhone on iOS 26. That’s the lot.", act: ["See the price", visit("price")] }),
+  catch: () => ({ said: `Free stops at ${PRICE.freeVideos} AI videos a month and leaves a small Cobble mark on what you export. It needs an iPhone on iOS 26. That’s the lot.`, act: ["See the price", visit("price")] }),
   reviews: () => ({ said: "It’s new: out since December 2026. The App Store has the reviews.", href: APP_STORE, label: "See it on the App Store" }),
   good: () => ({ said: "Judge it by a reel. Peter cut the one on this page with it: 20 clips in, 5 minutes of editing.", act: ["Watch the reel", visit("reel")] }),
   formats: () => ({ said: "It’s made for short-form video, and you export in the size you need. Free exports in HD, Pro up to 4K." }),
@@ -160,8 +164,30 @@ const TELL = {
   button: () => ({ said: "The button stays as it is. Everything around it can change.", more: ideas() }),
   keep: () => ({ said: "That stays in. These can go:", more: ["The pauses", "The intro", "Sid and Peter"] }),
   close: () => ({ said: "I’ll wait down here. The cross closes this." }),
-  yearly: () => ({ said: "There is one, in the app. The App Store shows what it costs where you are. Monthly is $19.99.", href: APP_STORE, label: "See it on the App Store" }),
-  nerodyn: () => ({ said: "Nerodyn did, with Sid and Peter’s own words and footage.", href: LINKS.nerodyn, label: "nerodyn.com" }),
+  yearly: () => ({ said: `There is one, in the app. The App Store shows what it costs where you are. Monthly is ${usd(PRICE.pro)}.`, href: APP_STORE, label: "See it on the App Store" }),
+  nerodyn: () => ({ said: "Nerodyn built this page, with Sid and Peter’s own footage.", href: LINKS.nerodyn, label: "nerodyn.com" }),
+  maker: () => ({ said: "Nerodyn built this page, so that’s one for them.", href: LINKS.nerodyn, label: "nerodyn.com" }),
+  training: () => ({ said: "Not with the iPhone app. Your videos never leave your phone. With the AI on, what you ask, the spoken words and a few still frames go to Anthropic, which doesn’t use them to train its models.", href: `${__BASE__}privacy`, label: "Read the privacy page" }),
+  noai: () => ({ said: "In the app, you can turn the AI off in Settings. The editor keeps working without it, and editing by hand has no limit." }),
+  plans: () => ({ said: `Free is ${PRICE.freeVideos} AI videos a month, in HD with a small Cobble mark. Pro is ${PRICE.proVideos}, no watermark and up to 4K, for ${usd(PRICE.pro)} a month. Editing by hand has no limit on either.`, act: ["See the price", visit("price")] }),
+  quality: () => ({ said: "Free exports in HD with a small Cobble mark. Pro has no watermark and goes up to 4K.", act: ["See the price", visit("price")] }),
+  local: () => ({ said: `Pro is ${usd(PRICE.pro)} a month in US dollars. The App Store shows the price where you are.`, href: APP_STORE, label: "See it on the App Store" }),
+  wont: () => ({ said: "It won’t add stock footage, make things up, post without you or take your videos.", act: ["See that part", visit("wont")] }),
+  deletion: () => ({ said: "There’s a page for that. It says what there is to delete, and how.", href: `${__BASE__}delete-data`, label: "Delete my data" }),
+  terms: () => ({ said: "The small print has its own page.", href: `${__BASE__}terms`, label: "Read the terms" }),
+  policy: () => ({ said: "Your videos never leave your phone. The rest is on the privacy page.", href: `${__BASE__}privacy`, label: "Read the privacy page" }),
+  social: () => ({ said: `Cobble is @${LINKS.instagram.split("/")[3]} on Instagram and @${LINKS.x.split("/")[3]} on X.`, href: LINKS.instagram, label: "Open Instagram" }),
+  spot: () => { const t = timeAt(scrollY), c = clipAt(t); return { said: `This is ${!PARTS[c.id] ? "the 15 second cut" : CUTTABLE.includes(c.id) && c.id !== "top" ? `“${nameOf(c.id)}”` : saidOf(c.id)}, ${secs(t / page.speed)} into ${secs(length())}.`, more: CUTTABLE.includes(c.id) ? [`Cut ${saidOf(c.id)}`, "Next part"] : ["Play it again"] }; },
+  film: () => { const l = line(), ahead = l.slice(0, l.indexOf("reel")); return { said: "The intro and the film are one shot, so they stay where they are. Everything else can go around them.", more: ahead.length ? ahead.map((id) => `Put ${saidOf(id)} after how it works`) : ["Price first", "Questions first", "Sid and Peter first"] }; },
+  last: () => ({ said: "The end stays at the end. It has the download button." }),
+  words: () => { const n = words(main); return { said: `${n} words on this page. At ${WORDS_A_SECOND} a second that’s ${secs(n / WORDS_A_SECOND)} of reading.`, more: has("punchy") ? [] : ["Make it punchier"] }; },
+  loud: () => ({ said: "On this page the headlines are the captions, and captions have to be big. I can take them down a size.", more: ["Make the captions smaller"] }),
+  cookies: () => ({ said: "No cookies and no trackers on this page. It remembers one thing, light or dark, if you pick it yourself.", href: `${__BASE__}privacy`, label: "Read the privacy page" }),
+  line: () => ({ said: "The orange line is the playhead: wherever it goes, something gets cut. The dots are what it cut.", act: ["See it work", visit("how")] }),
+  stones: () => ({ said: "Each stone is a clip. There are 20, and Peter’s reel was cut from them.", act: ["See it happen", visit("how")] }),
+  easy: () => ({ said: "You pick your clips and say what you want, in plain words. If Cobble is unsure, it asks instead of guessing.", act: ["See how it works", visit("how")] }),
+  write: () => ({ said: "I can cut, move and restyle what’s here. I can’t write new words.", more: ideas() }),
+  pet: () => (root.classList.contains("live") && !has("no-top") && !has("15s") ? { said: `He’s in the pile at the top. ${coarse.matches ? "Give him a tap." : "You can pick him up."}`, act: ["Find him", visit("top")] } : { said: "He’s working. Somebody has to do the boring part." }),
   model: () => ({ said: "This box is a small script that only knows this page. In the app, the AI is Anthropic’s Claude." }),
   broll: () => ({ said: "That needs your clips, so the app does it. This page only has Peter’s.", get: true }),
   sound: () => ({ said: "This page has no sound. In the app, you can add music to a cut.", more: ideas() }),
@@ -174,12 +200,12 @@ const TELL = {
   posting: () => ({ said: "No. It doesn’t publish without you. You export the video and post it yourself." }),
   pro: () => ({ said: `Pro is in the app: ${usd(PRICE.pro)} a month for ${PRICE.proVideos} AI videos, no watermark, up to 4K. The app is free to start with.`, get: true }),
   age: () => ({ said: "The App Store shows its age rating.", href: APP_STORE, label: "See it on the App Store" }),
-  built: () => ({ said: "By hand, in HTML, CSS and JavaScript. No framework, no cookies, no trackers. Nerodyn built it, with Sid and Peter’s own words and footage.", href: LINKS.nerodyn, label: "nerodyn.com" }),
+  built: () => ({ said: "Plain HTML, CSS and JavaScript. No framework, no cookies, no trackers. Nerodyn built it, with Sid and Peter’s own footage.", href: LINKS.nerodyn, label: "nerodyn.com" }),
   viral: () => ({ said: "Nobody can promise that. I can make it shorter, though.", more: ["Make it punchier", "15 seconds"] }),
   app: () => ({ said: "That’s what the app is for. Here I only edit this page.", get: true }),
   stock: () => ({ said: "No stock footage. Nothing generated. It only uses clips you filmed." }),
   others: () => ({ said: "I only know Cobble. It cuts the clips you filmed, in your style, and you change anything by asking.", act: ["See how it works", visit("how")] }),
-  colour: () => ({ said: "There are two looks, light and dark.", more: [root.dataset.theme === "dark" || (!root.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches) ? "Light mode" : "Dark mode", "Make it pop"] }),
+  colour: () => ({ said: "There are two looks, light and dark.", more: [theme() === "dark" ? "Light mode" : "Dark mode", "Make it pop"] }),
   font: () => ({ said: "The font stays. I can change the size, the case, or how many words go on a line.", more: ["Bigger", "All caps", "One word at a time"] }),
   end: () => ({ said: "The end stays in. It has the download button." }),
   thanks: () => ({ said: "Any time.", more: ideas() }),
@@ -191,23 +217,29 @@ const WONDER = {
   what: () => ({ said: "I can cut, move and restyle this page, and answer questions about Cobble. Try one:", more: [...ideas().slice(0, 4), "Surprise me"] }),
   word: () => ({ said: "Which word?", more: ["5 minutes", "your style", "asking"] }),
   move: () => ({ said: "What goes first?", more: ["Price first", "Questions first", "Sid and Peter first"] }),
-  cut: () => ({ said: "Cut what?", more: ["The pauses", "The intro", "Sid and Peter"] }),
+  cut: () => {
+    if (has("15s")) return { said: "This is as short as it goes.", more: ["Undo everything"] };
+    const left = CUTTABLE.filter((id) => !has(`no-${id}`)), some = [...new Set([here(), "top", "people", "questions"])].filter((id) => left.includes(id)).slice(0, 3).map((id) => `Cut ${saidOf(id)}`);
+    return { said: "Cut what?", more: [some[0], !has("no-pauses") && "The pauses", ...some.slice(1)].filter(Boolean) };
+  },
   none: () => ({ said: "I only know this page, and I don’t have that one. These work:", more: ideas() }),
 };
 
 // ---- making a cut --------------------------------------------------------------------------------------
 /** The least that can go, in the order it goes, until the page fits. */
 const SPARE = ["no-pauses", "punchy", "no-wont", "no-people", "no-questions", "no-ask", "no-style", "no-how"];
-function fit(target) {
-  return target <= 20 ? ["15s"] : trying((long) => search(target, long));
+const SHORT = ["top", "how", "price", "end"];                     // what the 15 second cut has in it
+function fit(target, keep) {
+  return target <= 20 && keep.every((id) => SHORT.includes(id)) ? ["15s"] : trying((long) => search(target, long, keep));
 }
-function search(target, long) {
-  const kept = cut.list.filter((t) => t !== "15s"), saves = new Map();
+const base = (keep) => cut.list.filter((t) => t !== "15s" && !(t.startsWith("no-") && keep.includes(t.slice(3))));
+function search(target, long, keep) {
+  const kept = base(keep), saves = new Map();
   let plan = [], before = long(kept);
   const length = () => long(plan.reduce((l, t) => [...without(l, t), t], kept));
   for (const t of SPARE) {
     if (before <= target) break;
-    if (cut.list.includes(t)) continue;
+    if (kept.includes(t) || keep.includes(t.slice(3))) continue;
     plan.push(t);
     const now = length();
     saves.set(t, before - now);
@@ -247,7 +279,7 @@ const fly = (text) => {
   return Promise.all(all.map((a) => a.finished)).catch(() => {}).then(() => layer.remove());
 };
 
-async function change(tokens, drops, raw, instead) {
+async function change(tokens, drops, raw, instead, vague) {
   const was = { gaps: page.items.filter((i) => i.pause).length, of: {}, words: words(main) };
   let next = [...cut.list];
   const did = [], already = [];
@@ -261,7 +293,7 @@ async function change(tokens, drops, raw, instead) {
     if (t.startsWith("pop:") && !canPop(t.slice(4))) { already.push(`I can’t find “${t.slice(4)}” in a headline.`); continue; }
     if (t === "still" && still.matches && !next.includes(t)) { already.push("Your device already asks for less motion, so this page keeps still."); continue; }
     const p = placeOf(t);
-    if (p ? line([...without(next, t), t]).join() === line(next).join() : next.includes(t)) { already.push(DONE[t] ?? (p ? (next.includes(`no-${p.id}`) ? `“${nameOf(p.id)}” is cut from this version.` : `“${nameOf(p.id)}” is already ${p.next ? "there" : p.at}.`) : /^no-/.test(t) ? "That part is already out." : "It already is.")); continue; }
+    if (p ? line([...without(next, t), t]).join() === line(next).join() : next.includes(t) || (t === theme() && !next.some((x) => /^(dark|light)$/.test(x)))) { already.push(DONE[t] ?? (p ? (next.includes(`no-${p.id}`) ? `“${nameOf(p.id)}” is cut from this version.` : `“${nameOf(p.id)}” is already ${p.next ? "there" : p.at}.`) : /^no-/.test(t) ? "That part is already out." : "It already is.")); continue; }
     if (/^no-/.test(t) && t !== "no-pauses") was.of[t] = seconds(t.slice(3) === "top" ? "top" : t.slice(3));
     next = [...without(next, t), t];
     did.push(t);
@@ -274,13 +306,15 @@ async function change(tokens, drops, raw, instead) {
   if (!tokens.includes("still")) await fly(raw);
   const len = await set(next, { top });
   if (moved && !top) jump(moved.id, true);
+  about = moved?.id ?? "";
   mood("wow", 1500);
   was.words -= words(main);
   // Three or more parts out at once read better as one sentence.
   const parts = did.filter((t) => /^no-(?!pauses)/.test(t)), many = parts.length > 2 ? `Cut ${parts.length} parts, ${secs(parts.reduce((n, t) => n + was.of[t], 0))} in total.` : "";
   const lines = did.map((t, i) => many && parts.includes(t) ? (did.indexOf(parts[0]) === i ? many : "") : ( (t.startsWith("-") ? PUT[t] ?? (t.startsWith("-no-") ? `Put “${nameOf(t.slice(4))}” back.` : "Put it back.") : sentence(t, was)))).filter(Boolean);
   const reasons = [...new Set(did.map(why).filter(Boolean))];
-  answer({ said: [...(instead ? [instead] : lines), ...already, measured(len.was, len.is)].filter(Boolean).join(" "), why: reasons.join(" ") || (Math.abs(len.was - len.is) > 0.05 ? WHY.time : undefined), done: true });
+  const then = vague ? WONDER.short() : null;
+  answer({ said: [...(instead ? [instead] : lines), ...already, measured(len.was, len.is), then?.said].filter(Boolean).join(" "), why: reasons.join(" ") || (Math.abs(len.was - len.is) > 0.05 ? WHY.time : undefined), done: true, more: then?.more.filter((t) => !(t === "Cut the pauses" && has("no-pauses"))) ?? [] });
 }
 const DONE = { "no-pauses": "There are no pauses left to cut.", punchy: "These are the short versions already.", biggest: "That’s as big as they go.", small: "That’s as small as I’d go.", caps: "They’re already in capitals.", lower: "They’re already in lowercase.", fastest: "That’s as fast as it goes.", dark: "It’s already dark.", light: "It’s already light.", still: "It’s already still.", "15s": "It’s already 15 seconds." };
 const PUT = { "-no-pauses": "Put the pauses back.", "-caps": "Took the capitals off.", "-lower": "Back to the way they were written.", "-slower": "Back to normal speed.", "-small": "Back to the size they were.", "-bigger": "Back to the size they were.", "-biggest": "Back to the size they were.", "-faster": "Back to normal speed.", "-fastest": "Back to normal speed.", "-one-word": "Back to full lines.", "-three-words": "Back to full lines.", "-punchy": "Put the full words back.", "-still": "Motion is back on.", "-big-logo": "Put the logo back to its size.", "-dark": "Back to light.", "-light": "Back to dark." };
@@ -295,13 +329,13 @@ export function apply(tokens, drops, already) {
   return change(tokens.filter((t) => !has(t)), drops, "");
 }
 
-async function toFit(target, raw) {
+async function toFit(target, raw, keep = []) {
   const whole = length();
   if (whole <= target + 0.5 && !(target <= 20 && !has("15s"))) { answer({ said: `It’s already ${secs(whole)}.`, more: ideas() }); return; }
   if (has("15s") && target < whole) { answer({ said: `It’s ${secs(whole)} now, and that’s as short as I can make it.`, more: ["Undo", "Undo everything"] }); return; }
-  const plan = fit(target);
+  const plan = fit(target, keep);
   const before = words(main), gaps = page.items.filter((i) => i.pause).length;
-  let next = cut.list.filter((t) => t !== "15s");
+  let next = base(keep);
   for (const t of plan) next = [...without(next, t), t];
   mood("focused");
   await fly(raw);
@@ -310,7 +344,7 @@ async function toFit(target, raw) {
   const out = plan.filter((t) => /^no-(?!pauses)/.test(t)).map((t) => nameOf(t.slice(3)));
   const took = [plan.includes("no-pauses") && `${gaps} pauses`, plan.includes("punchy") && `${before - words(main)} words`, ...out.map((n) => `“${n}”`)].filter(Boolean);
   answer({
-    said: plan[0] === "15s" ? `Cut it to ${secs(len.is)}, down from ${secs(len.was)}. Kept the headline, the three steps and the price.${target < 14.5 ? " That’s as short as I can make it." : ""}` : `Cut it to ${secs(len.is)}, down from ${secs(len.was)}.${len.is > target + 0.5 ? " That’s as short as it goes without losing the point." : ""}`,
+    said: plan[0] === "15s" ? `Cut it to ${secs(len.is)}, down from ${secs(len.was)}. Kept the headline, the three steps and the price.${target < 14.5 ? " That’s as short as I can make it." : ""}` : `Cut it to ${secs(len.is)}, down from ${secs(len.was)}.${keep.length ? ` Kept ${list(keep.map(saidOf))}.` : ""}${len.is > target + 0.5 ? ` That’s as short as it goes without losing ${keep.length ? "more" : "the point"}.` : ""}`,
     why: plan[0] === "15s" ? WHY.time : `Took out ${list(took)}. ${WHY.time}`, done: true,
   });
 }
@@ -396,15 +430,22 @@ async function share() {
 
 /** Do what was asked. */
 let asked = "";
-export async function run(raw) {
-  const todo = say(raw);
+export const run = (raw) => make(raw).catch((e) => {
+  console.error(e);                                                       // a mistake of ours still gets an answer
+  answer({ said: "That one tripped me up. Try it another way.", more: ideas() });
+});
+async function make(raw) {
+  const todo = say(raw, { here: here(), about });
   const first = todo[0];
+  about = "";
   if (!first) { mood("interested", 2400); answer(WONDER.none()); return; }
   if (first.do === "again") { if (asked) return run(asked); answer({ said: "Again? You haven’t asked for anything yet.", more: ideas() }); return; }
   if (/^(add|fit|only|surprise|nudge)$/.test(first.do)) asked = raw;
   if (first.do === "close") { close(); input.blur(); return; }
   if (first.do === "swap") return trade(first.ids, raw);
   if (first.do === "nudge") return nudge(first.id, first.by, raw);
+  if (first.do === "trim") about = first.id;
+  if (first.do === "trim") return answer({ said: `I can’t shorten “${nameOf(first.id)}” on its own. I can use the short words everywhere, or take it out.`, more: ["Make it punchier", `Cut ${saidOf(first.id)}`] });
   if (first.do === "beyond") return beyond(first.id, first.before, raw);
   if (first.do === "undo") return undo(false);
   if (first.do === "redo") return redo();
@@ -416,19 +457,19 @@ export async function run(raw) {
   }
   if (first.do === "reset") return undo(true);
   const f = todo.find((t) => t.do === "fit");
-  if (f) return toFit(Math.max(5, f.of ? length() * f.of : f.less ? length() - f.less : f.seconds), raw);
+  if (f) return toFit(Math.max(5, f.of ? length() * f.of : f.less ? length() - f.less : f.seconds), raw, f.keep);
   const adds = todo.filter((t) => t.do === "add").map((t) => t.token), drops = todo.filter((t) => t.do === "drop").flatMap((t) => t.token);
   if (adds.length || drops.length) {
     if (drops.length && !adds.length && !drops.some((d) => has(d) || (d === "no-pauses" && cut.list.some((t) => /^gap-/.test(t))))) { answer({ said: never(drops[0]), more: ideas() }); return; }
-    return change(adds, drops, raw);
+    return change(adds, drops, raw, undefined, todo.some((t) => t.do === "wonder" && t.id === "short"));
   }
   if (first.do === "surprise") {
-    const pool = ["pop:5 minutes", "caps", "one-word", "price-first", "no-pauses", "punchy", "bigger", root.dataset.theme === "dark" ? "light" : "dark"].filter((t) => !has(t));
+    const pool = ["pop:5 minutes", "caps", "one-word", "price-first", "no-pauses", "punchy", "bigger", theme() === "dark" ? "light" : "dark"].filter((t) => !has(t));
     return change([pool[Math.floor(Math.random() * pool.length)]], [], raw);
   }
   if (first.do === "get") { answer({ said: "It’s on the App Store, and free to start. iPhone, iOS 26 or later.", get: true }); return; }
   if (first.do === "share") return share();
-  if (first.do === "play") { close(); play(true); return; }
+  if (first.do === "play") { close(); if (first.id) jump(first.id, true); play(true); return; }
   if (first.do === "replay") { close(); cutTo(0); play(true); return; }
   if (first.do === "stop") { play(false); answer({ said: "Stopped." }); return; }
   if (first.do === "next") {
@@ -445,12 +486,14 @@ export async function run(raw) {
   }
   if (first.do === "go") {
     const from = scrollY;
+    if (CUTTABLE.includes(first.id)) about = first.id;
     if (jump(first.id)) answer({ said: `Here’s ${first.id === "reel" ? "the reel" : first.id === "top" ? "the start" : nameOf(first.id)}.`, act: ["Back to where I was", () => { cutTo(from); close(); }] });
     else { const id = first.id === "reel" ? "how" : first.id; answer({ said: `“${nameOf(id)}” is cut from this version.`, more: has("15s") ? ["Undo everything"] : [`Put ${saidOf(id)} back`] }); }
     return;
   }
   mood("interested", 2400);
   if (first.do === "faq") { answer({ said: faq(first.id), act: ["See all the questions", visit("questions")] }); return; }
+  if (first.id === "spot" && CUTTABLE.includes(here())) about = here();
   if (first.do === "tell") { answer(TELL[first.id]()); return; }
   answer((WONDER[first.id] ?? WONDER.none)());
 }

@@ -220,6 +220,34 @@ await test("the style card: change it, and cut this page the same way", {}, asyn
   assert.match(await said(p), /already cut the way the card says/);
 });
 
+await test("the numbers add up, whatever you changed first", {}, async (p) => {
+  await top(p, "#style");
+  await p.locator('[data-pick="pace"]').click();      // two more words on the page
+  await top(p, "#price");
+  await p.locator("#n").fill("40");                   // and a longer answer
+  await p.waitForTimeout(200);
+  await ask(p, "cut the pauses");
+  const [cut, now, was] = (await said(p)).match(/[\d.]+(?= s\b)/g).map(Number);
+  assert.equal(cut, 8.4);
+  assert.ok(Math.abs(was - now - cut) < 0.015, `${was} - ${now} is not ${cut}`);
+});
+
+await test("this is what is on the screen, and it is what we were talking about", {}, async (p) => {
+  await top(p, "#price");
+  await ask(p, "cut this part");
+  assert.match(await said(p), /^Cut “Price”, /);
+  await ask(p, "show me the questions");
+  await ask(p, "actually, hide it");
+  assert.equal(await hash(p), "#no-price,no-questions");
+  await top(p, "#style");
+  await ask(p, "cut it");                             // nothing was being talked about: it asks
+  assert.equal(await said(p), "Cut what?");
+  assert.match(await p.locator("[data-chips]").innerText(), /^Cut your style\n/);
+  await ask(p, "cut it to 15 seconds");               // no parts in there to point at
+  await ask(p, "cut this part");
+  assert.equal(await said(p), "This is as short as it goes.");
+});
+
 await test("the price answers any number", {}, async (p) => {
   await top(p, "#price");
   const at = async (n) => { await p.locator("#n").fill(String(n)); return [await p.locator("[data-answer]").innerText(), await p.locator(".plan[data-on]").getAttribute("data-plan"), await p.locator(".stones i[data-on]").count()]; };
@@ -423,6 +451,73 @@ await test("he never stands in front of a word, a picture or a button", {}, asyn
       return [...eval(words)(document.querySelector("#main")).filter(over).map((b) => b.t), ...[...document.querySelectorAll("#main :is(img, video, input, .btn, summary svg, .tryit i, :not(.tryit li) > button)")].filter((e) => e.checkVisibility() && !e.closest(".pin") && over(e.getBoundingClientRect())).map((e) => e.className?.baseVal ?? (e.className || e.alt || e.localName))];
     }, words);
     assert.deepEqual(on, [], `after “${text}” at ${id}`);
+  }
+  await small.close();
+});
+
+await test("while the line sweeps, he keeps off the old page and the new one", {}, async (p) => {
+  const small = await browser.newContext({ ...phone, viewport: { width: 390, height: 664 } });
+  await small.addInitScript(() => { window.drawAnyway = true; });
+  const pages = [p, await small.newPage()];
+  await p.setViewportSize({ width: 1366, height: 650 });
+  await pages[1].goto(BASE, { waitUntil: "load" });
+  await pages[1].waitForTimeout(900);
+  for (const q of pages) for (const [id, text] of [["style", "put the price first"], ["style", "cut it to 15 seconds"], ["questions", "put the price first"], ["ask", "cut the questions"]]) {
+    await q.evaluate((id) => scrollTo({ top: document.getElementById(id).getBoundingClientRect().top + scrollY - 70, behavior: "instant" }), id);
+    await q.waitForTimeout(400);
+    for (const again of [false, true]) {
+      const on = await q.evaluate(async ([words, text, again]) => {
+        const lines = () => eval(words)(document.querySelector("#main")), was = lines(), root = document.documentElement, met = {};
+        const rider = document.querySelector("[data-rider]"), card = document.querySelector("[data-panel]"), i = document.querySelector("#q");
+        if (again) document.querySelector("[data-undo]").click();
+        else { i.readOnly = false; i.value = text; document.querySelector("[data-form]").requestSubmit(); }
+        let last = performance.now(), swept = false;
+        for (const t0 = last; last - t0 < 6000 && !(swept && !root.dataset.wipe); ) {
+          const now = await new Promise(requestAnimationFrame), line = document.getAnimations().find((a) => a.effect?.pseudoElement === "::view-transition-new(sweep)");
+          if (root.dataset.wipe && line && !rider.hidden) {
+            swept = true;
+            const r = rider.getBoundingClientRect(), k = r.width / 214, floor = card.hidden ? innerHeight : card.getBoundingClientRect().top;
+            const him = { left: r.left + 14 * k, right: r.left + 200 * k, top: r.top + 33 * k, bottom: Math.min(r.top + 186 * k, floor) };
+            const x = -4 + (innerWidth + 126) * (line.effect.getComputedTiming().progress ?? 1), ahead = root.dataset.wipe === "back" ? him.right < x : him.left > x;
+            const hit = him.top < him.bottom && (ahead ? was : lines()).find((b) => b.left < him.right && b.right > him.left && b.top < him.bottom && b.bottom > him.top);
+            if (hit) met[hit.t] = (met[hit.t] ?? 0) + now - last;
+          }
+          last = now;
+        }
+        return swept ? Object.entries(met).filter(([, ms]) => ms > 150).map(([t, ms]) => `${t}: ${Math.round(ms)} ms`) : ["the line never swept"];
+      }, [words, text, again]);
+      assert.deepEqual(on, [], `“${again ? "undo of " : ""}${text}” at ${id}, ${(await q.viewportSize()).width} wide`);
+      await q.waitForTimeout(500);
+    }
+  }
+  await small.close();
+});
+
+await test("he gets out of the way of the pieces on the cutting floor, while they fall and when they lie there", {}, async (p) => {
+  const small = await browser.newContext({ ...phone, viewport: { width: 390, height: 664 } });
+  await small.addInitScript(() => { window.drawAnyway = true; });
+  const pages = [p, await small.newPage()];
+  await p.setViewportSize({ width: 1366, height: 650 });
+  await pages[1].goto(BASE, { waitUntil: "load" });
+  await pages[1].waitForTimeout(900);
+  for (const q of pages) {
+    const [fell, lies, pieces] = await q.evaluate(async () => {
+      const floor = document.querySelector("[data-floor]"), rider = document.querySelector("[data-rider]"), dock = document.querySelector(".dock");
+      const go = (into) => scrollTo({ top: floor.getBoundingClientRect().top + scrollY - dock.getBoundingClientRect().top + into, behavior: "instant" });
+      const over = () => {
+        const r = rider.getBoundingClientRect(), k = r.width / 214, him = { left: r.left + 14 * k, right: r.left + 200 * k, top: r.top + 33 * k, bottom: Math.min(r.top + 186 * k, dock.getBoundingClientRect().top) };
+        return !rider.hidden && him.bottom - him.top > 3 && [...floor.querySelectorAll("b")].some((e) => { const b = e.getBoundingClientRect(); return b.left < him.right - 3 && b.right > him.left + 3 && b.top < him.bottom - 3 && b.bottom > him.top + 3; });
+      };
+      go(floor.offsetHeight * 0.8);
+      let ms = 0, last = performance.now();
+      for (const t0 = last; last - t0 < 4000; ) { const now = await new Promise(requestAnimationFrame); if (over()) ms += now - last; last = now; }
+      const still = [];
+      for (const into of [0.5, 0.65, 0.8, 0.95]) { go(floor.offsetHeight * into); await new Promise((r) => setTimeout(r, 700)); if (over()) still.push(into); }
+      return [ms, still, floor.querySelectorAll("b").length];
+    });
+    assert.ok(pieces >= 7, `${pieces} pieces`);
+    assert.ok(fell < 450, `in front of a falling piece for ${Math.round(fell)} ms`);
+    assert.deepEqual(lies, [], "in front of one that lies there");
   }
   await small.close();
 });

@@ -43,6 +43,11 @@ Checked on 28 December 2026 against:
 | Editing by hand | Trim, reorder, change the captions, add b-roll, music and text | App Store description |
 | Why it made an edit | Tap “Why?” on any edit, and undo just that one | App Store description |
 | Working offline | The AI needs a connection. It says no more than that | App Store description, FAQ |
+| Training AI on your videos | Not with the iPhone app: the videos stay on the phone, and Anthropic doesn't train on the words and stills it gets. The computer version is different, so the answer names the iPhone app | Privacy policy |
+| Turning the AI off | In Settings. The editor keeps working | Privacy policy |
+| HD, 4K, the watermark, Free or Pro | What each plan exports, and the price | App Store |
+| The price in other places | $19.99 in US dollars. The App Store shows the local price | App Store |
+| Whether it's hard | Pick clips, say what you want, it asks when unsure | FAQ, “How does it work?” |
 | Cancelling | In your App Store account settings, 24 hours before it renews | App Store description |
 | An account | A random number per install, not linked to a name | Privacy policy |
 | Reviews | New, out since December 2026, see the App Store. The rating isn't quoted: 2 people have rated it | App Store (released 8 December 2026) |
@@ -50,6 +55,9 @@ Checked on 28 December 2026 against:
 | Posting for you | It doesn't publish without you | FAQ, “Is it going to replace me?” |
 | Its languages, its age rating | The App Store shows them. The page doesn't guess | |
 | The mascot | “A chill little cobblestone who does the boring part of your edit” | `docs/brand/brand.md` |
+| Their pages and accounts | Deleting data, terms, privacy, @_trycobble, @cobble_vid | Their own links |
+| Cookies on this page | None. It remembers light or dark if you pick one | `src/js/theme.js` |
+| Who built the page, and whether AI did | Nerodyn built it, and can answer for themselves | |
 | Anything else | It says it doesn't know, and links to support | |
 
 Questions about the page itself (“Cut 7 pauses, 8.40 s in total”) are answered with

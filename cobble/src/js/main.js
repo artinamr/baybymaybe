@@ -1,6 +1,6 @@
 // Everything on the home page that moves or answers. The page is complete without it.
 import { $, still, wide } from "./loop.js";
-import { holding, measure } from "./page.js";
+import { again, holding, measure } from "./page.js";
 import { pickTheme, themes } from "./theme.js";
 import { cut, readAddress, set, themeByHand } from "./edits.js";
 import { startDock } from "./dock.js";
@@ -32,8 +32,6 @@ else { measure(); if (location.hash) jump(location.hash.slice(1)); }
 addEventListener("hashchange", () => { const c = readAddress(); if (c) set(c, { top: true }); else if (location.hash) jump(location.hash.slice(1)); });
 
 // Read the page again whenever its size changes: fonts arriving, answers opening, a turn of the phone.
-let timer = 0;
-const again = () => { clearTimeout(timer); timer = setTimeout(measure, 60); };
 new ResizeObserver(again).observe($("#main"));
 addEventListener("resize", again);
 document.fonts?.ready.then(measure);

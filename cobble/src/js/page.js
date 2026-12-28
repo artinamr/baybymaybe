@@ -67,6 +67,9 @@ export function measure(quiet) {
   page.total = t;
   if (quiet !== true) heard.forEach((fn) => fn(page));
 }
+let timer = 0;
+/** Read it again in a moment: the window changed, or some of the words did. */
+export const again = () => { clearTimeout(timer); timer = setTimeout(measure, 60); };
 
 export const timeAt = (scroll) => {
   for (const it of page.items) if (scroll < it.s1) return it.t0 + (it.t1 - it.t0) * clamp((scroll - it.s0) / (it.s1 - it.s0 || 1));

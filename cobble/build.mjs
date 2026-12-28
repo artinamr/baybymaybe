@@ -57,6 +57,7 @@ async function build() {
     define: { __BASE__: JSON.stringify(BASE), __DEV__: String(DEV) }, loader: { ".glsl": "text" },
     metafile: true, write: false, logLevel: "warning",
   });
+  if (!DEV && js.warnings.length) throw new Error(js.warnings.map((w) => `${w.location?.file}:${w.location?.line} ${w.text}`).join("\n"));
   const chunk = (name) => {
     const hit = Object.entries(js.metafile.outputs).find(([f, o]) => o.entryPoint && path.basename(f).startsWith(`${name}-`));
     if (!hit) throw new Error(`no script called ${name}`);
@@ -124,5 +125,8 @@ if (DEV) {
   let timer, busy = false, more = false;
   const go = async () => { if (busy) { more = true; return; } busy = true; await build().catch((e) => console.error(e.message)); busy = false; if (more) { more = false; go(); } };
   const again = () => { clearTimeout(timer); timer = setTimeout(go, 80); };
-  for (const d of ["src", "public"]) (async () => { for await (const _ of watch(at(d), { recursive: true })) again(); })();
+  // Folder by folder: watching a whole tree at once loses a file when an editor saves it by
+  // putting a new one in its place. (A new folder is noticed after a restart.)
+  const dirs = (d) => [d, ...readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).flatMap((e) => dirs(path.join(d, e.name)))];
+  for (const d of ["src", "public"].flatMap((x) => dirs(at(x)))) (async () => { for await (const _ of watch(d)) again(); })();
 }

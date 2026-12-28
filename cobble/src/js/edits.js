@@ -4,6 +4,7 @@
 // the page is a link. Nothing is stored.
 import { $, $$, still } from "./loop.js";
 import { cutTo, holding, length, main, measure, page } from "./page.js";
+import { forget, remember } from "./rider.js";
 import { setTheme, theme } from "./theme.js";
 import { isEdit, orderOf, without } from "./tokens.js";
 
@@ -143,9 +144,10 @@ export async function wipe(change, back = false) {
   if (busy) { busy.skipTransition(); await busy.finished.catch(() => {}); }
   if (!root.style.getPropertyValue("--fringe")) fringe();
   root.dataset.wipe = back ? "back" : "on";
+  remember();
   const v = (busy = document.startViewTransition(change));
   v.ready.catch(() => {});
-  v.finished.catch(() => {}).then(() => { if (busy === v) { busy = null; delete root.dataset.wipe; } });
+  v.finished.catch(() => {}).then(() => { if (busy === v) { busy = null; delete root.dataset.wipe; forget(); } });
   await v.updateCallbackDone;
 }
 

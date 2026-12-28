@@ -93,13 +93,14 @@ const seat = () => ({ x: clamp(left + shown * width, wide.matches ? left : 25, p
 /** With an answer open he sits on the answer, in the nearest spot where he covers nothing. He
  *  looks for one when the answer comes and when the page has changed, not while you scroll. */
 const panel = $("[data-panel]");
-let place = null;
-export const reseat = () => { place = null; };
+let place = null, last = null;
+/** Look for a place again, as near as possible to the one he has. */
+export const reseat = () => { last = place ?? last; place = null; };
 const onPanel = () => {
-  if (dock.hidden || panel.hidden) { place = null; return null; }
+  if (dock.hidden || panel.hidden) { place = last = null; return null; }
   const r = panel.getBoundingClientRect(), a = r.left + 44, b = r.right - 44;
   const y = dock.getBoundingClientRect().top - (wide.matches ? 18 : 14) - panel.offsetHeight + 1;       // once it has risen
-  place ??= Math.round(clear(clamp(seat().x, a, b), a, b, y));
+  place ??= Math.round(clear(clamp(last ?? seat().x, a, b), a, b, y));
   return { ...seat(), x: place, y: r.top + 1, spot: place };
 };
 
@@ -176,7 +177,7 @@ export function startDock() {
 
   // On an iPhone the keyboard slides over the page instead of making room.
   const vv = window.visualViewport;
-  const lift = () => { const up = Math.max(0, innerHeight - vv.height - vv.offsetTop); dock.style.translate = up > 80 ? `0 ${-up}px` : ""; };
+  const lift = () => { const up = vv.scale > 1.01 ? 0 : innerHeight - vv.height - vv.offsetTop; dock.style.translate = up > 80 ? `0 ${-up}px` : ""; };
   vv?.addEventListener("resize", lift);
   vv?.addEventListener("scroll", lift);
 }

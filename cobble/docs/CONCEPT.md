@@ -68,6 +68,9 @@ page is now 132.83 s, down from 141.23 s." is a measurement, not a joke. Ask for
 
 ## Honest by design
 
+- “This” means what it means in any editor: the part under the playhead. “Cut this part”
+  cuts what you are looking at, “it” is the part you were just talking about, and with
+  nothing to go on the page asks, the way the app does.
 - The ask bar on this page is a small script that only knows this page. It says
   so, in the bar and in the Ask section. The app's AI is Anthropic's Claude.
 - Nothing typed here leaves the page. The site stores one thing, light or dark,

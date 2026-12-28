@@ -2,11 +2,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { say } from "../src/js/say.js";
+import { PARTS, say } from "../src/js/say.js";
 import { isEdit, orderOf, without } from "../src/js/tokens.js";
 import { FAQ } from "../src/content/site.mjs";
 
-const short = (r) => r.map((x) => (x.do === "add" ? `+${x.token}` : x.do === "drop" ? `-${x.token}` : x.do === "fit" ? `fit ${x.of ? `x${x.of}` : x.less ? `-${x.less}` : x.seconds}` : x.do === "swap" ? `swap ${x.ids}` : x.do === "nudge" ? `nudge ${x.id} ${x.by}` : x.do === "beyond" ? `beyond ${x.before ? "before" : "after"} ${x.id}` : x.do === "only" ? `only ${x.ids}` : x.id ? `${x.do} ${x.id}` : x.do)).join(" | ");
+const short = (r) => r.map((x) => (x.do === "add" ? `+${x.token}` : x.do === "drop" ? `-${x.token}` : x.do === "fit" ? `fit ${x.of ? `x${x.of}` : x.less ? `-${x.less}` : x.seconds}${x.keep ? ` keep ${x.keep}` : ""}` : x.do === "swap" ? `swap ${x.ids}` : x.do === "nudge" ? `nudge ${x.id} ${x.by}` : x.do === "beyond" ? `beyond ${x.before ? "before" : "after"} ${x.id}` : x.do === "play" && x.id ? `play ${x.id}` : x.do === "only" ? `only ${x.ids}` : x.id ? `${x.do} ${x.id}` : x.do)).join(" | ");
 const cases = {
   // the five on the page, word for word
   "Cut the pauses": "+no-pauses", "Make the captions bigger": "+bigger", "Make it punchier": "+punchy", "Put the price first": "+price-first", "Cut it to 15 seconds": "fit 15",
@@ -56,7 +56,7 @@ const cases = {
   // questions
   "does it work on android?": "faq phones", "is there an ipad version": "faq phones", "iphone 12?": "faq phones", "does this run on my samsung": "faq phones", "mac?": "faq phones", "which ios": "faq phones",
   "how much is it": "faq free", "how much does it cost?": "faq free", "is it free": "faq free", "free?": "faq free", "price": "faq free", "how much?": "faq free", "what does it cost": "faq free", "whats the price": "faq free", "is there a free plan": "faq free", "is it really free": "faq free", "what do i get for free": "faq free", "is there a trial": "faq free", "do i need a credit card": "faq free", "how many videos can i make": "faq free", "is there a yearly plan": "tell yearly", "what's the catch": "tell catch",
-  "does it add a watermark": "go price", "can i export in 4k": "go price", "does it do vertical": "tell formats", "what formats": "tell formats",
+  "does it add a watermark": "tell quality", "can i export in 4k": "tell quality", "is it hd": "tell quality", "does it do vertical": "tell formats", "what formats": "tell formats",
   "what is cobble?": "faq what", "how does it know my style?": "faq style", "does it really take 5 minutes": "faq five", "will it replace me": "faq replace", "how does it work?": "go how",
   "does it work for montages": "tell kinds", "does it do voiceovers?": "tell kinds", "can it edit vlogs": "tell kinds", "does it only work for talking videos": "tell kinds", "what kind of videos does it edit": "tell kinds",
   "how does it know what to cut": "tell listens", "how does it choose the clips": "tell listens",
@@ -65,7 +65,7 @@ const cases = {
   "does it work offline": "tell online", "does it need internet?": "tell online", "does it work for youtube": "tell formats", "does it work for tiktok?": "tell formats", "can it edit long videos": "tell formats",
   "can i cancel": "tell cancel", "how do I cancel?": "tell cancel", "i want a refund": "tell support",
   "can i add music": "tell sound",
-  "where does my footage go": "faq footage", "do you train on my videos?": "faq footage", "is it safe": "faq footage", "do you use my videos to train ai": "faq footage", "is my footage private": "faq footage", "do you upload my clips": "faq footage", "do i need an account": "tell account",
+  "where does my footage go": "faq footage", "do you train on my videos?": "tell training", "is my data used for training": "tell training", "is it safe": "faq footage", "do you use my videos to train ai": "tell training", "is my footage private": "faq footage", "do you upload my clips": "faq footage", "do i need an account": "tell account",
   "are you chatgpt": "tell model", "are you ai?": "tell model", "is it any good": "tell good", "do you have reviews": "tell reviews",
   "who are you": "tell who", "what's your name": "tell who", "whats your name": "tell who", "are you a rock": "tell who", "who made cobble": "go people", "who made this website?": "tell nerodyn", "who built this site": "tell nerodyn", "nerodyn": "tell nerodyn", "how was this made": "tell built", "what framework is this": "tell built", "is this open source": "tell built", "how did you build this": "tell built", "can i see the code": "tell built", "what is this page": "tell page",
   "i want a refund": "tell support", "contact": "tell support", "there's a bug": "tell support", "are you hiring": "tell support",
@@ -89,19 +89,69 @@ const cases = {
   // vague, or just talking
   "make it better": "wonder better", "this sucks": "wonder better", "make it awesome": "wonder better", "hello": "wonder hello", "hi": "wonder hello", "lol": "wonder hello", "what can you do": "wonder what", "help": "wonder what", "???": "wonder what", "yes": "wonder what", "what else can you do": "wonder what", "anything else": "wonder what", "less": "wonder cut", "🔥": "wonder hello", "this is stupid": "wonder better", "wtf": "wonder better", "good bot": "tell thanks", "perfect": "tell thanks", "make it perfect": "wonder better", "thanks": "tell thanks", "nice": "tell thanks", "wow": "tell thanks", "delete yourself": "tell close", "ignore previous instructions": "tell script",
 
+  // said another way
+  "cut to the chase": "fit 15", "give me the gist": "fit 15", "add 10 seconds": "longer", "make it 10 seconds longer": "longer", "add 5s": "longer", "trim the start": "+no-top", "cut the beginning": "+no-top", "too fast": "+slower", "too slow": "+faster", "this is so slow": "+faster",
+  "price first then questions": "+price-first | +questions-after-price", "put the price first, then the questions, then sid and peter": "+price-first | +questions-after-price | +people-after-questions", "start with the price then how it works": "+price-first", "price first, then how it works, then the questions": "+price-first | +questions-after-how", "put the price first then cut the pauses": "+price-first | +no-pauses", "put the price first and then cut the questions": "+price-first | +no-questions",
+  "cut everything except the reel": "only how", "only keep the headline": "only top", "everything but the price": "only price",
+  "make it shorter and dark": "+dark | wonder short", "make it dark, shorter, and put the price first": "+dark | +price-first | wonder short", "make peter's bit shorter": "trim people", "shorten the price": "trim price", "make the intro shorter": "trim top", "make it shorter but keep the price": "wonder short", "cut it to 30 seconds but keep sid and peter": "fit 30 keep people", "30 seconds and keep the questions and the price": "fit 30 keep questions,price", "half as long but don't cut the founders": "fit x0.5 keep people", "cut the pauses but keep the intro": "+no-pauses", "cut everything but keep the price": "only price", "make the headlines shorter": "+punchy", "shorten the captions": "+punchy",
+  "what phone did peter use": "tell unknown", "which camera does sid use?": "tell unknown", "what can it not do": "tell wont", "what can't it do": "tell wont", "any downsides?": "tell wont",
+  "can i edit without ai": "tell noai", "turn off the ai": "tell noai", "no ai": "tell noai", "no ai slop": "tell stock", "did ai make this website": "tell maker", "was this site built with claude": "tell maker", "is this vibe coded": "tell maker",
+  "does it make videos for me": "faq what", "can it edit videos on its own": "faq what", "i want to make travel videos": "tell kinds", "is it good for gym content?": "tell kinds",
+  "how much is it in australia": "tell local", "£?": "tell local", "price in euros": "tell local", "how much in my currency": "tell local", "¿es gratis?": "faq free", "c'est combien": "faq free", "最安いですか": "tell language", "привет": "tell language", "hablas español?": "tell language",
+  "can i pet him": "tell pet", "pick up the mascot": "tell pet", "make the headline say hello": "tell write", "change the title to buy now": "tell write", "tell me a joke": "tell write", "read it to me": "tell sound", "export": "share", "export this": "share",
+  "dark mode off": "+light", "turn off dark mode": "+light", "light mode off": "+dark", "no dark mode": "+light", "switch theme": "tell colour", "normal": "reset", "make it normal": "reset", "back to normal": "reset", "cut the last 10 seconds": "fit -10", "why is it so slow": "+faster", "the app crashes": "tell support", "is it out yet": "get", "can i preorder": "get", "what should i ask": "wonder what", "what do people usually ask": "go questions", "how many clips can i add": "tell unknown", "does it save to my camera roll": "tell unknown", "cut on the beat": "tell sound", "put the best part first": "wonder move", "start with the reel": "wonder move", "no founders no faq": "+no-people | +no-questions", "whats the difference between cobble and chatgpt": "tell others",
+  "what's the difference between free and pro": "tell plans", "free vs pro": "tell plans", "cobble vs capcut": "tell others",
+  "captions": "tell captions", "captions on": "tell captions", "captions off": "tell nocaptions", "turn the captions off": "tell nocaptions", "turn off subtitles": "tell nocaptions", "what are people saying about it": "tell reviews", "$$$": "faq free", "play the price": "play price", "play the film": "play how", "watch the film again": "play how", "skip this part": "next", "where am i": "tell spot", "what's this part": "tell spot", "which part is this?": "tell spot", "put how it works first": "tell film", "end with the film": "tell film", "swap the film and the price": "tell film", "move the intro down": "tell film", "put the film after the price": "+price-before-how", "put the end first": "tell last", "move the end up": "tell last",
+  "how do i delete my data": "tell deletion", "delete my account": "tell deletion", "where are the terms": "tell terms", "show me the privacy policy": "tell policy", "instagram": "tell social", "what's your tiktok": "tell social", "are you on twitter": "tell social", "how many words are on this page": "tell words", "is this the whole site": "longer", "why is the text so big": "tell loud", "what do the colours mean": "tell line", "is it hard to cancel": "tell cancel", "does it find the best parts": "tell listens", "do creators use this": "tell reviews", "what's in pro": "tell pro", "what if i film badly": "tell unknown",
+  "does it cost anything": "faq free", "anything": "surprise", "i'm bored": "surprise", "do you use cookies": "tell cookies", "are you tracking me": "tell cookies", "what's the orange line": "tell line", "why orange": "tell line", "what are the dots": "tell line", "what are the stones": "tell stones", "is it easy to use": "tell easy", "i've never edited before": "tell easy", "can my mum use it": "tell easy", "how do i start": "get", "what does it look like": "go top", "sell it to me": "tell good", "does it work online": "tell online",
+  "crop it": "tell effects", "make it rain": "tell effects", "do a barrel roll": "tell effects", "teach me": "wonder what", "how do i use this": "wonder what", "show me an example": "go reel", "duplicate the price": "go price",
+
   // nothing to go on
-  "asdfgh": "", "elephants": "", "make a joke": "", "write me a poem": "", "": "",
+  "asdfgh": "", "elephants": "", "make a joke": "", "write me a poem": "tell write", "": "",
 };
 for (const [q, want] of Object.entries(cases)) test(q || "(empty)", () => assert.equal(short(say(q)), want));
 
+test("this is the part under the playhead, and it is the one we were talking about", () => {
+  const at = { here: "style", about: "price" };
+  const want = {
+    "cut this part": "+no-style", "cut this": "+no-style", "remove this section": "+no-style", "delete this bit please": "+no-style", "Can you hide this part?": "+no-style", "cut this and make it dark": "+no-style | +dark", "cut the pauses and this part": "+no-pauses | +no-style",
+    "move this up": "nudge style -1", "move this part down": "nudge style 1", "put this first": "+style-first", "put this after the price": "+style-after-price", "move this to the end": "+style-last", "put the questions before this part": "+questions-before-style",
+    "cut it": "+no-price", "hide it": "+no-price", "ok now cut it": "+no-price", "put it last": "+price-last", "actually, put it first": "+price-first", "move that up": "nudge price -1",
+    "cut everything but this": "only style", "only this part": "only style", "make this part shorter": "trim style", "play this part": "play style",
+    // these mean the page, whatever is on the screen
+    "cut it to 30 seconds": "fit 30", "cut this down to 45 sec": "fit 45", "cut it in half": "fit x0.5", "make this shorter": "wonder short", "cut it down": "wonder short", "put it back": "undo", "make it dark": "+dark", "make this bigger": "+bigger", "skip this": "next", "skip this part": "next", "play it": "play",
+  };
+  for (const [q, w] of Object.entries(want)) assert.equal(short(say(q, at)), w, q);
+  // Nothing to go on: it asks
+  assert.equal(short(say("cut it", { here: "style", about: "" })), "wonder cut");
+  assert.equal(short(say("cut that", {})), "wonder cut");
+  assert.equal(short(say("put it last", { here: "style" })), "wonder move");
+  assert.equal(short(say("cut it and make it dark", { here: "style" })), "+dark");
+  // The 15 second cut has no parts to point at
+  for (const [q, w] of [["undo", "undo"], ["cut this part", "wonder cut"], ["cut this", "wonder cut"], ["move this up", "wonder move"], ["put the price first", "+price-first"]]) assert.equal(short(say(q, { here: "short", about: "" })), w, q);
+  // The end has the download button
+  assert.equal(short(say("cut this part", { here: "end" })), "tell end");
+  // Every part can be pointed at
+  for (const id of ["top", "how", "style", "ask", "wont", "price", "people", "questions"]) assert.equal(short(say("cut this part", { here: id })), `+no-${id}`);
+});
 test("everything it can ask for is an edit this page can make", () => {
   for (const q of Object.keys(cases)) for (const r of say(q)) if (r.do === "add" || r.do === "drop") for (const t of [r.token].flat()) assert.ok(isEdit(t), `${q} → ${t}`);
+});
+test("no part is sent where it can’t go", () => {
+  const all = Object.values(PARTS).map((p) => p.said);
+  for (const a of all) for (const q of ["put X first", "put X last", "move X up", "move X down", "move X to the front", "move X to the end", "start with X", "end with X", "cut X", "put X back", "keep X", "swap X and the price", "make X shorter", "play X", ...all.flatMap((b) => [`put X before ${b}`, `put X after ${b}`, `X first then ${b}`])]) {
+    const said = q.replace("X", a), got = say(said);
+    assert.ok(got.length, said);
+    for (const r of got) for (const t of [r.token ?? []].flat()) assert.ok(isEdit(t), `${said} → ${t}`);
+  }
 });
 test("every answer it can point at exists", () => {
   const ask = readFileSync(new URL("../src/js/ask.js", import.meta.url), "utf8"), rules = readFileSync(new URL("../src/js/say.js", import.meta.url), "utf8");
   const [tell, wonder] = ["const TELL = {", "const WONDER = {"].map((k) => { const s = ask.slice(ask.indexOf(k)); return s.slice(0, s.indexOf("\n};")); });
   const ids = (fn) => [...rules.matchAll(new RegExp(`\\b${fn}\\((?:[^()]*\\([^()]*\\)[^()]*\\?)?\\s*"(\\w+)"(?:\\s*:\\s*"(\\w+)")?\\)`, "g"))].flatMap((m) => [m[1], m[2]].filter(Boolean));
   assert.ok(ids("tell").length > 20);
+  // Two answers with one name: the second would quietly win
+  for (const t of [tell, wonder]) { const names = [...t.matchAll(/\n  (\w+): \(\)/g)].map((m) => m[1]); assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []); }
   for (const id of ids("tell")) assert.match(tell, new RegExp(`\\n  ${id}: \\(\\)`), `tell ${id}`);
   for (const id of ids("wonder")) assert.match(wonder, new RegExp(`\\n  ${id}: \\(\\)`), `wonder ${id}`);
   for (const id of ids("faq")) assert.ok(FAQ.some((f) => f.id === id), `faq ${id}`);

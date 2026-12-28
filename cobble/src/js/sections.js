@@ -6,9 +6,9 @@ import { PRICE, usd } from "../content/site.mjs";
 import { $, $$, mix, onFrame, still, wake } from "./loop.js";
 import { apply } from "./ask.js";
 import { cut, onCut } from "./edits.js";
-import { onMeasure, page } from "./page.js";
+import { again as remeasure, onMeasure, page } from "./page.js";
 import { hull, outline, pebble, world } from "./physics.js";
-import { mood, sit, stale } from "./rider.js";
+import { avoid, mood, sit } from "./rider.js";
 import { PARTS } from "./say.js";
 
 /** Call fn once, the first time this much of an element is on screen. */
@@ -52,6 +52,7 @@ function card() {
     if (o && out) o.textContent = out;
     for (const n of [el, k === "pace" ? o : null]) if (n) { delete n.dataset.new; void n.offsetWidth; n.dataset.new = ""; }
     set();
+    remeasure();                                       // "second and a half" takes longer to read than "three seconds"
   };
   for (const el of $$("[data-pick]")) {
     el.addEventListener("click", () => turn(el));
@@ -80,7 +81,7 @@ function price() {
     stones.forEach((s, i) => { s.toggleAttribute("data-on", i < v); s.toggleAttribute("data-free", i < Math.min(v, PRICE.freeVideos)); });
     plans.forEach((p) => p.toggleAttribute("data-on", p.dataset.plan === (pro ? "pro" : "free")));
     const s = !pro ? "Free covers that. You pay nothing." : v <= PRICE.proVideos ? `That’s Pro, ${usd(PRICE.pro)} a month. About ${each(v)} a video.` : `Pro stops at ${PRICE.proVideos} AI videos a month. Editing by hand has no limit.`;
-    if (s !== last) says.textContent = last = s;
+    if (s !== last) { says.textContent = last = s; remeasure(); }
     n.setAttribute("aria-valuetext", `${v} video${v === 1 ? "" : "s"} a month`);
   };
   box.hidden = false;
@@ -161,13 +162,23 @@ function floor() {
     if (still.matches) { for (let i = 0; i < 1500 && !pile.asleep; i++) pile.tick(1 / 120); put(); sleepy = true; }
     wake();
   };
-  const put = () => { for (const s of stones) if (s.el) s.el.style.transform = `translate(${(s.x - s.el.offsetWidth / 2).toFixed(1)}px, ${(s.y - s.el.offsetHeight / 2).toFixed(1)}px) rotate(${s.a.toFixed(4)}rad)`; };
+  const put = () => { for (const s of stones) s.el.style.transform = `translate(${(s.x - s.el.offsetWidth / 2).toFixed(1)}px, ${(s.y - s.el.offsetHeight / 2).toFixed(1)}px) rotate(${s.a.toFixed(4)}rad)`; };
   const place = () => { const r = box.getBoundingClientRect(); top = r.top; left = r.left; };
+  // He gets out of the way of these as they fall, not only once they have landed.
+  avoid(() => {
+    if (!pile || !box.offsetParent) return [];
+    place();
+    if (top > innerHeight || top + H < 0) return [];
+    return stones.map(({ wp }) => {
+      const x = wp.map((p) => p[0]), y = wp.map((p) => p[1]);
+      return [left + Math.min(...x), top + Math.max(edge, Math.min(...y)), left + Math.max(...x), top + Math.max(...y)];
+    }).filter(([, t, , b]) => b > t);
+  });
   onFrame((_, dt) => {
     if (!pile || sleepy) return false;
     const on = pile.tick(dt);
     put();
-    if (!on) { sleepy = true; stale(); }
+    if (!on) sleepy = true;
     return on;
   });
   once(box, 0.35, () => { seen = true; build(); });
