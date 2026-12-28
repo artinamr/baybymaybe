@@ -202,7 +202,7 @@ export function StoryFilm() {
             <source
               type="image/avif"
               srcSet={`${STILL}1280.avif 1280w, ${STILL}1920.avif 1920w`}
-              sizes="(max-width: 760px), (max-aspect-ratio: 4/5) max(102vw, 120vh), max(102vw, 182vh)"
+              sizes="((max-width: 760px) and (max-aspect-ratio: 5/4)) or (max-aspect-ratio: 4/5) max(102vw, 120vh), max(102vw, 182vh)"
             />
             <img src={`${STILL}1600.jpg`} alt="" width={1920} height={1080} fetchPriority="high" />
           </picture>

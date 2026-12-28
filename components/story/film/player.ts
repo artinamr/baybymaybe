@@ -466,7 +466,7 @@ export class Player {
     // (On the start screen the lamp is what lives. Where there is a sharp still of a rest, the film stands on that very picture.)
     const pin = (this.pin = n.t === null ? (this.stills?.at(reel.frame(t0)) ?? -1) : -1);
     const stand = pin >= 0 ? reel.time(this.stills!.frame(pin)) - t0 : null;
-    const drift = still || this.mode !== "film" || n.t !== null ? 0 : this.creep.step(dt, moving, reel.creep(t0), t0, reel.length - t0, stand);
+    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, reel.creep(t0), t0, reel.length - t0, stand);
     const t = Math.min(reel.length, Math.max(-reel.before, t0 + drift));
     const x = reel.frame(t);
     const from = this.x < 0 ? x : this.x;

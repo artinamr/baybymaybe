@@ -170,6 +170,8 @@ html[data-st-paper] .st-bar {
   inset: 0;
   z-index: 40;
   display: grid;
+  /* (No wider for a word that is: see the title.) */
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   padding: 90px var(--g) 70px;
   color: var(--st-fg);
@@ -202,6 +204,7 @@ html[data-st-paper] .st-bar {
   will-change: transform;
   max-width: 820px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
 }
 .st-door-k {
@@ -225,13 +228,15 @@ html[data-st-paper] .st-bar {
   line-height: 0.9;
   letter-spacing: -0.05em;
   margin-left: -0.05em;
+  /* (On one line, whatever the font: the one that stands in until Inter comes is a little wider, and would break it.) */
+  white-space: nowrap;
 }
 .st-door-l {
   margin-top: 30px;
   font-size: clamp(18px, 1.6vw, 22px);
   line-height: 1.45;
   color: var(--st-dim);
-  max-width: 34ch;
+  max-width: 21.2em;
 }
 .st-door-go {
   margin-top: 44px;
@@ -1210,8 +1215,73 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   word-break: break-word;
 }
 
+/* ---- a phone held sideways, or any window as low as that ------------------- */
+@media (max-height: 620px) and (min-aspect-ratio: 5/4) {
+  .st-door {
+    padding: 66px var(--g) 22px;
+  }
+  .st-door-k {
+    margin-bottom: 14px;
+  }
+  .st-door-t {
+    font-size: min(10vw, 19vh);
+  }
+  .st-door-l {
+    margin-top: 16px;
+    font-size: 16px;
+    max-width: 25em;
+  }
+  .st-door-go {
+    margin-top: 22px;
+  }
+  .st-btn {
+    height: 46px;
+    font-size: 15px;
+  }
+  .st-door-how {
+    margin-top: 14px;
+  }
+  .st-door-read {
+    margin-top: 10px;
+  }
+  .st-door-load {
+    bottom: -24px;
+  }
+}
+@media (max-height: 440px) and (min-aspect-ratio: 5/4) {
+  /* (The lamp hangs where the chips' words would be.) */
+  .st-bar .st-chip-l {
+    display: none;
+  }
+  .st-bar .st-chip {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .st-count {
+    top: 14px;
+    right: calc(var(--g) + 98px);
+    padding: 5px 14px;
+  }
+  .st-count-n {
+    font-size: 24px;
+  }
+  .st-door-how:not(.st-door-sorry) {
+    display: none;
+  }
+  .st-door-read {
+    margin-top: 14px;
+  }
+}
+/* (The pictures leave their left calm, not so many pixels of it.) */
+@media (max-width: 1100px) and (min-aspect-ratio: 5/4) {
+  .st-card:not([data-ch="turn"]) :is(.st-l, .st-fact) {
+    max-width: 40vw;
+  }
+}
+
 /* ---- phones: the words become a sheet at the bottom ----------------------- */
-@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+@media (max-width: 760px) and (max-aspect-ratio: 5/4), (max-aspect-ratio: 4/5) {
   .st-bar {
     height: 58px;
   }
@@ -1226,10 +1296,14 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   }
   .st-door {
     align-items: end;
-    padding-bottom: 110px;
+    padding-bottom: 88px;
   }
+  /* (All of the line, between the page's margins.) */
   .st-door-t {
-    font-size: clamp(54px, 17vw, 96px);
+    font-size: min(96px, (100vw - 2 * var(--g)) / 5.6);
+  }
+  .st-door-l {
+    font-size: 17px;
   }
   .st-door-go {
     margin-top: 34px;

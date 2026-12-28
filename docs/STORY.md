@@ -154,7 +154,7 @@ what the page plays, in `public/story/`:
 started again (finished parts are kept in `--work`), and only parts whose
 pictures changed are made again. `python tools/film/encode.py --help` has the
 rest. The page needs no rebuild for a new film, only the new files; when they
-are committed, take `/public/story/` out of `.gitignore`.
+are committed, take the lines for `/public/story/` out of `.gitignore`.
 
 What goes with the film, each in a folder of its own:
 
