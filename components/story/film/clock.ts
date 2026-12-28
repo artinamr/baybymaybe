@@ -1,5 +1,5 @@
 import Lenis from "lenis";
-import { FILM_LEN, RESTS, capAt, dwellAt, travelDuration } from "../timeline";
+import { FILM_LEN, RESTS, capAt, dwellAt, journey, travelDuration } from "../timeline";
 import { events, film } from "../store";
 import { spring } from "./ease";
 
@@ -360,7 +360,7 @@ export class Clock {
       // (The picture is waiting for footage: so does the journey.)
       a.t0 += dt * 1000 * film.wait;
       const k = Math.min(1, Math.max(0, (now - a.t0) / a.dur));
-      const P = a.from + (a.to - a.from) * cruise(k, Math.min(0.4, 800 / a.dur));
+      const P = a.from + (a.to - a.from) * journey(k, a.dur);
       lenis.scrollTo(this.y(P), { immediate: true, force: true });
       if (k >= 1) {
         a.phase = "hold";
@@ -370,9 +370,3 @@ export class Clock {
   }
 }
 
-/** From 0 to 1: gently off, then at one steady pace, and gently in (`r`: the share of the time each end takes). */
-function cruise(k: number, r: number): number {
-  const end = (x: number) => r * x * x * x * (1 - x / 2);
-  const way = k < r ? end(k / r) : k > 1 - r ? 1 - r - end((1 - k) / r) : k - r / 2;
-  return way / (1 - r);
-}

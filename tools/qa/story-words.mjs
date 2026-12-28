@@ -4,7 +4,7 @@
 // contrast, at the worst 3% of the pixels its words stand on. FAIL: under 4.5 to 1, or
 // under 3 to 1 for large type (24 px and up). The film's own words ask for more
 // (low: a title under 4.5 to 1, the line under it below 6 to 1).
-// usage: node tools/qa/story-words.mjs <base> [part/of=1/1] [step=0.2] [W=1024] [H=640]
+// usage: node tools/qa/story-words.mjs <base> [part/of=1/1] [step=0.2] [W=1024] [H=640]     (env: FROM, TO: only this stretch)
 // (serve a plain build of out/ first; "1/2" and "2/2" can run side by side)
 import puppeteer from "puppeteer-core";
 
@@ -44,7 +44,8 @@ await page.evaluate(
   }
 );
 const places = [];
-for (let P = 0.18; P < 28; P += +step) places.push(+P.toFixed(2));
+// (As far as the page's paper, whose own words are none of the film's.)
+for (let P = +(process.env.FROM || 0.18); P < +(process.env.TO || 29.1); P += +step) places.push(+P.toFixed(2));
 let texts = 0;
 let bad = 0;
 let low = 0;

@@ -92,16 +92,17 @@ export const lightAt = (P: number) => LIGHT.some(([a, b]) => P >= a && P < b);
  * always has its words fully in.
  */
 const STOPS: [number, number][] = [
-  [0, 1.0], [0.58, 2.6], [1.44, 2.6], [2.06, 3.0],
+  [0, 1.0], [0.58, 2.6], [1.44, 2.6], [2.06, 4.7],
   // (3.75: the finding has taken the line's place, and this is the time to read it.)
-  [2.43, 3.4], [3.2, 3.6], [3.75, 3.0], [4.36, 3.6],
+  [2.43, 3.4], [3.2, 4.2], [3.75, 4.3], [4.36, 3.6],
   [5.34, 3.4], [5.98, 2.4], [6.94, 2.6], [7.49, 3.4],
   [8.44, 3.2], [9.14, 2.2], [9.73, 2.4], [10.25, 3.0],
   [11.6, 3.8], [12.62, 3.8],
   [13.9, 3.8], [14.88, 3.2],
   [15.38, 4.0], [15.76, 2.2], [17.21, 2.6], [17.98, 4.0],
-  [18.45, 3.4], [19.01, 1.8],
-  [20.27, 3.8], [21.17, 3.8],
+  [18.45, 4.8], [19.01, 1.8],
+  // (20.27: the reply in the picture wants reading too.)
+  [20.27, 5.6], [21.17, 3.8],
   [22.15, 3.8], [22.82, 2.4], [23.5, 3.2],
   [24.65, 3.6], [25.5, 3.6],
   // (The person beside the lit lamp, to read; then the door open and the way home, without a word on it.)
@@ -151,6 +152,15 @@ export function travelDuration(from: number, to: number): number {
   const distance = to - from;
   const seconds = paceAt((from + to) * 0.5);
   return Math.max(1200, distance * seconds * 1000 - Math.max(0, distance - 1) * 900);
+}
+
+/** ...and how far it has come, `k` of the way through its time: gently off, then at one steady pace, and gently in. */
+export function journey(k: number, ms: number): number {
+  // (The share of the time each end takes.)
+  const r = Math.min(0.4, 800 / ms);
+  const end = (x: number) => r * x * x * x * (1 - x / 2);
+  const way = k < r ? end(k / r) : k > 1 - r ? 1 - r - end((1 - k) / r) : k - r / 2;
+  return way / (1 - r);
 }
 
 /** Look-dev (`?at=`): which window is open at P (for the overlay's initial state). */

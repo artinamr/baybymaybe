@@ -292,7 +292,10 @@ Scrolling sets the film clock `P`, in screens. Play, the arrow keys and
 chapter selection use the same positions. The pointer carries a light by
 night, and hovering a part says what it is in a business.
 `lib/storyLength.ts` works out the length the home page quotes ("a
-five-minute film") from the rests: check it after changing them.
+five-minute film") from the rests: check it after changing them. Played by
+itself, every card stands for at least 0.8 seconds and 0.28 more for each of
+its words (`film-units.mjs` works it out from the rests, their holds and the
+pace, and fails if one falls short).
 
 ## Checking it
 

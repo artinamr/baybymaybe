@@ -29,7 +29,8 @@ const { Reel } = await film("film/reel");
 const { STRAIGHT, Sway } = await film("film/sway");
 const { COUNTS, SECONDS, at, minuteAt } = await film("film/script");
 const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
-const { CARDS, FILM_LEN, RESTS, SPANS, cardOn, dwellAt, travelDuration } = await film("timeline");
+const { CARDS, FACT_DELAY, FILM_LEN, RESTS, SPANS, cardOn, dwellAt, journey, travelDuration } = await film("timeline");
+const { CHAPTERS } = await import(new URL("content/story.ts", root).href);
 
 let fails = 0;
 const ok = (c, m) => {
@@ -352,6 +353,34 @@ if (doc) {
   console.log(`  cards with no rest to read them at: ${unread.map((c) => `${c.id} ${c.part}`).join(", ") || "none"}`);
   let ms = 0;
   for (let i = 0; i < RESTS.length; i++) ms += dwellAt(RESTS[i]) * 1000 + (i ? travelDuration(RESTS[i - 1], RESTS[i]) : 0);
-  ok(Math.round(ms / 60000) === 5, `it plays by itself in ${(ms / 60000).toFixed(2)} minutes ("a five-minute film")`);
+  ok(Math.round(ms / 60000) === 5 && ms <= 300000, `it plays by itself in ${(ms / 60000).toFixed(2)} minutes ("a five-minute film")`);
+}
+
+/* ---- time to read, when it plays by itself ---- */
+{
+  // Where the film is, sixty times a second, from rest to rest.
+  const at = [];
+  for (let i = 0; i < RESTS.length - 1; i++) {
+    const [a, b] = [RESTS[i], RESTS[i + 1]];
+    for (let k = 0; k < dwellAt(a) * 60; k++) at.push(a);
+    const ms = travelDuration(a, b);
+    for (let k = 0; k < (ms / 1000) * 60; k++) at.push(a + (b - a) * journey(k / ((ms / 1000) * 60), ms));
+  }
+  const secs = (a, b) => at.filter((p) => p >= a && p < b).length / 60;
+  const words = (s = "") => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
+  // (How they come up: app/story/story.css, st-rise and st-up; a word is as good as there after six tenths of a second.)
+  const rows = [];
+  for (const c of CARDS) {
+    const { title, line, beat, fact } = CHAPTERS.find((k) => k.id === c.id);
+    const main = c.part === "main";
+    const n = words(main ? title : beat);
+    const up = Math.max(0.09 + 0.046 * (n - 1) + 0.62, main && line ? 0.42 + 0.54 : 0);
+    const cut = main && fact ? c.in + FACT_DELAY : c.out;
+    rows.push([`${c.id} ${c.part}`, n + (main ? words(line) : 0), secs(c.in, cut) - up]);
+    if (cut < c.out) rows.push([`${c.id} finding`, words(fact.text), secs(cut, c.out) - 0.26 - 0.54]);
+  }
+  const spare = rows.map(([name, n, up]) => [up - 0.8 - 0.28 * n, `${name}: ${n} words, up for ${up.toFixed(1)} s of the ${(0.8 + 0.28 * n).toFixed(1)} they need`]).sort((a, b) => a[0] - b[0]);
+  ok(spare[0][0] >= 0, `every card stands long enough to be read as it plays by itself (0.8 s and 0.28 s a word); the closest: ${spare[0][1]}`);
+  for (const [, m] of spare.filter((r) => r[0] < 0).slice(1)) console.log(`  also short: ${m}`);
 }
 process.exit(fails ? 1 : 0);
