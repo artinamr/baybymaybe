@@ -83,7 +83,7 @@ def wheel(t):
     t = np.asarray(t, float)
     d = STILL - LET_GO
     w = np.clip(t - LET_GO, 0, d)
-    return 0.95 * (np.minimum(t, LET_GO) + w - w * w / d + w ** 3 / (3 * d * d))
+    return 0.94 * (np.minimum(t, LET_GO) + w - w * w / d + w ** 3 / (3 * d * d))
 
 
 # --- the film's own time of day (hours after the first midnight) -------------

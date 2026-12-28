@@ -25,6 +25,7 @@ FLOOR = 0.9
 HUB = np.array([0.0, -1.6, FLOOR + 1.25])
 GRIP_R = 0.72          # the middles of the grips stand on this circle
 GRIP_T = 0.019         # half a grip's thickness
+ANKLE, HEEL, BALL = 0.073, -0.046, 0.128      # the ankle's height over the bare sole; the heel's and the ball's places from it
 HAND_R = 0.688         # the hands hold them a little nearer the rim (a grip runs from 0.635 to 0.805)
 CYCLE = math.pi        # the two hands' work repeats every half turn of the wheel
 
@@ -225,7 +226,7 @@ class Fig:
         g = self.g = rig()
         self.L = np.tile(np.eye(3), (g.n, 1, 1))
         self.root = g.head[0].copy()
-        self.reach, self.bent, self.elbow = {}, {}, {}
+        self.reach, self.bent, self.elbow, self.girdle, self.now = {}, {}, {}, {}, {}
 
     # --- where a bone is now
     def at(self, name):
@@ -262,16 +263,19 @@ class Fig:
         """tilt: forward; roll: right hip down; yaw: to the left."""
         r = math.radians
         self.root = np.asarray(pos, float)
+        self.now["p"] = np.array([*pos, yaw, tilt, roll], float)
         self.L[0] = rz(r(yaw)) @ ry(r(roll)) @ rx(-r(tilt))
 
     def spine(self, flex=0.0, side=0.0, turn=0.0):
         """flex: forward; side: towards the right; turn: to the left."""
         r = math.radians
+        self.now["sp"] = np.array([flex, side, turn], float)
         for b, f, s, t in zip(SPINE, FLEX, SIDE, TURN):
             self.L[self.g.i[b]] = rz(r(turn * t)) @ ry(r(side * s)) @ rx(-r(flex * f))
 
     def neck(self, flex=0.0, side=0.0, turn=0.0):
         r = math.radians
+        self.now["nk"] = np.array([flex, side, turn], float)
         for b, f, t in zip(NECK, NFLEX, NTURN):
             self.L[self.g.i[b]] = rz(r(turn * t)) @ ry(r(side * t)) @ rx(-r(flex * f))
 
@@ -317,6 +321,7 @@ class Fig:
                 far = soft(D / (l1 + l2), 0.70, 1.0)
                 u = (up or 0.0) + rhythm * (26 * soft(lift, 35, 165) * (0.55 + 0.45 * far) - 3 * soft(lift, 40, 0) * far)
                 w = (fwd or 0.0) + rhythm * (20 * max(q[1], 0) * (0.35 + 0.65 * far) + 14 * max(-k * q[0], 0) - 12 * max(-q[1], 0))
+        self.girdle[s] = (u, w)
         self.reach[s] = D / (l1 + l2)
         D2 = min(D, (l1 + l2) * most)
         a = d / D
@@ -324,8 +329,14 @@ class Fig:
         o = unit(hint - a * float(a @ hint))
         x = (D2 * D2 + l1 * l1 - l2 * l2) / (2 * D2)
         y = math.sqrt(max(l1 * l1 - x * x, 0.0))
-        U, F = a * x + o * y, a * (D2 - x) - o * y
-        n = cross(o, a)
+        self._arm(s, S, a * x + o * y, a * (D2 - x) - o * y, cross(o, a), np.asarray(handR, float))
+
+    def _arm(self, s, S, U, F, n, handR):
+        """Turn the arm's bones so the upper arm lies along U, the forearm along F, the elbow's hinge along n and the hand is turned handR."""
+        g = self.g
+        a1, a2, f1, f2, h = (g.i[f"{b}_{s}"] for b in ("arm1", "arm2", "fore1", "fore2", "hand"))
+        u0, v0 = g.head[f1] - g.head[a1], g.head[h] - g.head[f1]
+        n0 = unit(cross(u0, v0))
         Ru = frame(U, n) @ frame(u0, n0).T
         Rf = frame(F, n) @ frame(v0, n0).T
         # the upper arm: swing at the shoulder, its turn spread along it
@@ -336,16 +347,55 @@ class Fig:
         self.L[a1] = Q @ about(ax, -t * 0.62)
         self.L[a2] = about(ax, t * 0.62)
         # the forearm: hinge, then the turn of the hand carried down it
-        self.L[f1] = np.eye(3)
         Re = Ru.T @ Rf
         fx = unit(v0)
-        H = Rf.T @ np.asarray(handR, float)
+        H = Rf.T @ handR
         t = twist_about(H, fx)
         self.L[f1] = Re @ about(fx, t * 0.30)
         self.L[f2] = about(fx, t * 0.58)
         self.L[h] = about(fx, -t * 0.88) @ H
-        self.bent[s] = (U, F, H, t)
+        self.bent[s] = (U, F, H, t, n, handR)
         self.elbow[s] = S + U
+
+    def arm_by(self, s, a):
+        """The arm by its joints (degrees): blade up, blade forward; arm forward, arm out, arm turned in; elbow; palm turned down; wrist towards the palm, wrist towards the little finger."""
+        g, r, k = self.g, math.radians, (1 if s == "r" else -1)
+        self.shoulder(s, a[0], a[1])
+        self.girdle[s] = (a[0], a[1])
+        S = self.pos(f"arm1_{s}")
+        a1, f1, h = (g.i[f"{b}_{s}"] for b in ("arm1", "fore1", "hand"))
+        l1, l2 = np.linalg.norm(g.head[f1] - g.head[a1]), np.linalg.norm(g.head[h] - g.head[f1])
+        M = self.at("spine5")[0] @ rx(r(a[2])) @ ry(-k * r(a[3]))
+        U = M @ np.array([0, 0, -1.0])
+        n = about(U, -k * r(a[4])) @ M[:, 0]
+        V = about(n, r(max(a[5], 1.0))) @ U
+        T0 = cross(n, V)
+        N0 = cross(T0, V) if s == "r" else cross(V, T0)
+        Q0 = np.stack([V, N0, T0], 1)
+        c, d = r(a[7]), r(a[8])
+        p = -r(a[6])
+        X = np.array([[1, 0, 0], [0, math.cos(p), -math.sin(p)], [0, math.sin(p), math.cos(p)]])
+        Z = np.array([[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]])
+        Y = np.array([[math.cos(d), 0, math.sin(d)], [0, 1, 0], [-math.sin(d), 0, math.cos(d)]])
+        e = g.hand[s]
+        self._arm(s, S, U * l1, V * l2, n, Q0 @ X @ Z @ Y @ np.stack([e["F"], e["N"], e["T"]], 1).T)
+
+    def arm_read(self, s):
+        """The same nine numbers, read back from an arm that was told where to put its hand."""
+        g, k = self.g, (1 if s == "r" else -1)
+        U, F, _, _, n, handR = self.bent[s]
+        C = self.at("spine5")[0]
+        u = C.T @ unit(U)
+        V, n = unit(F), unit(n)
+        out = math.asin(np.clip(k * u[0], -1, 1))
+        fwd = math.atan2(u[1], -u[2])
+        M = C @ rx(fwd) @ ry(-k * out)
+        rot = -k * math.atan2(float(cross(M[:, 0], n) @ unit(U)), float(M[:, 0] @ n))
+        T0 = cross(n, V)
+        N0 = cross(T0, V) if s == "r" else cross(V, T0)
+        e = g.hand[s]
+        W = np.stack([V, N0, T0], 1).T @ handR @ np.stack([e["F"], e["N"], e["T"]], 1)
+        return np.array([*self.girdle[s], *np.degrees([fwd, out, rot, math.acos(np.clip(unit(U) @ V, -1, 1)), -math.atan2(W[2, 1], W[1, 1]), -math.asin(np.clip(W[0, 1], -1, 1)), math.atan2(W[0, 2], W[0, 0])])])
 
     def ease(self, s):
         """How the arm is bent, in degrees: elbow, forearm (+ palm down, - palm up, 0 a handshake), wrist towards the palm, wrist towards the little finger."""
@@ -353,7 +403,7 @@ class Fig:
         a1, f1, h = (g.i[f"{b}_{s}"] for b in ("arm1", "fore1", "hand"))
         u0, v0 = g.head[f1] - g.head[a1], g.head[h] - g.head[f1]
         n0, v = unit(cross(u0, v0)), unit(v0)
-        U, F, H, t = self.bent[s]
+        U, F, H, t = self.bent[s][:4]
         up, T = cross(n0, v), g.hand[s]["T"]
         at0 = math.atan2(float(v @ cross(up, T)), float(up @ T))
         pro = -k * (at0 + t)
@@ -366,10 +416,11 @@ class Fig:
         return np.degrees([elbow, pro, math.asin(np.clip(f @ N, -1, 1)) - math.asin(np.clip(v @ N, -1, 1)) * 0, -math.atan2(f @ T, f @ v)])
 
     # --- hands
-    def fingers(self, s, curl, thumb=(0, 0, 0), spread=0.0):
+    def fingers(self, s, curl, thumb=(0, 0, 0, 0), spread=0.0):
         """curl: one row (knuckle, middle, end) of degrees for all four fingers, or four rows from the first finger to the little one."""
         h, g, r = self.g.hand[s], self.g, math.radians
         C = np.broadcast_to(np.asarray(curl, float), (4, 3))
+        self.now["h" + s] = np.array([*C.reshape(-1), *thumb, spread], float)
         for k in range(4):
             f = k + 2
             j = [g.H(f"f{f}{m}_{s}") for m in (1, 2, 3)] + [g.tail[g.i[f"f{f}3_{s}"]]]
@@ -383,7 +434,6 @@ class Fig:
         j = [g.H(f"f1{m}_{s}") for m in (1, 2, 3)] + [g.tail[g.i[f"f13_{s}"]]]
         # The thumb: first swung in front of the palm (the fourth number), then bent across it.
         ax = unit(cross(unit(j[3] - j[0]), unit(h["N"] * 0.75 - h["T"] * 0.65)))
-        thumb = tuple(thumb) + (0,) * (4 - len(thumb))
         self.L[g.i[f"f11_{s}"]] = about(cross(h["T"], h["N"]), r(thumb[3])) @ about(ax, r(thumb[0]))
         self.L[g.i[f"f12_{s}"]] = about(ax, r(thumb[1]))
         self.L[g.i[f"f13_{s}"]] = about(ax, r(thumb[2]))
@@ -427,6 +477,25 @@ class Fig:
         self.L[tb] = rx(math.radians(toe))
         self.knee_now = getattr(self, "knee_now", {})
         self.knee_now[s] = S + U
+
+    def foot(self, s, a):
+        """
+        A foot on the floor: where the ankle stands over it when it is flat (x, y),
+        how far the whole foot is lifted, its yaw, how far it is rolled (+ onto the
+        heel, - onto the ball) and how far the knee turns out from the foot (degrees).
+        The point it rolls on stays where it is.
+        """
+        r = math.radians
+        x, y, up, yaw, roll, out = a
+        self.now["f" + s] = np.array(a, float)
+        A = np.array([x, y, FLOOR + self.g.sole + ANKLE])
+        Z = rz(r(yaw))
+        R = Z @ rx(r(roll))
+        # (on the ball the toes stay flat: the foot turns about the toe joint)
+        p = np.array([0, HEEL, -ANKLE - self.g.sole]) if roll > 0 else np.array([0, BALL, -ANKLE + 0.024])
+        w = 1.0 - soft(up, 0.0, 0.05)
+        q = r(yaw + (out if s == "l" else -out))
+        self.leg(s, A + Z @ p - R @ p + np.array([0, 0, up]), R, (-math.sin(q), math.cos(q), 0.0), toe=min(max(-roll, 0.0), 50.0) * w + 6 * (1 - w))
 
     def done(self, cloth=()):
         return Pose(self.root.copy(), quat(self.L), cloth)
@@ -575,7 +644,7 @@ def _at_helm(th, c):
         hands[s] = mid
     # the feet stay where they are
     for s, (x, y, yaw) in FEET.items():
-        f.leg(s, (x, y, FLOOR + rig().sole + 0.073), rz(r(yaw)), (math.sin(r(-yaw)), math.cos(r(yaw)), 0.0))
+        f.foot(s, (x, y, 0, yaw, 0, 0))
     # the head follows the work, a little behind it
     w = 0.5 + 0.5 * math.sin(r(2 * (th - 52)))
     eye = f.pos("head") + np.array([0, 0.06, 0.08])
@@ -589,3 +658,62 @@ def helm(theta):
     f = _at_helm(th, wave("helm", th / 180.0))
     helm.last = f
     return f.done([("helm", th / 180.0, 1.0)])
+
+
+# --------------------------------------------------------------------------
+# a body told by its joints, so that one posture can become another
+# --------------------------------------------------------------------------
+# p: pelvis (x y z, yaw tilt roll); sp, nk: spine and neck (flex side turn);
+# ar al: the arms' nine angles; hr hl: the hands; fr fl: the feet.
+def _state(f):
+    S = dict(f.now)
+    for s in "rl":
+        S["a" + s] = f.arm_read(s)
+    return S
+
+
+def _build(S):
+    f = Fig()
+    f.pelvis(S["p"][:3], *S["p"][3:])
+    f.spine(*S["sp"])
+    f.neck(*S["nk"])
+    for s in "rl":
+        h = S["h" + s]
+        f.arm_by(s, S["a" + s])
+        f.fingers(s, h[:12].reshape(4, 3), h[12:16], h[16])
+        f.foot(s, S["f" + s])
+    return f
+
+
+def _to(a, b, w):
+    """From state a towards b; w is one number, or one for each part ("" for the rest)."""
+    g = (lambda k: w) if not isinstance(w, dict) else (lambda k: w.get(k, w.get("", 0.0)))
+    return {k: a[k] * (1 - g(k)) + b[k] * g(k) for k in a}
+
+
+def _path(t, T, V):
+    """Through the values V at the times T, smoothly, never past them."""
+    T, V = np.asarray(T, float), np.asarray(V, float)
+    if t <= T[0]:
+        return V[0]
+    if t >= T[-1]:
+        return V[-1]
+    h = np.diff(T)
+    sh = (-1,) + (1,) * (V.ndim - 1)
+    d = np.diff(V, axis=0) / h.reshape(sh)
+    m = np.zeros_like(V)
+    w1, w2 = (2 * h[1:] + h[:-1]).reshape(sh), (h[1:] + 2 * h[:-1]).reshape(sh)
+    a, b = d[:-1], d[1:]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        q = (w1 + w2) / (w1 / a + w2 / b)
+    m[1:-1] = np.where(a * b > 0, q, 0)
+    i = int(np.searchsorted(T, t, side="right") - 1)
+    u = (t - T[i]) / h[i]
+    return (2 * u ** 3 - 3 * u * u + 1) * V[i] + (u ** 3 - 2 * u * u + u) * h[i] * m[i] + (-2 * u ** 3 + 3 * u * u) * V[i + 1] + (u ** 3 - u * u) * h[i] * m[i + 1]
+
+
+def _hand(curl, thumb, spread=0.0):
+    return np.array([*np.broadcast_to(np.asarray(curl, float), (4, 3)).reshape(-1), *thumb, spread], float)
+
+
+STAND_Z = FLOOR + 0.028 + 0.902      # the pelvis over two nearly straight legs

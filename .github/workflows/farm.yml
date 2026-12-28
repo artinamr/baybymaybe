@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           case "$RUNNER_OS" in Windows) BL=blender/blender.exe ;; macOS) BL=blender/Blender.app/Contents/MacOS/Blender ;; *) BL=blender/blender ;; esac
-          "$BL" -b --factory-startup -noaudio -P film/shot.py -- out=out deal=${{ matrix.i }}/${{ matrix.n }} ${{ needs.plan.outputs.args }} 2>&1 | grep -vE "^(Fra:|Saved|Time:|$)" | tail -60
+          "$BL" -b --factory-startup -noaudio --python-exit-code 1 -P film/shot.py -- out=out deal=${{ matrix.i }}/${{ matrix.n }} ${{ needs.plan.outputs.args }} 2>&1 | grep -vE "^(Fra:|Saved|Time:|$)" | tail -60
           ls out | wc -l
       - uses: actions/upload-artifact@v4
         if: always()

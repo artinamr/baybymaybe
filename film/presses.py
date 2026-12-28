@@ -397,20 +397,20 @@ def _corners(V, F3, F4, N, A, flat):
         ok = flat[o:o + len(F)]
         o += len(F)
         q, w = N[F].copy(), A[F].copy()
-        q[ok] = nf[ok][:, None]
-        w[ok] = 0
+        q[ok == 1] = nf[ok == 1][:, None]
+        w[ok > 0] = 0
         nl.append(q.reshape(-1, 3))
         al.append(w.reshape(-1, 2))
     return Geo(V, np.concatenate([F3.ravel(), F4.ravel()]), np.concatenate([np.full(len(F3), 3), np.full(len(F4), 4)]), np.concatenate(nl), np.concatenate(al))
 
 
-def pour(name, f, lo, hi, h, adapt=0.02, eps=0.0008):
+def pour(name, f, lo, hi, h, eps=0.0008):
     """
     A casting from its distance field: meshed on a grid of h, then every point
     put exactly on the surface it describes. Kept in film/data, so the same
     drawing is only ever poured once.
     """
-    key = _drawing(name, f, (h, adapt, eps, tuple(lo), tuple(hi)))
+    key = _drawing(name, f, (h, eps, tuple(lo), tuple(hi)))
     if key in CAST:
         c = CAST[key]
         return _corners(c["V"], c["T"], c["Q"], c["N"].astype(np.float32) / 32000.0, c["A"].astype(np.float32) / 255.0, c["f"])
@@ -438,7 +438,7 @@ def pour(name, f, lo, hi, h, adapt=0.02, eps=0.0008):
         B[q[:, 0], q[:, 1], q[:, 2]] = np.clip(v, -band, band).reshape(len(q), nb, nb, nb)
     g = vdb.FloatGrid(band)
     g.copyFromArray(A)
-    pts, tri, quad = g.convertToPolygons(0.0, adapt)
+    pts, tri, quad = g.convertToPolygons(0.0, 0.0)
     V = (lo + pts * h).astype(np.float32)
     E = np.array([[1, -1, -1], [-1, -1, 1], [-1, 1, -1], [1, 1, 1]], np.float32)
 
@@ -484,9 +484,116 @@ def pour(name, f, lo, hi, h, adapt=0.02, eps=0.0008):
         flat.append((np.sum(g1.reshape(-1, m, 3) * nf[:, None], -1) > math.cos(math.radians(0.7))).all(1))
         out.append(F)
     W = np.stack([we, ca], 1).astype(np.float32)
-    CAST[key] = dict(V=V, T=out[0], Q=out[1], N=np.round(N * 32000).astype(np.int16), A=np.round(W * 255).astype(np.uint8), f=np.concatenate(flat))
+    T3, Q4, fl = _flats(V, out[0], out[1], N, flat[0] if len(out[0]) else np.zeros(0, bool), flat[-1])
+    used = np.zeros(len(V), bool)
+    used[T3.ravel()] = used[Q4.ravel()] = True
+    to = np.cumsum(used) - 1
+    V, N, W, T3, Q4 = V[used], N[used], W[used], to[T3].astype(np.int32), to[Q4].astype(np.int32)
+    CAST[key] = dict(V=V, T=T3, Q=Q4, N=np.round(N * 32000).astype(np.int16), A=np.round(W * 255).astype(np.uint8), f=fl)
     _NEW.append(name)
-    return _corners(V, out[0], out[1], N, W, CAST[key]["f"])
+    return _corners(V, T3, Q4, N, W, fl)
+
+
+def _flats(V, T3, Q4, N, ft, fq, tol=1.2e-4):
+    """
+    Every true plane among the faces, however many cells it was cut into, made
+    of as few triangles as its outline allows. The points along its outline
+    stay, so nothing opens. Returns triangles, quads and a flag for each:
+    0 rounded, 1 near enough flat, 2 part of a merged plane.
+    """
+    from mathutils import Vector
+    from mathutils.geometry import tessellate_polygon
+
+    F = np.concatenate([np.concatenate([T3, T3[:, :1]], 1), Q4]).astype(np.int64)
+    P = V[F].astype(float)
+    nf = np.cross(P[:, 2] - P[:, 0], P[:, 3] - P[:, 1])
+    nf /= np.maximum(np.linalg.norm(nf, axis=1, keepdims=True), 1e-15)
+    c0 = math.cos(math.radians(0.12))
+    ok = (np.sum(N[F].astype(float) * nf[:, None], -1) > c0).all(1)
+    m = len(F)
+    a, b = F.ravel(), np.roll(F, -1, 1).ravel()
+    f = np.repeat(np.arange(m), 4)
+    real = a != b
+    a, b, f = a[real], b[real], f[real]
+    key = np.minimum(a, b) * len(V) + np.maximum(a, b)
+    o = np.argsort(key, kind="stable")
+    same = key[o][1:] == key[o][:-1]
+    e0, e1 = o[:-1][same], o[1:][same]
+    twin = np.full(len(a), -1)
+    twin[e0], twin[e1] = e1, e0
+    j = ok[f[e0]] & ok[f[e1]] & (np.sum(nf[f[e0]] * nf[f[e1]], 1) > c0)
+    x, y = f[e0][j], f[e1][j]
+    lab = np.arange(m)
+    while True:
+        k = np.minimum(lab[x], lab[y])
+        new = lab.copy()
+        np.minimum.at(new, lab[x], k)
+        np.minimum.at(new, lab[y], k)
+        while (new[new] != new).any():
+            new = new[new]
+        if (new == lab).all():
+            break
+        lab = new
+    lab = np.where(ok, lab, -1)
+    gone = np.zeros(m, bool)
+    outer = (twin < 0) | (lab[f] != lab[f[twin]])
+    order = np.argsort(lab, kind="stable")
+    ids, first, cnt = np.unique(lab[order], return_index=True, return_counts=True)
+    eo = np.argsort(lab[f], kind="stable")
+    elab = lab[f][eo]
+    tris = []
+    for g, s0, c in zip(ids, first, cnt):
+        if g < 0 or c < 6:
+            continue
+        idx = order[s0:s0 + c]
+        n = nf[idx].mean(0)
+        n /= np.linalg.norm(n)
+        q = V[np.unique(F[idx])].astype(float)
+        d = (q - q.mean(0)) @ n
+        if np.ptp(d) > tol:
+            continue
+        es = eo[np.searchsorted(elab, g):np.searchsorted(elab, g, "right")]
+        es = es[outer[es]]
+        nxt = {}
+        for i, k in zip(a[es].tolist(), b[es].tolist()):
+            nxt.setdefault(i, []).append(k)
+        loops = []
+        while nxt:
+            st = next(iter(nxt))
+            ln, cur = [st], nxt[st].pop()
+            if not nxt[st]:
+                del nxt[st]
+            while cur != st and cur in nxt:
+                ln.append(cur)
+                w = nxt[cur].pop()
+                if not nxt[cur]:
+                    del nxt[cur]
+                cur = w
+            if len(ln) > 2:
+                loops.append(ln)
+        u = np.cross(n, [0.0, 0.0, 1.0] if abs(n[2]) < 0.9 else [1.0, 0.0, 0.0])
+        u /= np.linalg.norm(u)
+        v = np.cross(n, u)
+        flat2 = [[Vector((float(V[i] @ u), float(V[i] @ v), 0.0)) for i in ln] for ln in loops]
+        al = np.array([i for ln in loops for i in ln])
+        t = tessellate_polygon(flat2)
+        if not t:
+            continue
+        t = al[np.array(t)]
+        p = V[t].astype(float)
+        cr = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+        # (It must cover exactly what it replaces.)
+        p4 = P[idx]
+        want = 0.5 * np.linalg.norm(np.cross(p4[:, 2] - p4[:, 0], p4[:, 3] - p4[:, 1]), axis=1).sum()
+        if abs(0.5 * np.linalg.norm(cr, axis=1).sum() - want) > 2e-3 * want + 1e-7:
+            continue
+        t = np.where((cr @ n < 0)[:, None], t[:, ::-1], t)
+        tris.append(t)
+        gone[idx] = True
+    k3 = ~gone[:len(T3)]
+    k4 = ~gone[len(T3):]
+    new = np.concatenate(tris).astype(np.int32) if tris else np.zeros((0, 3), np.int32)
+    return np.concatenate([T3[k3], new]), Q4[k4], np.concatenate([ft[k3].astype(np.uint8), np.full(len(new), 2, np.uint8), fq[k4].astype(np.uint8)])
 
 
 def cast_load():
@@ -530,15 +637,17 @@ WEB, FLG = 0.075, 0.150   # half thicknesses
 PAD = FLG + 0.012         # a boss stands this far from the middle plane
 
 
+LEAN = math.radians(0.95)  # the legs spread this much, straight from the arch to the feet
+
+
 def portal2(x, z):
     """The portal's outline, negative inside the metal."""
     ax = np.abs(x)
-    zz = np.maximum(z, DECK)
-    u = np.clip((ZC - z) / (ZC - DECK), 0, 1.02)
-    fl = 0.15 * np.exp(-(zz - DECK) / 0.19)
-    slope = 0.14 * u / (ZC - DECK) + fl / 0.19
-    leg = (ax - (RO + 0.07 * u * u + fl)) / np.sqrt(1 + slope * slope)
-    out = np.where(z > ZC, np.hypot(ax, z - ZC) - RO, leg)
+    s = np.clip((z - DECK) / 0.72, 0, 1)
+    fl, df = 0.155 * (1 - s) ** 3, 0.465 * (1 - s) ** 2 / 0.72
+    cs, sn = math.cos(LEAN), math.sin(LEAN)
+    leg = (ax * cs - (ZC - z) * sn - RO - fl) / np.sqrt(1 + df * df)
+    out = np.where((ZC - z) * cs + ax * sn < 0, np.hypot(ax, z - ZC) - RO, leg)
     zm, hz = (OPEN_B + OPEN_T) / 2, (OPEN_T - OPEN_B) / 2
     low = rect(ax, z - zm, OPEN_W, hz, np.where(z > zm, 0.30, 0.12))
     win = np.hypot(ax, z - ZC) - RW
@@ -697,9 +806,9 @@ def anvil_f(x, y, z):
     cone = I(rect(x, zz, 0.42 - 0.20 * t, 0.27 - 0.06 * t, 0.12) * 0.85, np.abs(y - 1.10) - 0.17)
     d = U(d, cone, 0.040)
     d = U(d, drum(x, zz, y - 1.28, 0.215, 0.20, 0.012), 0.030)
-    for q in (0.0, 1.0):  # ribs, the way the force goes
-        a, b = (ax, zz) if q else (zz, ax)
-        d = U(d, I(np.abs(a) - 0.018, np.maximum(np.abs(y - 1.15) - 0.20, b - (0.50 if q == 0 else 0.31) + (y - 0.95) * 0.55), 0.008), 0.030)
+    for q in (0, 1):  # ribs, the way the force goes
+        a, b = (ax, np.abs(zz)) if q else (np.abs(zz), ax)
+        d = U(d, I(a - 0.018, np.maximum(np.abs(y - 1.15) - 0.20, b - (0.29 if q else 0.50) + (y - 0.95) * 0.55), 0.008), 0.030)
     s = np.maximum(np.abs(zz) - 0.245, ax - 1.40)
     a = np.abs(y - 1.46)
     b = U(I(s, a - 0.045, 0.014), I(np.maximum(s, -(s + 0.055)), a - 0.100, 0.018), 0.030)
@@ -779,14 +888,16 @@ def ENAMEL(name="press.enamel", color=(0.0056, 0.0059, 0.0072), dust=0.30):
     m, v, wear, cave = _start(name)
     n = m.noise(1.7, 7, 0.6, vec=v)
     k = m.noise(7.0, 8, 0.68, vec=v)
-    chip = m.mul(m.ramp(m.add(m.mul(wear, 0.42), k), 0, 1, 0.93, 0.98), m.ramp(wear, 0, 1, 0.3, 0.6))
+    # (Rubbed through only here and there, and only on the very edge.)
+    spot = m.ramp(m.noise(0.9, 3, 0.55, vec=v), 0, 1, 0.50, 0.66)
+    chip = m.mul(m.mul(m.ramp(k, 0, 1, 0.545, 0.575), spot), m.ramp(wear, 0, 1, 0.55, 0.85))
     d = m.math("MAXIMUM", _dust(m, v, dust), m.mul(m.mul(cave, 0.16), m.ramp(k, 0, 1, 0.35, 0.65)))
     c = m.mix(n, color, tuple(q * 1.7 + 0.0012 for q in color))
-    c = m.mix(chip, c, (0.115, 0.088, 0.066))
+    c = m.mix(chip, c, (0.105, 0.092, 0.080))
     c = m.mix(d, c, (0.080, 0.074, 0.067))
     r = m.mixf(d, m.mixf(chip, m.ramp(m.noise(5.0, 6, 0.6, vec=v), 0.10, 0.25, 0.3, 0.72), 0.40), 0.75)
     peel = m.bump(m.noise(26, 2, 0.5, vec=v), 0.045, 0.004)
-    m.bsdf(c, r, m.mul(chip, 0.5), normal=peel, spec=0.55, coat=m.sub(0.85, m.mul(m.math("MAXIMUM", d, chip), 0.85)), coat_rough=0.045, coat_normal=m.bump(m.noise(9, 2, 0.5, vec=v), 0.02, 0.006))
+    m.bsdf(c, r, m.mul(chip, 0.8), normal=peel, spec=0.55, coat=m.sub(0.85, m.mul(m.math("MAXIMUM", d, chip), 0.85)), coat_rough=0.045, coat_normal=m.bump(m.noise(9, 2, 0.5, vec=v), 0.02, 0.006))
     return m.done()
 
 
@@ -810,13 +921,13 @@ def IRON(name="press.iron", tone=1.0):
 def STEEL(name="press.steel", along="Z", rough=0.20, tone=1.0):
     """Machined, oiled steel: the tool's fine marks run round `along`."""
     m, v, wear, cave = _start(name)
-    n = m.noise(3.2, 7, 0.6, vec=v)
-    s = {"X": (170, 3, 3), "Y": (3, 170, 3), "Z": (3, 3, 170), "XZ": (3, 40, 190)}[along]
+    n = m.noise(2.6, 6, 0.55, vec=v)
+    s = {"X": (170, 3, 3), "Y": (3, 170, 3), "Z": (3, 3, 170), "XZ": (2.5, 40, 210)}[along]
     cut = m.noise(1.0, 3, 0.6, vec=m.scaled(v, s))
-    k = 0.60 * tone
-    c = m.mix(m.ramp(n, 0, 1, 0.32, 0.7), (k * 0.52, k * 0.49, k * 0.46), (k, k * 0.985, k * 0.96))
+    k = 0.58 * tone
+    c = m.mix(m.ramp(n, 0, 1, 0.25, 0.75), (k * 0.80, k * 0.775, k * 0.74), (k, k * 0.985, k * 0.96))
     c = m.mix(m.mul(cave, 0.6), c, (0.05, 0.043, 0.036))
-    r = m.add(m.ramp(n, rough * 0.75, rough * 1.55, 0.3, 0.75), m.mul(m.sub(cut, 0.5), 0.16))
+    r = m.add(m.ramp(n, rough * 0.85, rough * 1.25, 0.3, 0.75), m.mul(m.sub(cut, 0.5), 0.16))
     m.bsdf(c, r, 1.0, normal=m.bump(cut, 0.045, 0.0012))
     return m.done()
 
@@ -942,7 +1053,7 @@ def _plaque(name, picture, glazed):
     c = m.mix(k, (0.285, 0.168, 0.066), (0.80, 0.54, 0.22))
     r = m.mixf(k, 0.40, m.ramp(m.add(m.mul(lines, 0.6), m.mul(m.noise(15, 4, vec=v), 0.4)), 0.17, 0.34, 0.3, 0.7))
     # The cloth has left a little brown where it could not reach, close round every letter.
-    m.bsdf(m.mix(a, c, (0.0065, 0.006, 0.0062)), m.mixf(a, r, 0.34), m.sub(1.0, a), normal=m.bump(m.sub(m.mul(lines, 0.02), a), 0.8, 0.0022))
+    m.bsdf(m.mix(a, c, (0.0045, 0.0042, 0.0044)), m.mixf(a, r, 0.42), m.sub(1.0, a), spec=m.mixf(a, 0.5, 0.18), normal=m.bump(m.sub(m.mul(lines, 0.02), a), 0.8, 0.0022))
     return m.done()
 
 
@@ -955,7 +1066,7 @@ def BELT(name="press.belt"):
     uu = m.sub(u, run)
     v = m.vec(uu, w, 0.0)
     c, r, n = M.scan(m, "brown_leather", 1.15, 0.8, vec=v, box=False)
-    c = m.mix(0.60, c, (0.062, 0.034, 0.017))
+    c = m.mix(0.78, c, (0.040, 0.0225, 0.0125))
     # The faces are polished by the pulleys in bands; the splice is laced.
     f = m.math("FRACT", m.mul(uu, 1 / 5.6))
     sp = m.mul(m.ramp(m.math("ABSOLUTE", m.sub(f, 0.5)), 1, 0, 0.0085, 0.0095), 1.0)
@@ -963,7 +1074,7 @@ def BELT(name="press.belt"):
     lace = m.mul(m.mul(sp, m.ramp(m.math("ABSOLUTE", m.sub(m.math("ABSOLUTE", m.sub(f, 0.5)), 0.0045)), 1, 0, 0.0026, 0.0032)), dash)
     cut = m.ramp(m.math("ABSOLUTE", m.sub(f, 0.5)), 1, 0, 0.0004, 0.0008)
     c = m.mix(m.mul(sp, 0.35), c, (0.022, 0.012, 0.007))
-    c = m.mix(lace, c, (0.30, 0.215, 0.125))
+    c = m.mix(lace, c, (0.20, 0.145, 0.085))
     c = m.mix(cut, c, (0.004, 0.003, 0.002))
     edge = m.ramp(m.math("ABSOLUTE", w), 0, 1, 0.055, 0.085)
     m.bsdf(m.mix(m.mul(edge, 0.4), c, (0.020, 0.011, 0.006)), m.ramp(r, 0.26, 0.55), normal=n, spec=0.45)
@@ -1198,9 +1309,9 @@ def sam_print(t):
 USED = {}
 
 
-def cast(name, f, lo, hi, h, mat, adapt=0.02):
-    USED.setdefault(name, set()).add(_drawing(name, f, (h, adapt, 0.0008, tuple(lo), tuple(hi))))
-    return pour(name, f, lo, hi, h, adapt).of(mat)
+def cast(name, f, lo, hi, h, mat):
+    USED.setdefault(name, set()).add(_drawing(name, f, (h, 0.0008, tuple(lo), tuple(hi))))
+    return pour(name, f, lo, hi, h).of(mat)
 
 
 def rod(r, a, b, axis, mat, e=0.004, seg=40):
@@ -1398,17 +1509,17 @@ def body_geo():
     """Everything on a press that never moves and is alike on all three."""
     en, st, br, ir = ENAMEL(), STEEL(along="Z"), BRASS(), IRON()
     P = []
-    front = cast("portal", portal_f, (-2.0, -0.36, 0.88), (2.0, 0.36, 7.40), H_BIG, en, 0.06)
+    front = cast("portal", portal_f, (-2.0, -0.36, 0.88), (2.0, 0.36, 7.40), H_BIG, en)
     P += [(front, T(0, FY, 0)), (front, T(0, RY, 0) @ Rz(180))]
-    P.append(cast("bridge", bridge_f, (-1.55, -0.08, 3.70), (1.55, 1.58, 5.98), 0.0125, en, 0.05))
-    P.append(cast("rear", rear_f, (-1.68, 1.44, 5.40), (1.36, 2.56, 6.12), 0.0125, en, 0.05))
-    P.append(cast("anvil", anvil_f, (-1.42, 0.88, 2.26), (1.42, 1.60, 3.05), 0.0135, en, 0.05))
-    P.append(cast("bracket", bracket_f, (-1.54, -0.10, 2.70), (1.54, 0.66, 3.40), 0.0095, en, 0.05))
-    P.append(cast("side", side_f, (-1.62, -0.10, 0.88), (1.62, 1.60, 1.82), 0.0165, en, 0.06))
+    P.append(cast("bridge", bridge_f, (-1.55, -0.08, 3.70), (1.55, 1.58, 5.98), 0.0125, en))
+    P.append(cast("rear", rear_f, (-1.68, 1.44, 5.40), (1.36, 2.56, 6.12), 0.0125, en))
+    P.append(cast("anvil", anvil_f, (-1.42, 0.88, 2.26), (1.42, 1.60, 3.05), 0.0135, en))
+    P.append(cast("bracket", bracket_f, (-1.54, -0.10, 2.70), (1.54, 0.66, 3.40), 0.0095, en))
+    P.append(cast("side", side_f, (-1.62, -0.10, 0.88), (1.62, 1.60, 1.82), 0.0165, en))
 
     # The liner's work on the front portal: a gold line, and an ivory hair inside it.
     y = FY - WEB - 0.0007
-    for lev, w, m, sd in ((-0.030, 0.0085, GOLD(), 3), (-0.0475, 0.0030, IVORY(), 5)):
+    for lev, w, m, sd in ((-0.0500, 0.0085, GOLD(), 3), (-0.0665, 0.0030, IVORY(), 5)):
         P.append(ribbon(contours(stripe2, -1.80, 1.80, 0.92, 7.40, 0.012, lev), w, y, m, sd))
 
     # Stays between the portals, and the nuts that draw them up.
@@ -1429,10 +1540,10 @@ def body_geo():
                 P.append((ft, T(sx * bx, FY + by, DECK + 0.089) @ Rz(40 * bx + 100 * by)))
                 P.append((ft, T(sx * bx, RY + by, DECK + 0.089) @ Rz(60 * bx + 70 * by)))
     # The eye it was lifted in by.
-    ey = [(0.062 * math.cos(q), 0.062 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 40, endpoint=False)]
-    eye = join([(take(L.tube("eye", [(q[0], 0, q[1]) for q in ey], 0.0185, 14, True), st, 60), T(0, 0, 0.112)), (turn([(0, 0), (0.058, 0), (0.058, 0.012), (0.034, 0.040), (0.026, 0.060), (0, 0.060)], 0.004, 36, mat=st), T())])
+    ey = [(0.074 * math.cos(q), 0, 0.074 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 48, endpoint=False)]
+    eye = join([(take(L.tube("eye", ey, 0.0245, 16, True), ir, 60), T(0, 0, 0.128)), (turn([(0, 0), (0.076, 0), (0.076, 0.016), (0.040, 0.044), (0.030, 0.066), (0, 0.066)], 0.006, 40, mat=ir), T())])
     for yy in (FY, RY):
-        P.append((eye, T(0, yy, ZC + RO - 0.004)))
+        P.append((eye, T(0, yy, ZC + RO - 0.005)))
 
     # The main bearing: a bronze shell, its cap's studs, its oil cup.
     sh = STEEL(along="Y")
@@ -1597,7 +1708,7 @@ def wheel_geo():
     """The flywheel on its shaft. Origin on the shaft, at the wheel's middle."""
     en, st = ENAMEL(), STEEL(along="Y")
     R = WHEEL_R
-    w = cast("wheel", wheel_f(R, 0.185, 0.105, 0.215, 0.150, 6, 0.42, 0.074, 0.048, 0.070, 0.044, 0.0, 0.018, 0.050), (-R, -0.16, -R), (R, 0.16, R), 0.0145, en, 0.05)
+    w = cast("wheel", wheel_f(R, 0.185, 0.105, 0.215, 0.150, 6, 0.42, 0.074, 0.048, 0.070, 0.044, 0.0, 0.018, 0.050), (-R, -0.16, -R), (R, 0.16, R), 0.0145, en)
     P = [w]
     # The tread and the two lips of the rim are turned bright.
     P.append(turn([(R - 0.020, -0.1062), (R - 0.003, -0.1062), (R + 0.0022, -0.100), (R + 0.0022, 0.100), (R - 0.003, 0.1062), (R - 0.020, 0.1062)], 0.002, 180, "Y", STEEL("press.tread", "Y", 0.15, 1.05)))
@@ -1619,7 +1730,7 @@ def wheel_geo():
 def crank_geo():
     """The crank, its pin straight up. Origin on the main shaft, in the disc's middle plane (y = 0.42)."""
     en, st = ENAMEL(), STEEL(along="Y")
-    c = cast("crank", crank_f, (-0.42, -0.08, -0.42), (0.42, 0.08, 0.42), 0.0085, en, 0.05)
+    c = cast("crank", crank_f, (-0.42, -0.08, -0.42), (0.42, 0.08, 0.42), 0.0085, en)
     P = [c, collar(0.408, 0.4172, -0.052, 0.052, "Y", STEEL("press.tread", "Y", 0.15, 1.05), 0.004, 120)]
     P += [band(0.373, 0.379, -0.0607, GOLD(), 120)]
     P.append(rod(0.079, -0.074, 0.430, "Y", st, 0.006, 56))
@@ -1636,7 +1747,7 @@ def crank_geo():
 def rod_geo():
     """The connecting rod, standing on its lower pin."""
     st, br = STEEL("press.rod", "Z", 0.17, 0.95), BRASS()
-    r = cast("rod", rod_f, (-0.18, -0.07, -0.13), (0.18, 0.07, LROD + 0.18), 0.0075, st, 0.05)
+    r = cast("rod", rod_f, (-0.18, -0.07, -0.13), (0.18, 0.07, LROD + 0.18), 0.0075, st)
     P = [r, (collar(0.0625, 0.101, -0.0585, 0.0585, "Y", br, 0.004), T(0, 0, LROD)), collar(0.0405, 0.067, -0.0525, 0.0525, "Y", br, 0.004)]
     n = stud(0.040, st, st)
     for s in (-1, 1):
@@ -1649,7 +1760,7 @@ def rod_geo():
 def yoke_geo():
     """The yoke. Origin on its pin, in the rod's plane."""
     en, st, br = ENAMEL(), STEEL(along="Y"), BRASS()
-    y = cast("yoke", yoke_f, (-0.72, -0.11, -0.16), (0.72, 0.11, 0.16), 0.0085, en, 0.05)
+    y = cast("yoke", yoke_f, (-0.72, -0.11, -0.16), (0.72, 0.11, 0.16), 0.0085, en)
     P = [y, rod(0.0400, -0.118, 0.118, "Y", st, 0.004, 40)]
     P.append((turn([(0, 0), (0.066, 0), (0.066, 0.010), (0.058, 0.016), (0, 0.016)], 0.004, 40, mat=br), T(0, -0.100, 0) @ Rx(90)))
     P.append((stud(0.030, st, None), T(0, -0.116, 0) @ Rx(90)))
@@ -1687,7 +1798,7 @@ def spring_geo():
 def rocker_geo():
     """What the die is carried by, as it stands at the blow. Origin on the rocker shaft."""
     en, st = ENAMEL(), STEEL(along="X")
-    r = cast("rocker", rocker_f, (-0.48, -0.16, -0.66), (0.48, 0.18, 0.13), 0.0095, en, 0.05)
+    r = cast("rocker", rocker_f, (-0.48, -0.16, -0.66), (0.48, 0.18, 0.13), 0.0095, en)
     P = [r, rod(0.060, -1.235, 1.235, "X", st, 0.006, 48)]
     pin = involute(NT, MOD_, 0.156, STEEL("press.teeth", "Z", 0.20, 0.85))
     for s in (-1, 1):
@@ -1776,7 +1887,7 @@ def drum_geo():
 def pulley_geo(R, name):
     """A flat-belt pulley on X, its arms swept, its face crowned and bright."""
     f = wheel_f(R, 0.052, 0.098, 0.098, 0.125, 5, 0.40, 0.040, 0.026, 0.034, 0.022, 0.0, 0.010, 0.026)
-    w = cast(name, f, (-R, -0.13, -R), (R, 0.13, R), 0.0125, IRON(), 0.06)
+    w = cast(name, f, (-R, -0.13, -R), (R, 0.13, R), 0.0125, IRON())
     P = [(w, Rz(-90))]
     P.append(turn([(R - 0.012, -0.0985), (R - 0.001, -0.0985), (R + 0.0015, -0.095), (R + 0.0050, 0), (R + 0.0015, 0.095), (R - 0.001, 0.0985), (R - 0.012, 0.0985)], 0.0015, 128, "X", STEEL("press.face", "X", 0.16, 0.9)))
     P.append((stud(0.028, STEEL(along="Z"), None), T(0.070, 0, 0.096)))

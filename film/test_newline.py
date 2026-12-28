@@ -25,6 +25,9 @@ import lib as L
 RIG = dict(az=62.0, el=30.0, k=(1.0, 0.72, 0.45), e=17.0, soft=1.2, sky=8500.0, skyc=(0.42, 0.66, 1.0), world=0.6, air=0.07, sigma=0.002, amb=0.01, open=(1, 1, 1, 1, 1, 0, 0, 0, 0, 0))
 
 
+DAY = dict()                          # what I would change in the day grade
+
+
 def colour(k):
     return k if isinstance(k, tuple) else L.kelvin(k)
 
@@ -215,7 +218,7 @@ def run(out, W, SPP, names):
         day.level(1 - float(N.night_at(t)))
         cam = L.camera(*f(t))
         fn = "".join(c if c.isalnum() or c in ".=-" else "-" for c in nm.replace("@", "-"))
-        look.render(os.path.join(out, fn[:60] + ".png"), W, SPP, cam, day.h, grade="day", **day.air())
+        look.render(os.path.join(out, fn[:60] + ".png"), W, SPP, cam, day.h, grade="day", keep=bool(os.environ.get("KEEP")), **{**DAY, **day.air()})
 
 
 # --------------------------------------------------------------------------

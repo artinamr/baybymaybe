@@ -23,7 +23,7 @@ import timeline as TM
 import world as WD
 
 A = dict(a.split("=", 1) for a in L.argv())
-OUT = A["out"]
+OUT = os.path.abspath(A["out"])
 W = int(A.get("w", 960))
 SPP = int(A.get("spp", 16))
 PLATES = A.get("plates", "0") == "1"
