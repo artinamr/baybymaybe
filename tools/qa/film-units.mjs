@@ -88,7 +88,8 @@ const DT = 1 / 60;
 const CUTS = [0, ...SPANS.slice(1).map((s) => s.P0), FILM_LEN];
 const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", root)) ? fileURLToPath(new URL("public/story/film.json", root)) : null);
 {
-  const keys = doc ? JSON.parse(readFileSync(doc, "utf8")).map : CUTS.map((P, i) => [P, i * 11]);
+  const said = doc ? JSON.parse(readFileSync(doc, "utf8")) : {};
+  const keys = said.map ?? CUTS.map((P, i) => [P, i * 11]);
   const c = road(keys);
   let up = true, back = 0, kink = 0, last = -1, slope = c.slope(0.001);
   for (let P = 0; P <= FILM_LEN; P += 0.004) {
@@ -105,7 +106,9 @@ const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", roo
   ok(kink < 0.5, `its speed never jumps (most ${kink.toFixed(2)} s a screen from one step to the next)`);
   if (doc) {
     // The counters and the score go by the script's own cuts: the footage has to have the same.
-    const off = keys.map(([P, t]) => Math.abs(at(t) - P));
+    // (A film a frame or two short of its last second ends where it ends.)
+    const long = said.frames ? said.frames / said.fps : Infinity;
+    const off = keys.filter(([, t]) => t < long - 0.02).map(([P, t]) => Math.abs(at(t) - P));
     ok(Math.max(...off) < 0.02 && keys[0][1] === 0, `the footage's map and the script agree (worst ${Math.max(...off).toFixed(3)} of a screen over ${keys.length} cuts)`);
   }
 }

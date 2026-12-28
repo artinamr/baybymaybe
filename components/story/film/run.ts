@@ -145,7 +145,7 @@ export function run(stage: HTMLElement): () => void {
   loadReel(stop.signal)
     .then(async (reel) => {
       if (stop.signal.aborted) return;
-      const p = (player = new Player(canvas, stage, reel, { phone, threads, reduced: film.reduced, codec: q.get("codec"), scale: Number(q.get("scale")) || 0 }));
+      const p = (player = new Player(canvas, stage, reel, { phone, threads, reduced: film.reduced, codec: q.get("codec"), set: q.get("set"), scale: Number(q.get("scale")) || 0 }));
       p.failed = () => fail();
       size();
       watch.observe(stage);

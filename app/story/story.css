@@ -423,7 +423,7 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   transition: color 500ms ease;
 }
 /* A breath of the room's own tone behind the words, dark by night and pale by day: gone before the middle
-   of the picture. */
+   of the picture. How strong it is, each card says for itself (`ground`, components/story/timeline.ts). */
 .st-cards::before,
 .st-cards::after {
   content: "";
@@ -433,17 +433,17 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   transition: opacity 700ms ease;
 }
 .st-cards::before {
-  background: radial-gradient(48vw 54vh at 5% 26%, rgba(5, 5, 7, 0.5) 0%, rgba(5, 5, 7, 0.46) 26%, rgba(5, 5, 7, 0.34) 50%, rgba(5, 5, 7, 0.17) 72%, rgba(5, 5, 7, 0.05) 89%, rgba(5, 5, 7, 0) 100%);
+  background: radial-gradient(48vw 54vh at 5% 26%, rgb(5, 5, 7) 0%, rgba(5, 5, 7, 0.92) 26%, rgba(5, 5, 7, 0.68) 50%, rgba(5, 5, 7, 0.34) 72%, rgba(5, 5, 7, 0.1) 89%, rgba(5, 5, 7, 0) 100%);
 }
 .st-cards::after {
-  background: radial-gradient(48vw 54vh at 5% 26%, rgba(240, 239, 236, 0.5) 0%, rgba(240, 239, 236, 0.46) 26%, rgba(240, 239, 236, 0.34) 50%, rgba(240, 239, 236, 0.17) 72%, rgba(240, 239, 236, 0.05) 89%, rgba(240, 239, 236, 0) 100%);
+  background: radial-gradient(48vw 54vh at 5% 26%, rgb(240, 239, 236) 0%, rgba(240, 239, 236, 0.92) 26%, rgba(240, 239, 236, 0.68) 50%, rgba(240, 239, 236, 0.34) 72%, rgba(240, 239, 236, 0.1) 89%, rgba(240, 239, 236, 0) 100%);
 }
 /* (Said in the middle, the turn has its ground in the middle.) */
 .st-cards:has(.st-card-beat[data-ch="turn"]:is([data-on], [data-out]))::before {
-  background: linear-gradient(to top, rgba(5, 5, 7, 0.82) 0%, rgba(5, 5, 7, 0.62) 18%, rgba(5, 5, 7, 0) 46%);
+  background: linear-gradient(to top, rgb(5, 5, 7) 0%, rgba(5, 5, 7, 0.78) 18%, rgba(5, 5, 7, 0) 46%);
 }
 .st-cards:has(.st-card-beat[data-ch="turn"]:is([data-on], [data-out]))::after {
-  background: linear-gradient(to top, rgba(238, 237, 234, 0.9) 0%, rgba(238, 237, 234, 0.72) 18%, rgba(238, 237, 234, 0) 44%);
+  background: linear-gradient(to top, rgb(238, 237, 234) 0%, rgba(238, 237, 234, 0.8) 18%, rgba(238, 237, 234, 0) 44%);
 }
 html:not([data-st-light]) .st-cards::before,
 html[data-st-light] .st-cards::after {

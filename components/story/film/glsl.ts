@@ -39,20 +39,20 @@ float lightAt(ivec2 p) { return dot(texelFetch(uSrc, p, 0).rgb, vec3(0.2126, 0.7
 #endif
 `;
 
-export const TO_LIGHT = (planes: boolean) => /* glsl */ `${HEAD}${planes ? "#define PLANES\n" : ""}${FRAME}
+/** `same`: the frame is as large as what it goes into, pixel for pixel; else it is made to fit. */
+export const TO_LIGHT = (planes: boolean, same: boolean) => /* glsl */ `${HEAD}${planes ? "#define PLANES\n" : ""}${same ? "#define SAME\n" : ""}${FRAME}
 uniform vec4 uTo;
 out vec4 o;
 void main() {
-#ifdef SMALLER
-  // A smaller copy (phones).
+#ifdef SAME
+  o = vec4(lightAt(ivec2(gl_FragCoord.xy)));
+#else
   vec2 uv = gl_FragCoord.xy * uTo.zw;
 #ifdef PLANES
   o = vec4(clamp((texture(uSrc, uv).r - uRange.x) * uRange.y, 0.0, 1.0));
 #else
   o = vec4(dot(texture(uSrc, uv).rgb, vec3(0.2126, 0.7152, 0.0722)));
 #endif
-#else
-  o = vec4(lightAt(ivec2(gl_FragCoord.xy)));
 #endif
 }`;
 

@@ -125,8 +125,8 @@ what the page plays, in `public/story/`:
     python tools/film/encode.py --frames <pictures> --depth <depth pictures> \
         --meta <film.meta.json> --fps 60 --work <a folder for finished parts>
 
-`--quick` makes a preview in a few minutes (H.264 only). Any 16:9 size and
-any rate will do: smaller pictures are scaled up. It can be stopped and
+`--quick` makes a preview in a few minutes (H.264 at full size only). Any
+16:9 size and any rate will do: smaller pictures are scaled up. It can be stopped and
 started again (finished parts are kept in `--work`), and only parts whose
 pictures changed are made again. `python tools/film/encode.py --help` has the
 rest. The page needs no rebuild for a new film, only the new files; when they
@@ -137,6 +137,11 @@ picture, a quarter of its width, cut into four strips side by side. So a
 picture and its depth can never come apart. The shadows are lifted before
 the encoder and put back by the shader (`ungrade`): half of this film is
 night, and an encoder is careless with the dark.
+
+**Two sizes.** The film as it is, and a lighter one of 1280 by 720 (laid out
+the same way in 1280 by 768), at well under half the weight. A window that
+could not show more than about 1,600 pixels across gets the lighter one, and
+so do phones, people who save data and slow lines.
 
 **`film.json`** says what there is and what goes with it. Times are seconds
 of film, positions are parts of the picture from its top left corner:
@@ -151,7 +156,7 @@ of film, positions are parts of the picture from its top left corner:
 | `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
 | `paper` | `[P0, P1]`: where the last picture turns to the page's paper. The page's last words wait for it. |
 | `camera` | Where the camera was, for the dust. |
-| `streams` | The encodes (AV1, H.264): codec, distance between key frames, files. |
+| `streams` | The encodes: AV1 and H.264, each in the two sizes (the lighter ones say how they are laid out). Codec, distance between key frames, files. |
 | `posters`, `tape` | A small picture for every half second; and the film as a plain video. |
 
 Files are named by their contents, so a browser may keep them for good;
@@ -182,8 +187,14 @@ Rules it keeps:
   way the moment the reader moves. Not with reduced motion.
 - **It is only as sharp as the machine can draw in time**: timed once behind
   the door, and afterwards it only ever gives way downward.
-- **Which encode:** AV1 where the graphics card decodes it, else H.264.
-  Without WebCodecs the plain video goes through the same shader; without
+- **Which encode:** the size that suits the window, then AV1 where the
+  graphics card decodes it, else H.264. The line is timed on the first few
+  hundred kilobytes: too slow for the full size, and the lighter one starts
+  instead. If the film runs dry later on, or the decoder can't keep up, the
+  lighter one takes over where the reader is.
+- **Only what is needed is fetched**: round the playhead first, then 45
+  seconds of film ahead. Not everyone stays to the end.
+- Without WebCodecs the plain video goes through the same shader; without
   WebGL it is shown as it is; without any of them the page says so and
   carries on in words.
 - Nothing runs while the tab is hidden, under the paper, while reading, or
@@ -192,8 +203,9 @@ Rules it keeps:
 ## Rules the film keeps
 
 - **The words come first.** They stand upper left, title over one line, on a
-  breath of the hall's own dark or pale (`story.css` `.st-cards`); the shots
-  leave that corner calm. A research finding takes the line's place, so
+  breath of the hall's own dark or pale (`story.css` `.st-cards`; how strong,
+  each card says for itself: `ground`, `timeline.ts`); the shots leave that
+  corner calm. A research finding takes the line's place, so
   nothing moves when it arrives. On a phone held upright the picture has the
   upper two thirds and the words stand under it. Ink where the picture is
   light, paper white where it is dark (`timeline.ts` `lightAt`). Every word
@@ -227,7 +239,7 @@ five-minute film") from the rests: check it after changing them.
 ## Checking it
 
 - Look-dev: `/story/?at=<P>&freeze=1&hud=0`; `codec=av1|h264|tape`;
-  `scale=<pixels drawn to one of the page's>`; `window.__story` has `jump`,
+  `set=full|light`; `scale=<pixels drawn to one of the page's>`; `window.__story` has `jump`,
   `frames`, `state`, `player`, `reel`, `Score`. A film encoded after the build
   plays without a new one: `node tools/qa/serve.mjs out 3100 --over public`.
 - `node tools/qa/film-units.mjs` (no browser, a second): the sums.

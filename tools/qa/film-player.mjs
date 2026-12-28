@@ -13,7 +13,7 @@
 // Without a part all of them run, one after another. PASS or FAIL for each; exits 1 on a FAIL.
 // (The film's small sums, the living rest's curve and the counters: tools/qa/film-units.mjs.)
 // How busy the machine already was is said before each part: its numbers are only fair on a quiet one.
-// env: CODEC=av1|h264|tape (default: what the player picks) · W, H, DPR · SEED · MBIT=20 · CHROME=<path>
+// env: CODEC=av1|h264|tape, SET=full|light (default: what the player picks) · W, H, DPR · SEED · MBIT=20 · CHROME=<path>
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
 
@@ -55,7 +55,7 @@ async function open(args = GL, size = [W, H, DPR]) {
 
 /** The film, running in silence from P (nothing but the player at work: `data-st-clean` hides the words). */
 async function film(page, P = 0.32, more = "") {
-  await page.goto(`${base}/story/?at=${P}&hud=0${env.CODEC ? `&codec=${env.CODEC}` : ""}${more}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${base}/story/?at=${P}&hud=0${env.CODEC ? `&codec=${env.CODEC}` : ""}${env.SET ? `&set=${env.SET}` : ""}${more}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__story?.frames() > 5, { timeout: 60000, polling: 100 });
   await page.evaluate(() => {
     const S = window.__story;
@@ -95,8 +95,10 @@ async function film(page, P = 0.32, more = "") {
       });
   });
 }
-const all = (page, s = 90) =>
-  page.waitForFunction(
+// (All of the film here, which the player itself would only fetch as it goes.)
+const all = async (page, s = 90) => {
+  await page.evaluate(() => (window.__story.player.ahead = 1e9));
+  await page.waitForFunction(
     () => {
       const st = window.__story.state();
       const d = window.__story.reel.doc.streams.find((x) => x.name === st.codec);
@@ -104,6 +106,7 @@ const all = (page, s = 90) =>
     },
     { timeout: s * 1000, polling: 200 }
   );
+};
 const what = (s) => `${s.codec}${s.hard ? " (card)" : ""}, canvas ${s.canvas.join("x")}, a frame costs the card ${s.cost.toFixed(1)} ms at 1080p, decodes ${s.fps.toFixed(0)} a second`;
 
 /* ---------------------------------------------------------------------------------------------- */

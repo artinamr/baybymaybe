@@ -8,8 +8,15 @@ import { Track, road, type Curve } from "./curve";
  * scroll (P, screens), straight from key to key (its corners are rounded
  * here). Positions are parts of the picture, 0..1 from its top left corner.
  */
-export type Stream = {
-  name: "av1" | "h264" | (string & {});
+export type Depth = { y: number; w: number; h: number; rows: number; near: number; far: number; curve: "log" | "inverse" | "linear" };
+
+/** How a coded frame is laid out: the picture in its top left, the depth picture under it. */
+export type Layout = { size: [number, number]; coded: [number, number]; depth: Depth | null };
+
+/** One encode of the film, at one size: the film's own, or a lighter one (these say how they are laid out; film.json leaves it out for the others). */
+export type Stream = Layout & {
+  /** "av1", "h264"; "av1-720", "h264-720". */
+  name: string;
   /** For VideoDecoder. */
   codec: string;
   /** A key frame every so many frames, always. */
@@ -28,7 +35,7 @@ export type FilmDoc = {
   size: [number, number];
   coded: [number, number];
   /** The depth picture under it: from row `y`, cut into strips of `rows` side by side. What white and black mean, in metres. */
-  depth?: { y: number; w: number; h: number; rows: number; near: number; far: number; curve: "log" | "inverse" | "linear" } | null;
+  depth?: Depth | null;
   map: [number, number][];
   /** [t, x, y]: what must stay in view when the window isn't the picture's shape. */
   focus: number[][];
@@ -133,5 +140,10 @@ export async function loadReel(signal: AbortSignal): Promise<Reel> {
   if (!res.ok) throw new Error(`film.json: ${res.status}`);
   const doc = (await res.json()) as FilmDoc;
   if (doc.v !== 1 || !doc.frames || !doc.streams?.length) throw new Error("film.json: not a film this page can play");
+  for (const s of doc.streams) {
+    s.size ??= doc.size;
+    s.coded ??= doc.coded;
+    s.depth = doc.depth ? { ...doc.depth, ...s.depth } : null;
+  }
   return new Reel(doc);
 }

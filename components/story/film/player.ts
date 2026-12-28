@@ -63,12 +63,25 @@ const LEAD = 0.2;
 const FAST = 6;
 /** Milliseconds the old picture stays after a jump while the new one is decoded (then its stand-in comes). */
 const LAND = 170;
+/** Real pixels across the whole picture up to which the lighter film has all that the window can show. */
+const ENOUGH = 1600;
+/** How many times quicker than it plays a film should arrive: with less, the lighter one is taken. */
+const EASE = 1.25;
+/** Seconds the film may run dry before the lighter one takes over; and the decoder of a card be behind. */
+const DRY = 4;
+const LAME = 8;
 
 /** A phone; and what a machine can hold. */
 export function machine() {
   const coarse = matchMedia("(pointer: coarse)").matches;
   const phone = coarse && Math.min(window.innerWidth, window.innerHeight) < 600;
   return { phone, threads: navigator.hardwareConcurrency || 4 };
+}
+
+/** A visitor who saves data; a line known to be thin (one that is only far from its servers may still be a fast one: that is measured). */
+function spare() {
+  const c = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return { save: !!c?.saveData, thin: !!c?.effectiveType?.endsWith("2g") };
 }
 
 export class Player {
@@ -85,6 +98,9 @@ export class Player {
   private creep = new Creep();
   private choices: Choice[] = [];
   private stream: Choice | null = null;
+  /** The lighter film is enough here (a small window, a phone, a thin line). */
+  private light: boolean | null = null;
+  private weighed = false;
   /** Another stream being got ready, because this one can't keep up. */
   private next: { choice: Choice; shelf: Shelf } | null = null;
   private abort = new AbortController();
@@ -109,6 +125,7 @@ export class Player {
   private late = 0;
   private since = Infinity;
   private short = 0;
+  private dry = 0;
   private kind: Kind = "none";
   private at = 0;
   private was = 0;
@@ -136,6 +153,8 @@ export class Player {
   private lead = 12;
 
   frames = 0;
+  /** Seconds of film fetched ahead of the playhead (the rest as it goes: not everyone stays to the end). */
+  ahead = 45;
   /** The second of film on the screen. */
   get t() {
     return Math.max(0, this.x) / this.reel.doc.fps;
@@ -149,7 +168,7 @@ export class Player {
     private canvas: HTMLCanvasElement,
     private stage: HTMLElement,
     readonly reel: Reel,
-    private o: { phone: boolean; threads: number; reduced: boolean; codec: string | null; scale: number }
+    private o: { phone: boolean; threads: number; reduced: boolean; codec: string | null; set: string | null; scale: number }
   ) {}
 
   /* ---- getting ready (behind the door) ------------------------------------------ */
@@ -168,8 +187,12 @@ export class Player {
   private async build() {
     const { doc } = this.reel;
     this.lead = Math.max(4, Math.min(12, Math.round(LEAD * doc.fps)));
+    const lighter = doc.streams.find((s) => s.size[0] < doc.size[0]);
+    this.light ??= !!lighter && this.modest();
+    // (A phone keeps small frames, whichever film they come from.)
+    const size: [number, number] = (this.light || this.o.phone ? lighter?.size : null) ?? (this.o.phone ? [1280, 720] : doc.size);
     try {
-      this.pic = new Picture(this.canvas, doc, { slots: this.o.phone ? 40 : 68, shrink: this.o.phone ? 2 / 3 : 1 });
+      this.pic = new Picture(this.canvas, doc, { slots: this.o.phone ? 40 : this.light ? 96 : 68, size });
     } catch {
       return this.openTape(true);
     }
@@ -189,42 +212,69 @@ export class Player {
     this.shelf ??= this.shelve(this.stream.stream);
   }
 
+  /** Would more pixels than the lighter film has be lost on this window, or too much for this line? */
+  private modest() {
+    if (this.o.set) return this.o.set === "light";
+    const [W, H] = this.reel.doc.size;
+    const { save, thin } = spare();
+    return this.o.phone || save || thin || Math.max(this.cw, (this.ch * W) / H) * Math.min(this.dpr, 2) <= ENOUGH;
+  }
+
   /** Which of the film's streams this browser plays, the best for it first. */
   private async choose(): Promise<Choice[]> {
     const { doc } = this.reel;
     if (typeof VideoDecoder === "undefined" || typeof EncodedVideoChunk === "undefined") return [];
-    const [codedWidth, codedHeight] = doc.coded;
-    const can: Choice[] = [];
-    for (const stream of doc.streams) {
-      if (this.o.codec && stream.name !== this.o.codec) continue;
+    const ask = async (stream: Stream): Promise<Choice | null> => {
+      const [codedWidth, codedHeight] = stream.coded;
       try {
-        if (!(await VideoDecoder.isConfigSupported({ codec: stream.codec, codedWidth, codedHeight })).supported) continue;
+        if (!(await VideoDecoder.isConfigSupported({ codec: stream.codec, codedWidth, codedHeight })).supported) return null;
       } catch {
-        continue;
+        return null;
       }
-      let hard = false;
       try {
         const i = await navigator.mediaCapabilities.decodingInfo({
           type: "file",
-          video: { contentType: `video/mp4; codecs="${stream.codec}"`, width: codedWidth, height: codedHeight, bitrate: Math.round((stream.bytes * 8 * doc.fps) / doc.frames), framerate: doc.fps },
+          video: { contentType: `video/mp4; codecs="${stream.codec}"`, width: codedWidth, height: codedHeight, bitrate: Math.round(this.pull(stream) * 8), framerate: doc.fps },
         });
-        hard = i.supported && i.powerEfficient;
+        return { stream, hard: i.supported && i.powerEfficient };
       } catch {
         /* it can be played: that is all we know */
+        return { stream, hard: false };
       }
-      can.push({ stream, hard });
-    }
+    };
+    const can = (await Promise.all(doc.streams.filter((s) => !this.o.codec || av1(s) === (this.o.codec === "av1")).map(ask))).filter((c) => c !== null);
     // AV1 has the same picture in fewer bytes, where the card decodes it (newer machines). Without that it would
     // keep the whole processor busy (and a first visit waiting, to find out whether it can): then H.264, which
-    // nearly every card takes; AV1 by the processor only where there is no H.264.
-    const worth = (c: Choice) => (c.stream.name === "av1" ? (c.hard ? 3 : this.o.phone ? 0 : 0.5) : c.hard ? 2 : 1);
+    // nearly every card takes; AV1 by the processor only where there is no H.264. Before all that: the size that
+    // suits the window (the others stand by, should this one be too much).
+    const worth = (c: Choice) => (av1(c.stream) ? (c.hard ? 3 : this.o.phone ? 0 : 0.5) : c.hard ? 2 : 1) + (c.stream.size[0] < doc.size[0] === this.light ? 10 : 0);
     return can.sort((a, b) => worth(b) - worth(a));
+  }
+
+  /** Bytes it takes to play a second of it. */
+  private pull(s: Stream) {
+    return (s.bytes / this.reel.doc.frames) * this.reel.doc.fps;
+  }
+  /** Where a lighter film than the one that plays is, among the others: the same codec, if there is one. */
+  private lighter(): number {
+    const now = this.stream!;
+    const less = (c: Choice) => c.stream.size[0] < now.stream.size[0] && (c.hard || !now.hard);
+    const i = this.choices.findIndex((c) => less(c) && av1(c.stream) === av1(now.stream));
+    return i >= 0 ? i : this.choices.findIndex(less);
+  }
+  /** Another of the streams from here on (the first stretch hasn't played yet: from its start). */
+  private take(i: number) {
+    const was = this.stream!;
+    this.stream = this.choices.splice(i, 1)[0];
+    this.choices.push(was);
+    this.shelf!.close();
+    this.shelf = this.shelve(this.stream.stream);
+    this.proj?.change(this.shelf);
   }
 
   private shelve(stream: Stream): Shelf {
     const { doc } = this.reel;
-    const save = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-    const s = new Shelf(stream, doc.frames, doc.fps, { budget: (this.o.phone ? 48 : 170) * 1048576, spare: save || this.o.phone });
+    const s = new Shelf(stream, doc.frames, doc.fps, { budget: (this.o.phone ? 48 : 170) * 1048576, spare: spare().save || this.o.phone });
     s.onMore = () => this.shelf === s && this.proj?.pump();
     return s;
   }
@@ -246,6 +296,12 @@ export class Player {
       this.measured = true;
       void this.fit();
     }
+    // The line is slower than this film plays (and some): the lighter one, before any of it is shown.
+    if (!this.weighed && shelf.sure) {
+      this.weighed = true;
+      const i = this.o.set ? -1 : this.lighter();
+      if (i >= 0 && shelf.rate < EASE * this.pull(stream.stream)) return this.take(i);
+    }
     // The trial needs a run of pictures to be a fair one.
     const run = stream.stream.gop * 2;
     if (!this.proj) {
@@ -262,19 +318,11 @@ export class Player {
     }
     if (!this.tried) {
       this.tried = true;
-      const spare = this.choices[0];
-      if (!stream.hard && stream.stream.name === "av1" && spare && !this.o.codec && proj.rate < QUICK * fps) {
-        // Too slow by the processor: the other stream, from the start.
-        this.choices.push(stream);
-        this.stream = this.choices.shift()!;
-        shelf.close();
-        this.shelf = this.shelve(this.stream.stream);
-        proj.change(this.shelf);
-        return;
-      }
+      // Too slow by the processor: the next stream, from the start.
+      if (!stream.hard && av1(stream.stream) && this.choices.length && !this.o.codec && proj.rate < QUICK * fps) return this.take(0);
     }
     // Enough to begin with, for the line it comes down: the first seconds if it comes quicker than it plays, more if not.
-    const need = ((this.stream!.stream.bytes / this.reel.doc.frames) * fps * 1.4) / Math.max(1, shelf.rate);
+    const need = (this.pull(this.stream!.stream) * 1.4) / Math.max(1, shelf.rate);
     const enough = Math.min(8, 2.4 * Math.max(1, need));
     film.progress = Math.max(film.progress, 0.9);
     if (!shelf.spans(0, Math.round(enough * fps)) && this.waited < 9) return;
@@ -413,7 +461,7 @@ export class Player {
       if (tape.fresh && tape.el.readyState >= 2) {
         tape.fresh = false;
         this.tapeAt = 1 - this.tapeAt;
-        pic.frame(this.tapes[this.tapeAt], tape.el, false);
+        pic.frame(this.tapes[this.tapeAt], tape.el, null);
       }
       kind = "tape";
       a = b = this.tapes[this.tapeAt];
@@ -423,7 +471,7 @@ export class Player {
       const shelf = this.shelf!;
       const proj = this.proj;
       const speed = Math.abs(this.v);
-      shelf.tick(x, this.dir, film.started ? Infinity : 10);
+      shelf.tick(x, this.dir, film.started ? this.ahead : 10);
       this.posters?.tick(x);
       proj?.want(x, this.dir, speed);
       if (this.next) this.hand(x);
@@ -460,7 +508,9 @@ export class Player {
         hold = kind === "poster" ? 0.62 : clamp01((lead - ready) / (lead * 0.75));
         if (speed > FAST * fps) hold = 0;
       }
-      this.keepUp(dt, push && ready < lead / 3 && shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4))));
+      const behind = push && ready < lead / 3;
+      const here = behind && shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4)));
+      this.keepUp(dt, here, behind && !here);
       if (kind === "film" || kind === "still") proj!.pin(i0, j0);
 
       // A cut (a jump; the film taking over from its stand-in): what was there dissolves into what comes.
@@ -591,15 +641,26 @@ export class Player {
 
   /* ---- when things go wrong ------------------------------------------------------------ */
 
-  /** The decoder is behind although the film is here: after a while of that, the lighter stream takes over. */
-  private keepUp(dt: number, behind: boolean) {
-    this.short = Math.max(0, this.short + (behind ? dt : -dt * 0.15));
-    if (this.short < 2.5 || this.next || this.o.codec || !this.stream || this.stream.hard) return;
-    const i = this.choices.findIndex((c) => c.hard || this.stream!.stream.name === "av1");
+  /**
+   * The decoder is behind although the film is here, or the film itself doesn't come: after a while of that,
+   * another stream takes over: one the card decodes, if this one is left to the processor; else a lighter one.
+   */
+  private keepUp(dt: number, slow: boolean, dry: boolean) {
+    this.short = Math.max(0, this.short + (slow ? dt : -dt * 0.15));
+    this.dry = Math.max(0, this.dry + (dry ? dt : -dt * 0.15));
+    const { stream } = this;
+    if (this.next || !stream || this.o.set) return;
+    const lame = this.short > (stream.hard ? LAME : 2.5);
+    const arid = this.dry > DRY && this.shelf!.rate < EASE * this.pull(stream.stream);
+    if (!lame && !arid) return;
+    let i = lame && !stream.hard && !this.o.codec ? this.choices.findIndex((c) => c.hard && c.stream.size[0] <= stream.stream.size[0]) : -1;
+    if (i < 0) i = this.lighter();
+    this.short = this.dry = 0;
     if (i < 0) return;
-    this.short = 0;
     const choice = this.choices.splice(i, 1)[0];
     this.next = { choice, shelf: this.shelve(choice.stream) };
+    // (All of a thin line for the one that is to come.)
+    if (arid) this.shelf!.pause(true);
   }
   /** ...once enough of it is here. */
   private hand(x: number) {
@@ -761,6 +822,8 @@ export class Player {
     film.wait = 0;
   }
 }
+
+const av1 = (s: Stream) => s.name.startsWith("av1");
 
 /** The film itself and a held frame of it are the same thing to a dissolve. */
 const soft = (k: Kind) => (k === "still" ? "film" : k);

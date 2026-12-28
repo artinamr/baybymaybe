@@ -67,7 +67,7 @@ export class Projector {
   }
 
   private open() {
-    const [codedWidth, codedHeight] = this.pic.doc.coded;
+    const [codedWidth, codedHeight] = this.shelf.stream.coded;
     const epoch = ++this.epoch;
     this.inside.length = 0;
     this.run = -1;
@@ -306,6 +306,7 @@ export class Projector {
       // Decoded by the processor: its three planes go up as they are.
       this.landing.add(f);
       const epoch = this.epoch;
+      const film = this.shelf.stream;
       const size = frame.allocationSize();
       let buf = this.bufs.pop();
       if (!buf || buf.length < size) buf = new Uint8Array(size);
@@ -315,7 +316,7 @@ export class Projector {
         .then((at) => {
           this.landing.delete(f);
           if (this.closed) return;
-          this.pic.planes(slot, data, at, frame.codedWidth, frame.codedHeight, !!frame.colorSpace?.fullRange);
+          this.pic.planes(slot, data, at, frame.codedWidth, frame.codedHeight, !!frame.colorSpace?.fullRange, film);
           this.held.set(f, slot);
           this.onPicture();
         })
@@ -329,7 +330,7 @@ export class Projector {
           if (epoch === this.epoch) this.pump();
         });
     } else {
-      this.pic.frame(slot, frame);
+      this.pic.frame(slot, frame, this.shelf.stream);
       frame.close();
       this.held.set(f, slot);
       this.onPicture();

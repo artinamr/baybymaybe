@@ -9,7 +9,7 @@ THE STORY'S FILM: from a folder of frames to what the page plays.
           the page fills in what lies between two pictures. Numbers may go up in steps (0, 3, 6...).
 --depth   numbered grey pictures, 480x270, white = near (or a video file). Optional; left out, the
           pictures called <number>.z.png beside the frames are taken if there are any.
---quick   a first look: H.264 and the small pictures only, light settings, several parts at a time.
+--quick   a first look: H.264 at full size and the small pictures only, easy settings, several parts at a time.
 --meta    what the picture alone can't say (the map from scroll to film time, focus, the lamp, the
           parts you can point at...). Optional; see META below.
 
@@ -20,9 +20,13 @@ WHAT A CODED FRAME LOOKS LIKE. 1920x1152: the picture in rows 0 to 1079; four ro
 picture's last rows again, so nothing leaks across the seam); then, from row 1084, the depth picture
 in four pieces of 480x68 side by side. Colour and depth can never come apart.
 
-TWO STREAMS, one film: AV1 (half the weight for the same picture) and H.264 (every browser, nearly
-always in hardware). Closed groups of pictures of a fixed length: any frame is at most one group
-away from a key frame, forward or backward. No B-frames in the H.264.
+TWO CODECS: AV1 (half the weight for the same picture) and H.264 (every browser, nearly always in
+hardware). Closed groups of pictures of a fixed length: any frame is at most one group away from a
+key frame, forward or backward. No B-frames in the H.264.
+
+TWO SIZES: the film as it is, and one of 1280x720 ("h264-720", "av1-720") for windows that could not
+show more, for phones and for slow lines: well under half the weight. Laid out the same way in
+1280x768 (two rows of guard, the depth picture at 320x180 in pieces of 320x45 from row 722).
 
 THE WORK IS KEPT (--work, by default a folder beside the frames): the film is encoded in parts of
 19.2 seconds, and a part whose frames and settings have not changed is not encoded again. Stop it
@@ -69,6 +73,24 @@ DW, DH = 480, 270
 GUARD = 4
 ROWS = 68
 FILM_LEN = 29.6
+
+
+class Shape:
+    """How one size of the film is laid out: the picture, the coded frame, the depth picture and how it is cut."""
+
+    def __init__(self, tag, size, coded, depth, guard, rows, level):
+        self.tag, self.size, self.coded, self.depth, self.guard, self.rows = tag, size, coded, depth, guard, rows
+        self.level = level  # H.264's, and the names a browser knows the two codecs by at this size
+
+    @property
+    def y(self):
+        """The row the depth starts at."""
+        return self.size[1] + self.guard
+
+
+FULL = Shape("", (W, H), (CW, CH), (DW, DH), GUARD, ROWS, {"h264": "avc1.64002a", "av1": "av01.0.09M.08", "at": "4.2"})
+LIGHT = Shape("-720", (1280, 720), (1280, 768), (320, 180), 2, 45, {"h264": "avc1.640028", "av1": "av01.0.08M.08", "at": "4.0"})
+STREAMS = {c + s.tag: (c, s) for s in (FULL, LIGHT) for c in ("h264", "av1")}
 
 # --quiet sets this: below normal, so whatever else the machine is doing goes first.
 QUIET = {}
@@ -224,10 +246,12 @@ def picture_chain(src, lift, size=(W, H), curve=None):
     )
 
 
-def coded_graph(has_depth, lift, dilate, soften):
+def coded_graph(shape, has_depth, lift, dilate, soften):
     """Picture on top, guard, and the depth in four pieces underneath."""
-    g = [f"{picture_chain('[0:v]', lift)},split=2[p][q]"]
-    g.append(f"[q]crop={W}:{GUARD}:0:{H - GUARD},vflip[guard]")
+    (w, h), (cw, ch), (dw, dh) = shape.size, shape.coded, shape.depth
+    room = ch - shape.y
+    g = [f"{picture_chain('[0:v]', lift, shape.size)},split=2[p][q]"]
+    g.append(f"[q]crop={w}:{shape.guard}:0:{h - shape.guard},vflip[guard]")
     if has_depth:
         # What is near is given a little more ground than it has (the picture slides there), then
         # everything is softened, so the encoder has nothing hard to ring on.
@@ -235,14 +259,16 @@ def coded_graph(has_depth, lift, dilate, soften):
         d += ["dilation"] * dilate
         if soften > 0:
             d.append(f"gblur=sigma={soften}")
+        if (dw, dh) != (DW, DH):
+            d.append(f"scale={dw}:{dh}:flags=area")
         g.append(",".join(d) + ",split=4[d0][d1][d2][d3]")
         for i in range(4):
-            rows = min(ROWS, DH - i * ROWS)
-            pad = f",pad={DW}:{ROWS}:0:0:black" if rows < ROWS else ""
-            g.append(f"[d{i}]crop={DW}:{rows}:0:{i * ROWS}{pad}[s{i}]")
+            rows = min(shape.rows, dh - i * shape.rows)
+            pad = f",pad={dw}:{room}:0:0:black" if rows < room else ""
+            g.append(f"[d{i}]crop={dw}:{rows}:0:{i * shape.rows}{pad}[s{i}]")
         g.append("[s0][s1][s2][s3]hstack=4,scale=in_range=pc:out_range=tv,format=yuv420p,setsar=1[depth]")
     else:
-        g.append(f"color=black:s={CW}x{CH - H - GUARD}:r=60,format=yuv420p,setsar=1[depth]")
+        g.append(f"color=black:s={cw}x{room}:r=60,format=yuv420p,setsar=1[depth]")
     g.append("[p][guard][depth]vstack=3:shortest=1[out]")
     return ";".join(g)
 
@@ -250,10 +276,10 @@ def coded_graph(has_depth, lift, dilate, soften):
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 
 
-def codec_args(codec, crf, gop, preset):
+def codec_args(codec, crf, gop, preset, level="4.2"):
     if codec == "h264" and preset == "quick":
         x = f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:aq-mode=3:aq-strength=1.0"
-        return ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", "4.2", "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
+        return ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", level, "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
     if codec == "h264":
         # Every key frame carries its own headers (repeat-headers) and every picture starts with a
         # delimiter (aud), so the stream can be entered anywhere and cut apart without a parser.
@@ -261,7 +287,7 @@ def codec_args(codec, crf, gop, preset):
             f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3"
             ":aq-mode=3:aq-strength=1.0:psy-rd=0.9,0.0:deblock=-1,-1:rc-lookahead=48:me=umh:subme=9:trellis=2"
         )
-        return ["-c:v", "libx264", "-preset", preset or "slower", "-profile:v", "high", "-level", "4.2", "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
+        return ["-c:v", "libx264", "-preset", preset or "slower", "-profile:v", "high", "-level", level, "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
     p = (
         "tune=0:irefresh-type=2:scd=0:enable-overlays=0:film-grain=0:tile-columns=1"
         ":enable-variance-boost=1:variance-boost-strength=2:luminance-qp-bias=12:enable-qm=1:qm-min=6:lp=4"
@@ -269,7 +295,6 @@ def codec_args(codec, crf, gop, preset):
     return ["-c:v", "libsvtav1", "-preset", preset or "4", "-crf", str(crf), "-g", str(gop), "-svtav1-params", p, *BT709, "-f", "ivf"]
 
 
-CODEC_NAME = {"h264": "avc1.64002a", "av1": "av01.0.09M.08"}
 SUFFIX = {"h264": "h264", "av1": "ivf"}
 
 
@@ -350,15 +375,15 @@ class Job:
         self.weight = self.seconds / 160 * min(1, self.fps / 60) ** 0.5
 
     # one encode of a stretch, from the cache if it is there
-    def stretch(self, codec, crf, a, n, preset=None, tag="part"):
+    def stretch(self, codec, shape, crf, a, n, preset=None, tag="part"):
         gop = self.a.gop_h264 if codec == "h264" else self.a.gop_av1
         if self.a.coded:
             graph = None
         else:
-            graph = coded_graph(self.dep is not None, self.lift, self.a.dilate, self.a.soften)
-        cargs = codec_args(codec, crf, gop, preset)
+            graph = coded_graph(shape, self.dep is not None, self.lift, self.a.dilate, self.a.soften)
+        cargs = codec_args(codec, crf, gop, preset, shape.level["at"])
         key = hashlib.sha1(json.dumps([self.pic.stamp(a, n), self.dep.stamp(a, n) if self.dep else "", graph, cargs, n]).encode()).hexdigest()[:16]
-        dst = self.work / f"{tag}-{codec}-{a:06d}-{key}.{SUFFIX[codec]}"
+        dst = self.work / f"{tag}-{codec}{shape.tag}-{a:06d}-{key}.{SUFFIX[codec]}"
         if dst.exists():
             return dst, 0
         tmp = dst.with_name(dst.name + ".part")
@@ -381,23 +406,24 @@ class Job:
         tmp.replace(dst)
         return dst, time.time() - t
 
-    def fit(self, codec, mb):
+    def fit(self, codec, shape, mb):
         """The quality that brings the whole film to about `mb` megabytes, found on a tenth of it."""
         gop = self.a.gop_h264 if codec == "h264" else self.a.gop_av1
         run = gop * 4
         k = max(1, min(12, self.n // (run * 3)))
         at = [int((i + 0.5) / k * (self.n - run) / gop) * gop for i in range(k)]
         lo, hi, start = (17, 34, 26) if codec == "h264" else (24, 60, 42)
+        what = codec + shape.tag
         seen = {}
 
         def size(crf):
             if crf not in seen:
                 b = 0
                 for a in at:
-                    f, _ = self.stretch(codec, crf, a, run, preset="medium" if codec == "h264" else "6", tag="try")
+                    f, _ = self.stretch(codec, shape, crf, a, run, preset="medium" if codec == "h264" else "6", tag="try")
                     b += f.stat().st_size
                 seen[crf] = b / (run * k) * self.n / 1e6
-                say(f"  {codec} at quality {crf}: about {seen[crf]:.0f} MB for the film")
+                say(f"  {what} at quality {crf}: about {seen[crf]:.0f} MB for the film")
             return seen[crf]
 
         crf = start
@@ -414,7 +440,7 @@ class Job:
                 break
             crf = nxt
         best = min(seen, key=lambda c: abs(math.log(seen[c] / mb)))
-        say(f"  {codec}: quality {best}")
+        say(f"  {what}: quality {best}")
         return best
 
     def name(self, stem, ext, data):
@@ -426,13 +452,15 @@ class Job:
         self.kept.add(f)
         return f"film/{f}"
 
-    def stream(self, codec):
+    def stream(self, name):
         a = self.a
+        codec, shape = STREAMS[name]
         gop = a.gop_h264 if codec == "h264" else a.gop_av1
-        crf = a.h264 if codec == "h264" else a.av1
-        say(f"{codec}:")
+        opt = codec + ("_720" if shape is LIGHT else "")
+        crf = getattr(a, opt)
+        say(f"{name}:")
         if crf is None:
-            crf = self.fit(codec, (a.h264_mb if codec == "h264" else a.av1_mb) * self.weight)
+            crf = self.fit(codec, shape, getattr(a, opt + "_mb") * self.weight)
         # Parts end on whole groups for either stream: 19.2 seconds is 48 groups of 24, 36 of 32.
         part = 1152 if gop in (12, 16, 24, 32, 36, 48) else gop * 40
         preset = "quick" if a.quick else None
@@ -440,7 +468,7 @@ class Job:
             part = gop * 20
             starts = range(0, self.n, part)
             with ThreadPoolExecutor(a.jobs) as pool:
-                for i, _ in enumerate(pool.map(lambda p0: self.stretch(codec, crf, p0, min(part, self.n - p0), preset), starts)):
+                for i, _ in enumerate(pool.map(lambda p0: self.stretch(codec, shape, crf, p0, min(part, self.n - p0), preset), starts)):
                     say(f"  part {i + 1} of {len(starts)}")
         chunks, cur, first, total = [], [], 0, 0
         target = a.chunk * 1e6
@@ -452,17 +480,17 @@ class Job:
             head = struct.pack("<4sIII", b"NDF1", first, len(cur), 16 + 4 * len(cur))
             table = struct.pack(f"<{len(cur)}I", *[len(d) | (0x80000000 if k else 0) for d, k in cur])
             data = head + table + b"".join(d for d, _ in cur)
-            chunks.append([self.name(f"{codec}-{len(chunks):03d}", "bin", data), len(data), first])
+            chunks.append([self.name(f"{name}-{len(chunks):03d}", "bin", data), len(data), first])
             first += len(cur)
             cur = []
 
         for p0 in range(0, self.n, part):
             n = min(part, self.n - p0)
-            f, took = self.stretch(codec, crf, p0, n, preset)
+            f, took = self.stretch(codec, shape, crf, p0, n, preset)
             data = f.read_bytes()
             for i, (o, s, key) in enumerate(SPLIT[codec](data)):
                 if key != ((p0 + i) % gop == 0):
-                    sys.exit(f"{codec}: frame {p0 + i} is {'a' if key else 'no'} key frame")
+                    sys.exit(f"{name}: frame {p0 + i} is {'a' if key else 'no'} key frame")
                 # A new chunk on a key frame once this one is full (the first ones are shorter: a visit starts on them).
                 full = target * min(1, 0.4 + 0.2 * len(chunks))
                 if key and cur and sum(len(d) for d, _ in cur) + s > full:
@@ -473,7 +501,10 @@ class Job:
         close()
         if len(chunks) and sum(1 for _ in chunks) and first != self.n:
             sys.exit("frames went missing")
-        return {"name": codec, "codec": CODEC_NAME[codec], "gop": gop, "crf": crf, "bytes": sum(c[1] for c in chunks), "chunks": chunks}
+        out = {"name": name, "codec": shape.level[codec], "gop": gop, "crf": crf, "bytes": sum(c[1] for c in chunks)}
+        if shape is not FULL:
+            out |= {"size": shape.size, "coded": shape.coded, "depth": {"y": shape.y, "w": shape.depth[0], "h": shape.depth[1], "rows": shape.rows}}
+        return {**out, "chunks": chunks}
 
     # the sheets of small pictures that stand in while the real ones are on their way
     def posters(self):
@@ -672,8 +703,12 @@ def main():
     p.add_argument("--count", type=int, help="how many are used")
     p.add_argument("--av1-mb", type=float, default=70, help="aim for this weight (MB for 160 s) unless --av1 is given")
     p.add_argument("--h264-mb", type=float, default=112, help="aim for this weight (MB for 160 s) unless --h264 is given")
+    p.add_argument("--av1-720-mb", type=float, default=30, help="the same for the lighter film, 1280x720")
+    p.add_argument("--h264-720-mb", type=float, default=45, help="the same for the lighter film, 1280x720")
     p.add_argument("--av1", type=int, help="AV1 quality (CRF), instead of a weight")
     p.add_argument("--h264", type=int, help="H.264 quality (CRF), instead of a weight")
+    p.add_argument("--av1-720", type=int, help="the lighter film's, instead of a weight")
+    p.add_argument("--h264-720", type=int, help="the lighter film's, instead of a weight")
     p.add_argument("--gop-av1", type=int, default=32)
     p.add_argument("--gop-h264", type=int, default=24)
     p.add_argument("--lift", type=float, default=1.0, help="how far shadows are drawn apart for the encoder (0: not at all); the page takes it back")
@@ -682,9 +717,9 @@ def main():
     p.add_argument("--chunk", type=float, default=1.6, help="size of a chunk, MB")
     p.add_argument("--poster-quality", type=int, default=48)
     p.add_argument("--tape", type=int, default=25, help="quality of the fallback MP4 (CRF)")
-    p.add_argument("--quick", action="store_true", help="a first look: H.264 and the small pictures only, light settings, three parts at a time")
+    p.add_argument("--quick", action="store_true", help="a first look: H.264 at full size and the small pictures only, easy settings, three parts at a time")
     p.add_argument("--jobs", type=int, help="parts encoded at a time (1; 3 for a quick look)")
-    p.add_argument("--only", help="only these, comma separated: av1, h264, posters, tape (the rest is left out of film.json)")
+    p.add_argument("--only", help="only these, comma separated: av1, h264, av1-720, h264-720, posters, tape (the rest is left out of film.json)")
     p.add_argument("--quiet", action="store_true", help="let everything else on the machine go first (slower)")
     p.add_argument("--coded", action="store_true", help="the source already is 1920x1152 coded frames")
     p.add_argument("--coded-y", type=int, default=H + GUARD, help="the row its depth starts at")
@@ -695,7 +730,10 @@ def main():
     if a.quick:
         a.only = a.only or "h264,posters"
         a.h264 = a.h264 or 23
+        a.h264_720 = a.h264_720 or 23
     only = set(a.only.split(",")) if a.only else None
+    if only and only - {*STREAMS, "posters", "tape"}:
+        sys.exit(f"--only: there is no {', '.join(only - {*STREAMS, 'posters', 'tape'})}")
     want = lambda k: only is None or k in only
     job = Job(a)
     w, h = job.pic.size
@@ -703,9 +741,8 @@ def main():
         + ("" if a.coded or (w, h) == (W, H) else f", {w}x{h} scaled to {W}x{H}")
         + ("" if job.dep or a.coded else ", no depth") + f"; parts kept in {job.work}")
     posters = job.posters() if want("posters") else None
-    # H.264 first: it is quick, and with it the film can already be watched.
-    streams = [job.stream(c) for c in ("h264", "av1") if want(c)]
-    streams.sort(key=lambda s: s["name"] != "av1")
+    # H.264 first: it is quick, and with it the film can already be watched. (Frames that are coded already have the one size.)
+    streams = [job.stream(c) for c in ("h264", "h264-720", "av1", "av1-720") if want(c) and not (a.coded and STREAMS[c][1] is LIGHT)]
     tape = job.tape() if want("tape") else None
     job.json(streams, posters, tape)
     for s in streams:

@@ -1,5 +1,5 @@
 import { CHAPTERS, PARTS, type PartId } from "@/content/story";
-import { CARDS, FACT_DELAY, FILM_LEN, SPANS, cardOn, chapterAt, lightAt } from "../timeline";
+import { CARDS, FACT_DELAY, FILM_LEN, GROUND, SPANS, cardOn, chapterAt, lightAt } from "../timeline";
 import { film } from "../store";
 import { B } from "./script";
 import type { Tally } from "./tally";
@@ -69,8 +69,8 @@ export class Dom {
 
   /** Returns true when a title has just landed (the score gives it a thump). */
   update(P: number, tally: Tally, pointer: { cx: number; cy: number; has: boolean; moved: number }): boolean {
-    // The words.
-    let words = false;
+    // The words, and the ground they stand on.
+    let ground = 0;
     let landed = false;
     for (const c of this.cards) {
       const card = CARDS[c.i];
@@ -86,9 +86,9 @@ export class Dom {
         c.fact = fact;
         c.el.toggleAttribute("data-fact", fact);
       }
-      if (on) words = true;
+      if (on) ground = card.ground ?? GROUND;
     }
-    this.set("shade", words, () => this.shade?.style.setProperty("--shade", words ? "1" : "0"));
+    this.set("shade", ground, () => this.shade?.style.setProperty("--shade", String(ground)));
 
     // The counter: the film's own customers.
     const by = tally.lost;

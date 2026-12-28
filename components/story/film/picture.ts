@@ -1,4 +1,4 @@
-import type { FilmDoc } from "./reel";
+import type { FilmDoc, Layout } from "./reel";
 import { DUST_F, DUST_V, FROM_SHEET, FULL, GLOW, KEEP, NEAR, SHOW, SLIDE, SOFTEN, TO_COLOUR, TO_DEPTH, TO_LIGHT } from "./glsl";
 import { MOTE_FLOATS, type Motes } from "./motes";
 
@@ -59,7 +59,7 @@ export class Picture {
   private parallel: { COMPLETION_STATUS_KHR: number } | null;
   private vao: WebGLVertexArrayObject;
   private src: WebGLTexture;
-  private planeTex: [WebGLTexture, WebGLTexture, WebGLTexture] | null = null;
+  private planeTex: { t: [WebGLTexture, WebGLTexture, WebGLTexture]; w: number; h: number } | null = null;
   private keeps: { t: WebGLTexture; f: WebGLFramebuffer }[] = [];
   private kept = 0;
   private near: { t: WebGLTexture; f: WebGLFramebuffer };
@@ -79,7 +79,8 @@ export class Picture {
   constructor(
     readonly canvas: HTMLCanvasElement,
     readonly doc: FilmDoc,
-    private o: { slots: number; shrink: number }
+    /** How many frames are kept, and how large (a frame of another size is made to fit). */
+    private o: { slots: number; size: [number, number] }
   ) {
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", preserveDrawingBuffer: false });
     if (!gl) throw new Error("no WebGL2");
@@ -110,15 +111,12 @@ export class Picture {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED, gl.FLOAT, v);
     }
     for (let i = 0; i < 2; i++) this.stand.push(this.room(960, 540));
-    const [W, H] = doc.size;
-    const k = o.shrink;
-    this.keeps = [this.target(gl.RGBA8, W * k, H * k), this.target(gl.RGBA8, W * k, H * k)];
+    this.keeps = [this.target(gl.RGBA8, ...o.size), this.target(gl.RGBA8, ...o.size)];
 
-    const small = k < 1 ? "#define SMALLER\n" : "";
-    const put = (s: string) => s.replace("precision highp sampler2D;\n", `precision highp sampler2D;\n${small}`);
     for (const planes of [false, true]) {
       const x = planes ? "P" : "";
-      this.make(`light${x}`, FULL, put(TO_LIGHT(planes)));
+      this.make(`light${x}`, FULL, TO_LIGHT(planes, true));
+      this.make(`fit${x}`, FULL, TO_LIGHT(planes, false));
       this.make(`colour${x}`, FULL, TO_COLOUR(planes));
       this.make(`depth${x}`, FULL, TO_DEPTH(planes));
     }
@@ -135,9 +133,7 @@ export class Picture {
 
   /** Take textures for so many frames (a few at a time: the card clears each one). */
   grow(n: number) {
-    const [W, H] = this.doc.size;
-    const k = this.o.shrink;
-    while (n-- > 0 && this.slots.length < this.o.slots) this.slots.push(this.room(Math.round(W * k), Math.round(H * k)));
+    while (n-- > 0 && this.slots.length < this.o.slots) this.slots.push(this.room(...this.o.size));
     return this.slots.length >= this.o.slots;
   }
   /** Bytes in textures. */
@@ -252,8 +248,8 @@ export class Picture {
 
   /* ---- a frame into its textures --------------------------------------------- */
 
-  /** A decoder's picture (or a video's), as it comes. `film`: with its depth underneath. */
-  frame(to: Slot, from: VideoFrame | HTMLVideoElement, film = true) {
+  /** A decoder's picture (or a video's), as it comes. `film`: how it is laid out (none: it is only a picture). */
+  frame(to: Slot, from: VideoFrame | HTMLVideoElement, film: Layout | null) {
     if (this.gone) return;
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0);
@@ -263,27 +259,31 @@ export class Picture {
   }
 
   /** The same from its three planes (decoded by the processor). */
-  planes(to: Slot, data: Uint8Array, at: PlaneLayout[], w: number, h: number, full: boolean) {
+  planes(to: Slot, data: Uint8Array, at: PlaneLayout[], w: number, h: number, full: boolean, film: Layout) {
     if (this.gone) return;
     const gl = this.gl;
     const cw = (w + 1) >> 1;
     const ch = (h + 1) >> 1;
-    this.planeTex ??= [this.texture(gl.R8, w, h), this.texture(gl.R8, cw, ch), this.texture(gl.R8, cw, ch)];
+    if (this.planeTex && (this.planeTex.w !== w || this.planeTex.h !== h)) {
+      for (const t of this.planeTex.t) gl.deleteTexture(t);
+      this.planeTex = null;
+    }
+    this.planeTex ??= { t: [this.texture(gl.R8, w, h), this.texture(gl.R8, cw, ch), this.texture(gl.R8, cw, ch)], w, h };
     for (let i = 0; i < 3; i++) {
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.planeTex[i]);
+      gl.bindTexture(gl.TEXTURE_2D, this.planeTex.t[i]);
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, at[i].stride);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, i ? cw : w, i ? ch : h, gl.RED, gl.UNSIGNED_BYTE, data, at[i].offset);
     }
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-    this.split(to, "P", this.planeTex, true, full);
+    this.split(to, "P", this.planeTex.t, film, full);
   }
 
-  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: boolean, full = false) {
+  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: Layout | null, full = false) {
     const gl = this.gl;
-    const [W, H] = this.doc.size;
-    const kx = film ? W / this.doc.coded[0] : 1;
-    const ky = film ? H / this.doc.coded[1] : 1;
+    const [W, H] = film ? film.size : [to.w, to.h];
+    const kx = film ? W / film.coded[0] : 1;
+    const ky = film ? H / film.coded[1] : 1;
     const start = (key: string) => {
       const u = this.use(key + x);
       this.bind(0, from[0], u.uSrc);
@@ -294,10 +294,10 @@ export class Picture {
       }
       return u;
     };
-    this.pass(to.fy, to.w, to.h, start("light"), kx / to.w, ky / to.h);
+    this.pass(to.fy, to.w, to.h, start(W === to.w && H === to.h ? "light" : "fit"), kx / to.w, ky / to.h);
     this.pass(to.fc, to.w >> 1, to.h >> 1, start("colour"), kx / (to.w >> 1), ky / (to.h >> 1));
-    const d = this.doc.depth;
-    if (film && d) {
+    const d = film?.depth;
+    if (d) {
       const u = start("depth");
       gl.uniform4i(u.uStrips, d.y, d.w, d.h, d.rows);
       this.pass(to.fd, 480, 270, u);
@@ -353,8 +353,7 @@ export class Picture {
     this.bind(5, l.a.d, u.uD0);
     this.bind(6, l.b.d, u.uD1);
     const to = this.keeps[1 - this.kept];
-    const [W, H] = this.doc.size;
-    this.pass(to.f, Math.round(W * this.o.shrink), Math.round(H * this.o.shrink), u);
+    this.pass(to.f, ...this.o.size, u);
     this.kept = 1 - this.kept;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     return true;
@@ -442,7 +441,7 @@ export class Picture {
     gl.uniform4f(u.uView, v.cx, v.cy, v.hx, v.hy);
     gl.uniform2f(u.uSize, l.a.w, l.a.h);
     // How many of the canvas's pixels one of the film's takes.
-    const scale = this.w / (2 * v.hx * this.doc.size[0]);
+    const scale = this.w / (2 * v.hx * this.o.size[0]);
     gl.uniform1f(u.uSharp, 0.16 + 0.34 * Math.min(1, Math.max(0, (scale - 0.95) / 0.7)));
     gl.uniform2f(u.uGive, gx, gy);
     gl.uniform1f(u.uStill, STILL);

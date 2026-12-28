@@ -40,8 +40,10 @@ export class Shelf {
   private held = 0;
   private closed = false;
   private paused = false;
-  /** Bytes a second, as measured. */
-  rate = 0;
+  /** Bytes and the seconds they took, the latest counting most. */
+  private got = 0;
+  private took = 0;
+  private last = 0;
   /** Called when more pictures can be had. */
   onMore: () => void = () => {};
   fetched = 0;
@@ -81,6 +83,25 @@ export class Shelf {
       else b = m;
     }
     return this.chunks[a];
+  }
+
+  /** Bytes a second, as they really came (0: nothing has yet). */
+  get rate() {
+    return this.took > 0.02 ? this.got / this.took : this.got ? Infinity : 0;
+  }
+  /** Enough has come to trust that number. */
+  get sure() {
+    return this.fetched > 260e3 && this.took > 0.12;
+  }
+  /** Some more has arrived. (Not counted: the wait for a file's first byte, unless another was on its way.) */
+  private clock(bytes: number, first: boolean) {
+    const now = performance.now();
+    const dt = (now - this.last) / 1000;
+    this.last = now;
+    if (first && dt > 0.05) return;
+    const k = Math.exp(-dt / 3);
+    this.got = this.got * k + bytes;
+    this.took = this.took * k + dt;
   }
 
   /** The encoded picture, if it has arrived. */
@@ -203,7 +224,7 @@ export class Shelf {
       const res = await fetch(BASE + c.file, { signal: stop.signal, cache: "force-cache", priority: urgent ? "high" : "low" } as RequestInit);
       if (!res.ok || !res.body) throw new Error(`${res.status}`);
       const read = res.body.getReader();
-      let t = performance.now();
+      let first = true;
       for (;;) {
         const { done, value } = await read.read();
         if (done || !mine()) break;
@@ -211,9 +232,8 @@ export class Shelf {
         data.set(value, c.got);
         c.got += value.length;
         this.fetched += value.length;
-        const now = performance.now();
-        if (now > t) this.rate += (value.length / ((now - t) / 1000) - this.rate) * 0.05;
-        t = now;
+        this.clock(value.length, first);
+        first = false;
         if (!c.at) this.open(c, data);
         if (c.at) this.onMore();
       }

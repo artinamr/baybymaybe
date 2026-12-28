@@ -104,7 +104,7 @@ export const CHAPTERS: StoryChapter[] = [
     fact: { text: "Google’s 2016 global data put likely abandonment at 53% when a mobile page took over three seconds.", source: "google" },
     beat: "Sam waited. 53 of these 100 didn’t.",
     scene:
-      "The belt runs up to a phone the height of a house, with a steel shutter where the button should be. The screen shows a spinner, and the wall counts the seconds. The tiles queue. After three seconds they start to tip off the belt, one after another, until 53 of the hundred are down among the drifts and the wall reads 53%. The shutter lifts and Sam’s tile goes through.",
+      "The belt opens on to a wide deck in front of a phone the height of a house, with a steel shutter where the button should be. The screen says “Still loading”, and a spinner on it counts the seconds. A hundred tiles queue up in rows. After three seconds they start to tip off the edge of the deck, one after another, until 53 of the hundred are down among the drifts. The shutter lifts and Sam’s tile goes through.",
     machine: "old",
   },
   {
@@ -115,7 +115,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "It arrived at 7:40pm. By morning it’s at the bottom of the pile.",
     beat: "You reply at 9:13am. Eleven others have gone.",
     scene:
-      "The belt climbs and drops Sam’s tile into a tall iron rack marked Inbox. The clock on the wall runs from 7:40pm through the night. Email after email falls out of the dark on top of Sam’s, until a red badge reads 128. Eleven tiles slide off the stack. At 9:13am Sam’s tile comes out of the bottom.",
+      "The belt climbs and drops Sam’s tile into a tall brass rack marked Inbox. The clock on the wall runs from 7:40pm through the night. Email after email falls out of the dark on top of Sam’s, until a red badge reads 128. Eleven tiles slide off the stack. At 9:13am Sam’s tile comes out of the bottom.",
     machine: "old",
   },
   {
@@ -148,7 +148,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "Every enquiry, quote and invoice needs you at the desk, after hours.",
     beat: "It only runs while you do.",
     scene:
-      "The camera goes back along the line to one person, a plain white figure, turning an iron wheel twice their height by hand. Everything on the line moves because of that wheel. The camera pulls back until the whole hall is in view and the wall reads 11:47pm.",
+      "The camera goes back along the line to one person, a plain white figure, turning a brass wheel by hand. It drives an iron wheel more than twice their height, and that one moves everything on the line. The camera pulls back until the whole hall is in view and the wall reads 11:47pm.",
     machine: "old",
   },
   {
@@ -157,7 +157,7 @@ export const CHAPTERS: StoryChapter[] = [
     title: "Let go of the wheel.",
     beat: "Same evening. Same customers. No gaps in the line.",
     scene:
-      "The figure lets go. The wheel runs down, the lamps go out one by one, and there is silence. Then every fallen tile in the hall lifts at once and turns around the figure in one slow storm. Daylight spreads from their feet. The tiles come down in order, side by side, and are the new floor. The old machines go under it, the wall turns from black to white, and a new line rises: one white loop with no gaps. The clock runs back to 7:38pm.",
+      "The figure lets go. The wheel runs down, the lamps go out, and there is silence. Then every fallen tile in the hall lifts at once and turns around the figure in one storm. Seen from high above, the tiles lie down side by side, outwards from the figure’s feet, and become the new floor. The old machines are gone. The hall is white and full of low evening sun, and where the old line stood there is a new one: a white loop with no gaps. The wall reads 7:38pm again.",
     machine: "none",
   },
   {
@@ -178,7 +178,7 @@ export const CHAPTERS: StoryChapter[] = [
     line: "The assistant offers three times to come and measure.",
     beat: "What it can’t answer, it hands to you.",
     scene:
-      "A large white speech bubble stands over the line. At 7:41pm it answers Sam and offers three times; Sam picks Wednesday at 2pm. The hall goes dark for 3:12am, and only the bubble stays lit: Aroha has asked about council consent, so it says a person will reply by 10am and puts the question on a shelf marked For you.",
+      "A large white speech bubble stands over the line. At 7:41pm it answers Sam and offers three times; Sam picks Wednesday at 2pm. Then the hall goes dark: it is 3:12am. Aroha’s tile asks, “Do I need council consent?” That one needs a person, so her tile goes on the lit glass shelf marked For you.",
     machine: "new",
   },
   {
@@ -198,7 +198,7 @@ export const CHAPTERS: StoryChapter[] = [
     title: "Sam hears from you again.",
     line: "A thank-you, a review request, and a reminder a year on. Sam books the oil.",
     scene:
-      "The line does not end this time. It bends round and carries on as a loop. At the bend, a second speech bubble asks how the deck is and Sam gives five stars. The wall reads One year on. The bubble says the deck is due for an oil, and Sam books again.",
+      "The line does not end this time. It bends round and carries on as a loop. Further along, a second speech bubble asks how the new deck is, and Sam gives it five stars. Sunlight sweeps over the wall as a year goes by. The bubble says the deck is due for an oil, and Sam books again.",
     machine: "new",
   },
   {
