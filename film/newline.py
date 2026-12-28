@@ -593,13 +593,14 @@ def mark_loops(h):
 # --------------------------------------------------------------------------
 # materials
 # --------------------------------------------------------------------------
-# Indigo as the film's own curve will show it: this much light reads as #5B3DF0.
-INDIGO = (0.040, 0.0, 1.30)
+# Indigo as the day's own curve shows it: this much light reads as #5B3DF0, and a
+# third more as #6B4BFF, the palest it may be.
+INDIGO = (0.188, 0.092, 1.458)
 DEEP = (0.012, 0.003, 0.17)          # the same glass, unlit
 INK = (0.0014, 0.0014, 0.0020)
 WHITE = (0.875, 0.868, 0.852)        # one white: paper, glass, enamel, porcelain
-PALE = (0.40, 0.40, 0.41)            # a form not yet filled in
-OWN = 0.32                           # white glass is never quite unlit: this much light of its own
+PALE = (0.26, 0.26, 0.27)            # a form not yet filled in
+OWN = 0.05                           # white glass is never quite unlit: this much light of its own
 
 
 class Lit(L.Mat):
@@ -1011,7 +1012,7 @@ class NewLine:
         zc = dz + dh / 2 + 0.405
         uv = m.vec(m.add(m.math("DIVIDE", x, w), 0.5), m.add(m.math("DIVIDE", m.sub(z, zc), h), 0.5), 0)
         ink = m.mul(m.crisp(m.image(os.path.join(NEW, "button.png"), uv, data=True, ext="CLIP")), _front(m))
-        g = m.mul(m.add(0.64, m.mul(near, 0.52)), m.value("glow", 1.0))
+        g = m.mul(m.add(0.88, m.mul(near, 0.26)), m.value("glow", 1.0))
         col = m.mix(ink, m.tone(g, INDIGO), m.tone(m.value("label", 2.6), (1.0, 0.99, 0.97)))
         m.bsdf(m.mix(ink, DEEP, (0.8, 0.8, 0.8)), 0.35, spec=0.0, coat=1.0, coat_rough=0.035, emit=col, emit_strength=1.0)
         return m.done()
@@ -1072,7 +1073,9 @@ class NewLine:
         reply = _words(m, x, z, "say-reply", A, m.value("reply", -9), m.value("reply_out"), lines=(1.80, 1.36))
         night = _words(m, x, z, "say-night", A, m.value("night", -9), m.value("night_out"), delay=0.45, lines=(1.76, 1.24, 0.66))
         ink = m.big(reply, night)
-        # Three lights that breathe while it thinks, then go down and open out into the three times.
+        # Three lights that breathe while it thinks, then go down and open out into the three
+        # times: each swells from a point, and opens from its middle until only its outline is
+        # left. (Nothing indigo ever fades: half of it is lavender.)
         cz, gapx, half, r, e = (m.value(k, v) for k, v in (("cz", 5.4), ("gap", 0.5), ("half", 0.0), ("r", 0.13), ("soft", 0.02)))
         ring, tap = m.value("ring"), m.value("tap", 9.0)
         fill = line = lum = None
@@ -1080,9 +1083,10 @@ class NewLine:
             dx, dz = m.sub(x, m.mul(gapx, i)), m.sub(z, cz)
             d = m.capsule(dx, dz, half, m.mul(r, m.value(f"r{i + 1}", 1.0)))
             f = m.mul(m.math("DIVIDE", m.sub(e, d), m.mul(e, 2.0), clamp=True), m.value(f"p{i + 1}", 0.0))
+            f = m.mul(f, m.step(m.add(d, m.value(f"h{i + 1}", 1.0)), 0.0, 0.0015))   # h: how much of it is left, in from the edge
             if i == 0:
                 f = m.mul(f, m.step(tap, m.hyp(dx, dz), 0.004))      # it fills from where it was touched
-            o = m.mul(m.ramp(m.abs(m.add(d, 0.0065)), 1, 0, 0.0052, 0.0072), ring)
+            o = m.mul(m.step(m.mul(ring, 0.0062), m.abs(m.add(d, 0.0065)), 0.001), m.math("MULTIPLY", ring, 30.0, clamp=True))
             h = m.mul(f, m.value(f"l{i + 1}", 1.0))
             fill = f if fill is None else m.big(fill, f)
             line = o if line is None else m.big(line, o)
@@ -1094,19 +1098,27 @@ class NewLine:
         ink = m.big(ink, m.mul(lab, m.sub(1.0, fill)))
         ind = m.mul(m.big(fill, line), m.sub(1.0, m.mul(lab, fill)))
         lum = m.mul(m.big(lum, line), m.sub(1.0, m.mul(lab, fill)))
-        return self.lit_glass(m, ink, ind, lum)
+        return self.lit_glass(m, ink, ind, lum, 0.17 - 0.026)
 
-    def lit_glass(self, m, ink, ind, lum):
-        """What a bubble's core is made of: white, with ink on it, indigo light in it, and light along its edge."""
+    def lit_glass(self, m, ink, ind, lum, c):
+        """
+        What a bubble's core is made of: white, with ink on it and indigo light
+        in it, and round its edge the same hairline of light the band has.
+        `c` is half its depth.
+        """
         f = _front(m)
         ink, ind, lum = m.mul(ink, f), m.mul(ind, f), m.mul(lum, f)
-        # The light at the edge is never even, and never still.
+        g = m.node("ShaderNodeTexCoord")
+        side = m.ramp(m.abs(m.xyz(g.outputs["Normal"])[1]), 1, 0, 0.45, 0.75)
+        y = m.xyz(m.coord())[1]
+        k = m.mul(side, m.ramp(m.abs(m.sub(y, -c + 0.042)), 1, 0, 0.0150, 0.0185))
+        # The light in it is never quite even, and never quite still.
         n = m.noise(0.42, 1.0, 0.4, w=m.value("time", 0.0))
-        k = m.mul(m.ramp(n, 0, 1.0, m.value("edge", 0.50), 0.72, smooth=True), m.sub(1.0, f))
+        n = m.ramp(n, 0, 1.0, m.value("edge", 0.36), 0.66, smooth=True)
         base = m.mix(k, m.mix(ind, m.mix(ink, WHITE, INK), DEEP), DEEP)
         light = m.mul(m.mul(m.sub(1.0, m.big(ink, ind)), m.sub(1.0, k)), m.value("white"))
-        glow = m.add(m.mul(lum, m.value("bright", 1.0)), m.mul(k, m.value("rim", 0.0)))
-        em = m.sum(m.tone(light, (1.0, 0.975, 0.935)), m.tone(glow, INDIGO))
+        glow = m.add(m.mul(lum, m.value("bright", 1.0)), m.mul(m.mul(k, m.mixf(n, 0.62, 1.15)), m.value("rim", 0.0)))
+        em = m.sum(m.tone(light, (1.0, 0.985, 0.96)), m.tone(glow, INDIGO))
         m.bsdf(base, 0.6, spec=0.0, emit=em, emit_strength=1.0)
         return m.done()
 
@@ -1216,10 +1228,10 @@ class NewLine:
         near = m.mul(m.exp(m.mul(m.abs(m.sub(z, at)), -16.0)), f)
         ind = m.mul(body, m.sub(1.0, word))
         base = m.mix(ink, m.mix(pale, WHITE, PALE), INK)
-        base = m.mix(m.big(ind, m.big(run, m.mul(near, 0.35))), base, DEEP)
-        g = m.add(m.mul(ind, m.value("bright", 1.0)), m.add(m.mul(fresh, 1.5), m.add(m.mul(run, 4.5), m.mul(near, 0.55))))
+        base = m.mix(m.big(ind, m.big(run, m.mul(near, 0.10))), base, DEEP)
+        g = m.add(m.mul(ind, m.value("bright", 1.0)), m.add(m.mul(fresh, 0.85), m.add(m.mul(run, 1.15), m.mul(near, 0.10))))
         own = m.mul(m.mul(m.sub(1.0, m.big(m.mul(pale, 0.54), m.big(ink, m.big(ind, run)))), f), m.value("white", 0.0))
-        em = m.sum(m.tone(m.mul(g, m.value("glow", 1.0)), INDIGO), m.tone(m.add(own, m.add(m.mul(word, 1.7), m.mul(run, 1.4))), (1.0, 0.98, 0.95)))
+        em = m.sum(m.tone(m.mul(g, m.value("glow", 1.0)), INDIGO), m.tone(m.add(own, m.mul(word, 1.1)), (1.0, 0.985, 0.96)))
         m.bsdf(base, 0.6, spec=0.0, emit=em, emit_strength=1.0)
         return m.done()
 
@@ -1278,7 +1290,7 @@ class NewLine:
         glass = m.bsdf((0.955, 0.975, 0.965), 0.30, trans=1.0, ior=1.45)
         paper = m.bsdf(WHITE, 0.6, spec=0.0, emit=(1.0, 0.975, 0.935), emit_strength=m.value("white"))
         x0 = m.node("ShaderNodeMixShader")
-        m.put(x0.inputs[0], m.mixf(k, 1.0, 0.12))
+        m.put(x0.inputs[0], m.mixf(k, 1.0, 0.07))
         m.nt.links.new(glass.outputs[0], x0.inputs[1])
         m.nt.links.new(paper.outputs[0], x0.inputs[2])
         lp = m.node("ShaderNodeLightPath")
@@ -1302,11 +1314,11 @@ class NewLine:
         fill = lum = None
         for i in (-1, 0, 1):
             d = m.capsule(m.sub(x, 0.44 * i), m.sub(z, cz), 0.0, m.mul(0.115, m.value(f"r{i + 1}", 1.0)))
-            f = m.mul(m.ramp(d, 1, 0, -0.012, 0.012), m.value(f"p{i + 1}", 0.0))
+            f = m.mul(m.ramp(d, 1, 0, -0.008, 0.008), m.value(f"p{i + 1}", 0.0))
             h = m.mul(f, m.value(f"l{i + 1}", 1.0))
             fill = f if fill is None else m.big(fill, f)
             lum = h if lum is None else m.big(lum, h)
-        return self.lit_glass(m, m.mul(ink, m.sub(1.0, fill)), fill, lum)
+        return self.lit_glass(m, m.mul(ink, m.sub(1.0, fill)), fill, lum, 0.11 - 0.020)
 
     # ------------------------------------------------------------------
     def jobs(self):
@@ -1332,15 +1344,15 @@ class NewLine:
             self.sam = self.add("sam", TL.sam_mesh(self.sam_mat(), "nl.sam", dark(M.amber("nl.amber", 1.3), "FRONT")))
             self.aroha = self.add("aroha", TL.mesh("aroha", [self.aroha_mat()]))
 
-    def _face(self, m):
-        """The clay and glaze of a tile, a little newer than the old ones."""
-        c, r, gl = M._china(m)
-        return m.mix(0.55, c, (0.86, 0.80, 0.69)), r, gl
+    def _face(self, m, cream=None):
+        """The clay and glaze every tile has. (Sam's comes out of the old half a little creamier.)"""
+        c, r, gl = M._china(m, 1.0)
+        return c if cream is None else m.mix(cream, c, (0.86, 0.80, 0.69)), r, gl
 
     def sam_mat(self):
         """Name and job as before; the foot of the face changes, from its leading edge back."""
         m = self.lit("sam")
-        c, r, gl = self._face(m)
+        c, r, gl = self._face(m, m.value("cream", 0.0))
         u, v, _ = m.xyz(m.coord("UV"))
         a, b = PN.FOOT
         v1, v0 = 1 - a / 711, 1 - b / 711
@@ -1367,7 +1379,7 @@ class NewLine:
         ink = m.mul(ink, face)
         spark = m.mul(m.mul(m.mul(foot, face), m.ramp(m.abs(m.sub(u, edge)), 1, 0, 0.0, 0.012)), m.ramp(m.abs(m.sub(wipe, 0.5)), 1, 0, 0.44, 0.5))
         col = m.mix(m.mul(tick, 1.0), (0.012, 0.011, 0.012), (0.035, 0.004, 0.62))
-        m.bsdf(m.mix(m.mul(ink, 0.95), c, col), r, coat=0.6, coat_rough=0.07, coat_normal=gl, normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=INDIGO, emit_strength=m.mul(spark, 2.5))
+        m.bsdf(m.mix(spark, m.mix(m.mul(ink, 0.95), c, col), DEEP), r, coat=0.6, coat_rough=0.07, coat_normal=gl, normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=INDIGO, emit_strength=m.mul(spark, 1.15))
         return dark(m.done())
 
     def aroha_mat(self):
@@ -1490,34 +1502,41 @@ class NewLine:
         # --- light in the glass ------------------------------------------------
         for q in ("say", "say2"):
             m[q].set(time=t * 0.17)
-        m["thread"].set(glow=g * (1.30 - 0.35 * night))
+        m["thread"].set(glow=g * (1.05 - 0.40 * night))
         pressed = math.exp(-((t - self.t_door) / 0.42) ** 2)
-        m["page"].set(glow=g * wake * (2.7 - 2.45 * night))
-        m["button"].set(glow=g * wake * (1.0 + 0.35 * pressed - 0.72 * night), label=g * wake * (2.6 - 2.2 * night))
-        m["tunnel"].set(glow=g * wake * (1.12 + 0.35 * pressed - 0.75 * night))
-        m["back"].set(glow=g * wake * (0.62 + 0.30 * pressed - 0.40 * night))
+        m["page"].set(glow=g * wake * (1.38 - 1.26 * night))
+        m["button"].set(glow=g * wake * (0.90 + 0.22 * pressed - 0.70 * night), label=g * wake * (1.55 - 1.30 * night))
+        m["tunnel"].set(glow=g * wake * (0.95 + 0.25 * pressed - 0.68 * night))
+        m["back"].set(glow=g * wake * (0.42 + 0.20 * pressed - 0.28 * night))
         self.btn.location.y = self.btn_y + 0.022 * pressed
 
         # --- the assistant -----------------------------------------------------
         r = B["reply"]
-        go = ss(B["times"], B["times"] + 0.95)       # dots -> pills
+        go = ss(B["times"], B["times"] + 0.90)       # dots -> pills
         sink = ss(113.35, 113.85)
         br = [(0.5 + 0.5 * math.sin(2 * math.pi * (t / 1.30 - i * 0.16))) ** 1.5 for i in range(3)]
-        busy = float(L.smoothstep(t, B["think"] - 0.4, B["think"] + 0.4)) if t < 113 else 0.0
-        lv = [0.34 + 0.86 * v for v in br]
+        lv = [0.42 + 0.66 * v for v in br]
         rv = [1 + 0.12 * (v - 0.5) for v in br]
+        there = [ss(B["think"] - 0.40 + 0.13 * i, B["think"] + 0.10 + 0.13 * i) for i in range(3)]
         pick = ss(B["pick"], B["pick"] + 0.36)
         z0 = self.say_area[1]
         if t < 113.9:
-            open_ = ss(B["times"] + 0.35, B["times"] + 0.80)
-            m["say"].set(cz=L.lerp(z0 + 1.06, z0 + PN.PILL_Z, go), gap=L.lerp(0.50, PN.PILLS[2][0], go), half=L.lerp(0.0, PN.PILLS[0][1] / 2 - PN.PILL_H / 2, ss(B["times"] + 0.25, B["times"] + 1.05)), r=L.lerp(0.125, PN.PILL_H / 2, ss(B["times"] + 0.2, B["times"] + 1.0)),
-                         soft=L.lerp(0.008, 0.0014, go), ring=open_ * (1 - sink), labels=ss(B["times"] + 0.75, B["times"] + 1.15) * (1 - sink), tap=9.0 if t < B["pick"] else 0.95 * pick,
-                         p0=busy * (1 - open_), p1=busy * (1 - open_) if t < B["pick"] else 1 - sink, p2=busy * (1 - open_), l0=lv[0], l1=lv[1] if t < B["pick"] else 1.0, l2=lv[2],
-                         r0=L.lerp(rv[0], 1, go), r1=L.lerp(rv[1], 1, go), r2=L.lerp(rv[2], 1, go))
+            wide = [ss(B["times"] + 0.18 + 0.07 * i, B["times"] + 0.86 + 0.07 * i) for i in range(3)]
+            open_ = [ss(B["times"] + 0.62 + 0.07 * i, B["times"] + 1.12 + 0.07 * i) for i in range(3)]
+            # (They share one length: the middle one's. Their heights and openings are their own.)
+            rad = [L.lerp(0.125 * L.lerp(rv[i], 1, go) * there[i], PN.PILL_H / 2, wide[i]) for i in range(3)]
+            left = [1.0 if o <= 0 else q * (1 - o) for o, q in zip(open_, rad)]
+            on = [1.0 if q > 0.001 and o < 1 else 0.0 for o, q in zip(open_, rad)]
+            if t >= B["pick"]:
+                left[1], on[1] = (1.0 if sink <= 0 else rad[1] * (1 - sink)), 1.0 if sink < 1 else 0.0
+            m["say"].set(cz=L.lerp(z0 + 1.06, z0 + PN.PILL_Z, go), gap=L.lerp(0.50, PN.PILLS[2][0], go), half=L.lerp(0.0, PN.PILLS[0][1] / 2 - PN.PILL_H / 2, wide[1]), r=1.0,
+                         soft=L.lerp(0.008, 0.0014, go), ring=(1 - sink) if t >= B["times"] + 0.62 else 0.0, labels=ss(B["times"] + 0.92, B["times"] + 1.30) * (1 - sink), tap=9.0 if t < B["pick"] else 0.95 * pick,
+                         p0=on[0], p1=on[1], p2=on[2], h0=left[0], h1=left[1], h2=left[2], l0=L.lerp(lv[0], 1, go), l1=L.lerp(lv[1], 1, go), l2=L.lerp(lv[2], 1, go),
+                         r0=rad[0], r1=rad[1], r2=rad[2])
         else:
-            m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=0.125, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0], r1=rv[1], r2=rv[2])
-        hum = busy * (1 - go)
-        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (OWN + 2.08 * night), bright=g * (1.0 + 0.25 * night), rim=g * wake * (0.95 + 0.25 * hum - 0.55 * night), edge=0.52 - 0.14 * hum + 0.05 * night)
+            m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=1.0, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, h0=1.0, h1=1.0, h2=1.0, l0=1.0, l1=1.0, l2=1.0, r0=0.125, r1=0.125, r2=0.125)
+        hum = there[1] * (1 - go)
+        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (OWN + 2.08 * night), bright=g * (1.0 + 0.25 * night), rim=g * wake * (1.0 + 0.12 * hum - 0.45 * night), edge=0.36 - 0.12 * hum)
         # --- the shelf ----------------------------------------------------------
         lit = ss(self.at - 0.2, self.at + 0.9) * (1 - ss(B["night"][1] + 0.4, B["night"][1] + 1.6))
         m["foryou"].set(glow=g * lit * 1.9)
@@ -1537,14 +1556,14 @@ class NewLine:
         r = B["review"]
         y0 = B["year"][0]
         away = ss(y0, y0 + 0.55)
-        # It thinks before it asks, and again a year on, before it asks the next thing.
-        still = max(ss(r - 1.75, r - 1.30) * (1 - ss(r - 0.30, r + 0.05)), ss(B["remind"] - 1.05, B["remind"] - 0.70) * (1 - ss(B["remind"] - 0.25, B["remind"] + 0.05)))
-        m["say2"].set(review=t - r, review_out=away, year=t - B["remind"], year_out=0.0, white=g * wake * (OWN + 0.25 * night), bright=g, rim=g * wake * 0.95, edge=0.52 - 0.12 * still,
-                      p0=still, p1=still, p2=still, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0], r1=rv[1], r2=rv[2])
+        # It thinks before it asks. (A year on it does not have to: it knows.)
+        dots = [ss(r - 1.75 + 0.11 * i, r - 1.40 + 0.11 * i) * (1 - ss(r - 0.42 + 0.07 * i, r - 0.10 + 0.07 * i)) for i in range(3)]
+        m["say2"].set(review=t - r, review_out=away, year=t - B["remind"], year_out=0.0, white=g * wake * (OWN + 0.25 * night), bright=g, rim=g * wake, edge=0.36 - 0.10 * dots[1],
+                      p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2])
         # The drawer comes out with the question, and goes home once the stars are down.
         glide = lambda a, b: (lambda w: w * w * w * (w * (6 * w - 15) + 10))(float(np.clip((t - a) / (b - a), 0, 1)))
-        out = glide(r - 0.62, r + 0.16) * (1 - glide(y0 + 0.80, y0 + 1.42))
-        lit = float(np.clip((t - (r - 0.06)) / 0.62, 0, 1)) * (1 - float(np.clip((t - (y0 + 0.42)) / 0.50, 0, 1)))
+        out = glide(r - 0.62, r + 0.16) * (1 - glide(y0 + 0.62, y0 + 1.30))
+        lit = float(np.clip((t - (r - 0.06)) / 0.62, 0, 1)) * (1 - float(np.clip((t - (y0 + 0.34)) / 0.46, 0, 1)))
         self.rack.location.y = self.rack_in * (1 - out)
         m["strip"].set(open=lit, white=g * wake * (OWN + 0.25 * night))
         self.star_light.data.energy = 9.0 * g * wake * lit * (1 - 0.7 * night)
@@ -1552,8 +1571,8 @@ class NewLine:
         hide = self.ledge - 0.360
         for i, o in enumerate(self.stars):
             u = t - B["stars"][i]
-            v = t - (y0 + 0.02 + 0.045 * (4 - i))
-            up = self.settle(u) * (1 - float(L.ease(v, 0, 0.46, 2.4)))
+            v = t - (y0 + 0.035 * (4 - i))
+            up = self.settle(u) * (1 - float(L.ease(v, 0, 0.44, 2.4)))
             o.location = (self.star_x[i], self.star_y, L.lerp(hide, self.star_up, up))
             o.rotation_euler = (math.radians(-1.6 * (1 - min(1, max(0, u) / 0.7))) if u < 0.7 else 0, 0, 0)
 
@@ -1589,7 +1608,7 @@ class NewLine:
         self.sam.rotation_mode = "QUATERNION"
         self.sam.rotation_quaternion = Q[0]
         i, j, w, q0, q1 = self.words(t)
-        m["sam"].set(was=i, now=j, wipe=w, wastick=q0, nowtick=q1)
+        m["sam"].set(was=i, now=j, wipe=w, wastick=q0, nowtick=q1, cream=0.55 * (1 - ss(95.6, 98.4)))
 
     def settle(self, u):
         """Up fast, a little past, and down on to its seat: something with weight."""

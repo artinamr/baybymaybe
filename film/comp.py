@@ -243,9 +243,9 @@ NEAR, FAR = 0.7, 90.0
 
 
 def depth_code(z, w):
-    """Depth as a picture a video can carry: 1 at the lens, 0 far away, even steps in 1/z."""
+    """Depth as a picture a video can carry: 1 at NEAR, 0 at FAR, even steps in log z (the player's "log")."""
     k = z.shape[1] // w
     h = z.shape[0] // k
     a = z[: h * k, : w * k].reshape(h, k, w, k)
     a = a.min((1, 3)) * 0.5 + np.median(a.transpose(0, 2, 1, 3).reshape(h, w, k * k), -1) * 0.5 if k > 1 else z
-    return np.clip((1 / np.clip(a, NEAR, FAR) - 1 / FAR) / (1 / NEAR - 1 / FAR), 0, 1) ** 0.5
+    return np.log2(FAR / np.clip(a, NEAR, FAR)) / np.log2(FAR / NEAR)

@@ -25,6 +25,7 @@ N = 128
 G = 9.81
 SLIDERS = 11
 UPLIFT = 0.0
+LEFT = 58        # still there at 11:47 at night
 
 
 def rank():
@@ -243,6 +244,9 @@ class Inbox:
             n = N - int(np.clip((t - TM.SLIDE - 0.55) / 0.75, 0, 1) * SLIDERS)
         if t > SM.OUT + 0.4:
             n = N - SLIDERS - 1
+        if t > 47.0:
+            # (A day's answering, while we are looking elsewhere: by late evening half are left.)
+            n = int(round(n - (n - LEFT) * min(1.0, (t - 47.0) / 19.0)))
         return n
 
     def pose(self, t):
@@ -257,11 +261,15 @@ class Inbox:
             a, b = self.sp[i], self.sp[min(i + 1, len(self.sp) - 1)]
             p[m] = a + (b - a) * u
             q[m] = L.slerp(self.sr[i], self.sr[min(i + 1, len(self.sr) - 1)], u)
-        self.tiles.set(pos=p, rot=q, size=np.repeat(size[:, None], 3, 1), id=self.pile.id, tone=self.pile.tone, glow=np.zeros(N))
         n = self.count(t)
+        if t > 47.0:
+            size[n + 1:N - SLIDERS] = 0.0
+        self.tiles.set(pos=p, rot=q, size=np.repeat(size[:, None], 3, 1), id=self.pile.id, tone=self.pile.tone, glow=np.zeros(N))
         self.bn.outputs[0].default_value = float(n)
         # The carriage follows the top of the pile.
         z = FLOOR + 0.42 + DZ * float(np.clip(1 + (N - 1) * TM._night(t), 1, N)) - DZ * SLIDERS * float(TM._s5((t - TM.SLIDE - 0.3) / 0.9))
+        if t > 47.0:
+            z = FLOOR + 0.42 + DZ * n
         z = max(z, FLOOR + 0.62)
         self.car.location = (X + self.px, Y - self.py, z)
         for o in (self.badge, self.ring):

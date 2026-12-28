@@ -47,6 +47,8 @@ if "times" in A:
     todo = [(f"{int(round(t * 1000)):06d}", t) for t in parse(A["times"], float)]
 else:
     todo = [(f"{f:05d}", f / TM.FPS) for f in parse(A["frames"], int)]
+# To try a framing: cams=149.01@ex,ey,ez,ax,ay,az,fov/150.01@...
+TRY = {f"{int(round(float(k) * 1000)):06d}": [float(x) for x in v.split(",")] for k, v in (q.split("@") for q in A.get("cams", "").split("/") if q)}
 if "deal" in A:  # deal=3/20: every 20th, from the 3rd
     i, n = map(int, A["deal"].split("/"))
     todo = todo[i::n]
@@ -71,6 +73,9 @@ for name, t in todo:
     a = time.time()
     w.pose(t)
     e, l, f = CAM.at(t)
+    if name in TRY:
+        c = TRY[name]
+        e, l, f = c[:3], c[3:6], c[6]
     cam = L.camera(tuple(e), tuple(l), f)
     exr = os.path.join(OUT, name + ".exr")
     sc.render.filepath = exr

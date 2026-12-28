@@ -22,12 +22,12 @@ def T(p):
 
 # chapter, part, in, out, the title, the line under it
 CARDS = [
-    ("open", "main", 10.7, 12.6, "Every tile is a job someone wants done.", "They come in on the left. Watch where they fall off."),
-    ("open", "beat", 13.0, 14.9, "This one is Sam’s. A new deck, 20 square metres.", ""),
-    ("website", "main", 16.0, 22.6, "Your website is slow to load.", "Sam is on a phone, ready to ask for a quote. The page is still loading."),
-    ("website", "beat", 23.6, 26.6, "Sam waited. 53 of these 100 didn’t.", ""),
+    ("open", "main", 9.9, 12.7, "Every tile is a job someone wants done.", "They come in on the left. Watch where they fall off."),
+    ("open", "beat", 13.0, 15.4, "This one is Sam’s. A new deck, 20 square metres.", ""),
+    ("website", "main", 16.2, 22.8, "Your website is slow to load.", "Sam is on a phone, ready to ask for a quote. The page is still loading."),
+    ("website", "beat", 23.4, 27.0, "Sam waited. 53 of these 100 didn’t.", ""),
     ("inbox", "main", 29.6, 38.0, "Sam’s message waits all night.", "It arrived at 7:40pm. By morning it’s at the bottom of the pile."),
-    ("inbox", "beat", 41.2, 43.6, "You reply at 9:13am. Eleven others have gone.", ""),
+    ("inbox", "beat", 41.0, 43.9, "You reply at 9:13am. Eleven others have gone.", ""),
     ("admin", "main", 45.0, 54.2, "You type the same details three times.", "Once in the spreadsheet. Again in the quote. Again in the invoice."),
     ("admin", "beat", 55.0, 57.7, "The deck is built, and Sam has paid.", ""),
     ("followup", "main", 58.6, 63.4, "Then nobody gets in touch again.", "No thank-you. No review request. No reminder when the deck needs oiling."),
@@ -36,12 +36,12 @@ CARDS = [
     ("you", "beat", 76.2, 79.0, "It only runs while you do.", ""),
     ("turn", "main", 79.8, 83.6, "Let go of the wheel.", ""),
     ("turn", "beat", 95.6, 98.6, "Same evening. Same customers. No gaps in the line.", ""),
-    ("new-website", "main", 99.6, 102.4, "The page opens straight away.", "One clear button and three questions. Sam’s request is sent by 7:40pm."),
+    ("new-website", "main", 99.2, 102.6, "The page opens straight away.", "One clear button and three questions. Sam’s request is sent by 7:40pm."),
     ("new-ai", "main", 108.0, 113.2, "Sam gets a reply in one minute.", "The assistant offers three times to come and measure."),
     ("new-ai", "beat", 114.8, 117.0, "What it can’t answer, it hands to you.", ""),
     ("new-platform", "main", 120.4, 130.2, "The details are entered once.", "Sam’s answers fill in the booking, the quote and the invoice. You check the price and send."),
     ("new-followup", "main", 131.6, 142.0, "Sam hears from you again.", "A thank-you, a review request, and a reminder a year on. Sam books the oil."),
-    ("new-you", "main", 145.0, 155.6, "You finish at six.", "New enquiries still get a reply tonight. The ones that need you wait until morning."),
+    ("new-you", "main", 144.8, 151.3, "You finish at six.", "New enquiries still get a reply tonight. The ones that need you wait until morning."),
 ]
 # When the hall is light, the words are ink.
 LIGHT = [(93.0, 114.2), (117.4, 160.0)]

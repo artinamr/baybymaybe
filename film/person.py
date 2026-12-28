@@ -1112,3 +1112,145 @@ def act(t):
     if t < WALK_AT:
         return lamp_off((t - a) / LAMP_TIME)
     return walk(walked(t))
+
+
+# --------------------------------------------------------------------------
+# the figure itself (Blender only from here on)
+# --------------------------------------------------------------------------
+_figure = {}
+
+
+def figure():
+    """The parts at rest: name -> dict of V (points), F (faces), I and W (which bones, how much)."""
+    if not _figure:
+        z = np.load(os.path.join(DATA, "figure.npz"))
+        for k in z.files:
+            a, b = k.rsplit("_", 1)
+            _figure.setdefault(a, {})[b] = z[k]
+        for q in _figure.values():
+            q["V"], q["I"], q["W"] = q["V"].astype(float), q["I"].astype(int), q["W"].astype(float)
+    return _figure
+
+
+class Folds:
+    """How the clothes hang, simulated beforehand: a mean, a set of shapes and how much of each at every moment of every action."""
+
+    def __init__(self):
+        f = os.path.join(DATA, "folds.npz")
+        self.takes = {}
+        if not os.path.exists(f):
+            return
+        z = np.load(f)
+        self.B = z["B"].astype(np.float32) * z["scale"][:, None].astype(np.float32)          # (shapes, 3 * points)
+        self.mean = z["mean"].astype(np.float32)
+        for k in z.files:
+            if k.startswith("c_"):
+                self.takes[k[2:]] = z[k].astype(float)
+
+    def _at(self, name, x):
+        """The weights of the shapes at x in an action (0..1 through it; a cycle goes round)."""
+        C = self.takes[name]
+        n = len(C)
+        if name in ("helm", "stand", "walk"):
+            y = (x % 1.0) * n
+            i = int(y) % n
+            q = [C[(i + o) % n] for o in (-1, 0, 1, 2)]
+        else:
+            y = min(max(x, 0.0), 1.0) * (n - 1)
+            i = min(int(y), n - 2)
+            q = [C[min(max(i + o, 0), n - 1)] for o in (-1, 0, 1, 2)]
+        u = y - int(y) if name in ("helm", "stand", "walk") else y - i
+        a, b, c, d = q
+        return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)))
+
+    def at(self, cloth, hung):
+        """The clothes' points at rest, for a pose's folds [(action, where in it, how much)]; `hung` stands in where nothing was simulated."""
+        whole = sum(w for _, _, w in cloth) or 1.0
+        c, s = 0.0, 0.0
+        for n, x, w in cloth:
+            if n in self.takes and w > 1e-4:
+                c = c + self._at(n, FOLD_X[n](x)) * (w / whole)
+                s += w / whole
+        if s < 1e-4:
+            return hung
+        v = (self.mean * np.float32(s) + c.astype(np.float32) @ self.B).reshape(-1, 3).astype(float)
+        return v if s > 1 - 1e-4 else v + hung * (1 - s)
+
+
+# where an action's folds are, from what its poses say about themselves
+FOLD_X = {"helm": lambda x: x, "off": lambda x: x / OFF["stand"], "stand": lambda x: x, "lamp": lambda x: x, "walk0": lambda x: x, "walk": lambda x: x}
+
+
+class Person:
+    """The figure in the scene. pose() takes any Pose, in any order; no picture depends on the one before."""
+
+    def __init__(self, coll=None):
+        import bpy
+        import lib as L
+
+        self.bpy = bpy
+        self.c = L.collection("person", coll)
+        self.parts, self.folds = figure(), Folds()
+        cloth, skin = self._cloth(L), self._skin(L)
+        mats = {"cloth": cloth, "belt": cloth, "boots": self._boot(L), "hands": skin, "head": skin}
+        self.obs = {}
+        for name, q in self.parts.items():
+            me = L.mesh_from("person " + name, q["V"], q["F"], mats=[mats.get(name, cloth)])
+            a = me.attributes.new("rest", "FLOAT_VECTOR", "POINT")          # the grain stays with the figure as it moves
+            a.data.foreach_set("vector", q["V"].astype(np.float32).ravel())
+            ob = L.obj("person " + name, me, self.c)
+            if name in ("cloth", "hands"):
+                m = ob.modifiers.new("smooth", "SUBSURF")
+                m.levels, m.render_levels = 1, 1
+            if name == "cloth":
+                m = ob.modifiers.new("thickness", "SOLIDIFY")
+                m.thickness, m.offset, m.use_rim = 0.0014, -1.0, True
+            self.obs[name] = ob
+        self.pose(helm(0.0))
+
+    def show(self, on):
+        """In the picture, or not."""
+        self.c.hide_render = self.c.hide_viewport = not on
+
+    def pose(self, P):
+        """Put the figure in this pose."""
+        d = dual(*globals_of(P))
+        for name, q in self.parts.items():
+            v = self.folds.at(P.cloth, q["V"]) if name == "cloth" else q["V"]
+            x = carry(blend(d, q["I"], q["W"]), v)
+            me = self.obs[name].data
+            me.vertices.foreach_set("co", x.astype(np.float32).ravel())
+            me.update()
+
+    # ---- white plaster, three ways
+    @staticmethod
+    def _rest(m):
+        return m.node("ShaderNodeAttribute", attribute_type="GEOMETRY", attribute_name="rest").outputs["Vector"]
+
+    def _cloth(self, L):
+        m = L.Mat("person cloth")
+        v = self._rest(m)
+        fine, soft_ = m.noise(900, 3, 0.6, vec=v), m.noise(38, 4, 0.55, vec=v)
+        deep = m.ramp(m.ao(0.045, 6, only_local=True), 0.62, 1.0, 0.25, 0.92)
+        tone = m.mul(deep, m.ramp(soft_, 0.955, 1.0, 0.3, 0.7))
+        col = m.mix(tone, (0.42, 0.385, 0.335), (0.80, 0.785, 0.755))
+        n = m.bump(m.add(m.mul(fine, 0.35), m.mul(soft_, 0.65)), 0.22, 0.0012)
+        m.bsdf(col, m.ramp(fine, 0.66, 0.80), normal=n, spec=0.35, sss=0.06, sss_radius=(1.0, 0.75, 0.55), sss_scale=0.004)
+        return m.done()
+
+    def _skin(self, L):
+        m = L.Mat("person skin")
+        v = self._rest(m)
+        soft_ = m.noise(26, 3, 0.5, vec=v)
+        n = m.bump(m.noise(420, 2, 0.5, vec=v), 0.05, 0.0006)
+        m.bsdf(m.mix(soft_, (0.775, 0.760, 0.730), (0.82, 0.806, 0.778)), m.ramp(soft_, 0.40, 0.48), normal=n, spec=0.42, sss=0.10, sss_radius=(1.0, 0.7, 0.5), sss_scale=0.006)
+        return m.done()
+
+    def _boot(self, L):
+        m = L.Mat("person boots")
+        v = self._rest(m)
+        soft_ = m.noise(30, 4, 0.55, vec=v)
+        deep = m.ramp(m.ao(0.03, 6), 0.55, 1.0, 0.2, 0.9)
+        n = m.bump(m.add(m.mul(m.noise(520, 3, 0.6, vec=v), 0.4), m.mul(soft_, 0.6)), 0.18, 0.0012)
+        m.bsdf(m.mix(m.mul(deep, m.ramp(soft_, 0.93, 1.0, 0.3, 0.7)), (0.40, 0.365, 0.315), (0.775, 0.76, 0.73)), m.ramp(soft_, 0.50, 0.62), normal=n, spec=0.38)
+        return m.done()

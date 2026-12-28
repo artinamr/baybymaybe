@@ -995,7 +995,7 @@ def ENAMEL(name="press.enamel", color=(0.0056, 0.0059, 0.0072), dust=0.30):
     c = m.mix(d, c, (0.080, 0.074, 0.067))
     r = m.mixf(d, m.mixf(chip, m.ramp(m.noise(5.0, 6, 0.6, vec=v), 0.10, 0.25, 0.3, 0.72), 0.40), 0.75)
     peel = m.bump(m.noise(26, 2, 0.5, vec=v), 0.045, 0.004)
-    m.bsdf(c, r, m.mul(chip, 0.8), normal=peel, spec=0.55, coat=m.sub(0.85, m.mul(m.math("MAXIMUM", d, chip), 0.85)), coat_rough=0.045, coat_normal=m.bump(m.noise(9, 2, 0.5, vec=v), 0.02, 0.006))
+    m.bsdf(c, r, m.mul(chip, 0.8), normal=peel, spec=m.mixf(chip, 0.20, 0.5), coat=m.sub(0.95, m.mul(m.math("MAXIMUM", d, chip), 0.95)), coat_rough=0.040, coat_normal=m.bump(m.noise(9, 2, 0.5, vec=v), 0.02, 0.006))
     return m.done()
 
 
@@ -1291,7 +1291,8 @@ def _to_contact(s):
 
 
 T_HIT, T_PAID = _to_contact(S_HIT), _to_contact(S_PAID)
-STROKES = [(ts, 3 if i < 3 else 1, ts - (T_HIT if i < 3 else T_PAID), S_HIT if i < 3 else S_PAID) for i, ts in enumerate(STAMPS)]  # (blow, how many presses, clutch in, travel)
+SOFT = 0.010                        # (the iron gives, so the type is home this long after the crank says so)
+STROKES = [(ts, 3 if i < 3 else 1, ts - (T_HIT if i < 3 else T_PAID) - SOFT, S_HIT if i < 3 else S_PAID) for i, ts in enumerate(STAMPS)]  # (blow, how many presses, clutch in, travel)
 
 
 def strokes(k):
@@ -2171,7 +2172,7 @@ class Presses:
         on = m.node("ShaderNodeValue", name="on", label="on")
         on.outputs[0].default_value = 1.0
         e = m.node("ShaderNodeEmission")
-        m.put(e.inputs[0], L.kelvin(4700))
+        m.put(e.inputs[0], L.kelvin(5800))
         m.put(e.inputs[1], m.mul(g, on.outputs[0]))
         m.surface(e.outputs[0])
         self._win = on
@@ -2279,7 +2280,7 @@ class Presses:
             self.WINDOWS = windows
         self._lit(self.t)
 
-    POWER, WINDOWS = 70.0, 0.55
+    POWER, WINDOWS = 54.0, 0.60
 
     def _lit(self, t):
         """Lamps burn until the hall's go out, and go out with their neighbours."""
@@ -2323,9 +2324,11 @@ class Presses:
                 out[n + f"rack {i} / pinion"] = abs((PZ - r.z) - RP * (math.pi - turn_))
             # Never pulled past its nuts.
             out[n + "yoke / nuts"] = max(0.0, q - s)
-            if any(abs(t - ts) < 1e-6 or (0 < t - ts < 0.10) for ts, *_ in strokes(k)[:3]) and t < STAMPS[3] - 0.5:
-                face = at(o["die"], (0, FACE, -0.475))
-                out[n + "type / glaze"] = abs(face.y - (TM.LINE_Y - 0.034)) if t > min(ts for ts, *_ in strokes(k) if ts <= t + 1e-6) + 0.02 else 0.0
+            # From the blow until it lets go again, the type is on the glaze (the PAID block, for the last one).
+            for i, (ts, *_) in enumerate(STROKES):
+                if 0 <= t - ts < 0.12 and (i < 3 or k == 2):
+                    face = at(o["paid"], (0, FACE + 0.0045, -0.475)) if i == 3 else at(o["die"], (0, FACE, -0.475))
+                    out[n + ("paid" if i == 3 else "type") + " / glaze"] = abs(face.y - (TM.LINE_Y - 0.034))
             out[n + "roller / hanger"] = (at(o["roller"], (0, 0, 0)) - at(o["hanger"], (0, 0, 0))).length
         return {k: v * 1000 for k, v in out.items()}
 

@@ -1,8 +1,10 @@
 """
-Look-dev for the new line: a white hall in evening sun, and the views the film
-will take of it.
+Look-dev for the new line, in the film's own hall, light and finish (world.py,
+look.py), from views of its own or from the film's camera.
 
     python tools/bl.py film/test_newline.py -- <out dir> <width> <spp> <view[@t]> ...
+                                            a view's name, view@t, or a time alone: the film's camera then
+    STAND=1 ... the same, in a stand-in hall of its own
     python tools/bl.py film/test_newline.py -- deck <width> <spp>      the photo on the phone's page
     python tools/bl.py film/test_newline.py -- check                   builds, counts, times, compares
 """
@@ -197,6 +199,56 @@ def views(N):
     }
 
 
+def shoot(out, W, SPP, names):
+    """The film's own hall and light: what is judged here is what the film shows."""
+    import camera as CAM
+    import comp as C
+    import look
+    import newline as N
+    import world as WD
+
+    os.environ["FILM_STRICT"] = "1"
+    t0 = time.time()
+    L.reset()
+    w = WD.World(tuple(os.environ.get("PARTS", "hall,board,lost,new").split(",")))
+    print(f"world {time.time() - t0:.1f}s", flush=True)
+    V = views(N)
+    os.makedirs(out, exist_ok=True)
+    sc = L.cycles((W, W * 9 // 16), SPP, threshold=0.03)
+    look.passes()
+    st = sc.render.image_settings
+    st.media_type = "MULTI_LAYER_IMAGE"
+    st.file_format = "OPEN_EXR_MULTILAYER"
+    st.color_depth = "16"
+    st.exr_codec = "DWAA"
+    for nm in names:
+        key, _, tt = nm.partition("@")
+        if key in V:
+            t, f = V[key]
+            t = float(tt or t)
+            eye = f(t)
+        else:
+            t = float(key)
+            eye = CAM.at(t)
+        a = time.time()
+        w.pose(t)
+        cam = L.camera(*eye)
+        exr = os.path.join(out, nm.replace("@", "-") + ".exr")
+        sc.render.filepath = exr
+        bpy.ops.render.render(write_still=True)
+        b = time.time()
+        img = C.read(exr)
+        rgb = img[next(k for k in img if k.lower() == "combined")][..., :3]
+        z = img[next(k for k in img if k.lower() in ("depth", "z"))][..., 0]
+        if not os.environ.get("KEEP"):
+            os.remove(exr)
+        bpy.context.view_layer.update()
+        x = C.air(rgb, z, C.Cam(cam, rgb.shape[1], rgb.shape[0]), look.lamps_of(w.hall), w.sun, seed=t, low=max(2, W // 240), **w.air)
+        x = C.halation(x, at=1.2 + 3.8 * w.grade.get("clean", 0.0))
+        C.write(exr[:-4] + ".png", C.film(x, **w.grade))
+        print(f"RENDER {nm} {b - a:.1f}s finish {time.time() - b:.1f}s", flush=True)
+
+
 def run(out, W, SPP, names):
     """names: view, view@t, or view@t+key=value+key=value (the light, tried another way)."""
     import comp as C
@@ -272,6 +324,8 @@ def deck(W, SPP, out=None):
     trim.set(pos=[[x1 + 0.014, ln / 2 - 1.2, -0.08]], tone=[0.3])
     trim2 = L.box("trim2", 9.4, 0.026, 0.16, 0.003, 2, [wood])
     L.obj("trim2", trim2).location = (x1 - 4.7, y1 + 0.014, -0.08)
+    # Under the boards it is dark: nothing glints up through the gaps.
+    L.obj("under", L.box("under", n * (bw + 0.006), ln - 0.02, 0.03, 0, 1, [L.flat("under", (0.010, 0.007, 0.006), 0.95)])).location = (x1 - n * (bw + 0.006) / 2, ln / 2 - 1.2, -0.075)
     # The house, on the left: dark cladding, a wide opening, the curtain lit from inside.
     clad = L.Mat("clad")
     x, y, z = clad.xyz(clad.coord())
@@ -460,4 +514,4 @@ if __name__ == "__main__":
     elif a[0] == "check":
         check()
     else:
-        run(a[0], int(a[1]), int(a[2]), a[3:])
+        (run if os.environ.get("STAND") else shoot)(a[0], int(a[1]), int(a[2]), a[3:])

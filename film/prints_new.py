@@ -333,14 +333,14 @@ def sheets():
 
     def lines(s, f, rows):
         for i, (a, b) in enumerate(rows):
-            z = 1.115 - i * 0.200
+            z = 1.100 - i * 0.232
             s.text(L, z, a, 0.108, TREG, -0.006)
             s.text(R, z, b, 0.108, TREG, -0.006, "r")
             if i < len(rows) - 1:
                 for q in (s, f):
-                    q.rule(L, R, z - 0.070, 0.0032)
+                    q.rule(L, R, z - 0.080, 0.0032)
         for q in (s, f):
-            q.rule(L, R, 0.735, 0.0075)
+            q.rule(L, R, z - 0.080, 0.0075)
 
     def foot(s, key, badge, big, size):
         # The badge's words, and the tick, sit on the glass pill.

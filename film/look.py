@@ -31,13 +31,17 @@ def lerp(a, b, k):
 
 GRADES = {
     "night": dict(ev=0.95, contrast=1.42, sat=1.04, tint=(0.95, 1.0, 1.08), clean=0.0, cev=-0.55, ccontrast=1.24, csat=1.10),
-    "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, cev=-0.55, ccontrast=1.24, csat=1.10),
+    "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, cev=-0.36, ccontrast=1.28, csat=1.13),
+    # Twelve past three in the morning, in the white hall: moonlight on china.
+    "small": dict(ev=-0.10, contrast=1.52, sat=1.12, tint=(0.90, 0.97, 1.13), clean=0.0, cev=-0.36, ccontrast=1.28, csat=1.13),
 }
+SUN_E = 8.25      # the evening sun at full strength
 
 
-def grade(k):
-    a, b = GRADES["night"], GRADES["day"]
-    return {q: tuple(lerp(x, y, k) for x, y in zip(a[q], b[q])) if isinstance(a[q], tuple) else lerp(a[q], b[q], k) for q in a}
+def grade(k, dark=0.0):
+    mix = lambda a, b, k: {q: tuple(lerp(x, y, k) for x, y in zip(a[q], b[q])) if isinstance(a[q], tuple) else lerp(a[q], b[q], k) for q in a}
+    g = mix(GRADES["night"], GRADES["day"], k)
+    return mix(g, GRADES["small"], dark) if dark > 0 else g
 
 
 # --------------------------------------------------------------------------
@@ -124,7 +128,7 @@ def gate(hall, d, soft=0.6):
 # --------------------------------------------------------------------------
 # the sun, through the evening: it comes back up as the clock goes back
 # --------------------------------------------------------------------------
-WARM = [(88.8, (1.0, 0.62, 0.34)), (92.6, (1.0, 0.80, 0.58)), (97.4, (1.0, 0.87, 0.71)), (131.0, (1.0, 0.89, 0.75)), (141.0, (1.0, 0.89, 0.75)), (149.0, (1.0, 0.80, 0.56)), (154.0, (1.0, 0.70, 0.40))]
+WARM = [(88.8, (1.0, 0.62, 0.34)), (92.6, (1.0, 0.80, 0.58)), (97.4, (1.0, 0.85, 0.67)), (131.0, (1.0, 0.87, 0.71)), (141.0, (1.0, 0.87, 0.71)), (149.0, (1.0, 0.79, 0.54)), (154.0, (1.0, 0.70, 0.40))]
 
 
 def sun_rgb(t):
@@ -139,23 +143,23 @@ def sun_at(t):
     """(towards the sun, its colour, strength)"""
     if t < 98:
         k = s5(t, 88.8, 97.4)
-        az, el, kel, e = lerp(80, 60, k), lerp(22, 31, k), lerp(2700, 4300, k), 15.0 * s5(t, 89.2, 92.2)
+        az, el, kel, e = lerp(80, 60, k), lerp(22, 31, k), lerp(2700, 4300, k), SUN_E * s5(t, 89.2, 92.2)
     elif t < 118:
-        az, el, kel, e = 60, 31, 4300, 15.0
+        az, el, kel, e = 60, 31, 4300, SUN_E
     elif t < 137.0:
         # The days that follow: a little higher, further round.
         k = s5(t, 117.0, 131.0)
-        az, el, kel, e = lerp(66, 50, k), lerp(33, 38, k), lerp(4300, 4700, k), 15.0
+        az, el, kel, e = lerp(66, 50, k), lerp(33, 38, k), lerp(4300, 4700, k), SUN_E
     elif t < 140.2:
         # A year in two breaths: three suns go over.
         u = (t - 137.0) / 3.2
         w = (3 * s5(u, 0, 1)) % 1.0 if u < 1 else 0.0
-        az, el, kel, e = lerp(88, -10, w), 14 + 46 * math.sin(math.pi * (0.12 + 0.76 * w)), 4600, 15.0 * (0.25 + 0.75 * math.sin(math.pi * min(1, max(0, w))) ** 0.6)
+        az, el, kel, e = lerp(88, -10, w), 14 + 46 * math.sin(math.pi * (0.12 + 0.76 * w)), 4600, SUN_E * (0.25 + 0.75 * math.sin(math.pi * min(1, max(0, w))) ** 0.6)
         k = ss(t, 137.0, 137.3) * (1 - ss(t, 139.8, 140.2))
-        az, el, e = lerp(50, az, k), lerp(38, el, k), lerp(15.0, e, k)
+        az, el, e = lerp(50, az, k), lerp(38, el, k), lerp(SUN_E, e, k)
     else:
         k = s5(t, 141.0, 152.0)
-        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), 15.0 - 4.0 * k - 8.0 * s5(t, 150.4, 155.0)
+        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k - 0.53 * s5(t, 150.4, 155.0))
     a, b = math.radians(az), math.radians(el)
     return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), sun_rgb(t), e
 
@@ -219,17 +223,18 @@ def at(t, w):
     h.light_lamps(v)
     h.raise_lamps(up)
     h.lampc.hide_render = t > 92
-    w.board.lit(1.0 if t < 88 else lerp(1.0, 0.25, day) + 0.5 * dark)
+    w.board.lit(1.0 if t < 88 else lerp(1.0, 0.16, day) + 0.20 * dark)
     # --- the moon: through the one long night it goes over ----------------------
     k = float(TM._night(t)) if t < 44 else (1.0 - min(1.0, max(0.0, (t - 58) / 8.0)))
     a = math.radians(-34 * math.sin(math.pi * k) * (1 if t < 44 else 0))
     d = MOON
     m = (d[0] * math.cos(a) - d[1] * math.sin(a), d[0] * math.sin(a) + d[1] * math.cos(a), d[2])
-    moon = 1.0 - ss(t, 90.2, 92.4) if t < 100 else 0.55 * dark
+    moon = 1.0 - ss(t, 90.2, 92.4) if t < 100 else 0.62 * dark
     r.aim(r.moon, m)
     # (With the lamps out the eye opens up: the moonlight is all there is.)
     wide = ss(t, 82.4, 85.4) * (1 - ss(t, 90.6, 92.4))
     storm = ss(t, 87.4, 88.6) * (1 - ss(t, 91.0, 92.6))
+    r.moon.data.color = tuple(np.array(L.kelvin(7800)) * (1 - dark) + np.array((0.40, 0.58, 1.0)) * dark)
     r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide + 1.6 * storm)
     r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide + 2.0 * storm)
     r.mback.data.energy = 900 * moon * (1 + 1.2 * wide + 2.0 * storm)
@@ -253,21 +258,21 @@ def at(t, w):
     r.sun.data.angle = math.radians(1.0)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
-    r.sky.data.energy = 11000.0 * day * (1 - dark) * (1 - 0.70 * late) + 45.0 * dark
+    r.sky.data.energy = 12000.0 * day * (1 - dark) * (1 - 0.70 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
-    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 1.9 * (1 - 0.6 * late), q))
+    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, 2.05 * (1 - 0.6 * late), q))
     # --- the finishes ------------------------------------------------------------------------
     M.turn(ss(t, 89.6, 95.2) if t < 100 else 1.0)
     M.shed(ss(t, 87.2, 89.4))
     # --- the air ------------------------------------------------------------------------------
-    g = grade(day * (1 - 0.55 * dark))
+    g = grade(day, dark)
     air = dict(sigma=lerp(0.010, 0.0032, day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.0055, 0.006, 0.0078)), q)))
     if e > 1.0 and e > 1.8 * r.moon.data.energy:
-        shaft = dict(dir=tuple(sd), rgb=warm, power=e / 15.0 * lerp(0.55, 0.12, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0))
+        shaft = dict(dir=tuple(sd), rgb=warm, power=e / SUN_E * lerp(0.50, 0.11, ss(t, 93.0, 98.0)), gate=gate(h, sd, 1.0))
     elif r.moon.data.energy > 0.05:
         shaft = dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55))
     else:

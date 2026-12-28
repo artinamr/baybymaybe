@@ -1,0 +1,121 @@
+"""
+What the picture alone can't say, for the player: python tools/meta.py <out.json> [step]
+(the map from scroll to film time, what must stay in view, the lamp, the parts you can point at, the camera)
+"""
+import json, math, os, sys
+from unittest.mock import MagicMock
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "film"))
+for k in ("bpy", "bmesh", "mathutils", "mathutils.noise"): sys.modules[k] = MagicMock()
+import numpy as np
+import camera as CAM
+import cards as K
+import newline as NL
+import sam as SM
+import timeline as TM
+
+END = TM.END
+r4 = lambda v: [round(float(x), 5) for x in v]
+
+
+def basis(t):
+    e, l, f = CAM.at(t)
+    d = (l - e) / np.linalg.norm(l - e)
+    r = np.cross(d, [0, 0, 1.0]); r /= np.linalg.norm(r)
+    return e, r, np.cross(r, d), d, f
+
+
+def see(P, t):
+    """0..1 across and down, and the depth."""
+    e, r, u, d, f = basis(t)
+    q = np.asarray(P, float).reshape(-1, 3) - e
+    z = q @ d
+    k = math.tan(math.radians(f) / 2)
+    return np.stack([0.5 + 0.5 * (q @ r) / np.maximum(z, 1e-3) / k, 0.5 - 0.5 * (q @ u) / np.maximum(z, 1e-3) / (k * 9 / 16), z], -1)
+
+
+def quat(R):
+    """A turn as x, y, z, w."""
+    m = R
+    t = np.trace(m)
+    if t > 0:
+        s = math.sqrt(t + 1) * 2
+        q = [(m[2, 1] - m[1, 2]) / s, (m[0, 2] - m[2, 0]) / s, (m[1, 0] - m[0, 1]) / s, s / 4]
+    else:
+        i = int(np.argmax(np.diag(m))); j, k = (i + 1) % 3, (i + 2) % 3
+        s = math.sqrt(1 + m[i, i] - m[j, j] - m[k, k]) * 2
+        q = [0, 0, 0, (m[k, j] - m[j, k]) / s]
+        q[i], q[j], q[k] = s / 4, (m[j, i] + m[i, j]) / s, (m[k, i] + m[i, k]) / s
+    return np.array(q)
+
+
+def camera(step=0.1):
+    out, last = [], None
+    for t in np.arange(0, END + 1e-6, step):
+        e, r, u, d, f = basis(t)
+        q = quat(np.stack([r, u, -d], 1))
+        if last is not None and q @ last < 0: q = -q
+        last = q
+        v = 2 * math.degrees(math.atan(math.tan(math.radians(f) / 2) * 9 / 16))
+        out.append([round(float(t), 2), *r4(e), *r4(q), round(v, 3)])
+    return out
+
+
+# What a narrow window must keep: (from, to, the place or a function of t)
+def nsam(t): return np.array(NL.sam_at(t)[0], float).ravel()[:3]
+def osam(t): return np.array(SM.at(t)[0], float)
+mid = lambda k: np.mean(NL.AREAS[k], 0)
+FOCUS = [
+    (0, 9.4, (0, 6, 7)), (11.4, 14.8, osam), (16, 21, (-20.5, 0.75, 4.5)), (23.4, 26.6, osam), (29.4, 32.4, osam), (33.4, 41, (-8.8, 0.75, 6)), (43, 64, osam), (65.5, 68, osam),
+    (72, 95, (0, -1.6, 3)), (95.6, 98.6, (0, 6, 5)), (100, 106, nsam), (108.4, 112.6, tuple(mid("reply"))), (114.6, 117, tuple(mid("shelf"))),
+    (120.6, 122.6, tuple(mid("booking"))), (124.4, 125.8, tuple(mid("quote"))), (127.8, 129.6, tuple(mid("quote"))), (132.4, 141, tuple(mid("followup"))), (145.4, 151, (0.6, -2.0, 2.4)), (153.6, 160, (0, 13, 5)),
+]
+
+
+def focus():
+    out = []
+    for a, b, p in FOCUS:
+        for t in np.arange(a, b + 0.01, 0.5):
+            s = see(p(t) if callable(p) else p, t)[0]
+            if s[2] > 0.2: out.append([round(float(t), 2), round(float(np.clip(s[0], 0.12, 0.88)), 4), round(float(np.clip(s[1], 0.15, 0.85)), 4)])
+    return out
+
+
+PARTS = [
+    ("site", "site", 99.6, 102.2), ("reply", "reply", 107.4, 113.4), ("shelf", "shelf", 114.4, 117.0), ("booking", "booking", 119.4, 130.4), ("quote", "quote", 121.4, 130.8),
+    ("invoice", "invoice", 124.6, 131.0), ("followup", "followup", 131.6, 141.2),
+]
+
+
+def spots():
+    out = []
+    for part, area, a, b in PARTS:
+        keys = []
+        for t in np.arange(a, b + 0.01, 0.25):
+            s = see(NL.AREAS[area], t)
+            if (s[:, 2] < 0.1).any(): continue
+            x0, y0, x1, y1 = *np.clip(s[:, :2].min(0), -0.2, 1.2), *np.clip(s[:, :2].max(0), -0.2, 1.2)
+            if x1 - x0 > 0.02 and y1 - y0 > 0.02: keys.append([round(float(t), 2), *r4((x0, y0, x1, y1))])
+        if keys: out.append(dict(part=part, keys=keys))
+    return out
+
+
+def main():
+    out = sys.argv[1]
+    m = dict(
+        map=[[K.SPANS[c][0], TM.CH[c][0]] for c in TM.CH] + [[29.6, END]],
+        focus=focus(),
+        lamp=[[0, 1], [82, 1], [86, 0.7], [90, 0.2], [93, 0], [113.6, 0], [114.8, 0.5], [116.9, 0.5], [118.2, 0], [160, 0]],
+        dust=[[0, 1], [88, 1], [92, 0.5], [98, 0.35], [150, 0.35], [153, 0.8], [160, 0.6]],
+        parallax=[[0, 1], [160, 1]],
+        creep=[[0, 1], [160, 1]],
+        spots=spots(),
+        paper=[29.05, 29.6],
+        depth=dict(near=0.7, far=90.0, curve="log"),
+        camera=camera(), up="z")
+    json.dump(m, open(out, "w"), separators=(",", ":"))
+    print(out, round(os.path.getsize(out) / 1024), "KB", {k: len(v) for k, v in m.items() if hasattr(v, "__len__")})
+
+
+if __name__ == "__main__":
+    main()
