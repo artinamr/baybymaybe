@@ -15,6 +15,8 @@ cp door/*.py door/*.sh "$W/door/"
 cp avif/*.py avif/*.json "$W/avif/"
 cp bench/*.html bench/*.mjs "$W/bench/"
 [ -f ../save/player.md ] && cp ../save/player.md "$W/player.md"
+# (A script for bash must keep its line ends when it is taken out again on Windows.)
+echo '*.sh text eol=lf' > "$W/.gitattributes"
 # (Nobody's name in it: a folder of the person who is signed in would carry one.)
 grep -rniE --exclude=save.sh "users[/\\\\]+[a-z]|@gmail|@outlook" "$W" && echo "A NAME IN IT: take it out"
 echo "$(find "$W" -type f | wc -l) files, $(du -sk "$W" | cut -f1) KB"
