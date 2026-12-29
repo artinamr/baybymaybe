@@ -23,9 +23,15 @@
   --st-words-night: 1;
   --st-words-day: 1;
   --st-bar-night: 0.86;
-  --st-bar-day: 0.86;
+  --st-bar-day: 0.5;
   --st-top-night: 1;
-  --st-top-day: 1;
+  --st-top-day: 0.6;
+}
+/* The last evening's dark is a warm one, and lighter: the bar and the top of the page then have the shade of its walls.
+   (Told in the middle of the day, while no dark ground can be seen: film/dom.ts.) */
+html[data-st-dusk] :is(.st-veil, .st-hud) {
+  --st-night: 34 27 28;
+  --st-bar-night: 0.8;
 }
 
 /* The new half is daylight: ink on porcelain. (Told to what lies over the picture, not to the whole page: that would
@@ -38,6 +44,7 @@
 html[data-st-light] :is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-hud) {
   --st-fg: #0a0b10;
   --st-pill: rgba(255, 255, 255, 0.82);
+  --st-ahead: 54%;
 }
 
 /* (Said without the script's word, so the first paint has it too. The bar the page scrolls by keeps its place even
@@ -51,6 +58,10 @@ html:has(.st) {
 html[data-st][data-st-light] {
   background: #eceae5;
   scrollbar-color: #aeaca8 #eceae5;
+}
+html[data-st][data-st-dusk]:not([data-st-light]) {
+  background: #221b1c;
+  scrollbar-color: #6b5f5c #221b1c;
 }
 /* The page holds still at the door, and while the way in plays. */
 html[data-st="door"],
@@ -1053,7 +1064,7 @@ html[data-st-in] .st-hud {
   right: 0;
   top: 50%;
   height: 1px;
-  background: var(--st-hair);
+  background: color-mix(in oklab, var(--st-fg) calc(var(--st-ahead, 40%) / 2), transparent);
 }
 .st-prog-fill {
   transition: background-color 500ms ease;
@@ -1087,7 +1098,7 @@ html[data-st-in] .st-hud {
   height: 5px;
   border-radius: 50%;
   translate: -50% -50%;
-  background: color-mix(in oklab, var(--st-fg) 34%, transparent);
+  background: color-mix(in oklab, var(--st-fg) var(--st-ahead, 40%), transparent);
   transition:
     background 250ms ease,
     scale 300ms var(--ease-expo);
@@ -1485,6 +1496,9 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   html[data-st-light] #st-stage {
     background: var(--paper);
   }
+  html[data-st-dusk]:not([data-st-light]) #st-stage {
+    background: #221b1c;
+  }
   .st-film,
   .st-still {
     bottom: 34%;
@@ -1504,10 +1518,13 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     transition: opacity 900ms ease;
   }
   .st-film::before {
-    background: linear-gradient(to top, rgb(5 5 7) 0%, rgb(5 5 7 / 0.86) 16%, rgb(5 5 7 / 0.5) 44%, rgb(5 5 7 / 0.14) 76%, rgb(5 5 7 / 0) 100%);
+    background: linear-gradient(to top, rgb(var(--st-night)) 0%, rgb(var(--st-night) / 0.86) 16%, rgb(var(--st-night) / 0.5) 44%, rgb(var(--st-night) / 0.14) 76%, rgb(var(--st-night) / 0) 100%);
   }
   .st-film::after {
     background: linear-gradient(to top, rgb(246 245 242) 0%, rgb(246 245 242 / 0.86) 16%, rgb(246 245 242 / 0.5) 44%, rgb(246 245 242 / 0.14) 76%, rgb(246 245 242 / 0) 100%);
+  }
+  html[data-st-dusk] .st-film::before {
+    --st-night: 34 27 28;
   }
   html:not([data-st-light]) .st-film::before,
   html[data-st-light] .st-film::after {

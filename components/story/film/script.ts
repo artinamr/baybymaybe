@@ -140,6 +140,9 @@ export const COUNTS = {
 /** The evening's breeze off the sea, once the great door stands open: it takes the tree's petals over the floor. [second of film, how strongly it blows]. */
 export const BREEZE: [number, number][] = [[151.2, 0], [152.5, 0.25], [153.5, 0.5], [154.9, 1], [156, 0.65], [156.9, 0.7], [158, 1], [159.2, 0.7], [160, 0.5]];
 
+/** The last of the sun goes up over the person, from their feet to their head, and is on their face as they press the lamp: how high it is. [second of film, 0 to 1]. */
+export const LAST_SUN: [number, number][] = [[148.7, 0], [150.3, 1], [150.7, 1], [153.2, 0]];
+
 /** How long a mark takes to come off (seconds of film). */
 export const UNDO = 0.38;
 

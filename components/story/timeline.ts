@@ -57,7 +57,8 @@ export const CARDS: Card[] = [
   { id: "website", part: "main", in: 2.78, out: 3.93, ground: 0.67 },
   { id: "website", part: "beat", in: 4.03, out: 4.65 },
   { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.67 },
-  { id: "inbox", part: "beat", in: 7.15, out: 7.6, ground: 0.56 },
+  // (It goes with its rest: then the pile comes in behind its last word.)
+  { id: "inbox", part: "beat", in: 7.15, out: 7.54, ground: 0.56 },
   // (A beat for each press, up as its stamp comes down, and gone before the camera moves on to the next.)
   { id: "admin", part: "main", in: 8.0, out: 8.6, ground: 0.3 },
   { id: "admin", part: "second", in: 8.88, out: 9.31, ground: 0.3 },
@@ -67,21 +68,22 @@ export const CARDS: Card[] = [
   { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.68 },
   // (The clock on the wall comes down through this corner between the two.)
   { id: "you", part: "main", in: 13.6, out: 14.08, ground: 0.5 },
-  { id: "you", part: "beat", in: 14.52, out: 14.97 },
+  { id: "you", part: "beat", in: 14.52, out: 14.97, ground: 0.62 },
   // (While the hands come off the wheel, close by; and gone before something bright goes by behind it.)
   { id: "turn", part: "main", in: 15.29, out: 15.59 },
-  { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.25, at: "foot" },
+  { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.12, at: "foot" },
   // (Gone before the page's own large words come up behind it.)
-  { id: "new-website", part: "main", in: 18.34, out: 18.64 },
-  { id: "new-ai", part: "main", in: 19.8, out: 20.67 },
+  { id: "new-website", part: "main", in: 18.34, out: 18.64, ground: 0.25 },
+  { id: "new-ai", part: "main", in: 19.8, out: 20.67, ground: 0.18 },
   // (At the lower left: up there the names go by. Gone before the tray it talks about comes past.)
-  { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.5, at: "low" },
-  { id: "new-platform", part: "main", in: 21.87, out: 23.65 },
+  { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.2, at: "low" },
+  // (It goes as soon as it has been read: the booking sheet comes under its last word.)
+  { id: "new-platform", part: "main", in: 21.87, out: 23.61, ground: 0.4 },
   // (Between the two a year goes by in the tree, and nothing is said.)
-  { id: "new-followup", part: "main", in: 23.97, out: 24.48 },
-  { id: "new-followup", part: "beat", in: 25.28, out: 25.63 },
+  { id: "new-followup", part: "main", in: 23.97, out: 24.48, ground: 0.2 },
+  { id: "new-followup", part: "beat", in: 25.28, out: 25.63, ground: 0.18 },
   // (Gone, its last third of a second too, before the line comes up behind it.)
-  { id: "new-you", part: "main", in: 26.28, out: 27.03 },
+  { id: "new-you", part: "main", in: 26.28, out: 27.03, ground: 0.3 },
 ];
 
 /** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */

@@ -3,8 +3,9 @@ THE STORY'S FILM: from a folder of frames to what the page plays.
 
     python tools/film/encode.py --frames D:/film/plates --depth D:/film/depth --meta D:/film/film.meta.json
 
---frames  numbered pictures, 1920x1080 (PNG, 8 or 16 bits; or a video file). Any other 16:9 size is
-          scaled to that, so a small rough cut goes the same way.
+--frames  numbered pictures, 1920x1080 (PNG or JPEG XL, 8 or 16 bits; JPEG; or a video file). Any other
+          16:9 size is scaled to that, so a small rough cut goes the same way. The way in's pictures may
+          lie in the same folder (--way names it again): the film is what is nothing but a number.
 --fps     how many of them make a second (60, or what a video file says of itself). Any rate will do:
           the page fills in what lies between two pictures. Numbers may go up in steps (0, 3, 6...).
 --depth   numbered grey pictures, 480x270, white = near (or a video file). Optional; left out, the
@@ -155,6 +156,10 @@ def to_sixteen(full, lift=0):
     return "format=gbrp16le," + (gain(1 / up) if full else "") + f"lutrgb=r='{e}':g='{e}':b='{e}'," + gain(up)
 
 
+# What a picture may be kept as (everything here is read by ffmpeg; sixteen bits stay sixteen).
+KINDS = (".png", ".jxl", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".exr")
+
+
 class Source:
     """A folder of numbered pictures, or a video file, read from any frame."""
 
@@ -200,14 +205,17 @@ class Source:
 
     @staticmethod
     def numbered(folder, depth):
-        """The folder's pictures by number. Depth may lie beside the frames, as <number>.z.png."""
-        kinds = (".png", ".tif", ".tiff", ".webp", ".jpg", ".jpeg", ".exr")
+        """
+        The folder's pictures by number. Depth may lie beside the frames, as <number>.z.png; and the way in's pictures may
+        too (n04000: so many milliseconds before the film): where there are names that are nothing but a number, only those count.
+        """
         found = {False: [], True: []}
         for f in folder.iterdir():
-            m = re.fullmatch(r".*?(\d+)(\.z)?", f.stem)
-            if m and f.suffix.lower() in kinds:
-                found[m.group(2) is not None].append((int(m.group(1)), f))
-        return sorted((found[True] or found[False]) if depth else found[False])
+            m = re.fullmatch(r"(.*?)(\d+)(\.z)?", f.stem)
+            if m and f.suffix.lower() in KINDS:
+                found[m.group(3) is not None].append((int(m.group(2)), m.group(1), f))
+        some = (found[True] or found[False]) if depth else found[False]
+        return sorted((n, f) for n, _, f in [x for x in some if not x[1]] or some)
 
     @staticmethod
     def listing(files, fps, shape=16 / 9):
@@ -268,11 +276,12 @@ class Source:
 def way_in(folder, fps, own=None, depth=False):
     """The pictures of the way in, the first one first, as many a second as the film has."""
     early, plain = [], []
-    for f in Path(folder).iterdir():
-        m = re.fullmatch(r"(n?)(\d+)(\.z)?", f.stem)
-        if not m or f.suffix.lower() not in (".png", ".tif", ".tiff", ".webp", ".jpg", ".jpeg") or (m.group(3) is not None and not depth):
-            continue
-        (early if m.group(1) else plain).append((int(m.group(2)), f))
+    all_ = [(m, f) for f in Path(folder).iterdir() if (m := re.fullmatch(r"(n?)(\d+)(\.z)?", f.stem)) and f.suffix.lower() in KINDS]
+    # (A folder may hold the pictures and their depth: then it is the depth that is asked for, or the pictures.)
+    deep = depth and any(m.group(3) for m, _ in all_)
+    for m, f in all_:
+        if bool(m.group(3)) == deep:
+            (early if m.group(1) else plain).append((int(m.group(2)), f))
     if early:  # (named by the milliseconds before the film begins; what is not before it is the film's)
         early.sort(reverse=True)
         steps = sorted(a[0] - b[0] for a, b in zip(early, early[1:]))
@@ -969,7 +978,7 @@ class Job:
         most = 1.6 * max(f0, f2) + 1.5
         said(f"the way in's last, and the film's first (a step before it: {f0:.1f} px, after it: {f2:.1f})", d1, f1, k1, "it will show as a jump (another camera or light?)" if f1 > most or abs(k1 - 1) > 0.05 or d1 > 2 * max(d0, d2) + 0.8 else "")
         # (If the way in goes on to the film's own first moment, that picture is not used; it should be the same one.)
-        last = next((f for f in way.path.iterdir() if re.fullmatch(r"0+", f.stem) and f.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff")), None)
+        last = next((f for f in way.path.iterdir() if re.fullmatch(r"0+", f.stem) and f.suffix.lower() in KINDS), None)
         if last and way.files[0].stem.startswith("n"):
             d, far, k = alike(self.small(Source.listing([last], self.fps), 0), c)
             said("the film's first, drawn with the way in and with the film", d, far, k, "they are not the same picture" if d > 1.5 or far > 1.5 or abs(k - 1) > 0.05 else "")

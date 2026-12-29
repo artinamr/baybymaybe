@@ -271,10 +271,19 @@ if (FROM < 130 && TO > 142) {
   const by = run(0.005, 0.035) - run(-0.04, -0.01);
   ok(by > 2.5 && by < 12, `${C.names.length} tiles come round with other names, ${by.toFixed(0)} dB over the moment before each (at 1700 Hz): there, and soft`);
 }
-if (FROM < 149 && TO > 157) {
+if (FROM < 146 && TO > 151) {
+  // The last sun goes up over the person: a chord goes up with it. A swell, never a stroke. (On a laptop's loudspeakers too: nothing under 250 Hz is counted.)
+  const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
+  const low = mean(330, 1.4, 149.9, 150.7) - mean(330, 1.4, 147.2, 148.6);
+  const high = mean(620, 1.4, 149.9, 150.7) - mean(620, 1.4, 147.2, 148.6);
+  const swell = Array.from({ length: 24 }, (_, i) => mean(330, 0.8, 147.6 + i * 0.1, 147.7 + i * 0.1));
+  const step = Math.max(...swell.slice(1).map((v, i) => v - swell[i]));
+  ok(low > 3 && high > 3 && low < 14 && step < 4, `the last sun: a chord swells as the light goes up, by ${low.toFixed(0)} dB at 330 Hz and ${high.toFixed(0)} dB at 620 Hz, never more than ${step.toFixed(1)} dB in a tenth of a second`);
+}
+if (FROM < 146 && TO > 157) {
   // The petals over the floor: heard, and no more than that (the year's leaves are three times as strong).
   const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
-  const [no, yes] = [mean(6200, 2, 149.6, 151), mean(6200, 2, 154.4, 155.6)];
+  const [no, yes] = [mean(6200, 2, 146.4, 147.9), mean(6200, 2, 154.4, 155.6)];
   ok(yes - no > 3, `the petals blow over the floor: ${(yes - no).toFixed(0)} dB over the evening before them (at 6200 Hz)`);
   if (FROM < 130) {
     const gold = mean(6200, 2, C.year[2] + 0.85 * (C.year[3] - C.year[2]), C.year[3] + 0.15 * (C.year[4] - C.year[3]));

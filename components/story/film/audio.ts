@@ -1,6 +1,6 @@
 import type { Tally } from "./tally";
-import { level, range, smooth } from "./ease";
-import { B, BOARD_WAKES, BREEZE, LAMPS_ON, SECONDS, UNDO } from "./script";
+import { clamp01, level, range, smooth } from "./ease";
+import { B, BOARD_WAKES, BREEZE, LAMPS_ON, LAST_SUN, SECONDS, UNDO } from "./script";
 
 /**
  * THE SCORE, made live (Web Audio: no files, nothing licensed). Half of the
@@ -31,6 +31,9 @@ import { B, BOARD_WAKES, BREEZE, LAMPS_ON, SECONDS, UNDO } from "./script";
  *             gold blown over the floor, a riroriro on the bare branches,
  *             and a tui as they flower again; under it a run of china, left
  *             to right, as the line's tiles come round with other names
+ *   sun       the last of it goes up over the person at the desk, and a chord
+ *             goes up with it, one voice after another, and is gone as the
+ *             great door opens
  *   breeze    the sea, from the open door, and petals over the floor
  */
 
@@ -88,6 +91,8 @@ function teeth(t: number): number {
   return 2.4 * (Math.min(t, SECONDS.handsOff) + w - (w * w) / d + (w * w * w) / (3 * d * d));
 }
 
+/** The last sun's chord, from the feet to the face. */
+const SUNLIGHT = [57, 62, 66, 69, 73, 76];
 /** Sam's five stars. */
 const STARS = [72, 74, 77, 81, 84];
 /** Notes of the current chord's scale for the bells and ticks (pentatonic over the root). */
@@ -332,6 +337,9 @@ export class Score {
   private lastMail = 0;
   private mailT = 0;
   private mood = "";
+  /** How far the last sun has come up the person, and its chord while it is there. */
+  private sun = 0;
+  private glow: { out: GainNode; voices: GainNode[]; os: OscillatorNode[] } | null = null;
   private prevP = -1;
   private tickAcc = 0;
   private tickN = 0;
@@ -695,6 +703,48 @@ export class Score {
     const c = this.ctx!;
     const t = c.currentTime;
     notes.forEach((note, i) => this.soon.push(() => this.bell(note, (i - 1.5) * 0.13, quiet ? 0.024 : 0.045, 3.2, Math.max(0, t + i * 0.48 - c.currentTime))));
+  }
+
+  /** THE LAST SUN, as high as it is (0 to 1): each of its voices comes in as the light gets to it, and goes with it; whichever way the film runs, and at any pace. */
+  private sunlight(high: number) {
+    const c = this.ctx!;
+    const t = c.currentTime;
+    if (!this.glow) {
+      const out = c.createGain();
+      out.gain.value = 1;
+      const lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = 1900;
+      lp.Q.value = 0.4;
+      lp.connect(out).connect(this.bus);
+      const s = c.createGain();
+      s.gain.value = 0.9;
+      out.connect(s).connect(this.rev);
+      const os: OscillatorNode[] = [];
+      const voices = SUNLIGHT.map((note, i) => {
+        const g = c.createGain();
+        g.gain.value = 0;
+        const p = this.pan((i % 2 ? 0.09 : -0.09) * (i + 1));
+        g.connect(p).connect(lp);
+        for (const off of [-5, 4]) {
+          const o = c.createOscillator();
+          o.type = "triangle";
+          o.frequency.value = mtof(note);
+          o.detune.value = off;
+          o.connect(g);
+          o.start();
+          os.push(o);
+        }
+        return g;
+      });
+      this.glow = { out, voices, os };
+    }
+    const { voices, os } = this.glow;
+    const n = voices.length;
+    voices.forEach((g, i) => g.gain.setTargetAtTime((0.028 / (1 + 0.22 * i)) * smooth(clamp01((high * (n + 2) - i) / 3)), t, high ? 0.16 : 0.5));
+    if (high) return;
+    os.forEach((o) => o.stop(t + 4));
+    this.glow = null;
   }
 
   /** The old machine's rhythm feels like the owner's heartbeat. */
@@ -1087,8 +1137,10 @@ export class Score {
       if (m === "you") this.theme(false, true);
       if (m === "home") this.theme(true, true);
     }
-    // How fast the film is running: its machines are heard as they move, and are quiet when it is held.
     const T = tally.t;
+    const sun = m === "home" ? level(LAST_SUN, T) : 0;
+    if (sun !== this.sun) this.sunlight((this.sun = sun));
+    // How fast the film is running: its machines are heard as they move, and are quiet when it is held.
     const speed = this.prevT < 0 || dt <= 0 ? 0 : Math.min(2, Math.abs(T - this.prevT) / dt);
     this.prevT = T;
     this.pace += (speed - this.pace) * Math.min(1, dt * 9);

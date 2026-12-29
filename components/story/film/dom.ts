@@ -156,6 +156,9 @@ export class Dom {
     // The new half is daylight: the words and controls turn to ink (and back to paper for its one night).
     const light = lightAt(P);
     this.set("light", light, () => document.documentElement.toggleAttribute("data-st-light", light));
+    // (The last evening's dark is another than the night's: changed over in the middle of the day, unseen.)
+    const dusk = P > 24;
+    this.set("dusk", dusk, () => document.documentElement.toggleAttribute("data-st-dusk", dusk));
 
     // Hover a part: what it is in your business. Only the part you moved
     // onto, kept while you stay on it: parts the film slides under a resting

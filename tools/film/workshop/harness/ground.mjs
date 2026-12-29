@@ -78,11 +78,14 @@ for (const c of cards) {
         });
       }, shot, words);
       const w = (worst[s] ??= { big: Infinity, small: Infinity });
-      words.forEach((k, i) => (w[k.big ? "big" : "small"] = Math.min(w[k.big ? "big" : "small"], r[i])));
+      words.forEach((k, i) => {
+        const q = k.big ? "big" : "small";
+        if (r[i] < w[q]) (w[q] = r[i]), (w[q + "P"] = P);
+      });
       await p.evaluate(() => document.body.classList.remove("words-off"));
     }
   }
   const f = (v) => (v === Infinity ? " - " : v.toFixed(1));
-  console.log(`${`${c.id} ${c.part}`.padEnd(20)}${String(c.ground ?? 0.5).padEnd(6)}${list.map((s) => `${f(worst[s].big)} /${f(worst[s].small).padStart(5)}`.padStart(12)).join("")}`);
+  console.log(`${`${c.id} ${c.part}`.padEnd(20)}${String(c.ground ?? 0.42).padEnd(6)}${list.map((s) => `${f(worst[s].big)} /${f(worst[s].small).padStart(5)}`.padStart(12)).join("")}   worst at P ${worst[list[0]].bigP?.toFixed(2) ?? "-"} / ${worst[list[0]].smallP?.toFixed(2) ?? "-"}`);
 }
 await b.close();

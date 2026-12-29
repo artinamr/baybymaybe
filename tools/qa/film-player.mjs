@@ -19,7 +19,7 @@
 // (The film's small sums, the living rest's curve and the counters: tools/qa/film-units.mjs.)
 // How busy the machine already was is said before each part: its numbers are only fair on a quiet one.
 // env: CODEC=av1|h264|tape, SET=full|light (default: what the player picks) · HUD=1 (words and controls on the picture too)
-//      W, H, DPR · SEED · MBIT=20 · CHROME=<path>
+//      W, H, DPR · SEED · MBIT=20 · CPU=4 (door: only with the processor so many times slower) · WHO= (opens: nobody, the wheel or Play) · CHROME=<path>
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
 
@@ -135,7 +135,7 @@ const what = (s) => `${s.codec}${s.hard ? " (card)" : ""}, canvas ${s.canvas.joi
 
 const run = {
   async door() {
-    for (const cpu of [1, 4]) {
+    for (const cpu of process.env.CPU ? [Number(process.env.CPU)] : [1, 4]) {
       const { browser, page, errs } = await open(GL, [1440, 810, 1]);
       const cdp = await page.createCDPSession();
       if (cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
