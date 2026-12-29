@@ -58,9 +58,22 @@ class Evening:
         m.bsdf(m.mix(n, (0.76, 0.755, 0.74), (0.83, 0.825, 0.81)), m.ramp(n, 0.26, 0.36), coat=0.4, coat_rough=0.08)
         white = m.done()
         oak = L.Mat("ev.oak")
-        g = oak.noise(1.0, 6, 0.6, vec=oak.scaled(oak.coord(), (3.0, 46, 46)))
-        g2 = oak.noise(1.0, 4, 0.6, vec=oak.scaled(oak.coord(), (9.0, 190, 190)))
-        oak.bsdf(oak.mix(oak.add(oak.mul(g, 0.7), oak.mul(g2, 0.3)), (0.36, 0.215, 0.11), (0.62, 0.42, 0.24)), oak.ramp(g, 0.32, 0.46), normal=oak.bump(g2, 0.12, 0.0006), coat=0.25, coat_rough=0.2)
+        P = oak.coord()
+        px, py, _ = oak.xyz(P)
+        # A board sawn from the side of an oak: its yearly rings, cut at a shallow slant, run along it and close in
+        # long arches where the trunk wandered; between them the pores, as short dark strokes.
+        way = lambda s, at: oak.sub(oak.noise(1.0, 2, 0.5, vec=oak.scaled(P, s, at)), 0.5)
+        v = oak.add(oak.add(py, 0.06), oak.mul(way((1.5, 1.2, 1.0), (3.1, 0.4, 0.0)), 0.16))
+        h = oak.add(0.045, oak.mul(way((2.1, 1.6, 1.0), (7.7, 5.2, 1.0)), L.K("oakarch", 0.30)))
+        r = oak.math("SQRT", oak.add(oak.mul(v, v), oak.mul(h, h)))
+        fine = oak.noise(1.0, 4, 0.6, vec=oak.scaled(P, (7.0, 150, 150)))
+        ring = oak.math("FRACT", oak.add(oak.math("DIVIDE", r, L.K("oakring", 0.0125)), oak.mul(fine, 0.35)))
+        late = oak.mul(oak.ramp(ring, 0.0, 1.0, 0.30, 0.92, smooth=True), oak.ramp(ring, 1.0, 0.0, 0.92, 1.0, smooth=True))
+        g = oak.noise(1.0, 6, 0.6, vec=oak.scaled(P, (3.0, 46, 46)))
+        g2 = oak.noise(1.0, 3, 0.65, vec=oak.scaled(P, (14.0, 420, 420)))
+        pore = oak.mul(oak.ramp(g2, 0.0, 1.0, 0.56, 0.70), oak.ramp(ring, 1.0, 0.35, 0.0, 0.5))
+        tone = oak.add(oak.add(oak.mul(late, L.K("oaklate", 0.42)), oak.mul(oak.ramp(g, 0.0, 1.0, 0.34, 0.66), 0.34)), oak.mul(pore, 0.30))
+        oak.bsdf(oak.mix(tone, (0.66, 0.455, 0.27), (0.27, 0.15, 0.07)), oak.add(oak.ramp(g, 0.30, 0.42), oak.mul(pore, 0.15)), normal=oak.bump(oak.sub(oak.mul(late, 0.3), pore), 0.25, 0.0004), coat=0.18, coat_rough=0.22)
         oak = oak.done()
         add = lambda nme, me, at=(0, 0, 0), rot=None: self.put(nme, me, at, rot, c)
         # The top: a disc of oak with a soft edge, on a turned white column.
@@ -79,8 +92,19 @@ class Evening:
         inner = [(max(1e-3, q[0] - 0.004), q[1] - 0.004) for q in dome][::-1]
         op = L.Mat("ev.opal")
         self.opal = op.node("ShaderNodeValue")
-        self.opal.outputs[0].default_value = 4.0
-        op.bsdf((0.88, 0.86, 0.82), 0.22, coat=0.6, coat_rough=0.05, sss=0.0, emit=(1.0, 0.70, 0.36), emit_strength=self.opal.outputs[0])        # (opal glass over a warm bulb: gold, not pink)
+        self.opal.outputs[0].default_value = 1.0
+        # (Opal glass over a warm bulb, gold and not pink: brightest where one looks past the bulb itself, and
+        # deeper towards its edge. `d`: how far from the bulb the line of sight goes by.)
+        geo = op.node("ShaderNodeNewGeometry")
+        to, by, d = (op.node("ShaderNodeVectorMath", operation=k) for k in ("SUBTRACT", "CROSS_PRODUCT", "LENGTH"))
+        op.put(to.inputs[0], (LX, LY, FLOOR + 0.998))
+        op.put(to.inputs[1], geo.outputs["Position"])
+        op.put(by.inputs[0], to.outputs[0])
+        op.put(by.inputs[1], geo.outputs["Incoming"])
+        op.put(d.inputs[0], by.outputs[0])
+        hot = op.math("EXPONENT", op.mul(-1.0, op.pow(op.math("DIVIDE", d.outputs["Value"], L.K("opalwide", 0.072)), 2.0)))
+        op.bsdf((0.88, 0.86, 0.82), 0.22, coat=0.6, coat_rough=0.05, sss=0.0, emit=op.mix(hot, (1.0, 0.60, 0.27), (1.0, 0.80, 0.52)),
+                emit_strength=op.mul(self.opal.outputs[0], op.add(L.K("opaledge", 1.0), op.mul(hot, L.K("opalhot", 3.3)))))
         add("ldome", L.lathe("ld", dome + inner, 128, mats=[op.done()]), (x, y, 0))
         self.knob = add("lknob", L.lathe("lk", [(0.011, 1.064), (0.0135, 1.067), (0.0145, 1.075), (0.0125, 1.083), (0.007, 1.087), (1e-3, 1.0875)], 40, mats=[br]), (x, y, 0))
         self.lampl = L.light("ev.lamp", "POINT", (x, y, 0.925), 26, (1.0, 0.68, 0.36), 0.05, coll=c)
@@ -168,7 +192,7 @@ class Evening:
         press = math.exp(-((t - OFF) / 0.10) ** 2)
         self.knob.location.z = -0.004 * press
         on = ss(t, 97.6, 98.6) * (1 - ss(t, OFF, OFF + 0.10))
-        self.opal.outputs[0].default_value = 0.05 + 4.2 * on
+        self.opal.outputs[0].default_value = 0.012 + 0.988 * on
         self.lampl.data.energy = 24.0 * on
         self.lampl.hide_render = on < 1e-3
         d = self.k = self.door(t)
