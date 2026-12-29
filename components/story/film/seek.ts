@@ -14,8 +14,9 @@ import { clamp01 } from "./ease";
 
 /** So near its head (pixels) it is that which is taken hold of, and it doesn't move until the hand does. */
 const NEAR = 14;
-/** A press that strays no farther is still a press. */
+/** A press that strays no farther is still a press; and a finger's tap one that is lifted no farther above or below the line. */
 const STRAYS = 4;
+const BESIDE = 24;
 
 const NAMES = SPANS.map((s) => CHAPTERS.find((c) => c.id === s.id)!.name);
 const ENTRIES = SPANS.map((s) => entry(s.id));
@@ -30,7 +31,7 @@ const ALL = said(played(FILM_LEN));
 /** Where P is, as it is said: the chapter, and the time it plays to there. */
 export const where = (P: number) => `${NAMES[chapterAt(P)]}, ${said(played(P))} of ${ALL}`;
 
-type Press = { id: number; x: number; left: number; width: number; by: number; point: boolean; held: boolean };
+type Press = { id: number; x: number; y: number; left: number; width: number; by: number; point: boolean; held: boolean };
 
 export class Seek {
   /** Where the hand has it (P). */
@@ -60,11 +61,11 @@ export class Seek {
     line.addEventListener(
       "pointerdown",
       (e) => {
-        if (e.button || this.press || !film.started) return;
+        if (e.button || this.press?.held || !film.started) return;
         const { left, width } = line.getBoundingClientRect();
         const off = e.clientX - left - (film.P / FILM_LEN) * width;
         const point = e.target instanceof Element && !!e.target.closest("button");
-        this.press = { id: e.pointerId, x: e.clientX, left, width, by: Math.abs(off) < NEAR ? off : 0, point, held: false };
+        this.press = { id: e.pointerId, x: e.clientX, y: e.clientY, left, width, by: Math.abs(off) < NEAR ? off : 0, point, held: false };
         // (On a point it may be meant for that; and a finger may only be on its way up the page.)
         if (e.pointerType === "mouse" && !point) this.take(e.clientX);
       },
@@ -72,14 +73,17 @@ export class Seek {
     );
     const move = (e: PointerEvent) => {
       const p = this.press;
-      if (p?.id === e.pointerId && (p.held || Math.abs(e.clientX - p.x) >= STRAYS)) this.take(e.clientX);
+      if (p?.id !== e.pointerId) return;
+      // (Let go of where nobody could hear it.)
+      if (!e.buttons) end(e);
+      else if (p.held || Math.abs(e.clientX - p.x) >= STRAYS) this.take(e.clientX);
     };
     const end = (e: PointerEvent) => {
       const p = this.press;
       // (A finger is held by what it came down on, until the line takes it over: a point losing it is not the end.)
       if (p?.id !== e.pointerId || (e.type === "lostpointercapture" && e.target !== line)) return;
       // (A finger's tap on the line.)
-      if (!p.held && !p.point && e.type === "pointerup") this.take(e.clientX);
+      if (!p.held && !p.point && e.type === "pointerup" && Math.abs(e.clientY - p.y) < BESIDE) this.take(e.clientX);
       this.press = null;
       if (!p.held) return;
       this.at = null;
@@ -88,7 +92,9 @@ export class Seek {
       this.left = performance.now();
     };
     line.addEventListener("pointermove", move, on);
-    for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) line.addEventListener(type, end, on);
+    line.addEventListener("lostpointercapture", end, on);
+    // (Pressed on the line, and let go of anywhere.)
+    for (const type of ["pointerup", "pointercancel"] as const) window.addEventListener(type, end, on);
     // (What was pulled along was not clicked. And the keys stay with the page.)
     line.addEventListener("click", (e) => performance.now() - this.left < 60 && e.stopPropagation(), { capture: true, signal });
     line.addEventListener("mousedown", (e) => e.preventDefault(), on);
@@ -99,24 +105,22 @@ export class Seek {
         if (e.ctrlKey || e.altKey || e.metaKey) return;
         const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
         const far = { PageUp: 1, PageDown: -1 }[e.key];
-        if (by) this.step(by);
-        else if (far) this.to(far > 0 ? (ENTRIES.find((P) => P > film.P + 0.05) ?? FILM_LEN) : (ENTRIES.findLast((P) => P < film.P - 0.05) ?? 0));
-        else if (e.key === "Home") this.to(0);
-        else if (e.key === "End") this.to(FILM_LEN);
-        else return;
+        if (!by && !far && e.key !== "Home" && e.key !== "End") return;
         e.preventDefault();
         e.stopPropagation();
+        // (A key held down: on from there once it is all but there.)
+        if (e.repeat && clock.sent) return;
+        const P = clock.goal ?? film.P;
+        if (by) clock.step(by > 0 ? 1 : -1);
+        else if (far) this.to(far > 0 ? (ENTRIES.find((E) => E > P + 0.05) ?? FILM_LEN) : (ENTRIES.findLast((E) => E < P - 0.05) ?? 0));
+        else this.to(e.key === "Home" ? 0 : FILM_LEN);
       },
       on
     );
     // (Moved by something that has no keys, as a screen reader on a phone does it.)
-    slider.addEventListener("input", () => this.step(Number(slider.value) < film.P ? -1 : 1), on);
+    slider.addEventListener("input", () => clock.step(Number(slider.value) < (clock.goal ?? film.P) ? -1 : 1), on);
   }
 
-  private step(by: number) {
-    this.clock.touched();
-    this.clock.step(by > 0 ? 1 : -1);
-  }
   private to(P: number) {
     this.clock.touched();
     this.clock.goto(P);
