@@ -110,6 +110,8 @@ export class Score {
   /** How fast it runs (1: a second of film a second), if its machines are heard, and how long it has stood (at its end, too). */
   private pace = 0;
   private moving = 0;
+  /** Scrolled quickly, more happens in the same time: each of it as much softer. */
+  private ease = 1;
   private stood = 0;
   private over = 0;
   private level = 1;
@@ -338,11 +340,11 @@ export class Score {
 
   /** Whatever stands between two places of a list, as the film goes from the one to the other in `dt` seconds; `when`: it is there. */
   private pass(list: Note[], from: number, to: number, when: number, dt: number) {
-    if (to > from) for (let i = after(list, from); i < list.length && list[i].t <= to; i++) this.strike(list[i], when - dt * ((to - list[i].t) / (to - from)));
+    if (to > from) for (let i = after(list, from); i < list.length && list[i].t <= to; i++) this.strike(list[i], when - dt * ((to - list[i].t) / (to - from)), this.ease);
     else
       for (let i = after(list, from) - 1; i >= 0 && list[i].t > to; i--) {
         const loud = list[i].back ?? (list[i].n === null ? 0 : 0.5);
-        if (loud) this.strike(list[i], when - dt * ((list[i].t - to) / (from - to)), loud);
+        if (loud) this.strike(list[i], when - dt * ((list[i].t - to) / (from - to)), loud * this.ease);
       }
   }
 
@@ -425,6 +427,7 @@ export class Score {
     const jump = Math.abs(T - was) > 1;
     const speed = dt > 0 && !jump ? Math.min(3, Math.abs(T - was) / dt) : 0;
     this.pace += (speed - this.pace) * Math.min(1, dt * 9);
+    this.ease = 1 / Math.sqrt(Math.max(1, this.pace));
     const moving = smooth(Math.min(1, speed / 0.3));
     this.moving += (moving - this.moving) * (1 - Math.exp(-dt / (moving > this.moving ? 0.09 : 0.42)));
     const fwd = T > was && !jump;
@@ -508,13 +511,13 @@ export class Score {
     // The storm: china on china, here and there in it; most of all as they are laid.
     const up = range(P, B.tremble, B.storm) * (1 - range(P, B.day, B.laid));
     const down = range(P, B.day, B.day + 0.2) * (1 - range(P, B.calm, B.laid));
-    if (rnd() < dt * (7 * up + 11 * down) * this.moving) band.play(`china${this.other("storm", 7)}`, when, (0.14 + 0.2 * down) * (0.5 + rnd()), { pan: (rnd() - 0.5) * 1.7, rate: 0.7 + 0.5 * rnd(), much: 1 });
+    if (rnd() < dt * (7 * up + 11 * down) * this.moving) band.play(`china${this.other("storm", 7)}`, when, this.ease * (0.14 + 0.2 * down) * (0.5 + rnd()), { pan: (rnd() - 0.5) * 1.7, rate: 0.7 + 0.5 * rnd(), much: 1 });
 
     // The night's email, one tile on another.
     const mail = tally.unread;
     if (fwd && mail > this.mail && when - (this.last.mail ?? -9) > 0.036) {
       this.last.mail = when;
-      band.play(`china${3 + (mail % 3)}`, when, 0.22 + 0.12 * rnd(), { pan: (rnd() - 0.5) * 0.5, rate: 0.8 + 0.3 * rnd(), much: 3 });
+      band.play(`china${3 + (mail % 3)}`, when, this.ease * (0.22 + 0.12 * rnd()), { pan: (rnd() - 0.5) * 0.5, rate: 0.8 + 0.3 * rnd(), much: 3 });
     }
     this.mail = mail;
 
@@ -526,14 +529,14 @@ export class Score {
         // Each that goes has its note, further down (at the ramp, further up)...
         const [note, v] = site === "website" ? [FALLS[k], 0.42] : site === "inbox" ? [SLIDE[k], 0.5] : [RAMP[k], 0.44 + 0.025 * k];
         if (!note) continue;
-        this.strike({ t: 0, what: "pizz", n: note, v, pan, much: 5, gap: site === "website" ? ["fall", 0.062] : undefined }, when);
-        if (site === "followup") this.strike({ t: 0, what: "piano", n: note, v: v + 0.06, much: 7 }, when);
+        this.strike({ t: 0, what: "pizz", n: note, v, pan, much: 5, gap: site === "website" ? ["fall", 0.062] : undefined }, when, this.ease);
+        if (site === "followup") this.strike({ t: 0, what: "piano", n: note, v: v + 0.06, much: 7 }, when, this.ease);
         // ...and it is china on stone when it gets there.
         if (when - (this.last.drop ?? -9) < 0.05) continue;
         this.last.drop = when;
         const [one, late] = [this.other("stone", 6), 0.55 + rnd() * 0.2];
-        band.play(`stone${one}`, when + late, 0.3 + 0.12 * rnd(), { pan, rate: 0.85 + 0.35 * rnd(), much: 2 });
-        band.play(`china${one}`, when + late + 0.004, 0.13 + 0.08 * rnd(), { pan, rate: 0.75 + 0.3 * rnd(), much: 1 });
+        band.play(`stone${one}`, when + late, this.ease * (0.3 + 0.12 * rnd()), { pan, rate: 0.85 + 0.35 * rnd(), much: 2 });
+        band.play(`china${one}`, when + late + 0.004, this.ease * (0.13 + 0.08 * rnd()), { pan, rate: 0.75 + 0.3 * rnd(), much: 1 });
       } else if (type === "second") {
         // The slow page counts: dry; from three on, when the first of them turns away, a little lower.
         if (n) band.play(`tick${1 + (n % 2)}`, when, n < 3 ? 0.75 : 0.85, { pan, rate: n < 3 ? 1.12 : 0.92, much: 7, k: 900 + n });

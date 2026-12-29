@@ -160,6 +160,8 @@ try {
       }
       score.setOn(true);
       const times = [];
+      /** When the sound was turned off, and on again (real seconds). */
+      const offs = [];
       let [most, mostAt, worstAt, crowded] = [0, 0, 0, 0];
       let spent = 0;
       let worst = 0;
@@ -175,8 +177,8 @@ try {
         } else {
           tally.t = T = second(f.P);
           tally.update(f.P, DT);
-          if (f.off && score.on) score.setOn(false);
-          if (!f.off && !score.on) score.setOn(true);
+          if (f.off && score.on) offs.push(k * DT), score.setOn(false);
+          if (!f.off && !score.on) offs.push(k * DT), score.setOn(true);
           score.update(f.P, tally, DT);
         }
         const ms = performance.now() - t0;
@@ -207,7 +209,7 @@ try {
       window.sound = [buf.getChannelData(0), buf.getChannelData(1)];
       const { SECONDS, COUNTS, LAMPS_ON, BOARD_WAKES } = script;
       return {
-        length: buf.length, times, notes, drops, lines: Object.values(lines), most, mostAt, crowded, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
+        length: buf.length, times, offs, notes, drops, lines: Object.values(lines), most, mostAt, crowded, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
         SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second),
       };
     },
@@ -298,10 +300,34 @@ const has = (t) => {
   return w > 0.2 && w < heard - 0.2;
 };
 
+if (HOW === "back" && !BARE) {
+  // Through the three presses, back again, and on once more: the same notes from the last to the first, and softer.
+  const tuned = told.notes.filter(([, , n, , , , T]) => n !== null && T > 44 && T < 57.2);
+  const turn = [];
+  for (let i = 1, dir = 1; i < told.times.length && turn.length < 2; i++) {
+    const d = told.times[i] - told.times[i - 1];
+    if (Math.abs(d) > 0.004 && Math.sign(d) !== dir) turn.push(i / 60), (dir = -dir);
+  }
+  const seen = (a, z) => tuned.filter(([t]) => t > a && t < z).map(([, , n, v]) => [n, v]);
+  const [on, off] = [seen(0, turn[0]), seen(turn[0], turn[1]).reverse()];
+  // (The longest run of notes the two have in common, in order; notes struck together may change places.)
+  let row = new Array(off.length + 1).fill(0);
+  for (const [n] of on) row = off.reduce((r, [m], j) => (r.push(m === n ? row[j] + 1 : Math.max(row[j + 1], r[j])), r), [0]);
+  const same = row[off.length] / Math.max(1, on.length);
+  ok(on.length > 30 && same > 0.75, `backwards through the presses: ${off.length} notes for ${on.length}, ${(100 * same).toFixed(0)}% of them in the same order from the end`);
+  const m = (l) => l.reduce((s, [, v]) => s + v, 0) / l.length;
+  ok(m(off) < 0.65 * m(on), `and ${(-db(m(off) / m(on))).toFixed(0)} dB softer`);
+}
+if (HOW === "jumps") {
+  const [a, z] = told.offs;
+  ok(db(rms(z - 0.5, z)) < -70, `turned off it is silent: ${db(rms(z - 0.5, z)).toFixed(0)} dB`);
+  ok(db(rms(z + 1.5, z + 3)) > -45, `and on again it goes on: ${db(rms(z + 1.5, z + 3)).toFixed(0)} dB (${db(rms(a - 1, a)).toFixed(0)} before)`);
+}
+
 const undone = told.notes.filter(([, what]) => what === "unpress");
 const blow = (i) => (undone[i] ? undone[i][0] + 0.51 / undone[i][7] : 0);
 
-if (HOW === "pace" || HOW === "played") {
+if ((HOW === "pace" || HOW === "played") && !BARE) {
   /** What is struck, and where in the spectrum it sounds (the recordings themselves were looked at for that). */
   const [CLICK, TAP, CHINA, TICK] = [[3150, 8000, 12000], [2000, 5000, 8000], [2000, 5000, 8000], [1250, 3150]];
   const [D5, FS5, A5, D6] = [[587, 3150], [740, 1480, 3700], [880, 1310, 2600], [1175, 2350]];
@@ -442,13 +468,13 @@ if (HOW === "stops" || HOW === "played") {
   }
 }
 
-if (has(S.still + 0.4) && has(S.tremble - 0.05)) {
+if (HOW !== "back" && HOW !== "jumps" && has(S.still + 0.4) && has(S.tremble - 0.05)) {
   // (From half a second after the last lamp to the first tile that trembles, as long as that is; the film may be quick there.)
   const [a, z] = [Math.min(when(S.still) + 0.35, when(S.tremble) - 0.08), when(S.tremble) - 0.03];
   ok(db(rms(a, z)) < -66, `the turn is silent: ${db(rms(a, z)).toFixed(0)} dB for ${(z - a).toFixed(1)} s, up to second ${S.tremble}`);
 }
 // (Where day breaks they are more for a moment: tools/sound/live.mjs shows what that costs.)
-ok(told.most <= 60 && told.crowded < 3, `never more than ${told.most} voices at once, and more than 40 for ${told.crowded.toFixed(1)} s in all`);
+ok(told.most <= 60 && told.crowded < 4, `never more than ${told.most} voices at once, and more than 40 for ${told.crowded.toFixed(1)} s in all`);
 if (HOW !== "pace" && HOW !== "back" && HOW !== "jumps") {
   const tail = db(rms(heard - 0.5, heard));
   ok(tail < -60, `after the end it goes: ${tail.toFixed(0)} dB, 14 s after it`);

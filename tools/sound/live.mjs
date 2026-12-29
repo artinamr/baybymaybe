@@ -62,12 +62,13 @@ try {
       const ctx = new AudioContext();
       if (REC) {
         // (All that goes to the loudspeaker goes into a recording as well.)
-        const code = `registerProcessor("rec", class extends AudioWorkletProcessor { process([i]) { if (i.length) this.port.postMessage([i[0], i[1] ?? i[0]].map((c) => c.slice())); return true; } });`;
+        const code = `registerProcessor("rec", class extends AudioWorkletProcessor { process([i]) { const none = new Float32Array(128); this.port.postMessage([currentFrame, (i[0] ?? none).slice(), (i[1] ?? i[0] ?? none).slice()]); return true; } });`;
         await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
         const rec = new AudioWorkletNode(ctx, "rec", { channelCount: 2, channelCountMode: "explicit" });
         const [l, r] = [[], []];
-        rec.port.onmessage = ({ data }) => (l.push(data[0]), r.push(data[1]));
+        rec.port.onmessage = ({ data }) => ((out.first ??= data[0]), l.push(data[1]), r.push(data[2]));
         out.rec = [l, r];
+        real.call(rec, ctx.destination);
         AudioNode.prototype.connect = function (to, ...more) {
           if (to === ctx.destination) real.call(this, rec);
           return real.call(this, to, ...more);
@@ -165,7 +166,8 @@ try {
         const join = (list) => {
           const d = new Float32Array(list.length * 128);
           list.forEach((b, i) => d.set(b, i * 128));
-          return d;
+          // (From the moment on that the notes are counted from.)
+          return d.slice(Math.max(0, Math.round(begun * ctx.sampleRate) - out.first));
         };
         window.sound = out.rec.map(join);
         out.length = window.sound[0].length;
@@ -209,19 +211,18 @@ const loads = trace
     while (q < quanta.length && quanta[q] < e.ts) q++;
     while (q < quanta.length && quanta[q] <= e.ts + e.dur) q++, n++;
     const lasts = (Math.max(1, n) * 128 * 1e6) / told.base[2];
-    return [filmAt(e.ts), e.dur / lasts, (e.tdur ?? e.dur) / lasts];
+    return [filmAt(e.ts), e.dur / lasts];
   });
 const SCENES = [["the way in", -4, 0], ["one business", 0, 14], ["the slow page", 14, 29], ["the in-tray", 29, 44], ["the presses", 44, 58], ["the ramp", 58, 68], ["the wheel", 68, 84.6], ["the turn", 84.6, 90.8], ["day breaks", 90.8, 94], ["and empties", 94, 98], ["the page opens", 98, 108], ["a reply", 108, 118], ["entered once", 118, 131], ["the year", 131, 143], ["six o'clock", 143, 160.1]];
-console.log("                    the sound's thread: average, 99 of 100 under, worst (its own work alone)   voices   the score in a frame (ms)   frames");
+console.log("                    the sound's thread: average, 99 of 100 under, worst   voices   the score in a frame (ms)   frames");
 for (const [name, a, z] of SCENES) {
   const l = loads.filter(([T]) => T >= a && T < z);
   const all = l.map((x) => x[1]).sort((p, q) => p - q);
-  const own = l.map((x) => x[2]).sort((p, q) => p - q);
   const part = (d, x) => d[Math.floor(x * (d.length - 1))] ?? 0;
   const f = told.frames.filter(([T]) => T >= a && T < z);
   if (!f.length) continue;
   const ms = f.map((q) => q[1]).sort((p, q) => p - q);
-  console.log(`  ${name.padEnd(16)} ${pc(mean(all))} ${pc(part(all, 0.99))} ${pc(part(all, 1))} (${pc(mean(own))} ${pc(part(own, 0.99))} ${pc(part(own, 1))})   ${String(most(told.voices.filter(([T]) => T >= a && T < z).map((x) => x[1]))).padStart(2)}   ${mean(ms).toFixed(2)}, 99 of 100 under ${ms[Math.floor(0.99 * (ms.length - 1))].toFixed(1)}, at worst ${most(ms).toFixed(1)}   ${f.filter((q) => q[2] > 25).length} of ${f.length} over 25 ms`);
+  console.log(`  ${name.padEnd(16)} ${pc(mean(all))} ${pc(part(all, 0.99))} ${pc(part(all, 1))}   ${String(most(told.voices.filter(([T]) => T >= a && T < z).map((x) => x[1]))).padStart(2)}   ${mean(ms).toFixed(2)}, 99 of 100 under ${ms[Math.floor(0.99 * (ms.length - 1))].toFixed(1)}, at worst ${most(ms).toFixed(1)}   ${f.filter((q) => q[2] > 25).length} of ${f.length} over 25 ms`);
 }
 if (FINE) {
   const by = new Map();
