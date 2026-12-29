@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 17:00 NZDT)
+# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 21:20 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -49,7 +49,17 @@ Night (0 to 88): an old black factory; every tile is a customer's job; one with 
 The words are in the site's `content/story.ts` (unchanged but for one beat: "What it can't answer, it hands to you."). When each stands: `film/cards.py`; the player keeps the same. They stand at the upper left (the 3:12am one at the lower left).
 Where things are and when: `film/timeline.py`, `film/newline.py` (`B`), `film/storm.py`, `film/camera.py`.
 
-## Where it stands (29 Dec, 19:05)
+## Where it stands (29 Dec, 21:20): THE REAL DRAWING HAS BEGUN
+- Sent at 21:11: run F01 (52479220027: the 34 resting pictures and three stretches of 40, `film/first.txt`, 4 a job, about 2 h) and behind it F02 (52479295916: the other 9,447 pictures, 237 jobs of 40, first every twelfth picture of the whole film, then the stretches of `final/order.txt`). F02 waits in the queue and starts by itself; ten machines at a time; about 4 to 5 days. SEND NO THIRD RUN WHILE ONE WAITS (it would take the waiting one's place).
+- `cd C:/Nerodyn/wt/farm && python tools/rollout.py step 12` in the background, again and again: brings back what is finished, checks it, copies every picture into the owner's folder (`C:/Nerodyn/Story film pictures/Final film, every frame`), makes small ones to look at (`final/look`) and holds them against the preview (`verify.py`). `rollout.py state` says how far it is; `stop` stops; `again a b` sets pictures aside; `send` sends what is missing (after F02: the pictures whose machine ran out of time).
+- What has to be looked at: F01's 34 rests large (above all 04884); its three stretches (1020..1059, 6384..6423, 7890..7929) in motion, raw and with HELD=1, for shimmer; one picture against the same one drawn on the laptop; then F02's first 801 pictures (every twelfth) with verify.py's list, before the rest is drawn.
+- The laptop itself draws the start screen (`home.py door`, 65 pictures, 18 done at 20:55) and after it the way in (`home.py way`, 240 pictures, 15 to 20 h); the way in is therefore taken out of `final/order.txt`.
+- **THE PREVIEW (farm/p3) IS COMPLETE AND PASSED**: 4,920 pictures and depths, words, flashes, pops, all sheets looked at. One thing was mended because of it: at "Let go of the wheel" the left hand seemed to grow out of the head. The camera now stands low behind the person (`camera.py`, keys 79.9 to 84.2): both arms fly open under the big gear. Drawn again as p5 and put into p3 (old ones in farm/p3-old); film.meta.json and the surfaces of 4884 and 5139 made again.
+- **IT NO LONGER MATTERS WHERE OR WHERE FROM A MACHINE DRAWS** (`tools/starts.py`: 127 to 158 moments, coming from before, beginning there, coming back from later, laptop against free machines: all the same). Mended because of it: which tile of the storm takes which place is written down once (`film/data/storm.npz`, made by `python tools/bl.py tools/stormkeep.py`; to be run again, and `sims/jostle.py` after it, if the heaps or storm.py change); the old phone is always posed and lit (it was left as it was built between 47 and 66 s when a job began there; not visible in the picture, 0.1 of 255); the white bed of the new floor is hidden when a job goes back into the night.
+- Jump check: nothing real from -4 to 160 s (year of the tree 135 to 139.5 s: hundreds of leaves and flowers move fast there, meant); 84.4 to 87.2 s goes as job j5.
+- Ids used on the farm besides: e1 e2 (cameras tried), p4 p5 p6, j3 j4 j5, g3, s1 s2 s3.
+
+## How it stood before that (29 Dec, 19:05)
 - The film is complete from the way in to the sea, in stills and in motion. Job r2 (105 moments of the whole film at final quality, `farm/r2`, developed in `out/r2`) is back and EVERY picture has been judged at size: excellent; the owner has them as Round 2 in `C:\Nerodyn\Story film pictures`.
 - Mended because of r2 (not in r2's pictures; commits 97a6a78, 600b0c7, 20dc8ff, 4718b2b): lamps 2 and 3 clear of the words; the evening sun timed to the lamp; the line rises as one bow; the table's ring opens from its middle; a new photo on the phone with real hills and a deeper sky; the pale box on the evening floor (the mirror image of the fill light `ev.fill`: `visible_glossy = False`); the picked time "Wed 2pm" shines white (it was 2.8 to 1); **the violet is #5B3DF0 again by day** (`v` in newline.pose: 0.72 of the light by day, all of it by night and in the evening; the day's grade had moved since INDIGO was set).
 - The person's last set: published 16:16:39 (small natural steps to the lamp, 147.9 to 149.6). Their files stay as they are from now on.
