@@ -1,7 +1,7 @@
 import type { PartId } from "@/content/story";
 import { film } from "../store";
 import { FILM_LEN, byNight, capAt } from "../timeline";
-import { Camera, type Step } from "./camera";
+import { Camera, noStep } from "./camera";
 import { Creep, Lean, share } from "./creep";
 import { Projector } from "./decode";
 import { Door } from "./door";
@@ -22,7 +22,7 @@ import { Tape } from "./tape";
  *
  *   shelf (the encoded film, fetched round the playhead)
  *     -> projector (decodes it into textures, both ways)
- *       -> picture (draws two film frames, mixed, and all that is live on top).
+ *       -> picture (draws the moment between two film frames, and all that is live on top).
  *
  * It never shows black and never stops the page: when the film can't keep up
  * it holds the clock back a little (`film.wait`), then lets the small
@@ -97,6 +97,10 @@ const HUSH = 0.7;
 const HUSHED = 0.3;
 /** Going by itself it is kept to whole pictures (clock.ts); so near to one (a share of the way to the next) it is that one. */
 const WHOLE = 0.03;
+/** ...and where it comes to a stand on one of its pictures. */
+const HERE = 0.06;
+/** Up to so many pictures a second every moment between two is the true one (four of them to a refresh); beyond, the nearest picture. */
+const TRULY = 260;
 /** Seconds of film that should lie ready in the way it runs; with less the clock is held back. */
 const LEAD = 0.2;
 /** Past this pace (seconds of film in one) not every picture can be shown. */
@@ -138,6 +142,9 @@ const STAYS = 20;
  */
 const RING = { full: 72, light: 96, phone: 40 };
 
+/** From a camera to itself. */
+const STANDS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+
 /** A phone; and what a machine can hold. */
 export function machine() {
   const coarse = matchMedia("(pointer: coarse)").matches;
@@ -174,7 +181,10 @@ export class Player {
   /** Where the hand was, across the window (none: it wasn't there). */
   private swept: number | null = null;
   private cam: Camera | null = null;
-  private step: Step = { m: new Float64Array(12), tx: 0.62 };
+  private step = noStep();
+  /** How the camera goes from one of two pictures to the other, and back. */
+  private there = noStep();
+  private back = noStep();
   private creep = new Creep();
   private lean = new Lean();
   private stills: Stills | null = null;
@@ -449,7 +459,7 @@ export class Player {
   private async fit(now?: Look) {
     const { pic } = this;
     if (!pic || this.o.scale) return;
-    const l: Look = now ? { ...now, lamp: 1, dust: 1, lit: null, truth: 0 } : { ...this.look(0), a: pic.stand[0], b: pic.stand[1], mix: 0.5, px: 0.5, py: 0.5, lamp: 1, dust: 1 };
+    const l: Look = now ? { ...now, lamp: 1, dust: 1, lit: null, truth: 0 } : { ...this.look(0), a: pic.stand[0], b: pic.stand[1], mix: 0.5, moved: pic.moves, px: 0.5, py: 0.5, lamp: 1, dust: 1 };
     if (!now) this.motes?.step(0.016, 0, null, { x: 0.5, y: 0.5, vx: 0, vy: 0, on: 0 }, 0);
     // (The best answer counts: a card is never quicker than it is.)
     const ms = Math.min(this.cost || Infinity, await pic.cost(l, this.motes, 1920, 1080));
@@ -588,7 +598,7 @@ export class Player {
     const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, reel.creep(t0), t0, reel.length - t0, stand, pace);
     const t = Math.min(reel.length, Math.max(-reel.before, t0 + drift));
     let x = reel.frame(t);
-    if (alone && Math.abs(x - Math.round(x)) < WHOLE) x = Math.round(x);
+    if (Math.abs(x - Math.round(x)) < (alone ? WHOLE : stand !== null && !moving ? HERE : 0.004)) x = Math.round(x);
     const from = this.x < 0 ? x : this.x;
     const gone = x - from;
     this.since += dt * 1000;
@@ -628,6 +638,8 @@ export class Player {
     let at = x;
     let hold = 0;
     let trail = 0;
+    /** How many steps of the film's moves lie between the two (none: they are not moved). */
+    let steps = 0;
     const lamp = this.mode === "film" && n.t !== null ? this.hall(n) : null;
     if (this.mode === "tape") {
       const tape = this.tape!;
@@ -667,12 +679,17 @@ export class Player {
       let finer = !!lamp && this.kind === "door" && this.door!.finest !== this.fine;
       if (lamp) {
         ({ a, b, mix } = lamp);
+        if (pic.moves && a.goes && b.goes && mix > 0.004 && mix < 0.996) steps = lamp.steps;
         kind = "door";
         this.late = 0;
         this.fine = this.door!.finest;
       } else if (a && b && (this.kind !== "poster" || ready >= lead * 0.66 || !push)) {
         kind = "film";
-        mix = j === i ? 0 : share(f, this.v);
+        if (j > i) {
+          const truly = pic.moves && a.goes && b.goes && !!this.cam && reel.time(i) >= this.cam.from && !reel.draft(reel.time(i));
+          mix = !truly ? share(f, this.v) : speed > TRULY ? Math.round(f) : f;
+          if (truly && mix % 1) steps = reel.doc.moves!.per / fps;
+        }
         at = i + mix;
         this.late = 0;
         // (It stands, and here is the same picture out of the whole film, where it was the lighter one's.)
@@ -735,9 +752,10 @@ export class Player {
     l.a = a;
     l.b = b;
     l.mix = mix;
+    this.go(l, steps, kind === "film" ? Math.floor(at) : -1);
     l.was = Math.max(smooth(this.was), trail);
     l.plain = kind === "tape";
-    l.wide = lamp?.hang ? lamp.wide : 0;
+    l.wide = lamp?.hang && !steps ? lamp.wide : 0;
     if (lamp?.hang) l.hang.set(lamp.hang);
     l.fx = reel.focusX(t);
     l.fy = reel.focusY(t);
@@ -776,6 +794,26 @@ export class Player {
       this.watch(dt);
       this.second(dt, l, rest && n.t === null);
     }
+  }
+
+  /** What moves the two pictures to the moment between them (glsl.ts, MOVE): `i`: the first of the two, in the film (on the start screen, where the camera stands: -1). */
+  private go(l: Look, steps: number, i: number) {
+    l.moved = steps > 0;
+    l.steps = steps;
+    if (!l.moved) return;
+    const { there, back, reel } = this;
+    if (i < 0) {
+      l.go.set(STANDS);
+      l.go.set(STANDS, 12);
+      l.wide2[0] = l.wide2[1] = 1;
+      return;
+    }
+    this.cam!.step(reel.time(i), reel.time(i + 1), there);
+    this.cam!.step(reel.time(i + 1), reel.time(i), back);
+    l.go.set(there.m);
+    l.go.set(back.m, 12);
+    l.wide2[0] = there.fx;
+    l.wide2[1] = there.tx;
   }
 
   /** At rest, on a large screen: the sharp still of the picture that stands there, if there is one and it has come. */
@@ -940,7 +978,7 @@ export class Player {
 
   private look(i: number): Look {
     const s = this.pic!.stand[0];
-    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, even: 1, tall: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0, lit: null, truth: 0, held: new Float32Array(4), lens: new Float32Array(3), keep: 0, hush: 0 });
+    return (this.looks[i] ??= { a: s, b: s, mix: 0, moved: false, go: new Float32Array([...STANDS, ...STANDS]), wide2: [1, 1], steps: 1, was: 0, fx: 0.5, fy: 0.5, even: 1, tall: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0, lit: null, truth: 0, held: new Float32Array(4), lens: new Float32Array(3), keep: 0, hush: 0 });
   }
 
   /** The part of the picture under the hand. */
@@ -1168,7 +1206,10 @@ export class Player {
       shown: this.at,
       kind: this.kind,
       /** This stretch is still a preview: its real pictures are being drawn. */
-      draft: !!this.reel.doc.drafts?.some(([from, to]) => this.reel.time(this.x) >= from && this.reel.time(this.x) < to),
+      draft: this.reel.draft(this.reel.time(this.x)),
+      /** Two pictures, moved to the moment between them (and may this film's be moved here at all?). */
+      moved: this.looks[this.li]?.moved ?? false,
+      moves: pic?.moves ?? false,
       wait: film.wait,
       drift: this.creep.x,
       fading: this.was,

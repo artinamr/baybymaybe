@@ -42,7 +42,7 @@ export type DoorDoc = {
   focus: [number, number];
   /** The lamp itself on each: its middle, and how a metre along it and a metre up it lie there [u, v, ux, vx, uy, vy]. */
   track?: number[][] | null;
-  /** One beside each of the film's own, by the same name. */
+  /** One beside each of the film's own, by the same name (one with a strip under its pictures says how that lies: `depth`). */
   streams: Stream[];
 };
 
@@ -90,6 +90,12 @@ export type FilmDoc = {
   coded: [number, number];
   /** The depth picture under it: from row `y`, cut into strips of `rows` side by side. What white and black mean, in metres. */
   depth?: Depth | null;
+  /**
+   * The colour of the depth picture says how far everything goes by itself, in points of 1920: in one `per`th of a second
+   * of film, and at most `top` (on the start screen: from one picture of its lamp to the next). Then two pictures can be
+   * moved to any moment between them (glsl.ts, MOVE).
+   */
+  moves?: { per: number; top: number } | null;
   map: [number, number][];
   /** [t, x, y]: what must stay in view when the window isn't the picture's shape. */
   focus: number[][];
@@ -160,6 +166,10 @@ export class Reel {
   }
   time(x: number) {
     return (x - (this.doc.lead ?? 0)) / this.doc.fps;
+  }
+  /** Is this second still a preview, whose pictures are fewer than the film's own? */
+  draft(t: number) {
+    return !!this.doc.drafts?.some(([from, to]) => t >= from && t < to);
   }
   /** Seconds of film to a screen of scroll there. */
   pace(P: number) {
@@ -236,7 +246,7 @@ export async function loadReel(signal: AbortSignal): Promise<Reel> {
   }
   for (const s of doc.door?.streams ?? []) {
     s.coded ??= s.size;
-    s.depth = null;
+    s.depth = doc.depth && s.depth ? { ...doc.depth, ...s.depth } : null;
   }
   return new Reel(doc);
 }

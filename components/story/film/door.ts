@@ -12,9 +12,10 @@ import { Sway } from "./sway";
  * a picture of its own, all its shadows really cast; they come behind the
  * film's first stretch, the coarse steps first (so the lamp can answer early),
  * and are all kept decoded, in textures borrowed from the film's projector.
- * Two of them are on the screen at a time, mixed by where the lamp is between
- * them; the lamp itself is moved the last little bit (glsl.ts), for what is
- * small and bright would be seen twice.
+ * Two of them are on the screen at a time, moved to where the lamp is between
+ * them (glsl.ts, MOVE); while only the coarse steps are here they are mixed,
+ * and the lamp itself is moved the last little bit (HANG), for what is small
+ * and bright would be seen twice.
  */
 
 /** Steps between the pictures in use, as they arrive: every eighth, every fourth, all. */
@@ -126,10 +127,11 @@ export class Door {
   }
 
   /**
-   * What to show: the two pictures round the lamp's place, how far it is from the first to the second, and
+   * What to show: the two pictures round the lamp's place, how far it is from the first to the second, how many
+   * steps of the lamp lie between them (none: they are not to be moved, for they are too far apart), and
    * where the lamp itself is, now and on each of them (`hang`: six rows; `wide`: metres round it that go with it).
    */
-  pair(): { a: Slot; b: Slot; mix: number; at: number; hang: Float32Array | null; wide: number } | null {
+  pair(): { a: Slot; b: Slot; mix: number; at: number; steps: number; hang: Float32Array | null; wide: number } | null {
     if (!this.level) return null;
     const { count, reach } = this.doc;
     const s = Math.max(STEPS[this.level - 1], this.every);
@@ -141,7 +143,7 @@ export class Door {
     const b = this.have.get(j);
     if (!a || !b) return null;
     const mix = j > i ? clamp01((p - i) / (j - i)) : 0;
-    return { a, b, mix, at: p, hang: this.hang(p, i, j), wide: Math.max(0.2, 0.16 * s) };
+    return { a, b, mix, at: p, steps: this.level === STEPS.length ? j - i : 0, hang: this.hang(p, i, j), wide: Math.max(0.2, 0.16 * s) };
   }
 
   private hang(p: number, i: number, j: number): Float32Array | null {

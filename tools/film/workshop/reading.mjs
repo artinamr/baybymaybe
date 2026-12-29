@@ -1,37 +1,21 @@
 // reading.mjs: every card, how long it is fully up while the film plays by itself, against 0.8 s + 0.28 s a word
-import { existsSync, readFileSync } from "node:fs";
-import { createRequire, registerHooks } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
-const root = pathToFileURL("C:/Nerodyn/wt/story/");
-const ts = createRequire("C:/Nerodyn/wt/story/package.json")("typescript");
-registerHooks({
-  resolve(name, from, next) {
-    const to = name.startsWith("@/") ? new URL(name.slice(2), root) : /^\.\.?\//.test(name) && from.parentURL ? new URL(name, from.parentURL) : null;
-    if (to && existsSync(fileURLToPath(to.href + ".ts"))) return { url: to.href + ".ts", shortCircuit: true };
-    return next(name, from);
-  },
-  load(url, about, next) {
-    if (!url.startsWith("file:") || !url.endsWith(".ts")) return next(url, about);
-    const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-    return { format: "module", source: outputText, shortCircuit: true };
-  },
-});
-const T = await import(new URL("components/story/timeline.ts", root).href);
-const { CHAPTERS } = await import(new URL("content/story.ts", root).href);
-const { spring } = await import(new URL("components/story/film/ease.ts", root).href);
-const { CARDS, FACT_DELAY, FILM_LEN, RESTS, cardOn, dwellAt, journey, said, travelDuration } = T;
-const W = 4.2;
+import { load } from "./site.mjs";
+const T = await load("components/story/timeline.ts");
+const { CHAPTERS } = await load("content/story.ts");
+const { Ride } = await load("components/story/film/ride.ts");
+const { at } = await load("components/story/film/script.ts");
+const { CARDS, FACT_DELAY, FILM_LEN, RESTS, cardOn, dwellAt, paceFrom, said, secondsAt } = T;
 // when is something that eases out by cubic-bezier(.16, 1, .3, 1) 98% there?
 const bez = (x) => { const f = (t, a, b) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t * t * b + t ** 3; let lo = 0, hi = 1; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (f(m, 0.16, 0.3) < x) lo = m; else hi = m; } return f(lo, 1, 1); };
 let near = 0; while (bez(near) < 0.98) near += 0.001;
 const n = (s) => (s ?? "").split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 // the film as it plays itself, 60 pictures a second
-const ps = []; const s = { x: 0, v: 0 }; let t = 0;
-const run = (P, secs) => { for (let i = 0; i < Math.round(secs * 60); i++) { spring(s, P(i / 60), W, 1 / 60); t += 1 / 60; ps.push([t, s.x]); } };
+const ps = []; let t = 0;
+const run = (P, secs) => { for (let i = 0; i < Math.round(secs * 60); i++) { t += 1 / 60; ps.push([t, P(i / 60)]); } };
 run(() => 0, dwellAt(0));
 for (let i = 1; i < RESTS.length; i++) {
-  const ms = travelDuration(RESTS[i - 1], RESTS[i]);
-  run((u) => RESTS[i - 1] + (RESTS[i] - RESTS[i - 1]) * journey(Math.min(1, (u * 1000) / ms), ms), ms / 1000);
+  const ride = new Ride(secondsAt(RESTS[i - 1]), secondsAt(RESTS[i]), paceFrom(RESTS[i - 1]));
+  run((u) => at(ride.at(u * 1000)), ride.ms / 1000);
   if (RESTS[i] < FILM_LEN) run(() => RESTS[i], dwellAt(RESTS[i]));
 }
 const rows = [];
