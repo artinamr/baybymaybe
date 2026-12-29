@@ -108,9 +108,11 @@ def together(d, off):
     s = open(os.path.join(ROOT, "components", "story", "film", "bank.ts"), encoding="utf8").read()
     have = {a: [int(x) for x in b.split(",")] for a, b in re.findall(r"^  (\w+): \[([\d, ]+)\],$", s.split("CLIPS")[0], re.M)}
     spans = []
-    for at, what, n, v, hold, on, *_ in d["notes"]:
+    for at, what, n, v, hold, on, _, rate, *_ in d["notes"]:
         if n is not None and hold > 0.7:
-            spans.append((at, at + hold, n, what, NOTE.match(what).group(1)))
+            # (As high as it was really played: its recording's own note, and how fast that went.)
+            m = NOTE.match(what)
+            spans.append((at, at + hold, n, what, m.group(1), hz(int(m.group(2))) * rate))
     for l in d["lines"]:
         if l["n"] is None or l.get("bend"):
             continue
@@ -121,7 +123,7 @@ def together(d, off):
             j = i
             while j + 1 < len(t) and t[j + 1] - t[j] < 0.3:
                 j += 1
-            spans.append((t[i], t[j], l["n"], clip, l["what"]))
+            spans.append((t[i], t[j], l["n"], clip, l["what"], hz(l["n"])))
             i = j + 1
     worst = {}
     for i, a in enumerate(spans):
@@ -130,7 +132,7 @@ def together(d, off):
             long = min(a[1], b[1]) - max(a[0], b[0])
             if a[3] == b[3] and a[2] == b[2] or apart % 12 or apart > 12 or long < 0.7:
                 continue
-            fa, fb = (hz(x[2]) * 2 ** (off[x[3]] / 1200) for x in (a, b))
+            fa, fb = (x[5] * 2 ** (off[x[3]] / 1200) for x in (a, b))
             beat = abs(fa - fb) if not apart else abs(max(fa, fb) - 2 * min(fa, fb))
             key = (*sorted([f"{a[4]} {name(a[2])}", f"{b[4]} {name(b[2])}"]),)
             if beat > worst.get(key, (0,))[0]:

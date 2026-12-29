@@ -1,4 +1,4 @@
-import type { Inst, Way } from "./band";
+import { PEOPLE, type Inst, type Way } from "./band";
 import { HOURS, LAMPS_ON, BOARD_WAKES, SECONDS as S } from "./script";
 
 /**
@@ -421,10 +421,15 @@ export type Part = {
 
 /** A bowed or blown note from a beat on, so many beats long. */
 const sings = (what: Inst, beat: number, notes: string, beats: number, v: number, way: Partial<Note> = {}): Note[] => line(what, beat, beats, notes, v, { hold: beats, out: 0.5, much: 5, swell: beats > 0.8 ? 0.14 : 0, ...way });
-/** Where whoever sings a tune in D has its notes, beside a piano's (cents, by their place over C): fifth upon fifth, so that what leads upward lies a little higher. */
-const SUNG: Partial<Record<number, number>> = { 1: 9, 4: 4, 6: 7, 7: -2, 9: 2, 11: 6 };
 /** A tune goes up with more voice, and comes down with less (its middle: B4). */
-const tune = (notes: Note[], middle = 71): Note[] => notes.map((n) => ({ ...n, v: n.v * Math.pow(2, (n.n! - middle) / 30), cents: SUNG[n.n! % 12] ?? 0 }));
+const tune = (notes: Note[], middle = 71): Note[] => notes.map((n) => ({ ...n, v: n.v * Math.pow(2, (n.n! - middle) / 30) }));
+/**
+ * Where somebody sings a tune, all that is bowed or blown has its notes where a singer in D would have them, not where a
+ * piano has (cents, by their place over C): halfway to a row of pure fifths, so what leads upward lies a little higher. All
+ * of it: one alone would rub on the others.
+ */
+const SUNG: Partial<Record<number, number>> = { 1: 5, 4: 2, 6: 4, 7: -1, 9: 1, 11: 3 };
+const sung = (bars: Note[][]): Note[][] => bars.map((b) => b.map((n) => (PEOPLE.has(n.what as Inst) ? { ...n, cents: SUNG[n.n! % 12] ?? 0 } : n)));
 /** On one bow: whatever goes straight on from the note before it comes out of that. */
 const slurred = (notes: Note[]): Note[] => notes.map((n, i) => (i && Math.abs(notes[i - 1].t + notes[i - 1].hold! - n.t) < 0.01 ? { ...n, slur: n.n! - notes[i - 1].n! } : n));
 /** An octave lower. */
@@ -519,7 +524,7 @@ const reply: Part = {
   name: "reply",
   from: 108,
   again: 0,
-  bars: loud(1.3, (
+  bars: loud(1.3, sung((
     [
       ["G2", "G2+D3", "D5 B4"], ["A2", "A2+E3", "C#5 E5"], ["B2", "B2+F#3", "D5 F#5"], ["D3", "D3+A3", "A5"], ["G2", "G2+D3", "F#5 E5"],
     ] as const
@@ -530,7 +535,7 @@ const reply: Part = {
     ...sings("bass", 0, root.replace("D3", "D2"), 2, 0.12, { out: 0.6 }),
     ...(pad.endsWith(over(root)[0]) ? [] : tenor(root, 0.17, 2, "cello")),
     ...slurred(tune(sings("solo", 0, song, song.includes(" ") ? 1 : 2, 0.31, { out: 0.18, much: 6, swell: 0.18 }), 76)),
-  ])),
+  ]))),
 };
 
 const asleep: Part = {
@@ -554,7 +559,7 @@ const platform: Part = {
   name: "platform",
   from: 118,
   again: 0,
-  bars: loud(1.22, (
+  bars: loud(1.22, sung((
     [
       ["D3", ""], ["D3", ""],
       ["D3", "F#4 . . E4"], ["C#3", "G4 . F#4 E4"], ["B2", "A4 . . ."], ["A2", "F#4 . D4 ."],
@@ -583,7 +588,7 @@ const platform: Part = {
     const [clip, rate] = china(number(over(root)[2].split(" ")[i % 2]));
     notes.push(thing(clip, 1.5, 0.1, { rate, pan: i % 2 ? -0.5 : 0.5, much: 2 }));
     return notes;
-  })),
+  }))),
 };
 
 const gold: Part = {

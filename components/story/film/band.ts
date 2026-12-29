@@ -75,11 +75,11 @@ const odd = (k: number, i: number) => {
 /**
  * What is bowed or blown is played by people, and they are never all quite together nor quite at a piano's pitch: by day each
  * begins a little before its moment or after it (in so many seconds), and lies up to three cents beside its note; but never
- * more than half a hertz, so that two on the same note don't beat quicker than once a second.
+ * more than a quarter of a hertz, so that two on the same note, or an octave apart, don't beat quicker than once a second.
  */
-const PEOPLE = new Set<Inst>(["violin", "viola", "cello", "violins", "violas", "cellos", "bass", "solo", "horn", "flute"]);
+export const PEOPLE = new Set<Inst>(["violin", "viola", "cello", "violins", "violas", "cellos", "bass", "solo", "horn", "flute"]);
 const TOGETHER = 0.03;
-const beside = (n: number, k: number) => (2 * odd(k, 5) - 1) * Math.min(3, 866 / hz(n));
+const beside = (n: number, k: number) => (2 * odd(k, 5) - 1) * Math.min(3, 420 / hz(n));
 /**
  * On the same bow as the note before it, a note doesn't begin where the bow takes hold, but further into its recording (from
  * so many seconds to so many: never twice from the same place); it comes in so quickly; and the finger slides the last of the
