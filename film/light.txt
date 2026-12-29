@@ -1,0 +1,15 @@
+times=110 part=0.05,0.10,0.55,0.60 spp=64 thr=0.006 tag=_64
+times=97 part=0.30,0.50,0.80,1.0 spp=64 thr=0.006 tag=_64
+times=121 part=0.0,0.15,0.5,0.65 spp=64 thr=0.006 tag=_64
+times=36 part=0.0,0.0,0.5,0.5 spp=64 thr=0.006 tag=_64
+times=12 part=0.30,0.35,0.80,0.85 spp=64 thr=0.006 tag=_64
+times=0 part=0.2,0.3,0.7,0.8 spp=64 thr=0.006 tag=_64
+times=159.2 part=0.3,0.3,0.8,0.8 spp=64 thr=0.006 tag=_64
+times=110 part=0.05,0.10,0.55,0.60 spp=64 thr=0.006 guide=1 tag=_64g
+times=110 part=0.05,0.10,0.55,0.60 spp=256 thr=0.002 tag=_256
+times=97 part=0.30,0.50,0.80,1.0 spp=256 thr=0.002 tag=_256
+times=121 part=0.0,0.15,0.5,0.65 spp=256 thr=0.002 tag=_256
+times=36 part=0.0,0.0,0.5,0.5 spp=256 thr=0.002 tag=_256
+times=12 part=0.30,0.35,0.80,0.85 spp=256 thr=0.002 tag=_256
+times=110 part=0.05,0.10,0.55,0.60 spp=256 thr=0.002 den=0 tag=_256raw
+times=110 part=0.05,0.10,0.55,0.60 spp=14 den=0 tag=_14raw

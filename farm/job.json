@@ -1,9 +1,9 @@
 {
- "id": "d2",
- "shards": 2,
+ "id": "e3",
+ "shards": 15,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 door=54:65",
- "most": 2
+ "args": "table=film/light.txt w=1920 ss=1.5 plates=1 full=1 pack=1 z=1",
+ "most": 10
 }

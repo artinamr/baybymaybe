@@ -26,7 +26,7 @@ def send(i, n, args, os_="windows-11-arm"):
     sh("git", "add", "-A")
     r = sh("git", "commit", "-m", f"Film: {i}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
     print(r.stdout.strip().splitlines()[0] if r.stdout else r.stderr[-400:])
-    r = sh("git", "push", "origin", "HEAD:farm/film")
+    r = sh("git", "push", "origin", "HEAD:" + (sh("git", "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "farm/film"))      # (every working copy sends from its own branch)
     print((r.stderr or r.stdout).strip().splitlines()[-1])
 
 

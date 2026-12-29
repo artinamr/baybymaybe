@@ -53,7 +53,7 @@ def _turn(m, night, day):
         i = m.attr("id")
         at = m.node("ShaderNodeVectorMath", operation="ADD")
         ox, oy, oz = m.xyz(m.coord("Object"))
-        m.put(at.inputs[0], m.vec(oy, ox, oz))                     # (the boards run the length of a blade)
+        m.put(at.inputs[0], m.vec(oz, oy, ox) if day.get("upright") else m.vec(oy, ox, oz))      # (the boards run the length of a blade; on the door, up it)
         m.put(at.inputs[1], m.vec(m.mul(i, 1.737), m.mul(i, 0.4413), 0.0))
         sc, r, nn = scan(m, day["timber"], day.get("scale", 0.55), 0.8, vec=at.outputs[0])
         h = m.node("ShaderNodeHueSaturation")
@@ -101,7 +101,8 @@ def bed():
     """What the new tiles are set in: white, dry."""
     m = L.Mat("bed")
     n = m.noise(1.1, 5)
-    m.bsdf(m.mix(n, (0.72, 0.715, 0.70), (0.80, 0.795, 0.78)), 0.75, spec=0.2)
+    k = L.K("bed.k", 1.0)
+    m.bsdf(m.mix(n, tuple(k * v for v in (0.72, 0.715, 0.70)), tuple(k * v for v in (0.80, 0.795, 0.78))), 0.75, spec=0.2)
     return m.done()
 
 
@@ -135,7 +136,7 @@ def lacquer(name="lacquer", color=(0.0055, 0.0058, 0.0072), wear=0.22, dust=0.22
     r = m.mixf(e, r, 0.42)
     r = m.mixf(d, r, 0.72)
     b = m.bsdf(c, r, m.mul(e, 0.85), normal=m.bump(fine, 0.035, 0.004), spec=0.5, coat=m.sub(0.7, m.mul(m.math("MAXIMUM", d, e), 0.7)), coat_rough=0.07)
-    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else TIMBER if day == "timber" else WHITE) if day else None)
+    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else TIMBER if day == "timber" else dict(TIMBER, upright=True) if day == "upright" else WHITE) if day else None)
     return m.done()
 
 
@@ -218,7 +219,7 @@ def plate(name="plate", scale=0.3, dark=0.78, day=None):
     e = edges(m, 0.5)
     c = m.mix(dark, c, (0.012, 0.0125, 0.0145))
     b = m.bsdf(m.mix(e, c, (0.150, 0.143, 0.136)), m.ramp(r, 0.30, 0.66), 0.35, normal=n)
-    _turn(m, b, WHITE if day else None)
+    _turn(m, b, dict(TIMBER, upright=True) if day == "upright" else WHITE if day else None)
     return m.done()
 
 
@@ -330,7 +331,8 @@ def china(name="china", cols=8, rows=8, old=0.28):
     c = m.mix(m.mul(ink, 0.93), c, INK)
     c = m.mix(m.mul(chip, 0.7), c, (0.62, 0.52, 0.41))
     c = m.mix(m.mul(grime, 0.6), c, (0.30, 0.265, 0.22))
-    m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, 0.55, 0.05), coat_rough=0.09, coat_normal=gl,
+    d = m.shed.outputs[0]
+    m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 0.55)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.09)), coat_normal=gl,
            normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=(1.0, 0.86, 0.66), emit_strength=m.attr("glow"))
     return m.done()
 

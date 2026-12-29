@@ -354,13 +354,14 @@ def at(t, w):
     r.aim(r.sun, sd)
     r.sun.data.energy = e
     r.sun.data.color = warm
-    disc = 1.0 + 4.0 * year_at(t)[1]
+    disc = L.K("sunang", 1.0) + 4.0 * year_at(t)[1]
     r.sun.data.angle = math.radians(disc)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
     r.sky.data.energy = L.K("sky", 7000.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
+    r.sky.visible_glossy = bool(L.K("skygl", 0.0))
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q

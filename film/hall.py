@@ -203,9 +203,9 @@ class Hall:
     def door(self):
         """Two leaves of riveted plate, taller than a house, on rollers."""
         c = L.collection("door", self.c)
-        lac = M.lacquer("doorframe", (0.010, 0.010, 0.012), 0.5, 0.5, True, True)
+        lac = M.lacquer("doorframe", (0.010, 0.010, 0.012), 0.5, 0.5, True, "upright" if L.K("door.frame", 0.0) else True)
         w, h = DOOR_W / 2, DOOR_H
-        parts = [(L.box("p", w, 0.06, h, 0.006, 1, [M.plate("doorplate", day=True)]), T(0, 0, h / 2))]
+        parts = [(L.box("p", w, 0.06, h, 0.006, 1, [M.plate("doorplate", day="upright" if L.K("door.wood", 0.0) else True)]), T(0, 0, h / 2))]
         for x in (-w / 2 + 0.14, 0.0, w / 2 - 0.14):
             parts.append((L.box("st", 0.24, 0.12, h, 0.014, 2, [lac]), T(x, -0.05, h / 2)))
         for z in (0.16, h * 0.27, h * 0.5, h * 0.75, h - 0.16):
