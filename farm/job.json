@@ -1,8 +1,8 @@
 {
- "id": "p6",
- "shards": 6,
+ "id": "s3",
+ "shards": 8,
  "os": [
   "windows-11-arm"
  ],
- "args": "times=47.0,49.4,50.4,52.3,54.2,56.25,58.0,60.5,62.55,63.0,65.0,67.183 w=1920 spp=14 ss=1.5"
+ "args": "tool=starts every=2.9"
 }

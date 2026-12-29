@@ -264,7 +264,7 @@ class World:
         if self.storm:
             for cp in self.taken:
                 cp.ob.hide_render = blow
-            self.flock.ob.hide_render = not blow
+            self.flock.ob.hide_render = self.bed.ob.hide_render = not blow       # (also when a machine goes back into the night)
             if blow:
                 import camera as CAM
 
