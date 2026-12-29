@@ -2,7 +2,7 @@
 // project as they are, and the recordings from public/story/sound/). The film runs, and the score plays to it as it
 // does on the page, into an OfflineAudioContext. How it runs (--how):
 //   pace    from its way in to its end, a second to a second (this is the one that is checked note by note)
-//   played  as it plays by itself: its own pace, and its holds
+//   played  as it plays by itself: the same, and its holds
 //   fast    as fast as it can be scrolled (timeline.ts, capAt)
 //   stops   at its own pace, and five seconds' stop at every composed frame
 //   back    through the three presses, back again, and on; and back out of the day into the night
@@ -38,19 +38,15 @@ try {
   const took = Date.now();
   told = await page.evaluate(
     async (HOW, FROM, TO, RATE, BARE, ONLY, counts) => {
-      const [{ Score }, tallyM, script, tl] = await Promise.all(["audio", "tally", "script"].map((n) => import(`/m/components/story/film/${n}.js`)).concat(import("/m/components/story/timeline.js")));
-      const { FILM_LEN, RESTS, SPANS, capAt, dwellAt, journey, travelDuration } = tl;
+      const [{ Score, ROAD }, tallyM, script, tl] = await Promise.all(["audio", "tally", "script"].map((n) => import(`/m/components/story/film/${n}.js`)).concat(import("/m/components/story/timeline.js")));
+      const { FILM_LEN, RESTS, capAt, dwellAt } = tl;
       // (The same every time.)
       let seed = 7;
       Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
       tallyM.follow(counts);
       const DT = 1 / 60;
       /** The second of film at a point of the scroll. */
-      const second = (P) => {
-        let [a, z] = [0, 160];
-        for (let i = 0; i < 44; i++) ((a + z) / 2 >= 160 || script.at((a + z) / 2) >= P ? (z = (a + z) / 2) : (a = (a + z) / 2));
-        return z;
-      };
+      const second = (P) => ROAD.at(P);
 
       /* ---- how it runs: a point of the scroll for every frame (below nought: seconds of the way in) ---- */
       const run = [];
@@ -77,28 +73,24 @@ try {
       const stand = (P, seconds) => {
         for (let k = 0; k < seconds / DT; k++) follow(P);
       };
-      const travel = (a, b, by = 1) => {
-        const ms = travelDuration(Math.min(a, b), Math.max(a, b)) / by;
-        for (let k = 1; k <= ms / 1000 / DT; k++) follow(a + (b - a) * journey((k * DT * 1000) / ms, ms));
-      };
       const put = (P) => ((s.x = P), (s.v = 0));
+      /** By itself it goes in its own time, a second of film in a second (clock.ts, ride.ts); here also so many times as fast, or back. */
+      const { Ride } = ["played", "stops", "back"].includes(HOW) ? await import("/m/components/story/film/ride.js") : {};
+      const travel = (a, b, by = tl.paceFrom(a), ...ends) => {
+        const ride = new Ride(second(a), second(b), by, ...ends);
+        for (let k = 1; k * DT * 1000 < ride.ms; k++) run.push({ P: ROAD.back(ride.at(k * DT * 1000)) });
+        put(b);
+      };
       if (HOW === "pace") {
         for (let k = 0; k * DT < TO - FROM - 0.02; k++) {
           const t = FROM + k * DT;
-          run.push(t < 0 ? { way: t } : { P: Math.min(FILM_LEN, script.at(t)) });
+          run.push(t < 0 ? { way: t } : { P: ROAD.back(t) });
         }
       } else if (HOW === "played" || HOW === "stops") {
+        // (The film goes on from the way in as if nothing had happened: clock.ts, roll.)
         way();
-        // (The scroll takes the film over from the way in, in its stride: clock.ts, roll.)
-        const v = script.at(1);
-        const from = Math.min(RESTS[1] * 0.5, (2 * v) / 4.2);
-        const dur = Math.min(12, Math.max(1, (1.1 * (RESTS[1] - from)) / v));
-        const by = (v * dur) / (RESTS[1] - from);
-        s.v = v;
-        for (let k = 1; k <= dur / DT; k++) {
-          const t = (k * DT) / dur;
-          follow(from + (RESTS[1] - from) * (by * t * (1 - t) * (1 - t) + t * t * (3 - 2 * t)));
-        }
+        run.push({ P: 0 });
+        travel(0, RESTS[1], 1, 0);
         for (let i = 1; i < RESTS.length; i++) {
           stand(RESTS[i], HOW === "stops" ? 5 : dwellAt(RESTS[i]));
           if (i < RESTS.length - 1) travel(RESTS[i], RESTS[i + 1]);
@@ -111,16 +103,14 @@ try {
         stand(FILM_LEN, 14);
       } else if (HOW === "back") {
         const [a, b, c, d] = [44.5, 57, 86.5, 97].map(script.at);
-        put(a);
         travel(a, b, 1.3);
         stand(b, 1);
-        travel(b, a, 1.3);
+        travel(b, a, -1.3);
         stand(a, 1);
         travel(a, b, 1.3);
-        put(c);
         travel(c, d, 1.3);
         stand(d, 1);
-        travel(d, c, 1.3);
+        travel(d, c, -1.3);
         stand(c, 2);
         travel(c, d, 1.3);
         stand(d, 4);

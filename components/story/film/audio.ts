@@ -1,6 +1,7 @@
 import { FILM_LEN, SPANS } from "../timeline";
 import type { Tally } from "./tally";
 import { BASE, Band, gain, type Inst, type Voice, type Way } from "./band";
+import { road } from "./curve";
 import { level, range, smooth } from "./ease";
 import { DAY, FALLS, FILM, HELD, NAMES, RAMP, SLIDE, YEAR, china, type Held, type Note, type Part } from "./music";
 import { hall } from "./room";
@@ -64,13 +65,8 @@ const CUTS = SPANS.map(({ P0 }) => {
   }
   return z;
 });
-/** The second of film at a point of the scroll. */
-function second(P: number): number {
-  let i = 0;
-  while (i < SPANS.length - 1 && P >= SPANS[i].P1) i++;
-  const { P0, P1 } = SPANS[i];
-  return Math.min(LAST, CUTS[i] + ((P - P0) / (P1 - P0)) * ((CUTS[i + 1] ?? LAST) - CUTS[i]));
-}
+/** From the scroll to the seconds of the film, and back: the picture's own road, its rounded corners and all (reel.ts). A film that runs evenly runs evenly here. */
+export const ROAD = road([...SPANS.map(({ P0 }, i) => [P0, CUTS[i]] as const), [FILM_LEN, LAST]]);
 
 /** The first of a list that stands after `t`. */
 function after(list: Note[], t: number): number {
@@ -416,7 +412,7 @@ export class Score {
       if (dear) this.dearT = now;
       this.make(2, dear);
     }
-    const T = this.way ?? second(P);
+    const T = this.way ?? ROAD.at(P);
     this.way = null;
     if (!c || !this.on || !this.built) return void (this.T = null);
     const was = this.T ?? T;
