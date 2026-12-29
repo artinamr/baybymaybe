@@ -1,7 +1,7 @@
 # The person of the film: how they are made, how far it is, how to go on
 
 Written so that somebody who has never seen this work can carry on. Kept up to date at every natural stop.
-Last written: 29 December 2026, just after the set of 16:16:39 (NZDT) was published. See "Where it stands" for what is finished and what is not.
+Last written: 29 December 2026, just after the set of 18:04:08 (NZDT) was published. See "Where it stands" for what is finished and what is not.
 
 ## What this is
 
@@ -17,7 +17,7 @@ At render time the film only needs these five files (all in `C:/Nerodyn/wt/farm/
 | `data/person/rig.npz` | 74 bones, the place of a bar in the closed hand (8 KB) |
 | `data/person/moves.npz` | tables the acting uses: `helm` (the body's way through one pull), `start` (the lunge the film opens with), `fall_r`, `fall_l` (how each arm falls after letting go) |
 | `data/person/figure.npz` | every part's points, faces and weights: clothes, pockets, belt, boots, hands, head, collar, cuffs, loops (4 MB). The cuffs are in it twice: pushed up on the forearm (`V`) and come down (`V2`, `I2`, `W2`); `cuffs_down` in `person.py` says which when |
-| `data/person/folds.npz` | the simulated folds of the clothes for every moment, packed into 400 shapes (41 MB) |
+| `data/person/folds.npz` | the simulated folds of the clothes for every moment, packed into 400 shapes (`B0`, `B1`), and 40 more of the left sleeve alone, used only while they let go (`B2`) (41 MB) |
 
 They belong together: **always publish all five at once** (`publish.py`), never one alone. If `person.py` moves the body
 differently from the folds' simulation, the clothes fit badly.
@@ -39,8 +39,8 @@ the hand on top of the lamp at 150.0 s.
 | `dev/` | every script: makers, checks, and old one-off edits (`p1.py` ... `p130.py`, `patch*.py`, `fix*.py`, `dbg*.py`) | the old edits yes; the rest is copied to git by `gather.py` |
 | `dev/c/` | the cloth solver `cloth.c` (-> `cloth2.dll`) and the small rasteriser `rast.c` (-> `rast.dll`); `build.py` compiles them with Visual Studio 2019 build tools (needs no Windows SDK) | no (in git too) |
 | `mpfb/`, `assets/` | MakeHuman's data, unpacked from `story-film/dl/mpfb-2.0.18.zip` | yes: the files that are read are in git (`film/sims/person/source`) |
-| `work/final/` | the large files on the way: body, boots, head, garb (sewn clothes), dressed, cloth_w (weights), `take_*.npy` (the simulated clothes, every 30th of a second) | everything can be worked out again (about 30 minutes); keep it if there is room |
-| `work/` the rest | trials: `cut*`, `v1`, `before_*`, `next_before`, `published_*` (the sets before each publishing), `tmp*`, `half_*`, `part_*`, `motion*.npz` (speeds), logs | yes, all of it, once the last set is accepted |
+| `work/final/` | the large files on the way: body, boots, head, garb (sewn clothes), dressed, cloth_w (weights), `take_*.npy` (the simulated clothes, every 30th of a second) | it can be worked out again (about 30 minutes), but the folds will then be others (see below); keep it if there is room |
+| `work/` the rest | trials: `cut*`, `v1`, `before_*`, `next_before`, `published_*` (the sets before each publishing), `tmp*`, `half_*`, `part_*`, `motion*.npz` (speeds), logs | yes, once the last set is accepted; but keep `set1355` and `set1616` (and `final/set1355`) as long as the walk or the left hand might be changed: `keep_walk.py` and `left_patch.py` need them |
 
 Pictures go to `C:/Nerodyn/story-film/out/person/` (`final/` large frames, `motion/` strips and curves).
 
@@ -55,11 +55,17 @@ Needs: Python 3.14 with numpy and Pillow (the system's own `python`), no Blender
     cd C:/Nerodyn/story-film/person/dev        (or the copy in film/sims/person)
     python make.py list                         what each step does and writes, and when it was last written
     python make.py to=figure                    the parts of the figure (about 2 minutes)
-    python make.py only=fall                    the falling arms (40 s)
     python make.py from=B                       all the clothes, then packed (about 25 minutes)
 
-Tried on 29 December from the copy in git, in an empty folder: `make.py to=figure` gave `rig.npz` and `figure.npz` exactly
-as they are in use, to the last bit (90 seconds in all).
+The same in one go, in an empty folder and only from what lies in git: `bash from_nothing.sh FOLDER` (then `python same_set.py FOLDER/new`
+says how far the result is from the set in the film). `bash from_nothing.sh FOLDER B` stops after the first piece of the clothes: five minutes, and it shows that every tool is there.
+Tried on 29 December, 18:04 to 18:12: everything up to the figure came out exactly as it is in use, to the last bit (body, boots, head, sewn and hung clothes, weights, `rig.npz`,
+`figure.npz`; 3.5 minutes), and the first piece of the clothes (B, 4 minutes) ran through. A, E, steps, splice, S and bake use the same tools but have NOT been run in an empty folder.
+The new B gave OTHER folds than the film has: half of the points lie 1 to 7 mm away, one in a hundred 16 to 33 mm (the feet were moved by up to 26 mm after the start's clothes had been
+simulated; the start is only in the picture until -3.2 s, far away, and nothing shows through there). So take `film/data/person/folds.npz` in git as the only copy of the folds that were
+looked at and accepted; after any new run of B, A, E or S look at the whole stretch again.
+
+`moves.npz` (the acting's tables) is taken from `kept/`, it is not made again: `only=fall` is needed only after a change of the letting go.
 
 `NEW` (the folder with the person.py in work, default `person/lab`) and `WORKDIR` (large files, default `work/final/`)
 choose other folders. If the scripts are run on an empty machine: put `person.py` in `<NEW>/`, `kept/moves.npz` in
@@ -80,6 +86,7 @@ choose other folders. If the scripts are run on an empty machine: put `person.py
 | steps, splice | `first_step.py d70 0.70 160.3 0.4`, `splice.py try_d70` | take_end | `take_end` from 151.2 s on with softer trouser legs that break over the boots |
 | walk (kept) | `keep_walk.py set1355 150.3 151.2 153.0 153.8` | take_end, `work/final/set1355` (the accepted walk's clothes), `work/set1355` (the set they belong to) | `take_end` with the accepted walk's clothes from 151.2 s on. Without those two folders: leave it out, the walk then has the clothes of E and steps, a few millimetres different |
 | bake | `bake.py 400` | all takes | `folds.npz` |
+| left (kept) | `left_all.sh FOLDER OLD` (`fall.py`, `one_arm.py`, `chain.py L`, `left_patch.py`) | an older set, a `person.py` with another `BACK["l"]` or `GONE["l"]` | `fall_l` and the 40 shapes `B2`: another way for the left hand off the wheel with everything else kept to the last bit. After a fresh A and bake it is not needed: A has that arm already |
 
 A was begun from the end of B, S from the beginning of E: run B before A and E before S. After ANY change of the acting in
 `person.py` the takes of that stretch must be run again and everything baked again. After a change of the letting go run
@@ -94,6 +101,12 @@ an arm hangs, the blouse of the sleeve falls 50 to 65 mm past that ring and hid 
 (`details.cuff(sd, down=True)`, to 84 mm past the ring) takes over while the arm falls (81 + 1.35 to 2.25 s right, 1.75 to 2.65 s left) and about 28 mm of it show.
 **The shirt's tail.** From above (89.6 to 95 s) one could look between belt and shirt into the hollow clothes; a strip from the shirt's held edge down inside the
 belt closes it (in `details.loops`). `inside.py` counts such places. **Seams**: the drawn seam line is only allowed where a seam is sewn (point attribute "sewn").
+
+**The left hand off the wheel** (81.1 to 84.4 s, `BACK["l"]` in `person.py`). It used to go back 15 cm from its handle and then stood, from 81.5 to 82.1 s, exactly above the head as the film's
+camera sees it, like a feather on it. Now it goes back 6 cm, stays in the gap between head and wheel, and falls from there in one arc. The arm is as good as straight there
+(0.99 of its length), so the hand cannot be held nearer to the wheel. The first moments (how the fingers leave the wood) are as they were: with an earlier start the first finger went 4 mm into the wood.
+It was put into the finished set without touching anything else: every moment up to 81.1 and after 84.41 s is the same to the last bit, body, folds and hands (`same_but.py OLD NEW 81.1 86.4`
+proves that over the whole film, 240 moments a second). The sleeve's new folds come in between 81.13 and 81.3 s and go over into the old ones between 82.4 and 83.7 s, while the arm falls.
 
 **The way over to the lamp** (147.3 to 150.0 s, `_lamp_state` in `person.py`). Two small steps and a last half one, no wide one: the weight goes on to the left leg, the right foot goes 20 cm
 to the side (147.90 to 148.38), the left follows and closes (148.76 to 149.19), the right goes 17 cm to where it always stood (149.26 to 149.60) while the hand is on its way (148.88 to
@@ -144,15 +157,21 @@ Then tell the coordinator the time. Never commit from here.
 | would a body fall over there | `weight.py t0 t1` | the pushing point inside the feet, or a few cm outside for a moment |
 | hands against the table | `table_deep.py t0 t1 step`, `pass_try.py` | minus numbers (clear of it) |
 | how far new clothes are from old ones | `folds_diff.py set1355 t0 t1 step` | (to know if a mix is harmless) |
-| arms never too long | `reach_lg.py`, `reach_check.py` | under 0.985 |
+| an arm never pulled longer than it is, while a hand is led | `reach_lg.py` (off the wheel; what stands there after 0.40 s left and 0.38 s right does not count, the arm falls by then), `reach_check.py` (at the lamp) | under 0.985, off by 0.0 mm |
 | the acts meet | `joins.py` | under 0.2 mm |
 | the head never dead still | `head_px.py t0 t1`, `head_still.py t0 t1` | it moves in every 2 s |
 | hands in the trousers | `give_all.py t0 t1 0.0333` | under 4 mm |
 | folds that jump | `cloth_jumps.py a:b ...` | nothing over the walk's own |
 | quick strips without Blender | `close_strip.py motion/x.png t0 t1 every across x0,y0,x1,y1 scale` (the film's own camera out of `work/cam.npz`; renew that with `tools/bl.py dev/cam_table.py` if `film/camera.py` changes) | look |
 | what moves by how many pixels from one film frame to the next, in the film's own camera | `px_jolts.py t0 t1` | no single high value |
-| skin through cloth, looks into empty clothes | `through.py t0 t1 step`, `inside.py t0 t1 step` | nothing over about 0.5 % of the figure |
+| skin through cloth, looks into empty clothes | `through.py t0 t1 step`, `inside.py t0 t1 step` | nothing over about 0.5 % of the figure (1 % between 81.5 and 82.4 s: the end of the right sleeve, it reads as a turned-up cuff) |
 | all the number checks at once (10 minutes) | `bash check_set.sh [names]` -> `work/check/*.txt` | as in the lines above |
+| the paths of hands, finger tips, head, hips and feet with a dot every 30th of a second, still camera (are the arcs clean? does something stop dead or turn a corner?) | `arcs.py motion/x.png t0 t1 cam=T box=.. ghosts=..` or `eye=x,y,z,atx,aty,atz,fov` | look |
+| does the body rise and sink with its weight | `heights.py t0 t1 [step]` | hips dip 5 to 15 mm as a foot takes the weight |
+| is a new set the same as the old one outside some seconds, over the whole film | `same_but.py OLD NEW t0 t1` (8 minutes) | "the same to the last bit" |
+| which points of the cloth jump, and does the camera see them | `who_jumps.py t ...` | what is seen: under 1 px |
+| several ways of the left hand against the head, in the film's picture | `left_table.py FOLDER ...`, `left_diff.py`, `left_try.py`, `left_reach.py` | look |
+| before and after in motion, one over the other | `before_after.py DIR DIR out.png t0 t1 every across height x0,x1,y1`; rows of one folder: `sheet_rows.py` | look |
 | do petals of `film/data/breeze.npz` go through the legs | `petals.py` | "frames with one inside: 0" |
 | how far feet, hips, hands and head moved against the set in the film | `way_diff.py t0 t1` | (to know what else must be worked out again) |
 | a small place as large as you like | `zoom_at.py T joint K [dx,dz]` prints a camera (`cam=`) for `close.py`: never draw a very wide picture and cut (17 GB) | look |
@@ -163,12 +182,14 @@ Then tell the coordinator the time. Never commit from here.
 
 Blender only through `python tools/bl.py`, one at a time. **Never run `python -` in any form: it hangs and burns a processor core until it is stopped.** Write a file.
 
-## Where it stands (29 December, 16:16)
+## Where it stands (29 December, 18:04)
 
-**In the film's folder** (`C:/Nerodyn/wt/farm/film/person.py` + `data/person/`): the set published on **29 December at 16:16:39**, all five files, whole, checked, looked at in motion.
-Safe to render from. `lab/` and `next/` hold the same files. The set before (29 December, 13:55:22) is kept in `work/set1355/`, the one of 28 December, 22:16 in `work/published_135522/`.
+**In the film's folder** (`C:/Nerodyn/wt/farm/film/person.py` + `data/person/`): the set published on **29 December at 18:04:08**, all five files, whole, checked, looked at in motion.
+Safe to render from: the final frames are made with it. **Nothing more is to be published unless the coordinator asks.** `lab/` and `next/` hold the same files. The sets before: `work/set1616/`
+(29 December, 16:16:39), `work/set1355/` (13:55:22), `work/published_135522/` (28 December, 22:16).
 
-What is new in it against the set of 13:55:22 (nothing else has changed: the wheel, the letting go, the storm and the walk are the same):
+What is new in it against the set of 16:16:39: only the left arm while they let go of the wheel (81.1 to 84.4 s, see "The left hand off the wheel"). Every other moment is the same to the last bit.
+What the set of 16:16:39 brought against 13:55:22:
 
 - the way over to the lamp in small steps, with the weight where it belongs (147.3 to 150.0 s), its clothes simulated again from 144.9 s on;
 - the right hand clears the table on the way out (151.9 to 152.8 s);
@@ -178,12 +199,14 @@ What the set of 13:55:22 brought: a living base for the lamp, first steps withou
 knitted cuffs under the hanging sleeves, the slit between belt and shirt closed, the hand-finished plaster of head and hands, the line of gold against the evening sun.
 
 All number checks passed (`work/check/*.txt`). Looked at large and in motion in the film's own light: 4 to 10, 72 to 80, 81 to 87.5, 85.2 to 98.6, 147.4 to 156, 157.6 to 160.2
-(`out/person/motion/set-*.png`, `strip-*-now.png`), and stills 2880 wide (`out/person/try/still/`). No fault in shirt or trousers in the raking evening light.
+(`out/person/motion/set-1616-4.png`, `-72`, `-81`, `-148`; large rows `rows-*.png`; paths `arcs-*.png`; the left hand before and after `left-before-after.png`), and stills 2880 wide
+(`out/person/try/still/`). No fault in shirt or trousers in the raking evening light.
 
 ## Next steps, in order
 
-1. Whatever the coordinator finds in the final frames.
+1. Nothing is open. Whatever the coordinator finds in the final frames comes first.
 2. The petals (`film/data/breeze.npz`) go by the person's way: after a new wind or a new walk run `petals.py`.
+3. Small and not worth it (the coordinator agrees): the hips could sink 5 mm more as the weight lands on the way to the lamp (`OVER_LOW`; one to two pixels; it needs E, steps, walk, bake and new petals).
 
 Tried and advised against: a heavier weave (threads near the size of a pixel would shimmer), a light edge on the pockets (no visible gain in the full frame), ears (a blank head with ears
 turns uncanny, and the rule says blank), more sheen on the cloth (cannot be seen), clothes the light shines through (they should stay plaster).
@@ -191,5 +214,7 @@ turns uncanny, and the rule says blank), more sheen on the cloth (cannot be seen
 ## Weak places
 
 - The figure's trousers are one simulated layer; close up from behind the pocket edges are drawn, not modelled.
-- While a hand is let go of at 81.38 the change of push of the forearm is about 11 m/s2 between two 120ths of a second (the
+- While the hands let go at 81.39 the change of push of the forearms is 11.6 (right) and 7.6 m/s2 (left) between two 120ths of a second (the
   accepted stroke itself has 28 where a hand takes hold). Not visible in the strips.
+- At 81.4 to 81.6 s the left wrist is still in front of the head's right half as the camera sees it, the fingers clear of it. From 81.9 s on the wrist is past the head's edge too.
+- The left hand falls 4 % slower than in the set before (1.74 against 1.81 m/s at its fastest), because it starts a little nearer to the wheel.
