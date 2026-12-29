@@ -31,7 +31,7 @@ SCENES = [
     ("it runs down", 81, 84.6), ("silence", 85.0, 85.9), ("the storm", 85.9, 90.9), ("day breaks", 90.9, 98), ("the page opens", 98, 108), ("a reply", 108, 113.6), ("asleep", 113.6, 118),
     ("entered once", 118, 131), ("five stars", 131, 135), ("the year", 135, 139), ("booked again", 139, 143), ("six o'clock", 143, 150), ("the door", 150, 156), ("the end", 156, 160),
 ]
-INST = re.compile(r"([a-z]+?)(\d{2,3})$")
+INST = re.compile(r"([a-z]+?)(\d{2,3})b?$")
 
 
 def k_weighted(x):
@@ -69,7 +69,7 @@ def note_name(n):
 def sounding(d):
     """Every note, struck or held: (from, to, note, instrument, strength)."""
     out = []
-    for at, what, n, v, hold, _on, _t in d["notes"]:
+    for at, what, n, v, hold, *_ in d["notes"]:
         if n is None:
             continue
         m = INST.match(what)
@@ -131,12 +131,12 @@ def draw(out, wav, d, a, z, w=1900, tall=420, spec=300, lev=110):
             h = 1 + 9 * min(1, v0 / 0.5)
             g.rectangle([X(max(a, t0)), Y(l["n"]) - h / 2, X(min(z, t1)) + 1, Y(l["n"]) + h / 2], fill=tuple(int(c + (250 - c) * (0.55 - 0.55 * min(1, v0 / 0.3))) for c in hue))
     things = {}
-    for at, what, n, v, hold, _on, _t in d["notes"]:
+    for at, what, n, v, hold, *_ in d["notes"]:
         if at > z or at < a - 6:
             continue
         if n is None:
             if at >= a:
-                things.setdefault(re.sub(r"\d+$", "", what), []).append((at, v))
+                things.setdefault(re.sub(r"\d+b?$", "", what), []).append((at, v))
             continue
         inst = INST.match(what).group(1)
         hue = HUES.get(inst, (120, 120, 120))

@@ -330,7 +330,7 @@ const blow = (i) => (undone[i] ? undone[i][0] + 0.51 / undone[i][7] : 0);
 if ((HOW === "pace" || HOW === "played") && !BARE) {
   /** What is struck, and where in the spectrum it sounds (the recordings themselves were looked at for that). */
   const [CLICK, TAP, CHINA, TICK] = [[3150, 8000, 12000], [2000, 5000, 8000], [2000, 5000, 8000], [1250, 3150]];
-  const [D5, FS5, A5, D6] = [[587, 3150], [740, 1480, 3700], [880, 1310, 2600], [1175, 2350]];
+  const [D5, FS5, A5, D6] = [[587, 2350, 3150], [740, 1480, 2960, 3700], [880, 1310, 1760, 2600], [1175, 2350]];
   const EVENTS = [
     ...Array.from({ length: L.count }, (_, i) => [`lamp ${i + 1} goes on`, L.from - 4 + (i / (L.count - 1)) * (L.to - L.from), CLICK]),
     ["the title's flaps", C.board[0], [5000, 8000], 0.3],
@@ -357,7 +357,7 @@ if ((HOW === "pace" || HOW === "played") && !BARE) {
     ["day breaks", S.day, [60, 1175, 5000]],
     ["the last tile lies", S.laid, D6],
     ["a tap on the button", S.nTap, TAP],
-    ["it is sent", S.nSent, [294, 587]],
+    ["it is sent", S.nSent, [330, 659, 988]],
     ["the reply", S.nReply, A5],
     ["the time is picked", S.nPick, TAP],
     ["the question", S.nAsk, D5],

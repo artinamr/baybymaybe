@@ -261,7 +261,7 @@ export const RAMP = "D4 E4 F4 G4 A4 Bb4".split(" ").map(number);
   turn(bar(0), "D2 A2 F3 E3", 0.6, 0.14);
   turn(bar(1), "C2 A2 E3 F3", 0.58, 0.14);
   turn(bar(2), "Bb1 A2 F3 D3", 0.6, 0.14);
-  turn(bar(3), "A1 E2 D3 A2", 0.56, 0.12);
+  turn(bar(3), "A1 E2 A2 E3", 0.56, 0.12);
   add(line("piano", bar(4), 1, "D2", 0.5));
   for (let k = 0; k < 4; k++) add(line("pizz", bar(k), 1, ["D2", "C2", "Bb1", "A1"][k], 0.36, { much: 3 }));
   // A quarter of a turn for each note, and a breath between.
@@ -289,7 +289,7 @@ add(line("piano", S.handsOff + 0.02, 1, "E5", 0.5, { on: "far", much: 7 }));
   const [a, z] = S.lampsOut;
   "A3 G3 F3 E3 D3 C3 Bb2 A2 G2 F2 E2 D2".split(" ").forEach((note, i) => {
     const t = a + Math.pow(i / 11, 0.9) * (z - a);
-    add(thing(`switch${1 + (i % 4)}`, t, 0.72, { pan: i % 2 ? 0.5 : -0.5, rate: 0.86, much: 6 }), line("pizz", t, 1, note, 0.44, { much: 5, gap: ["lamp", 0.05] }));
+    add(thing(`switch${1 + (i % 4)}`, t, 0.72, { pan: i % 2 ? 0.5 : -0.5, rate: 0.86, much: 6 }), line("pizz", t, 1, note, 0.44, { hold: 0.3, out: 0.3, much: 5, gap: ["lamp", 0.05] }));
   });
   S.oneMore.forEach((t, i) => add(thing(`china${[5, 1, 6][i % 3]}`, t, i ? 0.55 : 0.8, { pan: -0.7, far: true, rate: 0.94 })));
 }
@@ -300,17 +300,17 @@ add(line("piano", S.handsOff + 0.02, 1, "E5", 0.5, { on: "far", much: 7 }));
   // (Each of them twice, one a little slower than the other, left and right: so the two never come round together.)
   for (const [pan, rate] of [[-0.55, 1], [0.55, 0.84]]) {
     under(goes("tremble", [[85.9, 0], [86.15, 0.2], [87, 0.37], [88.6, 0.27], [89.4, 0]], { pan, rate, stays: 0.35 }));
-    under(goes("storm", [[87, 0], [88.4, 0.23], [90, 0.37], [90.9, 0.54], [93.4, 0.42], [94.5, 0.34], [97.6, 0]], { pan, rate, stays: 0.35 }));
+    under(goes("storm", [[87, 0], [88.4, 0.23], [90, 0.36], [90.9, 0.48], [93.4, 0.42], [94.5, 0.34], [97.6, 0]], { pan, rate, stays: 0.35 }));
   }
   // (The timpani, on A.)
-  under(goes("roll", [[86.4, 0], [88, 0.1], [89.6, 0.26], [90.86, 0.7], [90.9, 0]], { on: "drum", rate: 0.866, ...lift }));
-  under(bow("bass", "A1", [[86.6, 0], [88, 0.16], [90.86, 0.44], [90.9, 0]], lift));
+  under(goes("roll", [[86.4, 0], [88, 0.1], [89.6, 0.26], [90.86, 0.5], [90.9, 0]], { on: "drum", rate: 0.866, ...lift }));
+  under(bow("bass", "A1", [[86.6, 0], [88, 0.16], [90.86, 0.34], [90.9, 0]], lift));
   (
     [
       ["A3", 86.3, 90.9], ["D4", 86.9, 89.2], ["F4", 87.5, 89.2], ["A4", 88.1, 90.9], ["C#4", 89.1, 90.9], ["E4", 89.1, 90.9], ["C#5", 89.35, 90.9], ["E5", 89.7, 90.9], ["F#5", 90.1, 90.9], ["A5", 90.35, 90.9],
     ] as [string, number, number][]
-  ).forEach(([note, a, z]) => under(bow("trem", note, z < 90 ? [[a, 0], [a + 0.5, 0.17], [z - 0.3, 0.2], [z + 0.1, 0]] : [[a, 0], [a + 0.4, 0.15], [90, 0.22], [90.86, 0.42], [90.9, 0]], lift)));
-  under(goes("wash", [[87.6, 0], [89, 0.08], [90, 0.24], [90.86, 0.7], [90.9, 0]], { on: "chime", ...lift }));
+  ).forEach(([note, a, z]) => under(bow("trem", note, z < 90 ? [[a, 0], [a + 0.5, 0.17], [z - 0.3, 0.2], [z + 0.1, 0]] : [[a, 0], [a + 0.4, 0.15], [90, 0.21], [90.86, 0.32], [90.9, 0]], lift)));
+  under(goes("wash", [[87.6, 0], [89, 0.08], [90, 0.22], [90.86, 0.52], [90.9, 0]], { on: "chime", ...lift }));
   const run = (from: number, to: number, notes: string, v: number) => {
     const n = notes.split(" ").length;
     add(line("harp", from, (to - from) / n, notes, v, { hold: 0.3, out: 0.5, much: 3, gap: ["run", 0.03] }));
@@ -321,16 +321,23 @@ add(line("piano", S.handsOff + 0.02, 1, "E5", 0.5, { on: "far", much: 7 }));
 }
 
 /* ---- the new line: what happens in the picture, in the harmony of the moment ------------------------------------------------ */
+/** On each of these notes a touch of china that rings with it, higher up: so it is heard, whatever the line is just playing. */
+const ringing = (notes: Note[]) =>
+  notes.flatMap((n) => {
+    const [clip, rate] = china(n.n! + (n.n! < 80 ? 24 : 12));
+    return [n, thing(clip, n.t, 0.42 * n.v, { rate, pan: -0.2, much: n.much })];
+  });
 /** A message: Sam's, or one of theirs, asks; ours answers. */
-const asks = (t: number, v = 0.38) => add(line("chime", t, 0.13, "D5 F#5", v, { hold: 0.55, out: 0.4, much: 7 }));
-const answers = (t: number, v = 0.38) => add(line("chime", t, 0.13, "A5- D6", v, { much: 7 }));
+const asks = (t: number, v: number) => add(ringing(line("chime", t, 0.13, "D5 F#5", v, { hold: 0.55, out: 0.4, much: 7 })));
+const answers = (t: number, v: number) => add(ringing(line("chime", t, 0.13, "A5- D6", v, { much: 7 })));
 /** What was typed three times by night, plucked: the same four notes, by themselves, in a sixth of a second. */
 const fills = (t: number) => add(line("pizz", t, 0.05, "D4! F#4! A4! E5!", 0.62, { much: 7 }), line("chime", t + 0.2, 1, "A5", 0.26, { much: 6 }));
 const tapped = (t: number) => add(thing("tap", t, 0.9, { pan: 0.1, much: 7 }));
 // (The last tile lies down: three bells, down.)
 add(line("chime", S.laid, 0.14, "D6! A5 D5", 0.52, { much: 7 }));
 tapped(S.nTap);
-add(line("harp", S.nSent, 0.045, "D4 E4 F#4 A4 B4 D5 E5 F#5 A5 D6", 0.42, { much: 6 }));
+// (Off it goes: E, F#, A and B are at home over every chord of the day.)
+add(line("harp", S.nSent, 0.045, "E4 F#4 A4 B4 E5 F#5 A5 B5 E6", 0.42, { much: 6 }));
 answers(S.nReply, 0.6);
 tapped(S.nPick);
 asks(S.nAsk, 0.5);
@@ -339,7 +346,7 @@ S.nFill.forEach(fills);
 S.nStamp.forEach((t) => (tapped(t), add(thing("china3", t + 0.01, 0.42, { pan: 0.1, much: 6 }))));
 answers(S.nStamp[2] + 0.02, 0.5);
 asks(S.nReview, 0.56);
-"D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.62 + 0.09 * i, { pan: 0.2, much: 7 }), line("chime", S.nStars[i], 1, n, 0.36 + 0.05 * i, { much: 6 })));
+"D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.62 + 0.09 * i, { pan: 0.2, much: 7 }), ringing(line("chime", S.nStars[i], 1, n, 0.36 + 0.05 * i, { much: 6 }))));
 answers(S.nThanks, 0.95);
 
 /* ---- booked again: the ramp's own climb, and now its last note ----------------------------------------------------------------- */
@@ -615,6 +622,8 @@ const evening: Part = {
   name: "evening",
   from: 150.4,
   now: 1.8,
+  // (However quickly somebody goes to the end: its last note is the one the whole film has waited for.)
+  least: [9, 999],
   again: null,
   bars: loud(1.3, [
     [],

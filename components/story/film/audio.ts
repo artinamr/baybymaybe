@@ -529,8 +529,9 @@ export class Score {
         // Each that goes has its note, further down (at the ramp, further up)...
         const [note, v] = site === "website" ? [FALLS[k], 0.42] : site === "inbox" ? [SLIDE[k], 0.5] : [RAMP[k], 0.44 + 0.025 * k];
         if (!note) continue;
-        this.strike({ t: 0, what: "pizz", n: note, v, pan, much: 5, gap: site === "website" ? ["fall", 0.062] : undefined }, when, this.ease);
-        if (site === "followup") this.strike({ t: 0, what: "piano", n: note, v: v + 0.06, much: 7 }, when, this.ease);
+        // (None rings into the next: low down that would be mud, and up the ramp a cluster.)
+        this.strike({ t: 0, what: "pizz", n: note, v, pan, hold: 0.24, out: 0.3, much: 5, gap: site === "website" ? ["fall", 0.062] : undefined }, when, this.ease);
+        if (site === "followup") this.strike({ t: 0, what: "piano", n: note, v: v + 0.06, hold: 0.62, out: 0.7, much: 7 }, when, this.ease);
         // ...and it is china on stone when it gets there.
         if (when - (this.last.drop ?? -9) < 0.05) continue;
         this.last.drop = when;
@@ -550,7 +551,7 @@ export class Score {
         const quick = Math.min(1.7, Math.max(0.7, (0.538 / UNDO) * this.pace)) * [0.9, 1.06, 1, 1.1][n % 4];
         band.play("unpress", when, 0.7, { pan, rate: quick, much: 6 });
         // (And there the iron lets go. The last time day is breaking: it has to be heard through that.)
-        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 1.3][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
+        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 1.5][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
       } else if (type === "name") {
         // A tile of the line has come round: china, tuned; farther off with every one.
         const [clip, rate] = china(NAMES[n % NAMES.length]);

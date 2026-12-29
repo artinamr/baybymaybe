@@ -41,7 +41,18 @@ try {
       const notes = [];
       const drops = [];
       const times = [];
-      const out = { steps: [], voices: [], frames: [], late: [], state: [] };
+      const out = { steps: [], each: [], voices: [], frames: [], late: [], state: [] };
+      // (Every step of its making by itself, and in what order they came.)
+      const steps = score.steps;
+      let T = -9;
+      score.steps = {
+        next: () => {
+          const t0 = performance.now();
+          const r = steps.next();
+          out.each.push([performance.now() - t0, out.each.length, T]);
+          return r;
+        },
+      };
 
       /* ---- behind the door: 3 seconds with nothing but a still, then a lamp that swings ---- */
       const step = (ms, still) => {
@@ -74,7 +85,7 @@ try {
           return real.call(this, to, ...more);
         };
       }
-      let T = -4;
+      T = -4;
       score.attach(ctx);
       score.setOn(true);
       const began = performance.now();
@@ -193,6 +204,7 @@ const mean = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 const pc = (v) => `${(100 * v).toFixed(1).padStart(5)}%`;
 console.log(`${told.real.toFixed(0)} s in real time${SLOW > 1 ? `, on a page ${SLOW} times slower` : ""}; the loudspeaker runs at ${told.base[2]} Hz, ${(told.base[0] * 1000).toFixed(0)} + ${(told.base[1] * 1000).toFixed(0)} ms behind`);
 console.log(`its making: ${told.steps.length} steps, ${told.steps.reduce((a, [ms]) => a + ms, 0).toFixed(0)} ms in all, the longest ${most(told.steps.map(([ms]) => ms)).toFixed(0)} ms`);
+console.log(`  its longest steps: ${[...told.each].sort((a, b) => b[0] - a[0]).slice(0, 7).map(([ms, i, T]) => `${ms.toFixed(1)} ms (number ${i} of ${told.each.length}, ${T < -5 ? "behind the door" : `at ${T.toFixed(1)}`})`).join(", ")}`);
 console.log(`the recordings (which, asked for, there; the film was at): ${told.packs?.map(([k, a, z, T]) => `${k}: ${a} to ${z} s (${T})`).join(", ")}`);
 /* ---- the sound's own thread: each of its little buffers, how long it took, and how long it lasts ---- */
 const marks = trace.filter((e) => e.cat === "blink.user_timing" && /^film /.test(e.name)).map((e) => [e.ts, +e.name.slice(5)]).sort((a, b) => a[0] - b[0]);
