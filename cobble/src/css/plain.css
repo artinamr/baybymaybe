@@ -20,4 +20,4 @@
 .lost h1 { font: 900 clamp(36px, 6vw, 64px)/1 var(--display); letter-spacing: -.034em; color: var(--head); }
 .lost p { color: var(--muted); max-width: 36ch; }
 .lost .btn { margin-top: 16px; }
-.foot { padding-bottom: 0; }
+.foot { padding-bottom: clamp(24px, 4.4svh, 44px); }

@@ -1,7 +1,7 @@
 // Makes the icons and the share card from their sources. Needs Playwright with Chromium.
 //
 //   node tools/icons.mjs           public/icon.svg → favicon.ico and apple-icon.png
-//   node tools/icons.mjs card      the running site (BASE, or npm run dev) → public/og.png
+//   node tools/icons.mjs card      the running site (BASE, or npm run dev) → public/og.jpg
 //
 // The mark is the three stones of the app's own App Store icon, so the tab, the home screen
 // and the App Store all show the same thing. If the app's icon changes, change public/icon.svg.
@@ -12,19 +12,22 @@ const at = (p) => new URL(`../${p}`, import.meta.url);
 
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 if (process.argv[2] === "card") {
-  // The first screen of the site itself, set for a small picture: the words bigger, no buttons.
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: "light" });
+  // The first screen of the site itself, set for a small picture: the headline, the wall and
+  // the phone, no buttons. Without motion, so it comes out the same every time.
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: "light", reducedMotion: "reduce" });
   await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: `
-    .top nav, .intro .p, .intro .get, .dock > * { display: none !important; }
-    .dock { height: 0 !important; padding: 0 !important; border: 0 !important; }
-    .top { padding: 0 !important; } .top .mark { position: absolute; left: 60px; top: 38px; font-size: 48px !important; }
-    .intro { padding: 118px 60px 0 !important; min-height: 630px !important; }
-    .intro .h1 { font-size: 114px !important; line-height: .93; }
-    .device { --dw: 262px !important; right: 64px !important; top: 38px !important; }` }))));
+    :root { --bar: 0px !important; --dock: 0px !important; }
+    .top nav, .top .way, .intro .lede, .intro .get, .dock > *, .skip { display: none !important; }
+    .top { height: 0 !important; background: none !important; border: 0 !important; }
+    .top::before, .top::after { display: none !important; }
+    .top .mark { position: absolute !important; left: 60px; top: 36px; font-size: 44px !important; }
+    .dock { visibility: hidden; height: 0 !important; }
+    .intro { padding: 62px 60px 0 !important; min-height: 630px !important; }
+    .intro .h1 { font-size: 124px !important; line-height: .95; }` }))));
   await page.goto(`${process.env.BASE ?? "http://localhost:4400/"}#top`, { waitUntil: "load" });
-  // By now the pile lies still, and the reel in the phone is on a shot of his face.
-  await page.waitForFunction(() => { const t = document.querySelector(".live-reel").currentTime; return t > 21.95 && t < 22.5; }, null, { timeout: 60000, polling: 50 });
-  await page.screenshot({ path: at("public/og.png").pathname });
+  await page.waitForSelector(".flat");
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: at("public/og.jpg").pathname, type: "jpeg", quality: 90 });
 } else {
   const svg = await readFile(at("public/icon.svg"), "utf8");
   const shot = async (size, markup) => {

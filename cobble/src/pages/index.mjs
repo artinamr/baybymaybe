@@ -8,11 +8,11 @@ import terms from "../legal/terms.json";
 import support from "../legal/support.json";
 import deleteData from "../legal/delete-data.json";
 
-const TITLE = "Cobble: edit a video in 5 minutes, in your style";
-const DESCRIPTION = "Pick the clips you filmed. Cobble cuts them the way you like, and you change anything by asking. Free to start, on iPhone.";
+const TITLE = "Cobble: AI video editor for iPhone that cuts in your style";
+const DESCRIPTION = "Pick your clips. Cobble keeps the best tries, cuts the pauses, adds the captions and hands you a reel in your style. Change anything by asking. Free to start.";
 
 const ld = (url) => {
-  const org = { "@type": "Organization", "@id": `${url}/#cobble`, name: "Cobble", url: `${url}/`, logo: `${url}/apple-icon.png`, sameAs: [LINKS.instagram, LINKS.x, APP_STORE] };
+  const org = { "@type": "Organization", "@id": `${url}/#cobble`, name: "Cobble", url: `${url}/`, logo: `${url}/apple-icon.png`, sameAs: [LINKS.instagram, LINKS.x, LINKS.youtube, APP_STORE] };
   const graph = [
     org,
     { "@type": "WebSite", "@id": `${url}/#site`, url: `${url}/`, name: "Cobble", description: DESCRIPTION, publisher: { "@id": org["@id"] }, inLanguage: "en" },
@@ -20,6 +20,7 @@ const ld = (url) => {
       "@type": "SoftwareApplication", "@id": `${url}/#app`, name: "Cobble", applicationCategory: "MultimediaApplication", operatingSystem: "iOS 26 or later",
       url: `${url}/`, downloadUrl: APP_STORE, installUrl: APP_STORE, publisher: { "@id": org["@id"] },
       description: "An iPhone video editor for short-form video. You import your own clips, Cobble builds a first cut, and you change anything by asking or by hand. No stock footage. Nothing generated.",
+      featureList: ["Keeps your best try of each line", "Cuts pauses and stumbles", "Adds captions", "Follows your own style card", "Edits by typing or by voice", "A full editor by hand", "Exports up to 4K at 60 frames a second"],
       offers: [
         { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD", description: PLANS[0].points.join(". ") },
         { "@type": "Offer", name: "Pro, monthly", price: String(PRICE.pro), priceCurrency: "USD", description: PLANS[1].points.join(". ") },
@@ -38,7 +39,7 @@ const LEGAL = [
 ];
 
 export const pages = (ctx) => {
-  const image = "og.png";
+  const image = "og.jpg";
   const base = { url: ctx.url, image, index: !ctx.noindex };
   return [
     {
@@ -114,7 +115,15 @@ export const files = (ctx) => (ctx.noindex ? preview(ctx) : {
 
 1. Pick the clips you filmed. Peter picked 20 for one reel.
 2. Cobble makes the first cut: it keeps the best try of each line, cuts the pauses and the stumbles, and adds captions. It follows your style card, which says how you like your videos: how they open, the pace, the captions, the cutaways.
-3. Change anything by asking ("Make the captions bigger", "Cut the pauses", "Make the opening punchier") or by hand.
+3. Change anything by asking, typed or said out loud ("Make the captions bigger", "Cut the pauses", "Make the opening punchier"). Cobble can tell you why it made a cut, and you can undo just that one.
+4. Or do it by hand: trim, reorder, captions, b-roll, music and text on a real timeline, unlimited on Free too.
+5. Export in 720p, 1080p or 4K, at 24, 30 or 60 frames a second, saved to your Photos.
+
+## What it makes
+
+- Talk: you and the camera. It keeps your best try of each line, cuts the pauses and adds captions.
+- Voiceover: record your voice or bring a recording. Your clips go over it where they fit the words.
+- Montage: pick a song and it cuts your clips on the beat.
 
 Proof: Peter's reel, "I'm 16 and i just left school to build a startup". 20 clips in, 5 minutes of editing, 29 seconds out. What he says in it: ${SAID}
 
@@ -123,6 +132,10 @@ Proof: Peter's reel, "I'm 16 and i just left school to build a startup". 20 clip
 ${PLANS.map((p) => `- ${p.name}, ${p.price}${p.id === "pro" ? " a month" : ""}: ${p.points.join("; ")}.`).join("\n")}
 
 ${PRICE_SMALL}
+
+## Privacy
+
+Your videos, your camera roll and your projects stay on your phone. Nothing goes to the AI until you turn it on. When it is on, what you ask for, the words in your clips (as text) and a few small still frames go to Anthropic's Claude, and are not used to train it.
 
 ## Questions
 
@@ -134,5 +147,6 @@ ${FAQ.map((f) => `### ${f.q}\n\n${f.a}`).join("\n\n")}
 ${LEGAL.map(([s, d]) => `- [${d.title}](${ctx.url}/${s})`).join("\n")}
 - [Instagram](${LINKS.instagram})
 - [X](${LINKS.x})
+- [YouTube](${LINKS.youtube})
 `,
 });

@@ -1,4 +1,5 @@
 // Everything on the home page that moves or answers. The page is complete without it.
+import { picture } from "./pictures.js";
 import { $, still, wide } from "./loop.js";
 import { again, holding, measure } from "./page.js";
 import { pickTheme, themes } from "./theme.js";
@@ -8,6 +9,9 @@ import { jump, startAsk } from "./ask.js";
 import { quiet, startDevice } from "./device.js";
 import { plainReel, startReel } from "./reel.js";
 import { startSections } from "./sections.js";
+import { startTop } from "./top.js";
+import { startGlide } from "./glide.js";
+import { startWord } from "./word.js";
 
 const root = document.documentElement;
 themes((t) => { themeByHand(); pickTheme(t); });
@@ -16,6 +20,9 @@ startAsk();
 startDevice();
 startReel();
 startSections();
+startTop();
+startGlide();
+startWord();
 
 const track = $("[data-track]");
 const box = $("#q"), long = box.placeholder;
@@ -50,11 +57,17 @@ function drawable() {
   return !soft;
 }
 const flat = matchMedia("(max-height: 480px) and (min-width: 560px)");
-let can = window.WebGL2RenderingContext ? null : false, stage = null;
+let can = window.WebGL2RenderingContext ? null : false, stage = null, wall = null;
+const image = async (name) => createImageBitmap(await (await fetch(picture(name))).blob());
 async function load() {
-  const image = async (name) => createImageBitmap(await (await fetch(`${__BASE__}img/${name}.webp`)).blob());
-  const images = Promise.all([image("clips"), image("shots")]);
-  await (await import("./stage.js")).start(images);
+  const cast = image("cast"), clips = image("clips"), shots = Promise.all([cast, clips]).then(() => image("shots"));
+  shots.catch(() => {});                               // the stage hears about it too, once it runs
+  await (await import("./stage.js")).start([cast, clips, shots]);
+}
+// The plain version has the wall too. It just stands there.
+async function loadFlat() {
+  const sheets = [image("cast"), image("clips")];
+  await (await import("./still.js")).start(sheets);
 }
 function live() {
   const on = can !== false && !flat.matches && !still.matches && (can ??= drawable());
@@ -62,9 +75,13 @@ function live() {
   const change = () => { root.classList.toggle("live", on); plainReel(!on); if (still.matches) quiet(); };
   if (root.classList.contains("live") === on) change(); else holding(change);
   if (on) stage ??= load().catch((e) => { console.warn("Cobble: showing the plain version.", e); can = false; live(); });
+  else wall ??= loadFlat().catch((e) => console.warn("Cobble: no wall.", e));
   measure();
 }
 live();
+// The pictures further down are asked for once the first screen has all of its own.
+const late = () => { root.classList.add("late"); const v = $(".reel-v"); v.poster = v.dataset.poster; };
+if (document.readyState === "complete") late(); else addEventListener("load", late, { once: true });
 flat.addEventListener("change", live);
 still.onChange(live);
 addEventListener("cobble:lost", () => { can = false; live(); });

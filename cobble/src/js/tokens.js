@@ -2,7 +2,7 @@
 // were asked for, and the address bar carries it: #no-pauses,bigger,price-first
 // (No page in here, so the tests can check that everything say.js can ask for is a real edit.)
 const FIXED = new Set(["15s", "no-pauses", "punchy", "small", "bigger", "biggest", "one-word", "three-words", "caps", "lower", "faster", "fastest", "slower", "dark", "light", "still", "big-logo"]);
-export const MOVABLE = ["style", "ask", "wont", "price", "people", "questions"];
+export const MOVABLE = ["style", "ask", "kinds", "editor", "price", "privacy", "people", "questions"];
 export const CUTTABLE = ["top", "how", ...MOVABLE];
 
 const PART = new RegExp(`^no-(${CUTTABLE.join("|")})$`);
@@ -13,7 +13,7 @@ export const placeOf = (t) => {
   const m = t.match(PLACE);
   return m && /^(before|after)$/.test(m[2]) === Boolean(m[3]) && m[1] !== m[3] ? { id: m[1], at: m[2], next: m[3] } : null;
 };
-export const isEdit = (t) => FIXED.has(t) || PART.test(t) || Boolean(placeOf(t)) || /^gap-[1-9]$/.test(t) || /^pop:[\p{L}\p{N}' ]{1,40}$/u.test(t);
+export const isEdit = (t) => FIXED.has(t) || PART.test(t) || Boolean(placeOf(t)) || /^pop:[\p{L}\p{N}' ]{1,40}$/u.test(t);
 
 /** The parts in the order this cut plays them. "reel" is the intro and the film. */
 export function orderOf(list) {
@@ -35,7 +35,6 @@ const clashes = (t) => {
   if (/^(faster|fastest|slower)$/.test(t)) return /^(faster|fastest|slower)$/;
   if (/^(dark|light)$/.test(t)) return /^(dark|light)$/;
   if (t.startsWith("pop:")) return /^pop:/;
-  if (t === "no-pauses") return /^(no-pauses|gap-\d)$/;
   return new RegExp(`^${t}$`);
 };
 export const without = (list, t) => {

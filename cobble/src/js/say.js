@@ -13,8 +13,10 @@ export const PARTS = {
   how: { name: "How it works", said: "how it works", re: /\b(how it works|how (?:does )?it work|(?:the|this) film|process|steps|demo)\b/ },
   style: { name: "Your style", said: "your style", re: /\b(your style|my style|style(?: card| part| section| bit)?)\b/ },
   ask: { name: "Just ask", said: "just ask", re: /\b(ask(?:ing)? (?:part|section|bit)|chat)\b/ },
-  wont: { name: "What it won’t do", said: "what it won’t do", re: /\b(what it won.?t do|won.?t do|won.?ts?|promises|limits)\b/ },
+  kinds: { name: "What it makes", said: "what it makes", re: /\b(what it makes|(?:the )?(?:three )?kinds(?: of videos?)?|(?:kinds?|talk|montages?|voice ?overs?) (?:part|section|bit))\b/ },
+  editor: { name: "The editor", said: "the editor", re: /\b((?:the |full )?editor(?: part| section| bit)?|editing (?:part|section|bit))\b/ },
   price: { name: "Price", said: "the price", re: /\b(prices?|pricing|costs?|plans?|money|subscription)\b/ },
+  privacy: { name: "Privacy", said: "the privacy part", re: /\b((?:the )?privacy(?: part| section| bit)?)\b/ },
   people: { name: "Sid and Peter", said: "Sid and Peter", re: /\b(sid|peter|founders?|team|people|makers?|about(?: us)?)\b/ },
   questions: { name: "Questions", said: "the questions", re: /\b(questions?|faqs?|q ?(?:&|and) ?a|answers?)\b/ },
   end: { name: "The end", said: "the end", re: /\b(ending|outro|the end|end card|last bit|last part)\b/ },
@@ -24,7 +26,7 @@ const NUMBERS = { five: 5, ten: 10, fifteen: 15, twenty: 20, "twenty five": 25, 
 const MINUTES = { a: 1, one: 1, two: 2, three: 3, "one and a half": 1.5, "a minute and a half": 1.5 };
 
 // Words the rules know, for putting small typing mistakes right.
-const KNOWN = "pauses pause silence silences captions caption bigger smaller larger punchier punchy shorter longer seconds second minute price pricing first last dark light mode highlight capitals uppercase lowercase words word undo download questions question founders style intro remove delete faster slower android iphone privacy footage everything except headline headlines section opening switch theme share start video videos claude cobble change page make translate music works stock generated replace monthly yearly watermark animations motion mascot button before after behind twice".split(" ");
+const KNOWN = "pauses pause silence silences captions caption bigger smaller larger punchier punchy shorter longer seconds second minute price pricing first last dark light mode highlight capitals uppercase lowercase words word undo download questions question founders style intro remove delete faster slower android iphone privacy footage everything except headline headlines section opening switch theme share start video videos claude cobble change page make translate music works stock generated replace monthly yearly watermark animations motion mascot button before after behind twice montage montages editor voiceover".split(" ");
 const near = (a, b) => {
   if (Math.abs(a.length - b.length) > 1) return false;
   if (a.length === b.length) {
@@ -56,6 +58,11 @@ const go = (id) => ({ do: "go", id });
 const faq = (id) => ({ do: "faq", id });
 const tell = (id) => ({ do: "tell", id });
 const wonder = (id) => ({ do: "wonder", id });
+/** Which words to highlight. "Make it pop" names none: then the page picks them. */
+const pop = (words) => {
+  const w = words.replace(/\basking part\b/g, "ask").replace(/\b(the|words?|in|yellow|with|a|on|this|page)\b/g, " ").replace(/\s+/g, " ").trim();
+  return /^(it|headlines?|captions?|everything)$/.test(w) ? { do: "pop" } : w ? add(`pop:${w}`) : wonder("word");
+};
 /** Put one part next to another. The intro and the film are one shot: "how" is both. */
 const FILM = (id) => id === "top" || id === "how";
 /** ...so they stay where they are, and the end stays at the end. */
@@ -121,7 +128,7 @@ function one(t, raw) {
   if (asks && /\b(?:stones|rocks|pebbles)\b/.test(t)) return tell("stones");
   if ((asks && !/\bcancel/.test(t) && /\b(?:easy|hard|difficult|simple|complicated|beginners?|newbie)\b/.test(t)) || /\bnever (?:edited|made|used|done)\b|\b(?:can|could) my (?:mum|mom|mother|dad|father|gran\w*|nan|kids?|son|daughter|brother|sister|friend|boss)\b|\bi (?:can't|don't know how to) edit\b/.test(t)) return tell("easy");
   if (/\bhow (?:do|can|should) i (?:start|begin|get started|try)\b|^(?:get started|start now)$/.test(t)) return { do: "get" };
-  if (/\bwhat does (?:it|cobble|the app) look like\b|\bscreenshots?\b|\b(?:show me|see) (?:the )?app\b/.test(t)) return go("top");
+  if (/\bwhat does (?:it|cobble|the app) look like\b|\bscreenshots?\b|\b(?:show me|see) (?:the )?app\b/.test(t)) return go("editor");
   if (/\b(?:pet|stroke|pat|hug|cuddle|poke|feed|pick up|throw|tickle)\b.*\b(?:him|he|it|mascot|stones?|rocks?|guy|dude|clips?|cobblestone)\b/.test(t)) return tell("pet");
   // The captions' own way back, before "back to normal" means the whole page
   if (/\b(?:normal|default|regular|original|usual) (?:captions?|text|headlines?|size|font)\b|\b(?:captions?|text|headlines?|size)\b.*\b(?:normal|default|regular|original)\b/.test(t)) return drop(["bigger", "biggest", "small", "caps", "lower", "one-word", "three-words"]);
@@ -178,6 +185,9 @@ function one(t, raw) {
   if (/^(?:cut|trim|remove|skip|lose|delete|chop|snip|drop|shorten)(?: off| out)? (?:the |its )?(?:start|beginning|opening|first (?:part|section|clip|few seconds))$/.test(t)) return add("no-top");
   if (part && OUT.test(t) && !/\b(in half|by half|captions?|headlines?)\b/.test(t)) return part === "end" ? tell("end") : add(`no-${part}`);
 
+  // "Highlight 29 seconds" is about the words, not the length
+  if (!asks && (m = t.match(/^(?:highlight|emphasi[sz]e|underline)\b\s*(.*)$/))) return pop(m[1]);
+
   // Longer, not shorter: only what was cut can go back in
   if (/^(?:add|extend|another)\b.*(?:\b|\d)(?:s|secs?|seconds?|min(?:ute)?s?)\b/.test(t) || /(?:\b|\d)(?:s|secs?|seconds?|min(?:ute)?s?) (?:longer|more)\b/.test(t)) return { do: "longer" };
   // How long it is
@@ -229,13 +239,9 @@ function one(t, raw) {
   if (/\b(?:one|1|single|each) words?\b|\bword by word\b|\bone at a time\b/.test(t)) return add("one-word");
   if (/\b(?:three|3|two|2|few) words\b/.test(t)) return add("three-words");
   if (/\b(full lines?|normal lines?|longer lines|whole lines?)\b/.test(t)) return drop(["one-word", "three-words"]);
-  if (/\byellow\b/.test(t) && !asks && (LINES.test(t) || t.split(" ").length <= 3) && !/\bwords? \w+ (?:yellow|in yellow)\b/.test(t) && !/^highlight\b/.test(t)) return add("pop:5 minutes");
-  if ((m = t.match(/\bmake (?:the )?(?:words? )?(.+?) (?:pop|stand out|yellow)\b/)) || (m = t.match(/\b(?:highlight|emphasi[sz]e|underline|yellow)\b\s*(?:the )?(?:words? )?(.*)$/))) {
-    const w = m[1].replace(/\b(the|words?|in|yellow|with|a|on|this|page)\b/g, " ").replace(/\s+/g, " ").trim();
-    if (/^(it|this|page|headlines?|captions?|everything)?$/.test(w)) return w ? add("pop:5 minutes") : wonder("word");
-    return add(`pop:${w}`);
-  }
-  if (/\b(make it pop|pop|wow factor|jazz it up|spice it up|sexier|more exciting|crazier|crazy)\b/.test(t)) return add("pop:5 minutes");
+  if (/\byellow\b/.test(t) && !asks && (LINES.test(t) || t.split(" ").length <= 3) && !/\bwords? \w+ (?:yellow|in yellow)\b/.test(t) && !/^highlight\b/.test(t)) return { do: "pop" };
+  if ((m = t.match(/\bmake (?:the )?(?:words? )?(.+?) (?:pop|stand out|yellow)\b/)) || (m = t.match(/\b(?:highlight|emphasi[sz]e|underline|yellow)\b\s*(?:the )?(?:words? )?(.*)$/))) return pop(m[1]);
+  if (/\b(make it pop|pop|wow factor|jazz it up|spice it up|sexier|more exciting|crazier|crazy)\b/.test(t)) return { do: "pop" };
   if (/\b(bigger|larger|huge|big|massive|smaller|tiny|small|enlarge|shrink|full ?screen)\b/.test(t) && /\b(phone|video|reel|pictures?|images?|photos?|stones?|rocks?|clips?|mascot|timeline|bar|box|player|full ?screen)\b/.test(t) && !LINES.test(t) && !asks) return tell("size");
   if (/\btoo (?:small|tiny|little)\b|\b(can'?t (?:read|see)|cannot (?:read|see)|hard to read|zoom in|unreadable)\b/.test(t)) return add("bigger");
   if (/\btoo (?:big|large|huge|massive|loud)\b/.test(t)) return add("small");
@@ -262,6 +268,7 @@ function one(t, raw) {
   if (!part && !asks && /\b(?:put|move|bring|start with|open with|begin with)\b/.test(t) && (/\bfirst\b/.test(t) || /\b(?:start|open|begin) with\b/.test(t))) return wonder("move");
   if (part && /\b(last|to the (?:end|bottom|back)|at the (?:end|bottom|back)|end (?:with|on)|finish (?:with|on)|close with)\b/.test(t)) return MOVABLE.includes(part) ? add(`${part}-last`) : stays(part);
   if (part && BACK.test(t)) return part === "end" ? tell("end") : drop(`no-${part}`);
+  if (BACK.test(t) && /\b(start|beginning|opening)\b/.test(t)) return drop("no-top");
   if (/\b(swap|move|reorder|re-?arrange|shuffle|switch round|switch around)\b/.test(t) && (part || /\b(parts?|sections?|order|things?|it|page)\b/.test(t))) return !part || MOVABLE.includes(part) ? wonder("move") : stays(part);
 
   // Questions
@@ -418,7 +425,7 @@ export function say(raw, at = {}) {
   if (bits.length > 1 && out.length === 1 && out[0].do === "wonder") out = [one(whole, raw) ?? out[0]];
   if (!out.length && ask) return [wonder(ask)];
   // Vague or informational parts step aside when something can be done.
-  const does = out.filter((r) => /^(add|drop|fit|undo|reset|nudge|beyond)$/.test(r.do));
+  const does = out.filter((r) => /^(add|drop|pop|fit|undo|reset|nudge|beyond)$/.test(r.do));
   // "Make it dark and shorter": it goes dark, and then it asks how short.
   if (does.length) out = does.some((r) => r.do === "fit") ? does : [...does, ...out.filter((r) => r.do === "wonder" && r.id === "short")];
   const seen = new Set();

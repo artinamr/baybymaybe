@@ -1,24 +1,22 @@
 // The box you ask. It reads what you typed, makes the cut, and says what it did with the
 // numbers it measured: "Cut 7 pauses, 8.40 s in total. This page is now 132.83 s, down from
 // 141.23 s." When it isn't sure it asks a small question back.
-import { APP_STORE, CTA, FAQ, LINKS, PRICE, usd } from "../content/site.mjs";
+import { APP_STORE, CTA, FAQ, LINKS, PRICE, TRY, usd } from "../content/site.mjs";
 import { $, $$, still, wake } from "./loop.js";
 import { GAP, WORDS_A_SECOND, clipAt, cutTo, page, secs, timeAt, words, main } from "./page.js";
 import { canPop, cut, link, onCut, set, trying, without } from "./edits.js";
 import { PARTS, say } from "./say.js";
 import { CUTTABLE, orderOf, placeOf } from "./tokens.js";
-import { mood, where } from "./rider.js";
-import { play, reseat } from "./dock.js";
+import { mood } from "./rider.js";
+import { play } from "./dock.js";
 import { theme } from "./theme.js";
 
 const root = document.documentElement;
 const form = $("[data-form]"), input = $("#q"), send = $(".send"), panel = $("[data-panel]"), result = $("[data-result]"), chips = $("[data-chips]"), back = $("[data-undo]");
 const coarse = matchMedia("(pointer: coarse)");
 
-export const TRY = ["Cut the pauses", "Make the captions bigger", "Make it punchier", "Put the price first", "Cut it to 15 seconds"];
-// The edit each of those stands for, so it can show that it is on. Same order.
-const APPLIED = [/^no-pauses$/, /^bigge/, /^punchy$/, /^price-first$/, /^15s$/];
-const TOKEN = { pauses: APPLIED[0], captions: APPLIED[1], punchier: APPLIED[2], price: APPLIED[3], 15: APPLIED[4] };
+// The edit each suggestion stands for, so it can show that it is on.
+const TOKEN = { punchier: /^punchy$/, captions: /^bigge/, pauses: /^no-pauses$/, price: /^price-first$/, 15: /^15s$/ };
 const nameOf = (id) => PARTS[id]?.name ?? id, saidOf = (id) => PARTS[id]?.said ?? id;
 const has = (t) => cut.list.includes(t);
 const seconds = (id) => (page.clips.find((c) => c.id === id)?.seconds ?? 0) / page.speed;
@@ -28,6 +26,13 @@ const line = (l = cut.list) => orderOf(l).filter((id) => (id === "reel" ? !(l.in
 /** What "this" and "it" mean: the part under the playhead, and the one last talked about. */
 const here = () => clipAt(timeAt(scrollY))?.id;
 let about = "";
+/** What to highlight when you don't say what: the words that matter in the headline you are
+ *  looking at. Where the short headlines have other words, both are here. */
+const POP = { top: ["edits it"], style: ["your style"], ask: ["just ask"], kinds: ["montage", "video"], editor: ["any time"], price: ["free"], privacy: ["your videos"], people: ["two people"], questions: ["questions"], end: ["your clips"], short: ["edits it"] };
+const FILMED = ["all in", "again", "gone", "captions", "29 seconds"];
+const popHere = () => (here() === "how" ? [FILMED[$(".beat[data-on]")?.dataset.beat ?? 1]] : POP[here()] ?? []).find(canPop) ?? "edits it";
+/** Three that are sure to be there, to choose from. */
+const poppable = () => ["your style", "free", "again", "your clips"].filter(canPop).slice(0, 3);
 const list = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a.at(-1)}`);
 
 // ---- what it says back --------------------------------------------------------------------
@@ -71,13 +76,12 @@ function answer({ said, why, done = false, more = [], get = false, href, label, 
   root.toggleAttribute("data-panel-get", get);
   offer(more);
   open();
-  reseat();
 }
 const button = (text, fn) => { const b = el("button", { type: "button", textContent: text }); b.addEventListener("click", fn); return b; };
 const offer = (items) => chips.replaceChildren(...items.map((t) => { const b = el("button", { type: "button", textContent: t }); b.dataset.ask = ASKS[t] ?? t; return b; }));
 /** What a chip asks for, when its label is shorter than the sentence. */
-const ASKS = { "15 seconds": "Cut it to 15 seconds", "30 seconds": "Cut it to 30 seconds", "5 minutes": "Highlight 5 minutes", "your style": "Highlight your style", asking: "Highlight asking", "The pauses": "Cut the pauses", "The intro": "Cut the intro", "Sid and Peter": "Cut Sid and Peter", Bigger: "Make the captions bigger" };
-const ideas = () => TRY.filter((_, i) => !cut.list.some((x) => APPLIED[i].test(x)));
+const ASKS = { "15 seconds": "Cut it to 15 seconds", "30 seconds": "Cut it to 30 seconds", "your style": "Highlight your style", free: "Highlight free", again: "Highlight again", "your clips": "Highlight your clips", "The pauses": "Cut the pauses", "The intro": "Cut the intro", "Sid and Peter": "Cut Sid and Peter", Bigger: "Make the captions bigger" };
+const ideas = () => TRY.filter(([, id]) => !cut.list.some((x) => TOKEN[id].test(x))).map(([t]) => t);
 
 // ---- what each edit is called, and why ---------------------------------------------------------
 const SAID = {
@@ -115,7 +119,6 @@ WHY.biggest = WHY.bigger; WHY.fastest = WHY.faster;
 const sentence = (t, was) => {
   if (SAID[t]) return SAID[t](was);
   if (t.startsWith("pop:")) return `Highlighted “${t.slice(4)}”.`;
-  if (/^gap-/.test(t)) return `Cut a pause, ${secs(GAP / page.speed)}.`;
   const p = placeOf(t);
   if (p) return p.next ? `Moved “${nameOf(p.id)}” to just ${p.at} “${nameOf(p.next)}”.` : `Moved ${nameOf(p.id)} to the ${p.at === "first" ? "front" : "end"}.`;
   if (t === "no-top") return `Cut the intro, ${secs(was.of[t])}.`;
@@ -136,6 +139,8 @@ const visit = (id) => async () => {
 
 // ---- the answers to questions ----------------------------------------------------------------------
 const faq = (id) => FAQ.find((f) => f.id === id).a;
+/** The part of the page that says more about it. */
+const ABOUT = { free: ["See the price", "price"], footage: ["See what stays on your phone", "privacy"], style: ["See the style card", "style"], what: ["See how it works", "how"], how: ["See how it works", "how"], five: ["Watch the reel", "reel"] };
 const TELL = {
   support: () => ({ said: "That one’s for a person. The support page covers restoring a purchase, cancelling and offer codes, and how to reach Peter.", href: `${__BASE__}support`, label: "Open support" }),
   unknown: () => ({ said: "I don’t know that one. The support page says how to reach Peter. These I do know:", href: `${__BASE__}support`, label: "Open support", more: ["Is it free?", "Which phones does it work on?", "Where does my footage go?"] }),
@@ -144,18 +149,18 @@ const TELL = {
   reviews: () => ({ said: "It’s new: out since December 2026. The App Store has the reviews.", href: APP_STORE, label: "See it on the App Store" }),
   good: () => ({ said: "Judge it by a reel. Peter cut the one on this page with it: 20 clips in, 5 minutes of editing.", act: ["Watch the reel", visit("reel")] }),
   formats: () => ({ said: "It’s made for short-form video, and you export in the size you need. Free exports in HD, Pro up to 4K." }),
-  kinds: () => ({ said: "Talking to camera, a voiceover or a montage. Cobble works out which it is and cuts it that way." }),
-  listens: () => ({ said: "It listens to your clips on your phone, keeps the best go at each line, and cuts the pauses and the stumbles. Your style card sets the rest.", act: ["See the style card", visit("style")] }),
-  editor: () => ({ said: "In the app, yes. The first cut opens in a full editor, where you can trim, reorder, change the captions, and add b-roll, music and text.", act: ["See how it works", visit("how")] }),
+  kinds: () => ({ said: "Talking to camera, a voiceover or a montage. Cobble works out which it is and cuts it that way.", act: ["See all three", visit("kinds")] }),
+  listens: () => ({ said: "It listens to your clips on your phone, keeps the best go at each line, and cuts the pauses and the stumbles. Your style card sets the rest. In the app, tap “Why?” on any cut to see the reason.", act: ["See the style card", visit("style")] }),
+  editor: () => ({ said: "In the app, yes. The first cut opens in a full editor, where you can trim, reorder, change the captions, and add b-roll, music and text.", act: ["See the editor", visit("editor")] }),
   why: () => ({ said: "In the app, tap “Why?” on any edit to see why it was made, and undo just that one." }),
   online: () => ({ said: "The AI needs a connection: it sends the spoken words and some still frames to the model. Your videos stay on your phone, and with the AI off you edit by hand." }),
-  cancel: () => ({ said: "Yes. Pro renews by itself, and you cancel it in your App Store account settings, at least 24 hours before it renews.", href: `${__BASE__}support`, label: "Open support" }),
+  cancel: () => ({ said: "Any time. On your iPhone, open Settings, tap your name, then Subscriptions.", href: `${__BASE__}support`, label: "Open support" }),
   styles: () => ({ said: "It cuts in your style, not somebody else’s. Your style card says how you like your videos. Here, I can make it punchier.", more: ["Make it punchier", "Cut the pauses"] }),
   mascot: () => ({ said: "That’s Cobble, a chill little cobblestone who does the boring part of your edit." }),
   stays: () => ({ said: "The cobblestone stays. Somebody has to do the boring part." }),
   script: () => ({ said: "There’s nobody in here to instruct. This box is a small script that only knows this page.", more: ideas() }),
   page: () => ({ said: "This is Cobble’s website, cut like a video. The timeline down here is the page, and each part of it is a clip you can cut, move or restyle.", more: ideas().slice(0, 3) }),
-  ums: () => ({ said: "Those went first. The headline had an “um,” and a “like,” in it when it came in.", act: ["See what got cut", visit("floor")] }),
+  ums: () => ({ said: "There are none in here to cut. In the app, the pauses and the stumbles are gone from the first cut.", more: has("no-pauses") ? [] : ["Cut the pauses"] }),
   captions: () => ({ said: "On this page the headlines are the captions, and they’re on. In the app, every cut gets captions in your style.", more: ["Bigger", "All caps", "One word at a time"] }),
   nocaptions: () => ({ said: "Then there’d be nothing left to read. I can make them smaller, or take whole parts out.", more: ["Make the captions smaller", "Cut it to 15 seconds"] }),
   place: () => ({ said: "The headlines stay where they are. On your style card, you say where captions go.", act: ["See the style card", visit("style")] }),
@@ -165,18 +170,18 @@ const TELL = {
   keep: () => ({ said: "That stays in. These can go:", more: ["The pauses", "The intro", "Sid and Peter"] }),
   close: () => ({ said: "I’ll wait down here. The cross closes this." }),
   yearly: () => ({ said: `There is one, in the app. The App Store shows what it costs where you are. Monthly is ${usd(PRICE.pro)}.`, href: APP_STORE, label: "See it on the App Store" }),
-  nerodyn: () => ({ said: "Nerodyn built this page, with Sid and Peter’s own footage.", href: LINKS.nerodyn, label: "nerodyn.com" }),
+  nerodyn: () => ({ said: "Nerodyn designed and built this page, with Sid’s, Peter’s and Cobble’s own footage.", href: LINKS.nerodyn, label: "nerodyn.com" }),
   maker: () => ({ said: "Nerodyn built this page, so that’s one for them.", href: LINKS.nerodyn, label: "nerodyn.com" }),
   training: () => ({ said: "Not with the iPhone app. Your videos never leave your phone. With the AI on, what you ask, the spoken words and a few still frames go to Anthropic, which doesn’t use them to train its models.", href: `${__BASE__}privacy`, label: "Read the privacy page" }),
-  noai: () => ({ said: "In the app, you can turn the AI off in Settings. The editor keeps working without it, and editing by hand has no limit." }),
+  noai: () => ({ said: "In the app, you can turn the AI off in Settings. The editor keeps working without it, and editing by hand has no limit.", act: ["See the editor", visit("editor")] }),
   plans: () => ({ said: `Free is ${PRICE.freeVideos} AI videos a month, in HD with a small Cobble mark. Pro is ${PRICE.proVideos}, no watermark and up to 4K, for ${usd(PRICE.pro)} a month. Editing by hand has no limit on either.`, act: ["See the price", visit("price")] }),
   quality: () => ({ said: "Free exports in HD with a small Cobble mark. Pro has no watermark and goes up to 4K.", act: ["See the price", visit("price")] }),
   local: () => ({ said: `Pro is ${usd(PRICE.pro)} a month in US dollars. The App Store shows the price where you are.`, href: APP_STORE, label: "See it on the App Store" }),
-  wont: () => ({ said: "It won’t add stock footage, make things up, post without you or take your videos.", act: ["See that part", visit("wont")] }),
+  wont: () => ({ said: "It won’t add stock footage, make things up, post without you or take your videos.", act: ["See what stays on your phone", visit("privacy")] }),
   deletion: () => ({ said: "There’s a page for that. It says what there is to delete, and how.", href: `${__BASE__}delete-data`, label: "Delete my data" }),
   terms: () => ({ said: "The small print has its own page.", href: `${__BASE__}terms`, label: "Read the terms" }),
   policy: () => ({ said: "Your videos never leave your phone. The rest is on the privacy page.", href: `${__BASE__}privacy`, label: "Read the privacy page" }),
-  social: () => ({ said: `Cobble is @${LINKS.instagram.split("/")[3]} on Instagram and @${LINKS.x.split("/")[3]} on X.`, href: LINKS.instagram, label: "Open Instagram" }),
+  social: () => ({ said: `Cobble is @${LINKS.instagram.split("/")[3]} on Instagram and @${LINKS.x.split("/")[3]} on X. Sid is on YouTube, at ${LINKS.youtube.split("/")[3]}.`, href: LINKS.instagram, label: "Open Instagram" }),
   spot: () => { const t = timeAt(scrollY), c = clipAt(t); return { said: `This is ${!PARTS[c.id] ? "the 15 second cut" : CUTTABLE.includes(c.id) && c.id !== "top" ? `“${nameOf(c.id)}”` : saidOf(c.id)}, ${secs(t / page.speed)} into ${secs(length())}.`, more: CUTTABLE.includes(c.id) ? [`Cut ${saidOf(c.id)}`, "Next part"] : ["Play it again"] }; },
   film: () => { const l = line(), ahead = l.slice(0, l.indexOf("reel")); return { said: "The intro and the film are one shot, so they stay where they are. Everything else can go around them.", more: ahead.length ? ahead.map((id) => `Put ${saidOf(id)} after how it works`) : ["Price first", "Questions first", "Sid and Peter first"] }; },
   last: () => ({ said: "The end stays at the end. It has the download button." }),
@@ -184,13 +189,13 @@ const TELL = {
   loud: () => ({ said: "On this page the headlines are the captions, and captions have to be big. I can take them down a size.", more: ["Make the captions smaller"] }),
   cookies: () => ({ said: "No cookies and no trackers on this page. It remembers one thing, light or dark, if you pick it yourself.", href: `${__BASE__}privacy`, label: "Read the privacy page" }),
   line: () => ({ said: "The orange line is the playhead: wherever it goes, something gets cut. The dots are what it cut.", act: ["See it work", visit("how")] }),
-  stones: () => ({ said: "Each stone is a clip. There are 20, and Peter’s reel was cut from them.", act: ["See it happen", visit("how")] }),
+  stones: () => ({ said: "Each stone is a clip: Sid’s, Peter’s or Cobble’s own. In the film they turn into the 20 Peter’s reel was cut from.", act: ["See it happen", visit("how")] }),
   easy: () => ({ said: "You pick your clips and say what you want, in plain words. If Cobble is unsure, it asks instead of guessing.", act: ["See how it works", visit("how")] }),
   write: () => ({ said: "I can cut, move and restyle what’s here. I can’t write new words.", more: ideas() }),
-  pet: () => (root.classList.contains("live") && !has("no-top") && !has("15s") ? { said: `He’s in the pile at the top. ${coarse.matches ? "Give him a tap." : "You can pick him up."}`, act: ["Find him", visit("top")] } : { said: "He’s working. Somebody has to do the boring part." }),
+  pet: () => ({ said: "He’s working. Somebody has to do the boring part." }),
   model: () => ({ said: "This box is a small script that only knows this page. In the app, the AI is Anthropic’s Claude." }),
-  broll: () => ({ said: "That needs your clips, so the app does it. This page only has Peter’s.", get: true }),
-  sound: () => ({ said: "This page has no sound. In the app, you can add music to a cut.", more: ideas() }),
+  broll: () => ({ said: "That needs your clips, so the app does it. This page only has Sid’s and Peter’s.", get: true }),
+  sound: () => ({ said: "This page has no sound. In the app you can add music, and a montage is cut to its beat.", more: ideas() }),
   language: () => ({ said: "This page only speaks English. The App Store lists the app’s languages.", href: APP_STORE, label: "See it on the App Store" }),
   length: () => ({ said: `This page is ${secs(length())} if you press Play. Peter’s reel is 29 seconds.`, why: WHY.time, more: ideas() }),
   size: () => ({ said: "Only the words change size here. The reel is at its biggest at the end of the film.", act: ["Watch the reel", visit("reel")] }),
@@ -200,11 +205,11 @@ const TELL = {
   posting: () => ({ said: "No. It doesn’t publish without you. You export the video and post it yourself." }),
   pro: () => ({ said: `Pro is in the app: ${usd(PRICE.pro)} a month for ${PRICE.proVideos} AI videos, no watermark, up to 4K. The app is free to start with.`, get: true }),
   age: () => ({ said: "The App Store shows its age rating.", href: APP_STORE, label: "See it on the App Store" }),
-  built: () => ({ said: "Plain HTML, CSS and JavaScript. No framework, no cookies, no trackers. Nerodyn built it, with Sid and Peter’s own footage.", href: LINKS.nerodyn, label: "nerodyn.com" }),
+  built: () => ({ said: "Plain HTML, CSS and JavaScript. No framework, no cookies, no trackers. Nerodyn built it.", href: LINKS.nerodyn, label: "nerodyn.com" }),
   viral: () => ({ said: "Nobody can promise that. I can make it shorter, though.", more: ["Make it punchier", "15 seconds"] }),
   app: () => ({ said: "That’s what the app is for. Here I only edit this page.", get: true }),
   stock: () => ({ said: "No stock footage. Nothing generated. It only uses clips you filmed." }),
-  others: () => ({ said: "I only know Cobble. It cuts the clips you filmed, in your style, and you change anything by asking.", act: ["See how it works", visit("how")] }),
+  others: () => ({ said: "I only know Cobble. It cuts the clips you filmed, in your style, and you change anything by asking or by hand.", act: ["See how it works", visit("how")] }),
   colour: () => ({ said: "There are two looks, light and dark.", more: [theme() === "dark" ? "Light mode" : "Dark mode", "Make it pop"] }),
   font: () => ({ said: "The font stays. I can change the size, the case, or how many words go on a line.", more: ["Bigger", "All caps", "One word at a time"] }),
   end: () => ({ said: "The end stays in. It has the download button." }),
@@ -215,7 +220,7 @@ const WONDER = {
   better: () => ({ said: "Better how?", more: ["Make it punchier", "Make the captions bigger", "Cut it to 15 seconds"] }),
   hello: () => ({ said: "Hi. Ask for a change to this page. These work:", more: ideas() }),
   what: () => ({ said: "I can cut, move and restyle this page, and answer questions about Cobble. Try one:", more: [...ideas().slice(0, 4), "Surprise me"] }),
-  word: () => ({ said: "Which word?", more: ["5 minutes", "your style", "asking"] }),
+  word: () => ({ said: "Which word?", more: poppable() }),
   move: () => ({ said: "What goes first?", more: ["Price first", "Questions first", "Sid and Peter first"] }),
   cut: () => {
     if (has("15s")) return { said: "This is as short as it goes.", more: ["Undo everything"] };
@@ -227,7 +232,7 @@ const WONDER = {
 
 // ---- making a cut --------------------------------------------------------------------------------------
 /** The least that can go, in the order it goes, until the page fits. */
-const SPARE = ["no-pauses", "punchy", "no-wont", "no-people", "no-questions", "no-ask", "no-style", "no-how"];
+const SPARE = ["no-pauses", "punchy", "no-people", "no-privacy", "no-editor", "no-questions", "no-kinds", "no-ask", "no-style", "no-how", "no-price"];
 const SHORT = ["top", "how", "price", "end"];                     // what the 15 second cut has in it
 function fit(target, keep) {
   return target <= 20 && keep.every((id) => SHORT.includes(id)) ? ["15s"] : trying((long) => search(target, long, keep));
@@ -245,8 +250,9 @@ function search(target, long, keep) {
     saves.set(t, before - now);
     before = now;
   }
-  // The last one may have been enough without an earlier one: then that one stays in.
-  for (const t of [...plan]) {
+  // The last one may have been enough without an earlier one: then that one stays in. What
+  // matters most is asked first.
+  for (const t of [...plan].reverse()) {
     if (before + saves.get(t) * 0.9 > target) continue;
     const all = plan;
     plan = plan.filter((x) => x !== t);
@@ -255,35 +261,11 @@ function search(target, long, keep) {
   }
   return plan;
 }
-const fly = (text) => {
-  // The letters you typed fly to him, and he makes the cut.
-  if (still.matches || !text || !input.isConnected) return Promise.resolve();
-  const box = input.getBoundingClientRect(), css = getComputedStyle(input);
-  const g = document.createElement("canvas").getContext("2d");
-  g.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
-  const to = where(), layer = el("div", { className: "fly", ariaHidden: "true" });
-  const letters = [...text].slice(0, 44);
-  let x = box.left + parseFloat(css.paddingLeft);
-  const runs = letters.map((c, i) => {
-    const s = el("span", { textContent: c });
-    s.style.left = `${x}px`; s.style.top = `${box.top + box.height / 2}px`;
-    x = box.left + parseFloat(css.paddingLeft) + g.measureText(text.slice(0, i + 1)).width;
-    layer.append(s);
-    return [s, to.x - x, to.y - 24 - box.top - box.height / 2, i];
-  });
-  document.body.append(layer);
-  const all = runs.map(([s, dx, dy, i]) => s.animate(
-    [{ transform: "translate(0,-50%)", opacity: 1, offset: 0 }, { transform: `translate(${dx * 0.45}px, calc(-50% + ${dy - 60}px)) rotate(${(i % 2 ? 1 : -1) * 24}deg)`, color: "var(--accent)", opacity: 1, offset: 0.55, easing: "cubic-bezier(.4,0,1,1)" }, { transform: `translate(${dx}px, calc(-50% + ${dy}px)) scale(.3)`, color: "var(--accent)", opacity: 1, offset: 1 }],
-    { duration: 300, delay: i * 5, fill: "both", easing: "cubic-bezier(.2,.8,.2,1)" },
-  ));
-  return Promise.all(all.map((a) => a.finished)).catch(() => {}).then(() => layer.remove());
-};
-
-async function change(tokens, drops, raw, instead, vague) {
+async function change(tokens, drops, instead, vague) {
   const was = { gaps: page.items.filter((i) => i.pause).length, of: {}, words: words(main) };
   let next = [...cut.list];
   const did = [], already = [];
-  for (const t of drops) { const n = next.filter((x) => (t === "caps" ? x !== "caps" : x !== t && !(t === "no-pauses" && /^gap-/.test(x)))); if (n.length !== next.length) did.push(`-${t}`); next = n; }
+  for (const t of drops) { const n = next.filter((x) => (t === "caps" ? x !== "caps" : x !== t)); if (n.length !== next.length) did.push(`-${t}`); next = n; }
   for (let t of tokens) {
     if (t === "bigger" && (next.includes("bigger") || next.includes("biggest"))) t = "biggest";
     if (t === "bigger" && next.includes("small")) { next = without(next, "small"); did.push("-small"); continue; }
@@ -298,12 +280,11 @@ async function change(tokens, drops, raw, instead, vague) {
     next = [...without(next, t), t];
     did.push(t);
   }
-  if (!did.length) { answer({ said: already.join(" ") || "Nothing changed.", more: /can’t find/.test(already[0] ?? "") ? ["5 minutes", "your style", "asking"] : ideas() }); return; }
+  if (!did.length) { answer({ said: already.join(" ") || "Nothing changed.", more: /can’t find/.test(already[0] ?? "") ? poppable() : ideas() }); return; }
   // With everything but the 15 second cut asked for, bring the whole page back first.
   if (next.includes("15s") && did.some((t) => t !== "15s" && !/^(dark|light|bigge|small|-)/.test(t)) && !tokens.includes("15s")) next = next.filter((t) => t !== "15s");
   const top = did.some((t) => /-first$|^15s$|^-15s$/.test(t)), moved = placeOf(did.at(-1));
   mood("focused");
-  if (!tokens.includes("still")) await fly(raw);
   const len = await set(next, { top });
   if (moved && !top) jump(moved.id, true);
   about = moved?.id ?? "";
@@ -326,10 +307,10 @@ const never = (t) => (t === "still" && still.matches ? "Your device asks for les
 /** Make these edits, and undo those. For the style card. */
 export function apply(tokens, drops, already) {
   if (!drops.length && tokens.every(has)) { answer({ said: already, more: ideas() }); return; }
-  return change(tokens.filter((t) => !has(t)), drops, "");
+  return change(tokens.filter((t) => !has(t)), drops);
 }
 
-async function toFit(target, raw, keep = []) {
+async function toFit(target, keep = []) {
   const whole = length();
   if (whole <= target + 0.5 && !(target <= 20 && !has("15s"))) { answer({ said: `It’s already ${secs(whole)}.`, more: ideas() }); return; }
   if (has("15s") && target < whole) { answer({ said: `It’s ${secs(whole)} now, and that’s as short as I can make it.`, more: ["Undo", "Undo everything"] }); return; }
@@ -338,7 +319,6 @@ async function toFit(target, raw, keep = []) {
   let next = base(keep);
   for (const t of plan) next = [...without(next, t), t];
   mood("focused");
-  await fly(raw);
   const len = await set(next, { top: true });
   mood("wow", 1500);
   const out = plan.filter((t) => /^no-(?!pauses)/.test(t)).map((t) => nameOf(t.slice(3)));
@@ -369,51 +349,49 @@ async function redo() {
 }
 
 /** Cut everything but these. The end stays: it has the download button. */
-async function only(ids, raw) {
+async function only(ids) {
   const keep = ids.filter((id) => id !== "end"), out = CUTTABLE.filter((id) => !keep.includes(id)).map((id) => `no-${id}`);
   const next = [...cut.list.filter((t) => t !== "15s" && !(CUTTABLE.includes(t.slice(3)) && t.startsWith("no-"))), ...out];
   mood("focused");
-  await fly(raw);
   const len = await set(next, { top: true });
   mood("wow", 1500);
   answer({ said: [keep.length ? `Kept ${list(keep.map(saidOf))}, and the end, which has the download button.` : "Kept the end, which has the download button.", measured(len.was, len.is)].filter(Boolean).join(" "), why: WHY.time, done: true });
 }
 
 /** Move a part one place up or down. */
-function nudge(id, by, raw) {
+function nudge(id, by) {
   const now = line(), i = now.indexOf(id), next = now[i + by];
   if (i < 0) return answer({ said: `“${nameOf(id)}” is cut from this version.`, more: [`Put ${saidOf(id)} back`] });
   if (!next || next === "end") return answer({ said: `“${nameOf(id)}” is already ${by < 0 ? "first" : "last"}.`, more: ideas() });
-  return change([`${id}-${by < 0 ? "before" : "after"}-${next === "reel" ? "how" : next}`], [], raw);
+  return change([`${id}-${by < 0 ? "before" : "after"}-${next === "reel" ? "how" : next}`], []);
 }
 /** Swap two parts. */
-function trade([a, b], raw) {
+function trade([a, b]) {
   const now = line(), [i, j] = [now.indexOf(a), now.indexOf(b)];
   if (i < 0 || j < 0) return answer({ said: `“${nameOf(i < 0 ? a : b)}” is cut from this version.`, more: [`Put ${saidOf(i < 0 ? a : b)} back`] });
   const [one, two] = i < j ? [a, b] : [b, a], prev = now[Math.max(i, j) - 1];
-  return change([`${two}-before-${one}`, ...(prev === one ? [] : [`${one}-after-${prev === "reel" ? "how" : prev}`])], [], raw, `Swapped “${nameOf(a)}” and “${nameOf(b)}”.`);
+  return change([`${two}-before-${one}`, ...(prev === one ? [] : [`${one}-after-${prev === "reel" ? "how" : prev}`])], [], `Swapped “${nameOf(a)}” and “${nameOf(b)}”.`);
 }
 /** Cut everything on one side of a part. The end stays: it has the download button. */
-function beyond(id, before, raw) {
+function beyond(id, before) {
   const now = line().flatMap((x) => (x === "reel" ? ["top", "how"].filter((y) => !has(`no-${y}`)) : x)), i = now.indexOf(id);
   if (i < 0) return answer({ said: `“${nameOf(id)}” is cut from this version.`, more: [`Put ${saidOf(id)} back`] });
   const out = (before ? now.slice(0, i) : now.slice(i + 1)).filter((x) => x !== "end");
   if (!out.length) return answer({ said: before ? "There’s nothing before it." : "Only the end comes after it, and that stays. It has the download button.", more: ideas() });
-  return change(out.map((x) => `no-${x}`), [], raw);
+  return change(out.map((x) => `no-${x}`), []);
 }
 
 /** Go to a part. Its heading gets the focus, unless you are in the middle of typing. */
 export function jump(id, typing = false) {
-  const node = id === "top" ? $("#top") : id === "reel" ? $(".gate") : id === "floor" ? $("[data-floor]") : document.getElementById(id);
+  const node = id === "top" ? $("#top") : id === "reel" ? $(".gate") : document.getElementById(id);
   if (!node) return false;
   if (node.closest("[hidden]")) return false;
-  if (id === "reel" && root.classList.contains("live")) { const how = page.items.find((i) => i.id === "how"); cutTo(how.y0 + how.el.offsetHeight - innerHeight * 1.02); return true; }
+  if (id === "reel" && root.classList.contains("live")) { cutTo(page.items.find((i) => i.id === "how").y0 + $("[data-stage]").offsetHeight * 3.68); return true; }
   if (id === "top") { cutTo(0); return true; }
-  if (id === "floor") { cutTo(node.getBoundingClientRect().bottom + scrollY - page.dockTop + 24); return true; }
   const y = node.getBoundingClientRect().top + scrollY;
-  cutTo(id === "how" && root.classList.contains("live") ? y + 2 : y - Math.min(88, innerHeight * 0.1));
+  cutTo(id === "how" && root.classList.contains("live") ? y + innerHeight * 0.1 : y - page.bar);   // where it is framed
   if (typing) return true;
-  const h = node.matches("[tabindex]") ? node : $("h2,h3", node) ?? node;
+  const h = node.matches("[tabindex]") ? node : $$("h1,h2,h3", node).find((e) => e.checkVisibility()) ?? node;
   h.setAttribute("tabindex", "-1");
   h.focus({ preventScroll: true });
   return true;
@@ -435,37 +413,37 @@ export const run = (raw) => make(raw).catch((e) => {
   answer({ said: "That one tripped me up. Try it another way.", more: ideas() });
 });
 async function make(raw) {
-  const todo = say(raw, { here: here(), about });
+  const todo = say(raw, { here: here(), about }).map((t) => (t.do === "pop" ? { do: "add", token: `pop:${popHere()}` } : t));
   const first = todo[0];
   about = "";
   if (!first) { mood("interested", 2400); answer(WONDER.none()); return; }
   if (first.do === "again") { if (asked) return run(asked); answer({ said: "Again? You haven’t asked for anything yet.", more: ideas() }); return; }
   if (/^(add|fit|only|surprise|nudge)$/.test(first.do)) asked = raw;
   if (first.do === "close") { close(); input.blur(); return; }
-  if (first.do === "swap") return trade(first.ids, raw);
-  if (first.do === "nudge") return nudge(first.id, first.by, raw);
+  if (first.do === "swap") return trade(first.ids);
+  if (first.do === "nudge") return nudge(first.id, first.by);
   if (first.do === "trim") about = first.id;
   if (first.do === "trim") return answer({ said: `I can’t shorten “${nameOf(first.id)}” on its own. I can use the short words everywhere, or take it out.`, more: ["Make it punchier", `Cut ${saidOf(first.id)}`] });
-  if (first.do === "beyond") return beyond(first.id, first.before, raw);
+  if (first.do === "beyond") return beyond(first.id, first.before);
   if (first.do === "undo") return undo(false);
   if (first.do === "redo") return redo();
-  if (first.do === "only") return only(first.ids, raw);
+  if (first.do === "only") return only(first.ids);
   if (first.do === "longer") {
-    const back = [has("15s") && "Undo everything", cut.list.some((t) => /^(no-pauses|gap-)/.test(t)) && "Put the pauses back", has("punchy") && "Put the words back", ...cut.list.filter((t) => /^no-(?!pauses)/.test(t)).map((t) => `Put ${saidOf(t.slice(3))} back`)].filter(Boolean).slice(0, 5);
+    const back = [has("15s") && "Undo everything", has("no-pauses") && "Put the pauses back", has("punchy") && "Put the words back", ...cut.list.filter((t) => /^no-(?!pauses)/.test(t)).map((t) => `Put ${saidOf(t.slice(3))} back`)].filter(Boolean).slice(0, 5);
     answer(back.length ? { said: "What goes back in?", more: back } : { said: `This is the full cut, ${secs(length())}. There’s nothing left to put back.`, more: ideas() });
     return;
   }
   if (first.do === "reset") return undo(true);
   const f = todo.find((t) => t.do === "fit");
-  if (f) return toFit(Math.max(5, f.of ? length() * f.of : f.less ? length() - f.less : f.seconds), raw, f.keep);
+  if (f) return toFit(Math.max(5, f.of ? length() * f.of : f.less ? length() - f.less : f.seconds), f.keep);
   const adds = todo.filter((t) => t.do === "add").map((t) => t.token), drops = todo.filter((t) => t.do === "drop").flatMap((t) => t.token);
   if (adds.length || drops.length) {
-    if (drops.length && !adds.length && !drops.some((d) => has(d) || (d === "no-pauses" && cut.list.some((t) => /^gap-/.test(t))))) { answer({ said: never(drops[0]), more: ideas() }); return; }
-    return change(adds, drops, raw, undefined, todo.some((t) => t.do === "wonder" && t.id === "short"));
+    if (drops.length && !adds.length && !drops.some(has)) { answer({ said: never(drops[0]), more: ideas() }); return; }
+    return change(adds, drops, undefined, todo.some((t) => t.do === "wonder" && t.id === "short"));
   }
   if (first.do === "surprise") {
-    const pool = ["pop:5 minutes", "caps", "one-word", "price-first", "no-pauses", "punchy", "bigger", theme() === "dark" ? "light" : "dark"].filter((t) => !has(t));
-    return change([pool[Math.floor(Math.random() * pool.length)]], [], raw);
+    const pool = [`pop:${popHere()}`, "caps", "one-word", "price-first", "no-pauses", "punchy", "bigger", theme() === "dark" ? "light" : "dark"].filter((t) => !has(t));
+    return change([pool[Math.floor(Math.random() * pool.length)]], []);
   }
   if (first.do === "get") { answer({ said: "It’s on the App Store, and free to start. iPhone, iOS 26 or later.", get: true }); return; }
   if (first.do === "share") return share();
@@ -492,7 +470,7 @@ async function make(raw) {
     return;
   }
   mood("interested", 2400);
-  if (first.do === "faq") { answer({ said: faq(first.id), act: ["See all the questions", visit("questions")] }); return; }
+  if (first.do === "faq") { answer({ said: faq(first.id), act: ABOUT[first.id] ? [ABOUT[first.id][0], visit(ABOUT[first.id][1])] : ["See all the questions", visit("questions")] }); return; }
   if (first.id === "spot" && CUTTABLE.includes(here())) about = here();
   if (first.do === "tell") { answer(TELL[first.id]()); return; }
   answer((WONDER[first.id] ?? WONDER.none)());
@@ -501,7 +479,7 @@ async function make(raw) {
 export function startAsk() {
   const quiet = () => { send.disabled = !input.value.trim(); };
   input.addEventListener("input", quiet);
-  const fresh = () => { result.replaceChildren(); root.removeAttribute("data-panel-get"); offer(ideas()); open(); reseat(); };
+  const fresh = () => { result.replaceChildren(); root.removeAttribute("data-panel-get"); offer(ideas()); open(); };
   const show = () => { if (panel.hidden) fresh(); };
   // On a phone the suggestions come first and the keyboard only when you want to type.
   input.addEventListener("focus", show);
@@ -534,18 +512,13 @@ export function startAsk() {
     const b = e.target.closest?.("[data-ask]");
     if (b) {
       const t = b.dataset.try && cut.list.find((x) => TOKEN[b.dataset.try].test(x));
-      if (t) { change([], [t], ""); return; }
+      if (t) { change([], [t]); return; }
       run(b.dataset.ask);
       return;
     }
     const a = e.target.closest?.('a[href^="#"]');
     if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!jump(a.hash.slice(1) || "top")) run(`show me ${a.textContent}`); return; }
     if (!panel.hidden && !e.target.closest?.("[data-dock]")) close();
-  });
-  for (const b of $$("[data-snip]")) b.addEventListener("click", () => {
-    const n = $$("[data-pause]:not([hidden])", main).indexOf(b.closest("[data-pause]")) + 1;
-    const left = page.items.filter((i) => i.pause).length;
-    change([left === 1 ? "no-pauses" : `gap-${n}`], [], "");
   });
   addEventListener("keydown", (e) => {
     const typing = e.target.closest?.("input,textarea,select,[contenteditable]");

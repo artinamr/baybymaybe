@@ -1,32 +1,34 @@
 // What the parts of the page do when you get to them: the style card you can change, the
-// price that answers you, the gap between the founders, and the pile of everything cut.
+// three kinds of video being cut, the editor's screens, and the price that answers you.
+// Everything plays once, when it can be seen, and again if you ask.
+import { LOOKS, at } from "../content/cast.mjs";
 import { CARD, LONGEST, cellAt, plan, strip } from "../content/card.mjs";
-import { FEED } from "../content/reel.mjs";
-import { PRICE, usd } from "../content/site.mjs";
-import { $, $$, mix, onFrame, still, wake } from "./loop.js";
+import { MINUTES, PRICE, usd } from "../content/site.mjs";
+import { $, $$, onFrame, still, wake } from "./loop.js";
 import { apply } from "./ask.js";
-import { cut, onCut } from "./edits.js";
-import { again as remeasure, onMeasure, page } from "./page.js";
-import { hull, outline, pebble, world } from "./physics.js";
-import { avoid, mood, near, sit } from "./rider.js";
-import { PARTS } from "./say.js";
+import { cut } from "./edits.js";
+import { again as remeasure, onMeasure } from "./page.js";
 
 /** Call fn once, the first time this much of an element is on screen. */
-const once = (el, part, fn) => { const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fn(); } }, { threshold: part, rootMargin: "0px 0px -76px 0px" }); io.observe(el); };
+const once = (el, part, fn) => {
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fn(); } }, { threshold: part, rootMargin: "-64px 0px -76px 0px" });
+  io.observe(el);
+};
 
 // ---- the style card ----------------------------------------------------------------------------
 function card() {
-  const view = $("[data-style-view]"), img = $(".sv-img", view), cap = $(".sv-cap", view), word = $("span", cap), run = $(".sv-run", view), head = $(".sv-head", view), again = $("[data-style-play]"), same = $("[data-style-same]");
-  const at = Object.fromEntries(Object.keys(CARD).map((k) => [k, 0]));
-  const value = (k) => CARD[k][at[k]][1];
-  let p = plan({ pace: value("pace"), words: value("words"), air: value("air") }), t = -1, shot = -1, said = null;
+  const view = $("[data-style-view]"), img = $(".look-i", view), cap = $(".look-c", view), word = $("span", cap), run = $(".look-run", view), head = $(".look-head", view), same = $("[data-style-same]");
+  const which = Object.fromEntries(Object.keys(CARD).map((k) => [k, 0]));
+  const value = (k) => CARD[k][which[k]][1];
+  const now = () => plan({ pace: value("pace"), words: value("words"), air: value("air") });
+  let p = now(), t = -1, shot = -1, said = null;
   const say = (s) => (value("case") === "upper" ? s.toUpperCase() : value("case") === "lower" ? s.toLowerCase() : s);
   const show = (time) => {
     const i = Math.max(0, p.clips.findLastIndex((c) => time >= c.t)), c = p.caps.find((x) => time >= x.t && time < x.t + x.d);
     if (i !== shot) { shot = i; img.style.backgroundPosition = cellAt(p.clips[i].raw); }
     const s = c ? say(c.text) : "";
     if (s !== said) { said = s; word.textContent = s; }
-    head.style.left = `${(time / LONGEST) * 100}%`;
+    head.style.setProperty("--h", (time / LONGEST).toFixed(4));
   };
   const rest = () => { t = -1; shot = -1; show(p.caps[0].t + 0.01); };
   const play = () => { if (still.matches) { rest(); return; } t = 0; shot = -1; wake(); };
@@ -38,15 +40,15 @@ function card() {
     return true;
   });
   const set = () => {
-    p = plan({ pace: value("pace"), words: value("words"), air: value("air") });
+    p = now();
     run.innerHTML = strip(p);
     cap.style.setProperty("--at", `${value("place")}%`);
     play();
   };
   const turn = (el) => {
     const k = el.dataset.pick;
-    at[k] = (at[k] + 1) % CARD[k].length;
-    const [label, , out] = CARD[k][at[k]];
+    which[k] = (which[k] + 1) % CARD[k].length;
+    const [label, , out] = CARD[k][which[k]];
     el.textContent = label;
     const o = $(`[data-out="${k}"]`);
     if (o && out) o.textContent = out;
@@ -58,10 +60,10 @@ function card() {
     el.addEventListener("click", () => turn(el));
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); turn(el); } });
   }
-  again.addEventListener("click", play);
+  $("[data-style-play]").addEventListener("click", play);
   // Cut this page the way the card says: its headlines are its captions.
   same.addEventListener("click", () => {
-    const want = Object.keys(CARD).flatMap((k) => CARD[k][at[k]][3]);
+    const want = Object.keys(CARD).flatMap((k) => CARD[k][which[k]][3]);
     const off = Object.values(CARD).flatMap((v) => v.flatMap((o) => o[3])).filter((x) => !want.includes(x) && cut.list.includes(x));
     apply(want, off, "This page is already cut the way the card says.");
   });
@@ -69,151 +71,96 @@ function card() {
   once(view, 0.6, play);
 }
 
+// ---- talk, voiceover, montage --------------------------------------------------------------------
+const LASTS = { talk: 3.6, voice: 4, song: 3.2 };       // seconds each of them plays for
+function kinds() {
+  const all = $$("[data-kind]").map((el) => {
+    const row = $(".k-row", el), clips = $$("b", row), head = $(".kind-h", el), img = $(".kind-i", el);
+    const cells = el.dataset.cells.split(" ").map(Number), long = LASTS[el.dataset.kind];
+    let t = null, on = -1, wide = 0, starts = [];
+    onMeasure(() => { wide = row.offsetWidth; starts = clips.map((b) => b.offsetLeft - row.offsetLeft); });
+    const put = (f) => {
+      const x = f * wide, i = Math.max(0, starts.findLastIndex((from) => x >= from));
+      head.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+      if (i === on) return;
+      on = i;
+      img.style.backgroundPosition = at("upright", cells[i % cells.length]);
+      img.style.setProperty("--fy", LOOKS[cells[i % cells.length]]);
+      clips.forEach((b, j) => b.toggleAttribute("data-on", j === i));
+    };
+    const play = () => { if (still.matches || t !== null) return; t = 0; wake(); };
+    onFrame((_, dt) => {
+      if (t === null) return false;
+      t += dt;
+      if (t >= long) { t = null; put(0); return false; }
+      put(t / long);
+      return true;
+    });
+    put(0);
+    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") play(); });
+    el.addEventListener("click", play);
+    return [el, play];
+  });
+  // Side by side they start together. On a phone they are a row you swipe, and each starts
+  // when it gets there.
+  for (const [el, play] of all) once($(".kind-v", el), 0.7, play);
+  const row = $(".kinds"), swipe = matchMedia("(max-width: 699px)"), keys = () => { if (swipe.matches) row.tabIndex = 0; else row.removeAttribute("tabindex"); };
+  swipe.addEventListener("change", keys);
+  keys();
+}
+
+// ---- the editor's screens --------------------------------------------------------------------------
+function editor() {
+  const tabs = $$("[data-tab]"), screens = $$("[data-screens] img");
+  tabs.forEach((b, i) => b.addEventListener("click", () => {
+    tabs.forEach((x, j) => { if (i === j) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current"); });
+    screens.forEach((x, j) => x.toggleAttribute("data-on", i === j));
+    remeasure();
+  }));
+}
+
 // ---- the price ------------------------------------------------------------------------------------
+const long = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 function price() {
-  const box = $("[data-slide]"), n = $("#n"), out = $("[data-n]"), says = $("[data-answer]"), stones = $$(".stones i", box), plans = $$("[data-plan]");
+  const box = $("[data-calc]"), n = $("#n"), m = $("#m"), then = $('[data-bar="then"]'), plans = $$("[data-plan]");
   const each = (v) => { const c = Math.round((PRICE.pro / v) * 100); return c >= 100 ? usd(c / 100) : `${c} cents`; };
-  let ride = 0, last = "";
+  const text = (s, v) => { const el = $(s); if (el.textContent !== v) el.textContent = v; };
+  const fill = (el) => el.style.setProperty("--f", `${((el.value - el.min) / (el.max - el.min)) * 100}%`);
+  let read = "";
   const put = () => {
-    const v = Number(n.value), pro = v > PRICE.freeVideos;
-    out.textContent = v;
-    n.style.setProperty("--f", `${((v - 1) / 59) * 100}%`);
-    stones.forEach((s, i) => { s.toggleAttribute("data-on", i < v); s.toggleAttribute("data-free", i < Math.min(v, PRICE.freeVideos)); });
-    plans.forEach((p) => p.toggleAttribute("data-on", p.dataset.plan === (pro ? "pro" : "free")));
-    const s = !pro ? "Free covers that. You pay nothing." : v <= PRICE.proVideos ? `That’s Pro, ${usd(PRICE.pro)} a month. About ${each(v)} a video.` : `Pro stops at ${PRICE.proVideos} AI videos a month. Editing by hand has no limit.`;
-    if (s !== last) { says.textContent = last = s; remeasure(); }
+    const v = Number(n.value), min = Number(m.value), pro = v > PRICE.freeVideos;
+    text("[data-n]", String(v));
+    text("[data-m]", long(min));
+    text("[data-now-h]", long(v * min));
+    text("[data-then-h]", long(v * MINUTES));
+    text("[data-back]", long(v * (min - MINUTES)));
+    then.style.setProperty("--k", (MINUTES / min).toFixed(4));
+    fill(n);
+    fill(m);
+    for (const p of plans) {
+      const mine = p.dataset.plan === (pro ? "pro" : "free"), s = $(".this", p);
+      p.toggleAttribute("data-on", mine);
+      s.hidden = !mine;
+      s.textContent = !mine ? "" : pro ? `Your ${v} a month, at about ${each(v)} each.` : `Your ${v} a month, for nothing.`;
+    }
     n.setAttribute("aria-valuetext", `${v} video${v === 1 ? "" : "s"} a month`);
+    m.setAttribute("aria-valuetext", long(min));
+    // "$2.50" is one word and "40 cents" is two: the page takes longer to read.
+    const words = String(box.textContent.split(/\s+/).length + $(".plan[data-on] .this").textContent.split(/\s+/).length);
+    if (read && words !== read) remeasure();
+    read = words;
   };
   box.hidden = false;
+  n.addEventListener("input", put);
+  m.addEventListener("input", put);
   put();
-  let timer = 0;
-  // He comes and sits on the stone you are moving.
-  const on = () => { ride = 1; clearTimeout(timer); timer = setTimeout(() => { ride = 0; wake(); }, 2600); wake(); };
-  n.addEventListener("input", () => { put(); on(); });
-  n.addEventListener("pointerdown", on);
-  sit("slider", 2, (leaving) => {
-    if ((!ride && !leaving) || box.closest("[hidden]")) return null;
-    const r = n.getBoundingClientRect(), y = r.top + r.height / 2 - 16;
-    return near(y, 0.86) ? { x: r.left + 22 + (r.width - 44) * ((n.value - 1) / 59), y, s: 0.86, mood: "focused", page: true } : null;
-  });
-}
-
-// ---- 11,000 km --------------------------------------------------------------------------------------
-function gap() {
-  const far = $("[data-far]"), a = $(".who-a", far), b = $(".who-b", far);
-  const lay = () => {
-    if (far.closest("[hidden]")) return;
-    const W = far.offsetWidth, w = a.offsetWidth * (innerWidth < 900 ? 0.6 : 1);
-    for (const [k, v] of [["who", $("img", a).offsetHeight], ["away", W - b.offsetLeft - b.offsetWidth], ["from", w], ["to", W - w]]) far.style.setProperty(`--${k}`, `${v}px`);
-  };
-  onMeasure(lay);
-  lay();
-  once(a, 0.85, () => { lay(); far.dataset.seen = ""; mood("wow", 1400); });
-}
-
-// ---- the floor -------------------------------------------------------------------------------------------
-// Everything this page cut, in a pile you can poke: the two stumbles from the headline, the
-// tries that broke off, the pauses, and whatever you cut yourself.
-function floor() {
-  const box = $("[data-floor]"), note = $("p", box), drops = $(".drop", box);
-  if (!box) return;
-  let pile = null, stones = [], seen = false, held = null, top = 0, left = 0, W = 0, H = 0, edge = 0, sleepy = true;
-  const wide = () => W >= 900;
-  const label = (t, cls = "") => { const b = document.createElement("b"); b.textContent = t; if (cls) b.className = cls; drops.append(b); return b; };
-  /** One of his tries, as a stone: the same outline for the eye and for the physics. */
-  const photo = (raw, seed) => {
-    const w = wide() ? 150 : 98, h = (w * 184) / 252, b = label("", "try"), s = pebble(seed);
-    b.style.cssText = `width:${w}px;height:${h}px;background-position:${cellAt(raw)};clip-path:polygon(${outline(s, w / 2, h / 2, 44).map(([x, y]) => `${(x + w / 2).toFixed(1)}px ${(y + h / 2).toFixed(1)}px`).join(",")})`;
-    b._pts = outline(s, w / 2, h / 2);
-    return b;
-  };
-  const drop = (el, x, y, a = 0) => {
-    const w = el.offsetWidth / 2, h = el.offsetHeight / 2, c = Math.min(h, 20) * 0.5;
-    const pts = el._pts ?? hull([[-w + c, -h], [w - c, -h], [w, -h + c], [w, h - c], [w - c, h], [-w + c, h], [-w, h - c], [-w, -h + c]]);
-    const body = pile.add({ pts, x, y, a, el, density: 0.7, upright: el._pts ? 0 : 70 });
-    stones.push(body);
-    return body;
-  };
-  const build = () => {
-    for (const s of stones) s.el?.remove();
-    stones = [];
-    W = box.clientWidth;
-    let seed = 5;
-    const rnd = () => ((seed = (seed * 48271) % 2147483647) - 1) / 2147483646;
-    const mine = cut.list.filter((t) => /^no-(?!pauses)/.test(t)).map((t) => PARTS[t.slice(3)].said).sort((a, b) => / and /.test(b) - / and /.test(a));
-    const gone = cut.list.includes("no-pauses") ? 7 : cut.list.filter((t) => /^gap-/.test(t)).length;
-    const tries = FEED.filter((f) => f.say && !f.good);
-    const make = [...tries.map((f, i) => () => photo(f.raw, 20 + i)), () => label("um,", "word"), () => label("like,", "word"), ...Array(gone).fill(() => label("1.2 s", "gone")), ...mine.map((t) => () => label(t, "mine"))];
-    const list = ["2 stumbles", `${tries.length} tries that broke off`, gone && `${gone} pause${gone === 1 ? "" : "s"} you took out`, ...mine].filter(Boolean);
-    note.textContent = `Cut from this page: ${list.slice(0, -1).join(", ")} and ${list.at(-1)}.`;
-    // Nothing falls across the words: it all comes out from under them. And the more there is,
-    // the taller the floor, so the pile never reaches them either.
-    edge = note.offsetTop + note.offsetHeight + 8;
-    drops.style.clipPath = `inset(${edge}px 0 0)`;
-    const all = make.map((fn) => fn()), room = all.reduce((n, el) => n + el.offsetWidth * el.offsetHeight, 0) / (W * (wide() ? 0.52 : 0.92)) / 0.72;
-    box.style.minHeight = `${Math.min(560, Math.round(note.offsetTop + note.offsetHeight + 56 + room))}px`;
-    H = box.clientHeight;
-    pile = world({ gravity: 2400, friction: 0.6 });
-    pile.wall(0, -1, -H); pile.wall(1, 0, 6); pile.wall(-1, 0, -W + 6);
-    all.forEach((el, i) => drop(el, mix(wide() ? 0.13 : 0.18, wide() ? 0.6 : 0.82, (i * 0.618 + rnd() * 0.16) % 1) * W, -70 - i * 84, (rnd() - 0.5) * 1.1));
-    sleepy = false;
-    // With less motion it is simply there, already fallen.
-    if (still.matches) { for (let i = 0; i < 1500 && !pile.asleep; i++) pile.tick(1 / 120); put(); sleepy = true; }
-    wake();
-  };
-  const put = () => { for (const s of stones) s.el.style.transform = `translate(${(s.x - s.el.offsetWidth / 2).toFixed(1)}px, ${(s.y - s.el.offsetHeight / 2).toFixed(1)}px) rotate(${s.a.toFixed(4)}rad)`; };
-  const place = () => { const r = box.getBoundingClientRect(); top = r.top; left = r.left; };
-  // He gets out of the way of these as they fall, not only once they have landed.
-  avoid(() => {
-    if (!pile || !box.offsetParent) return [];
-    place();
-    if (top > innerHeight || top + H < 0) return [];
-    return stones.map(({ wp }) => {
-      const x = wp.map((p) => p[0]), y = wp.map((p) => p[1]);
-      return [left + Math.min(...x), top + Math.max(edge, Math.min(...y)), left + Math.max(...x), top + Math.max(...y)];
-    }).filter(([, t, , b]) => b > t);
-  });
-  onFrame((_, dt) => {
-    if (!pile || sleepy) return false;
-    const on = pile.tick(dt);
-    put();
-    if (!on) sleepy = true;
-    return on;
-  });
-  once(box, 0.35, () => { seen = true; build(); });
-  onCut(() => { if (seen) build(); });
-  let w0 = innerWidth;
-  onMeasure(() => { if (seen && innerWidth !== w0) build(); w0 = innerWidth; });
-
-  box.addEventListener("pointerdown", (e) => {
-    if (!pile || e.button) return;
-    place();
-    const s = pile.at(e.clientX - left, e.clientY - top, 4);
-    if (!s) return;
-    if (e.pointerType === "mouse") { e.preventDefault(); held = s; pile.grab(s, e.clientX - left, e.clientY - top); box.setPointerCapture(e.pointerId); }
-    else { s.vy -= 520; s.w += (s.x > e.clientX - left ? 1 : -1) * 4; pile.wake(); }
-    sleepy = false;
-    wake();
-  });
-  box.addEventListener("pointermove", (e) => { if (held) { place(); held.hold.x = e.clientX - left; held.hold.y = Math.max(edge + 14, e.clientY - top); pile.wake(); sleepy = false; wake(); } });
-  const let_go = () => { if (held) { held.hold = null; held = null; pile.wake(); sleepy = false; wake(); } };
-  box.addEventListener("pointerup", let_go);
-  box.addEventListener("pointercancel", let_go);
 }
 
 export function startSections() {
   card();
+  kinds();
+  editor();
   price();
-  const w = $("[data-wont]");
-  once(w, 0.3, () => { w.dataset.seen = ""; });
-  gap();
-  floor();
-  // At the end he sits on the code you point your phone at.
-  const code = $("[data-scan]");
-  sit("code", 1, () => {
-    if (!code.offsetParent) return null;
-    const r = code.getBoundingClientRect();
-    return near(r.top + 2, 1.3) ? { x: r.left + r.width / 2, y: r.top + 2, s: 1.3, mood: "happy", page: true } : null;
-  });
-  once($("#end"), 0.5, () => mood("wow", 1600));
+  const far = $(".far");
+  once(far, 0.6, () => { far.dataset.seen = ""; });
 }

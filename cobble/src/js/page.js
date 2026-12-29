@@ -2,14 +2,15 @@
 // 6 a second, plus a fixed time for what there is to watch (data-fixed). An empty gap between
 // two sections is a pause, and a pause lasts 1.2 seconds. Those numbers are what the ask bar
 // reports, and Play plays the page in exactly that time.
-import { $, $$, clamp } from "./loop.js";
+import { $, $$, clamp, scrollNow } from "./loop.js";
 
 export const WORDS_A_SECOND = 6;
 export const GAP = 1.2;
 export const main = $("#main");
-export const page = { clips: [], items: [], total: 0, speed: 1, vh: innerHeight, vw: innerWidth, max: 0, dockTop: innerHeight, y: scrollY };
+export const page = { clips: [], items: [], total: 0, speed: 1, vh: innerHeight, vw: innerWidth, max: 0, bar: 0, dockTop: innerHeight };
 
-const SKIP = ".sr,[hidden],[aria-hidden='true'],svg,script,style,button,.credit";
+// The film's words are read while the clips run, so its fixed time covers them.
+const SKIP = ".sr,[hidden],[aria-hidden='true'],svg,script,style,button,.credit,html.live .beats";
 /** Words a reader can see in an element, right now. */
 export function words(el) {
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
@@ -27,7 +28,7 @@ export function words(el) {
 
 // The parts and the gaps that are on the page, and how long each of them lasts.
 const shown = () => $$("[data-clip],[data-pause]", main).filter((el) => !el.closest("[hidden]"));
-const closed = (el) => el.hasAttribute("data-pause") && (document.documentElement.dataset.pauses === "cut" || el.hasAttribute("data-cut"));
+const closed = (el) => el.hasAttribute("data-pause") && document.documentElement.dataset.pauses === "cut";
 const lasts = (el) => (closed(el) ? 0 : el.hasAttribute("data-pause") ? GAP : Number(el.dataset.fixed) + words(el) / WORDS_A_SECOND);
 /** How long the page is as it stands. Nothing has to be laid out to know that. */
 export const length = () => shown().reduce((t, el) => t + lasts(el), 0) / page.speed;
@@ -41,10 +42,10 @@ export function measure(quiet) {
   const vh = innerHeight, y = scrollY;
   page.vh = vh;
   page.vw = document.documentElement.clientWidth;
-  page.y = y;
   page.max = Math.max(0, document.documentElement.scrollHeight - vh);
+  page.bar = $("[data-top]")?.offsetHeight ?? 0;
   const dock = $("[data-dock]");
-  page.dockTop = dock && !dock.hidden ? vh - dock.offsetHeight : vh;
+  page.dockTop = dock && !dock.hidden ? dock.offsetTop : vh;
   const items = shown().filter((el) => !closed(el)).map((el) => {
     const pause = el.hasAttribute("data-pause"), top = el.getBoundingClientRect().top + y;
     return { el, pause, id: pause ? "" : el.id || "top", name: el.dataset.clip ?? "", brief: el.dataset.brief ?? "", y0: top, bottom: top + el.offsetHeight, seconds: lasts(el) };
@@ -82,7 +83,7 @@ export const scrollAt = (time) => {
 export const clipAt = (time) => page.clips.findLast((c) => time >= c.t0 - 0.001) ?? page.clips[0];
 
 /** Go to a scroll position at once, the way one clip cuts to the next. */
-export const cutTo = (y) => scrollTo({ top: Math.max(0, y), behavior: "instant" });
+export const cutTo = (y) => scrollNow(Math.max(0, y));
 
 /** Do something that changes the layout without the part being read moving away. */
 export function holding(fn) {

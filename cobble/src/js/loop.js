@@ -5,8 +5,13 @@ const parts = [];
 let raf = 0, last = 0;
 export const onFrame = (fn, last = 0) => { fn.last = last; parts.push(fn); parts.sort((a, b) => a.last - b.last); };
 export const wake = () => { raf ||= requestAnimationFrame(run); };
+/** How far down the page you are. It is asked once, as a frame starts: asked again after
+ *  something has moved, the browser would have to lay the page out to answer. */
+export const view = { y: scrollY };
+export const scrollNow = (y) => { scrollTo({ top: y, behavior: "instant" }); view.y = y; };
 function run(now) {
   raf = 0;
+  view.y = scrollY;
   const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
   let more = false;

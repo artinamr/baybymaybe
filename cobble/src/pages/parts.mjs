@@ -51,32 +51,39 @@ export const bigCob = (mood, id = "m") =>
   line("M139 20 L152 35 L141 50", 3.8) + face(3.8)[mood] + `</svg>`;
 
 // ---- text --------------------------------------------------------------------------------
-/** A headline, word by word, so it can be re-cut (one word a line, three words a line). */
-export const words = (s) => s.split(" ").map((w) => `<span class="w">${esc(w)}</span>`).join(" ");
+/** A headline, word by word, so it can be re-cut (one word a line, three words a line).
+ *  Words joined with ~ stay on the same line. */
+export const words = (s) => s.split(/([ ~])/).map((w) => (w === " " ? w : w === "~" ? "&nbsp;" : `<span class="w">${esc(w)}</span>`)).join("");
+/** The same for a headline kept as plain text: ~ is a space that doesn't break. */
+export const tied = (s) => esc(s).replace(/~/g, "&nbsp;");
 /** Text with a shorter cut kept beside it. */
 export const both = (long, short) => `data-short="${esc(short)}">${long}`;
 
 export const getButton = (cls = "btn", label = CTA) => `<a class="${cls}" href="${APP_STORE}" data-get>${label}</a>`;
 
-export const top = (home) => `<header class="top">
+const NAV = [["how", "How it works"], ["kinds", "What it makes"], ["price", "Price"], ["questions", "Questions"]];
+export const top = (home) => `<header class="top" data-top>
   <a class="mark" href="${home ? "#top" : "{{base}}"}" aria-label="Cobble${home ? ", top of the page" : ", home page"}">cobble</a>
   <nav aria-label="Main">
-    <a href="${home ? "" : "{{base}}"}#how">How it works</a>
-    <a href="${home ? "" : "{{base}}"}#price">Price</a>
-    <a href="${home ? "" : "{{base}}"}#questions">Questions</a>
+    ${NAV.map(([id, name]) => `<a href="${home ? "" : "{{base}}"}#${id}">${name}</a>`).join("\n    ")}
   </nav>
+  <div class="way">
+    <a class="btn" href="${APP_STORE}">Get the app</a>
+    ${home ? `<div class="way-qr" aria-hidden="true"><div>{{qr}}</div><p>Point your iPhone here</p></div>` : ""}
+  </div>
 </header>`;
 
 export const footer = (credit = "") => `<footer class="foot">
   <div class="wrap">
     <div class="foot-row">
       <nav aria-label="Footer">
+        <a href="{{base}}support">Support</a>
         <a href="{{base}}privacy">Privacy</a>
         <a href="{{base}}terms">Terms</a>
         <a href="{{base}}delete-data">Delete my data</a>
-        <a href="{{base}}support">Support</a>
         <a href="${LINKS.instagram}" rel="noopener">Instagram</a>
         <a href="${LINKS.x}" rel="noopener">X</a>
+        <a href="${LINKS.youtube}" rel="noopener">YouTube</a>
       </nav>
       <fieldset class="themes" hidden>
         <legend class="sr">Colours</legend>
@@ -84,10 +91,12 @@ export const footer = (credit = "") => `<footer class="foot">
         <button type="button" data-theme-pick="dark">Dark</button>
       </fieldset>
     </div>
-    ${credit}
-    <p class="made">Engineered by <a href="${LINKS.nerodyn}" rel="noopener">Nerodyn</a></p>
+    <div class="giant" aria-hidden="true" data-giant><p>cobble</p></div>
+    <div class="foot-row foot-by">
+      <p class="made">Engineered by <a href="${LINKS.nerodyn}" rel="noopener">Nerodyn</a></p>
+      ${credit}
+    </div>
   </div>
-  <div class="giant" aria-hidden="true"><span>cobble</span></div>
 </footer>`;
 
 // ---- the document ---------------------------------------------------------------------------
@@ -118,7 +127,7 @@ ${index ? `<link rel="canonical" href="${url}${path}">` : `<meta name="robots" c
 <meta property="og:image" content="${url}/${image}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Cobble: edit a video in 5 minutes, in your style. A pile of clips, and the finished reel.">
+<meta property="og:image:alt" content="Film it. Cobble edits it. A wall of clips around the finished reel.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="{{base}}fonts/nunito-900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{base}}fonts/geist-sans-400.woff2" as="font" type="font/woff2" crossorigin>

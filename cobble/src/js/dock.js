@@ -1,27 +1,13 @@
 // The dock: this page as a timeline, a playhead that is your scroll, and Play.
-import { $, $$, clamp, onFrame, wake, wide } from "./loop.js";
+import { $, clamp, onFrame, view, wake } from "./loop.js";
 import { clipAt, clock, cutTo, onMeasure, page, scrollAt, timeAt } from "./page.js";
-import { clear, mood, sit } from "./rider.js";
+import { mood } from "./rider.js";
 
-const root = document.documentElement;
 const dock = $("[data-dock]"), track = $("[data-track]"), strip = $("[data-clips]"), head = $("[data-head]");
-const now = $("[data-now]"), total = $("[data-total]"), button = $("[data-play]");
-let blocks = new Map(), width = 1, left = 0, shown = -1, said = "", current = null;
+const now = $("[data-now]"), total = $("[data-total]"), button = $("[data-play]"), rider = $("[data-rider]");
+let blocks = new Map(), width = 1, left = 0, shown = -1, said = "", current = null, leant = 0;
 
 // ---- the clips ------------------------------------------------------------------------
-/** A clip carries its name if there is room, a word of it if not, or nothing: half a word is
- *  worse than a plain clip. The whole name is on it for a screen reader, and under the pointer. */
-const pen = document.createElement("canvas").getContext("2d");
-function label(b, it) {
-  const css = getComputedStyle(b), room = ((it.t1 - it.t0) / page.total) * width - 2;
-  pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
-  const wide = (s) => pen.measureText(s).width;
-  const s = [it.name, it.brief].find((n) => n && wide(n) + 10 <= room) ?? "";
-  b.firstChild.textContent = s;
-  b.firstChild.style.paddingLeft = `${Math.min(11, (room - wide(s)) / 2 + 1).toFixed(1)}px`;
-  const also = s && !it.name.toLowerCase().includes(s.toLowerCase()) ? `${s}: ` : "";
-  b.setAttribute("aria-label", `${also}${it.name}, ${Math.round(it.seconds / page.speed)} seconds`);
-}
 function draw() {
   const box = track.getBoundingClientRect();
   width = box.width; left = box.left;
@@ -33,18 +19,14 @@ function draw() {
     let b = blocks.get(key);
     if (!b) {
       b = document.createElement(it.pause ? "i" : "a");
-      if (!it.pause) {
-        b.href = `#${it.id}`;
-        b.draggable = false;
-        b.append(document.createElement("span"));
-      }
+      if (!it.pause) { b.href = `#${it.id}`; b.draggable = false; }
       strip.append(b);
       blocks.set(key, b);
     }
     b.style.left = `${(it.t0 / page.total) * 100}%`;
     b.style.width = `${((it.t1 - it.t0) / page.total) * 100}%`;
     b.dataset.on = "";
-    if (!it.pause) label(b, it);
+    if (!it.pause) b.setAttribute("aria-label", `${it.name}, ${Math.round(it.seconds / page.speed)} seconds`);
   }
   for (const [key, b] of blocks) if (!seen.has(key)) { delete b.dataset.on; b.style.width = "0%"; b.tabIndex = -1; } else b.removeAttribute("tabindex");
   // Tab order follows the page, not the order the blocks were made in.
@@ -56,17 +38,15 @@ function draw() {
 }
 
 // ---- the name and the time under the pointer --------------------------------------------
-const tip = $("[data-tip]"), rider = $("[data-rider]");
-function point(x, t = clamp((x - left) / width) * page.total, held = false) {
+const tip = $("[data-tip]");
+function point(x, t = clamp((x - left) / width) * page.total) {
   const c = clipAt(t);
   if (!c) return;
   tip.firstChild.textContent = c.name;
   tip.lastChild.textContent = clock(t / page.speed);
   tip.hidden = false;
-  const half = tip.offsetWidth / 2, at = clamp(x, half + 12, page.vw - half - 12), r = rider.getBoundingClientRect();
-  tip.style.left = `${(at - left).toFixed(1)}px`;
-  // Not on top of him.
-  tip.toggleAttribute("data-up", held || (!rider.hidden && r.bottom > page.dockTop - 12 && r.right > at - half - 4 && r.left < at + half + 4));
+  const half = tip.offsetWidth / 2;
+  tip.style.left = `${(clamp(x, half + 12, page.vw - half - 12) - left).toFixed(1)}px`;
 }
 const unpoint = () => { tip.hidden = true; };
 
@@ -89,37 +69,22 @@ addEventListener("wheel", stop, { passive: true });
 addEventListener("touchmove", stop, { passive: true });
 addEventListener("keydown", (e) => { if (/^(Arrow|Page|Home|End)/.test(e.key) || (e.key === " " && e.target === document.body)) stop(); });
 
-const seat = () => ({ x: clamp(left + shown * width, wide.matches ? left : 25, page.vw - 25), y: page.dockTop + (wide.matches ? 1 : -1), shy: true, cover: true });
-/** With an answer open he sits on the answer, in the nearest spot where he covers nothing. He
- *  looks for one when the answer comes and when the page has changed, not while you scroll. */
-const panel = $("[data-panel]");
-let place = null, last = null;
-/** Look for a place again, as near as possible to the one he has. */
-export const reseat = () => { last = place ?? last; place = null; };
-const onPanel = () => {
-  if (dock.hidden || panel.hidden) { place = last = null; return null; }
-  const r = panel.getBoundingClientRect(), a = r.left + 44, b = r.right - 44;
-  const y = dock.getBoundingClientRect().top - (wide.matches ? 18 : 14) - panel.offsetHeight + 1;       // once it has risen
-  place ??= Math.round(clear(clamp(last ?? seat().x, a, b), a, b, y));
-  return { ...seat(), x: place, y: r.top + 1, spot: place };
-};
-
 export function dockTick(_, dt) {
-  page.y = scrollY;
   if (playing) {
-    if (Math.abs(scrollY - put) > 4) stop();
+    if (Math.abs(view.y - put) > 4) stop();
     else {
       at += dt * page.speed;
-      cutTo(scrollAt(at));
-      put = page.y = scrollY;
+      cutTo(put = scrollAt(at));
       if (at >= page.total) stop();
     }
   }
-  const t = playing ? at : timeAt(page.y);
+  const t = playing ? at : timeAt(view.y);
   const f = clamp(t / (page.total || 1));
   if (Math.abs(f - shown) > 0.00005) {
     shown = f;
-    head.style.transform = `translateX(${(f * width).toFixed(2)}px)`;
+    const x = f * width, lean = left < 8 ? clamp(x, 22, width - 22) - x : 0;       // on a phone the track runs edge to edge
+    head.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+    if (lean !== leant) rider.style.translate = `${(leant = lean).toFixed(1)}px 0`;
     const s = clock(t / page.speed);
     if (s !== said) now.textContent = said = s;
     const c = clipAt(t);
@@ -135,10 +100,7 @@ export function dockTick(_, dt) {
 export function startDock() {
   dock.hidden = false;
   onMeasure(draw);
-  onMeasure(reseat);
   onFrame(dockTick);
-  sit("dock", 0, () => (dock.hidden ? null : seat()));
-  sit("panel", 0.5, onPanel);
   button.addEventListener("click", () => play());
 
   // Drag along the timeline to go anywhere on the page.
@@ -150,10 +112,10 @@ export function startDock() {
     drag = true; moved = false;
     track.setPointerCapture(e.pointerId);
     to(e);
-    point(e.clientX, undefined, true);
+    point(e.clientX);
     mood("focused");
   });
-  track.addEventListener("pointermove", (e) => { if (drag) { moved = true; to(e); } point(e.clientX, undefined, drag); });
+  track.addEventListener("pointermove", (e) => { if (drag) { moved = true; to(e); } point(e.clientX); });
   const end = (e) => { if (drag) { drag = false; mood("happy"); } if (e.pointerType !== "mouse") unpoint(); };
   track.addEventListener("pointerup", end);
   track.addEventListener("pointercancel", end);
@@ -166,18 +128,9 @@ export function startDock() {
   // A click with a pointer has already moved the playhead there; Enter on a clip goes to its start.
   strip.addEventListener("click", (e) => { if (e.detail > 0 || moved) { e.preventDefault(); e.stopPropagation(); } });
 
-  // Only one solid orange button at a time: this one waits until the page's own is out of view.
-  const mains = $$("[data-get]", $("#main"));
-  const inView = new Set();
-  const watch = new IntersectionObserver((list) => {
-    for (const e of list) { if (e.isIntersecting) inView.add(e.target); else inView.delete(e.target); }
-    root.toggleAttribute("data-dock-get", inView.size === 0);
-  }, { rootMargin: "0px 0px -76px 0px" });
-  mains.forEach((m) => watch.observe(m));
-
   // On an iPhone the keyboard slides over the page instead of making room.
   const vv = window.visualViewport;
-  const lift = () => { const up = vv.scale > 1.01 ? 0 : innerHeight - vv.height - vv.offsetTop; dock.style.translate = up > 80 ? `0 ${-up}px` : ""; };
+  const lift = () => { const up = vv.scale > 1.01 ? 0 : innerHeight - vv.height - vv.offsetTop; dock.style.marginBottom = up > 80 ? `${up}px` : ""; };
   vv?.addEventListener("resize", lift);
   vv?.addEventListener("scroll", lift);
 }

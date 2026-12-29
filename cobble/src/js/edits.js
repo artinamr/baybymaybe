@@ -4,7 +4,6 @@
 // the page is a link. Nothing is stored.
 import { $, $$, still } from "./loop.js";
 import { cutTo, holding, length, main, measure, page } from "./page.js";
-import { forget, remember } from "./rider.js";
 import { setTheme, theme } from "./theme.js";
 import { isEdit, orderOf, without } from "./tokens.js";
 
@@ -16,13 +15,14 @@ const SIZE = { small: 0.86, bigger: 1.18, biggest: 1.36 };
 // ---- drawing a cut ---------------------------------------------------------------------------
 const long = new Map();
 for (const el of $$("[data-short]")) long.set(el, el.innerHTML);
-const wrap = (s) => s.split(" ").map((w) => `<span class="w">${w.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>`).join(" ");
-const plain = (s) => s.toLowerCase().replace(/[’]/g, "'").replace(/[^\p{L}\p{N}' ]/gu, "").trim();
+const wrap = (s) => s.split(/([ \u00a0])/).map((w) => (/^[ \u00a0]$/.test(w) ? w : `<span class="w">${w.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>`)).join("");
+const plain = (s) => s.toLowerCase().replace(/\u00a0/g, " ").replace(/[’]/g, "'").replace(/[^\p{L}\p{N}' ]/gu, "").trim();
 
-function text(short, pop) {
+function text(short, pop, big) {
   for (const [el, html] of long) {
     const s = el.dataset.short;
-    const want = !short ? html : el.id === "h1" ? s.split("|").map((l) => `<span class="ln">${l}</span>`).join("") : el.hasAttribute("data-h") ? wrap(s) : s;
+    let want = !short ? html : el.id === "h1" ? s.split("|").map((l) => `<span class="ln">${l}</span>`).join("") : el.hasAttribute("data-h") ? wrap(s) : s;
+    if (big && el.hasAttribute("data-h") && !el.closest(".beat")) want = want.replace(/&nbsp;|\u00a0/g, " ");   // bigger words need every place to break
     if (el.innerHTML !== want) el.innerHTML = want;
   }
   delete root.dataset.pop;
@@ -65,7 +65,7 @@ export function draw(list) {
   root.toggleAttribute("data-punchy", has("punchy"));
   if (has("no-pauses")) root.dataset.pauses = "cut"; else delete root.dataset.pauses;
   page.speed = has("fastest") ? 2 : has("faster") ? 1.5 : has("slower") ? 0.75 : 1;
-  text(has("punchy"), list.find((t) => t.startsWith("pop:"))?.slice(4));
+  text(has("punchy"), list.find((t) => t.startsWith("pop:"))?.slice(4), has("bigger") || has("biggest"));
 
   // The order of the parts, and which are in
   const order = orderOf(list), front = order.indexOf("reel");
@@ -74,6 +74,7 @@ export function draw(list) {
   const intro = $(".intro"), how = $("#how");
   intro.hidden = gone.has("top");
   how.hidden = gone.has("how");
+  reel.toggleAttribute("data-no-top", intro.hidden);
   let before = null, n = 0;
   const line = [];
   for (const el of parts) {
@@ -83,7 +84,8 @@ export function draw(list) {
     line.push(el);
     before = el;
   }
-  pauses.forEach((p, i) => { p.hidden = i >= n; p.toggleAttribute("data-cut", list.includes(`gap-${i + 1}`)); });
+  pauses.forEach((p, i) => { p.hidden = i >= n; });
+  for (const el of parts) el.toggleAttribute("data-lead", el === line[0]);
   fifteen.hidden = !only;
   // Everything moves around the film, never the film itself, so what is playing keeps playing.
   const want = [...line, ...parts.filter((p) => p.hidden), ...pauses.slice(n), fifteen];
@@ -125,36 +127,22 @@ export const link = () => location.href;
 // The orange line crosses the page and the new cut is behind it. Where the browser can't show
 // two versions at once the page just changes.
 let busy = null;
-function fringe() {
-  // 14 columns of dots, from solid to nothing: the edge of the wipe.
-  const c = document.createElement("canvas"), s = 2, cell = 9, cols = 14;
-  c.width = cols * cell * s; c.height = cell * s;
-  const g = c.getContext("2d");
-  g.scale(s, s);
-  for (let i = 0; i < cols; i++) {
-    const r = (1 - (i + 0.5) / cols) * cell * 0.74;
-    g.beginPath();
-    for (const [dx, dy] of [[0, 0], [-cell, 0], [cell, 0], [0, -cell], [0, cell]]) { g.moveTo(i * cell + cell / 2 + dx + r, cell / 2 + dy); g.arc(i * cell + cell / 2 + dx, cell / 2 + dy, r, 0, 7); }
-    g.fill();
-  }
-  root.style.setProperty("--fringe", `url(${c.toDataURL()})`);
-}
 export async function wipe(change, back = false) {
   if (still.matches || document.hidden || !document.startViewTransition) { change(); return; }
   if (busy) { busy.skipTransition(); await busy.finished.catch(() => {}); }
-  if (!root.style.getPropertyValue("--fringe")) fringe();
+  const name = (n) => root.style.setProperty("view-transition-name", n);
   root.dataset.wipe = back ? "back" : "on";
-  remember();
-  const v = (busy = document.startViewTransition(change));
+  name("was");
+  const v = (busy = document.startViewTransition(() => { name("now"); change(); }));
   v.ready.catch(() => {});
-  v.finished.catch(() => {}).then(() => { if (busy === v) { busy = null; delete root.dataset.wipe; forget(); } });
+  v.finished.catch(() => {}).then(() => { if (busy === v) { busy = null; delete root.dataset.wipe; name(""); } });
   await v.updateCallbackDone;
 }
 
 /** Make the page into this cut. `top` starts it from the beginning, `y` puts it at a place;
  *  otherwise the part being read stays where it is. Returns the length before and after. */
 export async function set(list, { back = false, top = false, y, quiet = false, remember = true } = {}) {
-  const was = page.total / page.speed;
+  const was = length();                                 // as it is right now: a slider or an open answer may have changed it
   if (remember) { cut.past.push({ list: cut.list, y: scrollY }); cut.next = []; }
   cut.list = list;
   const change = () => {

@@ -18,8 +18,10 @@ const swap = async (s, re, fn) => { const hits = [...s.matchAll(re)]; const to =
 let html = await readFile(at("dist/index.html"), "utf8");
 if (!html.includes('src="/js/main-')) throw new Error("build it for the root of a domain first: npm run single");
 
-// Pictures used in the styles are kept once, as variables, and the script reads them from there.
-const kept = [...new Set([...html.matchAll(/url\(\/(img\/[\w-]+\.webp)\)/g)].map((m) => m[1]))];
+// Pictures the styles and the script use are kept once, as variables, and both read them from there.
+const scripts = (await Promise.all((await readdir(at("src/js"))).map((f) => readFile(at("src/js", f), "utf8")))).join("\n");
+const asked = [...scripts.matchAll(/\b(?:image|picture)\("([\w-]+)"\)/g)].map((m) => `img/${m[1]}.webp`);
+const kept = [...new Set([...[...html.matchAll(/url\(\/(img\/[\w-]+\.webp)\)/g)].map((m) => m[1]), ...asked])];
 const name = (f) => `--f-${path.basename(f, ".webp")}`;
 html = html.replace(/url\(\/(img\/[\w-]+\.webp)\)/g, (_, f) => `var(${name(f)})`);
 html = await swap(html, /url\(\/(fonts\/[\w-]+\.woff2)\)/g, async (_, f) => `url(${await data(f)})`);
@@ -36,11 +38,10 @@ html = html.replace(/href="\/((?:privacy|terms|support|delete-data)?)"/g, (_, p)
 const js = await esbuild.build({
   entryPoints: [at("src/js/main.js")], bundle: true, format: "esm", minify: true, write: false,
   target: ["chrome111", "safari16.4", "firefox121"], define: { __BASE__: JSON.stringify(LIVE), __DEV__: "false" }, loader: { ".glsl": "text" },
+  plugins: [{ name: "inside", setup(b) { b.onLoad({ filter: /[\\/]pictures\.js$/ }, () => ({ contents: `export const picture = (name) => getComputedStyle(document.documentElement).getPropertyValue("--f-" + name).trim().replace(/^url\\(["']?|["']?\\)$/g, "");` })); } }],
 });
 const videos = (await readdir(at("public/video"))).filter((f) => f.endsWith(".mp4"));
 const boot = `(() => {
-  const fetched = window.fetch, css = getComputedStyle(document.documentElement);
-  window.fetch = (u, o) => { const f = /img\\/([\\w-]+)\\.webp$/.exec(u); return fetched(f ? css.getPropertyValue("--f-" + f[1]).trim().replace(/^url\\(["']?|["']?\\)$/g, "") : u, o); };
   for (const v of document.querySelectorAll("video[data-file]")) {
     const s = atob(document.getElementById("file-" + v.dataset.file).textContent), b = new Uint8Array(s.length);
     for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i);

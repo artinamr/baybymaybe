@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PARTS, say } from "../src/js/say.js";
-import { isEdit, orderOf, without } from "../src/js/tokens.js";
+import { CUTTABLE, isEdit, orderOf, without } from "../src/js/tokens.js";
 import { FAQ } from "../src/content/site.mjs";
 
 const short = (r) => r.map((x) => (x.do === "add" ? `+${x.token}` : x.do === "drop" ? `-${x.token}` : x.do === "fit" ? `fit ${x.of ? `x${x.of}` : x.less ? `-${x.less}` : x.seconds}${x.keep ? ` keep ${x.keep}` : ""}` : x.do === "swap" ? `swap ${x.ids}` : x.do === "nudge" ? `nudge ${x.id} ${x.by}` : x.do === "beyond" ? `beyond ${x.before ? "before" : "after"} ${x.id}` : x.do === "play" && x.id ? `play ${x.id}` : x.do === "only" ? `only ${x.ids}` : x.id ? `${x.do} ${x.id}` : x.do)).join(" | ");
@@ -19,7 +19,7 @@ const cases = {
   "bigger captions": "+bigger", "bigger": "+bigger", "make it bigger": "+bigger", "BIGGER TEXT!!!": "+bigger", "captions are too small": "+bigger", "too small": "+bigger", "make the text smaller": "+small", "smaller": "+small", "headlines are too big": "+small", "make the capions biger": "+bigger", "can u make the text bigger": "+bigger", "i cant read this": "+bigger", "font size up": "+bigger", "increase the font size": "+bigger", "zoom in": "+bigger", "even bigger": "+bigger", "make the captions 50% bigger": "+bigger",
   "all caps": "+caps", "ALL CAPS": "+caps", "captions in capitals": "+caps", "no caps": "-caps", "all lowercase": "+lower", "small letters": "+lower", "make headlines smaller and lowercase": "+small | +lower",
   "one word at a time": "+one-word", "three words per line": "+three-words", "full lines": "-one-word,three-words",
-  "highlight 5 minutes": "+pop:5 minutes", "highlight the word style": "+pop:style", "make phone pop": "+pop:phone", "make it pop": "+pop:5 minutes", "highlight": "wonder word", "make the captions yellow": "+pop:5 minutes", "yellow captions": "+pop:5 minutes", "make the captions bigger and yellow": "+bigger | +pop:5 minutes", "make the logo bigger": "+big-logo", "make 5 minutes yellow": "+pop:5 minutes", "make the phone bigger": "tell size", "make the video bigger": "tell size", "normal captions": "-bigger,biggest,small,caps,lower,one-word,three-words", "italic": "tell font", "make it handwritten": "tell font",
+  "highlight 5 minutes": "+pop:5 minutes", "highlight the word style": "+pop:style", "make phone pop": "+pop:phone", "make it pop": "pop", "highlight": "wonder word", "make the captions yellow": "pop", "yellow captions": "pop", "make the captions bigger and yellow": "+bigger | pop", "highlight it": "pop", "highlight 29 seconds": "+pop:29 seconds", "highlight just ask": "+pop:ask", "cut the pauses and make it pop": "+no-pauses | pop", "make the logo bigger": "+big-logo", "make 5 minutes yellow": "+pop:5 minutes", "make the phone bigger": "tell size", "make the video bigger": "tell size", "normal captions": "-bigger,biggest,small,caps,lower,one-word,three-words", "italic": "tell font", "make it handwritten": "tell font",
   "add captions": "tell captions", "remove the captions": "tell nocaptions", "no headlines": "tell nocaptions", "move the captions up": "tell place", "captions lower": "tell place", "bold": "tell bold",
 
   // the words
@@ -36,9 +36,9 @@ const cases = {
   "make it red": "tell colour", "change the colour to blue": "tell colour", "purple elephants": "tell colour", "change the font": "tell font", "comic sans": "tell font",
 
   // parts
-  "cut the intro": "+no-top", "remove the founders": "+no-people", "delete the faq": "+no-questions", "lose the price": "+no-price", "cut sid and peter": "+no-people", "cut how it works": "+no-how", "remove how it works": "+no-how", "cut what it won't do": "+no-wont", "cut the asking part": "+no-ask", "no style section": "+no-style", "skip the intro": "+no-top", "remove the hero": "+no-top", "hide the price": "+no-price", "i don't care about the founders": "+no-people", "take out the questions": "+no-questions", "cut the end": "tell end",
-  "bring back the intro": "-no-top", "put sid and peter back": "-no-people", "put just ask back": "-no-ask", "put what it won’t do back": "-no-wont", "put how it works back": "-no-how",
-  "start with the price": "+price-first", "move the questions to the top": "+questions-first", "end with the founders": "+people-last", "put sid and peter first": "+people-first", "faq first": "+questions-first", "price at the top": "+price-first", "move the price to the end": "+price-last", "move things around": "wonder move",
+  "cut the intro": "+no-top", "remove the founders": "+no-people", "delete the faq": "+no-questions", "lose the price": "+no-price", "cut sid and peter": "+no-people", "cut how it works": "+no-how", "remove how it works": "+no-how", "cut what it makes": "+no-kinds", "remove the editor": "+no-editor", "cut the privacy part": "+no-privacy", "hide the montage section": "+no-kinds", "cut the asking part": "+no-ask", "no style section": "+no-style", "skip the intro": "+no-top", "remove the hero": "+no-top", "hide the price": "+no-price", "i don't care about the founders": "+no-people", "take out the questions": "+no-questions", "cut the end": "tell end",
+  "bring back the intro": "-no-top", "put the start back": "-no-top", "bring the opening back": "-no-top", "put the beginning back": "-no-top", "put sid and peter back": "-no-people", "put just ask back": "-no-ask", "put what it makes back": "-no-kinds", "put the privacy part back": "-no-privacy", "bring back the editor": "-no-editor", "put how it works back": "-no-how",
+  "start with the price": "+price-first", "move the questions to the top": "+questions-first", "end with the founders": "+people-last", "put sid and peter first": "+people-first", "faq first": "+questions-first", "price at the top": "+price-first", "put privacy first": "+privacy-first", "move the editor before the price": "+editor-before-price", "show me the editor": "go editor", "show me what it makes": "go kinds", "take me to the privacy part": "go privacy", "privacy": "faq footage", "is there an editor": "go editor", "move the price to the end": "+price-last", "move things around": "wonder move",
   "put the questions before the price": "+questions-before-price", "move the price below sid and peter": "+price-after-people", "price after the intro": "+price-after-how", "put the price before how it works": "+price-before-how", "put how it works after the price": "+price-before-how", "put the questions before the end": "+questions-last", "swap the price and the questions": "swap price,questions", "switch sid and peter with the price": "swap people,price", "move sid and peter up": "nudge people -1", "move the price down": "nudge price 1", "bring the questions up": "nudge questions -1",
   "cut everything after the price": "beyond after price", "remove everything before the questions": "beyond before questions", "cut the pauses and put the questions before the price": "+no-pauses | +questions-before-price",
   "cut everything": "fit 15", "cut everything except the price": "only price", "only show the price and the questions": "only price,questions", "keep only sid and peter": "only people",
@@ -103,7 +103,7 @@ const cases = {
   "what's the difference between free and pro": "tell plans", "free vs pro": "tell plans", "cobble vs capcut": "tell others",
   "captions": "tell captions", "captions on": "tell captions", "captions off": "tell nocaptions", "turn the captions off": "tell nocaptions", "turn off subtitles": "tell nocaptions", "what are people saying about it": "tell reviews", "$$$": "faq free", "play the price": "play price", "play the film": "play how", "watch the film again": "play how", "skip this part": "next", "where am i": "tell spot", "what's this part": "tell spot", "which part is this?": "tell spot", "put how it works first": "tell film", "end with the film": "tell film", "swap the film and the price": "tell film", "move the intro down": "tell film", "put the film after the price": "+price-before-how", "put the end first": "tell last", "move the end up": "tell last",
   "how do i delete my data": "tell deletion", "delete my account": "tell deletion", "where are the terms": "tell terms", "show me the privacy policy": "tell policy", "instagram": "tell social", "what's your tiktok": "tell social", "are you on twitter": "tell social", "how many words are on this page": "tell words", "is this the whole site": "longer", "why is the text so big": "tell loud", "what do the colours mean": "tell line", "is it hard to cancel": "tell cancel", "does it find the best parts": "tell listens", "do creators use this": "tell reviews", "what's in pro": "tell pro", "what if i film badly": "tell unknown",
-  "does it cost anything": "faq free", "anything": "surprise", "i'm bored": "surprise", "do you use cookies": "tell cookies", "are you tracking me": "tell cookies", "what's the orange line": "tell line", "why orange": "tell line", "what are the dots": "tell line", "what are the stones": "tell stones", "is it easy to use": "tell easy", "i've never edited before": "tell easy", "can my mum use it": "tell easy", "how do i start": "get", "what does it look like": "go top", "sell it to me": "tell good", "does it work online": "tell online",
+  "does it cost anything": "faq free", "anything": "surprise", "i'm bored": "surprise", "do you use cookies": "tell cookies", "are you tracking me": "tell cookies", "what's the orange line": "tell line", "why orange": "tell line", "what are the dots": "tell line", "what are the stones": "tell stones", "is it easy to use": "tell easy", "i've never edited before": "tell easy", "can my mum use it": "tell easy", "how do i start": "get", "what does it look like": "go editor", "screenshots": "go editor", "show me the app": "go editor", "sell it to me": "tell good", "does it work online": "tell online",
   "crop it": "tell effects", "make it rain": "tell effects", "do a barrel roll": "tell effects", "teach me": "wonder what", "how do i use this": "wonder what", "show me an example": "go reel", "duplicate the price": "go price",
 
   // nothing to go on
@@ -132,7 +132,7 @@ test("this is the part under the playhead, and it is the one we were talking abo
   // The end has the download button
   assert.equal(short(say("cut this part", { here: "end" })), "tell end");
   // Every part can be pointed at
-  for (const id of ["top", "how", "style", "ask", "wont", "price", "people", "questions"]) assert.equal(short(say("cut this part", { here: id })), `+no-${id}`);
+  for (const id of CUTTABLE) assert.equal(short(say("cut this part", { here: id })), `+no-${id}`);
 });
 test("everything it can ask for is an edit this page can make", () => {
   for (const q of Object.keys(cases)) for (const r of say(q)) if (r.do === "add" || r.do === "drop") for (const t of [r.token].flat()) assert.ok(isEdit(t), `${q} → ${t}`);
@@ -158,20 +158,19 @@ test("every answer it can point at exists", () => {
 });
 test("parts go where they are put, one move after the other", () => {
   const order = (...l) => orderOf(l).join(" ");
-  assert.equal(order(), "reel style ask wont price people questions end");
-  assert.equal(order("price-first", "people-first"), "people price reel style ask wont questions end");
-  assert.equal(order("questions-before-price", "style-last"), "reel ask wont questions price people style end");
-  assert.equal(order("price-first", "questions-after-price"), "price questions reel style ask wont people end");
-  assert.equal(order("price-before-how", "people-after-how"), "price reel people style ask wont questions end");
+  assert.equal(order(), "reel style ask kinds editor price privacy people questions end");
+  assert.equal(order("price-first", "people-first"), "people price reel style ask kinds editor privacy questions end");
+  assert.equal(order("questions-before-price", "style-last"), "reel ask kinds editor questions price privacy people style end");
+  assert.equal(order("price-first", "questions-after-price"), "price questions reel style ask kinds editor privacy people end");
+  assert.equal(order("price-before-how", "people-after-how"), "price reel people style ask kinds editor privacy questions end");
   // Moving the price away again leaves the questions where they were put.
   const moved = [...without(["price-first", "questions-before-price"], "price-last"), "price-last"];
-  assert.equal(order(...moved), "questions reel style ask wont people price end");
+  assert.equal(order(...moved), "questions reel style ask kinds editor privacy people price end");
   for (const t of ["price-before-price", "price-before", "price-first-people", "how-first", "price-after-end", "top-after-price"]) assert.ok(!isEdit(t), t);
 });
 test("an edit takes the place of the one it contradicts", () => {
   assert.deepEqual(without(["bigger", "dark"], "small"), ["dark"]);
   assert.deepEqual(without(["price-first", "people-first"], "price-last"), ["people-first"]);
-  assert.deepEqual(without(["gap-2", "gap-3", "caps"], "no-pauses"), ["caps"]);
   assert.deepEqual(without(["pop:style"], "pop:5 minutes"), []);
   assert.deepEqual(without(["no-top"], "no-how"), ["no-top"]);
 });

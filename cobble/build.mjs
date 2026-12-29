@@ -119,7 +119,7 @@ export function serve(dir = OUT, port = 4400) {
   return server;
 }
 
-await build();
+if (!process.env.SERVE_ONLY) await build();         // tests/serve.mjs serves what is there
 if (args.has("--watch") || args.has("--serve")) serve(OUT, Number(process.env.PORT ?? 4400));
 if (DEV) {
   // One build at a time; a change during one starts another when it is done.

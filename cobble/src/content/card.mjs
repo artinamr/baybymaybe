@@ -1,6 +1,7 @@
-// The style card's preview: a line of Peter's, cut the way the card says. The card's own
+// The style card's preview: a few seconds of Sid, cut the way the card says. The card's own
 // words are the example in the app (App Store, screenshot 5); the other settings are near it.
 // Shared by the page (its first state) and the script (every other one).
+import { at } from "./cast.mjs";
 
 /** For each setting: what it says on the card, its value, and what it does to this page. */
 export const CARD = {
@@ -10,9 +11,10 @@ export const CARD = {
   place: [["a little below the middle", 60, "", []], ["right in the middle", 50, "", []], ["near the bottom", 71, "", []]],
   air: [["leave a little room to breathe", 0.24, "", []], ["leave hardly any room", 0.03, "", ["no-pauses"]], ["leave plenty of room", 0.62, "", []]],
 };
-const LINE = [["Most", "of", "my", "friends", "think"], ["this", "is", "the", "worst", "decision"], ["I’ve", "ever", "made."]];
-/** Cells of clips.webp, one after the other. */
-const SHOTS = [14, 8, 3, 9, 5, 7];
+/** What the preview says: a caption about captions, so it is plain that it is a sample. */
+const LINE = [["This", "is", "what", "your", "captions"], ["look", "like", "when", "Cobble"], ["cuts", "them", "your", "way."]];
+/** Three moments of one of Sid's videos (cells of upright.webp), one after the other. */
+const SHOTS = [3, 4, 5];
 export const LONGEST = 7.2;
 
 /** @param {{pace:number, words:number, air:number}} o */
@@ -33,8 +35,9 @@ export function plan({ pace, words, air }) {
   return { caps, clips, total };
 }
 const pc = (n) => `${((n / LONGEST) * 100).toFixed(2)}%`;
-export const cellAt = (raw) => `${(raw % 5) * 25}% ${(Math.floor(raw / 5) * 100) / 3}%`;
+export const cellAt = (i) => at("upright", i);
 /** Its timeline, as in the app: clips on one row, captions under them. */
+const thumbs = (raw) => `<i class="s-upright" style="background-position:${cellAt(raw)}"></i>`.repeat(8);
 export const strip = (p) =>
-  p.clips.map((c) => `<b style="left:${pc(c.t)};width:${pc(c.d)};background-position:${cellAt(c.raw)}"></b>`).join("") +
+  p.clips.map((c) => `<b style="left:${pc(c.t)};width:${pc(c.d)}">${thumbs(c.raw)}</b>`).join("") +
   p.caps.map((c) => `<s style="left:${pc(c.t)};width:${pc(c.d)}"></s>`).join("");

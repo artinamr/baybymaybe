@@ -10,7 +10,7 @@ let away = () => {};
 export const quiet = () => away();
 
 export function startDevice() {
-  const el = $("[data-device]"), v = $(".live-reel"), tl = $("[data-tl]"), run = $(".tl-run"), button = $("[data-dev-play]");
+  const el = $("[data-phone]"), v = $(".live-reel"), tl = $("[data-tl]"), run = $(".tl-run"), button = $("[data-dev-play]");
   if (!el) return;
   let playing = false, seen = 0, mine = false, back = null, shown = -1, u = 1, drag = null;
   const scale = () => { u = $(".screen").offsetWidth / 940; };
@@ -22,7 +22,7 @@ export function startDevice() {
     v.play().then(() => state(true)).catch(() => state(false));
   };
   const pause = () => { v.pause(); state(false); };
-  away = () => { if (playing) pause(); };
+  away = () => { if (!v.paused) pause(); };              // also when it has been asked to play and hasn't begun
 
   onFrame((_, dt) => {
     let t = v.currentTime || 0;
@@ -60,7 +60,7 @@ export function startDevice() {
 
   // It starts by itself once, when it can be seen and the page has settled.
   const save = navigator.connection?.saveData;
-  const start = () => { if (!mine && !playing && seen >= 0.35 && !still.matches && !save && document.visibilityState === "visible") { mine = true; play(); } };
+  const start = () => { if (!mine && !playing && seen >= 0.35 && scrollY < 200 && !still.matches && !save && document.visibilityState === "visible") { mine = true; play(); } };
   new IntersectionObserver(([e]) => {
     seen = e.intersectionRatio;
     if (seen < 0.12) away(); else if (ready) start();
