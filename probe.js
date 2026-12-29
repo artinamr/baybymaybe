@@ -7,6 +7,10 @@
   addEventListener("error", (e) => send("ERROR", e.message + " " + (e.filename || "") + ":" + e.lineno + " " + ((e.error && e.error.stack) || "").slice(0, 700)));
   addEventListener("unhandledrejection", (e) => send("REJECTED", String((e.reason && (e.reason.stack || e.reason)) || e).slice(0, 900)));
   for (const n of ["error", "warn"]) { const o = console[n]; console[n] = (...a) => { send("console." + n, a.map(String).join(" ").slice(0, 700)); o.apply(console, a); }; }
+  // One ingredient of the page taken away: ?kill=canvas,will,mask,back,anim
+  const K = { canvas: "#st-stage canvas{display:none!important}", stage: "#st-stage{display:none!important}", will: "*,*::before,*::after{will-change:auto!important}", mask: "*,*::before,*::after{mask-image:none!important;-webkit-mask-image:none!important}", back: "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}", anim: "*,*::before,*::after{animation:none!important;transition:none!important}", theme: "" };
+  const kill = (q.get("kill") || "").split(",").filter(Boolean);
+  if (kill.length) addEventListener("DOMContentLoaded", () => { const e = document.createElement("style"); e.textContent = kill.map((k) => K[k] || "").join("\n"); document.head.append(e); if (kill.includes("theme")) document.querySelector("meta[name=theme-color]")?.remove(); });
   const about = async () => {
     const r = { ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, VideoDecoder: typeof VideoDecoder, worklet: typeof AudioWorkletNode };
     const gl = document.createElement("canvas").getContext("webgl2");

@@ -28,7 +28,19 @@ look() {  # look <name in the list> <tag> <short|long>
   [ "$3" = short ] || { go "$B?$G&tag=$2"; sleep 60; go "$B?$G&codec=h264&tag=$2-h264"; sleep 55; go "$B?go=1&tag=$2-go"; sleep 26; shot $2-go1; sleep 20; shot $2-go2; }
   within 60 xcrun simctl shutdown "$U"
 }
+diag() {  # what of the page is not painted, and why: one picture of the screen for each
+  cp diag/*.html site/
+  see() { within 20 open -F -a Safari "$1"; sleep "$3"; within 20 screencapture -x -t jpg "out/d-$2.jpg"; pkill -x Safari; sleep 2; }
+  for k in text red gl gl-alpha two; do see "http://localhost:3100/$k.html" "$k" 7; done
+  see "$B?tag=d-door" door 14
+  see "$B?at=7.0&tag=d-7" film 14
+  for k in canvas stage will mask back anim theme will,mask,back,anim; do see "$B?at=7.0&kill=$k&tag=d-$k" "no-${k//,/-}" 12; done
+  within 20 system_profiler SPDisplaysDataType | head -30
+  see "https://get.webgl.org/webgl2/" "webgl-org" 9
+  see "https://threejs.org/examples/webgl_animation_keyframes.html" "three" 16
+}
 [ "$1" = mac ] && mac
+[ "$1" = diag ] && diag
 if [ "$1" = phone ]; then
   within 120 xcrun simctl list devices available > out/devices.txt; grep -cE "iPhone|iPad" out/devices.txt
   P=$(grep -oE "iPhone 1[5-9]( Pro)?" out/devices.txt | sort -V | uniq | tail -1); say "newest: $P"
