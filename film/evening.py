@@ -152,6 +152,7 @@ class Evening:
         L.aim(self.sun, self.sun.location - __import__("mathutils").Vector(self.sun_d) * 10)
         self.fill = L.light("ev.fill", "AREA", (0, 17.2, FLOOR + H.DOOR_H / 2), 1.0, L.kelvin(4100), H.DOOR_W, H.DOOR_H, look=(0, 0, 3.0), coll=c, spread=150)
         self.fill.visible_camera = False
+        self.fill.visible_glossy = False     # (else the polished floor shows a pale box; it is to mirror the sky)
 
     # ------------------------------------------------------------------
     def door(self, t):
