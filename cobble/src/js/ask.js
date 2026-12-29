@@ -1,6 +1,6 @@
 // The box you ask. It reads what you typed, makes the cut, and says what it did with the
-// numbers it measured: "Cut 7 pauses, 8.40 s in total. This page is now 132.83 s, down from
-// 141.23 s." When it isn't sure it asks a small question back.
+// numbers it measured: "Cut 9 pauses, 10.80 s in total. This page is now 171.17 s, down from
+// 181.97 s." When it isn't sure it asks a small question back.
 import { APP_STORE, CTA, FAQ, LINKS, PRICE, TRY, usd } from "../content/site.mjs";
 import { $, $$, still, wake } from "./loop.js";
 import { GAP, WORDS_A_SECOND, clipAt, cutTo, page, secs, timeAt, words, main } from "./page.js";
@@ -79,6 +79,8 @@ function answer({ said, why, done = false, more = [], get = false, href, label, 
 }
 const button = (text, fn) => { const b = el("button", { type: "button", textContent: text }); b.addEventListener("click", fn); return b; };
 const offer = (items) => chips.replaceChildren(...items.map((t) => { const b = el("button", { type: "button", textContent: t }); b.dataset.ask = ASKS[t] ?? t; return b; }));
+/** The ones the list of questions on the page doesn't have. */
+const ALSO = ["What’s the catch?", "Do you train on my videos?", "Does it work offline?", "Does it post for me?"];
 /** What a chip asks for, when its label is shorter than the sentence. */
 const ASKS = { "15 seconds": "Cut it to 15 seconds", "30 seconds": "Cut it to 30 seconds", "your style": "Highlight your style", free: "Highlight free", again: "Highlight again", "your clips": "Highlight your clips", "The pauses": "Cut the pauses", "The intro": "Cut the intro", "Sid and Peter": "Cut Sid and Peter", Bigger: "Make the captions bigger" };
 const ideas = () => TRY.filter(([, id]) => !cut.list.some((x) => TOKEN[id].test(x))).map(([t]) => t);
@@ -479,23 +481,23 @@ async function make(raw) {
 export function startAsk() {
   const quiet = () => { send.disabled = !input.value.trim(); };
   input.addEventListener("input", quiet);
-  const fresh = () => { result.replaceChildren(); root.removeAttribute("data-panel-get"); offer(ideas()); open(); };
+  const fresh = (some = ideas()) => { result.replaceChildren(); root.removeAttribute("data-panel-get"); offer(some); open(); };
   const show = () => { if (panel.hidden) fresh(); };
+  let suggest = (some) => { fresh(some); input.focus({ preventScroll: true }); };
   // On a phone the suggestions come first and the keyboard only when you want to type.
   input.addEventListener("focus", show);
   if (coarse.matches) {
     // It is a fresh focus that brings the keyboard up, so let go first.
     const type = () => { input.blur(); input.readOnly = false; input.focus(); };
     input.readOnly = true;
-    input.addEventListener("click", () => {
-      if (!input.readOnly) return;
-      if ($("[data-type]", chips)) { type(); return; }
-      fresh();                                     // over an answer too: you came to ask the next thing
+    suggest = (some) => {
+      fresh(some);                                 // over an answer too: you came to ask the next thing
       const b = el("button", { type: "button", textContent: "Type it" });
       b.dataset.type = "";
       b.addEventListener("click", type);
       chips.append(b);
-    });
+    };
+    input.addEventListener("click", () => { if (!input.readOnly) return; if ($("[data-type]", chips)) type(); else suggest(); });
     input.addEventListener("blur", () => { input.readOnly = true; });
   }
   form.addEventListener("submit", (e) => {
@@ -518,6 +520,7 @@ export function startAsk() {
     }
     const a = e.target.closest?.('a[href^="#"]');
     if (a && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!jump(a.hash.slice(1) || "top")) run(`show me ${a.textContent}`); return; }
+    if (e.target.closest?.("[data-ask-here]")) { suggest(ALSO); return; }
     if (!panel.hidden && !e.target.closest?.("[data-dock]")) close();
   });
   addEventListener("keydown", (e) => {

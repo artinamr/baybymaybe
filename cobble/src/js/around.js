@@ -1,6 +1,6 @@
 // The wall round the phone at the top of the page: twenty stones, and whose picture is in
 // which. The film (stage.js) sets it moving; without the film still.js draws it once.
-import { WALL } from "../content/cast.mjs";
+import { PLAYS, WALL } from "../content/cast.mjs";
 import { clamp } from "./loop.js";
 import { wall } from "./wall.js";
 
@@ -32,5 +32,19 @@ export function around({ w, h, bar, foot, big, ax, ay, pw, ph, text, ends = Math
   const clash = (i) => near[i].reduce((k, j) => k + (WALL[wear[i]][2] === WALL[wear[j]][2] ? 40 : 0), 0);
   const plain = (i) => (wear[i] * size[i]) / (area * 0.6);
   better(wear, (i, j) => { const was = clash(i) + clash(j) + plain(i) + plain(j); [wear[i], wear[j]] = [wear[j], wear[i]]; const is = clash(i) + clash(j) + plain(i) + plain(j); [wear[i], wear[j]] = [wear[j], wear[i]]; return is < was - 0.01; });
-  return { stones, pictures: wear.map((k) => WALL[k]), box, area, joint, round };
+  return { stones, pictures: wear.map((k) => WALL[k]), near, box, area, joint, round };
+}
+
+/** What the ten that play show in every shot of the reel: all ten clips, each on a stone of its
+ *  own. None shows what it has just shown, and two that look alike keep apart if they can.
+ *  `near[k]`: which of the ten stand next to the one that starts with clip k. */
+export function bill(near, shots) {
+  const rows = [PLAYS.map((_, k) => k)];
+  for (let r = 1; r < shots; r++) {
+    const was = rows[r - 1], before = rows[r - 2] ?? [], row = was.map((c) => (c + 3) % PLAYS.length);
+    const bad = () => row.reduce((n, c, k) => n + (c === was[k] ? 1000 : 0) + (c === before[k] ? 5 : 0) + near[k].reduce((m, j) => m + (PLAYS[c] === PLAYS[row[j]] ? 10 : 0), 0), 0);
+    better(row, (i, j) => { const now = bad(); [row[i], row[j]] = [row[j], row[i]]; const then = bad(); [row[i], row[j]] = [row[j], row[i]]; return then < now; });
+    rows.push(row);
+  }
+  return rows;
 }

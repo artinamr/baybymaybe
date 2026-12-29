@@ -5,6 +5,8 @@ import { STOP } from "../content/reel.mjs";
 import { $, clamp, mix, onFrame, snap, still, wake } from "./loop.js";
 
 const SCALE = 140.2;            // px a second on the app's screen, which is 940 wide
+/** Where it is, whether it runs, and whether it ever has. The wall round the phone cuts with it. */
+export const device = { t: 0, on: false, begun: false };
 let away = () => {};
 /** Only one video plays at a time: the reel at the end of the film asks this one to stop. */
 export const quiet = () => away();
@@ -15,7 +17,7 @@ export function startDevice() {
   let playing = false, seen = 0, mine = false, back = null, shown = -1, u = 1, drag = null;
   const scale = () => { u = $(".screen").offsetWidth / 940; };
   const load = () => { if (!v.src) { v.src = v.dataset.src; v.load(); } };
-  const state = (on) => { playing = on; button.toggleAttribute("data-on", on); button.setAttribute("aria-label", on ? "Pause the reel" : "Play the reel"); if (on) wake(); };
+  const state = (on) => { playing = device.on = on; device.begun ||= on; button.toggleAttribute("data-on", on); button.setAttribute("aria-label", on ? "Pause the reel" : "Play the reel"); wake(); };
   const play = () => {
     load(); scale(); back = null;
     if (v.currentTime >= STOP - 0.1) v.currentTime = 0;
@@ -31,8 +33,8 @@ export function startDevice() {
       // At the end it runs back to the start once, and rests there.
       back.k += dt / 0.7;
       t = mix(back.from, 0, snap(clamp(back.k)));
-      if (back.k >= 1) { back = null; v.currentTime = t = 0; }
-    }
+      if (back.k >= 1) { back = null; v.currentTime = t = device.t = 0; wake(); }
+    } else device.t = t;
     if (t !== shown) { shown = t; run.style.transform = `translate3d(${(-t * SCALE * u).toFixed(2)}px, 0, 0)`; }
     return playing || Boolean(back);
   });
@@ -51,6 +53,7 @@ export function startDevice() {
   });
   tl.addEventListener("pointermove", (e) => {
     if (!drag) return;
+    device.begun = true;
     v.currentTime = clamp(drag.t - (e.clientX - drag.x) / (SCALE * u), 0, STOP - 0.05);
     wake();
   });

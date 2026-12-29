@@ -13,8 +13,8 @@ export const CARD = {
 };
 /** What the preview says: a caption about captions, so it is plain that it is a sample. */
 const LINE = [["This", "is", "what", "your", "captions"], ["look", "like", "when", "Cobble"], ["cuts", "them", "your", "way."]];
-/** Three moments of one of Sid's videos (cells of upright.webp), one after the other. */
-const SHOTS = [3, 4, 5];
+/** Three moments of one of Sid's videos (the cells of style.webp), one after the other. */
+const SHOTS = [0, 1, 2];
 export const LONGEST = 7.2;
 
 /** @param {{pace:number, words:number, air:number}} o */
@@ -35,9 +35,9 @@ export function plan({ pace, words, air }) {
   return { caps, clips, total };
 }
 const pc = (n) => `${((n / LONGEST) * 100).toFixed(2)}%`;
-export const cellAt = (i) => at("upright", i);
+export const cellAt = (i) => at("style", i);
 /** Its timeline, as in the app: clips on one row, captions under them. */
-const thumbs = (raw) => `<i class="s-upright" style="background-position:${cellAt(raw)}"></i>`.repeat(8);
+const thumbs = (raw) => `<i class="s-style" style="background-position:${cellAt(raw)}"></i>`.repeat(8);
 export const strip = (p) =>
   p.clips.map((c) => `<b style="left:${pc(c.t)};width:${pc(c.d)}">${thumbs(c.raw)}</b>`).join("") +
   p.caps.map((c) => `<s style="left:${pc(c.t)};width:${pc(c.d)}"></s>`).join("");

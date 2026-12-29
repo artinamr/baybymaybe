@@ -1,14 +1,17 @@
 // What the parts of the page do when you get to them: the style card you can change, the
-// three kinds of video being cut, the editor's screens, and the price that answers you.
+// three kinds of video being cut, the editor's screens, the price that answers you, and Sid
+// and Peter's own teaser.
 // Everything plays once, when it can be seen, and again if you ask.
-import { LOOKS, at } from "../content/cast.mjs";
 import { CARD, LONGEST, cellAt, plan, strip } from "../content/card.mjs";
+import { FPS, KINDS, REST } from "../content/kinds.mjs";
 import { MINUTES, PRICE, usd } from "../content/site.mjs";
-import { $, $$, onFrame, still, wake } from "./loop.js";
+import { $, $$, onFrame, span, still, wake } from "./loop.js";
+import { quiet } from "./device.js";
 import { apply } from "./ask.js";
 import { cut } from "./edits.js";
 import { again as remeasure, onMeasure } from "./page.js";
 
+const save = navigator.connection?.saveData;
 /** Call fn once, the first time this much of an element is on screen. */
 const once = (el, part, fn) => {
   const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fn(); } }, { threshold: part, rootMargin: "-64px 0px -76px 0px" });
@@ -71,39 +74,56 @@ function card() {
   once(view, 0.6, play);
 }
 
+// ---- the videos in the page ------------------------------------------------------------------------
+// Each stands on a still. Its video is asked for when it is near, plays once when it is here,
+// and goes back to the still when it is over or when you leave. Tap it and it stops where it
+// is, tap again and it goes on.
+function plays(view, { tick, rest, is } = {}) {
+  const v = $("video", view);
+  let on = false, seen = false;
+  const shown = () => "on" in view.dataset, tell = () => is?.(on ? "pause" : seen && !shown() ? "again" : "play");
+  const load = () => { if (!v.src) { v.preload = "auto"; v.src = v.dataset.src; } };
+  const home = () => { on = false; v.pause(); delete view.dataset.on; rest?.(); tell(); };
+  const play = () => {
+    if (on) return;
+    load();
+    on = true;
+    if (!shown()) v.currentTime = 0;
+    v.play().then(() => { if (on) { view.dataset.on = ""; tell(); wake(); } }).catch(() => { if (on) home(); });
+    tell();
+  };
+  if (tick) onFrame(() => { if (!on || !shown()) return false; tick(v.currentTime); return true; });
+  v.addEventListener("ended", () => { seen = true; home(); });
+  view.addEventListener("click", () => { if (on) { on = false; v.pause(); tell(); } else play(); });
+  new IntersectionObserver(([e], near) => { if (e.isIntersecting && !save) { near.disconnect(); load(); } }, { rootMargin: "80% 0px" }).observe(view);
+  new IntersectionObserver(([e]) => { if (!e.isIntersecting && (on || shown())) home(); }).observe(view);
+  once(view, 0.7, () => { if (!still.matches && !save) play(); });
+  return play;
+}
+
 // ---- talk, voiceover, montage --------------------------------------------------------------------
-const LASTS = { talk: 3.6, voice: 4, song: 3.2 };       // seconds each of them plays for
-function kinds() {
-  const all = $$("[data-kind]").map((el) => {
-    const row = $(".k-row", el), clips = $$("b", row), head = $(".kind-h", el), img = $(".kind-i", el);
-    const cells = el.dataset.cells.split(" ").map(Number), long = LASTS[el.dataset.kind];
-    let t = null, on = -1, wide = 0, starts = [];
-    onMeasure(() => { wide = row.offsetWidth; starts = clips.map((b) => b.offsetLeft - row.offsetLeft); });
-    const put = (f) => {
-      const x = f * wide, i = Math.max(0, starts.findLastIndex((from) => x >= from));
-      head.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
-      if (i === on) return;
-      on = i;
-      img.style.backgroundPosition = at("upright", cells[i % cells.length]);
-      img.style.setProperty("--fy", LOOKS[cells[i % cells.length]]);
-      clips.forEach((b, j) => b.toggleAttribute("data-on", j === i));
-    };
-    const play = () => { if (still.matches || t !== null) return; t = 0; wake(); };
-    onFrame((_, dt) => {
-      if (t === null) return false;
-      t += dt;
-      if (t >= long) { t = null; put(0); return false; }
-      put(t / long);
-      return true;
-    });
-    put(0);
-    el.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") play(); });
-    el.addEventListener("click", play);
-    return [el, play];
+// A few seconds of each, with its own timeline running under it. Side by side they start
+// together; on a phone they are a row you swipe, and each starts when it gets there.
+function kind(el) {
+  const { clips, words } = KINDS[el.dataset.kind], cuts = clips.reduce((all, n) => [...all, all.at(-1) + n / FPS], [0]);
+  const view = $(".kind-v", el), line = $(".kind-c span", view), row = $(".k-row", el), bits = $$("b", row), head = $(".kind-h", el);
+  let shot = -1, at = 0, places = [];
+  const say = (s) => { if (line && s !== line.textContent) line.textContent = s; };
+  const put = (t) => {
+    at = t;
+    const i = Math.min(bits.length - 1, Math.max(0, cuts.findLastIndex((c) => t >= c))), [x, w] = places[i];
+    head.style.transform = `translate3d(${(x + w * span(t, cuts[i], cuts[i + 1])).toFixed(1)}px, 0, 0)`;
+    if (i !== shot) { shot = i; bits.forEach((b, j) => b.toggleAttribute("data-on", j === i)); }
+  };
+  onMeasure(() => { places = bits.map((b) => [b.offsetLeft - row.offsetLeft, b.offsetWidth]); put(at); });
+  const play = plays(view, {
+    tick(t) { put(t); if (words) say(words.findLast(([from]) => t >= from / FPS)[1]); },
+    rest() { put(0); if (words) say(words[REST[el.dataset.kind]][1]); },
   });
-  // Side by side they start together. On a phone they are a row you swipe, and each starts
-  // when it gets there.
-  for (const [el, play] of all) once($(".kind-v", el), 0.7, play);
+  view.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse" && !still.matches) play(); });
+}
+function kinds() {
+  $$("[data-kind]").forEach(kind);
   const row = $(".kinds"), swipe = matchMedia("(max-width: 699px)"), keys = () => { if (swipe.matches) row.tabIndex = 0; else row.removeAttribute("tabindex"); };
   swipe.addEventListener("change", keys);
   keys();
@@ -156,11 +176,19 @@ function price() {
   put();
 }
 
+// ---- sid and peter's teaser -----------------------------------------------------------------------
+const SAYS = { play: "Play our teaser", pause: "Pause", again: "Watch it again" };
+function us() {
+  const view = $("[data-us]"), button = $(".again", view), says = $("span", button);
+  plays(view, { is(now) { if (now === "pause") quiet(); if (button.dataset.is !== now) { button.dataset.is = now; says.textContent = SAYS[now]; } } });
+}
+
 export function startSections() {
   card();
   kinds();
   editor();
   price();
+  us();
   const far = $(".far");
   once(far, 0.6, () => { far.dataset.seen = ""; });
 }

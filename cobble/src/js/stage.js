@@ -1,19 +1,21 @@
 // The opening and the film: one shot. A wall of twenty stones, each with a video in it, stands
-// round a phone. Scroll, and the phone glides to the middle while the wall closes up beside it.
+// round a phone, and cuts when the reel in the phone does. Scroll, and the phone glides to the
+// middle while the wall closes up beside it.
 // Then the clips run through the phone: past the orange line only what is worth keeping comes
 // out, as a timeline along the page. At the end that runs back to the start and the reel plays,
 // with the timeline moving under it the way it does in the app.
 //
 // Everything in here is worked out from the scroll, so it stops when you stop and runs
 // backwards when you go back. Nothing swings, bounces or is left to chance.
-import { CAPTIONS, CUTS, END, FEED, FOCUS } from "../content/reel.mjs";
+import { BEATS, CAPTIONS, CUTS, END, FEED, FOCUS } from "../content/reel.mjs";
 import { SHEETS } from "../content/cast.mjs";
-import { around, better } from "./around.js";
+import { around, better, bill } from "./around.js";
+import { startBin } from "./bin.js";
 import { NONE, renderer } from "./gl.js";
 import { $, $$, clamp, mix, onFrame, smooth, snap, span, still, view, wake, wide } from "./loop.js";
 import { clock, onMeasure, page } from "./page.js";
 import { arrive, leave, played, playing } from "./reel.js";
-import { quiet } from "./device.js";
+import { device, quiet } from "./device.js";
 import { rests } from "./glide.js";
 import { onTheme } from "./theme.js";
 import { wall } from "./wall.js";
@@ -32,9 +34,9 @@ const BEAT = [-0.3, 0.86, 1.62, 2.4, 3.16];          // when each headline comes
 const CLIPS = [[0.12, -1], [0.86, 4], [1.62, 10], [2.4, 15.6], [3.02, 20]];   // how many clips have gone in by then
 const BACK = [3.08, 3.56];                           // it runs back to the start
 const REST = [[0.1], [1.2], [2], [2.74], [3.6, 4.16]];  // where each picture is finished; the reel stands a while
-const SHEET = { cast: 0, clips: 1, shots: 2 };
+const SHEET = { cast: 0, clips: 1, shots: 2, wall: [3, 4] };     // the last two are what plays in the wall
 
-let R, ready = false, born = 0;
+let R, bin, ready = false, born = 0;
 const g = { seed: 0 };
 let stones = [], raws = [], parts = [], dots = [], heap = [], rank, feed;
 
@@ -122,9 +124,10 @@ function fill(room) {
 /** Lay both walls: the one round the phone, and the one beside it in the film. */
 function build() {
   // Round the phone. It runs off the bottom of the screen too.
-  const { stones: A, pictures, box, area, joint, round } = around({ ...g, text: $(".intro-t").offsetLeft + $(".h1").offsetWidth });
-  // Beside it: as much wall as before, from the phone to as far as it needs.
-  const top = g.big ? box[1] : Math.max(g.bar, g.by - g.w * 0.62), foot = g.big ? box[3] : g.by + g.w * 0.62, x0 = g.bx + g.pw / 2 + 4;
+  const { stones: A, pictures, near, box, area, joint, round } = around({ ...g, text: $(".intro-t").offsetLeft + $(".h1").offsetWidth });
+  // Beside it: as much wall as before, from the phone to as far as it needs. Where the words are
+  // over the phone, it starts no higher than the phone does, so no stone gets in their way.
+  const top = g.big ? box[1] : g.by - Math.min(g.w * 0.62, g.ph / 2), foot = g.big ? box[3] : Math.min(g.by + g.w * 0.62, g.foot - 12), x0 = g.bx + g.pw / 2 + 4;
   const B = wall({ box: [x0, top, x0 + (area * N) / (foot - top), foot], n: N, joint, round });
 
   // The way in. The clips flow to the phone the way sand flows to a hole: along straight lines,
@@ -141,9 +144,13 @@ function build() {
   const cost = (i, j) => (A[j].x - B[i].x) ** 2 + (A[j].y - B[i].y) ** 2;
   better(pair, (i, j) => cost(i, pair[j]) + cost(j, pair[i]) < cost(i, pair[i]) + cost(j, pair[j]) - 1);
   stones = B.map((b, i) => {
-    const a = A[pair[i]], [sheet, cells] = pictures[pair[i]];
-    return { a, b, i, sheet: SHEET[sheet], cells, cell: stones[i]?.cell ?? 0, lift: 0, raw: FEED[i].raw, from: Math.hypot(a.x - g.ax, a.y - g.ay) };
+    const a = A[pair[i]], [sheet, cells, , clip] = pictures[pair[i]], from = Math.hypot(a.x - g.ax, a.y - g.ay);
+    return { a, b, i, sheet: SHEET[sheet], cells, clip, turn: stones[i]?.turn ?? 0, lift: 0, raw: FEED[i].raw, from, late: from * RIPPLE };
   });
+  // Which of the clips that play each stone shows, shot by shot.
+  g.late = Math.max(...stones.map((s) => s.late));
+  const home = []; pictures.forEach(([, , , clip], j) => { if (clip >= 0) home[clip] = j; });
+  g.bill = bill(home.map((j) => near[j].filter((k) => pictures[k][3] >= 0).map((k) => pictures[k][3])), BEATS.length - 1);
   R.shapes([...stones.map((s) => s.a.radii), ...stones.map((s) => s.b.radii)]);
   strip();
 }
@@ -203,13 +210,14 @@ function under(z) {
 
 // ---- drawing --------------------------------------------------------------------------------------
 /** A stone's picture, as large as its cell allows. */
-function put(s, { x, y, to, scale = 1, inside = 1, alpha = 1, sheet, cell, gap }) {
-  const { a, b } = s, { cols, w: cw, h: ch } = SHEETS[sheet === 0 ? "cast" : "clips"];
+function put(s, { x, y, to, scale = 1, inside = 1, alpha = 1, sheet, cell, gap, from }) {
+  // A hair of every cell is left out: in a video, a cell's edge has some of its neighbour in it.
+  const { a, b } = s, { cols, w, h } = sheet >= SHEET.wall[0] ? bin.cells : SHEETS[sheet ? "clips" : "cast"], slack = 0.006, cw = w * (1 - 2 * slack), ch = h * (1 - 2 * slack);
   const l = mix(a.left, b.left, to), r = mix(a.right, b.right, to), u = mix(a.up, b.up, to), d = mix(a.down, b.down, to);
   const zoom = Math.min(cw / (r - l), ch / (d - u)) * 0.985 / scale;
   R.add({
     x, y, w: Math.max(-l, r) * scale, h: Math.max(-u, d) * scale, shape: s.i, other: N + s.i, to, box: 0, scale, sheet, cw, ch,
-    cx: (cell % cols) * cw, cy: Math.floor(cell / cols) * ch, zoom, mx: cw / 2 - ((l + r) / 2) * scale * zoom, my: ch / 2 - ((u + d) / 2) * scale * zoom, inside, alpha, gap,
+    cx: ((cell % cols) + slack) * w, cy: (Math.floor(cell / cols) + slack) * h, zoom, mx: cw / 2 - ((l + r) / 2) * scale * zoom, my: ch / 2 - ((u + d) / 2) * scale * zoom, inside, alpha, gap, from,
   });
 }
 const CORNER = 9;
@@ -251,8 +259,10 @@ function frame(now, S, f) {
     if (s.lift !== want) { s.lift = Math.abs(s.lift - want) < 0.01 ? want : mix(s.lift, want, 0.24); more = true; }
     scale *= 1 + 0.045 * s.lift;
     // On the way into the film every stone cuts to one of the clips Peter filmed.
-    const his = t > 0.36 + 0.3 * ((i * 0.618) % 1);
-    put(s, { x: px, y: py, to: t, scale, alpha, sheet: his ? SHEET.clips : s.sheet, cell: his ? s.raw : s.cells[s.cell % s.cells.length], gap });
+    const his = t > 0.36 + 0.3 * ((i * 0.618) % 1), [shot, player] = bin.show(i, s.late, now);
+    const [sheet, cell] = his ? [SHEET.clips, s.raw] : s.clip < 0 ? [s.sheet, s.cells[(shot + s.turn) % s.cells.length]] : [player < 0 ? s.sheet : player, g.bill[shot][s.clip]];
+    // One that is going into the phone never comes out on the other side.
+    put(s, { x: px, y: py, to: t, scale, alpha, sheet, cell, gap, from: left < 0 ? x : undefined });
   }
 
   if (g.film && (S > 0.6 || !g.intro)) film(f, z, part, kept, gone, back, shown, x, y);
@@ -340,12 +350,10 @@ function aWord(beat, f) {
 
 // ---- the page's side of it ------------------------------------------------------------------------
 let at = null, fresh = true, drawn = {};         // fresh: something changed that the scroll can't tell
-/** Cut a stone to one of its pictures. */
-const turn = (s, cell) => { if (s.cell !== cell) { s.cell = cell; fresh = true; } };
 function tick(now, dt) {
-  if (!ready || !root.classList.contains("live") || reel.hidden) return false;
+  if (!ready || !root.classList.contains("live") || reel.hidden) { bin?.hush(); return false; }
   const y = view.y - g.y;
-  if (y > g.tall + 40 || y < -page.vh - 40) { leave(true); return false; }
+  if (y > g.tall + 40 || y < -page.vh - 40) { leave(true); bin.hush(); return false; }
   // A few frames behind the scroll, so a wheel's steps run together. A jump is a jump.
   if (at === null || Math.abs(y - at) > g.h * 1.6 || still.matches) at = y;
   else { at += (y - at) * (1 - Math.exp(-dt * 17)); if (Math.abs(y - at) < 0.3) at = y; }
@@ -366,7 +374,7 @@ function tick(now, dt) {
   if (shown && f < g.last) arrive(); else leave(f < BACK[0]);
   if (playing()) more = true;
 
-  if (living(now)) more = true;
+  if (cutting(now, dt, S)) more = true;
   const secs = played();
   if (more || fresh || S !== drawn.S || secs !== drawn.secs || g.over !== drawn.over) {
     drawn = { S, secs, over: g.over }; fresh = false;
@@ -377,21 +385,21 @@ function tick(now, dt) {
   return more;
 }
 
-// The stones are videos: for the first few seconds they cut from one moment to another, and
-// after that the one under your pointer does, the way clips do in an editor's bin.
-let cuts = 0;
-const LIVELY = 6200, EVERY = 380;
-function living(now) {
-  if (!born) return false;
-  const t = now - born - 900, n = Math.floor(Math.min(t, LIVELY) / EVERY);
-  if (n > cuts && at < g.h * 0.5) {
-    cuts = n;
-    const many = stones.filter((s) => s.cells.length > 1);
-    const s = many[(cuts * 7) % many.length];
-    turn(s, s.cell + 1);
-  }
-  return t < LIVELY;
+// When the reel in the phone gets to a cut, the wall cuts too, from the phone outwards.
+// Where the reel doesn't start by itself the wall still does it a few times, on its own.
+const RIPPLE = 0.36, SHY = 3400, EVERY = 1500, TIMES = 3;       // milliseconds a pixel; then when that begins, how often, and how many
+let slow = 0;
+function cutting(now, dt, S) {
+  const wait = born ? now - born - SHY : 1e9, shy = !device.begun && born && wait < EVERY * TIMES;
+  const shot = device.begun ? Math.max(0, BEATS.findLastIndex((c) => device.t >= c)) : clamp(Math.floor(wait / EVERY) + 1, 0, born ? TIMES : 0);
+  const near = S < 0.7 && g.intro;
+  if (near && !bin.asked && document.readyState === "complete" && !saver()) bin.load(g.big ? "wall" : "wall-small");
+  bin.follow(Math.min(shot, BEATS.length - 2), near && device.on, now, g.late);
+  // It is the first thing to go when the page can't keep up. The stills still cut.
+  if (bin.playing && !__DEV__ && !window.drawAnyway) { slow = mix(slow, dt > 0.042 ? 1 : 0, 0.04); if (slow > 0.6) bin.quit(); }
+  return bin.frame(now) || Boolean(shy);
 }
+const saver = () => navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType ?? "");
 /** The stone under a point on the screen, while the wall stands. */
 function find(e) {
   const x = e.clientX, y = e.clientY + scrollY - g.y - Math.max(0, scrollY - g.y);
@@ -401,16 +409,20 @@ function find(e) {
     return Math.hypot(dx, dy) < a.radii[i];
   });
 }
-/** A finger can't point, so a tap cuts to the next moment. */
+// Point at a clip and it plays, the way it does in an editor's bin; the stills you skim, from
+// one side to the other. A finger can't point, so there a tap plays it, or cuts to the next.
+const turn = (s, by) => { if (by) { s.turn = (s.turn + by + s.cells.length) % s.cells.length; fresh = true; } };
 function tap(e) {
   if (e.pointerType !== "touch" || !ready) return;
-  const hit = find(e);
-  if (hit >= 0) { turn(stones[hit], stones[hit].cell + 1); wake(); }
+  const hit = find(e), s = stones[hit];
+  if (s?.clip >= 0) bin.alone(hit, true); else if (s) { bin.alone(-1); turn(s, 1); }
+  wake();
 }
 function hover(e) {
   if (e.pointerType === "touch" || !ready) return;
-  const x = e.clientX, hit = find(e);
-  if (hit >= 0) { const s = stones[hit], n = s.cells.length; if (n > 1) turn(s, Math.floor(clamp((x - s.a.x - s.a.left) / s.a.w, 0, 0.999) * n)); }
+  const hit = find(e), s = stones[hit], n = s?.cells.length;
+  if (n > 1) turn(s, Math.floor(clamp((e.clientX - s.a.x - s.a.left) / s.a.w, 0, 0.999) * n) - ((bin.shot + s.turn) % n));
+  bin.alone(s?.clip >= 0 ? hit : -1);
   if (hit !== g.over) g.over = hit;
   wake();
 }
@@ -419,10 +431,11 @@ function hover(e) {
  *  and may come while the wall already stands. */
 export async function start([cast, clips, shots]) {
   const first = await Promise.all([cast, clips]);
-  R = renderer(canvas, 3);
+  R = renderer(canvas);
   if (!R) throw new Error("no graphics");
   for (const [i, image] of first.entries()) { R.sheet(i, image); await new Promise((go) => setTimeout(go)); }      // one at a time, so a slow phone can answer in between
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = false; dispatchEvent(new Event("cobble:lost")); });
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); ready = false; bin.quit(); dispatchEvent(new Event("cobble:lost")); });
+  bin = startBin(R, SHEET.wall, stage, () => { fresh = true; wake(); });
   const paper = () => { R.paper(...getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number)); fresh = true; wake(); };
   paper();
   onTheme(paper);
@@ -436,9 +449,10 @@ export async function start([cast, clips, shots]) {
   rests(() => (ready && g.film && !reel.hidden && root.classList.contains("live") ? [...(g.intro ? [[g.y, g.y]] : []), ...REST.map((f) => [f[0], f.at(-1)].map((v) => g.filmY + v * g.h))] : []));
   reel.addEventListener("pointermove", hover, { passive: true });
   reel.addEventListener("click", tap);
-  reel.addEventListener("pointerleave", () => { g.over = -1; wake(); });
+  reel.addEventListener("pointerleave", () => { g.over = -1; bin.alone(-1); wake(); });
   root.classList.add("up");
+  if (document.readyState !== "complete") addEventListener("load", wake, { once: true });      // what plays in the wall comes after what the page needs
   shots.then((image) => { if (!ready) return; R.sheet(SHEET.shots, image); fresh = true; wake(); }).catch(() => { ready = false; dispatchEvent(new Event("cobble:lost")); });
-  if (__DEV__) Object.assign(window, { cobbleStage: { g, stones: () => stones, frame } });
+  if (__DEV__) Object.assign(window, { cobbleStage: { g, stones: () => stones, frame, bin } });
   wake();
 }

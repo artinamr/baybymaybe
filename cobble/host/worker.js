@@ -14,7 +14,7 @@ export async function piece(request, file) {
   if (file.status !== 200) return file;
   const headers = new Headers(file.headers);
   headers.set("accept-ranges", "bytes");
-  headers.set("cache-control", "public, max-age=86400");
+  headers.set("cache-control", "public, max-age=31536000, immutable");      // its address changes when it does
   headers.set("x-robots-tag", "noindex");
   const [, from, to] = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") ?? "") ?? [];
   const same = request.headers.get("if-range");

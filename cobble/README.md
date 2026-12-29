@@ -29,7 +29,7 @@ It opens on http://localhost:4400 and rebuilds when a file changes.
 | `npm run build` | Builds the site into `dist/` |
 | `npm run preview` | Builds it and serves it on http://localhost:4400 |
 | `npm run single` | The home page as one file to send to someone: `preview/cobble.html` |
-| `npm test` | What people type and what the page makes of it, and where the wall's stones go |
+| `npm test` | What people type and what the page makes of it, where the wall's stones go, and whether the videos are what the page thinks they are |
 | `npm run test:browser` | The whole page in a real browser. Needs Playwright. `-- --only="price"` runs the ones with that in their name, `-- --part=1/4` a quarter of them |
 | `npm run legal` | Copies the privacy, terms, support and delete-my-data text from the live site again |
 | `npm run deploy` | Puts the preview on cobble.nerodyn.com (below) |
@@ -92,7 +92,8 @@ tab, put `public/icon.svg`, `favicon.ico` and `apple-icon.png` over the ones in 
 
 Any static host that can send part of a file works: put `dist/` online. (Safari won't play a
 video it can't ask for in pieces. Vercel does this by itself, Cloudflare needs
-`host/worker.js`.) The addresses (`/privacy`, `/support` …) are the same as today's. The
+`host/worker.js`.) Everything in `js/`, `img/` and `video/` can be cached for good: its address
+changes when what is in it does. The addresses (`/privacy`, `/support` …) are the same as today's. The
 waitlist, the unsubscribe links and the other pages above would be gone, so don't point
 cobble.video at it while emails with those links are still out there.
 
@@ -119,6 +120,7 @@ The names are in `src/js/tokens.js`.
 | What the ask bar understands | `src/js/say.js`, and add the phrase to `tests/say.test.js` |
 | What it answers | `src/js/ask.js` |
 | The reel | `tools/assets.py` makes the videos and pictures; the cut times are in `src/content/reel.mjs` |
+| The clips that play: the wall, the three kinds of video, the teaser | `tools/cut.py` cuts them; how long each clip is, for the page, is in `src/content/kinds.mjs` |
 | The other videos' stills, the app's screens | `tools/cast.py` crops and packs them; which is which is in `src/content/cast.mjs` |
 | The icon or the share card | `public/icon.svg`, then `node tools/icons.mjs` (and `node tools/icons.mjs card`) |
 
@@ -126,7 +128,10 @@ The names are in `src/js/tokens.js`.
 
 - **Without JavaScript**: every word, picture, price, answer and link, and the reel with the
   browser's own controls.
-- **Less motion** (the phone's setting, or by asking): the same page, standing still.
+- **Less motion** (the phone's setting, or by asking): the same page, standing still. The
+  videos play when you press them.
+- **A slow line, a phone that saves data, a machine that can't keep up**: the wall's stones
+  show stills, and cut at the same moments.
 - **Without WebGL or a graphics chip, or on a phone held sideways**: the plain version of
   “How it works”. If the graphics give out halfway, the page changes over and keeps your place.
   (Test machines have no graphics chip: set `window.drawAnyway = true` before the page loads,

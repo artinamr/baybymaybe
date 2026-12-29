@@ -6,8 +6,13 @@ export const SHEETS = {
   cast: { cols: 8, rows: 4, w: 384, h: 288 },
   clips: { cols: 5, rows: 4, w: 252, h: 184 },
   shots: { cols: 4, rows: 4, w: 512, h: 288 },
-  upright: { cols: 9, rows: 2, w: 360, h: 640 },
+  style: { cols: 3, rows: 1, w: 360, h: 640 },
+  strips: { cols: 17, rows: 1, w: 108, h: 60 },
   word: { cols: 6, rows: 2, w: 360, h: 480 },
+  // The video in the wall at the top is one too: ten clips side by side (tools/cut.py). The
+  // small one is for phones.
+  wall: { cols: 5, rows: 2, w: 384, h: 288 },
+  "wall-small": { cols: 5, rows: 2, w: 240, h: 180 },
 };
 
 /** A cell as a CSS background-position. The styles draw it 1% larger than the box it is in
@@ -17,36 +22,29 @@ export const at = (sheet, i) => {
   return `${place(i % cols, cols)}% ${place(Math.floor(i / cols), rows)}%`;
 };
 
-/** Where to look in each cell of the upright sheet when it is cropped: 0 is the top, 1 the bottom. */
-export const LOOKS = [0.4, 0.3, 0.38, 0.1, 0.1, 0.1, 1, 0.45, 1, 0.9, 0.95, 0.9, 0.85, 0.95, 0.5, 0.8, 0.95, 0.85];
+/** Where to look in each cell of the word sheet, across and down: 0 is the left or the top. */
+export const WORD_LOOKS = [[0.5, 0.5], [0.5, 0.5], [0.5, 0.4], [0.5, 0.5], [0.5, 0.4], [0.5, 0.4], [0.5, 0.6], [0.5, 0.3], [0.5, 0.5], [0.5, 0.6], [0.5, 0.7], [0.5, 0.6]];
 
-/** The same for the word sheet, across and down. The first six are what "cobble" rests on. */
-export const WORD_LOOKS = [[0.5, 0.4], [0.5, 0.5], [0.7, 0.3], [0.5, 0.5], [0.7, 0.5], [0.5, 0.7], [0.5, 0.6], [0.6, 0.2], [0.5, 0.7], [0.6, 0.6], [0.5, 0.6], [0.4, 0.4]];
+/** The ten clips that play in the wall, by what they look like: two that look alike never stand
+ *  side by side for long. Clip 0 is cell 0 of the wall's video, and cell 0 of cast.webp is its
+ *  first frame, so a stone can start to move without a jump. */
+export const PLAYS = ["sid", "garden", "garden", "sid", "sky", "timber", "desk", "desk", "sid", "sky"];
 
-// The wall at the top: twenty stones, one for each of the twenty clips the film goes on to
-// cut. Up here twelve of them show Sid and Cobble's own ad; on the way into the film they cut
-// to Peter's. The best pictures come first and get the biggest stones. A stone with more than
-// one picture is one video: it cuts between them.
-/** @type {[sheet: "cast" | "clips", cells: number[], look: string][]} */
+// The wall at the top: twenty stones, one for each of the twenty clips the film goes on to cut.
+// Ten of them play. The other ten are stills that cut with them; each is one of their videos,
+// and shows a different moment of it every time. What comes first gets the biggest stones. On
+// the way into the film every stone cuts to one of the clips Peter filmed.
+/** @type {[sheet: "cast" | "clips", cells: number[], look: string, clip: number][]} */
 export const WALL = [
-  ["cast", [0, 1, 2], "warm"],          // Sid, glasses in his hand
-  ["cast", [20, 21, 22], "room"],       // three fingers up
-  ["clips", [14, 15, 16], "peter"],     // Peter, the line he said six times
-  ["cast", [29, 30, 31], "ad"],         // Cobble's own ad
-  ["cast", [5, 6, 7], "car"],           // Sid in the car, his phone, headphones on
-  ["cast", [13, 14], "green"],          // out in the park
-  ["clips", [6, 7], "sky"],
-  ["cast", [25, 26], "stripes"],
-  ["cast", [19], "stage"],              // the cream suit
-  ["clips", [0, 1, 2], "road"],
-  ["cast", [23, 24], "orange"],
-  ["cast", [9, 10], "night"],
-  ["clips", [19], "red"],
-  ["cast", [27, 28], "lamp"],
-  ["cast", [16, 17], "warm"],
-  ["clips", [9, 10], "sit"],
-  ["cast", [3, 18], "blue"],
-  ["clips", [12, 11], "night"],
-  ["clips", [5], "field"],
-  ["clips", [13], "walk"],
+  ...PLAYS.map((look, i) => ["cast", [i], look, i]),
+  ["cast", [10, 11, 12], "hello", -1],      // Sid says hello
+  ["cast", [16, 17], "stone", -1],          // a real cobblestone, and Peter having a closer look
+  ["cast", [18, 19], "globe", -1],
+  ["cast", [13, 14, 15], "ad", -1],         // Cobble's own ad
+  ["cast", [20, 21], "win", -1],            // Sid: how to win
+  ["cast", [27, 28], "mirror", -1],
+  ["cast", [25, 26], "stripes", -1],
+  ["cast", [23, 24], "park", -1],
+  ["cast", [30, 31], "phone", -1],
+  ["cast", [22, 29], "suit", -1],
 ];

@@ -17,6 +17,7 @@ const swap = async (s, re, fn) => { const hits = [...s.matchAll(re)]; const to =
 
 let html = await readFile(at("dist/index.html"), "utf8");
 if (!html.includes('src="/js/main-')) throw new Error("build it for the root of a domain first: npm run single");
+html = html.replace(/\.(webp|mp4)\?\w+/g, ".$1");           // nothing to keep apart in one file
 
 // Pictures the styles and the script use are kept once, as variables, and both read them from there.
 const scripts = (await Promise.all((await readdir(at("src/js"))).map((f) => readFile(at("src/js", f), "utf8")))).join("\n");
@@ -38,17 +39,18 @@ html = html.replace(/href="\/((?:privacy|terms|support|delete-data)?)"/g, (_, p)
 const js = await esbuild.build({
   entryPoints: [at("src/js/main.js")], bundle: true, format: "esm", minify: true, write: false,
   target: ["chrome111", "safari16.4", "firefox121"], define: { __BASE__: JSON.stringify(LIVE), __DEV__: "false" }, loader: { ".glsl": "text" },
-  plugins: [{ name: "inside", setup(b) { b.onLoad({ filter: /[\\/]pictures\.js$/ }, () => ({ contents: `export const picture = (name) => getComputedStyle(document.documentElement).getPropertyValue("--f-" + name).trim().replace(/^url\\(["']?|["']?\\)$/g, "");` })); } }],
+  plugins: [{ name: "inside", setup(b) { b.onLoad({ filter: /[\\/]pictures\.js$/ }, () => ({ contents: `export const picture = (name) => getComputedStyle(document.documentElement).getPropertyValue("--f-" + name).trim().replace(/^url\\(["']?|["']?\\)$/g, ""); export const film = (name) => window.cobbleFile(name);` })); } }],
 });
 const videos = (await readdir(at("public/video"))).filter((f) => f.endsWith(".mp4"));
-const boot = `(() => {
-  for (const v of document.querySelectorAll("video[data-file]")) {
-    const s = atob(document.getElementById("file-" + v.dataset.file).textContent), b = new Uint8Array(s.length);
-    for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([b], { type: "video/mp4" }));
-    if ("src" in v.dataset) v.dataset.src = url; else v.src = url;
-  }
-})();`;
+const boot = `window.cobbleFile = (name) => {
+  const s = atob(document.getElementById("file-" + name).textContent), b = new Uint8Array(s.length);
+  for (let i = 0; i < b.length; i++) b[i] = s.charCodeAt(i);
+  return URL.createObjectURL(new Blob([b], { type: "video/mp4" }));
+};
+for (const v of document.querySelectorAll("video[data-file]")) {
+  const url = window.cobbleFile(v.dataset.file);
+  if ("src" in v.dataset) v.dataset.src = url; else v.src = url;
+}`;
 html = html.replace(/<script type="module" src="\/js\/main-[^"]+"><\/script>\n?/, "");
 const files = (await Promise.all(videos.map(async (f) => `<script type="text/plain" id="file-${path.basename(f, ".mp4")}">${await base64(`video/${f}`)}</script>`))).join("\n");
 const end = `${files}\n<script>${boot}</script>\n<script type="module">${js.outputFiles[0].text.replace(/<\/script/g, "<\\/script")}</script>\n</body>`;

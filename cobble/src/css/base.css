@@ -125,6 +125,7 @@ html:not(.js) .js-only { display: none; }
 .foot nav a:hover { color: var(--text); text-decoration: underline; }
 .themes { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--s2); }
 .themes button { min-height: 44px; padding: 0 16px; border-radius: 10px; font-size: 15px; font-weight: 500; color: var(--muted); }
+.themes button:hover { color: var(--text); }
 .themes button[aria-pressed="true"] { background: var(--s1); color: var(--text); }
 .credit { max-width: 44em; font-size: 13px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
 .made { font: 900 clamp(24px, 2.4vw, 36px)/1.1 var(--display); letter-spacing: -.03em; color: var(--head); }

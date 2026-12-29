@@ -337,26 +337,63 @@ await test("the editor: four things to do, one screen each", {}, async (p) => {
   }
 });
 
+const kindsOn = (p) => p.evaluate(() => [...document.querySelectorAll(".kind-v")].map((e) => "on" in e.dataset && !e.querySelector("video").paused));
+const allKinds = (p, on) => p.waitForFunction((on) => [...document.querySelectorAll(".kind-v")].every((e) => "on" in e.dataset === on), on, { timeout: 15000 });
+
 await test("three kinds of video, each cut once when you get there", {}, async (p) => {
-  const runs = () => p.evaluate(() => [...document.querySelectorAll(".kind-h")].map((e) => new DOMMatrix(getComputedStyle(e).transform).m41 > 0));
-  assert.deepEqual(await runs(), [false, false, false]);
+  assert.deepEqual(await kindsOn(p), [false, false, false]);
   await go(p, "#kinds");
-  await p.waitForTimeout(500);
-  assert.deepEqual(await runs(), [true, true, true]);
-  await p.waitForTimeout(5200);
-  assert.deepEqual(await runs(), [false, false, false], "they play once and stop");
+  await allKinds(p, true);
+  // The line under each is where its film is: in the clip that is on.
+  await p.waitForFunction(() => document.querySelector('[data-kind="talk"] video').currentTime > 1.4, null, { timeout: 15000 });
+  const line = await p.evaluate(() => { const k = document.querySelector('[data-kind="talk"]'), v = k.querySelector("video"), bits = [...k.querySelector(".k-row").children], on = bits.findIndex((b) => b.hasAttribute("data-on")), h = k.querySelector(".kind-h").getBoundingClientRect(), b = bits[on].getBoundingClientRect(); return { on, t: v.currentTime, in: h.left >= b.left - 2 && h.left <= b.right + 2, says: k.querySelector(".kind-c").textContent }; });
+  assert.ok(line.on === 1 && line.in, `the line is in its clip: ${JSON.stringify(line)}`);
+  assert.ok(["building", "a startup", "together."].includes(line.says), `it says what they say then: ${line.says}`);
+  await allKinds(p, false);
+  await p.waitForTimeout(400);
+  assert.deepEqual(await kindsOn(p), [false, false, false], "they play once and stop");
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll(".kind-h")].map((e) => new DOMMatrix(getComputedStyle(e).transform).m41)), [0, 0, 0], "and the line is back at the start");
+  await p.locator('[data-kind="song"] .kind-v').hover();
+  await p.waitForFunction(() => "on" in document.querySelector('[data-kind="song"] .kind-v').dataset, null, { timeout: 5000 });
+  assert.deepEqual(await kindsOn(p), [false, false, true], "point at one and it plays again");
 });
 
 await test("on a phone they are a row, and each starts when you swipe to it", phone, async (p) => {
   await go(p, "#kinds", 40);
-  await p.waitForTimeout(5400);
+  await p.waitForFunction(() => "on" in document.querySelector(".kind-v").dataset, null, { timeout: 15000 });
   for (const [i, id] of [[1, "voice"], [2, "song"]]) {
-    assert.equal(await p.evaluate((i) => new DOMMatrix(getComputedStyle(document.querySelectorAll(".kind-h")[i]).transform).m41, i), 0, `${id} hasn’t started`);
+    assert.equal((await kindsOn(p))[i], false, `${id} hasn’t started`);
     await p.evaluate((i) => { const r = document.querySelector(".kinds"), k = r.children[i]; r.scrollTo({ left: k.offsetLeft - r.children[0].offsetLeft, behavior: "instant" }); }, i);
-    await p.waitForTimeout(500);
-    assert.ok(await p.evaluate((i) => new DOMMatrix(getComputedStyle(document.querySelectorAll(".kind-h")[i]).transform).m41 > 0, i), `${id} starts`);
+    await p.waitForFunction((i) => "on" in document.querySelectorAll(".kind-v")[i].dataset, i, { timeout: 8000 });
+    assert.equal((await kindsOn(p))[i], true, `${id} starts`);
+    await p.waitForFunction((i) => !("on" in document.querySelectorAll(".kind-v")[i - 1].dataset), i, { timeout: 8000 });
   }
   assert.ok(await p.evaluate(() => { const b = document.querySelectorAll(".kind")[2].getBoundingClientRect(); return b.left >= 0 && b.right <= innerWidth; }), "the last one is all there");
+});
+
+await test("their teaser plays once when you get there, stops when you press, and goes back to its picture", {}, async (p) => {
+  const at = () => p.evaluate(() => { const e = document.querySelector("[data-us]"), v = e.querySelector("video"); return { on: "on" in e.dataset, runs: !v.paused, t: v.currentTime, says: e.querySelector("button").innerText.trim() || e.querySelector("button span").textContent }; });
+  assert.equal(await p.evaluate(() => document.querySelector("[data-us] video").hasAttribute("src")), false, "nobody has asked for it yet");
+  assert.equal((await at()).says, "Play our teaser");
+  await go(p, "#people");
+  await p.waitForFunction(() => document.querySelector("[data-us] video").currentTime > 0.4, null, { timeout: 15000 });
+  assert.deepEqual([(await at()).on, (await at()).runs, (await at()).says], [true, true, "Pause"]);
+  await p.locator("[data-us] button").focus();
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(250);
+  const held = await at();
+  assert.deepEqual([held.on, held.runs, held.says], [true, false, "Play our teaser"], "it stops where it is");
+  await p.locator("[data-us]").click({ position: { x: 40, y: 40 } });
+  await p.waitForTimeout(400);
+  assert.ok((await at()).runs && (await at()).t >= held.t, "and goes on from there");
+  await p.evaluate(() => { document.querySelector("[data-us] video").currentTime = 12.6; });
+  await p.waitForFunction(() => !("on" in document.querySelector("[data-us]").dataset), null, { timeout: 8000 });
+  assert.equal((await at()).says, "Watch it again");
+  await p.locator("[data-us] button").click();
+  await p.waitForFunction(() => { const v = document.querySelector("[data-us] video"); return !v.paused && v.currentTime < 3; }, null, { timeout: 5000 });
+  await go(p, "#price");
+  await p.waitForTimeout(400);
+  assert.deepEqual([(await at()).on, (await at()).runs], [false, false], "leaving it stops it");
 });
 
 await test("the questions open one at a time, and the page’s length follows", {}, async (p) => {
@@ -369,6 +406,18 @@ await test("the questions open one at a time, and the page’s length follows", 
   await p.locator("#q-how summary").click();
   await p.waitForTimeout(300);
   assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll("details[open]")].map((d) => d.id)), ["q-how"]);
+  // Something else? The box opens with questions the list doesn't have, and it knows them all.
+  await p.locator("[data-ask-here]").click();
+  await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(() => document.activeElement.id), "q");
+  const more = await p.locator("[data-chips] button").allInnerTexts(), listed = await p.locator(".faq summary").allInnerTexts();
+  assert.ok(more.length === 4 && !more.some((t) => listed.includes(t)), more.join());
+  for (const t of more) {
+    await p.locator("[data-ask-here]").click();
+    await p.locator(`[data-chips] button:text-is("${t}")`).click();
+    await p.waitForTimeout(120);
+    assert.doesNotMatch(await said(p), /I don’t know that one/, t);
+  }
 });
 
 // ---- the film ------------------------------------------------------------------------------------------------
@@ -393,6 +442,105 @@ await test("the reel plays by itself at the end of the film, and a press stops i
   await p.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await p.waitForTimeout(700);
   assert.deepEqual([(await reel(p)).on, (await reel(p)).at], [false, 0], "leaving it puts it back to the start");
+});
+
+/** The wall's two players, and the reel in the phone they follow. */
+const bin = (p) => p.evaluate(() => ({ all: [...document.querySelectorAll("video.bin")].map((v) => ({ runs: !v.paused, t: v.currentTime })), reel: (({ paused, currentTime }) => ({ runs: !paused, t: currentTime }))(document.querySelector(".live-reel")) }));
+const binUp = (p) => p.waitForFunction(() => { const v = [...document.querySelectorAll("video.bin")], r = document.querySelector(".live-reel"); return v.length === 2 && !r.paused && v.some((x) => !x.paused && x.currentTime > 0.2); }, null, { timeout: 25000 });
+
+await test("the wall plays with the reel in the phone, and cuts when it cuts", {}, async (p) => {
+  const asked = []; p.on("request", (r) => { if (/wall/.test(r.url())) asked.push(r.url()); });
+  await up(p);
+  await binUp(p);
+  // Watch it for the first few cuts: each time, the other player takes over from its first frame.
+  const turns = await p.evaluate(async (CUTS) => {
+    const v = [...document.querySelectorAll("video.bin")], r = document.querySelector(".live-reel"), out = [];
+    let ran = v.map((x) => !x.paused);
+    for (const end = performance.now() + 11000; performance.now() < end && out.length < 3; await new Promise(requestAnimationFrame)) {
+      const runs = v.map((x) => !x.paused), next = runs.findIndex((on, i) => on && !ran[i]);
+      if (next >= 0) out.push({ reel: r.currentTime, from: v[next].currentTime, due: CUTS.reduce((a, c) => (Math.abs(c - r.currentTime) < Math.abs(a - r.currentTime) ? c : a)) });
+      ran = runs;
+    }
+    return out;
+  }, [0.97, 2.57, 4.1, 5.03, 6.4, 7.8, 10, 11.63, 13.13, 14.5]);
+  assert.ok(turns.length >= 2, `it cut ${turns.length} times`);
+  for (const t of turns) assert.ok(t.reel - t.due > -0.02 && t.reel - t.due < 0.5 && t.from < 0.5, `a cut due at ${t.due} s came at ${t.reel.toFixed(2)} s, from ${t.from.toFixed(2)}`);
+  // Stop the reel and the wall stops with it; start it and it goes on.
+  await p.locator("[data-dev-play]").click();
+  await p.waitForTimeout(500);
+  const held = await bin(p);
+  assert.deepEqual([held.reel.runs, ...held.all.map((v) => v.runs)], [false, false, false]);
+  await p.locator("[data-dev-play]").click();
+  await binUp(p);
+  // Down into the film it stops too, and the page asked for its video once.
+  await film(p, 0.6);
+  await p.waitForTimeout(600);
+  assert.deepEqual((await bin(p)).all.map((v) => v.runs), [false, false]);
+  assert.ok(asked.length <= 1, `${asked.length} requests for it`);
+});
+
+await test("the phone at the top works: play, drag its clips, and its box is the box here", {}, async (_, context) => {
+  for (const [w, h] of [[1440, 900], [1024, 700], [390, 844]]) {
+    const q = await context.newPage(), reelAt = () => q.evaluate(() => { const v = document.querySelector(".live-reel"); return [!v.paused, v.currentTime]; });
+    await q.setViewportSize({ width: w, height: h });
+    await q.goto(BASE, { waitUntil: "load" });
+    await up(q);
+    if (w < 900) { await q.evaluate(() => scrollTo({ top: 120, behavior: "instant" })); await q.waitForTimeout(300); }
+    // Whatever lies over it lets you through to it.
+    for (const s of ["[data-dev-play]", "[data-tl]"]) assert.ok(await q.evaluate((s) => { const b = document.querySelector(s).getBoundingClientRect(); return Boolean(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest(s)); }, s), `${s} can be pressed at ${w} by ${h}`);
+    const play = q.locator("[data-dev-play]");
+    const runs = () => q.waitForFunction(() => { const v = document.querySelector(".live-reel"); return !v.paused && v.currentTime > 0.2; }, null, { timeout: 25000 });
+    await runs();                      // it starts by itself, once
+    for (const again of [true, false]) {
+      await play.click();
+      await q.waitForTimeout(250);
+      assert.equal((await reelAt())[0], false, "a press stops it");
+      if (again) { await play.click(); await runs(); }
+    }
+    const [, t] = await reelAt();
+    // Drag its clips to the left, and the reel goes forward.
+    const b = await q.locator("[data-tl]").boundingBox(), x = b.x + b.width * 0.8, y = b.y + b.height / 2;
+    await q.mouse.move(x, y); await q.mouse.down(); await q.mouse.move(x - b.width * 0.5, y, { steps: 6 }); await q.mouse.up();
+    await q.waitForTimeout(300);
+    assert.ok((await reelAt())[1] > t + 1, `dragged from ${t.toFixed(1)} s to ${(await reelAt())[1].toFixed(1)} s`);
+    assert.equal((await reelAt())[0], false, "it was standing still, so it stays where you put it");
+    if (w >= 900) { await q.locator("[data-dev-ask]").click(); assert.equal(await q.evaluate(() => document.activeElement.id), "q"); }
+    await q.close();
+  }
+});
+
+await test("point at a clip on the wall while the reel stands still, and it plays", {}, async (p) => {
+  await up(p);
+  await binUp(p);
+  await p.locator("[data-dev-play]").click();
+  await p.waitForTimeout(700);
+  // Somewhere on the wall there is one that plays: go over it until one does.
+  let found = null;
+  for (const [x, y] of [[820, 300], [760, 480], [880, 620], [1330, 260], [1360, 480], [1300, 700], [780, 160], [860, 760]]) {
+    await p.mouse.move(x, y, { steps: 3 });
+    await p.waitForTimeout(450);
+    if ((await bin(p)).all.some((v) => v.runs)) { found = [x, y]; break; }
+  }
+  assert.ok(found, "none of them plays");
+  assert.equal((await bin(p)).reel.runs, false, "and only that one");
+  await p.mouse.move(300, 700, { steps: 3 });
+  await p.waitForTimeout(400);
+  assert.ok(!(await bin(p)).all.some((v) => v.runs), "it stops when you leave");
+});
+
+await test("without the wall’s video its stills still cut with the reel", {}, async (_, context) => {
+  const q = await context.newPage(), clip = { x: 1290, y: 120, width: 150, height: 640 };
+  await q.route(/\/video\/wall/, (r) => r.fulfill({ status: 200, contentType: "video/mp4", body: "" }));
+  await q.goto(BASE, { waitUntil: "load" });
+  await up(q);
+  await q.waitForFunction(() => document.querySelector(".live-reel").currentTime > 8.4, null, { timeout: 30000 });
+  // It stands still between two cuts, and has changed after the next.
+  const a = await q.screenshot({ clip }); await q.waitForTimeout(200);
+  const b = await q.screenshot({ clip });
+  assert.ok(await q.evaluate(() => document.querySelector(".live-reel").currentTime) < 9.95, "this machine is too slow for this test");
+  assert.ok(a.equals(b), "nothing moves between two cuts");
+  await q.waitForFunction(() => document.querySelector(".live-reel").currentTime > 10.7, null, { timeout: 20000 });
+  assert.ok(!(await q.screenshot({ clip })).equals(b), "and the cut changed it");
 });
 
 await test("the film counts down twenty clips and ends on the reel’s own length", {}, async (p) => {
@@ -436,6 +584,38 @@ await test("the film’s words keep clear of the phone and the footage, at any s
   }
 });
 
+await test("in the film no stone gets in the way of the words", {}, async (_, context) => {
+  for (const [width, height] of [[390, 844], [600, 960], [768, 1024], [820, 1180], [1024, 700]]) {
+    const p = await context.newPage();
+    await p.setViewportSize({ width, height });
+    await p.goto(BASE, { waitUntil: "load" });
+    await up(p);
+    await p.waitForFunction(() => document.querySelector("[data-gl]").classList.contains("on") || getComputedStyle(document.querySelector("[data-gl]")).opacity === "1");
+    for (const f of [0.02, 0.6, 1.2]) {
+      await p.evaluate((f) => scrollTo({ top: document.querySelector("#how").getBoundingClientRect().top + scrollY + f * innerHeight, behavior: "instant" }), f);
+      await p.waitForTimeout(500);
+      let still = await p.screenshot();
+      for (let i = 0; i < 30; i++) { await p.waitForTimeout(150); const next = await p.screenshot(); if (next.equals(still)) break; still = next; }      // until nothing moves any more
+      const boxes = await p.evaluate(() => [...document.querySelectorAll(".beat[data-on] > *")].map((b) => {
+        const r = document.createRange();
+        r.selectNodeContents(b);
+        const all = [...r.getClientRects()], l = Math.max(0, Math.min(...all.map((x) => x.left))), t = Math.max(65, Math.min(...all.map((x) => x.top)));
+        return { clip: { x: l, y: t, width: Math.min(innerWidth, Math.max(...all.map((x) => x.right))) - l, height: Math.max(...all.map((x) => x.bottom)) - t }, words: b.innerText.replace(/\s+/g, " ") };
+      }));
+      assert.ok(boxes.length, `${width} × ${height}, ${f} screens in: no words`);
+      const look = (v) => p.evaluate((v) => { document.querySelector("[data-gl]").style.visibility = v; }, v);
+      for (const { clip, words } of boxes) {
+        const seen = await p.screenshot({ clip });
+        await look("hidden");
+        const bare = await p.screenshot({ clip });
+        await look("");
+        assert.ok(seen.equals(bare), `${width} × ${height}, ${f} screens in: something is drawn behind “${words}”`);
+      }
+    }
+    await p.close();
+  }
+});
+
 await test("whichever part comes first, it starts under the bar", {}, async (_, context) => {
   for (const [w, h] of [[390, 844], [1440, 900], [1366, 650]]) {
     const q = await context.newPage();
@@ -444,8 +624,9 @@ await test("whichever part comes first, it starts under the bar", {}, async (_, 
       await q.goto("about:blank");
       await q.goto(BASE + "#" + cut, { waitUntil: "load" });
       await q.waitForFunction(() => document.querySelector("[data-lead]"));
-      const room = await q.evaluate(() => { const lead = document.querySelector("[data-lead]"); return Math.round(lead.querySelector("h2").getBoundingClientRect().top - document.querySelector("[data-top]").getBoundingClientRect().bottom); });
-      assert.ok(room >= 12, `${cut} at ${w} by ${h}: ${room}px under the bar`);
+      // To the top of its capitals: some headlines are pulled up to stand level with what is beside them.
+      const room = await q.evaluate(() => { const h2 = document.querySelector("[data-lead] h2"); return Math.round(h2.getBoundingClientRect().top + 0.114 * parseFloat(getComputedStyle(h2).fontSize) - document.querySelector("[data-top]").getBoundingClientRect().bottom); });
+      assert.ok(room >= 16, `${cut} at ${w} by ${h}: ${room}px under the bar`);
     }
     await q.close();
   }
@@ -596,7 +777,7 @@ await test("one line down the left of the page, and one down the right", {}, asy
     const r = await p.evaluate(() => {
       const edge = parseFloat(getComputedStyle(document.querySelector(".foot .wrap")).paddingLeft), W = document.documentElement.clientWidth;
       const off = [...document.querySelectorAll("#main > .sec:not([hidden]) > .wrap, #main .slab > .wrap, .foot > .wrap, .top")].flatMap((e) => { const b = e.getBoundingClientRect(), s = getComputedStyle(e), l = b.left + parseFloat(s.paddingLeft), r = W - b.right + parseFloat(s.paddingRight); return Math.abs(l - edge) > 1 || Math.abs(r - edge) > 1 ? [`${e.closest("[id]")?.id || e.className}: ${l.toFixed(1)}, ${r.toFixed(1)}`] : []; });
-      const heads = [...document.querySelectorAll("#main > .sec:not([hidden]) .h2")].filter((e) => !e.closest(".two-l")).map((e) => { const s = parseFloat(getComputedStyle(e).fontSize); return [e.id, e.getBoundingClientRect().left + s * 0.042 - edge]; }).filter(([, x]) => Math.abs(x) > 1);
+      const heads = [...document.querySelectorAll("#main > .sec:not([hidden]) .h2")].filter((e) => !e.closest(".two-l") && !(innerWidth >= 900 && e.closest(".duo"))).map((e) => { const s = parseFloat(getComputedStyle(e).fontSize); return [e.id, e.getBoundingClientRect().left + s * 0.042 - edge]; }).filter(([, x]) => Math.abs(x) > 1);
       return { off, heads };
     });
     assert.deepEqual(r, { off: [], heads: [] }, `${w} wide`);
@@ -735,6 +916,16 @@ await test("less motion: the whole page, nothing pinned, nothing moving by itsel
   assert.match(await said(p), /^Cut \d+ words/);
   await p.waitForTimeout(2300);
   assert.equal(await p.evaluate(() => [...document.querySelectorAll("video")].filter((v) => !v.paused).length), 0);
+  assert.equal(await p.locator("video.bin").count(), 0, "the wall is stills");
+  for (const id of ["kinds", "people"]) {
+    await go(p, `#${id}`);
+    await p.waitForTimeout(700);
+    assert.equal(await p.evaluate(() => [...document.querySelectorAll("video")].filter((v) => !v.paused).length), 0, `${id} waits to be asked`);
+  }
+  await p.locator("[data-us] button").click();
+  await p.waitForFunction(() => document.querySelector("[data-us] video").currentTime > 0.1, null, { timeout: 8000 });
+  await go(p, "#price");
+  await p.waitForTimeout(300);
   const button = p.locator("[data-again]");
   await button.scrollIntoViewIfNeeded();
   assert.equal(await button.innerText(), "Play the reel");
@@ -758,11 +949,14 @@ await test("no WebGL: the plain version, with the wall, and everything still ans
 });
 
 await test("the page comes up without a jolt, with a graphics chip and without one", { soft: true }, async (_, context) => {
-  for (const [w, h, chip] of [[390, 664, false], [390, 844, true], [1440, 900, true]]) {
+  // The fourth is how slow the machine is: on a slow one the page is painted before its script has run.
+  for (const [w, h, chip, slow] of [[390, 664, false, 1], [412, 823, false, 4], [390, 844, true, 1], [390, 844, true, 4], [1440, 900, true, 1], [1280, 720, false, 4]]) {
     const c = await browser.newContext({ viewport: { width: w, height: h }, isMobile: w < 900, hasTouch: w < 900 }), q = await c.newPage();
+    if (slow > 1) await (await c.newCDPSession(q)).send("Emulation.setCPUThrottlingRate", { rate: slow });
     await q.addInitScript((chip) => { if (chip) window.drawAnyway = true; window.jolts = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.jolts.push([e.value, e.sources?.map((s) => s.node?.className || s.node?.nodeName).join()]); }).observe({ type: "layout-shift", buffered: true }); }, chip);
     await q.goto(BASE, { waitUntil: "load" });
     await q.waitForTimeout(2300);
+    if (slow > 1) await (await c.newCDPSession(q)).send("Emulation.setCPUThrottlingRate", { rate: 1 });
     if (!chip && !process.env.BASE.includes(":4400")) assert.ok(await q.evaluate(() => !document.documentElement.classList.contains("live")), "drawn by the processor, so it is the plain version");
     const jolts = await q.evaluate(() => window.jolts);
     assert.ok(jolts.reduce((n, [v]) => n + v, 0) < 0.01, `${w} wide: ${JSON.stringify(jolts)}`);

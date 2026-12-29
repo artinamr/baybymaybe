@@ -10,6 +10,8 @@ Checked on 28 December 2026 against:
   description, its six screenshots and its version history
 - **cobble.video**: the home page, and the privacy, terms, support and delete-my-data pages
 - **The reel**: Peter's “I’m 16 and i just left school to build a startup”, and its raw clips
+- **The teaser**: the video Sid and Peter made before the launch, on their older page,
+  https://www.cobble.video/classic
 - **Sid's channel**: https://www.youtube.com/@buildwsid
 
 ## The page
@@ -40,6 +42,7 @@ Checked on 28 December 2026 against:
 | With the AI off, the editor keeps working | Privacy and support pages |
 | iPhone, iOS 26 or later | App Store (minimum iOS 26.0) |
 | Sid and Peter, 11,000 km apart, a couple of years of making content | cobble.video, word for word |
+| “When we each shut down a startup to build this one, we had never met in person.” | The teaser: “We've never met (irl), but we're building a startup together. One week ago we both killed our startups for this” |
 | “Can I cancel?” and “Who do I ask when I’m stuck?” | Support page |
 | The other questions and answers | cobble.video, word for word. The ones we wrote are marked `ours` in `site.mjs` |
 | Privacy, terms, support, delete my data | Copied from the live pages. `npm run legal` copies them again |
@@ -77,37 +80,46 @@ of the page, made when you ask.
 ## Footage and pictures
 
 All of it is Sid's, Peter's or Cobble's own, already published by them, and used with their
-leave. It was cropped and made smaller, nothing else: no retouching, nothing generated,
-nothing enlarged. Burnt-in captions are cropped out of a clip and left on a finished reel.
+leave. It was cut, cropped and resized, nothing else: no retouching, nothing generated.
+Burnt-in captions are cropped out of a clip and left on a finished reel.
 
 | File | What it is |
 |---|---|
 | `video/reel.mp4`, `reel-small.mp4`, `img/reel*.webp`, `img/shots*.webp` | Peter's finished reel, and its 16 shots |
 | `img/clips.webp` | Stills of his 20 raw clips, from cobble.video |
-| `img/cast.webp`, `img/upright.webp` | Stills of Sid's videos and of Cobble's animated ad: the wall, the style preview, the three kinds, the privacy part |
-| `img/word.webp` | Twelve of the same, and of Peter's reel, for the name in the footer |
+| `video/us.mp4`, `img/us.webp` | The teaser, from “We've never met” to where the story ends |
+| `video/wall.mp4`, `wall-small.mp4` | The ten clips that play in the wall, side by side: shots of the teaser and of Peter's reel |
+| `video/talk.mp4`, `voice.mp4`, `song.mp4`, `img/talk.webp`, `voice.webp`, `song.webp`, `strips.webp` | The three kinds: talk is the teaser's, the voiceover is the end of Peter's reel, the montage is shots of both. We cut them |
+| `img/cast.webp` | The wall's stills: the first frame of each clip that plays, then stills of Sid's videos, of Cobble's animated ad, and the pictures on cobble.video/classic |
+| `img/style.webp` | Sid talking to the camera, for the style card's preview |
+| `img/word.webp` | Twelve of the same, for the name in the footer |
 | `img/editor*.webp` | The app's editor, from cobble.video |
 | `img/app-*.webp` | The app's screens, from the App Store |
 | `img/sid.webp`, `img/peter.webp` | The founders' photos from cobble.video |
 | `icon.svg`, `apple-icon.png`, `favicon.ico` | The three stones, traced from the App Store icon |
 
-Sid's stills are the public covers of these videos on [@buildwsid](https://www.youtube.com/@buildwsid):
-`ad0a1hs49Ys` `jX9RETEB1eg` `7ffOFo3vj-s` `wedoog1UqpI` `11JSPGlQkpc` `YbpUTSrjjFY`
-`w2gwkct3WXw` `5lXFYvswhoQ` `yCtUIZFjpu4` `3sZaRO_mN-M` `h1ftghxWAPI` `92Nmr1RPJiI`
-`KBS5KNbmsIE` `DNhl_szkGt8` `Ji1YzvdMdIg` `cTU2d02xlQU` `gG4bP_KXsbM`, and the ad is
-`thJ53VWdbZc`. `tools/cast.py` packs them, and says how to swap in the originals.
+The teaser is https://www.cobble.video/hero/main.mp4: two phones on a desk, with a video
+running on each. `tools/cut.py` cuts everything that moves out of it and out of Peter's reel,
+and has the frame numbers. Left out: how old they are, a shot with toys that belong to a film
+studio, and the ending about the launch.
 
-Nothing on the page says Sid's videos were edited in Cobble. Peter's reel was, and it is the
-only one that says so.
+Sid's stills are the public covers of these videos on [@buildwsid](https://www.youtube.com/@buildwsid):
+`7ffOFo3vj-s` `5lXFYvswhoQ` `yCtUIZFjpu4` `h1ftghxWAPI` `DNhl_szkGt8` `cTU2d02xlQU`, and the ad
+is `thJ53VWdbZc`. `tools/cast.py` packs them, and says how to swap in the originals.
+
+Nothing on the page says Sid's videos or the teaser were edited in Cobble. Peter's reel was,
+and it is the only one that says so.
 
 The fonts are Nunito, Geist and Geist Mono, all under the SIL Open Font Licence
 (`public/fonts/`).
 
 ## To confirm
 
-1. **The original videos.** The wall, the three kinds and the style preview are made of
-   public covers and thumbnails, so they are stills. The originals would make them sharper,
-   and let them move.
+1. **The original videos.** What plays in the wall and in the three kinds is cut out of two
+   finished videos, and the other stills are public covers. Their videos on Instagram, X,
+   TikTok and YouTube can't be saved without signing in, so nothing that moves is from there.
+   The original clips would be sharper, and any of them can take a stone: put the shot in
+   `tools/cut.py`, and run it and `tools/cast.py` again.
 2. **The yearly price.** The App Store says $119.99 a year. The home page doesn't name one, so
    the new page doesn't either; the ask bar says there is one and links to the App Store.
 3. **The founders' ages.** Two of Cobble's own texts disagree, so the new page gives none of

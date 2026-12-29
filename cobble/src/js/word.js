@@ -9,8 +9,9 @@ import { $, clamp, still } from "./loop.js";
 const PAD = 0.03, BASE = 0.7285, DOWN = 0.011;
 const INK = { c: [0.029, 0.472, 0.503], o: [0.029, 0.572, 0.503], b: [0.052, 0.591, 0.714], l: [0.052, 0.347, 0.714], e: [0.029, 0.53, 0.503] };
 // What it opens with, and then the cuts: which letter, and to which picture. No two letters
-// ever show the same one, and it stops on the six that look best together.
-const FIRST = 90, EVERY = 420, OPEN = [0, 1, 2, 3, 4, 5], CUTS = [[2, 9], [5, 10], [0, 7], [3, 5], [1, 3], [4, 8], [0, 0]];
+// ever show the same one, and it stops on the six that look best together. The last cut puts a
+// cobblestone in the o.
+const FIRST = 90, EVERY = 420, OPEN = [6, 7, 2, 3, 11, 8], CUTS = [[2, 10], [5, 9], [0, 0], [3, 5], [4, 4], [1, 1]];
 const REST = OPEN.map((n, i) => CUTS.findLast(([l]) => l === i)?.[1] ?? n);
 
 export function startWord() {

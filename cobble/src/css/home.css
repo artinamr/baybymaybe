@@ -4,7 +4,8 @@ main { position: relative; }
 [class^="s-"] { display: block; background-repeat: no-repeat; }
 .s-cast { background-image: url("img/cast.webp"); background-size: 808% 404%; }
 .s-clips { background-image: url("img/clips.webp"); background-size: 505% 404%; }
-.s-upright { background-image: url("img/upright.webp"); background-size: 909% 202%; }
+.s-style { background-image: url("img/style.webp"); background-size: 303% 101%; }
+.s-strips { background-image: url("img/strips.webp"); background-size: 1717% 101%; }
 /* The ones further down wait until the first screen has what it needs. */
 html.js:not(.late) :is(.kinds, .look, .priv) [class*="s-"] { background-image: none; }
 
@@ -13,10 +14,14 @@ html.js:not(.late) :is(.kinds, .look, .priv) [class*="s-"] { background-image: n
 .stage, .flow { grid-area: 1 / 1; min-width: 0; }
 .stage { position: relative; z-index: 0; align-self: start; height: 100svh; pointer-events: none; }
 .flow { position: relative; z-index: 3; pointer-events: none; }
-.flow > * { pointer-events: auto; }
+.flow > *, .intro-t { pointer-events: auto; }
+/* The words lie over the whole stage; the phone beside them is there to be pressed and dragged. */
+.flow > .intro { pointer-events: none; }
 /* It starts under the bar: nothing shows behind that, so nothing is drawn there. */
 .stage canvas { position: absolute; z-index: 2; left: 0; top: var(--bar); width: 100%; height: calc(100% - var(--bar)); display: none; }
 html:not(.live) .stage .flat { display: block; }
+/* The players of the clips in the wall. What they play is drawn on the card; they only have to be in the page. */
+.bin { position: absolute; left: 0; top: var(--bar); width: 2px; height: 2px; opacity: .01; }
 html:not(.live) .reel[data-no-top] .stage { display: none; }
 .phone, .bezel { position: absolute; width: var(--pw); height: var(--ph); left: calc(75% - var(--pw) / 2); top: calc(var(--bar) + (var(--space) - var(--ph)) / 2); border: 8px solid #1c1917; border-radius: calc(var(--pw) * .16); }
 .phone { z-index: 1; background: #130c0e; pointer-events: auto; }
@@ -92,6 +97,11 @@ html.live .stage canvas:not(.flat) { display: block; }
 html.live .intro { min-height: 100svh; }
 html.live .how { height: 520svh; margin-top: 0; }
 html.live .how, html.live .pin { pointer-events: none; }
+/* Only its words and the reel are ever seen, when it is their turn. The frame round them starts
+   high up on a phone's first screen, and mustn't count as something that moves if this turns out
+   to be a machine that gets the plain version. */
+html.live .how { visibility: hidden; }
+html.live .how > .sr { visibility: visible; }
 html.live .pin { position: sticky; top: 0; height: 100svh; }
 html.live .beats { position: absolute; inset: 0 var(--edge); }
 html.live .beat { position: absolute; inset: 0 auto 0 0; width: var(--room, 40%); visibility: hidden; opacity: 0; transition: opacity .12s, visibility 0s .12s; }
@@ -108,7 +118,8 @@ html.live .gate video { width: 100%; height: 100%; object-fit: contain; }
 .again .ic { display: none; width: 20px; height: 20px; }
 .again[data-is="play"] .ic:nth-of-type(1), .again[data-is="pause"] .ic:nth-of-type(2), .again[data-is="again"] .ic:nth-of-type(3) { display: block; }
 html.live .again[data-is="pause"] { opacity: 0; }
-html.live .gate:is(:hover, :focus-within) .again[data-is="pause"] { opacity: 1; }
+.us-v .again[data-is="pause"] { opacity: 0; }
+html.live .gate:is(:hover, :focus-within) .again[data-is="pause"], .us-v:is(:hover, :focus-within) .again[data-is="pause"] { opacity: 1; }
 
 /* The timeline the clean cut lands on */
 html.live .lane { position: absolute; z-index: 0; left: 0; right: 0; display: block; clip-path: inset(0 100% 0 0); transition: clip-path .5s var(--snap); }
@@ -222,30 +233,38 @@ html:not(.js) .pick { text-decoration: none; cursor: auto; }
   .beside > .col > .h2, .ed > .col > .h2 { margin-top: -.114em; }
   .beside > :last-child { grid-column: 6 / -1; }
 }
-.kinds { display: grid; gap: 36px var(--gut); }
-.kind-v { position: relative; width: 100%; overflow: hidden; border-radius: 28px; aspect-ratio: 9 / 16; max-height: clamp(280px, calc(var(--see) - 2 * var(--in) - 210px), 540px); background: #000; container-type: inline-size; }
-.kind-i { position: absolute; left: 0; right: 0; top: calc((100% - 177.78cqw) * var(--fy, .5)); aspect-ratio: 9 / 16; }
-.kind-t { position: relative; margin-top: 10px; padding: 9px 10px; border-radius: 14px; background: #1b1416; display: grid; gap: 5px; }
-.k-row { display: flex; gap: 3px; height: 24px; }
-.k-row b { min-width: 0; border-radius: 5px; background: #6e625f; }
-.k-row b[data-on] { background: #EAE0CC; }
+.kinds { display: grid; gap: 36px var(--gut); margin-top: var(--air); }
+.kind { min-width: 0; }
+/* A still with a video over it, for as long as that plays. Both are a pixel larger than the
+   shape they are in: a browser draws a video on whole pixels, and its edge would show. */
+.plays { position: relative; overflow: hidden; border-radius: 28px; background: #000; cursor: pointer; }
+.plays :is(img, video) { position: absolute; left: -1px; top: -1px; width: calc(100% + 2px); height: calc(100% + 2px); object-fit: cover; }
+.plays video { visibility: hidden; }
+.plays[data-on] video { visibility: visible; }
+.kind-v { aspect-ratio: 16 / 9; container-type: inline-size; }
+.kind-c { position: absolute; left: 5%; right: 5%; bottom: 9%; text-align: center; text-transform: uppercase; font: 900 8.6cqw/1.05 var(--display); letter-spacing: -.02em; color: #fff; -webkit-text-stroke: .09em #000; paint-order: stroke fill; }
+.kind-t { position: relative; margin-top: 10px; padding: 9px 10px; border-radius: 14px; background: #1b1416; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.k-row { display: flex; gap: 3px; height: 30px; }
+.k-row b { display: flex; min-width: 0; overflow: hidden; border-radius: 5px; background: #3a2f31; }
+.k-row b[data-on] { box-shadow: 0 0 0 1.5px #EAE0CC; }
+.k-row i { flex: none; width: 54px; height: 30px; }
 .k-row s { min-width: 0; border-radius: 3px; background: #7f3042; }
 .k-caps { height: 9px; }
-.k-wave { display: flex; align-items: center; justify-content: space-between; height: 9px; }
+.k-wave, .k-beats { display: flex; align-items: center; justify-content: space-between; height: 9px; }
 .k-wave s { width: 2px; border-radius: 1px; background: #A39E98; }
-.k-beats { display: flex; justify-content: space-between; height: 9px; }
-.k-beats s { width: 2px; border-radius: 1px; background: #F65A24; }
+.k-beats s { width: 2px; height: 100%; border-radius: 1px; background: #F65A24; }
+.k-beats s:nth-child(even) { height: 45%; }
 .kind-h { position: absolute; top: 5px; bottom: 5px; left: 10px; width: 2px; background: #e8922f; }
 .kind .h3 { margin-top: 18px; }
 .kind .p { margin-top: 6px; max-width: 26em; font-size: 16px; line-height: 1.45; }
 @media (min-width: 700px) { .kinds { grid-template-columns: repeat(3, 1fr); } }
-@media (min-width: 900px) { .kind-v { max-height: clamp(236px, calc(var(--see) - 2 * var(--in) - 234px), 540px); } }
+@media (min-width: 900px) { .kind-v { width: 100%; max-height: calc(var(--see) - 2 * var(--in) - 330px); } }
 /* On a phone they are a row you swipe. The next one always shows a bit. */
 @media (max-width: 699px) {
-  .kinds { grid-auto-flow: column; grid-auto-columns: min(74vw, 320px); gap: 14px; margin: 0 calc(-1 * var(--edge)); padding: 0 var(--edge); scroll-padding: 0 var(--edge); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .kinds { grid-auto-flow: column; grid-auto-columns: min(80vw, 340px); gap: 14px; margin-inline: calc(-1 * var(--edge)); padding: 0 var(--edge); scroll-padding: 0 var(--edge); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .kinds::-webkit-scrollbar { display: none; }
   .kind { scroll-snap-align: start; }
-  .kind-v { max-height: 42svh; }
+  .kind-v { aspect-ratio: 4 / 3; }
 }
 
 /* ---- the editor: a dark room, like the app ---- */
@@ -339,16 +358,26 @@ input[type="range"]::-moz-range-thumb { width: 28px; height: 22px; border-radius
 @media (min-width: 900px) { .priv { grid-template-columns: 8fr 4fr; } .priv-s { flex-wrap: wrap; } .priv-s p { flex: 1 0 100%; } }
 
 /* ---- sid and peter ---- */
+.duo { display: grid; gap: var(--air) var(--gut); }
 .far { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: clamp(12px, 2vw, 32px); margin-top: var(--air); }
-.who img { width: clamp(112px, min(25vw, 38svh), 380px); border-radius: 32% 36% 30% 34% / 34% 30% 36% 32%; }
-.who figcaption { margin-top: 10px; text-align: center; font: 900 clamp(21px, 1.95vw, 29px)/1.2 var(--display); letter-spacing: -.026em; }
+.who img { width: clamp(96px, min(26vw, 19svh), 190px); border-radius: 32% 36% 30% 34% / 34% 30% 36% 32%; }
+.who figcaption { margin-top: 8px; text-align: center; font: 900 clamp(21px, 1.95vw, 29px)/1.2 var(--display); letter-spacing: -.026em; }
 .who a { text-decoration-color: var(--accent); }
+.us-v { aspect-ratio: 716 / 676; }
+.us figcaption { margin-top: 12px; }
+@media (min-width: 900px) {
+  .duo { grid-template-columns: repeat(12, 1fr); }
+  .duo > :is(.col, .story) { grid-column: 7 / -1; min-width: 0; }
+  .duo > .story { align-self: end; }
+  .duo .h2 { margin-top: -.114em; }
+  .duo > .us { grid-column: 1 / span 6; grid-row: 1 / span 2; align-self: center; width: min(100%, calc((var(--see) - 2 * var(--in) - 34px) * 1.059)); }
+  .who img { width: clamp(88px, 17svh, 190px); }
+}
 .km { display: flex; align-items: center; gap: clamp(10px, 1.1vw, 18px); font: 500 clamp(14px, 1.5vw, 20px)/1 var(--mono); }
 .km::before, .km::after { content: ""; flex: 1; height: 9px; background: radial-gradient(circle at 50%, var(--dot) 1.9px, transparent 2.3px) 0 0 / 9px 9px space no-repeat; } /* only whole dots */
 html.js .km { clip-path: inset(-6px 100% -6px 0); transition: clip-path .9s var(--cut); }
 .far[data-seen] .km { clip-path: inset(-6px 0); }
-.story { display: grid; gap: 14px var(--gut); margin-top: var(--air); }
-@media (min-width: 900px) { .story { grid-template-columns: repeat(3, 1fr); } }
+.story { display: grid; gap: clamp(8px, 1.5svh, 14px); align-content: start; max-width: 42em; }
 @media (max-width: 599px) { .km { flex-direction: column; align-items: stretch; gap: 16px; text-align: center; } .km::before { display: none; } .km::after { flex: none; } }
 
 /* ---- questions ---- */
@@ -359,7 +388,9 @@ html.js .km { clip-path: inset(-6px 100% -6px 0); transition: clip-path .9s var(
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 68px; padding: 14px 0; cursor: pointer; list-style: none; font: 900 clamp(20px, 1.75vw, 26px)/1.2 var(--display); letter-spacing: -.024em; color: var(--head); }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary .ic { transform: rotate(90deg); color: var(--muted); transition: transform .2s var(--snap); }
+.faq summary:hover .ic { color: var(--text); }
 .faq [open] summary .ic { transform: rotate(270deg); }
+.qs .link { margin-top: 6px; }
 .faq .p { max-width: 38em; padding: 0 44px 24px 0; }
 
 /* ---- the end ---- */

@@ -1,7 +1,8 @@
 import { FAQ, LINKS, MINUTES, PLANS, PRICE, PRICE_SMALL, PRICE_SMALL_SHORT, REQUIRES, SUPPORT, TRY, usd } from "../content/site.mjs";
 import { CAPTIONS, CUTS, END, FOCUS, SAID } from "../content/reel.mjs";
 import { CARD, plan, strip } from "../content/card.mjs";
-import { LOOKS, at } from "../content/cast.mjs";
+import { at } from "../content/cast.mjs";
+import { FIRST, KINDS, REST } from "../content/kinds.mjs";
 import { IC, both, esc, footer, getButton, rider, tied, top, words } from "./parts.mjs";
 
 const h2 = (long, short, id = "") => `<h2 class="h2" data-h${id ? ` id="${id}"` : ""} data-short="${tied(short)}">${words(long)}</h2>`;
@@ -83,7 +84,7 @@ const style = () => `<section class="sec" id="style" data-clip="Your style" data
         </div>
       </div>
       <div class="look" data-style-view>
-        <div class="look-v" aria-hidden="true">${pic("upright", 3, " look-i")}<p class="look-c"><span>THIS IS WHAT</span></p></div>
+        <div class="look-v" aria-hidden="true">${pic("style", 0, " look-i")}<p class="look-c"><span>THIS IS WHAT</span></p></div>
         <div class="look-tl" aria-hidden="true"><div class="look-run">${strip(plan({ pace: CARD.pace[0][1], words: CARD.words[0][1], air: CARD.air[0][1] }))}</div><i class="look-head"></i></div>
         <button type="button" class="link js-only" data-style-play>${IC.again}<span>Play it again</span></button>
       </div>
@@ -111,24 +112,25 @@ const ask = () => `<section class="sec" id="ask" data-clip="Just ask" data-fixed
 
 // ---- what it makes -----------------------------------------------------------------------------------------
 // Three kinds of video, and the way each one is cut: the row of clips, and what they are cut to.
-const row = (list) => `<div class="k-row">${list.map((w) => `<b style="flex:${w}"></b>`).join("")}</div>`;
-const TALK = [3, 2, 4, 2.4, 3.4, 2.2, 3.6], VOICE = [6, 5, 7, 5.4], SONG = [2, 2, 2, 2, 4, 2, 2, 1, 1, 2];
+const strips = (id) => {
+  const { clips } = KINDS[id], all = clips.reduce((a, b) => a + b);
+  return `<div class="k-row">${clips.map((n, i) => `<b style="flex:${n}">${pic("strips", FIRST[id] + i).repeat(Math.ceil((n / all) * 9))}</b>`).join("")}</div>`;
+};
+const caps = (words, all) => `<div class="k-row k-caps">${words.map(([from], i) => `<s style="flex:${(words[i + 1]?.[0] ?? all) - from}"></s>`).join("")}</div>`;
 const wave = (n) => `<div class="k-wave">${Array.from({ length: n }, (_, i) => `<s style="height:${Math.round(24 + 76 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.63 + 1)))}%"></s>`).join("")}</div>`;
-const KINDS = [
-  { id: "talk", cells: [0, 1, 2], name: "Talk", text: "You and the camera. It keeps your best try of each line, cuts the pauses and adds captions.", short: "Best tries, no pauses, captions on.", under: row(TALK) + `<div class="k-row k-caps">${[2, 3, 2, 3, 2, 2, 3, 2, 2].map((w) => `<s style="flex:${w}"></s>`).join("")}</div>` },
-  { id: "voice", cells: [6, 7, 13, 10], name: "Voiceover", text: "Record your voice or bring a recording. Your clips go over it where they fit the words.", short: "Your voice, with your clips over it.", under: row(VOICE) + wave(44) },
-  { id: "song", cells: [16, 6, 9, 14, 10, 12, 13, 15, 16, 11], name: "Montage", text: "Trips, training, days out. Pick the song and it cuts your clips on the beat.", short: "Your clips, cut on the beat.", under: row(SONG) + `<div class="k-beats">${"<s></s>".repeat(20)}</div>` },
+const THREE = [
+  { id: "talk", name: "Talk", text: "You and the camera. It keeps your best try of each line, cuts the pauses and adds captions.", short: "Best tries, no pauses, captions on.", under: caps(KINDS.talk.words, 149) },
+  { id: "voice", name: "Voiceover", text: "Record your voice or bring a recording. Your clips go over it where they fit the words.", short: "Your voice, with your clips over it.", under: wave(56) },
+  { id: "song", name: "Montage", text: "Trips, training, days out. Pick the song and it cuts your clips on the beat.", short: "Your clips, cut on the beat.", under: `<div class="k-beats">${"<s></s>".repeat(20)}</div>` },
 ];
 const kinds = () => `<section class="sec" id="kinds" data-clip="What it makes" data-fixed="6" aria-labelledby="kinds-h">
-    <div class="wrap beside">
-      <div class="col">
-        ${h2("Talk, voiceover or montage.", "Three kinds of video.", "kinds-h")}
-        <p class="p lead" ${both("Cobble works out which one you filmed and cuts it that way. Each kind has its own style card.", "It works out which one you filmed.")}</p>
-      </div>
+    <div class="wrap">
+      ${h2("Talk, voiceover or montage.", "Three kinds of video.", "kinds-h")}
+      <p class="p lead lead-w" ${both("Cobble works out which one you filmed and cuts it that way. Each kind has its own style card.", "It works out which one you filmed.")}</p>
       <div class="kinds" role="group" aria-labelledby="kinds-h">
-        ${KINDS.map((k) => `<article class="kind" data-kind="${k.id}" data-cells="${k.cells.join(" ")}">
-          <div class="kind-v" aria-hidden="true">${pic("upright", k.cells[0], " kind-i", `;--fy:${LOOKS[k.cells[0]]}`)}</div>
-          <div class="kind-t" aria-hidden="true">${k.under}<i class="kind-h"></i></div>
+        ${THREE.map((k) => `<article class="kind" data-kind="${k.id}">
+          <div class="kind-v plays" aria-hidden="true">${img(k.id, 528, 296, "")}<video muted playsinline preload="none" width="528" height="296" tabindex="-1" data-src="{{base}}video/${k.id}.mp4"></video>${k.id in REST ? `<p class="kind-c"><span>${KINDS[k.id].words[REST[k.id]][1]}</span></p>` : ""}</div>
+          <div class="kind-t" aria-hidden="true">${strips(k.id)}${k.under}<i class="kind-h"></i></div>
           <h3 class="h3">${k.name}</h3>
           <p class="p" ${both(k.text, k.short)}</p>
         </article>`).join("\n        ")}
@@ -197,12 +199,12 @@ const privacy = () => `<section class="sec" id="privacy" data-clip="Privacy" dat
         <div class="priv-a">
           <h3 class="h3">On your phone</h3>
           <ul class="ticks" data-same>${STAYS.map((x) => `<li>${IC.check}${esc(x)}</li>`).join("")}</ul>
-          <div class="priv-w" aria-hidden="true">${[0, 5, 20, 13, 30, 25, 19].map((i) => pic("cast", i)).join("")}</div>
+          <div class="priv-w" aria-hidden="true">${[20, 10, 18, 0, 27, 2, 22].map((i) => pic("cast", i)).join("")}</div>
         </div>
         <div class="priv-b">
           <h3 class="h3">To the AI, when it’s on</h3>
           <ul class="ticks" data-same>${GOES.map((x) => `<li>${IC.send}${esc(x)}</li>`).join("")}</ul>
-          <div class="priv-s" aria-hidden="true"><p>“Make the opening punchier”</p>${[1, 21, 14].map((i) => pic("cast", i)).join("")}</div>
+          <div class="priv-s" aria-hidden="true"><p>“Make the opening punchier”</p>${[1, 16, 12].map((i) => pic("cast", i)).join("")}</div>
         </div>
       </div>
       <p class="small priv-n" ${both(`The AI is Anthropic’s Claude. What goes to it isn’t used to train it. Turn it off in Settings and Cobble is still a full editor. <a href="{{base}}privacy">Read the privacy page</a>`, `The AI is Anthropic’s Claude. You can turn it off. <a href="{{base}}privacy">Read the privacy page</a>`)}</p>
@@ -210,18 +212,27 @@ const privacy = () => `<section class="sec" id="privacy" data-clip="Privacy" dat
   </section>`;
 
 // ---- sid and peter --------------------------------------------------------------------------------------------
-const people = () => `<section class="sec" id="people" data-clip="Sid and Peter" data-fixed="3" aria-labelledby="people-h">
-    <div class="wrap">
-      ${h2("Made by two people who post.", "Made by two people who post.", "people-h")}
-      <div class="far">
-        <figure class="who who-a">${img("sid", 360, 360, "Sid")}<figcaption><a href="${LINKS.sid}" rel="noopener">Sid</a></figcaption></figure>
-        <p class="km" aria-hidden="true"><span>11,000 km</span></p>
-        <figure class="who who-b">${img("peter", 360, 360, "Peter, holding a banana like a phone")}<figcaption><a href="${LINKS.peter}" rel="noopener">Peter</a></figcaption></figure>
+// Their own teaser: two phones on a desk, one with Sid in it and one with Peter.
+const US = "We’ve never met (irl), but we’re building a startup together. One week ago we both killed our startups for this. Mine worked, and his had 23 customers. We shut them down anyway, to build something that we couldn’t stop thinking about.";
+const people = () => `<section class="sec" id="people" data-clip="Sid and Peter" data-fixed="8" aria-labelledby="people-h">
+    <div class="wrap duo">
+      <div class="col">
+        ${h2("Made by two people who post.", "Made by two people who post.", "people-h")}
+        <div class="far">
+          <figure class="who who-a">${img("sid", 360, 360, "Sid")}<figcaption><a href="${LINKS.sid}" rel="noopener">Sid</a></figcaption></figure>
+          <p class="km" aria-hidden="true"><span>11,000 km</span></p>
+          <figure class="who who-b">${img("peter", 360, 360, "Peter, holding a banana like a phone")}<figcaption><a href="${LINKS.peter}" rel="noopener">Peter</a></figcaption></figure>
+        </div>
       </div>
+      <figure class="us">
+        <div class="us-v plays" data-us>${img("us", 716, 676, "")}<video muted playsinline preload="none" width="716" height="676" tabindex="-1" aria-hidden="true" data-src="{{base}}video/us.mp4"></video><button type="button" class="again js-only" data-is="play">${IC.play}${IC.pause}${IC.again}<span>Play our teaser</span></button></div>
+        <figcaption class="small">Our teaser, from before we said what it was.</figcaption>
+        <p class="sr">Two phones on a desk, one with Sid in it and one with Peter. The words on them say: ${US}</p>
+      </figure>
       <div class="story">
-        <p class="p" ${both("We’re Sid and Peter. Despite being based 11,000 kilometers away from each other, we’re building Cobble together.", "We’re Sid and Peter, 11,000 kilometers apart, building Cobble together.")}</p>
-        <p class="p" ${both("We’ve been making content for a couple of years, and we’re building Cobble so creators don’t have to spend the evening on a timeline.", "It’s so creators don’t have to spend the evening on a timeline.")}</p>
-        <p class="p" data-same>Follow along as we build it: <a href="${LINKS.instagram}" rel="noopener">@_trycobble</a> on Instagram and <a href="${LINKS.x}" rel="noopener">@cobble_vid</a> on X.</p>
+        <p class="p" ${both("We’re Sid and Peter, 11,000 kilometers apart. When we each shut down a startup to build this one, we had never met in person.", "We’re Sid and Peter, 11,000 kilometers apart, building Cobble together.")}</p>
+        <p class="p" ${both("We’ve been making videos for a couple of years. We’re building Cobble so that nobody has to spend the evening on a timeline.", "It’s so nobody has to spend the evening on a timeline.")}</p>
+        <p class="p" data-same>Follow along: <a href="${LINKS.instagram}" rel="noopener">@_trycobble</a> on Instagram, <a href="${LINKS.x}" rel="noopener">@cobble_vid</a> on X.</p>
       </div>
     </div>
   </section>`;
@@ -232,6 +243,7 @@ const questions = () => `<section class="sec" id="questions" data-clip="Question
       <div class="col">
         ${h2("Questions.", "Questions.", "q-h")}
         <p class="p lead" data-same>Something else? Email <a href="mailto:${SUPPORT}">${SUPPORT}</a>. It goes to Peter.</p>
+        <button type="button" class="link js-only" data-ask-here>${IC.send}<span data-same>Or ask it here</span></button>
       </div>
       <div class="faq" data-same>
         ${FAQ.map((f) => `<details id="q-${f.id}" name="q"><summary><span>${esc(f.q)}</span>${IC.crack}</summary><p class="p">${esc(f.a)}</p></details>`).join("\n        ")}
@@ -289,7 +301,7 @@ const dock = () => `<div class="dock" data-dock role="region" aria-label="Edit t
 </div>
 <div class="sweep" data-sweep aria-hidden="true"></div>`;
 
-const credit = `<p class="credit">Every clip and still here is Sid’s, Peter’s or Cobble’s own. The reel is Peter’s, edited in Cobble; Sid’s stills are from his own videos. The style preview is a sample.</p>`;
+const credit = `<p class="credit">Every clip and still here is Sid’s, Peter’s or Cobble’s own. The reel in the phone is Peter’s, edited in Cobble. The style preview and the three kinds are samples, cut for this page.</p>`;
 
 // On a phone the device starts where the words end. Measured before the first picture is drawn.
 const FIT = `(function(){var t=document.querySelector(".intro-t");document.documentElement.style.setProperty("--hero-h",t.offsetTop+t.offsetHeight+18+"px")})()`;

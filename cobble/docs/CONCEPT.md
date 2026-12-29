@@ -39,14 +39,16 @@ what stays on the phone, who makes it, and a button.
 The page has a length in seconds: words on screen ÷ 6 a second, plus a fixed
 time for things you watch, plus 1.2 s for each empty gap between sections. Press
 Play and it plays in exactly that time. So "Cut the intro, 9.17 s. This page is
-now 166.13 s, down from 175.30 s." is a measurement, not a joke. Ask for 30
+now 172.80 s, down from 181.97 s." is a measurement, not a joke. Ask for 30
 seconds and it leaves out what matters least until it fits.
 
 ## The sequence
 
 1. **The opening.** A cobbled wall of their own videos, laid round a phone that
-   runs the app's real editor with Peter's reel in it. The wall cuts from clip to
-   clip for a few seconds, then rests; the stone under your pointer cuts again.
+   runs the app's real editor with Peter's reel in it. Ten of the stones play. When
+   the reel gets to a cut, the whole wall cuts with it, from the phone outwards.
+   Drag the clips in the phone and the wall is re-cut under your finger. Stop the
+   reel and the wall stops; point at a stone then, and that one plays.
 2. **How it works.** One shot, driven by the scroll. The phone glides to the
    middle, the wall becomes the 20 clips Peter filmed, and they run through the
    phone past the line. Five of six tries at one sentence turn to dots. The cut
@@ -56,22 +58,29 @@ seconds and it leaves out what matters least until it fits.
    preview beside it is re-cut that way.
 4. **Just ask.** Left, a real question and answer from the app. Right, the same
    kind of sentence, working on this page.
-5. **What it makes.** Talk, voiceover, montage: the app cuts each its own way, and
-   so does the picture.
+5. **What it makes.** Talk, voiceover, montage: a few seconds of each, cut the way
+   that kind is cut, with its own timeline running under it.
 6. **The editor.** The app's own screens: the first cut, the timeline, the
    captions, the export.
 7. **Price.** How many videos you make and how long each one takes you. It works
    out the hours you get back and which plan you need, including when that is the
    free one. The sliders stop at 50 videos, because Pro does.
 8. **Privacy.** What stays on the phone, and what goes to the AI when it is on.
-9. **Sid and Peter.** 11,000 km apart.
-10. **Questions.** Their real answers, and four written from their own listing.
+9. **Sid and Peter.** 11,000 km apart, and the teaser they made before they said what
+   they were building.
+10. **Questions.** Their real answers, and four written from their own listing. For
+    anything else, the box at the bottom answers more of them.
 11. **The end.** The button, a code to scan, and the name made of their videos.
 
 ## How it moves
 
-- Everything comes from the scroll, so it stops when you stop and runs backwards
+- The film comes from the scroll, so it stops when you stop and runs backwards
   when you go back. Nothing swings, bounces or loops.
+- What plays by itself plays once, when you get to it, one thing at a time, and a press
+  stops it. The wall plays only while the reel in the phone does.
+- Video is the last thing to load and the first to go. It comes after everything the
+  page needs, a phone gets a smaller one, and on a slow machine, a slow line, or a
+  phone that saves data, the same stills cut at the same moments.
 - On a wide screen a mouse wheel is one smooth movement, and when you stop
   between two pictures the page moves on to the next one. A nudge is put back,
   and any touch takes over at once. Trackpads and fingers are left alone.
@@ -92,8 +101,9 @@ seconds and it leaves out what matters least until it fits.
 - No invented numbers, ratings, quotes or logos. Every figure is in
   `docs/SOURCES.md`.
 - Only footage and screens Cobble, Sid and Peter already publish. Nothing
-  generated, nothing retouched, only resized and cropped. Peter's reel is the one
-  that was edited in Cobble, and the footer says so.
+  generated, nothing retouched, only cut, resized and cropped. Peter's reel is the one
+  that was edited in Cobble, and the footer says so. The three kinds of video were cut
+  for this page, and it says that too.
 
 ## Brand rules it keeps (docs/design in cobble-ai/website)
 
@@ -108,6 +118,6 @@ Follows light or dark, with a switch in the footer.
 
 | Rule | What we do | Why |
 |---|---|---|
-| R12 footage is never cropped | Clips in the wall and in the footer's name are masked to a stone or a letter, and trimmed to leave out burnt-in captions | They are thumbnails, not footage being watched. The finished reel is always shown whole |
+| R12 footage is never cropped | Clips in the wall and in the footer's name are masked to a stone or a letter, and trimmed to leave out burnt-in captions. The three kinds are cropped to one shape | They are clips in a bin, not footage being watched. The finished reel is always shown whole |
 | WEB8 how it works is three cards | It is one scroll-driven shot (plain headlines and the reel without JavaScript or with reduced motion) | The cards could only describe it |
 | M7 never move text while it's read | The page re-cuts its own text, only when asked | It is the point |

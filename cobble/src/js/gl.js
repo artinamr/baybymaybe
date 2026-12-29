@@ -23,13 +23,15 @@ void main() {
   gl_Position = vec4(at.x / size.x * 2. - 1., 1. - (at.y - size.z) / size.y * 2., 0., 1.);
 }`;
 
+/** How many pictures it draws from. Each is a dark pixel until it has been given one. */
+const SHEETS = [0, 1, 2, 3, 4];
 const sheet = (n) => `textureLod(sheet${n}, t / vec2(textureSize(sheet${n}, 0)), 0.).rgb`;
 const FS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 p, at;
 flat in vec4 vb, vc, vd, ve, vf, vg;
-uniform sampler2D shapes, sheet0, sheet1, sheet2;
+uniform sampler2D shapes, ${SHEETS.map((n) => `sheet${n}`).join(", ")};
 uniform vec4 phone;             // its middle, half its size
 uniform vec2 more;              // the phone's corner, pixels per pixel
 uniform vec3 paper;             // the page's colour: what a gap shows
@@ -56,7 +58,7 @@ void main() {
   if (ve.x > -.5) {
     vec2 t = vec2(mod(vd.z + p.x * ve.y, ve.z), vd.w + p.y * ve.y);
     t = vd.xy + clamp(t, vec2(.75), ve.zw - .75);
-    col *= ve.x < .5 ? ${sheet(0)} : ve.x < 1.5 ? ${sheet(1)} : ${sheet(2)};
+    col *= ${SHEETS.map((n) => (n < SHEETS.length - 1 ? `ve.x < ${n}.5 ? ` : "") + sheet(n)).join(" : ")};
   }
   o = vec4(col * s + paper * (on - s), on) * cut;
 }`;
@@ -64,8 +66,7 @@ void main() {
 const PER = 28;                 // numbers for one thing
 export const NONE = 1e6;
 
-/** `sheets`: how many pictures it draws from. Each is a dark pixel until it has been given one. */
-export function renderer(canvas, sheets) {
+export function renderer(canvas) {
   const gl = canvas.getContext("webgl2");
   if (!gl) return null;
   const made = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); return s; };
@@ -74,7 +75,7 @@ export function renderer(canvas, sheets) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getShaderInfoLog(vs) || gl.getShaderInfoLog(fs) || gl.getProgramInfoLog(program) || "no program");
   gl.useProgram(program);
-  const u = Object.fromEntries(["size", "phone", "more", "paper", "shapes", "sheet0", "sheet1", "sheet2"].map((n) => [n, gl.getUniformLocation(program, n)]));
+  const u = Object.fromEntries(["size", "phone", "more", "paper", "shapes", ...SHEETS.map((n) => `sheet${n}`)].map((n) => [n, gl.getUniformLocation(program, n)]));
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -97,7 +98,7 @@ export function renderer(canvas, sheets) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     return t;
   };
-  for (let i = 0; i < sheets; i++) {
+  for (const i of SHEETS) {
     texture(i + 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([35, 33, 32, 255]));
     gl.uniform1i(u[`sheet${i}`], i + 1);
@@ -112,6 +113,7 @@ export function renderer(canvas, sheets) {
   let w = 0, h = 0, top = 0, dpr = 1, corner = 0;
 
   return {
+    /** Give it a picture: one that is loaded once, or a video's present frame. */
     sheet(i, image) {
       gl.activeTexture(gl.TEXTURE1 + i);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);

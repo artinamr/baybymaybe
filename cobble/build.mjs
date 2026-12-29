@@ -8,7 +8,8 @@
 //   BASE_PATH=/cobble/   if it isn't served from the root of a domain
 //   SITE_URL=https://…   the address it will live at (canonical, share card, sitemap)
 //   NOINDEX=1            a preview: out of search, and with rules for its host (host/)
-import { cp, mkdir, readFile, rm, writeFile, watch } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { cp, mkdir, readdir, readFile, rm, writeFile, watch } from "node:fs/promises";
 import { createServer } from "node:http";
 import { existsSync, readdirSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -35,6 +36,15 @@ const css = async (...names) => {
   return code.trim().replace(/url\("?(fonts|img)\//g, (_, d) => `url(${BASE}${d}/`).replace(/url\((\/[^")]+)"\)/g, "url($1)");
 };
 
+/** Pictures and videos keep their names, so their addresses end in a mark made from what is in
+ *  them. A browser can hold on to them for as long as it likes, and still never shows an old
+ *  one on a new page. */
+const mark = async () => {
+  const all = createHash("sha256");
+  for (const d of ["img", "video"]) for (const f of (await readdir(at("public", d))).sort()) all.update(f).update(await readFile(at("public", d, f)));
+  return all.digest("hex").slice(0, 8);
+};
+
 let n = 0;
 async function build() {
   const t = performance.now();
@@ -49,12 +59,13 @@ async function build() {
 
   // Everything is made first and only then put in the folder, so a mistake leaves the last
   // good build where it was.
+  const MARK = await mark(), media = new RegExp(`${BASE}(?:img|video)/[\\w-]+\\.(?:webp|mp4)`, "g");
   const js = await esbuild.build({
     entryPoints: { main: at("src/js/main.js"), plain: at("src/js/plain.js") },
     bundle: true, format: "esm", splitting: true, minify: !DEV, sourcemap: DEV ? "inline" : false,
     target: ["chrome111", "safari16.4", "firefox121"],
     outdir: path.join(OUT, "js"), entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]",
-    define: { __BASE__: JSON.stringify(BASE), __DEV__: String(DEV) }, loader: { ".glsl": "text" },
+    define: { __BASE__: JSON.stringify(BASE), __MARK__: JSON.stringify(MARK), __DEV__: String(DEV) }, loader: { ".glsl": "text" },
     metafile: true, write: false, logLevel: "warning",
   });
   if (!DEV && js.warnings.length) throw new Error(js.warnings.map((w) => `${w.location?.file}:${w.location?.line} ${w.text}`).join("\n"));
@@ -68,7 +79,7 @@ async function build() {
   const ctx = { url: URL_, base: BASE, noindex: NOINDEX, css: styles, script: (name) => `<script type="module" src="${chunk(name)}"></script>` };
   const made = new Map();
   for (const p of pages(ctx)) {
-    const html = p.html.replaceAll("{{base}}", BASE);
+    const html = p.html.replaceAll("{{base}}", BASE).replace(media, `$&?${MARK}`);
     const left = html.match(/\{\{\w+\}\}|undefined|\[object Object\]/);
     if (left) throw new Error(`${p.file}: "${left[0]}" left in the page`);
     made.set(p.file, html);
