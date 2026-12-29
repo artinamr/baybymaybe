@@ -558,7 +558,7 @@ export class Score {
         const quick = Math.min(1.7, Math.max(0.7, (0.538 / UNDO) * this.pace)) * [0.9, 1.06, 1, 1.1][n % 4];
         band.play("unpress", when, 0.7, { pan, rate: quick, much: 6 });
         // (And there the iron lets go; the last time under the day's first chord.)
-        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 0.6][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
+        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 0.7][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
       } else if (type === "name") {
         // A tile of the line has come round: china, tuned; farther off with every one.
         const [clip, rate] = china(NAMES[n % NAMES.length]);

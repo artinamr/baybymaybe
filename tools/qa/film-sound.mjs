@@ -302,14 +302,16 @@ function band(f, q, a, z, on = [left, right]) {
 const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
 /**
  * Is something struck at second `t` of the film? In each of the bands it lives in: how much louder the 80 ms after it are
- * (at their loudest) than the 60 ms before (or before `from`, if it takes its time to get there; dB). The band that says it most clearly counts, if it is one that can be heard
- * at all beside the others; and when, after `t`, it is at its loudest there.
+ * (at their loudest) than the 60 ms before (dB). If it takes its time to get there: than before `from`, where it began; or
+ * than just before its blow, if what it comes out of has died down since. The band that says it most clearly counts, if it
+ * is one that can be heard at all beside the others; and when, after `t`, it is at its loudest there.
  */
 function struck(t, bands, long = 0.11, at = when(t), from = at) {
   const all = db(rms(at, at + long));
   let best = { up: -99, late: 0, f: 0 };
   for (const f of [bands].flat()) {
-    const before = Math.max(...band(f, 1.6, from - 0.06, from - 0.005), 1e-6);
+    const there = (w) => Math.max(...band(f, 1.6, w - 0.06, w - 0.005), 1e-6);
+    const before = Math.min(there(from), from < at ? there(at - 0.015) : 1);
     const after = band(f, 1.6, at, at + long);
     const top = Math.max(...after);
     const up = db(top) - db(before);
