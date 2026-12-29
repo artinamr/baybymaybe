@@ -105,9 +105,8 @@ The Web Guys NZ as the "classic, well established and clean" reference; and
   nicer more elegant premium thing"). Round 27 (the owner, live): the stone
   is ~13% bigger and stands as far right as it can while still cutting into
   POTENTIAL (lib/layout.ts step 3; `?heroaxis=` for look-dev).
-- **The story is its own page, `/story/`** (round 22, below). The old story
-  mode (`lib/story.ts`, `lib/storyFilm.ts`, the old `components/story/`,
-  played over the home stone) is deleted; `/#story` forwards to `/story/`.
+- **The story is its own page, `/story/`**: a film (round 37, below).
+  `/#story` forwards to `/story/`.
 - **Methodology** is its own page (`app/methodology/`).
 
 **ROUND 16 (2026-09-29/30 — "other pages … fix the let's talk … the form
@@ -441,259 +440,66 @@ bottom of the stack to the top, like a DNA strand … make them a bit nicer").**
   13.3 → 6.9, the finale 6.0 → 1.6. 4× → 2× MSAA on the lens target was
   tried: no reliable gain, dropped.
 
-**ROUND 22 (2026-10-10 — "rebuild STORY MODE from nothing … UXBERT Labs and
-igloo.inc, then go past them … someone should finish it, sit back and say
-'what did I just watch', then book an audit"; ORDER: the problem, the flow,
-the story, only then the craziness, and every effect has to MEAN something).**
-- **`/story/`, "The quiet leak"**: its own route and its own R3F canvas, a
-  film of 27.4 screens (about four minutes played). The full design, in the
-  order it was made (problem → flow → words → effects, each effect with its
-  meaning), is **`docs/STORY.md`**. Read it before changing anything there.
-- **Words**: ALL in `content/story.ts` (chapters, door, ending, counters,
-  hover labels, transcript, the two sources). Only two facts, cited on screen
-  and in the transcript: Google 2016 (53% / 3 s) and HBR 2011 (nearly seven
-  times within an hour; paywalled, the line was checked by the client).
-  Invent nothing else: the counters count the film's own customers ("lost
-  while you watched").
-- **The film**: a cathedral-sized iron marble machine (the business) in the
-  dark; one customer we follow (`film/hero.ts`, a pure function of P) among a
-  simulated crowd (`film/sim.ts`: exactly 53 of 100 leave at the gate, the
-  inbox dims to a seventh after an hour, claws drop some, the last track ends
-  over a pit). The turn (P 14–17): total silence (a duck gain, verified
-  digital silence offline), black, "Stop patching it.", the tower torn down in
-  slow motion, a new one in glass and indigo assembling round the camera.
-  Then each leak answered in the same place (ring, turbine at 3am, one channel
-  through three nodes, the edge curving up into a gold spiral back to the
-  door, a flywheel where the crank was). Ends on paper: "Find your leaks." +
-  the free audit.
-- **Files**: `app/story/` (page, layout, route sheet `story.css`);
-  `components/story/` (StoryFilm: door/phases/overlay/HUD; StoryBar; Transcript
-  (server, the whole story in HTML); `timeline.ts` FILM_LEN, SPANS, CARDS,
-  RESTS; `store.ts`); `components/story/film/` (Film.tsx entry, lazy via
-  next/dynamic; since round 23: world, script, camera, sky, town, places,
-  figure, people, ui, cards, mail, crowd, system, mats, model, shade, post,
-  clock, dom, audio).
-- **Engine**: P = scroll / vh through a critically damped spring (ω 4.2) on
-  Lenis; rests (composed frames) for auto-settle (as on the home page: past
-  a fifth of the gap it goes on, never pulls a deliberate scroll back), the
-  arrow keys and autoplay;
-  every machine part is a "piece" (merged draws per material, transforms in a
-  float texture: teardown and assembly are piece transforms); HDR post: MSAA
-  half-float target, bloom mip chain, ACES, a grade per chapter, grain,
-  vignette, chromatic aberration (`film/post.ts`, `film/look.ts`). The camera
-  is a Hermite spline through keys (fixed, hero-relative, or a chase along
-  `hero.dir`, a look-ahead secant); the fall is an explicit dive override
-  (mixing moving and fixed keys in one spline overshot).
-- **Sound** (`film/audio.ts`): Web Audio generated live, no files: a pad per
-  chapter, the roll, a falling tone per loss, ticking, typewriter, clangs, a
-  riser and sub hit, a click per locked piece, bells per customer kept. The
-  door offers sound or silence; the mute chip is always there.
-- **Weight**: the film chunk is ~145 KB (49 KB gz), loaded only on /story/
-  behind the door (which hides compiling). The home page's scripts went DOWN
-  (2,146,023 → 2,112,096 bytes; the old story left the home bundle); no film
-  code reaches the home page. The home film was pixel-diffed before/after
-  (same at F 5.45 and 9.3; edge-only time-phase noise at 0 and 2.6, as in a
-  baseline-vs-itself run).
-- **Look-dev**: `/story/?at=<P>&freeze=1&hud=0` (P in screens; `hud=0` hides
-  the words and controls; `q=low|high` forces the quality tier);
-  `window.__story` = { jump, frames, state, bench, world, Score }. A still at
-  P ≥ FILM_LEN − 0.04 never comes: the canvas stops drawing under the paper.
-- **Gotchas**: never set `glslVersion: THREE.GLSL3` on the film's
-  ShaderMaterials (three's WebGL2 prefix already maps gl_FragColor; GLSL3
-  breaks it). The dev server must be opened on `localhost`, not `127.0.0.1`
-  (Next blocks HMR from it and reloads in a loop). The hall's floor ring is
-  centred on the pit (an offset once covered half the pit and hid the fall).
-  Keep the camera a metre or more off any column (the new frame's front
-  columns carry no light seams for that reason). No light-shaft planes: on a
-  real GPU their edges made NaN pixels (`pow` of a hair-negative base) that
-  the bloom smeared into a white glare over the words; they are gone, every
-  `pow` base is clamped, and `post.ts` `fin()` turns any NaN/Inf to black
-  before the bloom and the composite. SwiftShader never showed it.
-- **Verified here on SwiftShader only** (no GPU in the cloud session): every
-  rest frame, phone layout, reduced motion, no-WebGL, keys/drag/drop/hover,
-  the offline score. **Owed on a real GPU**: frame time on an integrated and
-  a discrete GPU and on phones, first-visit compile time on Windows/ANGLE,
-  the bloom/MSAA look, and the whole thing in motion with sound.
-- **The marble machine above was REPLACED in round 23** (below). Its
-  engine survives (the clock, the post, the score's synths, the overlay);
-  its world, kit, tracks, hall and sim are deleted.
+**ROUND 37, THE STORY (2026-12-27 to {{DATE}}: "the last AI was terrible … just
+simple mathematical things rather than actual renders or actual models … better
+physics, better transitions … sight of the year worthy"; STORY MODE ONLY, no
+home page source touched).** `docs/STORY.md` is the page as built, and why:
+**read it before touching anything under `/story/`.** In short:
+- **It is a film now, not live 3D.** 160 seconds, 9,601 pictures, every one of
+  them path-traced in Blender's Cycles beforehand and played by the reader's
+  scroll, forwards and back. The story, its words, its order and its thirteen
+  chapter IDs are those of rounds 35 and 36: one line in a dark hall, every tile
+  a job, one amber tile to follow (Sam's); the owner turns it all by hand, lets
+  go, every lost tile lifts in one storm and lies down as the floor of a white
+  hall, and the same evening runs again on a line with no gaps.
+- **What is live** is the page over it: the words, the clock, the counters, the
+  score, and in the picture itself the lamp in the reader's hand by night, the
+  dust, and a little depth under the pointer. No three.js on this page.
+- **By night the film runs only while the reader scrolls ("It only runs while
+  you do"); from "Let go of the wheel" on it goes on by itself.** By itself it
+  plays at exactly the speed it was made for, one second in a second.
+- **Where the pictures come from:** the branch `farm/film` (the scene, Blender
+  in Python, its tools, and `notes/NOTES.md`: start there). Every finished
+  picture, 2880 wide, is on the owner's laptop in
+  `C:\Nerodyn\Story film pictures`. To change a moment: mend the scene there,
+  draw its pictures again (GitHub's free machines, about seven minutes a
+  picture; **no money may be spent on this**), encode them
+  (`tools/film/encode.py`), and publish the new files.
+- **Checks:** `film-units`, `film-player`, `film-sound`, `story`, `story-words`
+  and `story-jolts` in `tools/qa` (what each does: the end of docs/STORY.md).
+  Run them on a real graphics card, on a quiet machine.
+- {{VERDICT}}
 
-**ROUND 23 (2026-10-14 — "completely renovate story mode … the roller
-coaster thingy … doesn't have spreadsheet or reply automation … too far of a
-metaphor and too complicated for the target audience … the cramped shit …
-make the character gender neutral, remove all the hair, white blank … closer
-and sensible examples of automation or email comeback … current length if
-not longer, but the bar really raised").**
-- **A literal story** (`docs/STORY.md`): one customer, Sam, wants a new deck.
-  The old way: a slow website (53 of 100 phones over the town give up), an
-  enquiry that waits all night under a growing pile of email, the same
-  details typed into a spreadsheet, a quote and an invoice, the job paid and
-  then nothing (a year on, another company's van). 11:47pm at the desk. The
-  turn. The same evening again: a fast site, an assistant's reply in a
-  minute with times to book, the quote filled in from the enquiry, paid
-  online, a review and a reminder a year on (our van this time), the laptop
-  closed at six. 29.6 screens (was 27.4); thirteen chapters, IDs unchanged.
-- **The world**: a model town at full size (`town.ts`: ~108 houses in six
-  NZ kinds, trees, hedges, cars, streetlights, hills; white walls, charcoal
-  roofs, muted greens), the customer's house with a cutaway living room and
-  the deck that gets rebuilt (`places.ts`), the workshop with the office
-  behind glass, the desk facing the street, the van. A sky that follows the
-  film's clock (`sky.ts`; jumps only by whole days so the light never pops).
-- **People**: one white, blank, gender-neutral figure (`figure.ts`: egg
-  head, no face, no hair, mitten hands; FK body + two-bone IK limbs), posed
-  from data blended between beats (`people.ts`: sofa with phone, typing,
-  standing, walking with planted feet).
-- **Screens are the story's evidence** (`ui.ts`, drawn on canvases in Inter):
-  search results, the slow site, the pop-up, the long form, the inbox,
-  the spreadsheet with cold rows, the quote, the invoice with a PAID stamp,
-  the fast site, the auto-reply with times, the calendar, the handover
-  ("Over to you"), the review, the reminder, "Today". They lift off the
-  devices as cards to be read (`cards.ts`; two-sided; brightness pinned to
-  the exposure so white stays white).
-- **Camera**: a new shot list (`camera.ts`) with holds at every rest;
-  `tools/qa/story-camera.mjs` rewritten for the new world (fails on any
-  surface within 0.2 m of the lens: it caught a camera through Sam's roof,
-  street trees in front of both places, the office shelves, window
-  transoms, and envelope-riding keys that pointed at the origin when no
-  envelope flew).
-- **Speed** (real GPU, 1080p, the user's integrated AMD): median ~10 ms
-  per frame, worst ~14 ms. Found the hard way: (1) three shades every point
-  light at every pixel, even dark ones (light cull patch in `mats.ts`);
-  (2) uploading a canvas texture with `flipY` stalls Chrome (~30 ms per
-  upload): live screens draw upside down and upload unflipped, in software
-  (`willReadFrequently`); (3) the town's instanced meshes must be split by
-  region to be culled (`chunked`); (4) the streetlights' pools are baked
-  into a ground texture, not looped per pixel. Recording 2.0→5.0: 0 frames
-  over 25 ms.
-- **Tone mapping**: Khronos PBR Neutral in the composite (was ACES): UI
-  white and the brand's colours stay true.
-- **ROUND 24 (2026-10-20, "much more impressive … crazier … much more
-  smooth … the illusion of control … Apple engineered, not hand-built")**:
-  the scroll's ceiling (the film runs no faster than ~2.6x its playing pace,
-  the page held a screen ahead at most: `capAt`, clock.ts); the rewind
-  (the old half runs backward under a high camera while the hours spin
-  back two days: world time `Pw`, world.ts); one continuous dusk to open
-  (the clock starts at 6:33pm); the year as a lapse with short nights
-  (`lapseHours`) and seasons on the foliage; the 53 give up as a wave;
-  depth of field (post.ts, a `dof` channel on the camera keys; phones off);
-  a living camera (a slow push); the render scale adapts to frame gaps
-  (ceiling 1.5, floor 0.7). Everything is in docs/STORY.md "Set pieces".
-  The scene pass is ~12 ms at 1080p on the integrated AMD; measure with
-  the scratchpad's gpu.mjs-style script (`?perf=1`, `window.__perf.gpu`).
-  Then, on "forget optimisation, step the animation up": wind in the trees,
-  morning mist (a height-fog chunk patch, `hookMist` on every material),
-  windows that go dark as customers give up, the enquiry's and the pulse's
-  lights, arrivals that settle (`settle`), wheels and springs on the vans,
-  an impact shake, traffic on the cross streets, a drifting camera, an arc
-  round the deck build. Judged from recordings at the scroll ceiling; the
-  user asked for building over looking (keep image checks to one per
-  feature).
-- **ROUND 25 (REJECTED; replaced by the drop in round 26) (2026-10-20, "not super premium … completely rebuild the part
-  after 'take your hands off' … more sci-fi, more crazy … make the few
-  elements perfect")**: the new way rebuilt as a SYSTEM OF LIGHT
-  (docs/STORY.md "The new way: a system of light"): a clean loop of two
-  arcs with stations (ring, beam, scanner, ping, dark-glass tag, hologram
-  card), a scan sweeping the ground from the workshop that raises them, a
-  comet with a tail for the customer, sparks instead of envelopes, Sam's
-  answers flying into the quote. The hologram look (dark glass, edge of
-  light, scan-line build) is the new way's grammar; the old way stays
-  paper. The camera's station holds follow the stations.
-- **Second pass (same day)**: the words come first (cards fade behind the
-  words, `keepClear`; the route's parts framed whole on the right; the
-  admin, turn and opening words leave before the 3D crosses them); nothing
-  appears or vanishes in view (the owner walks in at dawn and gets into the
-  van behind a new hinged door; Sam walks the sliders and the doorway behind
-  the sofa; `walk` takes a floor function); phone framing backs away by a
-  table worked out ahead from a town height field (`phoneBackBase`), labels
-  smaller on phones; daylight with depth (charcoal roofs, greener lawns, a
-  warm sun, low fill, a day-only S-curve); the harshest camera moves spread
-  out. New checks: `story-overlap.mjs`, `story-pops.mjs`, `story-flow.mjs`,
-  and `story-camera.mjs --phone` with vans and people as moving obstacles.
-
-**ROUND 26 (2026-10-20 — "the background and the houses ... still terrible
-... you basically took the exact same method, the wire in the air, and just
-added ring to it ... completely come up with a creative idea for the
-rebuild").**
-- **The new way is THE DROP** (`film/drop.ts`, `journey.ts`, `gather.ts`;
-  docs/STORY.md "The new way: the drop"): at the turn the owner's jobs burn to
-  light and run together into a drop of liquid glass with an indigo heart; it
-  carries Sam's job and opens into each screen (page, reply, calendar, quote,
-  invoice, review, reminder, the day), flies between them with the camera
-  chasing, rests as dew through the year, and comes to the lens at the end.
-  The loop, stations, rings, comets and `system.ts` are deleted. Never bring
-  back a line, wire or rings in the air.
-- **The world rebuilt** (`atmos.ts`, `sky.ts`, `land.ts`, `glass.ts`,
-  `trees.ts`, `mats.ts` `houseMat`): the town on its bay with a beach road,
-  pohutukawa, the sea, an island and hills; coloured houses, steel roofs,
-  white trim, shader weatherboards; rooms behind every window; leaf-card
-  trees and hedges; the sky as the world's light (a captured, convolved
-  cube); a height haze in the horizon's own colour. Gotchas: GLSL `pow` of a
-  negative base is NaN on D3D (one NaN in the sky's capture blacked out the
-  whole frame: square it instead); r184's `vColor` is a vec4; a
-  ShaderMaterial's fragment has no `projectionMatrix` (use gl_FragCoord);
-  the sky capture is throttled by real time, not the film's (a frozen
-  look-dev frame kept the first capture).
-- **Round 25 (a system of light over the town) was REJECTED.**
-
-**ROUND 35 (2026-12-25: "there was previously a tile thing that was like a
-factory … bring that back … a complete rehaul on the same idea … no fluffy
-wording … then maximise the performance with zero visual changes"; STORY MODE
-ONLY, no home page source touched).**
-- **`/story/` is a factory now** (rounds 22 to 26, the marble machine, the
-  town and the drop, are gone from the code): one line in a dark hall, every
-  tile a job, one amber tile to follow (Sam's). Phone, in-tray, three rubber
-  stamps, a belt that ends in the air, one person turning the wheel; the turn
-  (every lost tile lifts, the floor turns over, the wall flips to white); the
-  same places answered on a loop with no gaps. **docs/STORY.md is the film as
-  built: read it before touching it.** Every station is the real thing at
-  giant size, so nobody needs the metaphor explained (round 23's complaint).
-- Same thirteen chapter IDs, `FILM_LEN` and "a five-minute film" on the home
-  page. Words in `content/story.ts`: titles say what happens, plainly.
-- **Speed, same picture:** 1.2 million triangles a frame → 0.2 to 0.7
-  million, drawing time down 30% (software renderer, A/B), proved against
-  stills and moments in motion. What to keep is in docs/STORY.md.
-- `tools/qa/story-camera`, `-flow` and `-pops` run in Node in seconds.
-- NOT verified: a real graphics card, a phone in the hand (the client:
-  laptop first). → verdict: round 36.
-
-**ROUND 36 (2026-12-25: "Not even close to good enough. too unpolished, too
-non crazy impressive … a bit too sketchy", then, on the first pictures: "the
-right premium feeling … it all comes down to how smooth the transition is …
-and the contrast and the text being visible"; STORY MODE ONLY).** The same
-film, rebuilt to look at. `docs/STORY.md` is it as built. In short:
-- **The sea** (`sea.ts`): every job the line ever dropped lies round it in
-  dunes, 26,866 tiles, each with a name. At the turn they lift into one storm
-  round the owner and lay themselves down as the new floor.
-- **Machines and figure are modelled** (`tools/story3d`, Blender's Python
-  module; the body is MakeHuman's CC0 base) and packed into `public/story/`.
-- **Light stands in the air** (`atmos.ts`, the shafts in `post.ts`); almost no
-  colour; a real evening at six, when the owner stops to look at the clock.
-- **Words**: letters five metres high printed on the wall's plates; a finding
-  takes the line's place in a card; every word measured against the picture
-  behind it (`tools/qa/story-words.mjs`). Run it after touching light or type.
-- **Smoothness**: a tile's flight is worked out once a frame, not once a
-  corner; the picture's sharpness is fitted to the machine while the door is
-  still up (`Pace`, Film.tsx). Every frame of the film is compared with the last
-  (`tools/qa/story-jolts.mjs`): run it after touching anything that appears.
-- **A bug of round 35, live until this ships:** the shadow map stopped
-  updating after the warm-up, so shadows froze (R3F switches it off without
-  the canvas's `shadows` prop).
-- **Verdict on the published version (2026-12-27): "a more terrible job …
-  blurred kind of … black cutoffs, one two frames … anything but polished".**
-  They were right, and every check here had missed it: they ran on a software
-  renderer, on stills. One cause for both: the film fitted itself to a slow
-  machine by giving the CANVAS a new size, after the frame was drawn. That
-  empties it (a black frame each time) and stretched a small picture (blur).
-  Fixed on the branch: the canvas is never resized but with the window
-  (`post.ts` `setScale`, `Film.tsx` `Fit`), FSR 1 brings a smaller scene up
-  sharp, no depth of field, no screen-space contact shade, even shadows, true
-  letter edges on the wall, black enamel that reflects, one lamp that stays on
-  at the turn. **Never call `setDpr` on the story, never blur it on purpose.**
-- Checks that would have caught it, now in `tools/qa`: `story-black.mjs`
-  (reads the canvas back after every frame), `story-dark.mjs`, and
-  `story-gpu.mjs`, which `.github/workflows/story-gpu.yml` runs on GitHub's
-  Mac (a real card) and Windows (Direct3D) machines when the story changes on
-  its working branch. Read its result before asking to publish.
+**THE STORY'S EARLIER LIVES (rounds 22 to 36: all live 3D, all gone from the
+code, all in the git history).** Kept here for what they taught:
+- 22, a marble machine the size of a cathedral: "too far of a metaphor and too
+  complicated for the target audience". 23 and 24, a literal story in a model
+  town: Sam wants a new deck; the character "gender neutral, remove all the
+  hair, white blank". 25, a system of light over that town: "not super
+  premium", "the wire in the air, and just added ring to it". 26, a drop of
+  liquid glass. 35: "there was previously a tile thing that was like a factory
+  … bring that back … a complete rehaul on the same idea … no fluffy wording".
+  36, the same film rebuilt to look at: "the right premium feeling … it all
+  comes down to how smooth the transition is … and the contrast and the text
+  being visible"; then, published: "a more terrible job … blurred kind of …
+  black cutoffs, one two frames … anything but polished".
+- **Never revive:** marbles, tracks and roller coasters, wires or rings in the
+  air, the town, the drop, anything that looks like primitives with materials
+  on them.
+- **Every station is the real thing at giant size** (a phone, an in-tray, three
+  presses, a speech bubble), so nobody needs the metaphor explained. One line,
+  one tile to follow. Titles say what happens, in the fewest plain words.
+- **One finding is cited** (Google, 2016: 53% and three seconds), on screen and
+  in the transcript. Invent nothing else: the counters count this film's own
+  customers, and say so.
+- **A canvas that is given a new size is empty until it is drawn again, and a
+  small picture stretched is a blur.** That was the published film's black
+  frames and softness, and every check had missed it: they ran on a software
+  renderer, on stills. Change the canvas's size only with the window, and draw
+  in the same task. Never blur the story on purpose. Judge it on a real card, in
+  motion, and read the canvas back.
+- **The scroll has a ceiling** (round 24): a hard flick runs the film briskly,
+  never past what can be seen, and it comes to rest on a composed picture.
 
 **ROUND 30 (2026-11-03/04, overnight: "improve the UX and UI to the fullest
 … don't make anything worse or break anything … homepage loading and
@@ -1295,7 +1101,7 @@ way relative to each other.
   time: it lands where the film shows that frame (`?at=why:0.5` is page
   S0(why) + 0.5 instead); drop `freeze` to see time-based life, e.g. the flow.
   `/story/?at=<P>&freeze=1&hud=0` lands on a point of the story film (P in
-  screens, round 22; `hud=0` hides its words and controls); `?render=1` hides
+  screens; `hud=0` hides its words and controls); `?render=1` hides
   the DOM for stills of the film alone (the work covers). SwiftShader is no
   longer the only headless option — don't fall back to it for material
   judgements. For pixel diffs between builds let a frozen still SETTLE ~10 s

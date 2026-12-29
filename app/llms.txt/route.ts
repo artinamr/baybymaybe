@@ -37,7 +37,7 @@ export function GET() {
     `- [Methodology](${abs(PAGES.methodology)}): five stages, from first call to launch.`,
     ...STAGES.map((s) => `  - ${s.title} (${s.when}): ${s.line} ${s.happens}`),
     `- [Pricing](${abs(PAGES.pricing)}): how projects are priced, what moves the price, and the running costs to plan for.`,
-    `- [The quiet leak](${abs(PAGES.story)}): a ${minuteWords(storyMinutes())} film (with a full transcript) about where a business loses customers without seeing it: a slow website (Google: 53% of mobile visits are likely to be abandoned if a page takes longer than 3 seconds to load), an inbox answered tomorrow (Harvard Business Review: firms that answered within an hour were nearly seven times as likely to qualify the lead), retyping between systems, and no follow-up; then the same business rebuilt as one system.`,
+    `- [The quiet leak](${abs(PAGES.story)}): a ${minuteWords(storyMinutes())} film (with a full transcript) about where a small business loses customers without seeing it. The business is shown as one production line on which every tile is a job, and we follow one customer, who wants a deck: a slow website (Google: 53% of mobile visits are likely to be abandoned if a page takes longer than three seconds to load), a message that waits all night, the same details typed three times, and no follow-up. Then the same evening runs again on a line with no gaps.`,
     "",
     "## Articles",
     ...PUBLISHED.map((a) => `- [${a.title}](${abs(PAGES.article(a.slug))}): ${a.short}`),
