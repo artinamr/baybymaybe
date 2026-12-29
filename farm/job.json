@@ -1,8 +1,8 @@
 {
- "id": "s3",
- "shards": 8,
+ "id": "j5",
+ "shards": 1,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=starts every=2.9"
+ "args": "tool=jolts from=84.4 to=87.2"
 }
