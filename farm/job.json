@@ -1,9 +1,9 @@
 {
- "id": "lg1",
- "shards": 8,
+ "id": "h5",
+ "shards": 9,
  "os": [
   "windows-11-arm"
  ],
- "args": "times=78.8:88.4:0.125 w=640 spp=8",
- "most": 5
+ "args": "table=film/looks4.txt",
+ "most": 9
 }

@@ -106,37 +106,42 @@ class Rig:
         o.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
 
 
-def panes(c, n=15, wide=3.4, high=13.0, foot=1.6):
+def panes(c):
     """
-    Tall windows in the wall behind the lens, for the glaze alone: a shaded white tile has nothing to shine with
-    if everything it looks at is white too. Each tile, hung a little differently, shows another piece of them.
+    What the glaze of the white tiles shines with: a shaded white tile has nothing to shine with if everything
+    it looks at is as white as itself. So the wall behind the lens has soft tall lights in it, broad ones, one to a
+    bay, and only the tiles see them (light linking: on the boards they would lie over the words). Each tile, set by
+    hand and so a little askew, shows another piece of them: every one of them has its own tone, and no edge.
     """
-    V, F = [], []
-    gap = 100.0 / n
-    for i in range(n):
-        x0 = -50 + gap * (i + 0.5) - wide / 2
-        for a in range(2):
-            for b in range(5):
-                u0, u1 = x0 + wide * (a + 0.04) / 2, x0 + wide * (a + 0.96) / 2
-                z0, z1 = foot + high * (b + 0.03) / 5, foot + high * (b + 0.97) / 5
-                k = len(V)
-                V += [(u0, 0, z0), (u1, 0, z0), (u1, 0, z1), (u0, 0, z1)]
-                F.append((k + 3, k + 2, k + 1, k))
-    me = bpy.data.meshes.new("panes")
-    me.from_pydata(V, [], F)
     m = L.Mat("panes")
+    x, _y, z = m.xyz(m.node("ShaderNodeNewGeometry").outputs["Position"])
+    bay = m.math("COSINE", m.mul(x, 2 * math.pi / L.K("panes.bay", 17.0)))
+    bay = m.ramp(bay, 0.04, 1.0, -0.75, 0.95, smooth=True)
+    high = m.mul(m.ramp(z, 0, 1, 0.5, 4.5, smooth=True), m.ramp(z, 1, 0.25, 8.0, 16.5, smooth=True))
+    wob = m.ramp(m.noise(0.11, 3, 0.55, vec=m.vec(x, 3.0, z)), 0.45, 1.25, 0.3, 0.7)
+    on = m.node("ShaderNodeValue", name="on", label="on")
+    on.outputs[0].default_value = 0.0
     e = m.node("ShaderNodeEmission")
-    m.put(e.inputs[0], (0.86, 0.93, 1.0))
-    e.name = "e"
+    m.put(e.inputs[0], (0.84, 0.93, 1.0))
+    m.put(e.inputs[1], m.mul(m.mul(m.mul(bay, high), wob), on.outputs[0]))
     m.surface(e.outputs[0])
     mat = m.done()
     mat.cycles.emission_sampling = "NONE"
-    me.materials.append(mat)
-    o = bpy.data.objects.new("panes", me)
+    me = L.mesh_from("panes", [(-52, 0, 0.4), (-52, 0, 17.0), (52, 0, 17.0), (52, 0, 0.4)], [(0, 1, 2, 3)], None, False, [mat])
+    o = L.obj("panes", me, c)
     o.location = (0, H.SOUTH_Y + 0.06, 0)
-    c.objects.link(o)
     o.visible_camera = o.visible_diffuse = o.visible_shadow = o.visible_transmission = o.visible_volume_scatter = False
     return o
+
+
+def glazed(o):
+    """Only the tiles of the white hall see it."""
+    g = bpy.data.collections.new("glazed")
+    for n in ("storm", "storm.src"):
+        q = bpy.data.objects.get(n)
+        if q is not None:
+            g.objects.link(q)
+    o.light_linking.receiver_collection = g
 
 
 _rig = None
@@ -409,9 +414,11 @@ def at(t, w):
     r.sky.hide_render = r.sky.data.energy < 0.5
     r.sky.visible_glossy = bool(L.K("skygl", 0.0))
     if r.panes is not None:
-        k = L.K("panes", 0.0) * day * (1 - dark) * (1 - 0.6 * late)
+        if r.panes.light_linking.receiver_collection is None:
+            glazed(r.panes)
+        k = L.K("panes", 0.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.6 * late)
         r.panes.hide_render = k < 1e-3
-        r.panes.data.materials[0].node_tree.nodes["e"].inputs[1].default_value = k
+        r.panes.data.materials[0].node_tree.nodes["on"].outputs[0].default_value = k
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q

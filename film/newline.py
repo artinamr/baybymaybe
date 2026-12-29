@@ -1267,10 +1267,10 @@ class NewLine:
         The platform: three tall panes of clear glass, and in each a sheet of
         white that fills itself in. The sheet ends just above the jobs that pass.
         """
-        W, D, z1 = PN.SHEET["w"], 0.055, 6.76
+        W, D, z1 = PN.SHEET["w"], L.K("sheet.d", 0.055), 6.76
         z0 = FLOOR - 0.06
         self.sheet_box = (W, D, z1)
-        rim, skin = 0.026, 0.012
+        rim, skin = L.K("sheet.rim", 0.026), 0.012
         self.foot = zf = z1 - 0.10 - PN.SHEET["h"] - 0.05          # where the white ends
         shape = outline([(-W / 2, z0), (W / 2, z0), (W / 2, z1), (-W / 2, z1)], [0.01, 0.01, 0.13, 0.13], 10)
         w2 = W / 2 - rim
@@ -1279,7 +1279,7 @@ class NewLine:
         self.inlay("sheets", mid, SHEET_Y, SHEET_X[2] - SHEET_X[0] + W + 0.34, 0.42, (W + 0.03, D + 0.03, 0.008), at=[x - mid for x in SHEET_X])
         for i, (key, x) in enumerate(zip(("booking", "quote", "invoice"), SHEET_X)):
             e = self.rig(key, (x, SHEET_Y, 0))
-            self.add(key + ".shell", plate(key + ".shell", [shape], D, (0.018, 0.022), 6, (self.cle,), full=2.4), e)
+            self.add(key + ".shell", plate(key + ".shell", [shape], D, (L.K("sheet.roll", 0.018), min(0.022, D * 0.4)), 6, (self.cle,), full=2.4), e)
             self.add(key + ".core", plate(key + ".core", [white], D - 2 * skin, 0.003, 2, (self.sheet_mat(key, W, z1),)), e)
             self.up[key] = (e, 0.0, z1 - FLOOR + 0.05, 0.16 + 0.07 * i, 0.66 + 0.07 * i)
 
