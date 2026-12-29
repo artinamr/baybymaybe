@@ -48,6 +48,29 @@ export type DoorDoc = {
 /** THE SHARP STILLS (sharp.ts): their size, and [the picture of the film it is, file, bytes, how many pixels the film moves there from one picture to the next]. */
 export type RestDoc = { size: [number, number]; items: [number, string, number, number][] };
 
+/**
+ * THE LAMP IN THE READER'S HAND, where the film rests by night (lamp.ts): what those pictures are made of (four of this
+ * size, one under the other, in each file; behind them how near everything is, small and soft), and how the lamp goes:
+ * how far along the hand's ray it hangs and how far beside it, how soon its light is gone, its colour; and the film's
+ * own curve: what is seen of a grey light from 2^span[0] to 2^span[1], evenly.
+ */
+export type LampDoc = {
+  size: [number, number];
+  /** How often the fine part of the distance goes to and fro. */
+  folds: number;
+  soft: [number, number];
+  near: number;
+  far: number;
+  at: number;
+  off: [number, number];
+  pool: number;
+  warm: [number, number, number];
+  span: [number, number];
+  curve: number[];
+  /** [the picture of the film it is, file, bytes of its pictures, all of its bytes, half the view's width a metre away] */
+  items: [number, string, number, number, number][];
+};
+
 export type FilmDoc = {
   v: number;
   id: string;
@@ -60,6 +83,7 @@ export type FilmDoc = {
   deep?: boolean;
   door?: DoorDoc | null;
   rest?: RestDoc | null;
+  lamps?: LampDoc | null;
   /** The picture, in the top left of the coded frame. */
   size: [number, number];
   coded: [number, number];

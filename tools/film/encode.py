@@ -545,26 +545,27 @@ def numbers(src, size, k=0):
     return np.stack([r, g, b], -1)
 
 
-def avif(a, crf, dst, speed=3):
+def avif(a, crf, dst, speed=3, data=False):
     """
     One picture (numbers) as an AVIF. Its light and its colour are worked out here, exact on the average and
     dithered: the libraries that take red, green and blue round the colour down, half a step in all of it, and
-    then a still is not quite the colour of the film it lies on.
+    then a still is not quite the colour of the film it lies on. (`data`: they are numbers and not colours; all
+    three of them are kept at full size.)
     """
     import numpy as np
 
     h, w = a.shape[:2]
     k = np.array([0.2126, 0.7152, 0.0722], np.float32)
-    half = a.reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3))
+    half = a if data else a.reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3))
     y, y2 = a @ k, half @ k
     rng = np.random.default_rng(1)
     def eight(p):
         return np.uint8(np.clip(np.floor(p * 255 + 0.5 + (rng.random(p.shape, np.float32) - rng.random(p.shape, np.float32)) / 2), 0, 255)).tobytes()
     raw = eight(y) + eight((half[..., 2] - y2) / 1.8556 + 128 / 255) + eight((half[..., 0] - y2) / 1.5748 + 128 / 255)
-    kind = ["-pix_fmt", "yuv420p", "-color_range", "pc", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1"]
+    kind = ["-pix_fmt", "yuv444p" if data else "yuv420p", "-color_range", "pc", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1"]
     tmp = dst.with_name(dst.name + ".part")
     r = subprocess.run([tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", *kind, "-s", f"{w}x{h}", "-i", "-", "-frames:v", "1", "-c:v", "libaom-av1", "-still-picture", "1",
-                        "-crf", str(crf), "-b:v", "0", "-cpu-used", str(speed), "-aom-params", "tune=ssim:enable-chroma-deltaq=0", *kind, "-f", "avif", str(tmp)], input=raw, capture_output=True, **QUIET)
+                        "-crf", str(crf), "-b:v", "0", "-cpu-used", str(speed), *([] if data else ["-aom-params", "tune=ssim:enable-chroma-deltaq=0"]), *kind, "-f", "avif", str(tmp)], input=raw, capture_output=True, **QUIET)
     if r.returncode:
         sys.exit(f"ffmpeg failed on {dst.name}:\n{r.stderr.decode(errors='replace')[-2000:]}")
     tmp.replace(dst)
@@ -1491,6 +1492,96 @@ class Job:
         items.sort()
         return {"size": size, "items": items} if items else None
 
+    def lamps(self, rests, track):
+        """
+        THE LAMP IN THE READER'S HAND, at the places where the film comes to rest by night. Of each such picture the
+        studio has the "surfaces" (--lamp, <sixtieths of a second>.g.jxl: what everything in it is made of, which way it
+        faces, how near it is; its film/comp.py), and with them the page lights the finished picture once more, truly.
+        How the lamp goes (where it hangs, how warm it is, the film's own curve) comes from the studio's model of it, so
+        that the page and the model are one.
+        One file each: the four pictures, one under the other, as an AVIF; behind it how near everything is, very small
+        and soft: that is what the lamp in the hand goes by (the page needn't ask the graphics card for it).
+        """
+        import importlib.util
+        import numpy as np
+
+        folder = Path(self.a.lamp)
+        model = Path(self.a.lamp_model or Path(self.a.develop or "").parent / "handlamp.py")
+        if not folder.is_dir() or not model.is_file():
+            sys.exit(f"--lamp: {folder if not folder.is_dir() else str(model) + ' (--lamp-model: the studio`s model of the lamp)'} is not there")
+        sys.dont_write_bytecode = True
+        sys.path.append(str(model.resolve().parent))
+        spec = importlib.util.spec_from_file_location("handlamp", model)
+        by = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(by)
+        # (The night is over when nobody holds a lamp any more.)
+        dark = next((t for t, v in track if v <= 0), math.inf)
+        folds, (sw, sh) = 16, (80, 45)
+        have = {int(f.name[:-6]) / 60: f for f in folder.glob("*.g.jxl") if f.name[:-6].isdigit()}
+        items, gone, size, tones = [], [], None, []
+        for P, k, ms, _ in rests:
+            t = k / self.fps
+            if t >= dark:
+                continue
+            # (A preview has fewer pictures a second: then it is the nearest.)
+            at = min(have, key=lambda q: abs(q - t), default=math.inf)
+            if abs(at - t) > 0.6 / min(self.fps, 60):
+                gone.append(f"{round(t * 60):05d}.g.jxl")
+                continue
+            file = have[at]
+            st = file.stat()
+            made = self.work / f"lamp-{ms}-{hashlib.sha1(json.dumps([st.st_size, st.st_mtime_ns, self.a.lamp_crf, folds, sw, sh, 1]).encode()).hexdigest()[:16]}.bin"
+            note = made.with_suffix(".json")
+            if not made.exists() or not note.exists():
+                a = by.K.unpack(str(file)).astype(np.float32) / 65535
+                h, w = a.shape[0] // 4, a.shape[1]
+                near = a[3 * h :, :, 1].copy()
+                # (Eight bits, and less once it is encoded, are coarse for a distance: beside it goes the fine part, folded to and fro.)
+                a[3 * h :, :, 2] = 1 - np.abs((near * folds) % 2 - 1)
+                pic = made.with_suffix(".avif")
+                avif(np.clip(a, 0, 1), self.a.lamp_crf, pic, data=True)
+                soft = by.cv2.resize(by.cv2.GaussianBlur(near, (0, 0), w * 0.02), (sw, sh), interpolation=by.cv2.INTER_AREA)
+                data = pic.read_bytes()
+                made.write_bytes(data + np.uint8(np.clip(soft * 255 + 0.5, 0, 255)).tobytes())
+                pic.unlink()
+                # The same picture as the film's? (The colours of its things against the film's light: does the one lie beside the other?)
+                film, j = self.at(self.lead + k)
+                light = np.array([0.2126, 0.7152, 0.0722], np.float32)
+                seen = numbers(film, (960, 540), j) @ light * 255
+                own = by.cv2.resize(np.maximum(a[:h], a[h : 2 * h]) @ light, (960, 540), interpolation=by.cv2.INTER_AREA) * 255
+                note.write_text(json.dumps([len(data), w, h, round(float(beside(seen, own)), 1)]))
+            n, w, h, off = json.loads(note.read_text())
+            if size and size != [w, h]:
+                sys.exit(f"--lamp: {file.name} is {w}x{h}, the others {size[0]}x{size[1]}")
+            size = [w, h]
+            data = made.read_bytes()
+            # (Half the picture's width, a metre away.)
+            lens = 0.5 * W / H / self.moves.pose(t)[2] if self.moves else math.tan(math.radians(float(by.CAM.at(t)[2])) / 2)
+            items.append([self.lead + k, self.name(f"lamp-{ms}", "bin", data), n, len(data), round(lens, 5)])
+            tones.append(by.curve(t))
+            say(f"  P {P:5.2f}  {file.stem[:5]}  the hand's lamp: {len(data) / 1024:4.0f} KB, lies {off:.1f} px beside the film" + ("   WARNING: not the same picture?" if off > 6 else ""))
+        for g in gone:
+            say(f"  WARNING: --lamp: no {g}")
+        if not items:
+            return None
+        # The film's curve on grey, and what the lamp's own colour is before it.
+        x, y = tones[0]
+        for (_, z), q in zip(tones, items):
+            if np.abs(z - y).max() > 0.004:
+                say(f"  WARNING: the film's curve is another one at {q[0]}: the lamp has the first one's everywhere")
+        stops = np.linspace(math.log2(x[0]), math.log2(x[-1]), 129)
+        grade = by.look.grade_at((items[0][0] - self.lead) / self.fps)
+        bulb = by.C.film(np.array(by.BULB, np.float32)[None, None] * 0.18, **grade)
+        warm = np.interp(np.clip(bulb, 0, 1)[0, 0], y, x) / 0.18
+        say(f"the hand's lamp: {len(items)} pictures, {sum(q[3] for q in items) / 1e6:.1f} MB")
+        return {
+            "size": size, "folds": folds, "soft": [sw, sh], "near": by.C.NEAR, "far": by.C.FAR,
+            "at": by.AT, "off": list(by.OFF), "pool": by.POOL, "warm": [round(float(v), 4) for v in warm],
+            "span": [round(float(stops[0]), 3), round(float(stops[-1]), 3)],
+            "curve": [round(float(v), 5) for v in np.interp(stops, np.log2(x), y)],
+            "items": items,
+        }
+
     # ---- the tracks ----------------------------------------------------------------------
 
     def map(self):
@@ -1570,6 +1661,9 @@ class Job:
         still = self.stills(rests) if self.a.rest or self.live else None
         if still:
             out["rest"] = still
+        lamps = self.lamps(rests, out["lamp"]) if self.a.lamp else None
+        if lamps:
+            out["lamps"] = lamps
         if m.get("spots"):
             out["spots"] = [{"part": s["part"], "keys": [[round(float(v), 4) for v in q] for q in thin(sorted(s["keys"]), 0.004)]} for s in m["spots"]]
         if m.get("counts"):
@@ -1814,6 +1908,9 @@ def main():
     p.add_argument("--rest", help="sharp stills for the film's rests: <milliseconds>.png (from plates they come by themselves)")
     p.add_argument("--rest-size", default="2880x1620", help="what they are encoded at")
     p.add_argument("--rest-crf", type=int, default=18, help="their quality (AVIF, lower is better)")
+    p.add_argument("--lamp", help="the lamp in the reader's hand: the surfaces of the night's rests, <sixtieths>.g.jxl")
+    p.add_argument("--lamp-model", help="the studio's model of it, a Python file (default: handlamp.py beside --develop)")
+    p.add_argument("--lamp-crf", type=int, default=26, help="how finely the surfaces are kept (AVIF, lower is better)")
     p.add_argument("--rests", action="store_true", help="only print the rests: when to draw a still, and how the film moves there")
     p.add_argument("--quick", action="store_true", help="a first look: H.264 at full size and the small pictures only, easy settings, three parts at a time")
     p.add_argument("--jobs", type=int, help="parts encoded at a time (1; 3 for a quick look)")

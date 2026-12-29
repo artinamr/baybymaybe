@@ -6,6 +6,7 @@ import { Creep, Lean, share } from "./creep";
 import { Projector } from "./decode";
 import { Door } from "./door";
 import { clamp01, range, smooth, spring } from "./ease";
+import { Lamps } from "./lamp";
 import { Line } from "./line";
 import { Motes } from "./motes";
 import { ONE, Picture, blueNoise, type Look, type Slot } from "./picture";
@@ -59,6 +60,8 @@ export type Now = {
   freeze: boolean;
   /** The reader stopped it on this very picture: it doesn't drift away from it. */
   halted?: boolean;
+  /** There are words on the picture (at its upper left). */
+  words?: boolean;
 };
 
 type Kind = "none" | "film" | "still" | "poster" | "tape" | "door";
@@ -77,6 +80,17 @@ const CLEAR = 0.25;
 const UNCLEAR = 0.12;
 /** The picture is drawn at least this wide (the canvas's pixels) before a still has anything to add to it. */
 const WIDE = 2000;
+/**
+ * The lamp in the hand as true light: only where a card draws all the rest in so many milliseconds (at 1920 x 1080); the
+ * seconds it takes to come up, and to go again; how many pictures further it may still be seen while it goes (it is of one
+ * picture only); how much of its light the words are spared, and how quickly.
+ */
+const ABLE = 8;
+const KINDLE = 0.7;
+const QUENCH = 0.25;
+const BEYOND = 6;
+const HUSH = 0.7;
+const HUSHED = 0.3;
 /** Seconds of film that should lie ready in the way it runs; with less the clock is held back. */
 const LEAD = 0.2;
 /** Past this pace (seconds of film in one) not every picture can be shown. */
@@ -147,6 +161,12 @@ export class Player {
   /** The still at this rest, and how much of it is seen. */
   private pin = -1;
   private clear = 0;
+  /** The lamp's true light: the rest it has here, how much of it is seen; and whether it has turned out too much for this machine. */
+  private lamps: Lamps | null = null;
+  private lampAt = -1;
+  private truth = 0;
+  private dim = false;
+  private hush = 0;
   private choices: Choice[] = [];
   private stream: Choice | null = null;
   /** The lighter film is enough here (a small window, a phone, a thin line). */
@@ -448,6 +468,11 @@ export class Player {
     const median = this.gaps.sort((a, b) => a - b)[45];
     this.gaps.length = 0;
     this.slow = median > 0.024 ? this.slow + 1 : 0;
+    // (The lamp's true light goes first.)
+    if (this.slow === 2 && this.truth > 0) {
+      this.dim = true;
+      this.slow = 0;
+    }
     if (this.slow < 2 || this.scale < 0.65 || !this.pic || this.o.scale) return;
     this.slow = 0;
     // Is it the picture, or the browser keeping its own pace?
@@ -491,9 +516,11 @@ export class Player {
     if (Math.abs(t0 - this.t0) > 1.5) this.creep.cut();
     this.t0 = t0;
     const moving = Math.abs(pace) > 0.03;
-    // (On the start screen the lamp is what lives. Where there is a sharp still of a rest, the film stands on that very picture.)
+    // (On the start screen the lamp is what lives. Where there is a sharp still of a rest, or the lamp in the hand can light it, the film stands on that very picture.)
     const pin = (this.pin = n.t === null ? (this.stills?.at(reel.frame(t0)) ?? -1) : -1);
-    const stand = pin >= 0 ? reel.time(this.stills!.frame(pin)) - t0 : null;
+    const lampAt = (this.lampAt = n.t === null ? (this.lamps?.at(reel.frame(t0)) ?? -1) : -1);
+    const on = pin >= 0 ? this.stills!.frame(pin) : lampAt >= 0 ? this.lamps!.frame(lampAt) : -1;
+    const stand = on >= 0 ? reel.time(on) - t0 : null;
     const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, n.halted ? 0 : reel.creep(t0), t0, reel.length - t0, stand);
     const t = Math.min(reel.length, Math.max(-reel.before, t0 + drift));
     const x = reel.frame(t);
@@ -639,6 +666,7 @@ export class Player {
     l.even = reel.before ? smooth(range(t, -reel.before, 0)) : 1;
     this.sharpen(n, l, x, !moving && Math.abs(pull) < 0.0015);
     this.reach(n, l, t, moving);
+    this.illuminate(n, l, x, !moving && Math.abs(pull) < 0.0015);
     const { paper } = reel.doc;
     // (All of it before the last picture is drawn: the page's own paper comes up over it.)
     l.paper = this.paper = smooth(range(n.P, paper[0], Math.min(paper[1], FILM_LEN - 0.06)));
@@ -691,6 +719,44 @@ export class Player {
     if (!on) this.clear = Math.min(this.clear, clamp01(1 - gone));
     l.fine = fine;
     l.clear = smooth(this.clear);
+  }
+
+  /** The lamp in the hand: where the film rests by night it lights the room truly, once what that picture is made of has come (lamp.ts). */
+  private illuminate(n: Now, l: Look, x: number, rest: boolean) {
+    const { dt } = n;
+    const { pic, shelf, stream } = this;
+    const { lamps: doc, fps } = this.reel.doc;
+    l.lit = null;
+    l.truth = 0;
+    this.hush += ((n.words ? HUSH : 0) - this.hush) * (n.freeze ? 1 : 1 - Math.exp(-dt / HUSHED));
+    l.hush = this.hush;
+    // (Its shaders are made once the start screen has all its own, and first used when nothing moves there.)
+    const able =
+      !!doc && !this.dim && this.mode === "film" && !this.o.phone && this.scale === 1 && this.cost < ABLE && !spare().save && !spare().thin &&
+      (n.t === null || !this.door || this.door.full) && pic!.lamplight(doc, l, n.t === null ? rest : this.still);
+    if (able) this.lamps ??= new Lamps(pic!, doc, this.line);
+    const { lamps } = this;
+    if (!lamps) return void (this.truth = 0);
+    // (It has turned out too much for this machine, or the canvas is a smaller one now: it goes as it came.)
+    if (!able && this.truth === 0) {
+      lamps.close();
+      this.lamps = null;
+      return;
+    }
+    // (As the stills are: when the film has what it needs for a while; and after them.)
+    const ample = !!shelf && !!stream && n.going && this.line.rate > 2 * EASE * this.pull(stream.stream) && this.stock > 8 && Math.abs(this.v) < 2 * fps;
+    lamps.tick(x, this.dir, able && ample && !this.stills?.busy, this.truth > 0);
+    const i = this.lampAt >= 0 ? this.lampAt : lamps.at(x, 12);
+    const lit = i >= 0 ? lamps.get(i) : null;
+    if (!lit) return void (this.truth = 0);
+    const on = able && rest && this.lampAt >= 0 && this.kind === "film" && !this.was && this.at === lamps.frame(i);
+    const dark = this.truth === 0;
+    this.truth = n.freeze ? (on ? 1 : 0) : clamp01(this.truth + (on ? dt / KINDLE : -dt / QUENCH));
+    if (!on) this.truth = Math.min(this.truth, clamp01(1 - Math.abs(x - lamps.frame(i)) / BEYOND));
+    const { cx, cy, hx, hy } = pic!.view;
+    l.keep = lamps.hold(i, cx + (l.lx * 2 - 1) * hx, cy + (l.ly * 2 - 1) * hy, dark || n.freeze ? null : dt, l.held, l.lens);
+    l.lit = lit;
+    l.truth = smooth(this.truth);
   }
 
   /** The start screen: the lamp swings under the reader's hand, until the film is asked for. (None: it isn't there, or not yet.) */
@@ -789,7 +855,7 @@ export class Player {
 
   private look(i: number): Look {
     const s = this.pic!.stand[0];
-    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, even: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0 });
+    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, even: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0, lit: null, truth: 0, held: new Float32Array(4), lens: new Float32Array(3), keep: 0, hush: 0 });
   }
 
   /** The part of the picture under the hand. */
@@ -968,6 +1034,9 @@ export class Player {
     this.door = null;
     this.stills?.close();
     this.stills = null;
+    this.lamps?.close();
+    this.lamps = null;
+    this.truth = 0;
     this.proj?.close();
     this.proj = null;
     this.posters?.close();
@@ -1037,6 +1106,7 @@ export class Player {
       away: this.away,
       lean: [this.lean.at[0], this.lean.at[1]],
       still: this.stills ? { at: this.pin, px: this.pin >= 0 ? this.stills.stride(this.pin) : 0, clear: this.clear, here: this.stills.here, memory: this.stills.memory, fetched: this.stills.fetched } : null,
+      lamp: this.lamps ? { at: this.lampAt, truth: this.truth, here: this.lamps.here, ready: this.lamps.ready, fetched: this.lamps.fetched } : null,
     };
   }
   /** Pixels of what is on the screen (for the checks). */
@@ -1061,6 +1131,7 @@ export class Player {
     this.shelf?.close();
     this.door?.close();
     this.stills?.close();
+    this.lamps?.close();
     this.proj?.close();
     this.posters?.close();
     this.tape?.close();

@@ -65,6 +65,12 @@ export class Dom {
     this.endSum = q(".st-end-sum");
   }
 
+  /** There are words on the picture, at its upper left (on an upright screen they stand under it). */
+  get words(): boolean {
+    return !this.sheet.matches && !!this.last.ground && !this.last.at;
+  }
+  private sheet = matchMedia("(max-width: 760px) and (max-aspect-ratio: 5/4), (max-aspect-ratio: 4/5)");
+
   private set(key: string, v: string | number | boolean, fn: () => void) {
     if (this.last[key] === v) return;
     this.last[key] = v;

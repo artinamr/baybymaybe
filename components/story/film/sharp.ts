@@ -122,6 +122,11 @@ export class Stills {
     if (one.fine) this.pic.drop(one.fine);
   }
 
+  /** Something is still on its way. */
+  get busy(): boolean {
+    for (const o of this.have.values()) if (!o.here) return true;
+    return false;
+  }
   /** For the checks: which are here. */
   get here(): number[] {
     return [...this.have].filter(([, o]) => o.here).map(([i]) => i);

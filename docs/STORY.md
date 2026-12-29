@@ -148,7 +148,7 @@ only sources a chapter cites.
 | The shelf marked For you | What still needs a person. |
 | The jacaranda | It stands where the old line dropped its finished customers on a heap: something that grows, inside the line's bend. Its year is the year between two jobs. |
 | The loop | The line has no end: a finished job is the start of the next. |
-| The light in your hand | By night it lifts what is near it. You are the one looking for the leaks. |
+| The light in your hand | By night it lifts what is near it; stop, and it lights the hall itself. You are the one looking for the leaks. |
 
 Rejected, never revive: marbles, tracks and roller coasters; wires or halo
 rings in the air; a system of light over a town; the drop of liquid glass
@@ -205,6 +205,14 @@ What goes with the film, each in a folder of its own:
   streams, about 1.2 MB for all 65, and the still behind the words.
 - `--rest`: the sharp stills, one for a rest, 2880 by 1620, named by the
   film's milliseconds (`8400.png`). `--rests` prints which are wanted.
+- `--lamp`: what the things in the picture are made of, for the rests by night
+  (`04410.g.jxl`, a sixtieth of a second to a number): four pictures of 1440 by
+  810 one under the other, matt colour, the colour of the shine, which way a
+  surface faces, how rough it is and how near. With it the lamp in the reader's
+  hand lights the hall as a real one would (see the player). `--lamp-model` is
+  the studio's own sum for that light (`handlamp.py`): where the lamp hangs, how
+  warm it is and the curve its light goes through are read from there. About
+  0.3 MB a rest.
 
 It looks at the joins (the hanging lamp to the way in's first picture, the
 way in's last to the film's first) and warns when they differ in light or in
@@ -255,6 +263,7 @@ of film, positions are parts of the picture from its top left corner:
 | `focus` | `[t, x, y]`: what must stay in view when the window is not the picture's shape. |
 | `lamp`, `dust`, `parallax`, `creep` | `[t, 0..1]`: the reader's light, the dust, the give under the pointer, the drift at rest (none where the camera is quick). |
 | `rest` | The sharp stills: which picture of the stream each one is, its file, its weight, and how far the picture moves there from one to the next (pixels). |
+| `lamps` | What the lamp in the hand lights at the rests by night: which picture of the stream each one is for, its file, its weight, how long the lens was; and the lamp itself (`at`, `off`, `pool`, `warm`, `curve`). |
 | `door` | The start screen: how far the lamp swings, what stays in view, where its light falls, its pictures. |
 | `counts` | When things are counted in the picture, in seconds, if the film says so itself: the names of `COUNTS` (`script.ts`), and `clock`, `[t, minutes]`, what the wall says. |
 | `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
@@ -279,7 +288,7 @@ WebGL2, no library. `reel.ts` reads `film.json`; `curve.ts` its tracks;
 `camera.ts` and `motes.ts` the dust; `posters.ts` the small stand-in pictures;
 `tape.ts` the plain video. `door.ts` is the start screen's picture and
 `sway.ts` the lamp in the hand; `creep.ts` the living rest, `sharp.ts` its
-stills. `clock.ts` is the scroll, `script.ts` the beats, `tally.ts` the
+stills, `lamp.ts` what the lamp lights there. `clock.ts` is the scroll, `script.ts` the beats, `tally.ts` the
 counters, `dom.ts` the words and controls, `audio.ts` the score.
 
 Rules it keeps:
@@ -309,8 +318,20 @@ Rules it keeps:
   gone within 0.12 s, before the film has moved a pixel or two. Only the next
   one, and the ones to either side, are ever fetched, when the film has what
   it needs; if one is late or missing, nothing happens.
+- **By night, where the reader stops, the lamp in their hand is a real light.**
+  While the film runs it only lifts what is near the pointer. At a rest the
+  picture's own surfaces come after it (`lamp.ts`), and over 0.7 s it lights
+  them: brass gleams where it should, the boards and the drifts come up out of
+  the dark, and what stands in front throws a soft shadow (looked for through
+  the depth picture, sixteen steps a frame at half the size, gathered over the
+  frames; clear in a quarter of a second once the hand is still). It is held off
+  the words. It goes as the film starts, in a quarter of a second. The studio's
+  model says how it must look (`handlamp.py`); this is within a few 255ths of
+  it. With nobody's hand on the picture it is the picture, to the last bit. A
+  card that is too slow for it, a phone, a thin line: the simple lamp stays.
 - **It is only as sharp as the machine can draw in time**: timed once behind
-  the door, and afterwards it only ever gives way downward.
+  the door, and afterwards it only ever gives way downward: first the true
+  light of the lamp, then the size.
 - **Which encode:** the size that suits the window, then what the graphics
   card decodes, AV1 before HEVC before H.264; by the processor H.264. The line is timed on the first few
   hundred kilobytes: too slow for the full size, and the lighter one starts

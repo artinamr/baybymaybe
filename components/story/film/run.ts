@@ -74,13 +74,16 @@ export function run(stage: HTMLElement): () => void {
    * THE DRESS REHEARSAL. The first time a browser draws a thing of a new kind it has to learn how, and everything waits
    * for it (a tenth of a second, or three). So all that will lie over the film is drawn once behind the start screen,
    * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In three acts, for a
-   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot.
+   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot. (And two
+   * small things that would each cost a few frames later: a mark on the bar changing its colour, a label with words in it.)
    * (Once the film is ready to start, not before: learning takes the graphics chip, and so does getting ready.)
    */
   let rehearsed: (() => void) | null = null;
   const rehearse = () => {
     const words = document.querySelectorAll('.st-card:is([data-ch="open"], [data-ch="website"])');
     const ground = document.querySelector(".st-ground");
+    const mark = document.querySelector(".st-ticks li:nth-child(2)");
+    const label = document.querySelectorAll<HTMLElement>(".st-tip-n, .st-tip-l");
     const acts = ["come", "stand", "foot"];
     let act = -1, left = 0, id = 0;
     if (player) player.busy = true;
@@ -90,6 +93,8 @@ export function run(stage: HTMLElement): () => void {
       root.removeAttribute("data-st-warm");
       words.forEach((e) => e.removeAttribute("data-on"));
       ground?.removeAttribute("data-at");
+      mark?.removeAttribute("data-past");
+      label.forEach((e) => (e.textContent = ""));
       rehearsed = null;
     };
     // (Counted in frames that were drawn: a browser that is learning draws none.)
@@ -97,7 +102,11 @@ export function run(stage: HTMLElement): () => void {
       if (left-- <= 0) {
         if (++act === acts.length) return rehearsed?.();
         root.setAttribute("data-st-warm", acts[act]);
-        if (act === 0) words.forEach((e) => e.setAttribute("data-on", ""));
+        if (act === 0) {
+          words.forEach((e) => e.setAttribute("data-on", ""));
+          mark?.setAttribute("data-past", "");
+          label.forEach((e) => (e.textContent = "Nerodyn"));
+        }
         if (act === 2) ground?.setAttribute("data-at", "foot");
         left = 6;
       }
@@ -163,7 +172,7 @@ export function run(stage: HTMLElement): () => void {
     clock.update(dt, now);
     const P = clock.Ps;
     // Past the film (the offer, the words, the footer cover it) nothing is drawn.
-    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, halted: clock.halted });
+    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, halted: clock.halted, words: HUD && dom.words });
     if (stood >= 0 && AT === null) {
       stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
       root.toggleAttribute("data-st-hint", stood > HINT);
