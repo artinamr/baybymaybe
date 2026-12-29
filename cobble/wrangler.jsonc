@@ -6,8 +6,12 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
   "preview_urls": false,
-  // Cloudflare makes the DNS record and the certificate for this one name by itself.
-  "routes": [{ "pattern": "cobble.nerodyn.com", "custom_domain": true }],
+  // Cloudflare makes the DNS records and the certificates for these names by itself. A name that
+  // isn't in this list is taken off at the next deploy. Why there are two: README, "The preview".
+  "routes": [
+    { "pattern": "cobble.nerodyn.com", "custom_domain": true },
+    { "pattern": "cobble2.nerodyn.com", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

@@ -51,6 +51,11 @@ address is in `host/preview.env`.
 It is the whole site, with one difference: search engines are asked not to list it, so it
 never competes with cobble.video. Links to it still unfold with their picture.
 
+It answers at cobble2.nerodyn.com too, to put it side by side with **cobble1.nerodyn.com**: the
+site's first version (commit `da46f00`), on a Worker of its own called `cobble1`. Nothing here
+deploys to that one, so it stays as it is. When nobody needs to compare any more, delete that
+Worker in Cloudflare and take the `cobble2` line out of `wrangler.jsonc`.
+
 Cloudflare adds its own visit counter to every page on nerodyn.com, so to these too. It isn't part
 of the site, and it won't be there on cobble.video.
 
