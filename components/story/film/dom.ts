@@ -71,9 +71,9 @@ export class Dom {
   }
   private sheet = matchMedia("(max-width: 760px) and (max-aspect-ratio: 5/4), (max-aspect-ratio: 4/5)");
 
-  /** The label of a part of the picture is open, or that of a chapter on the bar for somebody at the keys. */
+  /** The label of a part of the picture is open, or one on the bar for somebody at the keys. */
   get reading(): boolean {
-    return !!this.tipFor || !!document.activeElement?.matches(".st-ticks button:focus-visible");
+    return !!this.tipFor || !!document.activeElement?.matches(".st-prog :focus-visible");
   }
   /** The pointer is on the words themselves: whoever reads them, or lets it rest there, wants no label over them. */
   private onWords(p: { cx: number; cy: number }): boolean {
@@ -91,14 +91,14 @@ export class Dom {
     fn();
   }
 
-  /** Returns true when a title has just landed (the score gives it a thump). */
-  update(P: number, tally: Tally, pointer: { cx: number; cy: number; has: boolean; moved: number }): boolean {
+  /** Returns true when a title has just landed (the score gives it a thump). `racing`: nobody could read a word of it. */
+  update(P: number, tally: Tally, pointer: { cx: number; cy: number; has: boolean; moved: number }, racing = false): boolean {
     // The words, and the ground they stand on.
     let up: (typeof CARDS)[number] | null = null;
     let landed = false;
     for (const c of this.cards) {
       const card = CARDS[c.i];
-      const on = cardOn(card, P);
+      const on = !racing && cardOn(card, P);
       if (on !== c.on) {
         c.on = on;
         c.el.toggleAttribute("data-on", on);

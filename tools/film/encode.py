@@ -1669,6 +1669,9 @@ class Job:
         if m.get("counts"):
             two = lambda v: [round(float(x), 2) for x in v]
             out["counts"] = {k: [two(q) for q in sorted(v)] if k == "clock" else two(sorted(v)) for k, v in m["counts"].items()}
+        # Words in the picture, and how much of its width they need (a phone held upright sees less: script.ts, WHOLE).
+        if m.get("whole"):
+            out["whole"] = [[round(float(v), 3) for v in q] for q in sorted(m["whole"])]
         out["paper"] = m.get("paper", [29.0, 29.48])
         return out
 

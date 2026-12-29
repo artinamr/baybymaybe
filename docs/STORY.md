@@ -394,7 +394,10 @@ average, peaks under -1).
   one to each press, as its stamp comes down (`timeline.ts` `said`): between
   them the camera moves on, and no words stand while it does.
   On a phone held upright the picture has the
-  upper two thirds and the words stand under it. The turn's answer stands low
+  upper two thirds and the words stand under it; it shows two fifths of the
+  picture's width, and more of it, standing less tall, while there are words
+  in the picture itself to be read whole (the board, the phone's headline:
+  `script.ts` `WHOLE`, `reel.ts` `width`, `player.ts` `stands`). The turn's answer stands low
   instead, one half on each side of the person who has let go, and "What it
   can't answer" at the lower left, where the names go by above. Ink where the
   picture is light, paper white where it is dark (`timeline.ts` `lightAt`).
@@ -418,6 +421,25 @@ can be seen, and when you stop it coasts for a moment and settles on a
 composed frame. A full flick-through takes about seventy seconds. Measured
 with a synthetic wheel: a hard flick that used to carry 1.8 screens at 1.5
 screens a second now runs at 0.5 and lands on the next rest.
+
+**The film reaches the window's very edge**: this page shows no scrollbar and
+keeps no place for one. **The line on the bar does what a scrollbar does**
+(`seek.ts`): take hold of it anywhere, or of its head, and pull; the page goes
+where the hand goes (`clock.ts` `hold`), the film follows on a tighter spring
+and without its ceiling, and let go of, it settles as after any scroll. A press
+on a point is still the way to that chapter; a press far away cuts there. While
+the film is pulled past faster than it can be read there are no words and no
+score, and the pictures melt into one another as in a long exposure
+(`player.ts` `EXPOSED`): a film run through like that would flicker, and that
+must never be (measured: at most two and a half flashes a second, three are
+allowed). The decoder waits for the place the hand is making for, so it is
+sharp about a second after it gets there. For the keys and for screen readers
+the line is a slider (`.st-seek`, a real one): the arrow keys go from composed
+frame to composed frame, Page Up and Page Down from chapter to chapter, Home
+and End to the ends, and it says the chapter and the time. What is out of sight
+(the bar behind the start screen, under the last picture and the paper; the page
+behind the start screen) is out of the keys' reach too; under the hand or the
+keys that have brought the film to its end, the bar stays. (`story.mjs` 4, 5.)
 
 The film must make sense with sound off. The full words and scene
 descriptions are server-rendered in `Transcript.tsx`, in the order they
@@ -468,8 +490,9 @@ pace, and fails if one falls short).
   graphics card. It says how busy the machine already was; its numbers are
   only fair on a quiet one. `tools/film/standin.py` makes footage that carries
   its own frame numbers, which the check reads off the screen.
-- `node tools/qa/story.mjs <base> [1|2|3]` uses the page: the door, scroll,
-  rests, keys, a part's label, play, the end; no film to be had; reading.
+- `node tools/qa/story.mjs <base> [1|2|3|4|5]` uses the page: the door, scroll,
+  rests, keys, a part's label, play, the end; no film to be had; reading; the
+  window's edge and the line on the bar; a phone.
 - `node tools/qa/story-words.mjs <base>`: the contrast of every word, through
   the whole film.
 - `node tools/qa/story-jolts.mjs <base> [from] [to]`: the page played frame by

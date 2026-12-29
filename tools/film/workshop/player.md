@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 29 December 2026, 21:40 (NZ), in the middle of the day's work.
+Kept up to date at every stop. Last written: 29 December 2026, 22:30 (NZ), in the middle of the day's work.
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## What this is
@@ -25,7 +25,7 @@ command encodes it and nothing in the page has to change.
 | The page | `app/story/` (page, layout, `story.css`), `components/story/StoryFilm.tsx`, `StoryBar.tsx`, `Transcript.tsx` |
 | The words | `content/story.ts`; when each card stands: `components/story/timeline.ts` (`CARDS`, `STOPS`, `LIGHT`; every card has its own `ground`) |
 | When things happen in the picture | `components/story/film/script.ts` (`SECONDS`, `COUNTS`, `HOURS`), for the counters and the score |
-| The player | `components/story/film/`: `run.ts` (the frame loop), `player.ts` (what is fetched, decoded, shown), `decode.ts`, `shelf.ts` and `line.ts` (fetching), `picture.ts` and `glsl.ts` (drawing), `door.ts` and `sway.ts` (start screen and its lamp), `sharp.ts` (sharp stills), `lamp.ts` (what the lamp in the hand lights at the night's rests), `creep.ts` (the slow drift at rest), `clock.ts` (scroll); `audio.ts` (the score) belongs to the branch `story/sound` since 29 December |
+| The player | `components/story/film/`: `run.ts` (the frame loop), `player.ts` (what is fetched, decoded, shown), `decode.ts`, `shelf.ts` and `line.ts` (fetching), `picture.ts` and `glsl.ts` (drawing), `door.ts` and `sway.ts` (start screen and its lamp), `sharp.ts` (sharp stills), `lamp.ts` (what the lamp in the hand lights at the night's rests), `creep.ts` (the slow drift at rest), `clock.ts` (scroll), `seek.ts` (the line on the bar, taken by hand or by keys); `audio.ts` (the score) belongs to the branch `story/sound` since 29 December |
 | The encoder | `tools/film/encode.py` (`--help` tells all); test footage: `tools/film/standin.py` |
 | The checks | `tools/qa/film-player.mjs`, `film-units.mjs`, `film-sound.mjs`, `story-words.mjs`, `story.mjs`, `axe.mjs`, `twcheck.mjs` |
 | The document of the whole thing | `docs/STORY.md` |
@@ -149,9 +149,25 @@ The checks, one at a time (a minute or less each; one browser at a time):
 - By night the lamp in the reader's hand is a true light wherever the film stops (21 places).
 - "It only runs while you do" / "Let go of the wheel.": by night the film moves only while the reader moves it; from the
   open hands on it goes on by itself when they let go.
-- p3 on 3140, with the build of 29 December, 21:20.
+- The film has the whole window: no scrollbar on this page, and no place kept for one. What that did the line on the bar
+  does now: taken by its head or anywhere on it, pulled, let go of; by the arrow keys, Page Up and Down, Home and End; and a
+  screen reader is told the chapter and the time (`seek.ts`, `clock.ts` `hold`, `player.ts` `RUNS` to `RACES`).
+- A phone held upright shows words that belong to the picture whole (the board, the phone's headline): for so long the
+  picture stands less tall (`script.ts` `WHOLE`, `reel.ts` `width`, `player.ts` `stands`).
+- p3 on 3140, with the build of 29 December, 22:12.
 
-## Exactly where it stands (29 December, 21:40)
+## Exactly where it stands (29 December, 22:30)
+
+The line on the bar, measured on a machine that was full (1440 by 900, `harness/line.mjs`): pulled through ten screens in 0.9
+s, or the whole film in 1.5, the film stands sharp at the new place 0.9 to 1.1 s after the hand got there; frames median 16.7,
+95% under 33, worst 67 to 133 ms. Pulled like that a film flickers (up to seven and a half flashes a second by the rules for
+that, three are allowed), so while it races the pictures melt into one another as in a long exposure (`EXPOSED`, 0.12 s): at
+most two now (`m2/flash3.py`). The checks: `story.mjs` 4 (a mouse, the keys, two window sizes, real scrollbars) and 5 (a phone).
+
+The real drawing is running: plates land in `final/plates`, the start screen's in `final/door` (30 of 65 by 21:54). All 34
+resting pictures are there since 22:00.
+
+### Before that (21:40)
 
 p3, the whole film as it will be drawn, came at 19:41; its stretch from 78.4 to
 88 s was drawn again (a new camera at "Let go of the wheel.") and is in since
@@ -250,10 +266,11 @@ The day before that: `farm/g2` (90 to 160 s at 30 a second, port 3149) judged:
 ## Half done
 
 - The whole run of checks on the newest build and a quiet machine. Done on
-  today's builds, on a full one: units, rests, opens, alive, letgo, holds, ends,
-  black, lean, `story.mjs` 1 to 3; door too (nothing late; only its first
-  seconds were slower than asked, with everything else that ran). Still to run:
-  scroll, jumps, first, fall, still, axe, the whole score.
+  the build of 22:12, on a full one: units, opens, alive, letgo, holds, ends,
+  black, `story.mjs` 1 to 5, axe at 1440 by 810 and on a phone. On builds before
+  it: rests, lean, door (nothing late; only its first seconds were slower than
+  asked, with everything else that ran). Still to run: scroll, jumps, first,
+  fall, still, the whole score.
 - Not looked at again since the last changes: the reminder's card at small
   windows, the platform card on a phone, 768 by 1024, 1920 by 1080.
 
@@ -289,7 +306,11 @@ In the film: nothing that is known. (By day, at about 150.7 s, a tile called
   at every later one, and `events` says "playing" as it does for Play. A touch of the wheel turns it false again.
 - The same day. By night (P under 15.2) a film that stands really stands: the second of film the score is given (`tally.t`,
   the player's `t`) no longer drifts back and forth at a rest there. By day it drifts as before, up to half a second each way.
-- Names, meaning and order of the calls are as they were.
+- The same day, 22:30. The line on the bar can be pulled: then the film runs through at up to a hundred times its pace
+  (`clock.racing`, `film.scrub`). While it races `run.ts` calls `score.hush(true)` once and gives the score nothing (no
+  `update`, no `land`); when it has slowed down it calls `score.hush(false)` and goes on with `update` at the new place, which
+  may be a hundred seconds away from the last one. (A slow pull, up to 1.6 times the film's ceiling, is an ordinary scroll.)
+- Names, meaning and order of the calls are as they were otherwise.
 
 ## Rules that hold
 
@@ -348,6 +369,9 @@ In the film: nothing that is known. (By day, at about 150.7 s, a tile called
 | `harness/ceiling.mjs`, `present.mjs`, `longgaps.mjs`, `thin.mjs` | where time goes while scrolling |
 | `harness/clicksound.mjs`, `attachprof.mjs`, `audioearly.mjs` | what the sound costs at the click |
 | `harness/truth.mjs`, `truth.py` | the page's pictures against the drawn ones |
+| `harness/line.mjs`, `m2/flash3.py`, `m2/flash4.py` | the line on the bar pulled by hand: what is shown when; how it flickers |
+| `round.sh` | the checks one after another, into one log |
+| `plate.py` | a real plate, developed, as a picture to look at |
 | `harness/load.mjs` | how busy the machine is |
 | `at.mjs`, `cardtimes.py`, `reading.mjs` | scroll to seconds and back; the cards' times; time to read |
 | `wavband.py` | how loud a recording is, band by band |

@@ -3,6 +3,7 @@ import type { PartId } from "@/content/story";
 import { early } from "../store";
 import { Track, road, type Curve } from "./curve";
 import { range, smooth } from "./ease";
+import { WHOLE } from "./script";
 
 /**
  * THE REEL: what public/story/film.json says about the footage (tools/film/
@@ -92,6 +93,8 @@ export type FilmDoc = {
   map: [number, number][];
   /** [t, x, y]: what must stay in view when the window isn't the picture's shape. */
   focus: number[][];
+  /** [from, to, share]: words in it that need so much of its width (script.ts, WHOLE, if it says nothing). */
+  whole?: [number, number, number][];
   /** [t, 0..1]: the light in the reader's hand; the dust; how far the picture gives under the pointer; how far it drifts at rest. */
   lamp: number[][];
   dust: number[][];
@@ -113,6 +116,9 @@ export type FilmDoc = {
   /** The picture alone, finished, for browsers that can only play a video. */
   tape?: { file: string; bytes: number; size: [number, number] } | null;
 };
+
+/** So long it takes (seconds of film) to give way to words that need more of the width, and to come back. */
+const GIVES = 1.3;
 
 export const BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/`;
 
@@ -171,6 +177,11 @@ export class Reel {
     const at = this.focus.at(t, i);
     if (t >= 0 || !door || !this.before || this.focus.from < 0) return at;
     return door[i] + (at - door[i]) * smooth(range(t, -this.before, 0));
+  }
+  /** How much of its width a window sees at t that otherwise sees `seen` of it: more, where there are words that need it. */
+  width(t: number, seen: number) {
+    const more = ([from, to, share]: [number, number, number]) => (share - seen) * smooth(range(t, from - GIVES, from)) * (1 - smooth(range(t, to, to + GIVES)));
+    return seen + Math.max(0, ...(this.doc.whole ?? WHOLE).map(more));
   }
   /** What needs to know how near things are (0..1): the way in's pictures may not say, so it comes in with the film. */
   deep(t: number) {

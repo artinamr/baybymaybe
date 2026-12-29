@@ -5,6 +5,7 @@ import { Clock } from "./clock";
 import { Dom } from "./dom";
 import { Player, machine, type Hand } from "./player";
 import { loadReel } from "./reel";
+import { Seek } from "./seek";
 import { Tally, follow } from "./tally";
 
 /**
@@ -35,6 +36,7 @@ export function run(stage: HTMLElement): () => void {
   const { phone, threads } = machine();
   const clock = new Clock(!FREEZE, AT === null);
   const dom = new Dom();
+  const seek = new Seek(clock, stop.signal);
   const score = new Score();
   const tally = new Tally();
   const hand: Hand = { cx: innerWidth / 2, cy: innerHeight / 2, has: false, free: false, moved: 0, touch: false };
@@ -48,6 +50,8 @@ export function run(stage: HTMLElement): () => void {
   let way: number | null = null;
   /** Seconds the film has stood, and nobody has touched it yet: does the reader know that it is theirs to move? */
   let stood = 0;
+  /** The film is racing along under a hand on the bar: the score waits. */
+  let rushed = false;
   /** What holds the page up for a frame or more, and is still to be done behind the door. */
   const heavy = [() => clock.prepare(), () => void dom.update(0, tally, hand)];
   /** So many frames after the way in is over, the bar comes up (not in the same one: that has enough to do). */
@@ -191,7 +195,12 @@ export function run(stage: HTMLElement): () => void {
     tally.t = player.t;
     tally.paper = player.paper;
     tally.update(P, dt);
-    if (dom.update(P, tally, hand)) score.land();
+    const { racing } = clock;
+    seek.update(P, dt);
+    const lands = dom.update(P, tally, hand, racing);
+    if (racing !== rushed) score.hush((rushed = racing));
+    if (racing) return;
+    if (lands) score.land();
     score.update(P, tally, dt);
   };
 
@@ -293,7 +302,7 @@ export function run(stage: HTMLElement): () => void {
         jump: (P: number) => clock.jump(P),
         frames: () => p.frames,
         way: () => way,
-        state: () => ({ P: film.P, Ps: film.Ps, playing: film.playing, sound: film.sound, rests: RESTS, lost: tally.lost, kept: tally.kept, hover: tally.hover, ...p.state() }),
+        state: () => ({ P: film.P, Ps: film.Ps, playing: film.playing, scrub: film.scrub, racing: clock.racing, sound: film.sound, rests: RESTS, lost: tally.lost, kept: tally.kept, hover: tally.hover, ...p.state() }),
         player: p,
         reel,
         Score,

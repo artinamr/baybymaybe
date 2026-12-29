@@ -11,7 +11,7 @@ const num = (id: SourceId) => ORDER.indexOf(id) + 1;
 export function Transcript() {
   const story = CHAPTERS;
   return (
-    <section id="transcript" className="st-tr" aria-labelledby="st-tr-h">
+    <section id="transcript" className="st-tr" aria-labelledby="st-tr-h" tabIndex={-1}>
       <div className="st-tr-in">
         <header className="st-tr-head">
           <h2 id="st-tr-h" className="st-tr-title" data-rv>

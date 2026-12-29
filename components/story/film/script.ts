@@ -23,6 +23,18 @@ export const LAMPS_ON = { from: 0.91, to: 2.51, count: 11 };
 /** ...and the empty board wakes: a wave of flaps runs over it from the left (seconds before the film's own nought). */
 export const BOARD_WAKES = { from: 1.75, to: 0.35 };
 
+/**
+ * Words that belong to the picture, and how much of its width they need: from when to when (seconds of film), 0..1. A
+ * phone held upright sees two fifths of it; there the picture stands less tall for so long, and shows them whole
+ * (reel.ts, `width`). A film may bring its own (film.json `whole`).
+ */
+export const WHOLE: [from: number, to: number, share: number][] = [
+  // The board: The quiet leak.
+  [-0.6, 9.2, 0.56],
+  // The phone, close: Decks built to last.
+  [102.8, 104, 0.48],
+];
+
 export const SECONDS = {
   // THE WEBSITE: a phone for a gate, a page that will not load.
   /** The page starts to load, and its seconds are counted (COUNTS.page). */

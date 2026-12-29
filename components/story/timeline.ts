@@ -208,6 +208,16 @@ export function journey(k: number, ms: number, ends = 800): number {
   return way / (1 - r);
 }
 
+/** How long it plays from its start to P, holds and all (milliseconds). On a composed frame: until it gets there. */
+export function played(P: number): number {
+  let ms = 0;
+  for (let i = 0; i < RESTS.length - 1 && P > RESTS[i] + 0.01; i++) {
+    const [a, b] = [RESTS[i], RESTS[i + 1]];
+    ms += dwellAt(a) * 1000 + travelDuration(a, b) * Math.min(1, (P - a) / (b - a));
+  }
+  return ms;
+}
+
 /** Look-dev (`?at=`): which window is open at P (for the overlay's initial state). */
 export function cardOn(c: Card, P: number): boolean {
   return P >= c.in && P < c.out;

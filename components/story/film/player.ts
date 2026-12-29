@@ -112,6 +112,20 @@ const LAME = 8;
 /** The film slows down gently before it runs out (what is in hand lasts so many seconds longer), and keeps a little in hand. */
 const GLIDE = 2;
 const KEEP = 0.35;
+/**
+ * Taken along the line on the bar, the film runs through far more than can be fetched or decoded: the small pictures
+ * carry it. What is got ready meanwhile is the place it is being taken to, once that is so many seconds of film away,
+ * and the hand has kept it there (within half a second of film) for a moment: the last second before it above all, for
+ * that is seen first. A cut leaps farther than any hand can pull.
+ * It is seen as through a long exposure then (seconds; all of it from so many times the film's own pace on): one picture
+ * melts into the next. A film run through like that flickers, and that is more than unpleasant for some.
+ */
+const RUNS = 1;
+const SURE = 0.08;
+const SHY = 0.5;
+const LEAP = 12;
+const EXPOSED = 0.12;
+const RACES = [4, 16];
 /** Seconds the lighter film stays, once a line has turned out too thin for the whole one. */
 const STAYS = 20;
 /**
@@ -197,6 +211,9 @@ export class Player {
   private x = -1;
   private v = 0;
   private dir = 1;
+  /** Where the hand on the bar is taking it, and how long that has been so. */
+  private goal = 0;
+  private sure = 0;
   /** What is in hand, the way it runs: the first picture that isn't decoded; the first that hasn't come; the seconds up to there (all there is that way: never short). */
   private edge = 0;
   private end = 0;
@@ -226,6 +243,9 @@ export class Player {
   /* the canvas */
   private cw = 1;
   private ch = 1;
+  /** It has a place of its own, over the words (a phone held upright: story.css), and how tall it stands in that (0..1). */
+  private apart = false;
+  private tall = 1;
   private dpr = 1;
   private most = 2.1e6;
   private scale = 1;
@@ -469,8 +489,11 @@ export class Player {
     this.cw = Math.max(1, w);
     this.ch = Math.max(1, h);
     this.dpr = dpr;
+    this.apart = h < 0.9 * window.innerHeight;
     const { pic } = this;
     if (!pic || this.down) return;
+    this.stands(this.t0);
+    for (const l of this.looks) l.tall = this.tall;
     const k = this.density();
     const W = Math.max(1, Math.round(w * k));
     const H = Math.max(1, Math.round(h * k));
@@ -480,6 +503,19 @@ export class Player {
       pic.again();
       this.probe?.(this);
     }
+  }
+
+  /**
+   * A phone held upright sees two fifths of the picture's width. Where words in it need more than that (reel.ts, `width`)
+   * the picture stands less tall for so long, and shows them whole: the room under it grows by what it gives up.
+   */
+  private stands(t: number) {
+    const [W, H] = this.reel.doc.size;
+    const seen = ((this.cw / this.ch) * H) / W;
+    const tall = this.apart && seen < 1 ? seen / this.reel.width(t, seen) : 1;
+    if (Math.abs(tall - this.tall) < 1e-4 && (tall < 1 || this.tall === 1)) return;
+    this.tall = tall;
+    this.stage.style.transform = tall < 1 ? `scaleY(${tall.toFixed(4)})` : "";
   }
 
   /** Only a machine that has clearly slowed (hot, or busy) gives way, and only downward. */
@@ -549,7 +585,8 @@ export class Player {
     const from = this.x < 0 ? x : this.x;
     const gone = x - from;
     this.since += dt * 1000;
-    if (Math.abs(gone) > fps) this.v = this.since = 0;
+    const run = film.scrub && !this.o.reduced && n.t === null;
+    if (Math.abs(gone) > (run ? LEAP : 1) * fps) this.v = this.since = 0;
     else if (dt > 0) this.v += (gone / dt - this.v) * (1 - Math.exp(-dt / 0.06));
     // Which way: where the page is pulling, else where the film is going.
     const pull = film.P - film.Ps;
@@ -557,6 +594,12 @@ export class Player {
     if (Math.abs(pull) > 0.004) this.dir = Math.sign(pull);
     else if (Math.abs(this.v) > 0.5) this.dir = Math.sign(this.v);
     this.x = x;
+    // (Where it is being taken to, and how long the hand has kept it there.)
+    const goal = run ? Math.min(frames - 1, Math.max(0, reel.frame(reel.t(film.P)))) : x;
+    const far = Math.abs(goal - x) > RUNS * fps;
+    const aim = far ? goal - Math.sign(goal - x) * SHY * fps : x;
+    this.sure = far && Math.abs(goal - this.goal) < 0.5 * fps ? this.sure + dt : 0;
+    if (!this.sure) this.goal = goal;
 
     if (this.mode !== "film") this.away = n.going;
     if (this.mode === "bare") {
@@ -577,6 +620,7 @@ export class Player {
     let kind: Kind = "none";
     let at = x;
     let hold = 0;
+    let trail = 0;
     const lamp = this.mode === "film" && n.t !== null ? this.hall(n) : null;
     if (this.mode === "tape") {
       const tape = this.tape!;
@@ -595,13 +639,13 @@ export class Player {
       const proj = this.proj;
       const speed = Math.abs(this.v);
       const wide = n.going || !this.door || this.door.full;
-      this.survey(x);
-      shelf.tick(this.edge, this.dir, n.t === null || n.going ? this.ahead : wide ? 12 : 5);
+      this.survey(aim);
+      if (!far || this.sure > SURE) shelf.tick(this.edge, this.dir, n.t === null || n.going ? this.ahead : wide ? 12 : 5);
       // (The small pictures of other places wait while the film itself is short.)
-      this.posters?.tick(x, wide && this.stock > 2 * SHORT);
+      this.posters?.tick(x, wide && this.stock > 2 * SHORT, far ? goal : x);
       // (Before the film begins there is no hurry at all: the lamp is swinging, or the words are leaving.)
-      proj?.want(x, this.dir, speed, n.t !== null ? 3 : Math.ceil(this.lead * 1.5));
-      if (this.next) this.hand(x);
+      proj?.want(aim, this.dir, far ? 0 : speed, n.t !== null ? 3 : Math.ceil(this.lead * 1.5));
+      if (this.next && !far) this.hand(x);
 
       const i = Math.min(frames - 1, Math.floor(x + 1e-3));
       const f = Math.max(0, x - i);
@@ -611,7 +655,7 @@ export class Player {
       a = proj?.get(i) ?? null;
       b = proj?.get(j) ?? null;
       const { lead } = this;
-      const ready = proj ? proj.ready(this.dir, lead) : 0;
+      const ready = proj ? proj.ready(this.dir, lead, x) : 0;
       const landing = this.since < Infinity;
       let finer = !!lamp && this.kind === "door" && this.door!.finest !== this.fine;
       if (lamp) {
@@ -645,14 +689,18 @@ export class Player {
         if (speed > FAST * fps) hold = 0;
         else hold = Math.max(hold, this.thin(n.t !== null || film.playing));
       }
-      this.keepUp(dt, push && ready < lead / 3 && shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4))));
-      this.outgrow(dt);
+      if (!run) {
+        this.keepUp(dt, push && ready < lead / 3 && shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4))));
+        this.outgrow(dt);
+      }
       if (kind === "film" || kind === "still") proj!.pin(i0, j0);
 
       // A cut (a jump; the film taking over from its stand-in): what was there dissolves into what comes.
       const leap = landing || finer || soft(kind) !== soft(this.kind) || Math.abs(at - this.at) > Math.abs(gone) + (kind === "poster" ? 0.75 * fps : Math.max(1.5, 0.06 * fps));
       if (kind !== "none") {
-        if (leap && this.kind !== "none" && !n.freeze && pic.keep()) {
+        const long = run && dt > 0 ? EXPOSED * smooth(range(speed / fps, RACES[0], RACES[1])) : 0;
+        if (long > 0.004 && this.kind !== "none" && pic.keep()) trail = Math.exp(-dt / long);
+        else if (leap && this.kind !== "none" && !n.freeze && pic.keep()) {
           this.was = 1;
           this.fade = finer ? FINER : FADE;
         }
@@ -678,12 +726,14 @@ export class Player {
     l.a = a;
     l.b = b;
     l.mix = mix;
-    l.was = smooth(this.was);
+    l.was = Math.max(smooth(this.was), trail);
     l.plain = kind === "tape";
     l.wide = lamp?.hang ? lamp.wide : 0;
     if (lamp?.hang) l.hang.set(lamp.hang);
     l.fx = reel.focusX(t);
     l.fy = reel.focusY(t);
+    this.stands(t);
+    l.tall = this.tall;
     // (Not the hall behind the door: the still that stands in for it knows only the one way. The way in goes over to it.)
     l.even = reel.before ? smooth(range(t, -reel.before, 0)) : 1;
     const rest = !moving && Math.abs(pull) < 0.0015;
@@ -705,7 +755,7 @@ export class Player {
         n.freeze ? 0.016 : dt,
         n.time,
         cam,
-        { x: at.cx + (this.hx.x * 2 - 1) * at.hx, y: at.cy + (this.hy.x * 2 - 1) * at.hy, vx: (this.hx.v * this.cw) / this.ch, vy: this.hy.v, on: this.hold },
+        { x: at.cx + (this.hx.x * 2 - 1) * at.hx, y: at.cy + (this.hy.x * 2 - 1) * at.hy, vx: (this.hx.v * this.cw) / (this.ch * this.tall), vy: this.hy.v, on: this.hold },
         cam ? 0 : Math.max(-3, Math.min(3, gone / Math.max(dt, 1e-3) / fps))
       );
       this.fresh = still;
@@ -834,7 +884,7 @@ export class Player {
     const { hand, dt } = n;
     const on = hand.has || hand.touch;
     const x = clamp01(hand.cx / this.cw);
-    const y = clamp01(hand.cy / this.ch);
+    const y = clamp01(hand.cy / (this.ch * this.tall));
     if (this.hold < 0.02) {
       // (It comes in where the hand is, not from where it was last.)
       this.hx.x = x;
@@ -881,14 +931,14 @@ export class Player {
 
   private look(i: number): Look {
     const s = this.pic!.stand[0];
-    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, even: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0, lit: null, truth: 0, held: new Float32Array(4), lens: new Float32Array(3), keep: 0, hush: 0 });
+    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, even: 1, tall: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0, lit: null, truth: 0, held: new Float32Array(4), lens: new Float32Array(3), keep: 0, hush: 0 });
   }
 
   /** The part of the picture under the hand. */
   under(hand: Hand): PartId | null {
     if (!hand.has || this.x < 0) return null;
     const v = this.view();
-    return this.reel.spot(this.t, v.cx + ((hand.cx / this.cw) * 2 - 1) * v.hx, v.cy + ((hand.cy / this.ch) * 2 - 1) * v.hy);
+    return this.reel.spot(this.t, v.cx + ((hand.cx / this.cw) * 2 - 1) * v.hx, v.cy + ((hand.cy / (this.ch * this.tall)) * 2 - 1) * v.hy);
   }
   private view() {
     if (this.pic) return this.pic.view;
@@ -1127,6 +1177,9 @@ export class Player {
       rate: this.line.rate,
       memory: { film: shelf?.memory ?? 0, textures: pic?.memory ?? 0 },
       canvas: [this.canvas.width, this.canvas.height],
+      /** What is seen of the picture (0..1: left, right, top, bottom), and how tall it stands in its place. */
+      seen: (({ cx, cy, hx, hy }) => [cx - hx, cx + hx, cy - hy, cy + hy])(this.view()),
+      tall: this.tall,
       cost: this.cost,
       door: this.door ? { angle: this.door.sway.a, speed: this.door.sway.v, level: this.door.finest, full: this.door.full } : null,
       away: this.away,

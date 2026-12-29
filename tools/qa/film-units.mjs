@@ -291,6 +291,15 @@ const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", roo
   ok(odd.before === 4 && odd.frame(-4) === 48 && odd.frame(0) === 288 && Math.abs(odd.length - 9599 / 60) < 1e-9, "a way in of four seconds: what stands before it to fill the groups is never shown");
   ok(Math.abs(r.length - 9599 / 60) < 1e-9 && r.t(FILM_LEN) <= r.length, "and the film is as long as without it");
   ok(Math.abs(r.focusX(-3.2) - 0.6) < 1e-9 && Math.abs(r.focusX(0) - 0.5) < 1e-9 && r.focusX(-1.6) < 0.6 && r.focusX(-1.6) > 0.5, "what stays in view goes over from the start screen's to the film's");
+  // Words in the picture on a phone held upright (it sees 39% of the width): whole while they are read, and nothing jumps.
+  const phone = 0.394;
+  const wide = (t) => r.width(t, phone);
+  let leap = 0;
+  for (let t = -4; t < 160; t += 1 / 60) leap = Math.max(leap, Math.abs(wide(t + 1 / 60) - wide(t)));
+  ok([0, 5, 8.4, 9.2].every((t) => wide(t) > 0.559) && [102.8, 103.617, 104].every((t) => wide(t) > 0.479), "the board and the phone's headline have the width they need");
+  ok([-4, 11, 60, 101.4, 105.5, 159].every((t) => Math.abs(wide(t) - phone) < 1e-9) && leap < 0.0035, `and before and after them the crop is the usual one (at most ${(leap * 100).toFixed(2)}% of the width from one picture to the next)`);
+  ok([0, 8.4, 103.617].every((t) => r.width(t, 0.9) === 0.9) && r.width(8.4, 0.5) > 0.559, "a window that sees enough of it never changes");
+  ok(Math.abs(new Reel({ ...base, whole: [[50, 52, 0.6]] }).width(51, phone) - 0.6) < 1e-9 && new Reel({ ...base, whole: [] }).width(8.4, phone) === phone, "a film's own list of them counts instead");
   ok(r.deep(-1) === 0 && r.deep(3) === 1 && new Reel({ ...base, deep: true }).deep(-1) === 1 && new Reel({ ...base, lead: 0 }).deep(0) === 1, "what needs the depth waits for the pictures that have it");
 }
 if (doc) {

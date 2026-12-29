@@ -30,6 +30,8 @@ export type Look = {
   fy: number;
   /** How far a window near the picture's own shape keeps to its middle instead (0..1). */
   even: number;
+  /** How tall the canvas stands on the page, of its own height (less: it shows more of the picture's width; player.ts, `stands`). */
+  tall: number;
   /** The pointer's push on the picture, -1..1, and how much the film allows. */
   px: number;
   py: number;
@@ -703,11 +705,11 @@ export class Picture {
    */
   private frameUp(l: Look) {
     const [W, H] = this.doc.size;
-    const window = this.w / this.h;
+    const window = this.w / (this.h * l.tall);
     const film = W / H;
     const spare = 1 - 2.2 * GIVE;
     const wide = Math.min(1, window / film);
-    const tall = Math.min(1, film / window);
+    const tall = Math.min(1, film / (this.w / this.h));
     const v = this.view;
     v.hx = 0.5 * spare * wide;
     v.hy = 0.5 * spare * tall;
@@ -772,7 +774,7 @@ export class Picture {
       gl.uniform1f(u.uStill, STILL);
       this.pass(this.slide.f, 960, 540, u);
     }
-    const shape = this.w / this.h;
+    const shape = this.w / (this.h * l.tall);
     const lit = depth && l.lamp > 0.001 && l.truth > 0 ? l.lit : null;
     if (lit) this.shadows(l, lit);
     const u = this.use(lit ? "lit" : "show");
@@ -835,7 +837,7 @@ export class Picture {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.data);
     this.bind(0, this.near.t, u.uN);
     this.bind(1, this.glows[0].t, u.uGlow);
-    gl.uniform4f(u.uTo, this.w, this.h, 1 / this.w, 1 / this.h);
+    gl.uniform4f(u.uTo, this.w, this.h, 1 / this.w, 1 / (this.h * l.tall));
     gl.uniform4f(u.uView, v.cx, v.cy, v.hx, v.hy);
     gl.uniform4f(u.uLamp, l.lx, l.ly, l.lamp, shape);
     gl.uniform2f(u.uGive, gx, gy);
