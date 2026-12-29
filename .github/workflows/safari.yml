@@ -9,9 +9,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-26-intel]
+        os: [macos-26, macos-26-intel]
+        what: [mac, phone]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: The page and the preview film
@@ -21,10 +22,10 @@ jobs:
           gh release download story-test --repo "$GITHUB_REPOSITORY" --pattern site.zip
           mkdir site && unzip -q site.zip -d site && rm site.zip && du -sm site
       - name: Look
-        run: bash run.sh
+        run: bash run.sh ${{ matrix.what }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: safari-${{ matrix.os }}
+          name: safari-${{ matrix.what }}-${{ matrix.os }}
           path: out
           retention-days: 5

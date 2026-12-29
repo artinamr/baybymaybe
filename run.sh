@@ -1,19 +1,38 @@
+# Nothing here may wait for ever: `within <seconds> <command>`.
+within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+say() { echo "[$(date +%T)] $*"; }
 mkdir -p out
 node server.mjs site 3100 out/log.txt > out/server.txt 2>&1 &
-sleep 2; curl -sI http://localhost:3100/story/ | head -3
-sw_vers; xcodebuild -version | head -1; safaridriver --version; sysctl -n hw.ncpu hw.memsize
-sudo safaridriver --enable || true
-echo "== Mac"; node mac.mjs 2>&1 | tee out/mac.txt
-xcrun simctl list devices available > out/devices.txt; grep -E "iPhone|iPad" out/devices.txt | head -20
-look() {  # look <name in the list> <tag> <places>
-  U=$(grep -E "$1 \(" out/devices.txt | tail -1 | grep -oE "[0-9A-F-]{36}"); [ -z "$U" ] && { echo "no $1"; return; }
-  echo "== $1 $U"; xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null 2>&1; sleep 20
-  xcrun simctl openurl "$U" "http://localhost:3100/story/?tag=$2-door"; sleep 40; xcrun simctl io "$U" screenshot "out/$2-door.png" 2>/dev/null
-  for p in $3; do xcrun simctl openurl "$U" "http://localhost:3100/story/?at=$p&tag=$2-$p"; sleep 14; xcrun simctl io "$U" screenshot "out/$2-${p/./_}.png" 2>/dev/null; done
-  if [ -n "$4" ]; then xcrun simctl openurl "$U" "http://localhost:3100/story/?go=1&tag=$2-go"; sleep 24; xcrun simctl io "$U" screenshot "out/$2-go1.png" 2>/dev/null; sleep 9; xcrun simctl io "$U" screenshot "out/$2-go2.png" 2>/dev/null; sleep 12; fi
-  xcrun simctl shutdown "$U"
+sleep 2; curl -sI http://localhost:3100/story/ | head -1
+sw_vers | tr '\n' ' '; xcodebuild -version | head -1; safaridriver --version; sysctl -n hw.ncpu hw.memsize | tr '\n' ' '; echo
+B=http://localhost:3100/story/
+G="at=2.0&grids=2.0,7.0,11.1,16.4,17.2,19.6,27.2&freeze=1&hud=0"
+mac() {
+  say "== Safari on the Mac"
+  sudo -n within 20 safaridriver --enable; say "driver allowed: $?"
+  within 150 node mac.mjs > out/mac.txt 2>&1; say "driver run: $?"; tail -5 out/mac.txt
+  pkill -x safaridriver
+  # And without a driver: opened as a person would, with a picture of the screen
+  for c in "" "&codec=hevc" "&codec=h264" "&codec=tape"; do within 20 open -a Safari "$B?$G&tag=safari$c"; sleep 50; within 20 screencapture -x -t jpg "out/screen${c/&codec=/-}.jpg"; done
+  within 20 open -a Safari "$B?$G&hand=1&tag=safari-hand"; sleep 60; within 20 screencapture -x -t jpg out/screen-hand.jpg
+  within 20 open -a Safari "$B?go=1&tag=safari-go"; sleep 20; within 20 screencapture -x -t jpg out/screen-go.jpg; sleep 20
+  within 20 osascript -e 'quit app "Safari"'
 }
-P=$(grep -oE "iPhone 1[5-9]( Pro)?( Max)?" out/devices.txt | sort -V | uniq | grep -vE "Max" | tail -1); echo "newest: $P"; look "$P" iphone "2.0 7.0 16.4 19.6 22.5 27.2 29.6" go
-look "iPad [^(]*" ipad "7.0 19.6"
+look() {  # look <name in the list> <tag> <short|long>
+  U=$(grep -E "$1 \(" out/devices.txt | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}"); [ -z "$U" ] && { say "no $1"; return; }
+  say "== $1 $U"; within 60 xcrun simctl boot "$U"; within 420 xcrun simctl bootstatus "$U" -b > out/boot-$2.txt 2>&1; say "booted: $?"; sleep 15
+  shot() { within 40 xcrun simctl io "$U" screenshot --type=jpeg "out/$1.jpg" > /dev/null 2>&1 || say "no picture $1"; }
+  go() { within 60 xcrun simctl openurl "$U" "$1" || say "not opened $1"; }
+  go "$B?tag=$2-door"; sleep 45; shot $2-door
+  for p in 2.0 7.0 16.4 19.6 22.5 27.2 29.6; do go "$B?at=$p&tag=$2-$p"; sleep 14; shot "$2-${p/./_}"; [ "$3" = short ] && [ $p = 7.0 ] && break; done
+  [ "$3" = short ] || { go "$B?$G&tag=$2"; sleep 60; go "$B?$G&codec=h264&tag=$2-h264"; sleep 55; go "$B?go=1&tag=$2-go"; sleep 26; shot $2-go1; sleep 20; shot $2-go2; }
+  within 60 xcrun simctl shutdown "$U"
+}
+[ "$1" = mac ] && mac
+if [ "$1" = phone ]; then
+  within 120 xcrun simctl list devices available > out/devices.txt; grep -cE "iPhone|iPad" out/devices.txt
+  P=$(grep -oE "iPhone 1[5-9]( Pro)?" out/devices.txt | sort -V | uniq | tail -1); say "newest: $P"
+  look "$P" iphone long; look "iPad [^(]*" ipad short
+fi
 grep -c . out/log.txt; ls out
 exit 0
