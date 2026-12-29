@@ -93,7 +93,7 @@ export const FACT_DELAY = 0.76;
  */
 const LIGHT: [number, number][] = [
   [17.14, 20.83],
-  [21.37, 27.5],
+  [21.37, 27.24],
   [29.2, Infinity],
 ];
 export const lightAt = (P: number) => LIGHT.some(([a, b]) => P >= a && P < b);

@@ -276,9 +276,10 @@ Rules it keeps:
 - **Nothing is drawn for the first time while the film runs.** A browser has
   to learn how to draw each new kind of thing, and everything waits while it
   does (0.1 to 0.3 s on a first visit). So the words, the bar, the counter and
-  the rest are drawn once behind the start screen, too faint to be seen, when
-  nothing moves there (`run.ts` `rehearse`; `data-st-warm` in `story.css`).
-  Whatever is new over the film belongs in that rehearsal.
+  the rest are drawn once behind the start screen, too faint to be seen: as
+  soon as the film can be started, and the lamp hangs still until it is done
+  (`run.ts` `rehearse`; `data-st-warm` in `story.css`). Whatever is new over
+  the film belongs in that rehearsal.
 - **Only what is needed is fetched**: round the playhead first, then 45
   seconds of film ahead. Not everyone stays to the end.
 - Without WebCodecs the plain video goes through the same shader; without
@@ -303,7 +304,12 @@ from the left to the right, a riroriro on the bare branches, a tui as it
 flowers again. Four chords, and a bell for every month, one of them on each
 name the bubble says. To move it, change one line: `COUNTS.year`, five
 seconds (it begins, March, June, September, December), or `counts.year` in
-the film's own table.
+the film's own table. Under it goes a run of china from left to right, as the
+line's other tiles turn round once and come back with other names
+(`COUNTS.names`: the second at which each stands again; `counts.names` in the
+table). At the very end, with the great door open, the air is the sea's, and
+a little of the leaves' rustle returns for the petals on the floor (`BREEZE`:
+how strongly it blows, second by second).
 
 `node tools/qa/film-sound.mjs` plays the whole score into a file, as fast as
 the machine can, and says which events can be heard over what is there, that

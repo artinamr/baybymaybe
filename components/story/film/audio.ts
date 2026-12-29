@@ -1,6 +1,6 @@
 import type { Tally } from "./tally";
-import { range, smooth } from "./ease";
-import { B, BOARD_WAKES, LAMPS_ON, SECONDS, UNDO } from "./script";
+import { level, range, smooth } from "./ease";
+import { B, BOARD_WAKES, BREEZE, LAMPS_ON, SECONDS, UNDO } from "./script";
 
 /**
  * THE SCORE, made live (Web Audio: no files, nothing licensed). Half of the
@@ -29,7 +29,9 @@ import { B, BOARD_WAKES, LAMPS_ON, SECONDS, UNDO } from "./script";
  *             the winter and up again; and its weather, as the tree has it:
  *             cicadas over the flowers, wind in the green, thin rain, the
  *             gold blown over the floor, a riroriro on the bare branches,
- *             and a tui as they flower again
+ *             and a tui as they flower again; under it a run of china, left
+ *             to right, as the line's tiles come round with other names
+ *   breeze    the sea, from the open door, and petals over the floor
  */
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -960,8 +962,8 @@ export class Score {
     o.stop(t + 0.05);
   }
 
-  /** THE YEAR: its weather where it is, a bell for every month that has gone, and the birds when it is spring. */
-  private year(y: number, fwd: boolean, moving: number, t: number) {
+  /** THE YEAR: its weather where it is, a bell for every month that has gone, and the birds when it is spring. (And the breeze of the last evening, at the second `T`.) */
+  private year(y: number, fwd: boolean, moving: number, t: number, T: number) {
     const was = this.wasYear;
     this.wasYear = y;
     const on = (a: number, b: number, c: number, d: number) => smooth(range(y, a, b)) * (1 - smooth(range(y, c, d)));
@@ -969,12 +971,14 @@ export class Score {
     const green = on(0.95, 1.3, 1.7, 2);
     const rain = on(1.8, 2.15, 2.6, 2.95);
     const leaves = on(2.5, 2.85, 3.3, 3.75);
+    const breeze = level(BREEZE, T);
     const live = 0.4 + 0.6 * Math.min(1, 1.8 * moving);
     if (this.seasons) {
       this.seasons.heat.gain.setTargetAtTime(0.32 * heat * live, t, 0.08);
-      this.seasons.leaves.gain.setTargetAtTime(0.72 * leaves * live, t, 0.07);
+      // (Petals are lighter than leaves.)
+      this.seasons.leaves.gain.setTargetAtTime(Math.max(0.72 * leaves, 0.2 * breeze) * live, t, breeze ? 0.3 : 0.07);
       this.seasons.rain.gain.setTargetAtTime(0.6 * rain * live, t, 0.08);
-      this.blown.pan.setTargetAtTime(-0.8 + 1.6 * range(y, 2.55, 3.7), t, 0.1);
+      this.blown.pan.setTargetAtTime(breeze ? 0.1 : -0.8 + 1.6 * range(y, 2.55, 3.7), t, 0.1);
     }
     if (fwd && y > 0 && was < 4.02) {
       const month = Math.floor(3 * Math.min(4, y));
@@ -989,6 +993,7 @@ export class Score {
       [0.09 * green, 640 + 240 * Math.sin(Math.PI * range(y, 0.95, 2)), 0.2],
       [0.11 * rain, 230, 0],
       [0.08 * leaves, 480 + 520 * Math.sin(Math.PI * range(y, 2.5, 3.75)), -0.7 + 1.4 * range(y, 2.55, 3.7)],
+      [0.05 * breeze, 420 + 280 * breeze, 0.1],
     ].reduce((a, b) => (b[0] > a[0] ? b : a));
     return { blow: blow * live, f, pan };
   }
@@ -1135,7 +1140,7 @@ export class Score {
     // The storm: a wind that goes round the room, and china on china in it; thickest as they are laid.
     const up = range(P, B.tremble, B.storm) * (1 - range(P, B.calm, B.laid));
     const down = range(P, B.day, B.day + 0.2) * (1 - range(P, B.calm, B.laid));
-    const w = this.year(y, fwd, moving, t);
+    const w = this.year(y, fwd, moving, t, T);
     this.wind.g.gain.setTargetAtTime(0.13 * up * (0.4 + 0.6 * moving) + w.blow, t, up ? 0.25 : 0.12);
     this.wind.bp.frequency.setTargetAtTime(w.blow ? w.f : 320 + 420 * up + 260 * down + 90 * Math.sin(t * 1.7), t, 0.2);
     this.windPan.pan.setTargetAtTime(w.blow ? w.pan : Math.sin(t * 1.1) * 0.8 * up, t, 0.15);
@@ -1183,6 +1188,9 @@ export class Score {
       } else if (e.type === "second") {
         // The slow page counts: dry, and at three, when the first of them turns away, a little lower.
         if (e.n) this.click(e.n < 3 ? 2700 : 2100, 11, 0.1, 0.035, e.pan, 0, 0.4);
+      } else if (e.type === "name") {
+        // A tile of the line has come round: a touch of china, farther off with every one.
+        this.clink(1180 + 60 * ((e.n! * 5) % 7), 0.13 - 0.005 * e.n!, e.pan, 0, 0.45 + 0.03 * e.n!, 0.7);
       } else if (e.type === "undo") {
         this.unstamp(!e.n, e.pan);
       } else if (e.type === "minute") {

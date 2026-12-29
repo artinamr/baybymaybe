@@ -130,8 +130,10 @@ export class Player {
   private door: Door | null = null;
   /** Nothing moves on the start screen just now: its lamp is turning, or there is none that swings. */
   get still() {
-    return !this.door?.ready || this.door.sway.turned;
+    return this.busy || !this.door?.ready || this.door.sway.turned;
   }
+  /** The lamp hangs still for now: something is being made that would hold up its first swing. */
+  busy = false;
   /** The start screen is behind us: the way in may run. */
   away = false;
   private fine = 0;
@@ -707,7 +709,7 @@ export class Player {
     const { door } = this;
     if (door) {
       door.tick();
-      if (door.ready) door.sway.step(n.dt, this.sweep(n), this.side(n));
+      if (door.ready && !this.busy) door.sway.step(n.dt, this.sweep(n), this.side(n));
       if (n.going) door.leave();
     }
     // The lamp is straight, and enough of the way in lies ready: off it goes.

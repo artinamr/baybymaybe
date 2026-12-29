@@ -266,6 +266,20 @@ if (FROM < 130 && TO > 142) {
     const by = mean(f, q, ...here) - Math.max(...others.map((o) => mean(f, q, ...o)));
     ok(by > 3, `${what}: ${by.toFixed(0)} dB over the rest of the year (at ${f} Hz)`);
   }
+  // And everyone else's: a run of china down the line, one touch for each tile that comes round.
+  const run = (a, z) => db(Math.sqrt(C.names.flatMap((t) => [...band(1700, 1.2, t + a, t + z)]).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
+  const by = run(0.005, 0.035) - run(-0.04, -0.01);
+  ok(by > 2.5 && by < 12, `${C.names.length} tiles come round with other names, ${by.toFixed(0)} dB over the moment before each (at 1700 Hz): there, and soft`);
+}
+if (FROM < 149 && TO > 157) {
+  // The petals over the floor: heard, and no more than that (the year's leaves are three times as strong).
+  const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
+  const [no, yes] = [mean(6200, 2, 149.6, 151), mean(6200, 2, 154.4, 155.6)];
+  ok(yes - no > 3, `the petals blow over the floor: ${(yes - no).toFixed(0)} dB over the evening before them (at 6200 Hz)`);
+  if (FROM < 130) {
+    const gold = mean(6200, 2, C.year[2] + 0.85 * (C.year[3] - C.year[2]), C.year[3] + 0.15 * (C.year[4] - C.year[3]));
+    ok(gold - yes > 6, `and more softly than the year's leaves (${(gold - yes).toFixed(0)} dB)`);
+  }
 }
 if (FROM < 84 && TO > 86) ok(db(rms(S.still + 0.5, S.tremble - 0.05)) < -66, `the turn is silent: ${db(rms(S.still + 0.5, S.tremble - 0.05)).toFixed(0)} dB from ${(S.still + 0.5).toFixed(1)} to ${S.tremble} s`);
 let top = 0;

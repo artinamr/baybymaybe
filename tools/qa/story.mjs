@@ -51,18 +51,21 @@ if (!only || only === "1") {
   ok(true, "starts in silence");
   ok((await st()).sound === false, "the sound is off");
 
+  // It opens by itself, as far as its first composed frame (film-player.mjs `opens` has the rest of it).
   await page.mouse.move(520, 300);
+  const rests = (await st()).rests;
+  const opened = await page.waitForFunction((P) => window.__story.way() === null && Math.abs(window.__story.state().Ps - P) < 0.01, { timeout: 40000, polling: 100 }, rests[1]).then(() => true, () => false);
+  ok(opened, `it opens by itself, on its first composed frame (P ${(await st()).P.toFixed(2)} of ${rests[1]})`);
   for (let i = 0; i < 10; i++) {
     await page.mouse.wheel({ deltaY: 220 });
     await sleep(120);
   }
   await sleep(2500);
   const s1 = await st();
-  ok(s1.P > 0.5, `the wheel moves the film (P ${s1.P.toFixed(2)})`);
+  ok(s1.P > rests[1] + 0.3, `the wheel moves the film (P ${s1.P.toFixed(2)})`);
   await sleep(6000);
   const s2 = await st();
-  const rests = await page.evaluate(() => window.__story.state().rests);
-  ok(!rests || rests.some((r) => Math.abs(r - s2.P) < 0.03), `left alone, it settles on a composed frame (P ${s2.P.toFixed(3)})`);
+  ok(rests.some((r) => Math.abs(r - s2.P) < 0.03), `left alone, it settles on a composed frame (P ${s2.P.toFixed(3)})`);
 
   await page.keyboard.press("ArrowDown");
   await sleep(4500);

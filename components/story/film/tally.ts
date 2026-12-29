@@ -54,9 +54,10 @@ export const unreadAt = (P: number) => (P < B.land ? 0 : 1 + past(when.mail, P))
 
 /**
  * Something happened in the film: one lost, one kept, a second counted on the slow page, a minute gone by on the
- * wall, a mark coming off Sam's tile. `pan`: where it is heard, left to right; `n`: which second, or mark, it is.
+ * wall, a mark coming off Sam's tile, a tile come round with another name. `pan`: where it is heard, left to right;
+ * `n`: which second, mark or tile it is.
  */
-export type Beat = { type: "lost" | "kept" | "second" | "minute" | "undo"; pan: number; n?: number };
+export type Beat = { type: "lost" | "kept" | "second" | "minute" | "undo" | "name"; pan: number; n?: number };
 
 const rnd = (n: number) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -122,6 +123,8 @@ export class Tally {
     if (flap) this.beats.push({ type: "minute", pan: 0 });
     const marks = past(when.undo, P);
     if (marks > past(when.undo, was)) this.beats.push({ type: "undo", pan: 0.25, n: marks - 1 });
+    const named = past(when.names, P);
+    for (let i = past(when.names, was); i < named; i++) this.beats.push({ type: "name", pan: -0.6 + (1.1 * i) / Math.max(1, when.names.length - 1), n: i });
     const bell = Math.floor(P / BELL);
     if (P > 18.5 && P < 26.6 && bell !== Math.floor(was / BELL)) this.beats.push({ type: "kept", pan: (rnd(bell) - 0.5) * 1.3 });
   }

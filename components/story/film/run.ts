@@ -49,7 +49,7 @@ export function run(stage: HTMLElement): () => void {
   /** Seconds the film has stood, and nobody has touched it yet: does the reader know that it is theirs to move? */
   let stood = 0;
   /** What holds the page up for a frame or more, and is still to be done behind the door. */
-  const heavy = [() => clock.prepare(), () => void dom.update(0, tally, hand), () => rehearse()];
+  const heavy = [() => clock.prepare(), () => void dom.update(0, tally, hand)];
   /** So many frames after the way in is over, the bar comes up (not in the same one: that has enough to do). */
   let bar = 0;
   const root = document.documentElement;
@@ -75,6 +75,7 @@ export function run(stage: HTMLElement): () => void {
    * for it (a tenth of a second, or three). So all that will lie over the film is drawn once behind the start screen,
    * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In three acts, for a
    * browser draws each of them in another way: words on their way, words that stand, the ground at the foot.
+   * (Once the film is ready to start, not before: learning takes the graphics chip, and so does getting ready.)
    */
   let rehearsed: (() => void) | null = null;
   const rehearse = () => {
@@ -82,8 +83,10 @@ export function run(stage: HTMLElement): () => void {
     const ground = document.querySelector(".st-ground");
     const acts = ["come", "stand", "foot"];
     let act = -1, left = 0, id = 0;
+    if (player) player.busy = true;
     rehearsed = () => {
       cancelAnimationFrame(id);
+      if (player) player.busy = false;
       root.removeAttribute("data-st-warm");
       words.forEach((e) => e.removeAttribute("data-on"));
       ground?.removeAttribute("data-at");
@@ -262,6 +265,7 @@ export function run(stage: HTMLElement): () => void {
       film.progress = 1;
       film.ready = true;
       events.emit("ready");
+      heavy.push(rehearse);
       // (The door was passed already: look-dev.)
       if (film.started) start();
       if (film.sound && audio.ctx) cmd.sound(true);

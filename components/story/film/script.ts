@@ -131,9 +131,14 @@ export const COUNTS = {
   undo: [89.72, 90.2, 90.68, 91.16],
   /** The year goes by in the tree: from here, and as the bubble says March, June, September and December. */
   year: [135.0, 135.8, 136.9, 138.02, 138.95],
+  /** And it goes by for everyone else: a wave down the line, each tile but Sam's turns round once, and here it stands again, with another name on it. */
+  names: Array.from({ length: 14 }, (_, i) => 137.1 + i * 0.1548).filter((_, i) => i !== 6),
   /** What the board on the wall says changes: its flaps turn over, and are heard. (While it is a clock: `minuteAt`.) */
   board: [0.35, 9, 24.6, 27.2, 34, 46.6, 50.1, 53.6, 55.3, 59, 71, 90.6, 113.7, 118.6, 121, 129.4, 132.4, 143.6],
 };
+
+/** The evening's breeze off the sea, once the great door stands open: it takes the tree's petals over the floor. [second of film, how strongly it blows]. */
+export const BREEZE: [number, number][] = [[151.2, 0], [152.5, 0.25], [153.5, 0.5], [154.9, 1], [156, 0.65], [156.9, 0.7], [158, 1], [159.2, 0.7], [160, 0.5]];
 
 /** How long a mark takes to come off (seconds of film). */
 export const UNDO = 0.38;

@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 29 December 2026, 13:15 (NZ), in the middle of the day's work.
+Kept up to date at every stop. Last written: 29 December 2026, 13:50 (NZ), in the middle of the day's work.
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## What this is
@@ -136,10 +136,10 @@ The checks, one at a time (a minute or less each; one browser at a time):
 - The encoder, its document, the checks.
 - m2 on 3140, with the build of 29 December, 00:31 (commit c0bda63). The newest build is on 3147.
 
-## Exactly where it stands (29 December, 13:15)
+## Exactly where it stands (29 December, 13:50)
 
-All of the day so far is committed (882935a and after). The coordinator is
-drawing `farm/g2`: the bright half again (90 to 160 s, 30 a second, 640 wide)
+All of the day so far is committed. The coordinator is
+drawing `farm/g2` (half of its pictures had landed at 13:45): the bright half again (90 to 160 s, 30 a second, 640 wide)
 with the new day grade, louvres that stand still in the year, and a wave of
 turning tiles that brings other customers' names (136.55 to 138.6 s).
 
@@ -153,15 +153,17 @@ picture-based flash.py on g2 as soon as it is there"):
    1 for the small line. He expects the dark words to need less ground than
    before. Tone and strength of all grounds: one block at the top of `story.css`;
    each card's own: `ground` in `timeline.ts`.
-3. A soft run of ticks for the wave of turning tiles (`audio.ts` `year`, its
-   times into `COUNTS`, `script.ts`).
+3. Check the two new sounds against its pictures: the run of china for the wave
+   of turning tiles (`COUNTS.names`, `script.ts`) and the petals over the floor
+   from 151.5 s (`BREEZE`). Both are made and measured, against the farm's own
+   numbers only.
 
 ## Half done
 
 - The whole run of checks on the newest build. Done on it: units, opens, the
-  first five screens of a first visit. Still to run: rests, door (on a quiet
-  machine), scroll, jumps, first, fall, alive, black, lean, still, `story.mjs`
-  1 to 3 (it has a new check of the hover labels), words, axe, the whole score.
+  first five screens of a first visit, rests, first, fall, alive, black, lean,
+  `story.mjs` 1 to 3. Still to run: door (on a quiet machine), scroll, jumps,
+  still, words and axe (on g2), the whole score.
 - Not looked at again since the last changes: the reminder's card at small
   windows, the platform card on a phone.
 
@@ -169,8 +171,7 @@ picture-based flash.py on g2 as soon as it is there"):
 
 In the player:
 - On a processor four times slower than this one the start screen's lamp
-  loses frames now and then while the rehearsal runs (to be measured again on a
-  quiet machine).
+  loses frames now and then (to be measured again on a quiet machine).
 - Under a very full machine (Blender drawing) the browser itself drops frames;
   nothing in the player's hands was found for it.
 
