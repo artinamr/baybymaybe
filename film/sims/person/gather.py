@@ -12,10 +12,12 @@ opt_helm way_check way_fit way_fit2 strip start_lab start_fit fall chain first_s
 LOOK = """close_strip open_check fall_near reach_lg kinks arm_way feet_slide motion motion_strip motion_num motion_look speed_plot head_px head_still give_all give_num
 joins join_num tremble grip_check reach_check letgo_check cloth_jumps clear_need check_acts check_all sizes seen close crops sheet_of shot_next helm_legs lamp_num legs_num
 hand_way ankle_now foot_look away_num closure keys_of strip_jpg same_npz
-px_jolts camcorner through inside tall bell cuff_see hang_num waist waist_see crop_big pair mats_try zoom""".split()
+px_jolts camcorner through inside tall bell cuff_see hang_num waist waist_see crop_big pair mats_try zoom zoom_at asfilm sheet3 table_near petals way_diff steady""".split()
 C = ["cloth.c", "cloth2.dll", "rast.c", "rast.dll", "build.py", "stub/corecrt.h", "stub/malloc.h"]
 files = {f + ".py": ROOT + "dev/" + f + ".py" for f in MAKE + LOOK}
 files.update({"c/" + f: ROOT + "dev/c/" + f for f in C})
+files["check_set.sh"] = ROOT + "dev/check_set.sh"
+files["strips.sh"] = ROOT + "dev/strips.sh"
 # what was looked at and accepted, and the grip that was fitted; the acting as it stands
 for a, b in (("kept/moves.npz", "lab/data/person/moves.npz"), ("kept/rig.npz", "lab/data/person/rig.npz"), ("kept/dressed.npz", "work/final/dressed.npz"), ("kept/grip.npz", "work/grip.npz"),
              ("kept/grip_new.npz", "work/grip_new.npz"), ("kept/helm_X.npy", "work/helm_X.npy"), ("kept/start_poses.npz", "work/start_poses.npz")):

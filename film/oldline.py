@@ -100,11 +100,11 @@ def moving_leather(name, length):
 def loop_mesh(name, lp, mat):
     """The belt: one closed band, thick enough to have an edge."""
     p = lp.p
-    a = np.linspace(0, np.pi, 25)
+    a = np.linspace(0, np.pi, 61)
     # as few rings as the bends need, on the way out; the same ones on the way back
     keep, last = [0], p.t[0]
     for i in range(1, len(p.s)):
-        if np.dot(last, p.t[i]) < math.cos(math.radians(1.4)) or p.s[i] - p.s[keep[-1]] > 1.5 or i == len(p.s) - 1:
+        if np.dot(last, p.t[i]) < math.cos(math.radians(0.7)) or p.s[i] - p.s[keep[-1]] > 1.5 or i == len(p.s) - 1:
             keep.append(i)
             last = p.t[i]
     s = p.s[keep]

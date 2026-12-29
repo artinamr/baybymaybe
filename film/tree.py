@@ -50,11 +50,15 @@ def when(u):
 # --------------------------------------------------------------------------
 # shapes. Each point carries (how far along 0..1, a number of its flower's own, what it is).
 # --------------------------------------------------------------------------
-def _flower(rng, open_=1.0, n=15):
-    """One jacaranda flower, 45 mm long: a bent trumpet with five lobes. Its foot at 0, along +Z."""
+def _flower(rng, open_=1.0, n=15, fine=0):
+    """One jacaranda flower, 45 mm long: a bent trumpet with five lobes. Its foot at 0, along +Z. (`fine`: so many rings, for one that comes near the lens.)"""
     th = np.arange(n) / n * 2 * np.pi
     lob = np.abs(np.cos(2.5 * th)) ** 0.7
     rings = [(0.000, 0.0022, 0), (0.007, 0.0034, 0), (0.017, 0.0078, 0), (0.028, 0.0100, 0), (0.036, 0.0142 * open_ + 0.004 * (1 - open_), 0.30), (0.0395, 0.0232 * open_ + 0.003, 1.0)]
+    if fine:
+        x = np.linspace(0, len(rings) - 1, fine)
+        rings = np.stack([L.spline(np.arange(len(rings)), np.array(rings)[:, k], x) for k in range(3)], 1)
+        rings[:, 2] = np.clip(rings[:, 2], 0, 1)
     V, K = [], []
     for i, (z, r, l) in enumerate(rings):
         rr = r * (1 - 0.40 * l * (1 - lob))
@@ -152,7 +156,7 @@ def panicle(seed, mat, flowers=19, buds=9):
 def bloom(seed, mat):
     """One flower by itself, as it falls and lies: its middle at 0."""
     h = _Heap()
-    V, F, K = _flower(np.random.default_rng(seed))
+    V, F, K = _flower(np.random.default_rng(seed), n=60, fine=17)
     h.add((V - np.array([0.003, 0, 0.022])) * 1.12, F, K, 0.5, 0.0)
     return h.mesh(f"bloom{seed}", (mat,))
 

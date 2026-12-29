@@ -919,7 +919,7 @@ class NewLine:
     def band(self):
         """The band itself, its thread of light, and the fins that hold it."""
         # Rings every 0.55 m on the straights, closer round the bends.
-        s = [np.arange(0, RUN, 0.55), RUN + np.linspace(0, ARC, 72, endpoint=False), RUN + ARC + np.arange(0, RUN, 0.55), 2 * RUN + ARC + np.linspace(0, ARC, 72, endpoint=False)]
+        s = [np.arange(0, RUN, 0.55), RUN + np.linspace(0, ARC, 220, endpoint=False), RUN + ARC + np.arange(0, RUN, 0.55), 2 * RUN + ARC + np.linspace(0, ARC, 220, endpoint=False)]
         s = np.concatenate(s)
         p, h = ribbon(s)
         p[:, 2] = TOP

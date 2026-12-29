@@ -214,7 +214,7 @@ def eased(pts, r=0.004, k=3):
     return np.array(out), np.array(nor), np.array(we), np.array(ca)
 
 
-def turn(pts, r=0.004, seg=48, axis="Z", mat=None, k=3):
+def turn(pts, r=0.004, seg=48, axis="Z", mat=None, k=5):
     """Turned on the lathe: a profile [(radius, height)...] from the bottom of the axis, out, up and back in."""
     P, Nn, we, ca = eased(pts, r, k)
     m = len(P)

@@ -1,7 +1,7 @@
 # The person of the film: how they are made, how far it is, how to go on
 
 Written so that somebody who has never seen this work can carry on. Kept up to date at every natural stop.
-Last written: 29 December 2026, 12:05 (NZDT), in the middle of the day's work. See "Where it stands" for what is finished and what is not.
+Last written: 29 December 2026, 14:05 (NZDT), just after the set of 13:55:22 was published. See "Where it stands" for what is finished and what is not.
 
 ## What this is
 
@@ -143,33 +143,32 @@ Then tell the coordinator the time. Never commit from here.
 
 Blender only through `python tools/bl.py`, one at a time. **Never run `python -` in any form: it hangs and burns a processor core until it is stopped.** Write a file.
 
-## Where it stands (29 December, 12:05)
+## Where it stands (29 December, 14:05)
 
-**In the film's folder** (`C:/Nerodyn/wt/farm/film/person.py` + `data/person/`): still the set published on 28 December at 22:16.
-Whole, checked, accepted ("excellent"). Safe to render from.
+**In the film's folder** (`C:/Nerodyn/wt/farm/film/person.py` + `data/person/`): the set published on **29 December at 13:55:22**, all five files, whole, checked, looked at in motion.
+Safe to render from. `lab/` and `next/` hold the same files. The set before (28 December, 22:16) is kept in `work/published_135522/`.
 
-**In work, NOT published: `C:/Nerodyn/story-film/person/lab/`** (these five belong together). New against the film's set:
+What is new in it against the set of 28 December:
 
-- from yesterday: a living base for the lamp, first steps without a hop, boots that roll on their own soles, no dead stops while standing, knees that do not lock in
-  the pulls, and the letting go rebuilt for the close-up camera (fingers open one after another, the right arm falls first, the left hangs in the air and follows
-  half a second later, the head goes down with the breath, the weight goes to the right foot before the left steps back);
-- today: the wrist no longer kicks when the hand comes to rest on the lamp (149.5 s; 34 to 9 m/s2); no more crack-like false seam lines over the shirt; the
-  knitted cuffs show under the hanging sleeves; the slit between belt and shirt is closed.
+- a living base for the lamp, first steps without a hop, boots that roll over their own soles, no dead stops while standing, knees that give in the pulls;
+- the letting go rebuilt for the close-up camera (fingers open one after another, the right arm falls first, the left hangs in the air and follows half a second later, the head
+  goes down with the breath, the weight goes to the right foot before the left steps back);
+- the wrist no longer kicks when the hand comes to rest on the lamp (149.5 s); no more crack-like false seam lines over the shirt; the knitted cuffs show under the hanging
+  sleeves; the slit between belt and shirt is closed; the clothes of 146 to 160.3 s simulated again;
+- head and hands in the hand-finished plaster; the line of gold against the evening sun.
 
-The clothes of 146 to 160.3 s were simulated again today with the mended wrist (`make.py from=E to=splice`, 11:52), then `make.py only=bake` (running at the time of writing).
-
-Looked at large in the film's own light and good: the letting go 80.5 to 84.0, the looks up and down and the rising 85.2 to 98.4, the lamp 149 to 151, the walk 151.5 to 156.5.
+All number checks passed (`work/check/*.txt`), the speeds of the whole film looked at (`out/person/motion/speed-r-*.png`). Looked at large and in motion in the film's own light:
+72.6 to 75.6, 80.5 to 84.0, 85.2 to 98.6, 146.4 to 156.5, 157.6 to 160.2 (`out/person/motion/strip-*-now.png`). The line of gold over seven neighbouring 60ths at final quality: steady.
 
 ## Next steps, in order
 
-1. The checks of the table above once more on the new `folds.npz`; the speed curves of the whole film (`motion_num.py`, `motion_look.py`, `speed_plot.py`).
-2. Large and in motion, still to be looked at: 146.4 to 151.2, 157.6 to 160.3, 72.6 to 75.6 (`look_i.sh` draws them into `out/person/motion/{lamp,far,pull}-big`).
-3. The strips for 4 to 10, 72 to 80, 81 to 87.5, 148.5 to 156 s, and 1920 frames at final quality.
-4. Copy the five files from `lab` to `next`, `publish.py`, `in_place.py`; tell the coordinator the time and what changed.
-5. `gather.py`, this file brought up to date.
+1. The strips the coordinator asked for, from the published set: `bash dev/strips.sh` draws 4 to 10, 72 to 80, 81 to 87.5, 148.5 to 156 s into `out/person/motion/set-*.png` (about 40 minutes).
+2. Frames at 1920 wide at final quality (`film/shot.py w=1920 spp=14 ss=1.5`): 81.4, 82.2, 83.0, 150.0, 152.4, 159.5.
+3. `gather.py`, this file brought up to date, the final report.
+4. The coordinator's side: `sims/breeze.py` (the petals) uses a table for the person's way that is up to 4.4 m ahead of them; the real way is in `P.joint(P.act(t), "pelvis")`. After a new wind: `petals.py`.
 
-Proposed to the coordinator, not in the film: a hand-finished plaster for head and hands (`mats_try.py`, `mat=skin2`; pictures in `out/person/propose/`). Tried and advised against:
-a heavier weave (threads near the size of a pixel would shimmer), a light edge (no visible gain in the full frame), ears (a blank head with ears turns uncanny, and the rule says blank).
+Tried and advised against: a heavier weave (threads near the size of a pixel would shimmer), a light edge on the pockets (no visible gain in the full frame), ears (a blank head with ears
+turns uncanny, and the rule says blank), more sheen on the cloth (cannot be seen), clothes the light shines through (they should stay plaster).
 
 ## Weak places
 
