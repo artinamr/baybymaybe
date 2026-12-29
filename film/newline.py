@@ -312,6 +312,21 @@ def room(p, cap, soft=0.05):
     return np.minimum(r, (w * r[None]).sum(1) / w.sum(1))
 
 
+def taper(p, cap, k=0.42, soft=0.075):
+    """The same as room, for an edge that is looked at closely: it narrows towards a tip in one long bend, and leaves the full width without a corner."""
+    q = _normals(p)
+    d = p[None] - p[:, None]
+    b = np.einsum("ijk,ik->ij", d, -q)
+    r = np.minimum(np.where(b > 1e-6, np.sum(d * d, -1) / np.maximum(2 * b, 1e-9), 9.0).min(1), 1.7 * cap)
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(p, -1, 0) - p, axis=1))])
+    g = np.abs(s[:-1, None] - s[None, :-1])
+    g = np.minimum(g, s[-1] - g)
+    r = (r[None] + k * (np.sqrt(g * g + soft * soft) - soft)).min(1)
+    w = 0.6 * cap
+    e = np.clip(0.5 + 0.5 * (cap - r) / w, 0, 1)
+    return cap * (1 - e) + r * e - w * e * (1 - e)
+
+
 def plate(name, loops, depth, bevel=0.02, bseg=5, mats=(), y=0.0, back=None, full=2.0):
     """
     A flat thing with thickness: loops[0] is its outline (x, z), the rest are
@@ -959,7 +974,8 @@ class NewLine:
         foot = plate("finfoot", [rrect(0.20, 0.52, 0.09)], 0.05, 0.010, 3, (self.por,))
         foot.transform(Rx(-90))
         self.feet = L.Copies("nl.feet", foot, n, self.c)
-        ring = plate("fingap", [rrect(0.066, 0.352, 0.03)], 0.004, 0.001, 1, (self.gap,))
+        # (A fine joint round it, in its own soft shadow: black it looked like a crack in the white.)
+        ring = plate("fingap", [rrect(0.060, 0.342, 0.028)], 0.004, 0.001, 1, (L.flat("nl.joint", (0.26, 0.25, 0.24), 0.6),))
         ring.transform(Rx(-90))
         self.gaps = L.Copies("nl.gaps", ring, n, self.c)
         pad = L.box("pad", 0.05, 0.16, 0.012, 0.003, 2, (self.stl,))
@@ -1126,8 +1142,8 @@ class NewLine:
         ei, ed = edge or (rim * 0.92, min(rim * 0.92, depth * 0.45))
         if ei > 0.06:
             shape = refine(shape)
-            r = room(shape, ei * 1.6)
-            ei, rin = np.minimum(ei, r * 0.86), np.minimum(rim, room(shape, rim * 2.2, 0.11) * 0.52)
+            shape = refine(shape, 0.012)
+            ei, rin = taper(shape, ei / 0.86) * 0.86, taper(shape, rim / 0.52) * 0.52
         else:
             rin = np.full(len(shape), rim)
         inner = shape - _normals(shape) * rin[:, None]

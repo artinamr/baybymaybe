@@ -94,6 +94,15 @@ an arm hangs, the blouse of the sleeve falls 50 to 65 mm past that ring and hid 
 **The shirt's tail.** From above (89.6 to 95 s) one could look between belt and shirt into the hollow clothes; a strip from the shirt's held edge down inside the
 belt closes it (in `details.loops`). `inside.py` counts such places. **Seams**: the drawn seam line is only allowed where a seam is sewn (point attribute "sewn").
 
+**The surface** (`_skin`, `_cloth`, `_knit`, `_belt`, `_boot` in `person.py`): head and hands are plaster finished by hand (not quite even, the marks of the sanding block, patches a
+little more matt, a few pinholes); shirt and trousers a fine worn cotton under the same white. The cloth's sheen stays at 0.05: 0.30 was tried and changed 0.07 % of the picture at
+159.5 s.
+
+**The line of gold** (`_rim` in `person.py`, from 150.6 s on, when the evening's sun comes in). Against the low sun a thin line of light runs along shoulders, sleeves, head and
+legs, as fine fibres would show it. Each surface asks by three rays, begun up to 5 mm to the side, whether the sun would get past just there; where it does, it glows a little, for
+the camera only (it lights nothing). It follows the energy of the lamp `ev.sun` by a driver, so by day and at night it is exactly nothing. `RIM` = how strong (0.8; 0 takes it
+away altogether, then the surface is as before), `RIM_WIDE` = how far in from the edge, `RIM_ON` = which parts. It only works if a lamp called `ev.sun` stands in the scene.
+
 The numbers that only live in `person.py` (found with `grip_fit.py`, `way_fit.py`, `way_fit2.py`, `start_lab.py`): the
 closed hand, the open hand, `OUT` and `LIFT` (the hands' way back round the wheel), `LUNGE`.
 
@@ -123,6 +132,10 @@ Then tell the coordinator the time. Never commit from here.
 | quick strips without Blender | `close_strip.py motion/x.png t0 t1 every across x0,y0,x1,y1 scale` (the film's own camera out of `work/cam.npz`; renew that with `tools/bl.py dev/cam_table.py` if `film/camera.py` changes) | look |
 | what moves by how many pixels from one film frame to the next, in the film's own camera | `px_jolts.py t0 t1` | no single high value |
 | skin through cloth, looks into empty clothes | `through.py t0 t1 step`, `inside.py t0 t1 step` | nothing over about 0.5 % of the figure |
+| all the number checks at once (10 minutes) | `bash check_set.sh [names]` -> `work/check/*.txt` | as in the lines above |
+| do petals of `film/data/breeze.npz` go through the legs | `petals.py` | "frames with one inside: 0" |
+| how far feet, hips, hands and head moved against the set in the film | `way_diff.py t0 t1` | (to know what else must be worked out again) |
+| a small place as large as you like | `zoom_at.py T joint K [dx,dz]` prints a camera (`cam=`) for `close.py`: never draw a very wide picture and cut (17 GB) | look |
 | how high the person stands in the 1920 picture | `tall.py t0 t1 step` | (to know where to look large) |
 | one moment large, 2880 wide, with other surfaces | `tools/bl.py dev/close.py -- out=DIR w=2880 spp=40 parts=.. shots=81.4@0.60:0.36:0.98:0.95,149.9@all mat=skin2` (`mats_try.py` holds the tries) | look |
 | before and after side by side | `pair.py out.png scale x0,y0,x1,y1 a.png b.png "a" "b"`, `crop_big.py` | look |

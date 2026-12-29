@@ -249,7 +249,7 @@ def _k(m):
     return m.xyz(n.outputs["Vector"])
 
 
-def petal_mat(name="petal"):
+def petal_mat(name="petal", through=(1.30, 1.05, 1.15)):
     """Violet near the brand's indigo. Deep in the lobes, a lighter throat; no two heads quite the same."""
     m = L.Mat(name)
     along, own, stalk = _k(m)
@@ -260,7 +260,7 @@ def petal_mat(name="petal"):
     c = m.mix(m.ramp(q, 0, 1, 0.62, 1.00), c, warm)
     c = m.mix(m.ramp(along, 0.42, 0.0, 0.10, 0.80), c, (0.42, 0.33, 0.74))
     c = m.mix(stalk, c, (0.10, 0.075, 0.050))
-    t = m.mix(1.0, c, (1.30, 1.05, 1.15), "MULTIPLY")
+    t = m.mix(1.0, c, through, "MULTIPLY")
     m.surface(thin(m, c, t, m.mixf(stalk, L.K("petal.thin", 0.44), 0.0)))
     return m.done()
 
@@ -298,7 +298,7 @@ def bark_mat(part):
     n = m.normal_map(m.image(p % "nor_gl", uv, data=True), 1.0)
     h = m.node("ShaderNodeHueSaturation")
     m.put(h.inputs["Saturation"], L.K("bark.sat", 0.64))
-    m.put(h.inputs["Value"], L.K("bark.val", 1.80))
+    m.put(h.inputs["Value"], L.K("bark.val", 2.50))
     m.put(h.inputs["Color"], c)
     m.bsdf(h.outputs[0], m.ramp(r, 0.55, 0.95), normal=n, spec=0.35)
     return m.done()
@@ -308,7 +308,7 @@ def cut_mat():
     """Where a limb was taken off, years ago: weathered as dark as the bark."""
     m = L.Mat("bark.cut")
     n = m.noise(16, 5, 0.6)
-    k = L.K("bark.val", 1.80) / 1.25
+    k = L.K("bark.val", 2.50) / 1.25
     m.bsdf(m.mix(n, (0.055 * k, 0.043 * k, 0.033 * k), (0.125 * k, 0.100 * k, 0.078 * k)), 0.85, spec=0.2)
     return m.done()
 
@@ -344,7 +344,7 @@ class Tree:
         L.link(e, c)
         mats = dict(trunk=bark_mat("trunk"), branch=bark_mat("branches"), cut=cut_mat())
         for k in ("trunk", "branch", "cut"):
-            V, F, UV = Z[k + "V"], Z[k + "F"], Z[k + "UV"]
+            V, F, UV = Z[k + "V"], Z[k + "F"], Z[k + "UV"] * [1, -1] + [0, 1]      # (their picture's first row is the top one)
             if len(F):
                 o = L.obj("tree." + k, L.mesh_from("tree." + k, V, F, uvs=UV[F.ravel()], mats=(mats[k],), smooth=k != "cut"), c)
                 o.parent = e

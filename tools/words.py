@@ -36,10 +36,17 @@ def lay(im, t, shade=True):
         low = any((c[0], c[1]) in K.LOW for c in cs)
         r = np.hypot((x - 0.05 * W) / (0.50 * W), (y - (0.74 if low else 0.26) * H) / (0.52 * H)) if not mid else np.hypot((x - W / 2) / (0.6 * W), (y - 0.9 * H) / (0.3 * H))
         a = np.interp(r, [0, .42, .66, .86, 1], [.5, .46, .30, .10, 0])[..., None]
+        if mid: a = (np.interp(np.abs(x / W - 0.52), [0.05, 0.13], [0, 0.25]) * np.interp(H - y, [60, 112, 148, 230], [0, 1, 1, 0]))[..., None]
         bg = np.array([240, 239, 236] if lt else [5, 5, 7], np.float32)
         im = Image.fromarray(np.uint8(np.asarray(im, np.float32) * (1 - a) + bg * a))
     d = ImageDraw.Draw(im)
     for c in cs:
+        if c[0] == "turn" and c[1] == "beat":
+            # On both sides of the person, as the page does it.
+            i = c[4].index(" No gaps"); l, r = c[4][:i], c[4][i + 1:]
+            ft = font(int(round(0.0292 * W)), 500); y = H - 104 - 1.02 * 0.0292 * W
+            d.text((0.444 * W - d.textlength(l, font=ft), y), l, font=ft, fill=fg); d.text((0.604 * W, y), r, font=ft, fill=fg)
+            continue
         big = c[0] == "turn" and c[1] == "main"
         ft = font(95 if big else 55, 500); fl = font(19, 400)
         T = balance(d, c[4], ft, (4.6 if big else 9.4 if c[1] == "main" else 10.6) * (95 if big else 55))

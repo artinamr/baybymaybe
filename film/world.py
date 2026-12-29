@@ -137,6 +137,7 @@ class World:
         self.rig_works()
         self.storm = None
         self.tree = None                     # (built when it is first wanted: the night does without it)
+        self.breeze = None
         import evening as EV
 
         self.evening = EV.Evening()
@@ -285,6 +286,14 @@ class World:
                 self.tree.show(t >= TR.ON)
                 if t >= TR.ON:
                     self.tree.pose(t)
+            import breeze as BR
+
+            if t >= BR.ON and self.breeze is None:
+                self.breeze = BR.Breeze()
+            if self.breeze is not None:
+                self.breeze.show(t >= BR.ON)
+                if t >= BR.ON:
+                    self.breeze.pose(t)
         self.sam_pose(t)
         self.hall.open_door(self.evening.pose(t))
         self.hall.flex(3, 1 - ss(t, 29.2, 29.7) * (1 - ss(t, 32.35, 32.75)))     # (it would hang across Sam's name)

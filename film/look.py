@@ -235,6 +235,13 @@ def roof_at(t, bx, sd, dark=0.0):
     x = bx - (28.5 + q * (H.ROOF - 8.6))            # (from the middle of the crown, along the light)
     gap = lambda a, b: np.clip((np.minimum(x - a, b - x) + 0.76) / 1.3, 0, 1)
     pat = np.maximum(pat, gap(-8.6, 6.0))
+    # (The new hall's first light goes to the person: two louvres more stand open. The sun is still coming
+    # round as they get up, so the edge of the light runs down over them, from the head to the feet, and
+    # comes to rest on the floor where they stand: their lit side before shade, their shaded side before light.)
+    k = 1 - s5(t, 99.6, 101.8)
+    if k > 0:
+        a, b = L.K("first", (-25.9, -21.0))
+        pat = np.maximum(pat, k * np.clip((np.minimum(bx - a, b - bx) + 0.76) / 1.3, 0, 1))
     k = s5(t, 127.5, 131.0) * (1 - s5(t, 145.0, 149.4))
     if k > 0:
         want = np.zeros(n)

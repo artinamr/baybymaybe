@@ -8,12 +8,13 @@ W, H, D = 0.72, 0.50, 0.056
 
 
 def mesh(name="tile", mats=None, side=0):
-    return L.slab(name, W, H, D, r=0.058, bevel=0.015, seg=6, bseg=4, crown=0.005, mats=mats or [M.china()], side_mat=side)
+    # (Twenty pieces to a corner: the lens goes by at arm's length.)
+    return L.slab(name, W, H, D, r=0.058, bevel=0.015, seg=20, bseg=7, crown=0.005, mats=mats or [M.china()], side_mat=side)
 
 
 def sam_mesh(face, name="sam", edge=None):
     """Sam's tile: its own face, and the amber edge all the way round."""
-    return L.slab(name, W, H, D, r=0.058, bevel=0.015, seg=10, bseg=6, crown=0.005, mats=[face, edge or M.amber()], side_mat=1)
+    return L.slab(name, W, H, D, r=0.058, bevel=0.015, seg=24, bseg=8, crown=0.005, mats=[face, edge or M.amber()], side_mat=1)
 
 
 def shoe(name="shoe"):
