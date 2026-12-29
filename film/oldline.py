@@ -134,7 +134,7 @@ def loop_mesh(name, lp, mat):
 class Cut:
     """A stretch of a path, for sweeping a profile along."""
 
-    def __init__(self, p, a, b, n=500):
+    def __init__(self, p, a, b, n=1600):
         s = np.linspace(a, b, n)
         self.p, self.t, self.s, self.len, self.closed = p.at(s), p.dir(s), s - a, b - a, False
 

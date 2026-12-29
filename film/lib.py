@@ -1057,7 +1057,7 @@ def sweep(name, path, profile, y=0.0, step=0.25, mats=(), hard=35, caps=True):
     acc = 0.0
     for i in range(1, len(path.s)):
         acc = path.s[i] - path.s[keep[-1]]
-        if np.dot(last, path.t[i]) < math.cos(math.radians(1.0)) or acc > max(step, 4.0) or i == len(path.s) - 1:
+        if np.dot(last, path.t[i]) < math.cos(math.radians(0.45)) or acc > max(step, 4.0) or i == len(path.s) - 1:
             keep.append(i)
             last = path.t[i]
     P, Tn = path.p[keep], path.t[keep]

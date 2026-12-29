@@ -95,8 +95,8 @@ class Evening:
         a = np.linspace(-1.35, 1.35, 22)
         add("cuph", L.tube("ch", np.stack([0.040 + 0.021 * np.cos(a), np.zeros(22), 0.791 + 0.020 * np.sin(a)], 1), 0.0040, 12, mats=[white]), (0.24, 0.12, 0), Rz(35))
         add("coffee", L.lathe("cf", [(1e-3, 0.772), (0.0345, 0.772)], 48, mats=[L.flat("ev.coffee", (0.016, 0.007, 0.003), 0.08)]), (0.24, 0.12, 0))
-        # Where it came up: a ring let into the floor.
-        o = L.obj("ev.ring", L.lathe("er", [(0.270, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
+        # Where it came up: a ring let into the floor. (It opens from its middle, just before.)
+        o = self.ring = L.obj("ev.ring", L.lathe("er", [(0.270, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
         o.location = (TX, TY, FLOOR)
 
     def leaf(self, name, w, d, h, mat):
@@ -162,6 +162,8 @@ class Evening:
         k = s5(t, *RISE)
         self.e.location = (TX, TY, FLOOR - 1.16 * (1 - k))
         self.c.hide_render = t < RISE[0] - 0.5
+        v = max(0.02, s5(t, RISE[0] - 0.5, RISE[0] + 0.15))
+        self.ring.scale = (v, v, 1)
         press = math.exp(-((t - OFF) / 0.10) ** 2)
         self.knob.location.z = -0.004 * press
         on = ss(t, 97.6, 98.6) * (1 - ss(t, OFF, OFF + 0.10))
