@@ -71,6 +71,20 @@ export class Dom {
   }
   private sheet = matchMedia("(max-width: 760px) and (max-aspect-ratio: 5/4), (max-aspect-ratio: 4/5)");
 
+  /** The label of a part of the picture is open, or that of a chapter on the bar for somebody at the keys. */
+  get reading(): boolean {
+    return !!this.tipFor || !!document.activeElement?.matches(".st-ticks button:focus-visible");
+  }
+  /** The pointer is on the words themselves: whoever reads them, or lets it rest there, wants no label over them. */
+  private onWords(p: { cx: number; cy: number }): boolean {
+    const el = this.cards.find((c) => c.on)?.el;
+    if (!el) return false;
+    if (this.box?.el !== el || this.box.vw !== film.vw || this.box.vh !== film.vh) this.box = { el, vw: film.vw, vh: film.vh, r: el.getBoundingClientRect() };
+    const { r } = this.box;
+    return p.cx > r.left - 16 && p.cx < r.right + 16 && p.cy > r.top - 16 && p.cy < r.bottom + 24;
+  }
+  private box: { el: HTMLElement; vw: number; vh: number; r: DOMRect } | null = null;
+
   private set(key: string, v: string | number | boolean, fn: () => void) {
     if (this.last[key] === v) return;
     this.last[key] = v;
@@ -172,7 +186,7 @@ export class Dom {
     const under = pointer.has && P < 27.9 && !(P > B.handsOff && P < B.laid) ? tally.hover : null;
     if (pointer.moved !== this.tipMove) {
       this.tipMove = pointer.moved;
-      this.tipFor = under;
+      this.tipFor = under && !this.onWords(pointer) ? under : null;
     } else if (under !== this.tipFor) this.tipFor = null;
     const id = this.tipFor;
     this.set("tip", id ?? "", () => {

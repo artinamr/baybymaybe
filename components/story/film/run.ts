@@ -33,7 +33,7 @@ export function run(stage: HTMLElement): () => void {
   stage.appendChild(canvas);
   const stop = new AbortController();
   const { phone, threads } = machine();
-  const clock = new Clock(!FREEZE);
+  const clock = new Clock(!FREEZE, AT === null);
   const dom = new Dom();
   const score = new Score();
   const tally = new Tally();
@@ -169,6 +169,7 @@ export function run(stage: HTMLElement): () => void {
       bar = 4;
     }
     if (bar && !--bar) root.removeAttribute("data-st-in");
+    clock.reading = dom.reading;
     clock.update(dt, now);
     const P = clock.Ps;
     // Past the film (the offer, the words, the footer cover it) nothing is drawn.

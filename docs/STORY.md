@@ -305,12 +305,14 @@ Rules it keeps:
   on that way, which leaves its greys a touch green and its white short of the
   page's. The depth picture is pure grey, so its colour tells whether that
   happens here, and then it is put back (`picture.ts` `mend`).
-- **At rest it breathes.** Where the camera is slow the film drifts half a
+- **At rest it breathes, by day.** (By night it stands: a machine that nobody
+  turns does not turn.) Where the camera is slow the film drifts half a
   second each way, as far as the picture bears (no more than 45 pixels in
   all, nor more than about one from one picture to the next: beyond that it
   would step). Where the camera is quick it stands. Everywhere it leans a
   little by itself, near against far, as it does under the pointer. All of it
-  gives way the moment the reader moves. Not with reduced motion.
+  gives way the moment the film moves on, never by running back. Not with reduced
+  motion.
 - **A picture that stands gets sharper.** Where the film is drawn more than
   2,000 pixels wide, a rest that has a still stands, and the still fades in
   over the film's own picture (0.25 s), the same picture half as large again,
@@ -421,6 +423,20 @@ The film must make sense with sound off. The full words and scene
 descriptions are server-rendered in `Transcript.tsx`, in the order they
 appear in the film. Reduced motion and unavailable WebGL still reach the
 text.
+
+**"It only runs while you do." Then: "Let go of the wheel."** The reader has a
+wheel under their finger too. By night the film moves only while they move it:
+at a rest it stands, on one picture (what lives there is the lean, the dust and
+the lamp in their hand). From the open hands on (`LET_GO`, P 15.38) it goes on
+by itself when they let go: there after 2.4 seconds, at every later rest after
+its own hold (`dwellAt`), as if they had pressed Play, softly out of standing
+still and to the end. Any input takes it over at once; letting go gives it back.
+Scrolled back into the night, it stands again. Nothing on the page says so:
+whoever scrolls on through it notices nothing, whoever does what the film tells
+them finds out. It never does it with reduced motion, nor after a pause of the
+reader's own (until they press Play), nor while a label is being read; a hidden
+tab costs it no time. (`clock.ts` `goes`; `film-player.mjs` `letgo`, `holds`,
+`ends`.)
 
 **Pause means stop here.** Paused between two composed frames the film stands
 on that very picture, without settling or drifting, until it is moved

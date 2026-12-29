@@ -9,7 +9,12 @@
 //   rests   at every rest the frame on the screen is the frame wanted, within one
 //   scroll  the wheel thrown as fast as it goes, on and back: frames on time, gaps, how old the oldest was
 //   jumps   40 leaps anywhere, once the film is here: how long until the right picture
-//   alive   at rest the film breathes, as far as each place bears: its value and its speed are continuous, and so is leaving it
+//   alive   at rest the film breathes by day, as far as each place bears (by night it stands): its value and its speed are
+//           continuous, and so is leaving it
+//   letgo   "Let go of the wheel.": by night it stands when the reader stops (twenty seconds, one picture); there it goes on by
+//           itself, softly; a turn of the wheel takes it over, and letting go gives it back
+//   holds   ...and what keeps it: a pause of the reader's own, a label being read, less motion asked for
+//   ends    ...and that it comes to the end by itself, and stops there (FULL=1: all the way from the open hands, 2.5 minutes)
 //   still   on a large screen: the sharp still of a rest comes, costs nothing, and is gone before the picture moves
 //   black   never an empty picture: the window given other sizes, leaps, the shutter of every frame checked
 //   first   a first visit at 20 Mbit/s: the door, the first picture, the first scroll
@@ -23,7 +28,7 @@
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
 
-const [, , base = "http://127.0.0.1:3140", want = "door,opens,rests,scroll,jumps,alive,still,black,first,lean,fall"] = process.argv;
+const [, , base = "http://127.0.0.1:3140", want = "door,opens,rests,scroll,jumps,alive,letgo,holds,ends,still,black,first,lean,fall"] = process.argv;
 const parts = want.split(",");
 const env = process.env;
 const W = +(env.W || 1920);
@@ -116,6 +121,31 @@ async function film(page, P = 0.32, more = "") {
   });
   await page.waitForFunction(() => /^(film|tape)$/.test(window.__story.state().kind) && !window.__story.state().fading, { timeout: 60000, polling: 50 });
   await page.evaluate(async () => (window.__story.numbered = (await window.__seen()) >= 0));
+}
+/** Where the film says "Let go of the wheel.", and from where on it goes by itself (timeline.ts). */
+const LET_GO = 15.38;
+/** The film as a reader has it: through the door, the way in over, every frame written down (`__log`). */
+async function through(calm = false) {
+  const o = await open(GL, [1440, 810, 1]);
+  const { page } = o;
+  if (calm) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.goto(`${base}/story/${env.CODEC ? `?codec=${env.CODEC}` : ""}`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__story?.state().ready, { timeout: 60000, polling: 60 });
+  await sleep(500);
+  await page.evaluate(() => {
+    window.__log = [];
+    const f = (now) => {
+      requestAnimationFrame(f);
+      const s = window.__story.state();
+      window.__log.push({ now, P: s.P, Ps: s.Ps, t: s.t, shown: s.shown, playing: s.playing });
+      if (window.__log.length > 20000) window.__log.splice(0, 1000);
+    };
+    requestAnimationFrame(f);
+    [...document.querySelectorAll(".st-btn")].pop()?.click();
+  });
+  await page.waitForFunction(() => window.__story.way() === null && window.__story.state().Ps > 0.05, { timeout: 30000, polling: 60 });
+  await sleep(300);
+  return o;
 }
 // (All of the film here, which the player itself would only fetch as it goes.)
 const all = async (page, s = 90) => {
@@ -521,13 +551,14 @@ const run = {
       };
       const out = [];
       const { rests } = S.state();
-      // (Two that drift, if there are any, and one that stands.)
-      const far = (P) => S.reel.creep(S.reel.t(P));
+      // (Two that stand, the first by night, and two that drift, if there are any. Where there is a sharp still or the lamp's light it stands too.)
+      const own = [...(S.player.stills ? S.reel.doc.rest.items : []), ...(S.player.lamps ? S.reel.doc.lamps.items : [])].map((i) => i[0]);
+      const far = (P) => (P < 15.2 || own.some((i) => Math.abs(i - S.reel.frame(S.reel.t(P))) <= 1.5) ? 0 : S.reel.creep(S.reel.t(P)));
       const free = rests.filter((P) => P > 0 && P < 29 && far(P) > 0.5);
       const fixed = rests.filter((P) => P > 0 && P < 29 && far(P) < 0.01);
-      for (const P of [free[Math.floor(free.length / 3)], free[free.length - 1], fixed[Math.floor(fixed.length / 2)]].filter((P) => P !== undefined)) {
+      for (const P of [fixed[Math.floor(fixed.length / 2)], fixed[fixed.length - 1], free[Math.floor(free.length / 3)], free[free.length - 1]].filter((P) => P !== undefined)) {
         S.jump(P);
-        out.push([P, await watch(9500), 1 / fps, far(P)]);
+        out.push([P, await watch(8500), 1 / fps, far(P)]);
       }
       // Leaving it: the reader scrolls while the film is adrift.
       const go = watch(2500);
@@ -553,12 +584,169 @@ const run = {
       }
       const range = [Math.min(...t) - t[0], Math.max(...t) - t[0]];
       if (far < 0.01) {
-        ok(range[1] - range[0] < 0.02 && exact > 0.99, `at rest at ${P}, where the camera is quick: it stands (within ${(range[1] - range[0]).toFixed(3)} s)`);
+        ok(range[1] - range[0] < 0.02 && exact > 0.99, `at rest at ${P}, ${P < 15.2 ? "by night" : "where the camera is quick"}: it stands (within ${(range[1] - range[0]).toFixed(3)} s)`);
         continue;
       }
       ok(range[1] - range[0] > 0.3 * far && range[1] - range[0] < 1.1 * far && Math.max(...mv.map(Math.abs)) < 0.35 && jerk < 0.02 && exact > 0.99,
         `at rest at ${P}: it drifts ${range.map((x) => x.toFixed(2)).join(" to ")} s, at most ${Math.max(...mv.map(Math.abs)).toFixed(2)} s a second, changing speed by at most ${jerk.toFixed(4)} a frame; exact ${(exact * 100).toFixed(1)}%`);
     }
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+  },
+
+  /** "It only runs while you do." Then: "Let go of the wheel." */
+  async letgo() {
+    const { browser, page, errs } = await through();
+    const { rests } = await page.evaluate(() => window.__story.state());
+    const [night, at, next] = [rests[rests.indexOf(LET_GO) - 1], LET_GO, rests[rests.indexOf(LET_GO) + 1]];
+    const go = async (P) => {
+      await page.evaluate((P) => window.__story.jump(P), P);
+      await sleep(700);
+      await page.evaluate(() => window.__log.splice(0));
+    };
+    const log = () => page.evaluate(() => window.__log.slice());
+    const until = (fn, arg, s) => page.waitForFunction(fn, { timeout: s * 1000, polling: 40 }, arg).then(() => true, () => false);
+
+    // By night, nobody at the wheel.
+    await go(night);
+    await sleep(1000 * +(env.NIGHT || 20));
+    let L = await log();
+    ok(L.every((l) => !l.playing && Math.abs(l.Ps - L[0].Ps) < 0.002) && new Set(L.map((l) => l.shown)).size === 1, `by night, at ${night}, nobody at the wheel for ${((L[L.length - 1].now - L[0].now) / 1000).toFixed(0)} s: it stands, on one and the same picture (${new Set(L.map((l) => l.shown)).size})`);
+
+    // On to the open hands, as a reader comes there; and let go.
+    await page.mouse.move(700, 400);
+    for (let i = 0; i < 60 && (await page.evaluate(() => window.__story.state().P)) < at - 0.12; i++) {
+      await page.mouse.wheel({ deltaY: 120 });
+      await sleep(90);
+    }
+    const went = await until(() => window.__story.state().playing, 0, 9);
+    L = await log();
+    const start = L.findIndex((l) => l.playing);
+    const stood = L.findIndex((l) => Math.abs(l.Ps - at) < 0.003);
+    const s = went ? (L[start].now - L[stood].now) / 1000 : NaN;
+    ok(went && Math.abs(L[start].Ps - at) < 0.01 && s > 2.2 && s < 4, `it comes to rest at ${at}, stands ${s.toFixed(2)} s and goes on by itself; the bar says "${await page.evaluate(() => document.querySelector(".st-play")?.textContent?.trim())}"`);
+    await sleep(2600);
+    L = (await log()).slice(start - 40);
+    const v = L.slice(1).map((l, i) => ((l.t - L[i].t) / (l.now - L[i].now)) * 1000);
+    const mv = v.map((_, i) => v.slice(Math.max(0, i - 3), i + 4)).map((a) => a.reduce((x, y) => x + y, 0) / a.length);
+    const jerk = Math.max(...mv.slice(1).map((x, i) => Math.abs(x - mv[i])));
+    const top = Math.max(...mv);
+    const half = L[1 + mv.findIndex((x) => x > top / 2)].now - L[40].now;
+    const gaps = L.slice(1).map((l, i) => l.now - L[i].now);
+    ok(Math.min(...mv) > -0.12 && jerk < 0.09 && half > 350 && half < 1400, `out of standing still it starts softly: half its speed after ${(half / 1000).toFixed(2)} s, at most ${jerk.toFixed(3)} s of film a second more from one frame to the next, never back (${Math.min(...mv).toFixed(3)}); gaps ${spread(gaps, 1)} ms`);
+
+    // The wheel takes it over; and letting go gives it back.
+    await page.mouse.wheel({ deltaY: 200 });
+    await sleep(120);
+    const mine = await page.evaluate(() => !window.__story.state().playing);
+    const again = await until(() => window.__story.state().playing, 0, 14);
+    L = await log();
+    const k = L.map((l) => l.playing).lastIndexOf(false);
+    const on = L[k + 1]?.Ps;
+    const rest = rests.find((r) => Math.abs(r - on) < 0.01);
+    const from = L.findIndex((l, i) => i > start && !l.playing && Math.abs(l.Ps - rest) < 0.003);
+    ok(mine && again && rest >= next, `a turn of the wheel and it is the reader's; let go again, it settles at ${rest}, holds ${((L[k].now - L[from]?.now) / 1000).toFixed(1)} s and goes on`);
+
+    // Back into the night: it stands.
+    await page.evaluate(() => window.scrollBy(0, 0));
+    for (let i = 0; i < 80 && (await page.evaluate(() => window.__story.state().P)) > at - 0.3; i++) {
+      await page.mouse.wheel({ deltaY: -160 });
+      await sleep(80);
+    }
+    await sleep(6000);
+    await page.evaluate(() => window.__log.splice(0));
+    await sleep(6000);
+    L = await log();
+    ok(L.every((l) => !l.playing) && new Set(L.map((l) => l.shown)).size === 1 && L[0].Ps < at - 0.1, `scrolled back into the night (${L[0].Ps.toFixed(2)}) it stands again${L.some((l) => l.playing) ? ": no, it plays" : ""} (${new Set(L.map((l) => l.shown)).size} picture)`);
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+  },
+
+  async holds() {
+    const { browser, page, errs } = await through();
+    const { rests } = await page.evaluate(() => window.__story.state());
+    const until = (fn, s) => page.waitForFunction(fn, { timeout: s * 1000, polling: 40 }).then(() => true, () => false);
+    const day = rests.find((r) => r > 18);
+    // A label being read (found with the pointer, as a reader would): it waits until that is gone, and a second more.
+    await page.evaluate((P) => window.__story.jump(P), day);
+    await sleep(500);
+    const spot = await page.evaluate(() => {
+      const S = window.__story;
+      const { reel, player } = S;
+      const t = reel.t(S.state().Ps);
+      // (In the middle of the largest part there is: the picture leans and drifts a little while it is read.)
+      const parts = {};
+      for (let y = 0.2; y < 0.85; y += 0.02)
+        for (let x = 0.4; x < 0.95; x += 0.02) {
+          const id = reel.spot(t, x, y);
+          if (id) (parts[id] ??= []).push([x, y]);
+        }
+      const [id, on] = Object.entries(parts).sort((a, b) => b[1].length - a[1].length)[0] ?? [];
+      if (!id) return null;
+      const mid = [0, 1].map((i) => on.reduce((a, p) => a + p[i], 0) / on.length);
+      const [x, y] = on.sort((a, b) => Math.hypot(a[0] - mid[0], a[1] - mid[1]) - Math.hypot(b[0] - mid[0], b[1] - mid[1]))[0];
+      const k = document.querySelector("canvas").getBoundingClientRect().width / S.state().canvas[0];
+      return [...player.place(x, y).map((v) => v * k), id];
+    });
+    if (!spot) console.log(`  no part of the picture has a label at ${day}: not tried`);
+    else {
+      await page.mouse.move(spot[0] - 3, spot[1]);
+      await page.mouse.move(spot[0], spot[1]);
+      const open = await until(() => document.querySelector(".st-tip")?.hasAttribute("data-on"), 2);
+      await sleep(9000);
+      const [still, up] = await page.evaluate(() => [!window.__story.state().playing, document.querySelector(".st-tip").hasAttribute("data-on")]);
+      const t0 = Date.now();
+      await page.mouse.move(30, 500);
+      const went = await until(() => window.__story.state().playing, 6);
+      const s = (Date.now() - t0) / 1000;
+      ok(open && up && still && went && s > 0.9 && s < 1.9, `the label "${spot[2]}" is ${open ? (up ? "open" : "gone by itself") : "not there"}: ${still ? "it waits" : "it went on all the same"}; ${s.toFixed(1)} s after the pointer leaves it goes on`);
+    }
+    // A pause of the reader's own.
+    if (!(await page.evaluate(() => window.__story.state().playing))) await until(() => window.__story.state().playing, 9);
+    await sleep(700);
+    await page.keyboard.press("Space");
+    await sleep(2500);
+    const a = await page.evaluate(() => window.__story.state());
+    await sleep(1000 * +(env.PAUSE || 20));
+    const b = await page.evaluate(() => window.__story.state());
+    ok(!a.playing && !b.playing && Math.abs(a.Ps - b.Ps) < 0.002 && a.shown === b.shown, `paused at ${a.Ps.toFixed(2)}: ${env.PAUSE || 20} s later it stands there still (${b.Ps.toFixed(2)})`);
+    // Moved on by hand after that: it settles, and stays.
+    await page.mouse.wheel({ deltaY: 240 });
+    await sleep(9500);
+    const c = await page.evaluate(() => window.__story.state());
+    ok(!c.playing && c.Ps > b.Ps, `...and moved on by hand after a pause it stays where it settles (${c.Ps.toFixed(2)})`);
+    await page.keyboard.press("k");
+    ok(await until(() => window.__story.state().playing, 3), "...until Play is pressed");
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+    // Less motion asked for: never.
+    const calm = await through(true);
+    await calm.page.evaluate((P) => window.__story.jump(P), LET_GO);
+    await sleep(8000);
+    const d = await calm.page.evaluate(() => window.__story.state());
+    ok(!d.playing && Math.abs(d.Ps - LET_GO) < 0.001, "less motion asked for: it stands there too");
+    await calm.browser.close();
+  },
+
+  async ends() {
+    const { browser, page, errs } = await through();
+    const { rests } = await page.evaluate(() => window.__story.state());
+    const from = env.FULL ? LET_GO : rests[rests.length - 4];
+    await page.evaluate((P) => window.__story.jump(P), from);
+    const t0 = Date.now();
+    const there = await page.waitForFunction((end) => window.__story.state().Ps > end - 0.002 && !window.__story.state().playing, { timeout: (env.FULL ? 190 : 60) * 1000, polling: 60 }, rests[rests.length - 1]).then(() => true, () => false);
+    const s = (Date.now() - t0) / 1000;
+    const L = await page.evaluate(() => window.__log.slice());
+    await sleep(6000);
+    const e = await page.evaluate(() => [window.__story.state(), document.documentElement.scrollTop]);
+    await sleep(1000);
+    const f = await page.evaluate(() => [window.__story.state(), document.documentElement.scrollTop]);
+    const P = L.filter((l) => l.playing).map((l) => l.Ps);
+    ok(there && P.every((x, i) => !i || x >= P[i - 1] - 1e-6), `let go at ${from} it goes on by itself, never back, and is at the end after ${s.toFixed(0)} s`);
+    ok(!e[0].playing && !f[0].playing && e[1] === f[1], "it stops there");
+    const gaps = L.slice(1).map((l, i) => l.now - L[i].now);
+    const long = gaps.map((g, i) => [g, L[i].Ps]).filter((g) => g[0] > 40).sort((a, b) => b[0] - a[0]).slice(0, 6);
+    console.log(`  frames on the way: gaps ${spread(gaps, 1)} ms, ${gaps.filter((g) => g > 25).length} of ${gaps.length} over 25${long.length ? `; the longest: ${long.map(([g, P]) => `${g.toFixed(0)} at P ${P.toFixed(2)}`).join(", ")}` : ""}`);
     ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
     await browser.close();
   },

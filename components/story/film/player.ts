@@ -1,6 +1,6 @@
 import type { PartId } from "@/content/story";
 import { film } from "../store";
-import { FILM_LEN, capAt, paceAt } from "../timeline";
+import { FILM_LEN, byNight, capAt, paceAt } from "../timeline";
 import { Camera, type Step } from "./camera";
 import { Creep, Lean, share } from "./creep";
 import { Projector } from "./decode";
@@ -88,6 +88,8 @@ const WIDE = 2000;
 const ABLE = 8;
 const KINDLE = 0.7;
 const QUENCH = 0.25;
+/** (When the film goes on by itself it gets going slowly, and both, the sharp still and the true light, take that much longer to go.) */
+const GENTLY = 2.5;
 const BEYOND = 6;
 const HUSH = 0.7;
 const HUSHED = 0.3;
@@ -516,12 +518,13 @@ export class Player {
     if (Math.abs(t0 - this.t0) > 1.5) this.creep.cut();
     this.t0 = t0;
     const moving = Math.abs(pace) > 0.03;
+    // (By night, when nobody moves it, nothing moves: "It only runs while you do." By day it drifts a little.)
     // (On the start screen the lamp is what lives. Where there is a sharp still of a rest, or the lamp in the hand can light it, the film stands on that very picture.)
     const pin = (this.pin = n.t === null ? (this.stills?.at(reel.frame(t0)) ?? -1) : -1);
     const lampAt = (this.lampAt = n.t === null ? (this.lamps?.at(reel.frame(t0)) ?? -1) : -1);
     const on = pin >= 0 ? this.stills!.frame(pin) : lampAt >= 0 ? this.lamps!.frame(lampAt) : -1;
     const stand = on >= 0 ? reel.time(on) - t0 : null;
-    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, n.halted ? 0 : reel.creep(t0), t0, reel.length - t0, stand);
+    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, n.halted || byNight(n.P) ? 0 : reel.creep(t0), t0, reel.length - t0, stand, pace);
     const t = Math.min(reel.length, Math.max(-reel.before, t0 + drift));
     const x = reel.frame(t);
     const from = this.x < 0 ? x : this.x;
@@ -713,7 +716,7 @@ export class Player {
     const fine = i >= 0 ? stills.get(i) : null;
     if (!fine) return void (this.clear = l.clear = 0);
     const on = rest && this.pin >= 0 && this.kind === "film" && !this.was && this.at === stills.frame(i);
-    this.clear = n.freeze ? (on ? 1 : 0) : clamp01(this.clear + (on ? dt / CLEAR : -dt / UNCLEAR));
+    this.clear = n.freeze ? (on ? 1 : 0) : clamp01(this.clear + (on ? dt / CLEAR : -dt / (film.playing ? GENTLY * UNCLEAR : UNCLEAR)));
     // (It is of one picture only. The further the film has gone from it, the less it may be seen.)
     const gone = (Math.abs(x - stills.frame(i)) * stills.stride(i)) / 2;
     if (!on) this.clear = Math.min(this.clear, clamp01(1 - gone));
@@ -751,7 +754,7 @@ export class Player {
     if (!lit) return void (this.truth = 0);
     const on = able && rest && this.lampAt >= 0 && this.kind === "film" && !this.was && this.at === lamps.frame(i);
     const dark = this.truth === 0;
-    this.truth = n.freeze ? (on ? 1 : 0) : clamp01(this.truth + (on ? dt / KINDLE : -dt / QUENCH));
+    this.truth = n.freeze ? (on ? 1 : 0) : clamp01(this.truth + (on ? dt / KINDLE : -dt / (film.playing ? GENTLY * QUENCH : QUENCH)));
     if (!on) this.truth = Math.min(this.truth, clamp01(1 - Math.abs(x - lamps.frame(i)) / BEYOND));
     const { cx, cy, hx, hy } = pic!.view;
     l.keep = lamps.hold(i, cx + (l.lx * 2 - 1) * hx, cy + (l.ly * 2 - 1) * hy, dark || n.freeze ? null : dt, l.held, l.lens);

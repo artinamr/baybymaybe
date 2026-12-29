@@ -276,6 +276,18 @@ going by in hard flickers of light (138 to 140 s).
 5. The film into `public/story`, `.gitignore`, the commit, the last checks, the
    last report to the coordinator.
 
+## For the sound
+
+(One line for every change in `run.ts`, `tally.ts`, `script.ts` or `clock.ts` that the score would feel. The score itself,
+`audio.ts` and `film-sound.mjs`, belongs to the branch `story/sound` since 29 December, cut from 1446a41.)
+
+- 29 December, 20:20. From P 15.38 on ("Let go of the wheel.") the film goes on by itself when the reader lets go:
+  `film.playing` turns true there without anybody pressing Play, after 2.4 s at the first rest and after the rest's own hold
+  at every later one, and `events` says "playing" as it does for Play. A touch of the wheel turns it false again.
+- The same day. By night (P under 15.2) a film that stands really stands: the second of film the score is given (`tally.t`,
+  the player's `t`) no longer drifts back and forth at a rest there. By day it drifts as before, up to half a second each way.
+- Names, meaning and order of the calls are as they were.
+
 ## Rules that hold
 
 - Work only in `C:/Nerodyn/wt/story` and `C:/Nerodyn/story-film/player`. Commit

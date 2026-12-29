@@ -29,7 +29,7 @@ const { Reel } = await film("film/reel");
 const { STRAIGHT, Sway } = await film("film/sway");
 const { COUNTS, SECONDS, at, minuteAt } = await film("film/script");
 const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
-const { CARDS, FACT_DELAY, FILM_LEN, RESTS, SPANS, cardOn, dwellAt, journey, said, travelDuration } = await film("timeline");
+const { CARDS, FACT_DELAY, FILM_LEN, LETS_GO, LET_GO, RESTS, SPANS, byNight, cardOn, dwellAt, journey, said, travelDuration } = await film("timeline");
 const { CHAPTERS, DOOR } = await import(new URL("content/story.ts", root).href);
 
 let fails = 0;
@@ -78,6 +78,29 @@ const DT = 1 / 60;
   let past = 0;
   for (let i = 0; i < 1200; i++) past = Math.max(past, e.step(DT, false, 1, 50, 50, 0.011));
   ok(Math.abs(e.x - 0.011) < 1e-6 && past < 0.0111, "at a still it stands on the still's own picture");
+  // By day the film goes on by itself after a while, wherever the drift is just then: it takes that up, and never runs backwards.
+  let back = 0, least = 1, left = 0;
+  for (let hold = 1.8; hold < 14; hold += 0.4) {
+    const g = new Creep();
+    let x = 0, t0 = 0, pace = 0;
+    for (let i = 0; i < hold * 60; i++) x = g.step(DT, false);
+    const own = Math.min(0, g.v);
+    for (let i = 0; i < 180; i++) {
+      const k = Math.min(1, (i * DT) / 1.2);
+      const v = 1.2 * k * k * (3 - 2 * k);
+      t0 += v * DT;
+      pace = v;
+      const y = t0 + g.step(DT, pace > 0.03, 1, Infinity, Infinity, null, pace);
+      // (The breath may just be on its way back, a fifth of a second of film a second at most: it is never more than that.)
+      if (pace > 0.03) {
+        back = Math.min(back, (y - x) / DT - own);
+        if (k >= 1) least = Math.min(least, (y - x) / DT / v);
+      }
+      x = y;
+    }
+    left = Math.max(left, Math.abs(g.x));
+  }
+  ok(back > -0.02 && left < 0.02 && least > 0.35, `the film goes on by itself, wherever the drift is: it takes that up without ever going back for it (${Math.abs(back).toFixed(3)}); after three seconds ${left.toFixed(3)} s is left of it, and under way the picture never goes slower than ${(least * 100).toFixed(0)}% of the film`);
 }
 {
   // The picture leans by itself, as if whoever holds the camera breathed; and is straight again soon after it moves on.
@@ -362,6 +385,31 @@ if (doc) {
   for (let i = 0; i < RESTS.length; i++) ms += dwellAt(RESTS[i]) * 1000 + (i ? travelDuration(RESTS[i - 1], RESTS[i]) : 0);
   const long = ["one", "two", "three", "four", "five", "six"][Math.round(ms / 60000) - 1];
   ok(long === "five" && ms <= 300000 && DOOR.kicker.includes(`${long}-minute`), `it plays by itself in ${(ms / 60000).toFixed(2)} minutes, and says so at the start ("${DOOR.kicker}")`);
+}
+
+/* ---- "Let go of the wheel." ---- */
+{
+  // By night it stands when the reader stops; from the open hands on it goes on by itself.
+  const i = RESTS.indexOf(LET_GO);
+  const card = CARDS.find((c) => c.id === "turn" && c.part === "main");
+  ok(i > 0 && !byNight(LET_GO) && byNight(RESTS[i - 1]) && card && cardOn(card, LET_GO), `it goes on by itself from the rest where "${said(CHAPTERS.find((c) => c.id === "turn"), "main").title}" stands (${LET_GO}), and from none before it`);
+  let ms = LETS_GO * 1000;
+  for (let k = i; k < RESTS.length - 1; k++) ms += (k > i ? dwellAt(RESTS[k]) * 1000 : 0) + travelDuration(RESTS[k], RESTS[k + 1]);
+  ok(RESTS.slice(i, -1).every((r) => dwellAt(r) > 1.5), `every rest after it has a time of its own; to the end of the film it takes ${(ms / 60000).toFixed(2)} minutes`);
+  // The start out of standing still: how far, how fast, how much faster from one frame to the next.
+  const dur = travelDuration(LET_GO, RESTS[i + 1]);
+  for (const [name, ends, most] of [["out of the open hands", 1200, 0.03], ["from any other rest", undefined, 0.045]]) {
+    let was = 0, v = 0, jerk = 0, lo = 0;
+    for (let f = 1; f * 1000 * DT <= dur; f++) {
+      const x = journey((f * 1000 * DT) / dur, dur, ends);
+      const nv = x - was;
+      lo = Math.min(lo, nv);
+      jerk = Math.max(jerk, Math.abs(nv - v));
+      [was, v] = [x, nv];
+    }
+    const top = 1 / (1 - Math.min(0.4, (ends ?? 800) / dur)) / ((dur / 1000) * 60);
+    ok(lo >= 0 && jerk / top < most && Math.abs(journey(1, dur, ends) - 1) < 1e-9 && journey(0, dur, ends) === 0, `${name} it starts and lands softly: at most ${((jerk / top) * 100).toFixed(1)}% of its speed more from one frame to the next`);
+  }
 }
 
 /* ---- time to read, when it plays by itself ---- */

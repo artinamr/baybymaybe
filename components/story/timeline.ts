@@ -138,6 +138,16 @@ export function dwellAt(P: number): number {
 }
 
 /**
+ * "It only runs while you do." By night the film moves while the reader moves it, and stands when they stop. Then "Let
+ * go of the wheel.": from those open hands on it goes on by itself, whenever they do. Nothing says so; whoever does
+ * what the film tells them finds out. (clock.ts)
+ */
+export const LET_GO = 15.38;
+/** Seconds it stands there first: five words to read, and the time to take a hand away. (At every later rest: its own hold.) */
+export const LETS_GO = 2.4;
+export const byNight = (P: number) => P < LET_GO - 0.18;
+
+/**
  * What a card says. (Where a chapter has a "second" card, the sentences of the line under its title are dealt
  * out: the first stands under it, and the others follow as beats of their own.)
  */
@@ -185,10 +195,10 @@ export function travelDuration(from: number, to: number): number {
   return Math.max(1200, distance * seconds * 1000 - Math.max(0, distance - 1) * 900);
 }
 
-/** ...and how far it has come, `k` of the way through its time: gently off, then at one steady pace, and gently in. */
-export function journey(k: number, ms: number): number {
+/** ...and how far it has come, `k` of the way through its time: gently off, then at one steady pace, and gently in (`ends`: the milliseconds each takes). */
+export function journey(k: number, ms: number, ends = 800): number {
   // (The share of the time each end takes.)
-  const r = Math.min(0.4, 800 / ms);
+  const r = Math.min(0.4, ends / ms);
   const end = (x: number) => r * x * x * x * (1 - x / 2);
   const way = k < r ? end(k / r) : k > 1 - r ? 1 - r - end((1 - k) / r) : k - r / 2;
   return way / (1 - r);

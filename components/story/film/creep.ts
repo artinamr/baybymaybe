@@ -16,6 +16,8 @@ export const CREEP_WAIT = 0.6;
 export const CREEP_REACH = 0.5;
 /** Seconds for one breath: there, back, and there again. */
 export const CREEP_TURN = 15;
+/** It has drifted ahead, and now the film goes on the same way: the film takes that up, never backwards, using so much of its speed. */
+const TAKEN = 0.6;
 
 /**
  * ...and the camera breathes with it: the picture leans a little, near against
@@ -87,8 +89,9 @@ export class Creep {
    * much of the drift this moment of the film allows (0..1). `before`, `after`:
    * seconds of film there are on each side. `stand`: it stays just there (as
    * far from where the film is: a hair), for there is a still of that picture.
+   * `pace`: how fast the film goes, in seconds of it a second.
    */
-  step(dt: number, moving: boolean, reach = 1, before = Infinity, after = Infinity, stand: number | null = null): number {
+  step(dt: number, moving: boolean, reach = 1, before = Infinity, after = Infinity, stand: number | null = null, pace = 0): number {
     this.still = moving ? 0 : this.still + dt;
     const on = this.still - CREEP_WAIT;
     let to = moving ? 0 : (stand ?? 0);
@@ -97,7 +100,12 @@ export class Creep {
       const hi = Math.min(CREEP_REACH * reach, after);
       to = smooth(on / 3) * ((lo + hi) / 2 + ((hi - lo) / 2) * Math.sin((2 * Math.PI * on) / CREEP_TURN));
     }
+    const x = this.s.x;
     spring(this.s, to, moving ? 3.2 : 2, dt);
+    if (moving && x * pace > 0 && (this.s.x - x) * pace < 0 && Math.abs(this.s.x - x) > TAKEN * Math.abs(pace) * dt) {
+      this.s.v = -TAKEN * pace;
+      this.s.x = x + this.s.v * dt;
+    }
     return this.s.x;
   }
 }

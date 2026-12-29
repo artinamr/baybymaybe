@@ -1,5 +1,5 @@
 import Lenis from "lenis";
-import { FILM_LEN, RESTS, capAt, dwellAt, journey, travelDuration } from "../timeline";
+import { FILM_LEN, LETS_GO, LET_GO, RESTS, capAt, dwellAt, journey, travelDuration } from "../timeline";
 import { events, film } from "../store";
 import { spring } from "./ease";
 
@@ -21,6 +21,8 @@ const WEIGHT = 4.2;
  * at. The arrow keys, space and page keys step between frames (while it plays,
  * space is pause); a drag on the picture scrolls it. Any input of yours stops
  * the playing.
+ * By night it stands when you stop. From "Let go of the wheel." on it goes on by
+ * itself when you do (`goes`): that is what the film is about, felt in the hand.
  * (The way in from the start screen plays by itself: until it is over the page
  * is held, and then the film goes on from it at the speed it had.)
  * When the footage can't keep up, the picture asks the clock to wait a little
@@ -34,7 +36,7 @@ export class Clock {
   private cap = capAt(0);
   private lastInput = -1e9;
   private dir = 1;
-  private auto: { phase: "hold" | "move"; t0: number; from: number; to: number; dur: number; until: number } | null = null;
+  private auto: { phase: "hold" | "move"; t0: number; from: number; to: number; dur: number; until: number; ends?: number } | null = null;
   private gliding = false;
   private drag: { y: number; moved: boolean } | null = null;
   private touching = false;
@@ -48,9 +50,19 @@ export class Clock {
   used = false;
   /** The reader paused it on its way from one composed frame to the next: it stands right there until they move it. */
   halted = false;
+  /** ...and a pause of their own is one: it never goes on by itself again, until they press Play. */
+  private paused = false;
+  /** By day: the composed frame it stands on with nobody holding it, and until when. */
+  private stood: { at: number; until: number } | null = null;
+  /** What a part of the picture is, is being read (its label is open): the film waits. */
+  reading = false;
+  private last = 0;
 
-  /** `settles`: at rest it goes on to the nearest composed frame (look-dev: it stays where it was put). */
-  constructor(private settles = true) {}
+  /** `settles`: at rest it goes on to the nearest composed frame. `alone`: from the open hands on, by itself to the end. (Look-dev: it stays where it was put.) */
+  constructor(
+    private settles = true,
+    private alone = true
+  ) {}
 
   /** Behind the door: what scrolls the page, made and held. (It measures the whole page: not in the click that starts the film.) */
   prepare() {
@@ -75,6 +87,7 @@ export class Clock {
       this.lastInput = performance.now();
       this.gliding = this.opening = this.halted = false;
       this.used = true;
+      this.stood = null;
       if (film.playing) this.pause();
     };
     const wheel = (e: WheelEvent) => {
@@ -213,6 +226,17 @@ export class Clock {
   /** Once per frame (`now`: the frame's own time, in milliseconds). */
   update(dt: number, now: number) {
     const lenis = this.lenis;
+    // (While the page was away, in another tab or held up, no time went by for the film.)
+    const lost = this.last ? now - this.last - dt * 1000 : 0;
+    this.last = now;
+    if (lost > 100) {
+      this.lastInput += lost;
+      if (this.stood) this.stood.until += lost;
+      if (this.auto) {
+        this.auto.t0 += lost;
+        this.auto.until += lost;
+      }
+    }
     if (lenis) lenis.raf(now);
     const scrollY = lenis ? lenis.scroll : window.scrollY;
     this.P = Math.max(0, (scrollY - this.top) / film.vh);
@@ -267,8 +291,25 @@ export class Clock {
         lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
       }
     }
+    this.goes(now);
     film.P = this.P;
     film.Ps = this.Ps;
+  }
+
+  /**
+   * "Let go of the wheel." From there on, once it has stood its time on a composed frame and nobody has touched it since,
+   * it goes on by itself. (Never for a reader who asked for less motion, or who paused it.)
+   */
+  private goes(now: number) {
+    const at = RESTS.find((r) => Math.abs(r - this.P) < 0.012) ?? -1;
+    const free = this.alone && film.started && !film.reduced && !film.playing && !this.paused && !this.held && !this.gliding && !this.touching && !this.drag;
+    if (!free || at < LET_GO || at > FILM_LEN - 0.05 || Math.abs(this.P - this.Ps) > 0.003) {
+      this.stood = null;
+      return;
+    }
+    if (this.stood?.at !== at) this.stood = { at, until: now + 1000 * (at === LET_GO ? LETS_GO : dwellAt(at)) };
+    if (this.reading) this.stood.until = Math.max(this.stood.until, now + 1000);
+    if (now >= this.stood.until) this.play(true);
   }
 
   /**
@@ -324,13 +365,13 @@ export class Clock {
     this.sp.x = P;
     this.sp.v = 0;
     this.P = this.Ps = P;
-    this.halted = false;
+    this.halted = this.gliding = this.opening = false;
     this.lastInput = performance.now();
   }
 
   goto(P: number) {
     this.pause();
-    this.halted = false;
+    this.halted = this.opening = false;
     const lenis = this.lenis;
     if (!lenis) return;
     const d = Math.abs(P - this.P);
@@ -351,13 +392,16 @@ export class Clock {
 
   /* ---- playing like a film -------------------------------------------------- */
 
-  play() {
+  /** (`itself`: nobody asked, it has stood long enough. Out of the open hands it comes a little more gently still.) */
+  play(itself = false) {
     if (!this.lenis || film.playing) return;
     if (this.P >= FILM_LEN - 0.05) this.goto(0);
     film.playing = this.used = true;
     this.halted = false;
+    this.stood = null;
+    if (!itself) this.paused = false;
     const now = performance.now();
-    this.auto = { phase: "hold", t0: now, from: this.P, to: this.P, dur: 0, until: now + 600 };
+    this.auto = { phase: "hold", t0: now, from: this.P, to: this.P, dur: 0, until: now + (itself ? 0 : 600), ends: itself && Math.abs(this.P - LET_GO) < 0.02 ? 1200 : undefined };
     events.emit("playing", true);
   }
   pause() {
@@ -376,6 +420,7 @@ export class Clock {
   halt() {
     if (!film.playing) return;
     this.pause();
+    this.paused = true;
     this.halted = !RESTS.some((r) => Math.abs(r - this.P) < 0.02);
   }
   toggle() {
@@ -409,11 +454,12 @@ export class Clock {
       // (The picture is waiting for footage: so does the journey.)
       a.t0 += dt * 1000 * film.wait;
       const k = Math.min(1, Math.max(0, (now - a.t0) / a.dur));
-      const P = a.from + (a.to - a.from) * journey(k, a.dur);
+      const P = a.from + (a.to - a.from) * journey(k, a.dur, a.ends);
       lenis.scrollTo(this.y(P), { immediate: true, force: true });
       if (k >= 1) {
         a.phase = "hold";
         a.until = now + dwellAt(a.to) * 1000;
+        a.ends = undefined;
       }
     }
   }
