@@ -31,7 +31,8 @@ STATE = os.path.join(ROOT, "state.json")
 MACHINES = 10
 MINUTES = 318                  # a machine takes no new picture after this long
 GUESS = 7.0                    # minutes a picture, until it is known
-HOW = "w=1920 spp=14 ss=1.5 plates=1 z=1"
+HOW = "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1"        # (kept as large as they are drawn: 2880 x 1620)
+SIZE = (1620, 2880)
 
 
 def sh(*a, cwd=TREE, **k):
@@ -118,6 +119,8 @@ def bring(s, i):
     """What a run has drawn, checked and put away."""
     import cv2
 
+    import keep
+
     r = s["runs"][i]
     a = json.loads(sh("gh", "api", f"repos/{REPO}/actions/runs/{r['run']}/artifacts?per_page=100").stdout or "{}").get("artifacts", [])
     tmp = os.path.join(ROOT, "tmp", i)
@@ -140,15 +143,18 @@ def bring(s, i):
 
     def check(p):
         n = os.path.basename(p)[:-4]
-        im = cv2.imread(p, cv2.IMREAD_UNCHANGED)
+        try:
+            im = keep.read(p)
+        except (OSError, ValueError, TypeError):
+            im = None
         z = cv2.imread(p[:-4] + ".z.png", cv2.IMREAD_UNCHANGED)
-        if n not in names or im is None or z is None or im.shape[:2] != (1080, 1920) or im.dtype.name != "uint16" or im.max() == im.min():
+        if n not in names or im is None or z is None or im.shape[:2] != SIZE or im.max() - im.min() < 0.05:
             return n, False
-        for q in (".z.png", ".png"):
+        for q in (".z.png", p[-4:]):
             os.replace(p[:-4] + q, os.path.join(ROOT, "plates", n + q))
         return n, True
 
-    fs = [os.path.join(d, f) for d, _, g in os.walk(tmp) for f in g if f.endswith(".png") and not f.endswith(".z.png")]
+    fs = [os.path.join(d, f) for d, _, g in os.walk(tmp) for f in g if f.endswith((".png", ".jxl")) and not f.endswith((".z.png", ".tmp.jxl"))]
     with ThreadPoolExecutor(4) as ex:
         for n, o in ex.map(check, fs):
             (good if o else bad).append(n)

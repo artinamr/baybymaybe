@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 15:50 NZDT)
+# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 17:00 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -47,16 +47,15 @@ Night (0 to 88): an old black factory; every tile is a customer's job; one with 
 The words are in the site's `content/story.ts` (unchanged but for one beat: "What it can't answer, it hands to you."). When each stands: `film/cards.py`; the player keeps the same. They stand at the upper left (the 3:12am one at the lower left).
 Where things are and when: `film/timeline.py`, `film/newline.py` (`B`), `film/storm.py`, `film/camera.py`.
 
-## Where it stands (29 Dec, 15:50)
-- The film is complete from the way in to the sea, in stills and in motion. It has been watched as a moving preview (jobs m2: all of it; g2: 90 to 160 s with the tree and its year).
-- DONE since the morning: the violet tree and its year; the person's new set (hands, cloth, letting go; published 13:55); "Get a quote" on the phone (the owner: "free" isn't the best word there); rounder curves everywhere (`fair`, `lathe`, `extrude`, `sweep`, `shade`: straight reflections on flat faces), the drive's posts, the black line over the open door.
-- DONE after job r2 was sent (so NOT in r2's pictures), local commits 97a6a78 and 600b0c7: lamps 2 and 3 go up out of the way of the night's words (27 to 45 s); the last evening sun climbs over the person exactly as they press the lamp (150.0); the new line rises as one long bow (`_late`, a soft maximum, no hard corners); large petals pass the one who walks out on the left or right and never at the lens (`past` in sims/breeze.py); develop.py puts a grain of noise into the eight bits (no steps in smooth walls); the ring for the little table opens from its middle; finer rings along the belts' side frames.
-- Jump check run again over 26.8 to 30.2, 41.4 to 45 and 92.4 to 97.4 s: the same as before the changes, nothing new.
-- The owner's folder for full quality pictures: `C:\Nerodyn\Story film pictures` ("Checking (stills)/Round n ..." with `python tools/gallery.py stills <dir> "Round 2, ..."`; "Final film, every frame" fills itself through tools/rollout.py).
-- GOING ON: job r2 (run 52427871981, sent 14:47): 105 moments of the whole film at final quality; comes back to `farm/r2`. Look at 159.5 first (the gold line's ray-cast node had never been drawn on a machine), then every one at full size.
-- With the helpers: the person's side step to the table at 148.8 to 149.6 s (two small steps, not one wide one); the player's third stream (HEVC 10-bit beside AV1 10-bit and H.264), no file over 90 MB, all of `public/story` under 400 MB.
-- NEXT: (1) judge r2, copy it to the owner's folder as Round 2, mend; (2) a new moving preview of everything (640 wide, 8 samples, depth, 30 a second), watch it, measure flashes, contrast, jumps (`tool=jolts` over all); (3) two or three one-second stretches of real final frames at 60 a second (the first run of `rollout.py`), looked at in motion; (4) then the real drawing: farm/final brought up to date (its own commit "Film: F01" makes it a real merge: farm/film's side), all of `final/order.txt` (the rest of 0 to 9601 and `way` must still be added), `rollout.py step` again and again; the start screen (`door=0:65`) and the 34 rest stills (2880 wide) as jobs of their own.
-- The final driver has been REHEARSED (6 pictures, 2 machines, everything arrived, developed, copied to the owner's folder, kept small); its pictures were taken out again. `final/order.txt` is the real order. The first real run may be named F01 again like the rehearsal: check that the new one is fetched.
+## Where it stands (29 Dec, 17:00)
+- The film is complete from the way in to the sea, in stills and in motion. Job r2 (105 moments of the whole film at final quality, `farm/r2`, developed in `out/r2`) is back and EVERY picture has been judged at size: excellent; the owner has them as Round 2 in `C:\Nerodyn\Story film pictures`.
+- Mended because of r2 (not in r2's pictures; commits 97a6a78, 600b0c7, 20dc8ff, 4718b2b): lamps 2 and 3 clear of the words; the evening sun timed to the lamp; the line rises as one bow; the table's ring opens from its middle; a new photo on the phone with real hills and a deeper sky; the pale box on the evening floor (the mirror image of the fill light `ev.fill`: `visible_glossy = False`); the picked time "Wed 2pm" shines white (it was 2.8 to 1); **the violet is #5B3DF0 again by day** (`v` in newline.pose: 0.72 of the light by day, all of it by night and in the evening; the day's grade had moved since INDIGO was set).
+- The person's last set: published 16:16:39 (small natural steps to the lamp, 147.9 to 149.6). Their files stay as they are from now on.
+- GOING ON: job p3 (run 52443513680, sent 16:46): the whole film as a moving preview, 640 wide, 8 samples, depth, 30 a second, -4 to 160 s, comes back to `farm/p3` at about 20:00.
+- NEXT: (1) watch p3 as strips with words, measure flashes and contrast, give it to the player; (2) jumps over everything (`tool=jolts`); (3) two or three one-second stretches of real final frames at 60 a second as the first run of `rollout.py`, looked at in motion; (4) then the real drawing: farm/final brought up to date (its own commit "Film: F01" makes it a real merge: farm/film's side), all of `final/order.txt` (the rest of 0 to 9601 and `way` must still be added), `rollout.py step` again and again; the start screen (`door=0:65`) and the 34 rest stills (2880 wide) as jobs of their own.
+- The samples: 14 at ss=1.5 is enough (true-size crops of the press, the heap, the tree and the evening floor are clean).
+- With the player helper: the encoder that reads the plates, the third stream (HEVC 10-bit beside AV1 10-bit and H.264), no file over 90 MB, all of `public/story` under 400 MB.
+- The final driver has been REHEARSED (6 pictures, 2 machines, everything arrived, developed, copied to the owner's folder, kept small); its pictures were taken out again. The first real run may be named F01 again like the rehearsal: check that the new one is fetched.
 
 ### Known and left as it is
 - Bars of light passing while the camera moves (99.7, 103.6 to 105.3, 106.8, 118.5, 131.4 s): counted point by point 4 to 5 changes a second, but as a whole under 3; they read as one movement.
@@ -69,7 +68,7 @@ Where things are and when: `film/timeline.py`, `film/newline.py` (`B`), `film/st
 - Sam's fall: number 081 of 160 real falls (tools/falls.py), in film/data/end.npz; `sam.clock(t)` is the simulation's time.
 - The storm: `film/sims/jostle.py` makes every tile within 15 m of the lens a body. Run again if the storm, the heaps or the camera between 86 and 97 s change: `python tools/bl.py tools/stormdump.py -- C:/Nerodyn/story-film/out/storm_in.npz`, then `python film/sims/jostle.py`.
 - Heaps are poured (sims/heap.py), the last seven come down for real (sims/ends.py), long drifts tools/under.py.
-- Grades (film/look.py): night 1.50/1.68/1.14; day cev -0.80, contrast 1.43, sat 1.18, cool shade (0.940,0.982,1.085). Indigo (0.2727,0.1386,1.6199) shows #5B3DF0 with it.
+- Grades: film/look.py (`_DAY` cev -0.18, contrast 1.34, sat 1.18, cool shade (0.880,0.972,1.150); `_LATE`; night 1.50/1.68/1.14). INDIGO (0.2727,0.1386,1.6199) at 0.6 to 0.72 of its light shows #5B3DF0 with the day's grade: change the grade and this must be looked at again.
 - `sample_clamp_direct` 12 by night, 5 by day (shot.py): no steps on edges before very bright things.
 - The evening's picture outside the door is toned by tools/eveningtone.py from out/evening_full.exr.
 - The second lamp goes up out of the picture at 13.0 to 15.2 (it hung behind words); the empty board wakes with a ripple of flaps from -1.75 to -0.35.

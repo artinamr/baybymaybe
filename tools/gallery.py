@@ -40,7 +40,7 @@ def film():
 
     os.makedirs(FILM, exist_ok=True)
     os.makedirs(LOOK, exist_ok=True)
-    r = subprocess.run([sys.executable, os.path.join(HERE, "develop.py"), PLATES, FILM], env={**os.environ, "ONLY_NEW": "1"}, capture_output=True, text=True, encoding="utf8")
+    r = subprocess.run([sys.executable, os.path.join(HERE, "develop.py"), PLATES, FILM], env={**os.environ, "ONLY_NEW": "1", "JPEG": "92"}, capture_output=True, text=True, encoding="utf8")
     print((r.stdout.strip().splitlines() or r.stderr.strip().splitlines() or ["?"])[-1], "new in", FILM)
 
     def small(f):

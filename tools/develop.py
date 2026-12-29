@@ -34,7 +34,16 @@ def grade_at(t):
 
 
 def read16(path):
-    """A plate as 0..1 (kept as png or, smaller, as jxl)."""
+    """
+    A plate as 0..1, red green blue (png or jxl, whatever its size: the film's are 2880 x 1620), its light held
+    against the three plates before and after it (steady.py), as many of them as are there.
+    """
+    import steady
+    return steady.held(path)
+
+
+def raw16(path):
+    """The plate just as it was drawn."""
     import keep
     return keep.read(path)
 
@@ -63,14 +72,16 @@ if __name__ == "__main__":
         fs = [f for f in fs if not os.path.exists(os.path.join(out, f[:-4] + ".jpg"))]
 
     def one(f):
-        a = develop(read16(os.path.join(src, f)), when(f[:-4]))
+        a = develop((read16 if os.environ.get("HELD") else raw16)(os.path.join(src, f)), when(f[:-4]))
         if h and a.shape[0] != h:
             import cv2
             a = np.clip(cv2.resize(a.astype(np.float32), (h * 16 // 9, h), interpolation=cv2.INTER_AREA if h < a.shape[0] else cv2.INTER_LANCZOS4), 0, 1)
         # (Down to 8 bits with a grain of noise, less than one step: a dark wall fades without a stair in it.)
         r = np.random.default_rng(int(re.sub(r"\D", "", f) or 0)).random(a.shape, dtype=np.float32)
         im = Image.fromarray(np.minimum(a * 255 + r, 255).astype(np.uint8))
-        im.save(os.path.join(out, f[:-4] + ".jpg"), quality=95, subsampling=0)
+        # (JPEG=92 for the ten thousand of the owner's folder: a megabyte each at 2880 wide.)
+        q = int(os.environ.get("JPEG", 95))
+        im.save(os.path.join(out, f[:-4] + ".jpg"), quality=q, subsampling=0 if q > 93 else 2, optimize=True)
 
     with ThreadPoolExecutor(3) as ex:
         list(ex.map(one, fs))

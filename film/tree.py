@@ -355,6 +355,7 @@ class Tree:
         foot, way, flat = (Z[k].astype(float) for k in ("foot", "way", "flat"))
         self.foot = foot
         n = len(foot)
+        self.off = Z["off"] if "off" in Z else np.zeros(n, bool)      # (sims/tree/trim.py: places whose limb is gone; they keep their numbers)
         rng = np.random.default_rng(12)
         # --- a place's own delay in every season: from the outside and the top in, and from the left over to the right
         out = foot - np.array([0, 0, 5.0])
@@ -375,7 +376,7 @@ class Tree:
         d = 0.28 * wn + 0.42 * o + np.array([0, 0, 0.72]) + rng.normal(size=(n, 3)) * 0.20
         Q = quats(_basis(d, rng.random(n) * 6.283))
         tone = np.clip(0.5 + 0.20 * patch + rng.normal(size=n) * 0.17, 0, 1)
-        size = L.K("tree.head", 1.12) * (0.78 + 0.50 * rng.random(n))
+        size = L.K("tree.head", 1.12) * (0.78 + 0.50 * rng.random(n)) * ~self.off
         self.heads = []
         for k in range(3):
             i = np.nonzero(self.has & (kind == k))[0]
@@ -392,7 +393,7 @@ class Tree:
         Y /= np.linalg.norm(Y, axis=1, keepdims=True) + 1e-9
         Q = quats(np.stack([X, Y, np.cross(X, Y)], -1))
         lk = rng.integers(0, 2, n)
-        self.lsize = np.clip(np.linalg.norm(way, axis=1), 0.17, 0.40) * L.K("tree.leaf", 0.86)
+        self.lsize = np.clip(np.linalg.norm(way, axis=1), 0.17, 0.40) * L.K("tree.leaf", 0.86) * ~self.off
         self.fronds = []
         for k in range(2):
             i = np.nonzero(lk == k)[0]
@@ -459,7 +460,12 @@ class Tree:
             b[:, 2] = self.floor_z(b)
             ok = (b[:, 2] > 0) & self.way_free(a, b)
             A.append(a[ok]), B.append(b[ok]), I.append(i[ok])
-        return np.concatenate(A)[:n], np.concatenate(B)[:n], np.concatenate(I)[:n]
+        A, B, I = np.concatenate(A)[:n], np.concatenate(B)[:n], np.concatenate(I)[:n]
+        # (Out of a limb that is gone nothing falls: those take the way of another.)
+        no, yes = np.flatnonzero(self.off[I]), np.flatnonzero(~self.off[I])
+        k = yes[np.arange(len(no)) * 7919 % len(yes)]
+        A[no], B[no], I[no] = A[k], B[k], I[k]
+        return A, B, I
 
     def falls(self, rng):
         c = self.c

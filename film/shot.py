@@ -7,6 +7,7 @@ RENDER FRAMES OF THE FILM. The same on the laptop and in the cloud:
 
 out: <frame>.jpg (graded, to look at), or with plates=1 <frame>.png (16 bit,
 log, before the grade) and <frame>.z.png (depth, a quarter size).
+THE FILM ITSELF: w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 pack=1, which is <frame>.jxl, 2880 x 1620.
 """
 import os
 import sys
@@ -20,6 +21,7 @@ import camera as CAM
 import comp as C
 import lib as L
 import look
+import pack as K
 import timeline as TM
 import world as WD
 
@@ -160,8 +162,13 @@ for name, t in todo:
         h_, w_ = x.shape[:2]
         x = x[int(PART[1] * h_):int(PART[3] * h_), int(PART[0] * w_):int(PART[2] * w_)]
     if PLATES:
-        C.write(done + ".tmp.png", C.smaller(C.log(x, **C.plate_gain(w.grade)), x.shape[1] * W // WR), 16)
-        os.replace(done + ".tmp.png", done)
+        y = C.log(x, **C.plate_gain(w.grade))
+        if "full" not in A:             # (full=1: the plate stays as large as it was drawn)
+            y = C.smaller(y, x.shape[1] * W // WR)
+        # (pack=1: kept as jxl, a tenth of the size; if that does not work, as png like before.)
+        if "pack" not in A or not K.pack(y, done[:-4] + ".jxl"):
+            C.write(done + ".tmp.png", y, 16)
+            os.replace(done + ".tmp.png", done)
         C.write(os.path.join(OUT, name + ".z.png"), C.depth_code(z, 480), 8)
     else:
         C.write(done, C.smaller(C.film(x, **w.grade), x.shape[1] * W // WR), quality=95 if DEPTH else 92)
