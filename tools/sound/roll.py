@@ -3,7 +3,7 @@ The score as it was played, to be looked at: a piano roll, the spectrogram under
 
     python roll.py <out.jpg> <file.wav> <file.json> [--from s] [--to s] [--film] [--w 1900] [--tall 420]
     python roll.py --levels <file.wav> <file.json>       how loud each scene is
-    python roll.py --clashes <file.json> [--from s] [--to s]      which notes sound together a semitone apart
+    python roll.py --clashes <file.json> [--from s] [--to s]      which notes rub: a half-tone apart, or that and octaves
 
 The WAV and the JSON are what tools/qa/film-sound.mjs writes (--wav, --notes). Times are real seconds since it began;
 --film: from and to are seconds of the film.
@@ -218,7 +218,8 @@ def main():
             for s1, e1, n1, i1, v1 in notes[i + 1 :]:
                 if s1 >= e0:
                     break
-                if abs(n0 - n1) % 12 not in (1, 11):
+                # (A half-tone, or one with octaves between: a seventh is a colour.)
+                if (max(n0, n1) - min(n0, n1)) % 12 != 1:
                     continue
                 long = min(e0, e1) - s1
                 T = times[min(len(times) - 1, max(0, int(s1 * 60)))]

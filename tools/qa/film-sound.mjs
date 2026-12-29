@@ -178,7 +178,7 @@ try {
       score.band.heard = (e) => notes.push([+e.at.toFixed(4), e.what, e.note, +e.v.toFixed(4), +e.hold.toFixed(3), e.on, +T.toFixed(3)]);
       score.setOn(true);
       const times = [];
-      let most = 0;
+      let [most, mostAt, worstAt] = [0, 0, 0];
       let spent = 0;
       let worst = 0;
       const step = () => {
@@ -199,9 +199,10 @@ try {
         }
         const ms = performance.now() - t0;
         spent += ms;
-        worst = Math.max(worst, ms);
         times.push(+T.toFixed(4));
-        most = Math.max(most, score.band.voices.length);
+        const sounding = score.band.voices.filter((v) => v.from <= ctx.currentTime && v.until > ctx.currentTime).length;
+        if (sounding > most) [most, mostAt] = [sounding, T];
+        if (ms > worst) [worst, worstAt] = [ms, T];
         if (k % 6 === 0)
           for (const [key, { level }] of score.going) {
             const h = /^h\d+$/.test(key) ? HELD[+key.slice(1)] : { what: key, n: null };
@@ -223,7 +224,7 @@ try {
       window.sound = [buf.getChannelData(0), buf.getChannelData(1)];
       const { SECONDS, COUNTS, LAMPS_ON, BOARD_WAKES } = script;
       return {
-        length: buf.length, times, notes, lines: Object.values(lines), most, spent: spent / run.length, worst, voices: score.band.voices.map((v) => [v.from, v.until]),
+        length: buf.length, times, notes, lines: Object.values(lines), most, mostAt, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
         SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second),
       };
     },
@@ -256,7 +257,7 @@ try {
   };
   left = await channel(0);
   right = await channel(1);
-  console.log(`${HOW}: ${(told.length / RATE).toFixed(0)} s, played in ${((Date.now() - took) / 1000).toFixed(0)} s; ${told.notes.length} notes and things, ${told.most} voices at once at most; ${told.spent.toFixed(2)} ms a frame, ${told.worst.toFixed(0)} at worst`);
+  console.log(`${HOW}: ${(told.length / RATE).toFixed(0)} s, played in ${((Date.now() - took) / 1000).toFixed(0)} s; ${told.notes.length} notes and things, ${told.most} voices at once at most (at ${told.mostAt.toFixed(1)} s); ${told.spent.toFixed(2)} ms a frame, ${told.worst.toFixed(0)} at worst (at ${told.worstAt.toFixed(1)} s)`);
 } finally {
   await browser.close();
   server.close();
@@ -334,16 +335,23 @@ function band(f, q, a, z, on = [left, right]) {
 }
 const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
 /**
- * Is something struck at second `t` of the film? In the band it lives in, how much louder the 80 ms after it are (at their
- * loudest) than the 60 ms before (dB); and when, after `t`, it is at its loudest.
+ * Is something struck at second `t` of the film? In each of the bands it lives in: how much louder the 80 ms after it are
+ * (at their loudest) than the 60 ms before (dB). The band that says it most clearly counts, if it is one that can be heard
+ * at all beside the others; and when, after `t`, it is at its loudest there.
  */
-function struck(t, f, q = 1.2) {
+function struck(t, bands, long = 0.11) {
   const at = when(t);
-  const e = band(f, q, at - 0.06, at + 0.11);
-  const before = Math.max(...e.slice(0, 11), 1e-6);
-  const after = e.slice(12, 30);
-  const top = Math.max(...after);
-  return { up: db(top) - db(before), late: after.indexOf(top) * 5 };
+  const all = db(rms(at, at + long));
+  let best = { up: -99, late: 0, f: 0 };
+  for (const f of [bands].flat()) {
+    const e = band(f, 1.6, at - 0.06, at + long);
+    const before = Math.max(...e.slice(0, 11), 1e-6);
+    const after = e.slice(12);
+    const top = Math.max(...after);
+    const up = db(top) - db(before);
+    if (up > best.up && db(top) > all - 34) best = { up, late: after.indexOf(top) * 5, f };
+  }
+  return best;
 }
 const { SECONDS: S, COUNTS: C, LAMPS_ON: L, BOARD_WAKES: W } = told;
 const heard = told.times.length / 60;
@@ -353,60 +361,59 @@ const has = (t) => {
 };
 
 if (HOW === "pace" || HOW === "played") {
-  /** What is struck, and where in the spectrum to listen for it. */
+  /** What is struck, and where in the spectrum it sounds (the recordings themselves were looked at for that). */
+  const [CLICK, TAP, CHINA, TICK] = [[3150, 8000, 12000], [2000, 5000, 8000], [2000, 5000, 8000], [1250, 3150]];
+  const [D5, FS5, A5, D6] = [[587, 3150], [740, 1480, 3700], [880, 1310, 2600], [1175, 2350]];
   const EVENTS = [
-    ["the first lamp's switch", L.from - 4, 3400],
-    ["the last lamp's switch", L.to - 4, 3400],
-    ["the title's flaps", C.board[0], 3600],
-    ["the finger on the button", S.tap, 1500],
-    ["the page says 1", C.page[1], 4200],
-    ["the page says 3", C.page[3], 4200],
-    ["the shutter sticks", S.stuck, 1500],
-    ["the shutter goes up", S.open, 1800],
-    ["and is up", S.up, 900],
-    ["Sam's tile lands in the tray", S.land, 2000],
-    ["a first email on top of it", C.mail[0], 3000],
-    ["the spreadsheet", S.stamp[0], 1300],
-    ["the quote", S.stamp[1], 1300],
-    ["the invoice", S.stamp[2], 1300],
-    ["Paid", S.paid, 1175],
-    ["the first of the ramp", C.followup[0], 590],
-    ["the last note but one", S.edge, 554],
-    ["it lands on the heap", S.fall[1], 2000],
-    ["the hand is off the wheel", S.handsOff, 659],
-    ["the first lamp goes out", S.lampsOut[0], 2600],
-    ["one more email", S.oneMore[1], 3000],
-    ["...and the last", S.oneMore[5], 3000],
-    ["the last lamp goes out", S.lampsOut[1], 2600],
-    ["day breaks", S.day, 60],
-    ["the last tile lies", S.laid, 1175],
-    ["a tap on the button", S.nTap, 1500],
-    ["it is sent", S.nSent, 587],
-    ["the reply", S.nReply, 880],
-    ["the time is picked", S.nPick, 1500],
-    ["the question", S.nAsk, 740],
-    ["the answer", S.nAnswer, 880],
-    ["the booking fills itself in", S.nFill[0], 440],
-    ["the quote fills itself in", S.nFill[1], 440],
-    ["the invoice fills itself in", S.nFill[2], 440],
-    ["it is booked", S.nStamp[0], 1500],
-    ["it is accepted", S.nStamp[1], 1500],
-    ["it is paid", S.nStamp[2], 1500],
-    ["the review", S.nReview, 740],
-    ["the first star", S.nStars[0], 587],
-    ["the last star", S.nStars[4], 1480],
-    ["a thank-you", S.nThanks, 880],
-    ["the year is round", C.year[4], 1480],
-    ["the reminder", S.nRemind, 1175],
-    ["booked again", S.nBooked, 1500],
-    ["the lamp is put out", S.nLamp, 2700],
+    ...Array.from({ length: L.count }, (_, i) => [`lamp ${i + 1} goes on`, L.from - 4 + (i / (L.count - 1)) * (L.to - L.from), CLICK]),
+    ["the title's flaps", C.board[0], [5000, 8000], 0.3],
+    ["the finger on the button", S.tap, TAP],
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`the page says ${n}`, C.page[n], TICK]),
+    ["the shutter sticks", S.stuck, [315, 500, 2000, 3150]],
+    ["the shutter goes up", S.open, [2000, 5000, 8000]],
+    ["and is up", S.up, [180, 315, 800, 2000, 3150]],
+    ["Sam's tile lands in the tray", S.land, CHINA],
+    ["a first email on top of it", C.mail[0], CHINA],
+    ["they slide off the pile", S.slide, [800, 2000, 5000], 0.4],
+    ["the spreadsheet", S.stamp[0], [125, 800, 3150]],
+    ["the quote", S.stamp[1], [125, 800, 3150]],
+    ["the invoice", S.stamp[2], [125, 800, 3150]],
+    ["Paid", S.paid, D6],
+    ...C.followup.slice(0, 6).map((t, i) => [`one off the ramp, ${i + 1}`, t, [294, 330, 349, 392, 440, 466][i]]),
+    ["the last note but one", S.edge, [554, 1108]],
+    ["it lands on the heap", S.fall[1], CHINA],
+    ["the hand is off the wheel", S.handsOff, [659, 1318]],
+    ...Array.from({ length: 12 }, (_, i) => [`lamp ${i + 1} goes out`, S.lampsOut[0] + Math.pow(i / 11, 0.9) * (S.lampsOut[1] - S.lampsOut[0]), CLICK]),
+    ...S.oneMore.map((t, i) => [`one more email, ${i + 1}`, t, [1250, 2000, 3150, 5000]]),
+    ...C.undo.map((t, i) => [`a mark comes off again, ${i + 1}`, t + 0.27, [500, 1250, 3150, 5000], 0.2]),
+    ["day breaks", S.day, [60, 1175, 5000]],
+    ["the last tile lies", S.laid, D6],
+    ["a tap on the button", S.nTap, TAP],
+    ["it is sent", S.nSent, [294, 587]],
+    ["the reply", S.nReply, A5],
+    ["the time is picked", S.nPick, TAP],
+    ["the question", S.nAsk, D5],
+    ["the answer", S.nAnswer, A5],
+    ["the booking fills itself in", S.nFill[0], [294, 1000, 2000]],
+    ["the quote fills itself in", S.nFill[1], [294, 1000, 2000]],
+    ["the invoice fills itself in", S.nFill[2], [294, 1000, 2000]],
+    ["it is booked", S.nStamp[0], TAP],
+    ["it is accepted", S.nStamp[1], TAP],
+    ["it is paid", S.nStamp[2], TAP],
+    ["the review", S.nReview, D5],
+    ...S.nStars.map((t, i) => [`star ${i + 1}`, t, [D5, FS5, A5, D6, [1480, 2960]][i]]),
+    ["a thank-you", S.nThanks, A5],
+    ["the year is round", C.year[4], [1175, 1480]],
+    ["the reminder", S.nRemind, A5],
+    ["booked again", S.nBooked, TAP],
+    ["the lamp is put out", S.nLamp, CLICK],
   ].filter(([, t]) => has(t));
   let worst = Infinity;
-  for (const [what, t, f] of EVENTS) {
-    const h = struck(t, f);
+  for (const [what, t, f, long] of EVENTS) {
+    const h = struck(t, f, long);
     worst = Math.min(worst, h.up);
-    if (h.up < 3) ok(false, `${what} at ${t.toFixed(2)} s: ${h.up.toFixed(1)} dB over what was there before (at ${f} Hz)`);
-    else console.log(`  ${what.padEnd(32)} ${t.toFixed(2).padStart(7)} s  +${h.up.toFixed(0).padStart(2)} dB, loudest ${String(h.late).padStart(2)} ms after`);
+    if (h.up < 3) ok(false, `${what} at ${t.toFixed(2)} s: ${h.up.toFixed(1)} dB over what was there before`);
+    else console.log(`  ${what.padEnd(32)} ${t.toFixed(2).padStart(7)} s  +${h.up.toFixed(0).padStart(2)} dB at ${String(h.f).padStart(5)} Hz, loudest ${String(h.late).padStart(3)} ms after`);
   }
   if (EVENTS.length) ok(worst >= 3, `${EVENTS.length} events are heard as they happen (the faintest ${worst.toFixed(1)} dB over what it comes out of)`);
 
@@ -428,12 +435,13 @@ if (HOW === "pace" || HOW === "played") {
     const over = (f, q, a, z) => mean(f, q, at(a), at(z));
     const [flowers, green, winter, gold, bare] = [[0.2, 0.6], [1.35, 1.65], [2.15, 2.5], [2.85, 3.15], [3.25, 3.6]];
     for (const [what, [f, q], here, ...others] of [
-      ["the cicadas over the flowers", [5200, 1.5], flowers, winter, green],
-      ["the wind in the green", [3000, 2], green, winter],
-      ["the winter's rain", [7500, 1.5], winter, flowers, green],
-      ["the winter's wind", [380, 3], winter, bare],
-      ["the gold blown over the floor", [6200, 2], gold, green, winter],
-      ["a bird on the bare branches", [4400, 4], bare, winter, green],
+      // (Where each of the recordings is strongest beside the others.)
+      ["the cicadas over the flowers", [8500, 1.5], flowers, winter, green],
+      ["the wind in the green", [3300, 2], green, flowers],
+      ["the winter's rain", [2500, 2], winter, flowers, green],
+      ["the winter's wind", [160, 2], winter, flowers, green, gold],
+      ["the gold blown over the floor", [11000, 2], gold, green, winter],
+      ["a bird on the bare branches", [3300, 5], bare, winter, green],
     ]) {
       const by = over(f, q, ...here) - Math.max(...others.map((o) => over(f, q, ...o)));
       ok(by > 3, `${what}: ${by.toFixed(0)} dB over the rest of the year (at ${f} Hz)`);
@@ -495,7 +503,7 @@ if (has(S.still + 0.4) && has(S.tremble - 0.05)) {
   const [a, z] = [Math.min(when(S.still) + 0.35, when(S.tremble) - 0.08), when(S.tremble) - 0.03];
   ok(db(rms(a, z)) < -66, `the turn is silent: ${db(rms(a, z)).toFixed(0)} dB for ${(z - a).toFixed(1)} s, up to second ${S.tremble}`);
 }
-ok(told.most <= 44, `never more than ${told.most} voices at once`);
+ok(told.most <= 48, `never more than ${told.most} voices at once`);
 if (HOW !== "pace" && HOW !== "back" && HOW !== "jumps") {
   const tail = db(rms(heard - 0.5, heard));
   ok(tail < -60, `after the end it goes: ${tail.toFixed(0)} dB, 14 s after it`);

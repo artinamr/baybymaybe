@@ -319,21 +319,22 @@ export class Score {
   }
 
   /** What goes round, or is held: as strong as this from now on. It begins when it is first heard, and ends when it isn't any more. */
-  private keep(key: string, to: number, tau: number, clip: string, way: Way, inst?: Inst) {
+  private keep(key: string, to: number, tau: number, clip: string, way: Way, inst?: Inst, n: number | null = null) {
     const t = this.ctx!.currentTime;
     let one = this.going.get(key);
     if (to < 0.002) to = 0;
     if (!one) {
-      const v = to ? this.band.hold(clip, way, inst) : null;
+      const v = to ? this.band.hold(clip, way, inst, n) : null;
       if (!v) return;
       this.going.set(key, (one = { v, level: 0, quiet: 0 }));
     }
     if (Math.abs(to - one.level) > (to ? Math.max(0.0015, one.level * 0.03) : 0)) {
       one.v.g.gain.setTargetAtTime(to, t, tau);
+      if (to) one.v.tone?.setTargetAtTime(one.v.shade(to), t, tau);
       one.level = to;
       one.quiet = t;
     }
-    if (one.level || t - one.quiet < Math.max(0.5, tau * 8)) return;
+    if (one.level || t - one.quiet < Math.max(0.15, tau * 8)) return;
     one.v.stop(t);
     this.going.delete(key);
   }
@@ -346,11 +347,12 @@ export class Score {
     const inside = x > c[0][0] && x < end;
     const had = this.going.get(key);
     if (!had && !inside) return;
-    const to = inside ? level(c, x) * (stays + (1 - stays) * this.moving) : 0;
+    let to = inside ? level(c, x) * (stays + (1 - stays) * this.moving) : 0;
+    if (h.waves) to *= 1 - h.waves[1] * (0.5 + 0.5 * Math.cos((2 * Math.PI * this.ctx!.currentTime) / h.waves[0]));
     const [clip, rate] = h.n === null ? [h.what, h.rate ?? 1] : Band.pick(h.what as Inst, h.n);
     // (What is to stop at once does; the rest of it follows gently.)
     const drops = had && to < had.level && x >= end - 0.06;
-    this.keep(key, to, drops ? (h.drop ?? 0.12) : 0.07, clip, { ...h, rate }, h.n === null ? undefined : (h.what as Inst));
+    this.keep(key, to, drops ? (h.drop ?? 0.12) : 0.07, clip, { ...h, rate }, h.n === null ? undefined : (h.what as Inst), h.n);
     if (h.bend) this.going.get(key)?.v.rate?.setTargetAtTime(rate * Math.pow(2, level(h.bend, x) / 12), this.ctx!.currentTime, 0.02);
   }
 
@@ -462,7 +464,7 @@ export class Score {
     const rnd = Math.random;
     // The board: its flaps, as many as are turning.
     const act = tally.rustle;
-    this.keep("flapping", act > 0.02 ? 0.62 * act : 0, 0.05, "flapping", {});
+    this.keep("flapping", act > 0.02 ? 0.4 * act : 0, 0.05, "flapping", {});
     if (act > 0.03 && rnd() < dt * 22 * act) band.play(`flap${1 + Math.floor(rnd() * 3)}`, when, 0.1 + 0.16 * act * rnd(), { pan: (rnd() - 0.5) * 1.5, rate: 0.8 + 0.4 * rnd(), much: 1 });
 
     // The storm: china on china, here and there in it; most of all as they are laid.
@@ -474,7 +476,7 @@ export class Score {
     const mail = tally.unread;
     if (fwd && mail > this.mail && when - (this.last.mail ?? -9) > 0.036) {
       this.last.mail = when;
-      band.play(`china${3 + (mail % 3)}`, when, 0.2 + 0.12 * rnd(), { pan: (rnd() - 0.5) * 0.5, rate: 0.8 + 0.3 * rnd(), much: 2 });
+      band.play(`china${3 + (mail % 3)}`, when, 0.42 + 0.2 * rnd(), { pan: (rnd() - 0.5) * 0.5, rate: 0.8 + 0.3 * rnd(), much: 3 });
     }
     this.mail = mail;
 
@@ -507,7 +509,7 @@ export class Score {
         band.play("unpress", when, n ? 0.55 : 0.75, { pan, rate: quick * (n ? 1.05 : 0.9), much: 6 });
       } else if (type === "name") {
         // A tile of the line has come round: china, tuned; farther off with every one.
-        this.china(NAMES[n % NAMES.length], when, 0.5 - 0.022 * n, { pan, far: n > 7, much: 5 });
+        this.china(NAMES[n % NAMES.length], when, 0.36 - 0.014 * n, { pan, far: n > 7, much: 5 });
       } else if (type === "kept" && !(tally.year > -0.2 && tally.year < 4.3)) {
         // A bell for one who stays: on the next half of a beat.
         const wait = this.part ? (((this.beat - when) % 0.5) + 0.5) % 0.5 : 0;
@@ -531,12 +533,12 @@ export class Score {
     const live = 0.45 + 0.55 * this.moving;
     const heat = Math.max(on(-1.3, 0.2, 0.8, 1.2), on(3.7, 4.2, 4.6, 6));
     const leaves = on(2.5, 2.85, 3.3, 3.75);
-    this.keep("cicada", 0.4 * heat * live, 0.08, "cicada", {});
-    this.keep("green", Math.max(0.42 * on(0.95, 1.3, 1.7, 2), 0.22 * leaves, 0.16 * breeze) * live, 0.12, "green", {});
-    this.keep("rain", 0.46 * on(1.8, 2.15, 2.6, 2.95) * live, 0.08, "rain", {});
-    this.keep("wind", 0.4 * on(1.75, 2.1, 2.6, 2.95) * live, 0.12, "green", { on: "hum", rate: 0.42 });
+    this.keep("cicada", 0.5 * heat * live, 0.08, "cicada", {});
+    this.keep("green", Math.max(0.72 * on(0.95, 1.3, 1.7, 2), 0.25 * leaves, 0.18 * breeze) * live, 0.12, "green", {});
+    this.keep("rain", 0.44 * on(1.8, 2.15, 2.6, 2.95) * live, 0.08, "rain", {});
+    this.keep("wind", 0.55 * on(1.75, 2.1, 2.6, 2.95) * live, 0.12, "green", { on: "hum", rate: 0.42 });
     // (The gold blows over the floor from the left to the right; petals are lighter than leaves.)
-    const blown = Math.max(0.75 * leaves, 0.2 * breeze) * live;
+    const blown = Math.max(1.1 * leaves, 0.26 * breeze) * live;
     const across = (Math.PI / 2) * (breeze ? 0.55 : range(y, 2.55, 3.7));
     this.keep("gold0", blown * Math.cos(across), 0.08, "leaves", { pan: -0.7 });
     this.keep("gold1", blown * Math.sin(across), 0.08, "leaves", { pan: 0.7, rate: 0.94 });
@@ -557,20 +559,26 @@ export class Score {
       // (And whoever comes in from somewhere else hasn't seen it: they hear what comes after.)
       else if (this.part === DAY[0]) [this.bar, this.count] = [3, 6];
     }
+    const to = partAt(T);
+    if (to !== this.part && to.now) this.enters(to, to.now);
     // (If the page was held up so long that its time is over, it goes on where it would be by now.)
     while (this.beat < now - 0.12) this.goes(T, 0);
     const loud = 1 - range(this.stood, ALONE, SLEEPS);
     while (this.beat < now + AHEAD) this.goes(T, loud);
   }
 
+  /** Another part of it: what the last one still holds is let go in so many seconds. */
+  private enters(part: Part, seconds: number) {
+    this.part = part;
+    [this.bar, this.half, this.count] = [0, 0, 0];
+    this.band.leave(seconds);
+  }
+
   /** One beat of it. */
   private goes(T: number, loud: number) {
     const to = partAt(T);
     const [beats, until] = this.part!.least ?? [0, 0];
-    if (to !== this.part && (this.count >= beats || T >= until || T < this.part!.from)) {
-      this.part = to;
-      [this.bar, this.half, this.count] = [0, 0, 0];
-    }
+    if (to !== this.part && (this.count >= beats || T >= until || T < this.part!.from)) this.enters(to, 1);
     const { bars, again } = this.part!;
     if (loud) for (const n of bars[this.bar] ?? []) if (n.t >= this.half && n.t < this.half + 1) this.strike(n, this.beat + n.t - this.half, loud, true);
     this.beat += 1;
