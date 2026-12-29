@@ -8,6 +8,8 @@ RENDER FRAMES OF THE FILM. The same on the laptop and in the cloud:
 out: <frame>.jpg (graded, to look at), or with plates=1 <frame>.png (16 bit,
 log, before the grade) and <frame>.z.png (depth, a quarter size).
 THE FILM ITSELF: w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 pack=1, which is <frame>.jxl, 2880 x 1620.
+THE SURFACES (for the light in the reader's hand): w=1440 ss=2 spp=2 g=1, which is <frame>.g.jxl, 1440 x 3240: what
+everything is made of and which way it faces (comp.surfaces). No light in it, so it takes seconds.
 """
 import os
 import sys
@@ -98,6 +100,13 @@ if PART:
     r.use_border, r.use_crop_to_border = True, False
     r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = PART[0], PART[2], 1 - PART[3], 1 - PART[1]
 look.passes()
+SURF = "g" in A
+if SURF:
+    vl = bpy.context.view_layer
+    vl.use_pass_diffuse_color = vl.use_pass_glossy_color = vl.use_pass_normal = True
+    vl.cycles.denoising_store_passes = True         # (the roughness is among them)
+    sc.cycles.use_denoising = sc.cycles.use_adaptive_sampling = False
+    sc.cycles.max_bounces = 0
 st = sc.render.image_settings
 st.media_type = "MULTI_LAYER_IMAGE"
 st.file_format = "OPEN_EXR_MULTILAYER"
@@ -109,7 +118,7 @@ for name, t in todo:
     if time.time() - s0 > MOST:
         print("time is up", flush=True)
         break
-    done = os.path.join(OUT, name + (".png" if PLATES else ".jpg"))
+    done = os.path.join(OUT, name + (".g.png" if SURF else ".png" if PLATES else ".jpg"))
     if os.path.exists(done) or os.path.exists(done[:-4] + ".jxl"):
         continue
     a = time.time()
@@ -150,6 +159,16 @@ for name, t in todo:
     bpy.ops.render.render(write_still=True)
     b = time.time()
     img = C.read(exr)
+    if SURF:
+        os.remove(exr)
+        bpy.context.view_layer.update()
+        y = C.surfaces(img, cam)
+        if A["g"] == "raw":
+            np.save(done[:-4] + ".npy", y.astype(np.float16))
+        elif not K.pack(y, done[:-4] + ".jxl", close=A.get("close", "1.5")):
+            C.write(done, y, 16)
+        print(f"FRAME {name} t={t:.2f} render {b - a:.1f}s finish {time.time() - b:.1f}s", flush=True)
+        continue
     key = next(k for k in img if k.lower() == "combined")
     dk = next(k for k in img if k.lower() in ("depth", "z"))
     rgb, z = img[key][..., :3], img[dk][..., 0]

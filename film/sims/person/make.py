@@ -47,6 +47,7 @@ STEPS = [
     ("walk", "keep_walk.py set1355 150.3 151.2 153.0 153.8", [W + "take_end.npy"], "eases the lamp's clothes into those of the walk as it was accepted (needs WORKDIR/set1355/take_end.npy and person/work/set1355; without them the walk simply keeps the clothes of E and steps)", 1),
     ("S", "chain.py S", [W + "take_stand.npy"], "clothes: standing, one round of it", 0),
     ("bake", "bake.py 400", [N + "folds.npz"], "all folds taken back to the resting body and packed", 0),
+    ("left", "left_patch.py C:/Nerodyn/story-film/person/work/set1616 40", [N + "folds.npz"], "the left sleeve's folds for the letting go, hung on behind an older set (left_all.sh makes them): only needed to change that arm and nothing else; A has them already", 1),
 ]
 
 

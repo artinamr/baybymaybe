@@ -1164,7 +1164,7 @@ def _stand_state(t, dx=0.0, easy=0.0):
 # to the little one, then the thumb: the little finger lets go first.
 RUN_DOWN = 3.6         # seconds until the wheel, left to itself, stands still
 RIDE = {"r": (0.36, 0.90), "l": (0.10, 0.54)}      # (the left arm is stretched already: it cannot follow far)
-BACK = {"r": (0.17, 0.24, 0.72), "l": (0.15, 0.19, 0.76)}
+BACK = {"r": (0.17, 0.24, 0.72), "l": (0.06, 0.19, 0.60)}
 GONE = {"r": 0.38, "l": 0.40}
 PEEL = {"r": (0.15, 0.10, 0.05, 0.0, 0.03), "l": (0.16, 0.12, 0.08, 0.03, 0.05)}
 PEELS = 0.24           # how long one finger takes
@@ -1757,7 +1757,7 @@ class Folds:
         if not os.path.exists(f):
             return
         z = np.load(f)
-        self.B = [(z[k], z["s" + k[1:]].astype(np.float32)) for k in ("B0", "B1") if k in z.files]
+        self.B = [(z[k], z["s" + k[1:]].astype(np.float32)) for k in ("B0", "B1", "B2") if k in z.files]        # (B2: shapes of the left sleeve alone, for the letting go)
         self.mean = z["mean"].astype(np.float32)
         for k in z.files:
             if k.startswith("c_"):

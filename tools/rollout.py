@@ -8,7 +8,7 @@ THE REAL RENDER, for days, on the free machines: ten at a time, a stretch of the
 
 It works in its own checkout (C:/Nerodyn/wt/final, branch farm/final), so nothing half made on the other
 one is ever drawn. What is to be drawn, in order: C:/Nerodyn/story-film/final/order.txt, one stretch a line:
-    film 600 936        pictures of film/plan.txt, 60 a second
+    film 600 936        pictures of film/plan.txt, 60 a second (film 0 9601 12: every twelfth)
     way                 the way in, -4 to 0
 Everything it knows is in final/state.json.
 """
@@ -63,7 +63,7 @@ def wanted():
             continue
         if w[0] == "film":
             a, b = int(w[1]), int(w[2])
-            some = [(f"{f:05d}", f / 60) for f in plan if a <= f < b]
+            some = [(f"{f:05d}", f / 60) for f in plan if a <= f < b and (f - a) % int(w[3] if len(w) > 3 else 1) == 0]
         elif w[0] == "way":
             some = [("n%05d" % round(-i / 60 * 1000), i / 60) for i in range(-240, 0)]
         else:
@@ -168,9 +168,9 @@ def bring(s, i):
     left = names - set(good)
     print(i, "back:", len(good), "good,", len(bad), "bad,", len(left), "not drawn this time,", f"{rate(s):.1f} min a picture", flush=True)
     # Every picture at full quality into the owner's folder (and a small copy to look at), and the plates made small on the disk.
-    for tool, *arg in (("gallery.py", "film"), ("keep.py", os.path.join(ROOT, "plates"))):
+    for tool, *arg in (("gallery.py", "film"), ("keep.py", os.path.join(ROOT, "plates")), ("verify.py",)):
         q = subprocess.run([sys.executable, os.path.join(HERE, tool), *arg], capture_output=True, text=True, encoding="utf8", env={**os.environ, "ONLY_NEW": "1"})
-        print(" ", tool, (q.stdout.strip().splitlines() or q.stderr.strip().splitlines() or ["?"])[-1][:200], flush=True)
+        print(" ", tool, "\n    ".join((q.stdout.strip().splitlines() or q.stderr.strip().splitlines()[-3:] or ["?"])[:12]), flush=True)
 
 
 def status(r):
