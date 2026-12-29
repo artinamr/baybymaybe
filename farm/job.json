@@ -1,8 +1,8 @@
 {
- "id": "j5",
- "shards": 1,
+ "id": "F01",
+ "shards": 39,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=jolts from=84.4 to=87.2"
+ "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 per=4 plan=film/now.txt"
 }
