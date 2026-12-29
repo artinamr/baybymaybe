@@ -51,9 +51,10 @@ def quat(R):
     return np.array(q)
 
 
-def camera(step=0.1):
+def camera(step=0.05):
+    """(Also the way in, and a key before it: read as cubics, place, turn and lens, it is then right to a hundredth of a point from one picture to the next.)"""
     out, last = [], None
-    for t in np.arange(0, END + 1e-6, step):
+    for t in np.arange(-4.0 - step, END + 1e-6, step):
         e, r, u, d, f = basis(t)
         q = quat(np.stack([r, u, -d], 1))
         if last is not None and q @ last < 0: q = -q
@@ -132,7 +133,7 @@ def main():
     m = dict(
         map=[[K.SPANS[c][0], TM.CH[c][0]] for c in TM.CH] + [[29.6, END]],
         focus=focus(),
-        lamp=[[0, 1], [82, 1], [86, 0.7], [90, 0.2], [93, 0], [113.6, 0], [114.8, 0.5], [116.9, 0.5], [118.2, 0], [160, 0]],
+        lamp=[[0, 1], [82, 1], [86, 0.7], [90, 0.2], [93, 0], [160, 0]],            # (none by day, nor at twelve past three)
         dust=[[0, 1], [88, 1], [92, 0.5], [98, 0.35], [150, 0.35], [153, 0.8], [160, 0.6]],
         parallax=[[0, 1], [160, 1]],
         creep=[[0, 1], [160, 1]],
