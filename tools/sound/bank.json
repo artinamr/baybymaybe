@@ -1100,6 +1100,18 @@
   "loud": -21.9,
   "peak": -14.3
  },
+ "cello60": {
+  "from": [
+   "vsco/Strings~Cello Section~susvib~susvib_C3_v1_1.wav"
+  ],
+  "pack": "press",
+  "alike": 0.63,
+  "sounds": "C4",
+  "was": 1.1,
+  "seconds": 4.627,
+  "loud": -22.8,
+  "peak": -14.9
+ },
  "chime86": {
   "from": [
    "vcsl/Idiophones~Struck Idiophones~Hand Chimes~sus_D5_r01_main.wav"
@@ -1613,29 +1625,53 @@
   "loud": -23.8,
   "peak": -1.5
  },
- "solo69": {
+ "solo72": {
   "from": [
-   "vsco/Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_A4_p.wav"
+   "vsco/Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_C5_f.wav"
   ],
   "pack": "year",
-  "alike": 0.85,
-  "sounds": "A4",
-  "was": -1.1,
-  "seconds": 4.217,
-  "loud": -22.8,
-  "peak": -14.0
+  "alike": 0.9,
+  "sounds": "C5",
+  "was": 5.0,
+  "seconds": 5.585,
+  "loud": -23.0,
+  "peak": -16.0
  },
  "solo76": {
   "from": [
-   "vsco/Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_E5_p.wav"
+   "vsco/Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_E5_f.wav"
   ],
   "pack": "year",
-  "alike": 0.78,
+  "alike": 0.5,
   "sounds": "E5",
-  "was": 4.7,
-  "seconds": 6.548,
-  "loud": -22.9,
-  "peak": -15.2
+  "was": 9.1,
+  "seconds": 4.89,
+  "loud": -22.4,
+  "peak": -13.3
+ },
+ "solo81": {
+  "from": [
+   "vsco/Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_A5_f.wav"
+  ],
+  "pack": "year",
+  "alike": 0.6,
+  "sounds": "A5",
+  "was": -1.9,
+  "seconds": 5.235,
+  "loud": -22.6,
+  "peak": -14.6
+ },
+ "solo84": {
+  "from": [
+   "vsco/Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_C6_f.wav"
+  ],
+  "pack": "year",
+  "alike": 0.69,
+  "sounds": "C6",
+  "was": -6.8,
+  "seconds": 4.703,
+  "loud": -22.7,
+  "peak": -14.9
  },
  "flute72": {
   "from": [

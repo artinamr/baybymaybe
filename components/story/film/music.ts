@@ -220,12 +220,15 @@ add(thing("scrape", S.out, 0.3, { pan: 0.2, rate: 1.25 }));
     for (let i = 0; i < 4; i++) add(thing(`tick${1 + (i % 2)}`, t + i * step, 0.26, { pan: -0.05, rate: 0.8, gap: ["key", 0.06] }));
   };
   S.stamp.forEach((t, i) => {
+    const first = film.length;
     typed(t - 2 * BEAT, BEAT / 2);
     add(thing("press", t, 0.95, { pan: 0.15 * (i - 1), much: 7 }));
     add(line("piano", t, 1, "D2!+A2", 0.42, { hold: 1.6, out: 0.8, much: 6 }), line("pizz", t, 1, "D2", 0.42, { much: 5 }));
     add(thing("lift", t + 0.34, 0.3, { pan: 0.15 * (i - 1) }));
     // (The third time there is no time for it.)
     if (i < 2) add(line("piano", t + BEAT, 1, "A3", 0.3, { much: 5 }));
+    // (Exactly the same, down to how the hand falls.)
+    for (let j = first; j < film.length; j++) film[j].k = 7000 + j - first;
   });
   for (const [a, z] of S.move) add(thing("scrape", a, 0.24, { pan: 0.1, rate: 0.9 }), thing("china4", z, 0.36, { pan: 0.2 }));
   // PAID: the same four, twice as fast, and home for once: B flat.
@@ -352,7 +355,7 @@ answers(S.nThanks, 0.95);
 /* ---- booked again: the ramp's own climb, and now its last note ----------------------------------------------------------------- */
 {
   const [a, z] = [S.nRemind, S.nBooked];
-  answers(a, 0.62);
+  answers(a, 0.76);
   add(line("pizz", a, (z - a) / 7, "D4- E4- F#4- G4 A4 B4 C#5 D5!", 0.55, { much: 6, gap: ["scale", 0.05] }));
   add(line("harp", z, 0.04, "D4 A4 D5 F#5", 0.46, { much: 6 }), line("chime", z, 1, "D6", 0.5, { much: 7 }));
   tapped(z);
@@ -412,7 +415,9 @@ export type Part = {
 };
 
 /** A bowed or blown note from a beat on, so many beats long. */
-const sings = (what: Inst, beat: number, notes: string, beats: number, v: number, way: Partial<Note> = {}): Note[] => line(what, beat, beats, notes, v, { hold: beats, out: 0.5, much: 5, ...way });
+const sings = (what: Inst, beat: number, notes: string, beats: number, v: number, way: Partial<Note> = {}): Note[] => line(what, beat, beats, notes, v, { hold: beats, out: 0.5, much: 5, swell: beats > 0.8 ? 0.12 : 0, ...way });
+/** A tune goes up with more voice, and comes down with less (its middle: B4). */
+const tune = (notes: Note[], middle = 71): Note[] => notes.map((n) => ({ ...n, v: n.v * Math.pow(2, (n.n! - middle) / 30) }));
 /** An octave lower. */
 const down = (note: string) => note.replace(/\d/, (d) => String(Number(d) - 1));
 /** The low note of a bar: plucked, the octave under it, and the harp with it. */
@@ -455,12 +460,12 @@ const day: Part = {
       ...line("bell", 0, 1, "D3", 0.6, { much: 8 }),
       ...line("piano", 0, 1, "D2!+A2!+D3+F#4+A4", 0.5, { on: "light", much: 7 }),
       ...line("harp", 0, 0.035, "D3 A3 D4 F#4 A4 D5 F#5 D6", 0.5, { much: 6 }),
-      ...sings("bass", 0, "D2", 5.5, 0.55, { out: 2.4, much: 8 }),
-      ...sings("bass", 0, "D1", 4, 0.5, { out: 2, much: 8 }),
-      ...sings("cello", 0, "D3+A3", 5.5, 0.42, { out: 2.6, much: 8 }),
-      ...sings("horn", 0, "D3+A3", 4.6, 0.42, { out: 2.2, much: 8 }),
-      ...sings("viola", 0, "D4+F#4", 5.5, 0.4, { out: 2.6, much: 8 }),
-      ...sings("violin", 0, "D5+F#5", 5.5, 0.32, { out: 2.8, much: 8 }),
+      ...sings("bass", 0, "D2", 5.5, 0.55, { out: 2.4, much: 8, swell: 0 }),
+      ...sings("bass", 0, "D1", 4, 0.5, { out: 2, much: 8, swell: 0 }),
+      ...sings("cello", 0, "D3+A3", 5.5, 0.42, { out: 2.6, much: 8, swell: 0 }),
+      ...sings("horn", 0, "D3+A3", 4.6, 0.42, { out: 2.2, much: 8, swell: 0 }),
+      ...sings("viola", 0, "D4+F#4", 5.5, 0.4, { out: 2.6, much: 8, swell: 0 }),
+      ...sings("violin", 0, "D5+F#5", 5.5, 0.32, { out: 2.8, much: 8, swell: 0 }),
       // (The raised fourth, which goes up.)
       ...sings("violin", 0, "G#5", 1.9, 0.34, { out: 0.4, much: 8 }),
       ...sings("violin", 1.9, "A5", 4, 0.36, { out: 3, much: 8 }),
@@ -504,13 +509,13 @@ const reply: Part = {
     [
       ["G2", "G2+D3", "D5 B4"], ["A2", "A2+E3", "C#5 E5"], ["B2", "B2+F#3", "D5 F#5"], ["D3", "D3+A3", "A5"], ["G2", "G2+D3", "F#5 E5"],
     ] as const
-  ).map(([root, pad, tune], i) => [
+  ).map(([root, pad, song], i) => [
     ...low(root, 0.42),
     ...figure(root, i, 0.15),
     ...sings("cello", 0, pad, 2, 0.2, { out: 0.8 }),
     ...sings("bass", 0, root.replace("D3", "D2"), 2, 0.12, { out: 0.6 }),
     ...(pad.endsWith(over(root)[0]) ? [] : tenor(root, 0.17)),
-    ...sings("solo", 0, tune, tune.includes(" ") ? 1 : 2, 0.24, { out: 0.45, much: 6 }),
+    ...tune(sings("solo", 0, song, song.includes(" ") ? 1 : 2, 0.31, { out: 0.45, much: 6, swell: 0.16 }), 76),
   ])),
 };
 
@@ -542,16 +547,16 @@ const platform: Part = {
       ["G2", "E4 . . D4"], ["F#2", "F#4 . B4 ."], ["E2", "A4 . G4 F#4"], ["A2", "E4 . . ."],
       ["D3", "D4 . . ."],
     ] as const
-  ).map(([root, tune], i) => {
+  ).map(([root, song], i) => {
     // (Sam's four, on whatever is under them; but over the C#, and over the last A, they make way for it.)
     const notes: Note[] = [...low(root, 0.44), ...line("harp", 0, 0.5, i === 3 || i === 9 ? "C#4! E4- A4 E5-" : "D4! F#4- A4 E5-", 0.26, { much: 4 })];
     // (Each note until the next one.)
-    const slots = tune ? tune.split(" ") : [];
+    const slots = song ? song.split(" ") : [];
     slots.forEach((n, k) => {
       if (n === ".") return;
       let long = 1;
       while (k + long < slots.length && slots[k + long] === ".") long++;
-      notes.push(...sings("viola", k / 2, n, long / 2, 0.36, { out: 0.4, much: 7 }), ...sings("solo", k / 2, n.replace("4", "5"), long / 2, 0.15, { out: 0.4, much: 6 }));
+      notes.push(...tune(sings("viola", k / 2, n, long / 2, 0.37, { out: 0.4, much: 7 }), 66), ...tune(sings("solo", k / 2, n.replace("4", "5"), long / 2, 0.16, { out: 0.4, much: 6 }), 78));
     });
     if (i > 2) notes.push(...sings("cello", 0, root, 2, 0.22, { out: 0.7 }), ...sings("bass", 0, root, 2, 0.15, { out: 0.6 }));
     // (Over the A it is a D that hasn't come home yet; over the F#, a B.)
@@ -638,7 +643,7 @@ const end: Part = { name: "end", from: S.end + 1, again: null, bars: [[]], least
 
 export const DAY: Part[] = [day, web, reply, asleep, platform, gold, months, again, home, evening, end];
 
-const sorted = (n: Note[]) => [...n].sort((a, b) => a.t - b.t).map((x, i) => ({ ...x, k: i + 1 }));
+const sorted = (n: Note[]) => [...n].sort((a, b) => a.t - b.t).map((x, i) => ({ ...x, k: x.k ?? i + 1 }));
 /** Everything that stands at a second of film, and everything that stands at a month of the year, in order. */
 export const FILM = sorted(film).map((n) => ({ ...n, v: n.v * fader(n.t) }));
 export const YEAR = sorted(year).map((n) => ({ ...n, v: 0.68 * n.v }));

@@ -23,8 +23,9 @@ from scipy import signal
 from check import NOTE, PLUCKED, ROOT, bank, blip, out_of, seam
 from cook import heard
 
-# How far out a note may be (cents): struck ones are heard clearly, bowed and blown ones move by themselves.
-BOWED = {"bass", "cello", "viola", "violin", "lone", "trem", "solo", "horn", "flute", "clarinet"}
+# How far out a note may be (cents): struck ones are heard clearly, bowed and blown ones move by themselves, and so do the
+# contrabass's plucked strings (on the low B flat the first partial lies 19 cents under the second: it is set between them).
+BOWED = {"bass", "cello", "viola", "violin", "lone", "trem", "solo", "horn", "flute", "clarinet", "pluck"}
 
 
 def decoded():
@@ -91,7 +92,7 @@ def tuning(notes=None):
     for k, how in enumerate(("the first way", "the second")):
         every = [abs(c[k]) for c in off.values()]
         print(f"  {how}: {np.mean(every):.1f} cents out on average, {max(every):.1f} at most ({max(off, key=lambda n: abs(off[n][k]))})")
-    print(f"{'FAIL' if bad else 'PASS'} {len(off)} notes, none further out than 6 cents (bowed and blown: 10)")
+    print(f"{'FAIL' if bad else 'PASS'} {len(off)} notes, none further out than 6 cents (bowed, blown, and the contrabass plucked: 10)")
     if notes:
         bad += together(json.load(open(notes, encoding="utf8")), {n: (c[0] + c[1]) / 2 for n, c in off.items()})
     return bad

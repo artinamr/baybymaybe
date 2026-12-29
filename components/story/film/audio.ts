@@ -43,7 +43,7 @@ const AHEAD = 0.36;
 /** So many notes of it at most are begun in one frame (each costs the page a tenth of a millisecond): the others in the next. */
 const HANDS = 16;
 /** How long a bow or a breath takes to speak (seconds): in the day's music it begins as much sooner. */
-const SPEAKS: Partial<Record<string, number>> = { violin: 0.2, viola: 0.26, cello: 0.2, solo: 0.18, bass: 0.08, horn: 0.08, bowed: 0.34, glass: 0.04, flute: 0.05 };
+const SPEAKS: Partial<Record<string, number>> = { violin: 0.2, viola: 0.26, cello: 0.2, solo: 0.05, bass: 0.08, horn: 0.08, bowed: 0.34, glass: 0.04, flute: 0.05 };
 /** Left alone, the day's music goes on as long as this, then softer and softer, and then it sleeps (seconds). */
 const [ALONE, SLEEPS] = [50, 110];
 
@@ -264,6 +264,10 @@ export class Score {
     }
   }
 
+  /** Somebody is about to want it (a hand over the door's button for sound): the first thing it needs is fetched already. */
+  early() {
+    if (this.built && this.live) this.band.feed(-4);
+  }
   setOn(on: boolean) {
     this.on = on;
     // (While it is off it isn't told where the film is: it comes in where that is by then.)
@@ -551,7 +555,7 @@ export class Score {
         const quick = Math.min(1.7, Math.max(0.7, (0.538 / UNDO) * this.pace)) * [0.9, 1.06, 1, 1.1][n % 4];
         band.play("unpress", when, 0.7, { pan, rate: quick, much: 6 });
         // (And there the iron lets go. The last time day is breaking: it has to be heard through that.)
-        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 1.5][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
+        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 1.9][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
       } else if (type === "name") {
         // A tile of the line has come round: china, tuned; farther off with every one.
         const [clip, rate] = china(NAMES[n % NAMES.length]);

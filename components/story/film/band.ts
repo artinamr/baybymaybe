@@ -57,10 +57,11 @@ const TONE: Partial<Record<Seat, readonly [number, number]>> = {
   lone: [2600, 0.7], pizz: [3600, 0.7], pluck: [1700, 0.7], trem: [4200, 0.8], solo: [5200, 0.6], horn: [1700, 0.9], wind: [3600, 0.6], vibes: [5600, 0.6], chime: [8000, 0.4],
 };
 /**
- * The same recording twice in a row is what gives a machine away. So a note that is struck again is played from its second
- * take (its clip's name has a b), or else from the recording above it, then from the one below it, if that is no further off
- * than so many half-tones...
+ * The same recording twice in a row is what gives a machine away. So a note that is struck again soon (in so many seconds:
+ * later than that nobody can compare them) is played from its second take (its clip's name has a b), or else from the
+ * recording above it, then from the one below it, if that is no further off than so many half-tones...
  */
+const SAME = 2.6;
 const TURNS: Partial<Record<Inst, number>> = { piano: 4, pizz: 3, pluck: 3, vibes: 4, harp: 5, chime: 4 };
 /** ...and every touch has its own small oddities (0..1, by its number: the same ones every time the film passes there). */
 const odd = (k: number, i: number) => {
@@ -127,6 +128,8 @@ export type Way = {
   out?: number;
   /** It comes in over so long. */
   in?: number;
+  /** A bow leans into a long note, and comes out of it again: by so much of its strength. */
+  swell?: number;
   /** Played so many times as fast. */
   rate?: number;
   /** How much it matters: the least is left out first when there is too much at once. */
@@ -233,8 +236,8 @@ export class Band {
   }
   /** How bright all of them are: by night the piano's lid is down and the strings have their mutes on (1); by day, not. */
   open = 1;
-  /** What each note of an instrument was last played from. */
-  private had = new Map<string, string>();
+  /** What each note of an instrument was last played from, and when. */
+  private had = new Map<string, [clip: string, when: number]>();
 
   /** What takes a note's top off, by how strongly it is played. */
   private shade(seat: Seat | undefined, n: number | null, v: number): [BiquadFilterNode | null, (v: number) => number] {
@@ -303,8 +306,9 @@ export class Band {
     // (Under the violin's lowest string it is the contrabass that plucks.)
     if (inst === "pizz" && n < 55) inst = "pluck";
     const key = `${inst} ${n}`;
-    const [clip, rate] = Band.pick(inst, n, TURNS[inst] ? this.had.get(key) : "");
-    if (TURNS[inst]) this.had.set(key, clip);
+    const was = this.had.get(key);
+    const [clip, rate] = Band.pick(inst, n, was && Math.abs(when - was[1]) < SAME ? was[0] : "");
+    if (TURNS[inst]) this.had.set(key, [clip, when]);
     return this.play(clip, when, v, { ...way, rate: rate * (way.rate ?? 1) }, n, inst);
   }
 
@@ -312,7 +316,7 @@ export class Band {
   play(clip: string, when: number, v: number, way: Way = {}, n: number | null = null, inst?: Inst): Voice | null {
     const c = CLIPS[clip];
     if (!c || v <= 0.0005) return null;
-    const { hold, out = 0.25, much = 1, day = false, k = 0 } = way;
+    const { hold, out = 0.25, much = 1, day = false, k = 0, swell = 0 } = way;
     // (No hand is ever quite the same: a hair's breadth later, a little softer or stronger, duller or brighter; a thing, a little higher or lower.)
     if (k) v *= 0.93 + 0.14 * odd(k, 1);
     const rate = (way.rate ?? 1) * (k && n === null ? 0.985 + 0.03 * odd(k, 2) : 1);
@@ -326,14 +330,26 @@ export class Band {
     // How long it lasts by itself; one that goes round, as long as it is held.
     const own = turns.length ? Infinity : length / rate;
     const until = Math.min(at + own, hold === undefined ? (turns.length ? at + 2 : Infinity) : at + hold + out * 1.6);
+    const leans = swell && hold && !way.in;
     if (way.in) {
       g.gain.setValueAtTime(0, at);
       g.gain.linearRampToValueAtTime(v, at + way.in);
+    } else if (leans) {
+      g.gain.setValueAtTime(v * (1 - 1.4 * swell), at);
+      g.gain.linearRampToValueAtTime(v * (1 + 0.5 * swell), at + 0.45 * hold);
+      g.gain.linearRampToValueAtTime(v * (1 - 1.4 * swell), at + hold);
     } else g.gain.setValueAtTime(v, at);
     if (hold !== undefined && at + hold < until) g.gain.setTargetAtTime(0, at + hold, out / 4);
     const [lp, shade] = this.shade(way.on ?? (inst && (WITH[inst] ?? (inst as Seat))), n, v);
     if (lp) {
-      if (k) lp.frequency.value *= 0.9 + 0.2 * odd(k, 4);
+      const by = k ? 0.9 + 0.2 * odd(k, 4) : 1;
+      lp.frequency.value *= by;
+      if (leans) {
+        // (And as it grows stronger it grows brighter.)
+        lp.frequency.setValueAtTime(by * shade(v * (1 - 2.4 * swell)), at);
+        lp.frequency.linearRampToValueAtTime(by * shade(v * (1 + swell)), at + 0.45 * hold);
+        lp.frequency.linearRampToValueAtTime(by * shade(v * (1 - 2.4 * swell)), at + hold);
+      }
       g.connect(lp).connect(seat);
     } else g.connect(seat);
     this.heard?.({ at, what: clip, note: n, v, hold: hold ?? 0, out, on, rate, top: lp ? lp.frequency.value : 0 });

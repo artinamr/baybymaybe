@@ -18,7 +18,7 @@ from ears import FFMPEG, RATE, db, hz, midi, name, onset, pitch, read, rms
 
 import numpy as np
 
-from cook import bend, fades, level, loud, one, round_and_round, sieve, shelf, tame, tuned
+from cook import bend, even, fades, level, loud, one, round_and_round, sieve, shelf, tame, tuned
 from recipe import CLIPS, LIB, PACKS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -146,6 +146,8 @@ def cook(c, done):
         return title, level(y, REF), None, {"from": [p], "pack": c["pack"], **note}
     # loop
     y = x[o:]
+    if c.get("tune"):
+        y = even(y, int(0.15 * RATE), int((c["a"] + sum(c["n"])) * RATE), 0.8)
     # (Where its first turning point is, too, may be looked for: one that comes again most exactly.)
     tries = [round_and_round(y, int((c["a"] + s) * RATE), c["n"], cross=c.get("cross", 0.3), spread=c.get("spread", 0.4)) for s in np.arange(0, c.get("seek", 0) + 0.01, 0.1)]
     y, points, like = max(tries, key=lambda t: t[2])

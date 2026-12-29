@@ -7,7 +7,7 @@ Packs are in the order in which the film needs them. An instrument's clip is nam
 Kinds:
   struck   from the moment it begins, `n` seconds, dying away
   loop     from the moment it begins, into two stretches that go on for ever, in any order (`n`: how long they are, about;
-           `a`: where in the note the first begins)
+           `a`: where in the note the first begins; `tune`: it sings one, so it is as loud in its first second as after it)
   bed      only what goes round (weather, machines): from `at`, a stretch `n` seconds long, or two of them
   cut      a piece out of a longer recording: `at` second, `n` seconds
   mix      several pieces together, each {src, at, n, rate, gain (dB), low, high, on (when it comes in)}
@@ -28,7 +28,8 @@ LIB = {
     "pluckb": ("vsco", "Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_{}_v1_rr2.wav", 12),
     "pizz": ("vsco", "Strings~Solo Violin~Pizz~LLVln_Pizz_{}_p_RR1.wav", 0),
     "pizzb": ("vsco", "Strings~Solo Violin~Pizz~LLVln_Pizz_{}_p_RR2.wav", 0),
-    "solo": ("vsco", "Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_{}_p.wav", 0),
+    # (The stronger of its two takes: it speaks at once. The softer one needs most of a second, which is a beat of the tune.)
+    "solo": ("vsco", "Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_{}_f.wav", 0),
     "harp": ("vsco", "Strings~Harp~KSHarp_{}_mf.wav", 0),
     "vibes": ("vcsl", "Idiophones~Struck Idiophones~Vibraphone~Soft Mallets~Vibes_soft_{}_v1_rr*_Main.wav", 12),
     "bowed": ("vcsl", "Idiophones~Struck Idiophones~Vibraphone~Bowed~Vibes_bowed_{}_rr1_Main.wav", 12),
@@ -132,6 +133,7 @@ thing("press", "lift", "mix", parts=[
 ], n=0.45)
 thing("press", "scrape", "cut", ("vsco", "Miscellania Raw~Misc 1~brick_scrape.wav"), at=0.05, n=0.9, low=140, high=7000, ins=0.12, outs=0.3)
 notes("press", "lone", "loop", [("C#2", {"lib": "bass"}), ("E2", {"lib": "bass"}), ("G#2", {"lib": "bass"})], n=(1.6, 2.6), a=0.6, **ALONE, high=4200)
+notes("press", "cello", "loop", [("C3", {})], n=(1.6, 2.6), a=0.8, high=6000)
 notes("press", "chime", "struck", [("D5", {"n": 2.4})], high=8000)
 notes("press", "piano", "struck", [("A#3", {"n": 4.4}), ("D4", {"n": 4.2}), ("F#4", {"n": 4.0}), ("A#4", {"n": 3.8})], **PIANO)
 notes("press", "trem", "loop", [("D2", {"lib": "cellotrem"}), ("A2", {"lib": "cellotrem"}), ("F3", {"lib": "violatrem"})], n=(1.6, 2.6), a=0.5, high=7000, low=110)
@@ -167,5 +169,5 @@ thing("year", "tui", "cut", "tui1", at=34.545, n=1.66, low=560, high=11000, ins=
 thing("year", "sea", "bed", "sea1", at=40.0, n=8.0, low=70, high=6500, cross=1.2, spread=1.5, flat=0.35)
 thing("year", "door", "cut", "door1", at=0.0, n=3.25, low=32, high=8000, ins=0.2, outs=0.5)
 thing("year", "pull", "cut", "pullstring", at=6.86, n=0.62, low=120, high=9000)
-notes("year", "solo", "loop", [("A4", {}), ("E5", {})], n=(1.6, 2.6), a=0.8, **ALONE, high=8500)
+notes("year", "solo", "loop", [("C5", {}), ("E5", {}), ("A5", {}), ("C6", {})], n=(1.6, 2.6), a=0.8, **ALONE, high=7500, soft=(2600, -3), ins=0.08, tune=True)
 notes("year", "flute", "loop", [("C4", {}), ("E4", {}), ("A4", {})], n=(1.6, 2.6), a=0.8, **ALONE, high=7000)
