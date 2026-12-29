@@ -240,6 +240,31 @@ def fair(P, closed=True, hard=47.0, turn=3.0, long=3.0, most=24, axis=False):
     return res
 
 
+def fillet(P, r, seg=8, hard=47.0):
+    """A closed outline with every real corner (turning more than `hard` degrees) rounded to the radius r, as a casting's are."""
+    P = np.asarray(P, float)
+    out = []
+    for i in range(len(P)):
+        a, p, b = P[i - 1], P[i], P[(i + 1) % len(P)]
+        u, v = a - p, b - p
+        lu, lv = np.linalg.norm(u), np.linalg.norm(v)
+        if min(lu, lv) < 1e-9:
+            continue
+        u, v = u / lu, v / lv
+        turn = math.pi - math.acos(np.clip(u @ v, -1, 1))
+        if turn < math.radians(hard):
+            out.append(p)
+            continue
+        k = math.tan(turn / 2)
+        d = min(r * k, 0.45 * lu, 0.45 * lv)
+        w = (u + v) / np.linalg.norm(u + v)
+        c = p + w * (d / k) / math.cos(turn / 2)
+        x, y = p + u * d - c, p + v * d - c
+        for t in np.linspace(0, 1, seg + 1):
+            out.append(c + (x * math.sin((1 - t) * turn) + y * math.sin(t * turn)) / math.sin(turn) if turn < 3.1 else p)
+    return np.array(out)
+
+
 def lathe(name, prof, seg=48, axis="Z", mats=(), caps=False, smooth=True):
     """Spin a profile [(radius, height)...] round an axis. (A smooth one is made round: its profile and its girth.)"""
     prof = np.asarray(prof, dtype=float)
@@ -342,6 +367,43 @@ def autosmooth(me, deg=30):
     """Smooth shading with hard edges past an angle (as custom normals, so no modifier is needed)."""
     me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), dtype=bool))
     me.set_sharp_from_angle(angle=math.radians(deg))
+
+
+def shade(names):
+    """
+    FLAT FACES FLAT, EDGES ROUND. Where a small rounded edge meets a big flat face the face wins: it stays level
+    right up to the edge, so a reflection runs over it as straight as over a machined one (weighted normals).
+    Done once, for every mesh in these collections that has no shading of its own. Says how many.
+    """
+    if not K("flats", 1.0):
+        return 0
+    todo = {}
+    for n in names:
+        c = bpy.data.collections.get(n)
+        for ob in c.all_objects if c else ():
+            me = ob.data if ob.type == "MESH" else None
+            if me is not None and me.name not in todo and "custom_normal" not in me.attributes and not ob.modifiers and len(me.polygons) > 1:
+                todo[me.name] = me
+    tmp = collection("shade.tmp")
+    obs = []
+    for me in todo.values():
+        o = link(bpy.data.objects.new("shade.tmp", me), tmp)
+        w = o.modifiers.new("w", "WEIGHTED_NORMAL")
+        w.keep_sharp, w.mode, w.weight = True, "FACE_AREA_WITH_ANGLE", 50
+        obs.append(o)
+    dg = bpy.context.evaluated_depsgraph_get()
+    N = []
+    for o in obs:
+        n = np.empty(len(o.data.loops) * 3, np.float32)
+        o.evaluated_get(dg).data.corner_normals.foreach_get("vector", n)
+        N.append((o.data, n))
+    for o in obs:
+        bpy.data.objects.remove(o)
+    bpy.data.collections.remove(tmp)
+    for me, n in N:
+        me.attributes.new("custom_normal", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", n)
+        me.update()
+    return len(N)
 
 
 def box(name, sx, sy, sz, bevel=0.0, seg=3, mats=()):

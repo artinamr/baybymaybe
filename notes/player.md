@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 29 December 2026, 13:50 (NZ), in the middle of the day's work.
+Kept up to date at every stop. Last written: 29 December 2026, 14:35 (NZ), in the middle of the day's work.
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## What this is
@@ -136,42 +136,42 @@ The checks, one at a time (a minute or less each; one browser at a time):
 - The encoder, its document, the checks.
 - m2 on 3140, with the build of 29 December, 00:31 (commit c0bda63). The newest build is on 3147.
 
-## Exactly where it stands (29 December, 13:50)
+## Exactly where it stands (29 December, 14:35)
 
-All of the day so far is committed. The coordinator is
-drawing `farm/g2` (half of its pictures had landed at 13:45): the bright half again (90 to 160 s, 30 a second, 640 wide)
-with the new day grade, louvres that stand still in the year, and a wave of
-turning tiles that brings other customers' names (136.55 to 138.6 s).
+All of the day so far is committed. `farm/g2` came home at 13:56: the bright
+half again (90 to 160 s, 30 a second) with the new day grade, louvres that
+stand still in the year, and a wave of turning tiles with other customers'
+names. It is in the player on port 3149 (`player/g2`, linked by `g1/take.py`,
+then `g1/link30.py player/g2` and `g1/enc.sh`).
 
-To do as soon as g2 is there (his words: "measure both with your
-picture-based flash.py on g2 as soon as it is there"):
-1. `python -B C:/Nerodyn/story-film/player/m2/flash.py <folder> 30`, above all
-   at 104.4 s (the camera goes through the phone) and 147.4 to 148.2 s, at the
-   film's pace and at 2.6 times.
-2. Put g2 into the player (3149) and measure every card's ground on it
-   (`harness/ground.mjs`, `tools/qa/story-words.mjs`): 4.5 to 1 for titles, 6 to
-   1 for the small line. He expects the dark words to need less ground than
-   before. Tone and strength of all grounds: one block at the top of `story.css`;
-   each card's own: `ground` in `timeline.ts`.
-3. Check the two new sounds against its pictures: the run of china for the wave
-   of turning tiles (`COUNTS.names`, `script.ts`) and the petals over the floor
-   from 151.5 s (`BREEZE`). Both are made and measured, against the farm's own
-   numbers only.
+Done on it:
+- Flashes (`m2/flash2.py <folder> 30`: in real seconds, at the page's true
+  speeds, from `m2/played.mjs`): no part of the day flashes as a whole, not at
+  the fastest wheel either. Point by point the busiest place is the camera's
+  swing from 142.3 to 143.6 s, past the wall's bars of sun (6 a second); told
+  to the coordinator with the four smaller ones (99.7, 106.8, 118.5, 131.4 s).
+- Every card's ground, set new for the day (`ground` in `timeline.ts`: 0.12 to
+  0.4, before 0.25 to 0.5); the bar's and the top's by day half as strong as
+  before; the last evening has a warm dark of its own (`data-st-dusk`,
+  `story.css`). Titles 6.4 to 1 or more, lines 6.9 or more, at 1440 by 810.
+- The wave's run of china falls on the tiles as they stand again.
+
+The coordinator's next pictures have a calmer wall, petals over the floor from
+151 s and the first sun running down over the person at 95.6 to 98 s.
 
 ## Half done
 
 - The whole run of checks on the newest build. Done on it: units, opens, the
   first five screens of a first visit, rests, first, fall, alive, black, lean,
-  `story.mjs` 1 to 3. Still to run: door (on a quiet machine), scroll, jumps,
-  still, words and axe (on g2), the whole score.
+  `story.mjs` 1 to 3. Door, scroll and jumps too, on a
+  quiet machine at 13:55. Still to run: still, axe, the whole score, and all of
+  it once more on the last build.
 - Not looked at again since the last changes: the reminder's card at small
   windows, the platform card on a phone.
 
 ## Still wrong
 
 In the player:
-- On a processor four times slower than this one the start screen's lamp
-  loses frames now and then (to be measured again on a quiet machine).
 - Under a very full machine (Blender drawing) the browser itself drops frames;
   nothing in the player's hands was found for it.
 
@@ -184,7 +184,7 @@ going by in hard flickers of light (138 to 140 s).
 
 ## The next five steps
 
-1. g2: the three things above; send the coordinator what the measures say.
+1. The coordinator's answer about the swing at 142.3 s; the next pictures.
 2. All checks one after another on the newest build, on a quiet machine; then
    that build on 3140.
 3. The whole film's preview when it comes: flashes first, then everything
@@ -234,7 +234,8 @@ going by in hard flickers of light (138 to 140 s).
 | `rebuild.sh`, `serve.sh`, `save.sh` | build, servers, copy into git |
 | `m2/link.py`, `m2/enc.sh` | a preview from the farm, encoded |
 | `m2/sheet.py`, `m2/strip.py`, `m2/crops.py` | the preview's pictures side by side, with their times |
-| `m2/blinks.py`, `m2/flash.py` | what shows for one single picture; whether light flashes more than is safe |
+| `m2/blinks.py`, `m2/flash.py`, `m2/flash2.py` | what shows for one single picture; whether light flashes more than is safe (the second in real seconds, as played and as scrolled) |
+| `g1/take.py`, `g1/look.py`, `g1/wavestrip.py`, `g1/strips.py` | a farm folder into the preview; its pictures side by side; something that travels; how light it is behind the bar and the words |
 | `g1/link30.py`, `g1/enc.sh`, `g1/slit.py`, `g1/sunmodel.py` | newer stretches into the preview; the year as one picture; the sun's way reckoned |
 | `harness/firstpaint.mjs`, `joingpu.mjs`, `layers.mjs`, `painted.mjs` | what a browser has to learn to draw on a first visit, where, and which layer it is |
 | `harness/watch.mjs`, `opening.mjs`, `walk.mjs` | the film playing itself; its pace at the start; the page as a stranger sees it |

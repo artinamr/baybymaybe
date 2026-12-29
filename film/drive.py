@@ -177,13 +177,14 @@ def pillow(name="pillow"):
 def post_mesh(h):
     """A slender cast column with a fluted shaft, a spread foot and an arm for the bearing."""
     lac = M.lacquer()
-    n = 96
+    n = 288
     a = np.linspace(0, 2 * np.pi, n, endpoint=False)
     zs = [0, 0.03, 0.05, 0.10, 0.16, 0.24, 0.34, 0.37, 0.40, 0.46, 0.52, h * 0.5, h - 0.62, h - 0.56, h - 0.52, h - 0.46, h - 0.40, h - 0.30, h - 0.24, h - 0.16]
     rs = [0.25, 0.25, 0.245, 0.17, 0.135, 0.118, 0.112, 0.128, 0.128, 0.105, 0.098, 0.090, 0.082, 0.092, 0.104, 0.092, 0.082, 0.095, 0.16, 0.18]
     V, F = [], []
-    for z, r in zip(zs, rs):
-        fl = 0.0055 if 0.5 < z < h - 0.6 else 0.0
+    rs, zs = L.fair(np.stack([rs, zs], 1), False).T
+    # (The flutes run out into the plain shaft at both ends.)
+    for z, r, fl in zip(zs, rs, 0.0055 * L.smoothstep(zs, 0.46, 0.53) * (1 - L.smoothstep(zs, h - 0.63, h - 0.56))):
         rr = r - fl * (0.5 + 0.5 * np.cos(a * 16)) ** 0.6 * 1.6
         V.append(np.stack([rr * np.cos(a), rr * np.sin(a), np.full(n, z)], 1))
     V = np.concatenate(V)
@@ -241,7 +242,7 @@ class Drive:
             self.spin.append(o)
         # Columns to carry it, each with its bearing.
         h = SHAFT_Z - 0.16 - TM.DECK
-        pm, pl = post_mesh(h), pillow()
+        pm, pl = post_mesh(h + 0.071), pillow()         # (its head comes right up under the bearing's foot)
         self.posts = []
         for x in (-19.0, -12.6, -5.2, 5.2, 10.25, 15.75, 21.0):
             o = L.obj("post", pm, c)

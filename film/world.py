@@ -141,6 +141,7 @@ class World:
         import evening as EV
 
         self.evening = EV.Evening()
+        L.shade(("hall", "board", "drive", "oldline", "oldphone", "inbox", "evening"))
 
     # ------------------------------------------------------------------
     def rig_works(self):

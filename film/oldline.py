@@ -56,7 +56,7 @@ def leg_mesh(h, spread=0.62, w=0.34, slot=0.0):
     if top - arch_h - 0.17 > 0.12:
         uu = zz / h
         xi = np.maximum(w + (spread - w) * (1 - uu) ** 2.1 - 0.11, 0.03) * np.sin(np.linspace(0.35, math.pi - 0.35, 14)) ** 0.35
-        holes = [np.concatenate([np.stack([xi, zz], 1), np.stack([-xi[::-1], zz[::-1]], 1)])[::-1]]
+        holes = [L.fillet(np.concatenate([np.stack([xi, zz], 1), np.stack([-xi[::-1], zz[::-1]], 1)])[::-1], 0.055)]
     web = L.extrude("web", base, 0.045, 0.010, 3, holes, [lac], axis="X")
     parts = [(web, T())]
     if slot:
