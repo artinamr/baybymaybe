@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 00:35 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 11:40 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -62,7 +62,15 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - A third size of the film, 2560 x 1440 (HEVC only, about 125 MB), is decided: `public/story` then about 550 MB (650 at the very most; GitHub Pages publishes 1 GB).
 - Lamp in the reader's hand at 3:12 am: none (`tools/meta.py`).
 
-## Where it stands (30 Dec, 00:35): the newest first
+## Where it stands (30 Dec, 11:40): the newest first
+- **THE OWNER'S RULE (30 Dec, morning): THE LAPTOP DRAWS NOTHING ANY MORE** and is not run hot: no Blender here, no `home.py`, no encoding of the whole film, one browser at a time; whole passes go to the free machines ("stick to that 20").
+- **18 free machines now** (the account may have 20 at once; two stay free so that the site can still be published): F02 (ten, from the front of its list) and, since 11:31, **B01** (52627955342, eight, branch `farm/film`, 3,735 pictures, 34 a job: the way in, then F02's list from its END backwards). `rollout.py step` fetches from both. When F02 reaches what B01 has drawn (about its job 148): `python tools/rollout.py stop F02`, then `send` for the few that are missing (some jobs run into their time limit and leave three or four pictures undrawn).
+- A picture takes 9.4 minutes on the machines on average (1,480 machine hours in all): whole about 2 January, evening.
+- The start screen's last eleven pictures: job d2. Moves of the whole film: 9,840 of 9,840 home, checked, in `final/moves`.
+- Safari 27 on a Mac (free machine, Apple silicon): the film plays, HEVC, unpacked by the hardware, no errors, 17 ms a picture while scrolling, the same colours from HEVC, H.264 and the tape. The iPhone (simulator) shows everything right. BUT on that Mac the page's whole area is BLACK on the screen, plain text too; on an Intel Mac it isn't. Being taken apart: run 52627661706, `story-film/safari/diag`.
+- **The owner's own Cloudflare account is connected to this app**: Cloudflare gives static files away without a traffic limit (files up to 25 MB): a better home for the film than a second repository. Ask before anything is put there.
+
+## How it stood the night before (30 Dec, 00:35)
 - **F01 is whole and passed**: all 34 resting pictures (looked at together, nothing to change) and three stretches of 40 at sixty a second (17.0, 106.4 and 131.5 s): none shimmers (`notes/shimmer.py`). **F02 (52479295916, 9,447 pictures, 237 jobs of 40) has been drawing since 23:43** on ten machines, first every twelfth picture of the whole film (801), then the stretches of `final/order.txt`: about 4.5 to 6 days in all. SEND NO OTHER RUN on `farm/final` while one waits there.
 - When the 801 are home: look at `final/look` over the whole film and at `final/verified.json`'s high numbers before much more is drawn.
 - The laptop's and the free machines' pictures are the same (picture 0: 0.055 of 255 apart). The way in begins exactly where the start screen stands with its lamp straight (0.003 apart).
