@@ -15,6 +15,9 @@ or, from the plates themselves, as they come in (see STRETCH BY STRETCH):
           the page fills in what lies between two pictures. Numbers may go up in steps (0, 3, 6...).
 --depth   numbered grey pictures, 480x270, white = near (or a video file). Optional; left out, the
           pictures called <number>.z.png beside the frames are taken if there are any.
+--moves   a folder that says how far each thing goes by itself in a sixtieth of a second: 480x270, sixteen bits, named
+          <sixtieths>.m.png or n<milliseconds before the film>.m.png (the studio's tools/moves.py). With them the page
+          moves two pictures to any moment between them; without them it fades the one into the other.
 --develop a Python file that makes a picture of a plate (sixteen bits, log): read16(path), when(name) and
           develop(plate, seconds) -> 0..1. Any folder named here may be one of plates: write plates:<folder>.
           Its pictures then reach the encoders in sixteen bits and never see a JPEG. They may be larger than
@@ -31,6 +34,8 @@ or, from the plates themselves, as they come in (see STRETCH BY STRETCH):
 --way-depth  the depth pictures that go with them, if there are any.
 --door    the start screen: the hall with its one lamp at every angle of its swing, evenly from one
           side to the other, the middle one hanging straight (door/00.jpg ... door/64.jpg).
+--door-moves  the same for them: how far each thing goes until the next angle (00000.m.png ...). Their depth
+          pictures lie beside them (00.z.png).
 --rest    sharp stills for the places where the film comes to rest: <milliseconds>.png, 2880x1620, each
           the film's own picture of that moment, without motion blur. The times to draw them at are
           in the table every run prints (--rests prints it and does nothing else). From plates larger
@@ -43,7 +48,8 @@ names those itself, to have them on the screen before any script runs.
 
 WHAT A CODED FRAME LOOKS LIKE. 1920x1152: the picture in rows 0 to 1079; four rows to keep the two
 apart (each piece's first row again); then, from row 1084, the depth picture in four pieces of
-480x68 side by side. Colour and depth can never come apart.
+480x68 side by side, and in the colours of that strip the moves (strip.py). So a picture, how near
+everything in it is, and where it is going can never come apart.
 
 THREE CODECS: AV1 (the best picture for the bytes; decoded by the cards of the last few years), HEVC (by
 nearly every card since about 2017) and H.264 (by everything). The first two carry ten bits: in the same
@@ -51,9 +57,10 @@ bytes a dark wall or an evening sky has half the steps it has with eight. The pa
 the visitor's card decodes. Closed groups of pictures of a fixed length: any frame is at most one group away
 from a key frame, forward or backward. No B-frames.
 
-TWO SIZES: the film as it is, and one of 1280x720 ("h264-720", "av1-720", "hevc-720") for windows that could
-not show more, for phones and for slow lines: well under half the weight. Laid out the same way in
-1280x768 (two rows between, the depth picture at 320x180 in pieces of 320x45 from row 722).
+THREE SIZES: the film as it is; one of 1280x720 ("h264-720", "av1-720", "hevc-720") for windows that could
+not show more, for phones and for slow lines, well under half the weight; and one of 2560x1440 ("hevc-1440")
+for large screens whose card decodes it easily. Laid out the same way: 1280x768 (two rows between, the depth
+picture at 320x180 in pieces of 320x46 from row 722) and 2560x1536 (the same strip as in 1920, from row 1444).
 
 THE START SCREEN is a film of its own, a very short one: every angle of the lamp, in the order the
 page can use them soonest (straight down, then every eighth, every fourth, the rest), each drawn from
@@ -117,6 +124,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Thread
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import strip
+
 ROOT = Path(__file__).resolve().parents[2]
 FF_DIRS = [os.environ.get("FFMPEG_DIR", ""), "C:/Nerodyn/tools/ffmpeg/ffmpeg-n8.1-latest-win64-gpl-8.1/bin"]
 
@@ -132,6 +143,7 @@ class Shape:
     """How one size of the film is laid out: the picture, the coded frame, the depth picture and how it is cut."""
 
     def __init__(self, tag, size, coded, depth, guard, rows, level):
+        # (Even rows in every piece: the colours are half as fine.)
         self.tag, self.size, self.coded, self.depth, self.guard, self.rows = tag, size, coded, depth, guard, rows
         self.level = level  # H.264's, and the names a browser knows the codecs by at this size
 
@@ -140,15 +152,21 @@ class Shape:
         """The row the depth starts at."""
         return self.size[1] + self.guard
 
+    def where(self):
+        """Where the page finds the strip."""
+        return {"y": self.y, "w": self.depth[0], "h": self.depth[1], "rows": self.rows}
+
 
 FULL = Shape("", (W, H), (CW, CH), (DW, DH), GUARD, ROWS, {"h264": "avc1.64002a", "hevc": "hvc1.2.4.L123.B0", "av1": "av01.0.09M.10", "at": "4.2"})
-LIGHT = Shape("-720", (1280, 720), (1280, 768), (320, 180), 2, 45, {"h264": "avc1.640028", "hevc": "hvc1.2.4.L120.B0", "av1": "av01.0.08M.10", "at": "4.0"})
-STREAMS = {c + s.tag: (c, s) for s in (FULL, LIGHT) for c in ("h264", "hevc", "av1")}
+LIGHT = Shape("-720", (1280, 720), (1280, 768), (320, 180), 2, 46, {"h264": "avc1.640028", "hevc": "hvc1.2.4.L120.B0", "av1": "av01.0.08M.10", "at": "4.0"})
+BIG = Shape("-1440", (2560, 1440), (2560, 1536), (DW, DH), GUARD, ROWS, {"hevc": "hvc1.2.4.L150.B0", "at": "5.1"})
+SHAPES = (FULL, LIGHT, BIG)
+STREAMS = {c + s.tag: (c, s) for s in SHAPES for c in ("h264", "hevc", "av1") if c in s.level}
 BITS = {"h264": 8, "hevc": 10, "av1": 10}
 YUV = {8: "yuv420p", 10: "yuv420p10le"}
 # What is made if nothing else is asked for, the quickest first: with it the film can already be watched.
 # (The light HEVC would serve few: a phone's card, or a small window's, takes the light H.264.)
-USUAL = ("h264", "hevc", "av1", "h264-720", "av1-720", "posters", "tape")
+USUAL = ("h264", "hevc", "av1", "h264-720", "av1-720", "hevc-1440", "posters", "tape")
 # A cell: whole groups of any of the streams (24 and 32 pictures).
 CELL = 96
 
@@ -173,7 +191,7 @@ def say(*a):
 
 def ffmpeg(args, feed=None):
     """Runs it. `feed`: raw pictures for its first input, one after another. Back: did it work, what it wrote to its output, what it complained of."""
-    cmd = [tool("ffmpeg"), "-hide_banner", "-loglevel", "error", *map(str, args)]
+    cmd = [tool("ffmpeg"), "-hide_banner", "-loglevel", "error", *(["-filter_threads", str(CORES), "-filter_complex_threads", str(CORES)] if CORES else []), *held(args)]
     env = {**os.environ, "SVT_LOG": "1"}
     if feed is None:
         r = subprocess.run(cmd, capture_output=True, env=env, **QUIET)
@@ -195,6 +213,28 @@ def ffmpeg(args, feed=None):
     for e in ears:
         e.join()
     return p.wait() == 0, got["out"], got["err"].decode(errors="replace")
+
+
+MARKS = {}
+
+
+def mark(file):
+    """What a file is, by what is in it (of a large one its size, its beginning and its end): the same on every machine, whenever it got there."""
+    s = os.stat(file)
+    key = f"{file}|{s.st_size}|{s.st_mtime_ns}"
+    if key not in MARKS:
+        with open(file, "rb") as f:
+            some = -1 if s.st_size < 262144 else 16384
+            h = hashlib.sha1(f.read(some))
+            if some > 0:
+                f.seek(-some, 2)
+                h.update(f.read())
+        MARKS[key] = f"{s.st_size}-{h.hexdigest()[:12]}"
+    return MARKS[key]
+
+
+def digest(*a):
+    return hashlib.sha1(json.dumps(a).encode()).hexdigest()[:16]
 
 
 # ---- where the frames come from ------------------------------------------------------
@@ -329,21 +369,24 @@ class Source:
         """What goes to ffmpeg by hand, if it can't read the pictures by itself."""
         return None
 
+    def raw(self, a, n, pix, size=None):
+        """Frames a .. a+n-1 as bytes, one after another."""
+        fit = f"scale={size[0]}:{size[1]}:flags=area," if size and size != self.size else ""
+        fine, out, why = ffmpeg([*self.args(a, n), "-frames:v", n, "-fps_mode", "passthrough", "-vf", f"{fit}format={pix}", "-f", "rawvideo", "-"])
+        if not fine:
+            sys.exit(f"{self.path}: frames {a} to {a + n} can't be read:\n{why[-800:]}")
+        return out
+
     def some(self, ks):
         """A source of just these of its pictures (not of a video)."""
         return Source.listing([self.files[self.first + k] for k in ks], self.fps) if self.files else None
 
     def stamp(self, a, n):
-        """What these frames are, for the cache: names, sizes and dates."""
+        """What these frames are, for the cache: their names, and what is in them."""
         a += self.first
         if self.files:
-            h = hashlib.sha1()
-            for f in self.files[a : a + n]:
-                s = f.stat()
-                h.update(f"{f.name}|{s.st_size}|{s.st_mtime_ns}\n".encode())
-            return h.hexdigest()
-        s = self.path.stat()
-        return f"{self.path.name}|{s.st_size}|{s.st_mtime_ns}|{a}|{n}"
+            return digest([[f.name, mark(f)] for f in self.files[a : a + n]])
+        return f"{self.path.name}|{mark(self.path)}|{a}|{n}"
 
 
 class Develop:
@@ -390,13 +433,13 @@ class Develop:
         return out
 
     def grade(self, t):
-        """How it develops at this moment, in a word: a card of all the colours, developed."""
+        """How it develops at this moment: a card of colours, developed. (Two machines may differ in a card's last digits: it is compared, not named.)"""
         import numpy as np
 
         if t not in self.known:
-            v = np.linspace(0, 1, 18, dtype=np.float32)
-            card = np.stack(np.meshgrid(v, v, v, indexing="ij"), -1).reshape(18, 324, 3)
-            self.known[t] = hashlib.sha1(np.round(np.clip(self.by.develop(card, t), 0, 1) * 8191).astype("<u2").tobytes()).hexdigest()[:12]
+            v = np.linspace(0, 1, 6, dtype=np.float32)
+            card = np.stack(np.meshgrid(v, v, v, indexing="ij"), -1).reshape(12, 18, 3)
+            self.known[t] = [round(float(x), 4) for x in np.clip(self.by.develop(card, t), 0, 1).reshape(-1)]
         return self.known[t]
 
 
@@ -442,14 +485,43 @@ class Plates(Source):
                       self.deps and [self.deps[k] for k in ks], lambda a, n: [x for k in ks[a : a + n] for x in self.beside(k, 1)])
 
     def stamp(self, a, n):
-        """Which drawing of them this is (a plate is made small some time after it was drawn, and is still the same: its depth picture tells, which stays as it is), and how it is developed."""
-        grade = "|".join(self.dev.grade(round(t, 2)) for t in (self.times[a], self.times[a + n // 2], self.times[a + n - 1])) + f"|{self.dev.how}"
-        if not self.deps:
-            return super().stamp(a, n) + "|" + grade
+        """Which drawing of them this is, and of those next to them that have a say in it. (How they are developed is not in it: see card.)"""
         near = [x for x in self.beside(a, n) if x[0]]
-        names = ",".join(f.stem for f in [*self.files[a : a + n], *(f for f, _ in near)])
-        deps = [*self.deps[a : a + n], *(z for _, z in near)]
-        return hashlib.sha1(f"{names}|{Source.listing(deps, self.fps).stamp(0, len(deps))}|{grade}".encode()).hexdigest()
+        files = [*self.files[a : a + n], *(f for f, _ in near)]
+        deps = [*self.deps[a : a + n], *(z for _, z in near)] if self.deps else []
+        return digest([[f.stem, mark(f)] for f in files], [mark(z) for z in deps], self.dev.how)
+
+    def card(self, a, n):
+        """How they are developed: at the first of them, the middle one and the last."""
+        return [self.dev.grade(round(self.times[a + k], 2)) for k in (0, n // 2, n - 1)]
+
+
+class Going:
+    """How far each thing goes by itself, at every moment of the film (--moves): the studio's pictures of that, named as its plates are."""
+
+    def __init__(self, folder):
+        self.path, self.files = Path(folder), {}
+        for f in os.scandir(folder):
+            m = re.fullmatch(r"(n?)(\d+)\.m\.png", f.name)
+            if m:
+                self.files[round(-int(m[2]) / 1000 if m[1] else int(m[2]) / 60, 3)] = Path(f.path)
+        if not self.files:
+            sys.exit(f"--moves: no <number>.m.png in {folder}")
+
+    def along(self, times, fps, whole=True):
+        """A source of them for these moments (the film's very last picture may have none, for nothing comes after it: it gets the one before). `whole`: all of them must be there."""
+        got = [self.files.get(round(t, 3)) for t in times]
+        if not got[-1] and len(got) > 1:
+            got[-1] = got[-2]
+        gone = [t for t, f in zip(times, got) if not f]
+        if whole and gone:
+            sys.exit(f"--moves: {len(gone)} of {len(got)} pictures have none, the first at {gone[0]:.3f} s. Nothing encoded.")
+        return Source.listing(got, fps) if any(got) else None
+
+
+def moment(name):
+    """The moment a plate's name stands for: so many sixtieths of a second; after an n so many milliseconds before the film."""
+    return -int(name[1:]) / 1000 if name[0] == "n" else int(name) / 60
 
 
 class Pile:
@@ -564,7 +636,7 @@ def avif(a, crf, dst, speed=3, data=False):
     raw = eight(y) + eight((half[..., 2] - y2) / 1.8556 + 128 / 255) + eight((half[..., 0] - y2) / 1.5748 + 128 / 255)
     kind = ["-pix_fmt", "yuv444p" if data else "yuv420p", "-color_range", "pc", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1"]
     tmp = dst.with_name(dst.name + ".part")
-    r = subprocess.run([tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", *kind, "-s", f"{w}x{h}", "-i", "-", "-frames:v", "1", "-c:v", "libaom-av1", "-still-picture", "1",
+    r = subprocess.run([tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error", "-f", "rawvideo", *kind, "-s", f"{w}x{h}", "-i", "-", "-frames:v", "1", *(["-threads", str(CORES)] if CORES else []), "-c:v", "libaom-av1", "-still-picture", "1",
                         "-crf", str(crf), "-b:v", "0", "-cpu-used", str(speed), *([] if data else ["-aom-params", "tune=ssim:enable-chroma-deltaq=0"]), *kind, "-f", "avif", str(tmp)], input=raw, capture_output=True, **QUIET)
     if r.returncode:
         sys.exit(f"ffmpeg failed on {dst.name}:\n{r.stderr.decode(errors='replace')[-2000:]}")
@@ -603,46 +675,51 @@ def picture_chain(src, was, full, lift, size=(W, H), curve=None, bits=8):
 TO_EIGHT = "zscale=matrixin=709:matrix=709:rangein=limited:range=limited:dither=error_diffusion,format=yuv420p"
 
 
-def coded_graph(shape, was, full, has_depth, lift, dilate, soften, rim=True, bits=8, pic="[0:v]", dep="[1:v]", k=""):
+def coded_graph(shape, was, full, lift, bits):
+    """The picture on top, the strip underneath (ffmpeg's second input: `under`)."""
+    return f"{picture_chain('[0:v]', was, full, lift, shape.size, bits=bits)}[p];{UNDER};[p][s]vstack=2:shortest=1[out]"
+
+
+# (The strip goes in as it is: not a number of it may be changed.)
+UNDER = "[1:v]setsar=1[s]"
+
+
+def under(shape, bits, fps):
+    """ffmpeg's input for the strips, fed by hand."""
+    return ["-f", "rawvideo", "-pix_fmt", YUV[bits], "-s", f"{shape.coded[0]}x{shape.coded[1] - shape.size[1]}", "-framerate", f"{fps:g}", *BT709, "-i", "-"]
+
+
+def strips(dep, mov, a, n, want):
     """
-    Picture on top, the depth in four pieces underneath. What an encoder spills across the edge between
-    them must not reach a piece (it would be a line right across the picture's middle): so each piece's
-    own first and last rows are repeated above and below it (`rim`; else the picture is mirrored there).
-    (`pic`, `dep`: where they come from; `k`: put to every name in it, where several of these stand in one graph.)
+    The strips of frames a .. a+n-1, one after another: for each a list, as many as `want` has: [(shape, bits), ...].
+    `dep`: how near everything is; `mov`: how far each thing goes by itself (None: that isn't known).
     """
-    (w, h), (cw, ch), (dw, dh) = shape.size, shape.coded, shape.depth
-    rim = rim and has_depth
-    room = ch - (h if rim else shape.y)
-    g = [picture_chain(pic, was, full, lift, shape.size, bits=bits) + (f"[p{k}]" if rim else f",split=2[p{k}][q{k}]")]
-    if not rim:
-        g.append(f"[q{k}]crop={w}:{shape.guard}:0:{h - shape.guard},vflip[guard{k}]")
-    if has_depth:
-        # What is near is given a little more ground than it has (the picture slides there), then
-        # everything is softened, so the encoder has nothing hard to ring on.
-        d = [f"{dep}format=gray,scale={DW}:{DH}:flags=area"]
-        d += ["dilation"] * dilate
-        if soften > 0:
-            d.append(f"gblur=sigma={soften}")
-        if (dw, dh) != (DW, DH):
-            d.append(f"scale={dw}:{dh}:flags=area")
-        g.append(",".join(d) + f",split=4[d{k}0][d{k}1][d{k}2][d{k}3]")
-        for i in range(4):
-            rows = min(shape.rows, dh - i * shape.rows)
-            pad = f",pad={dw}:{room}:0:0:black" if rows < room else ""
-            if rim:
-                pad = f",pad={dw}:{room}:0:{shape.guard}:black,fillborders=top={shape.guard}:bottom={room - shape.guard - rows}:mode=smear"
-            g.append(f"[d{k}{i}]crop={dw}:{rows}:0:{i * shape.rows}{pad}[s{k}{i}]")
-        g.append(f"[s{k}0][s{k}1][s{k}2][s{k}3]hstack=4,scale=in_range=pc:out_range=tv,format={YUV[bits]},setsar=1[depth{k}]")
-    else:
-        g.append(f"color=black:s={cw}x{room}:r=60,format={YUV[bits]},setsar=1[depth{k}]")
-    g.append((f"[p{k}][depth{k}]vstack=2" if rim else f"[p{k}][guard{k}][depth{k}]vstack=3") + f":shortest=1[out{k}]")
-    return ";".join(g)
+    import numpy as np
+
+    was = last = None
+    for b in range(a, a + n, CELL):
+        m = min(CELL, a + n - b)
+        z = np.frombuffer(dep.raw(b, m, "gray", (DW, DH)), np.uint8).reshape(m, DH, DW)
+        v = np.frombuffer(mov.raw(b, m, "rgb48le"), "<u2").reshape(m, DH, DW, 3) if mov else [None] * m
+        for q, w in zip(z, v):
+            now = (q.tobytes(), w.tobytes() if mov else b"")
+            if now != was:
+                one = strip.Under(q.astype(np.float32) / 255, strip.points(w) if mov else None)
+                was, last = now, [one.lay(*x) for x in want]
+            yield last
 
 
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 
 
 def codec_args(codec, crf, gop, preset, level="4.2"):
+    """
+    How the film is encoded. Three things matter more here than elsewhere. Faint fine print and the grain of a wall are what
+    an encoder drops first, and in a film that stands still at every rest they are what is looked at: so no more bits for what is
+    flat than for what is not (aq-mode 1, not 3), no picture made poorer because the next ones can be made without it (no mbtree,
+    no cutree), and a key frame not much better than what follows it (it would beat, twice a second). The shadows are taken care of
+    by the lift. And the colours of the strip carry the moves: a little finer than usual.
+    """
     if codec == "h264" and preset == "quick":
         x = f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:aq-mode=3:aq-strength=1.0"
         return ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", level, "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
@@ -651,20 +728,37 @@ def codec_args(codec, crf, gop, preset, level="4.2"):
         # delimiter (aud), so the stream can be entered anywhere and cut apart without a parser.
         x = (
             f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3"
-            ":aq-mode=3:aq-strength=1.0:psy-rd=0.9,0.0:deblock=-1,-1:rc-lookahead=48:me=umh:subme=9:trellis=2"
+            ":aq-mode=1:aq-strength=1.0:mbtree=0:ipratio=1.7:chroma-qp-offset=-2:psy-rd=0.9,0.0:deblock=-1,-1:rc-lookahead=48:me=umh:subme=9:trellis=2"
         )
         return ["-c:v", "libx264", "-preset", preset or "slower", "-profile:v", "high", "-level", level, "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
     if codec == "hevc":
         # (Its headers with every key frame, a delimiter before every picture: as with the H.264.)
-        x = f"log-level=error:info=0:repeat-headers=1:aud=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3:aq-mode=3:aq-strength=1.0:frame-threads=2"
-        if preset != "quick":
-            x += f":rc-lookahead={gop}:psy-rd=1.0:psy-rdoq=0.6:rdoq-level=2:deblock=-1,-1"
+        x = f"log-level=error:info=0:repeat-headers=1:aud=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3:aq-strength=1.0:frame-threads=2"
+        x += ":aq-mode=3" if preset == "quick" else f":aq-mode=1:cbqpoffs=-2:crqpoffs=-2:limit-sao=1:no-cutree=1:ipratio=2.0:rc-lookahead={gop}:psy-rd=1.0:psy-rdoq=0.6:rdoq-level=2:deblock=-1,-1"
         return ["-c:v", "libx265", "-preset", "veryfast" if preset == "quick" else preset or "slow", "-crf", str(crf), "-x265-params", x, *BT709, "-f", "hevc"]
     p = (
         "tune=0:irefresh-type=2:scd=0:enable-overlays=0:film-grain=0:tile-columns=1"
-        ":enable-variance-boost=1:variance-boost-strength=2:luminance-qp-bias=12:enable-qm=1:qm-min=6:lp=4"
+        ":enable-variance-boost=1:variance-boost-strength=2:luminance-qp-bias=12:enable-qm=1:qm-min=6:lp=4:enable-restoration=0:enable-cdef=0:ac-bias=1.0"
     )
     return ["-c:v", "libsvtav1", "-preset", "9" if preset == "quick" else preset or "4", "-crf", str(crf), "-g", str(gop), "-svtav1-params", p, *BT709, "-f", "ivf"]
+
+
+def held(args):
+    """The same, on no more cores than --cores says. (Not part of how a thing is made: the picture is the same.)"""
+    args = [str(x) for x in args]
+    if not CORES or "-c:v" not in args:
+        return args
+    k = args.index("-c:v")
+    if args[k + 1] == "libx265":
+        p = args.index("-x265-params") + 1
+        args[p] += f":pools={CORES}"
+    elif args[k + 1] == "libsvtav1":
+        p = args.index("-svtav1-params") + 1
+        args[p] = re.sub(r"\blp=\d", f"lp={max(1, min(4, CORES // 2))}", args[p])
+    return [*args[:k], "-threads", str(CORES), *args[k:]]
+
+
+CORES = 0
 
 
 def door_args(codec, crf, n, quick, level):
@@ -681,8 +775,10 @@ def door_args(codec, crf, n, quick, level):
 
 
 SUFFIX = {"h264": "h264", "hevc": "hevc", "av1": "ivf"}
+# The start screen's still: the names the page knows, and how wide they are.
+STILLS = {"1920.avif": 1920, "1280.avif": 1280, "1600.jpg": 1600}
 # The quality of the film itself, from its plates (settled on real ones, by eye: see --h264 and so on for others).
-SETTLED = {"h264": 25, "hevc": 24, "av1": 38, "h264-720": 25, "hevc-720": 24, "av1-720": 38}
+SETTLED = {"h264": 26, "hevc": 28, "av1": 36, "h264-720": 25, "hevc-720": 26, "av1-720": 36, "hevc-1440": 29}
 # The quality a cell of the filler is given (it is only looked at until the plates are there).
 ROUGH = {"h264": 24, "hevc": 26, "av1": 40}
 # As long as a filler stands in anywhere, these are put together to be watched. (AV1 takes far longer to make, the filler
@@ -783,32 +879,27 @@ class Road:
         return (a + b) / 2
 
 
-class Moves:
+class Drift:
     """
-    How the picture moves, in pixels of one 1920 wide: from where the film's camera is and how far everything is from it.
-    (What moves in the hall by itself is not in it.)
+    How the picture moves under the camera, in pixels of one 1920 wide: from where the film's camera is and how far everything
+    is from it (`far`: 96 x 54 of a film picture). What moves in the hall by itself is not in it. It says how far the film may
+    drift where it rests.
     """
 
-    def __init__(self, camera, depth, source):
+    def __init__(self, camera, depth, far, count, fps):
         import numpy as np
 
-        self.np, self.source = np, source
+        self.np, self.small, self.count, self.fps = np, far, count, fps
         self.cam = np.array(camera, float)
         self.near, self.far, self.curve = depth.get("near", 1.5), depth.get("far", 60), depth.get("curve", "log")
         self.z = {}
-        if not source.files:  # (a video file: all of it once, small)
-            cmd = [tool("ffmpeg"), "-hide_banner", "-loglevel", "error", *source.args(0, source.count), "-vf", "scale=96:54:flags=area,format=gray", "-f", "rawvideo", "-"]
-            raw = np.frombuffer(subprocess.run(cmd, capture_output=True, **QUIET).stdout, np.uint8)
-            self.z = {i: z for i, z in enumerate(raw.reshape(-1, 54, 96))}
 
     def away(self, t):
         """How far everything is, 96 x 54, in metres."""
         np = self.np
-        k = min(self.source.count - 1, max(0, round(t * self.source.fps)))
+        k = min(self.count - 1, max(0, round(t * self.fps)))
         if k not in self.z:
-            from PIL import Image
-
-            self.z[k] = np.asarray(Image.open(self.source.files[self.source.first + k]).convert("L").resize((96, 54), Image.BOX))
+            self.z[k] = self.small(k)
         e = self.z[k].astype(float) / 255
         n, f = self.near, self.far
         return f * (n / f) ** e if self.curve == "log" else 1 / (1 / f + (1 / n - 1 / f) * e) if self.curve == "inverse" else f + (n - f) * e
@@ -868,10 +959,68 @@ def timeline():
 
 
 class Leg:
-    """A run of the film out of one source: `at` is its first picture's place in the whole. `rough`: it only stands in for plates to come."""
+    """
+    A run of the film out of one source: `at` is its first picture's place in the whole, `mov` how far each thing goes by itself.
+    `rough`: it only stands in for plates to come. (A run of plates may have none here: `pic` None. Then its cells were made elsewhere.)
+    """
 
-    def __init__(self, pic, dep, at, rough=False):
-        self.pic, self.dep, self.at, self.n, self.rough = pic, dep, at, pic.count, rough
+    def __init__(self, pic, dep, at, n, rough=False, mov=None):
+        self.pic, self.dep, self.at, self.n, self.rough, self.mov = pic, dep, at, n, rough, mov
+
+
+class Cell:
+    """
+    A STRETCH OF THE FILM, FINISHED: everything the page gets of these 96 pictures, in a folder of its own (cell-017). Any
+    machine that has their plates can make it (--make 17), and the film is put together of nothing but these.
+
+      note.json         what it was made from, how, and what is in it
+      hevc.hevc ...     the streams: whole groups of pictures, so they only have to be put one behind the other
+      small.png         its pictures for the sheets, one under the other
+      far.png           how far everything is, 96 x 54 for every picture, one under the other
+      rest-8400.avif    the sharp still, where the film comes to rest
+      see-288.png       pictures at the film's joins: to see whether they fit
+
+    (The start screen is one of these as well: "door".)
+    """
+
+    def __init__(self, path):
+        self.path = Path(path)
+        f = self.path / "note.json"
+        self.note = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {"files": {}}
+        self.files = self.note["files"]
+
+    def fits(self, what):
+        """Was it made from these? (How they are developed may differ in the last digits from machine to machine.)"""
+        own = self.note.get("what")
+        same = lambda a, b: len(a) == len(b) and all(abs(x - y) <= 0.002 for p, q in zip(a, b) for x, y in zip(p, q))
+        return bool(own) and all(own.get(k) == v for k, v in what.items() if k != "card") and same(own.get("card", []), what.get("card", []))
+
+    def has(self, name, how):
+        f = self.files.get(name)
+        return bool(f) and f["how"] == how and (self.path / f["file"]).exists()
+
+    def at(self, name):
+        return self.path / self.files[name]["file"]
+
+    def put(self, name, file, how, **more):
+        """A finished file of it (written beside it before)."""
+        self.files[name] = {"file": file, "how": how, "bytes": (self.path / file).stat().st_size, **more}
+        self.save()
+
+    def save(self):
+        self.note["when"] = round(time.time())
+        f = self.path / "note.json"
+        f.with_suffix(".part").write_text(json.dumps(self.note), encoding="utf-8")
+        f.with_suffix(".part").replace(f)
+
+    def begin(self, what, **about):
+        """What it is made from now: if that is something else than before, nothing that was there counts."""
+        self.path.mkdir(parents=True, exist_ok=True)
+        if not self.fits(what):
+            for f in self.path.iterdir():
+                f.unlink()
+            self.files = {}
+        self.note = {"v": 1, **about, "what": what, "files": self.files}
 
 
 def of_plates(arg):
@@ -884,29 +1033,38 @@ class Job:
         self.a = a
         self.meta = json.loads(Path(a.meta).read_text(encoding="utf-8")) if a.meta else {}
         named = [of_plates(f) for f in (a.frames, a.door, a.rest) if f]
-        self.dev = Develop(a.develop, a.threads) if any(p for _, p in named) else None
         self.live = named[0][1]
+        self.dev = Develop(a.develop, a.threads) if any(p for _, p in named) and (a.develop or not a.join) else None
+        self.going = Going(a.moves) if a.moves else None
         # Whole groups of every stream.
         self.base = math.lcm(a.gop_h264, a.gop_hevc, a.gop_av1)
         self.lead = self.way = 0
-        self.sides = []
-        (self.from_plates if self.live else self.from_frames)(Path(named[0][0]))
+        self.sides, self.made, self.crf = [], {}, {}
+        folder = Path(named[0][0])
+        base = folder if self.live or folder.is_dir() else folder.with_suffix("")
+        self.work = Path(a.work) if a.work else base.parent / (base.name + ".encoded")
+        self.work.mkdir(parents=True, exist_ok=True)
+        self.lock()
+        known = self.work / "marks.json"
+        if known.exists():
+            MARKS.update(json.loads(known.read_text()))
+        if a.shelves:
+            self.gather(a.shelves)
+        (self.from_plates if self.live else self.from_frames)(folder)
         self.fps = a.fps
         self.out = Path(a.out)
         self.files = self.out / "film"
-        self.work.mkdir(parents=True, exist_ok=True)
-        self.files.mkdir(parents=True, exist_ok=True)
+        if not a.make:
+            self.files.mkdir(parents=True, exist_ok=True)
         self.kept = set()
-        self.moves = None
+        self.drift = None
         self.lift = 0 if self.meta.get("ungrade") else a.lift
         self.seconds = self.n / self.fps
         # Fewer frames a second cost less for the same picture (but not in proportion: more changes from one to the next).
         self.weight = self.seconds / 160 * min(1, self.fps / 60) ** 0.5
         self.all = self.lead + self.n
-        self.lock()
         size = CELL if self.live else self.base * max(1, round((480 if a.jobs > 1 else 1152) / self.base))
         self.cells = [(real, rough, p0, min(size, n - p0)) for real, rough, n in self.sides for p0 in range(0, n, size)]
-        self.deal()
 
     def from_frames(self, folder):
         a = self.a
@@ -918,8 +1076,8 @@ class Job:
         self.n = self.pic.count
         if self.dep and self.dep.count < self.n:
             sys.exit(f"{self.dep.count} depth pictures for {self.n} frames")
-        base = self.pic.path if self.pic.path.is_dir() else self.pic.path.with_suffix("")
-        self.work = Path(a.work) if a.work else base.parent / (base.name + ".encoded")
+        if self.going and not self.dep:
+            sys.exit("--moves are nothing without the depth (--depth): the page has to know how near a thing is, too")
         # The way in comes before the film's first frame, in the same stream: from the one to the other there is no seam.
         if a.way:
             files = way_in(a.way, a.fps, a.way_fps)
@@ -932,8 +1090,10 @@ class Job:
             if deep and len(deep) != self.way:
                 sys.exit(f"{len(deep)} depth pictures for the {self.way} of the way in")
             dep = Source.listing([deep[0]] * pad + deep, a.fps) if deep else None
-            self.sides.append((Leg(Source.listing(files, a.fps), dep, 0), None, self.lead))
-        self.sides.append((Leg(self.pic, self.dep, self.lead), None, self.n))
+            mov = self.going.along([-min(self.way, self.lead - i) / a.fps for i in range(self.lead)], a.fps) if self.going and dep else None
+            self.sides.append((Leg(Source.listing(files, a.fps), dep, 0, self.lead, mov=mov), None, self.lead))
+        mov = self.going.along([(a.start + i) / a.fps for i in range(self.n)], a.fps) if self.going else None
+        self.sides.append((Leg(self.pic, self.dep, self.lead, self.n, mov=mov), None, self.n))
 
     def from_plates(self, folder):
         """The film as it comes in: what is there of it, and the filler for the rest."""
@@ -944,42 +1104,38 @@ class Job:
             sys.exit(f"plates: groups of {a.gop_h264}, {a.gop_hevc} and {a.gop_av1} don't fit into cells of {CELL}")
         a.fps = a.fps or 60
         a.fps = int(a.fps) if a.fps == int(a.fps) else a.fps
-        if not folder.is_dir():
+        if not folder.is_dir() and not (a.join or a.make == "tape"):
             sys.exit(f"{folder} is not there")
-        pile = Pile(folder, self.dev.by.when)
+        pile = Pile(folder, self.dev.by.when if self.dev else moment) if folder.is_dir() else None
         spare = None
         if a.filler:
             spare = Pile(a.filler, lambda n: -int(n[1:]) / 1000 if n[0] == "n" else int(n) / a.filler_fps)
             if not spare.when:
                 sys.exit(f"{a.filler}: no pictures with their depth")
-        early = min([0, *pile.when[:1], *(spare.when[:1] if spare else [])])
-        self.way = round(-early * a.fps)
+        # How long the way in is: as it is said, or as the cells have it that are finished, or as far as the pictures go back.
+        told = [Cell(f).note.get("way", 0) for f in self.work.glob("cell-*")]
+        early = min([0, *(pile.when[:1] if pile else []), *(spare.when[:1] if spare else [])])
+        self.way = round(a.before * a.fps) if a.before is not None else max(told) if told else round(-early * a.fps)
         self.lead = self.way + -self.way % self.base
         if not a.count and not self.meta.get("map"):
             sys.exit("plates: how long is the film? (a map in the --meta, or --count)")
         self.n = a.count or round(float(self.meta["map"][-1][1]) * a.fps) + 1
-        self.work = Path(a.work) if a.work else folder.parent / (folder.name + ".encoded")
         ways = [-min(self.way, self.lead - i) / a.fps for i in range(self.lead)]
         film = [i / a.fps for i in range(self.n)]
-        deps = {}
-        whole, reach = [], self.dev.reach
+        whole, reach = [], self.dev.reach if self.dev else 0
         for times, at in ((ways, 0), (film, self.lead)):
             if not times:
                 continue
-            got = [pile.exact(t) for t in times]
+            got = [pile.exact(t) if pile else (None, None) for t in times]
             whole += got
             # (Before the way in's first picture and after the film's last there is nothing to wait for.)
             beside = lambda b, n, at=at: [whole[i] for i in (*range(at + b - reach, at + b), *range(at + b + n, at + b + n + reach)) if self.lead - self.way <= i < len(whole)]
-            real = Leg(Plates([p for p, _ in got], times, a.fps, self.dev, [z for _, z in got], beside), Source.listing([z for _, z in got], a.fps), at) if any(p for p, _ in got) else None
+            some = any(p for p, _ in got)
+            real = Leg(Plates([p for p, _ in got], times, a.fps, self.dev, [z for _, z in got], beside) if some else None, Source.listing([z for _, z in got], a.fps) if some else None,
+                       at, len(times), mov=self.going.along(times, a.fps, whole=False) if self.going else None)
             near = [spare.near(t) for t in times] if spare else []
-            rough = Leg(Source.listing([p for p, _ in near], a.fps), Source.listing([z for _, z in near], a.fps), at, True) if spare else None
+            rough = Leg(Source.listing([p for p, _ in near], a.fps), Source.listing([z for _, z in near], a.fps), at, len(times), True) if spare else None
             self.sides.append((real, rough, len(times)))
-            deps = [z or (near[i][1] if near else None) for i, (_, z) in enumerate(got)]
-            gone = [i for i, (p, _) in enumerate(got) if not p]
-            if gone and not spare:
-                sys.exit(f"{len(gone)} of {len(got)} plates are missing, the first at {times[gone[0]]:.3f} s, and there is no --filler. Nothing encoded.")
-        # (How far everything is, for the drift at a rest.)
-        self.dep = Source.listing(deps, a.fps)
 
     def lock(self):
         """One at a time in a work folder (the lock goes with the process)."""
@@ -996,7 +1152,7 @@ class Job:
         except OSError:
             sys.exit(f"another one is at work in {self.work}: let it finish")
         # (One that was broken off may have left an ffmpeg behind, writing on for a while.)
-        for f in [*self.work.glob("master-*"), *self.work.glob("*.part")]:
+        for f in [*self.work.glob("master-*"), *self.work.glob("*.part"), *self.work.glob("*/*.part")]:
             for wait in range(60):
                 try:
                     f.unlink()
@@ -1008,98 +1164,271 @@ class Job:
             else:
                 sys.exit(f"{f} is still being written, by a run that was broken off: stop its ffmpeg, or wait")
 
-    def deal(self, made=lambda leg, a, n: True):
-        """For every cell what it is made of: its plates, if they are all there (and encoded), or the filler. [(leg, first, how many)]"""
-        there = lambda leg, a, n: leg and leg.pic.there(a, n) if self.live else True
-        self.parts = [(real if there(real, a, n) and made(real, a, n) or not rough else rough, a, n) for real, rough, a, n in self.cells]
+    def gather(self, shelves):
+        """What other machines have finished (--shelves: folders with cells anywhere in them) comes to the rest."""
+
+        def bring(f, to):
+            to.parent.mkdir(parents=True, exist_ok=True)
+            part = to.with_name(to.name + ".part")
+            try:
+                os.link(f, part)
+            except OSError:
+                shutil.copyfile(f, part)
+            part.replace(to)
+
+        n = 0
+        for shelf in map(Path, shelves):
+            if not shelf.is_dir():
+                sys.exit(f"--shelves: {shelf} is not there")
+            for note in sorted(shelf.rglob("note.json")):
+                new, old = Cell(note.parent), Cell(self.work / note.parent.name)
+                if old.note.get("when", 0) >= new.note.get("when", 0):
+                    continue
+                # (One of the same plates may have other streams in it: they come together.)
+                if old.note.get("what") and not old.fits(new.note["what"]):
+                    old.begin(new.note["what"])
+                for f in new.files.values():
+                    bring(new.path / f["file"], old.path / f["file"])
+                old.note = {**new.note, "files": {**old.files, **new.files}}
+                old.path.mkdir(parents=True, exist_ok=True)
+                (old.path / "note.json").write_text(json.dumps(old.note), encoding="utf-8")
+                n += 1
+            for f in shelf.rglob("tape-*.mp4"):
+                if not (self.work / f.name).exists():
+                    bring(f, self.work / f.name)
+        say(f"from the shelves: {n} cells")
+
+    # ---- the cells ------------------------------------------------------------------------------
+
+    def cell(self, i):
+        """The finished stretch picture `i` of the stream is in, or will be."""
+        k = i // CELL
+        if k not in self.made:
+            self.made[k] = Cell(self.work / f"cell-{k:03d}")
+        return self.made[k]
+
+    def how(self, name):
+        """In a word, how a file of a cell is made."""
+        if name == "small":
+            return digest(self.step, self.lift, 320, 180)
+        if name == "rest":
+            return digest(self.a.rest_size, self.lift, self.a.rest_crf, 2)
+        if name not in STREAMS:
+            return "1"
+        codec, shape = STREAMS[name]
+        chain = picture_chain("", (2880, 1620), True, self.lift, shape.size, bits=10) + (TO_EIGHT if BITS[codec] == 8 else "")
+        return digest(chain, UNDER, strip.MADE, bool(self.going), [shape.size, shape.coded, shape.depth, shape.guard, shape.rows], codec_args(codec, self.crf[name], self.gop(codec), None, shape.level["at"]))
+
+    @property
+    def deep(self):
+        """Is it known how far everything is?"""
+        return self.live or self.dep is not None
+
+    @property
+    def step(self):
+        """Every so many pictures there is a small one."""
+        return max(1, round(self.fps / 2))
+
+    def what(self, leg, a, n):
+        """What a cell is made from."""
+        return {"plates": leg.pic.stamp(a, n), "moves": leg.mov.stamp(a, n) if leg.mov else "", "card": leg.pic.card(a, n)}
+
+    def whole(self, leg, a, n, names):
+        """Is it finished, and of the plates that are here? (Where they are not, it is taken as it came.)"""
+        c = self.cell(leg.at + a)
+        if not all(c.has(x, self.how(x)) for x in (*names, "small", "far")):
+            return False
+        here = self.dev and leg.pic and leg.pic.there(a, n) and (not leg.mov or all(leg.mov.files[a : a + n]))
+        return not here or c.fits(self.what(leg, a, n))
+
+    def deal(self, names=()):
+        """For every cell what it is made of: its plates, if it is finished (here or elsewhere), or the filler. [(leg, first, how many)]"""
+        self.parts, self.gone = [], []
+        for real, rough, a, n in self.cells:
+            part = real
+            if self.live and not self.whole(real, a, n, names):
+                self.gone.append((real.at + a) // CELL)
+                part = rough or real
+            self.parts.append((part, a, n))
         self.starts = [leg.at + a for leg, a, _ in self.parts]
+        (self.work / "marks.json").write_text(json.dumps(MARKS))
+
+    def part(self, i):
+        """Where the source picture `i` comes from is (counted from the very first)."""
+        return self.parts[bisect_right(self.starts, i) - 1]
 
     def at(self, i):
-        """The source picture `i` comes from (counted from the very first), and its number there."""
-        leg = self.parts[bisect_right(self.starts, i) - 1][0]
+        """The source picture `i` comes from, and its number there."""
+        leg = self.part(i)[0]
         return leg.pic, i - leg.at
 
-    # how a stretch of a stream is encoded (`a`: counted from its leg's first picture), and where it is kept
-    def recipe(self, name, crf, leg, a, n, preset=None, tag="part"):
-        codec, shape = STREAMS[name]
-        gop = self.gop(codec)
-        if leg.rough:
-            crf, preset, tag = ROUGH[codec], "quick", "rough"
-        if self.a.coded:
-            graph = None
-        else:
-            graph = coded_graph(shape, leg.pic.size, leg.pic.full, leg.dep is not None, self.lift, self.a.dilate, self.a.soften, rim=not self.a.quick, bits=BITS[codec])
-        cargs = codec_args(codec, crf, gop, preset, shape.level["at"])
-        key = hashlib.sha1(json.dumps([leg.pic.stamp(a, n), leg.dep.stamp(a, n) if leg.dep else "", graph, cargs, n]).encode()).hexdigest()[:16]
-        return self.work / f"{'way' if self.lead and not leg.at else tag}-{name}-{a:06d}-{key}.{SUFFIX[codec]}", graph, cargs
+    def span(self, k):
+        """A cell, in seconds of the film."""
+        real, _, a, n = self.cells[k]
+        s = (real.at + a - self.lead) / self.fps
+        return f"{s:.1f} to {s + n / self.fps:.1f} s"
 
     def gop(self, codec):
         return getattr(self.a, "gop_" + codec)
 
-    # one encode of a stretch, from the cache if it is there (`master`: from there instead of from its pictures)
-    def stretch(self, name, crf, leg, a, n, preset=None, tag="part", master=None):
+    def code(self, name, args, pic, low, n, cargs, dst):
+        """
+        One encode: pictures (`args`: ffmpeg's input of them; `pic`: what is done to them) with their strips (`low`, as bytes)
+        underneath. What comes out is counted.
+        """
         codec, shape = STREAMS[name]
-        dst, graph, cargs = self.recipe(name, crf, leg, a, n, preset, tag)
-        if dst.exists():
-            return dst, 0
         tmp = dst.with_name(dst.name + ".part")
-        feed = None
-        if master:
-            cmd = ["-r", f"{self.fps:g}", "-i", master[shape.tag], *(["-vf", TO_EIGHT] if BITS[codec] == 8 else [])]
-        else:
-            cmd, feed = leg.pic.args(a, n), leg.pic.feed(a, n)
-            if graph and leg.dep:
-                cmd += leg.dep.args(a, n)
-            cmd += ["-filter_complex", graph, "-map", "[out]"] if graph else ["-map", "0:v", "-pix_fmt", YUV[BITS[codec]]]
-        t = time.time()
-        fine, _, why = ffmpeg(["-y", *cmd, "-frames:v", n, "-fps_mode", "passthrough", *cargs, tmp], feed)
+        fine, _, why = ffmpeg(["-y", *args, *under(shape, BITS[codec], self.fps), "-filter_complex", f"[0:v]{pic}[p];{UNDER};[p][s]vstack=2:shortest=1[out]", "-map", "[out]",
+                               "-frames:v", n, "-fps_mode", "passthrough", *cargs, tmp], low)
         if not fine:
-            sys.exit(f"ffmpeg failed on frames {a} to {a + n} ({name}):\n{why[-3000:]}")
+            sys.exit(f"ffmpeg failed on {dst.name}:\n{why[-3000:]}")
         got = len(SPLIT[codec](tmp.read_bytes()))
         if got != n:
-            sys.exit(f"{name}: {got} pictures came out of {n} (frames {a} to {a + n})\n{why[-2000:]}")
+            sys.exit(f"{dst.name}: {got} pictures came out of {n}\n{why[-2000:]}")
         tmp.replace(dst)
+
+    # one encode of a stretch (`a`: counted from its leg's first picture), from the cache if it is there
+    def stretch(self, name, crf, leg, a, n, preset=None, tag="part"):
+        codec, shape = STREAMS[name]
+        if self.live and not leg.rough:
+            return self.cell(leg.at + a).at(name), 0
+        gop = self.gop(codec)
+        if leg.rough:
+            crf, preset, tag = ROUGH[codec], "quick", "rough"
+        cargs = codec_args(codec, crf, gop, preset, shape.level["at"])
+        pic = None if self.a.coded else picture_chain("", leg.pic.size, leg.pic.full, self.lift, shape.size, bits=BITS[codec])
+        key = digest(leg.pic.stamp(a, n), leg.dep.stamp(a, n) if leg.dep else "", leg.mov.stamp(a, n) if leg.mov else "", pic, strip.MADE, [shape.coded, shape.rows], cargs, n)
+        dst = self.work / f"{'way' if self.lead and not leg.at else tag}-{name}-{a:06d}-{key}.{SUFFIX[codec]}"
+        if dst.exists():
+            return dst, 0
+        t = time.time()
+        if pic:
+            self.code(name, leg.pic.args(a, n), pic, (s[0] for s in strips(leg.dep, leg.mov, a, n, [(shape, BITS[codec])])), n, cargs, dst)
+        else:
+            tmp = dst.with_name(dst.name + ".part")
+            fine, _, why = ffmpeg(["-y", *leg.pic.args(a, n), "-map", "0:v", "-pix_fmt", YUV[BITS[codec]], "-frames:v", n, "-fps_mode", "passthrough", *cargs, tmp])
+            if not fine or len(SPLIT[codec](tmp.read_bytes())) != n:
+                sys.exit(f"ffmpeg failed on frames {a} to {a + n} ({name}):\n{why[-3000:]}")
+            tmp.replace(dst)
         return dst, time.time() - t
 
     # ---- from plates ----------------------------------------------------------------------------
 
-    def master(self, leg, a, n, shapes):
-        """A cell developed: as coded frames of ten bits, one file for each size, for the encoders to read."""
-        g = [f"[{i}:v]split={len(shapes)}" + "".join(f"[{x}{k}]" for k in range(len(shapes))) for i, x in enumerate("vz")]
+    def master(self, args, feed, was, n, tag, shapes):
+        """Pictures as the film has them (`args`, `feed`: ffmpeg's input of them, `was`: how large they come), in ten bits, one file for each size, for the encoders to read."""
+        shapes = sorted(shapes, key=lambda s: s.size)
+        g = [f"[0:v]split={len(shapes)}" + "".join(f"[v{i}]" for i in range(len(shapes)))]
         out, made = [], {}
         for i, shape in enumerate(shapes):
-            g.append(coded_graph(shape, leg.pic.size, True, True, self.lift, self.a.dilate, self.a.soften, bits=10, pic=f"[v{i}]", dep=f"[z{i}]", k=f"m{i}"))
-            made[shape.tag] = self.work / f"master-{leg.at + a:06d}{shape.tag}.mkv"
-            out += ["-map", f"[outm{i}]", "-frames:v", n, "-fps_mode", "passthrough", "-c:v", "ffv1", "-level", "3", "-g", "1", "-slices", "16", "-slicecrc", "0", "-threads", "4", *BT709, made[shape.tag]]
-        if shutil.disk_usage(self.work).free < 2e9:
-            sys.exit(f"less than 2 GB free on the disk of {self.work}: nothing more is encoded")
-        fine, _, why = ffmpeg(["-y", *leg.pic.args(a, n), *leg.dep.args(a, n), "-filter_complex", ";".join(g), *out], leg.pic.feed(a, n))
+            g.append(f"{picture_chain(f'[v{i}]', was, True, self.lift, shape.size, bits=10)}[o{i}]")
+            made[shape.tag] = self.work / f"master-{tag}{shape.tag}.mkv"
+            out += ["-map", f"[o{i}]", "-frames:v", n, "-fps_mode", "passthrough", "-c:v", "ffv1", "-level", "3", "-g", "1", "-slices", "16", "-slicecrc", "0", *BT709, made[shape.tag]]
+        if shutil.disk_usage(self.work).free < 3e9:
+            sys.exit(f"less than 3 GB free on the disk of {self.work}: nothing more is encoded")
+        fine, _, why = ffmpeg(["-y", *args, "-filter_complex", ";".join(g), *out], feed)
         if not fine:
-            sys.exit(f"ffmpeg failed on the plates of {leg.at + a - self.lead} to {leg.at + a + n - self.lead}:\n{why[-3000:]}")
+            sys.exit(f"ffmpeg failed on the plates of {tag}:\n{why[-3000:]}")
         return made
 
-    def fill(self, names):
-        """What is new among the plates, cell by cell: each is developed once, and everything wanted is made of it. Then the film is dealt out anew: a cell is its plates' when all of its streams are there."""
-        start = time.time()
-        kept = lambda name, leg, a, n: self.recipe(name, self.crf[name], leg, a, n)[0].exists()
-        gone = lambda leg, a, n: [x for x in names if not kept(x, leg, a, n)]
-        new = [p for p in self.parts if not p[0].rough and gone(*p)]
-        for i, (leg, a, n) in enumerate(new):
+    def from_master(self, x, master, rows, want, n, cargs, dst):
+        """One of the streams, from there."""
+        codec, shape = STREAMS[x]
+        j = want.index((shape, BITS[codec]))
+        self.code(x, ["-r", f"{self.fps:g}", "-i", master[shape.tag]], TO_EIGHT if BITS[codec] == 8 else "setsar=1", (r[j] for r in rows), n, cargs, dst)
+
+    def seams(self):
+        """The pictures beside the film's joins."""
+        return {0, self.lead - 2, self.lead - 1, self.lead, self.lead + 1} if self.lead else set()
+
+    def make(self, leg, a, n, names):
+        """A cell: its plates are developed once, and everything the page gets of them is made of that."""
+        import numpy as np
+        from PIL import Image
+
+        i0, c, t0 = leg.at + a, self.cell(leg.at + a), time.time()
+        if self.going and not (leg.mov and all(leg.mov.files[a : a + n])):
+            sys.exit(f"--moves: they are not all there for {self.span(i0 // CELL)}. Nothing encoded.")
+        c.begin(self.what(leg, a, n), first=i0, n=n, way=self.way, fps=self.fps)
+        todo = [x for x in names if not c.has(x, self.how(x))]
+        # Some of them are wanted by themselves, too: the small ones for the sheets, the stills, and those beside the film's joins.
+        small = [] if c.has("small", self.how("small")) else [i for i in range(n) if (i0 + i) % self.step == 0]
+        still = {self.lead + k - i0: ms for _, _, k, ms in self.stands() if i0 <= self.lead + k < i0 + n and not c.has(f"rest-{ms}", self.how("rest"))} if leg.pic.size[0] >= 1.2 * W else {}
+        see = [i for i in range(n) if i0 + i in self.seams() and not c.has(f"see-{i0 + i}", "1")]
+        alone, kept = {*small, *still, *see}, {}
+
+        def tap():
+            for i, b in enumerate(leg.pic.feed(a, n)):
+                if i in alone:
+                    kept[i] = b
+                yield b
+
+        master = self.master(leg.pic.args(a, n), tap(), leg.pic.size, n, f"{i0 // CELL:03d}", {STREAMS[x][1] for x in todo}) if todo else {}
+        for i in alone - {*kept}:
+            kept[i] = next(iter(leg.pic.feed(a + i, 1)))
+        times = {"develop": time.time() - t0}
+        size = leg.pic.size
+
+        def raw(ks, chain, w, h):
+            fine, out, why = ffmpeg([*leg.pic.args(a, n), "-frames:v", len(ks), "-vf", f"{chain}scale={w}:{h}:flags=area,format=rgb24", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], [kept[k] for k in ks])
+            if not fine or len(out) != len(ks) * w * h * 3:
+                sys.exit(f"the small pictures of {self.span(i0 // CELL)}: {why[-800:]}")
+            return Image.frombytes("RGB", (w, h * len(ks)), out)
+
+        if small:
+            raw(small, to_sixteen(True, self.lift) if self.lift > 0 else "", 320, 180).save(c.path / "small.png")
+        if not c.has("small", self.how("small")):
+            if not small:
+                (c.path / "small.png").write_bytes(b"")
+            c.put("small", "small.png", self.how("small"), n=len(small))
+        for i in see:
+            raw([i], "", 960, 540).save(c.path / f"see-{i0 + i}.png")
+            c.put(f"see-{i0 + i}", f"see-{i0 + i}.png", "1")
+        if not c.has("far", "1"):
+            z = np.frombuffer(leg.dep.raw(a, n, "gray", (DW, DH)), np.uint8).reshape(n * 54, 5, 96, 5)
+            Image.fromarray(np.uint8(z.mean((1, 3)) + 0.5)).save(c.path / "far.png", optimize=True)
+            c.put("far", "far.png", "1")
+        for i, ms in still.items():
+            t = time.time()
+            to = tuple(map(int, self.a.rest_size.split("x")))
+            if to != size:
+                sys.exit(f"plates: {size[0]}x{size[1]}, and the stills are to be {to[0]}x{to[1]} (--rest-size)")
+            avif(lift_curve(self.lift, np.frombuffer(kept[i], "<u2").reshape(size[1], size[0], 3).astype(np.float32) / 65535), self.a.rest_crf, c.path / f"rest-{ms}.avif")
+            c.put(f"rest-{ms}", f"rest-{ms}.avif", self.how("rest"))
+            times["still"] = time.time() - t
+        kept.clear()
+        if todo:
+            want = list(dict.fromkeys((STREAMS[x][1], BITS[STREAMS[x][0]]) for x in todo))
+            rows = list(strips(leg.dep, leg.mov, a, n, want))
+            for x in todo:
+                t = time.time()
+                codec, shape = STREAMS[x]
+                self.from_master(x, master, rows, want, n, codec_args(codec, self.crf[x], self.gop(codec), None, shape.level["at"]), c.path / f"{x}.{SUFFIX[codec]}")
+                c.put(x, f"{x}.{SUFFIX[codec]}", self.how(x), crf=self.crf[x])
+                times[x] = time.time() - t
+            for f in master.values():
+                f.unlink()
+        return times
+
+    def fill(self, names, only=None):
+        """What is new among the plates, cell by cell. (`only`: just these cells, and everything they need must be here.)"""
+        start, new = time.time(), []
+        for k, (real, _, a, n) in enumerate(self.cells):
+            if only is not None and k not in only or self.whole(real, a, n, names):
+                continue
+            if real.pic and real.pic.there(a, n):
+                new.append(k)
+            elif only is not None:
+                sys.exit(f"cell {k}, {self.span(k)}: its plates (and the {self.dev.reach} on either side) are not all here")
+        for i, k in enumerate(new):
             took = time.time() - start
             if self.a.minutes and took > self.a.minutes * 60:
                 say(f"  {len(new) - i} cells are left for the next time")
                 break
-            todo = gone(leg, a, n)
-            t = time.time()
-            master = self.master(leg, a, n, [s for s in (FULL, LIGHT) if any(STREAMS[x][1] is s for x in todo)])
-            half = time.time() - t
-            for x in todo:
-                self.stretch(x, self.crf[x], leg, a, n, master=master)
-            for f in master.values():
-                f.unlink()
-            s = (leg.at + a - self.lead) / self.fps
-            say(f"  cell {i + 1} of {len(new)}: {s:.1f} to {s + n / self.fps:.1f} s   ({half:.0f} s to develop, {time.time() - t - half:.0f} to encode)")
-        self.deal(lambda leg, a, n: not gone(leg, a, n))
+            real, _, a, n = self.cells[k]
+            times = self.make(real, a, n, names)
+            size = sum(f["bytes"] for x, f in self.cell(real.at + a).files.items())
+            say(f"  cell {k} ({i + 1} of {len(new)}): {self.span(k)}, {size / 1e6:.1f} MB; seconds: " + ", ".join(f"{x} {t:.0f}" for x, t in times.items()))
+        self.deal(names)
 
     def said(self):
         """What is there of the film and what is still the filler, in seconds of film: [[from, to], ...] of the latter."""
@@ -1153,7 +1482,6 @@ class Job:
 
     def choose(self, names):
         """The quality of every stream: as it was asked for; for plates the settled one (they come over days: what is made today must fit what comes tomorrow); else what brings it to its weight."""
-        self.crf = {}
         for name in names:
             opt = name.replace("-", "_")
             self.crf[name] = getattr(self.a, opt) or (SETTLED[name] if self.live else self.fit(name, getattr(self.a, opt + "_mb") * self.weight))
@@ -1181,7 +1509,7 @@ class Job:
         chunks, cur, first, total = [], [], 0, 0
         # (The lighter film is for thin lines: there a landing waits for every byte that comes before its picture, and so
         # does a film that changes over to it midway. A second of film in each, more or less.)
-        target = a.chunk * (0.25 if shape is LIGHT else 1) * 1e6
+        target = a.chunk * (0.25 if shape is LIGHT else 1.6 if shape is BIG else 1) * 1e6
 
         def close():
             nonlocal cur, first
@@ -1214,7 +1542,7 @@ class Job:
             sys.exit("frames went missing")
         out = {"name": name, "codec": shape.level[codec], "gop": gop, "crf": crf, "bytes": sum(c[1] for c in chunks)}
         if shape is not FULL:
-            out |= {"size": shape.size, "coded": shape.coded, "depth": {"y": shape.y, "w": shape.depth[0], "h": shape.depth[1], "rows": shape.rows}}
+            out |= {"size": shape.size, "coded": shape.coded, "depth": shape.where()}
         return {**out, "chunks": chunks}
 
     def weigh(self, name):
@@ -1230,7 +1558,7 @@ class Job:
         from PIL import Image
         import io
 
-        step, pw, ph, cols, rows = max(1, round(self.fps / 2)), 320, 180, 8, 5
+        step, pw, ph, cols, rows = self.step, 320, 180, 8, 5
         per = cols * rows
         n = (self.all + step - 1) // step
 
@@ -1239,6 +1567,8 @@ class Job:
             ks = [k for k in range(a, a + m) if (leg.at + k) % step == 0]
             if not ks:
                 return b""
+            if self.live and not leg.rough:
+                return Image.open(self.cell(leg.at + a).at("small")).convert("RGB").tobytes()
             crop = "crop=1920:1080:0:0," if self.a.coded else ""
             src, pick = leg.pic.some(ks), ""
             if src is None:  # (a video: all of the part goes by)
@@ -1291,8 +1621,11 @@ class Job:
         chain = picture_chain(f"[0:v]crop={W}:{H}:0:0,", (W, H), False, 0, (1280, 720), self.back()) + "[out]"
         x = "keyint=48:min-keyint=48:scenecut=0:open-gop=0:bframes=2:b-pyramid=none:ref=3:aq-mode=3:aq-strength=1.0"
         cargs = ["-c:v", "libx264", "-preset", "veryfast" if self.a.quick else "slow", "-profile:v", "high", "-b:v", f"{kbit}k", "-maxrate", f"{kbit * 4}k", "-bufsize", f"{kbit * 8}k", "-x264-params", x, *BT709]
-        dst = self.work / f"tape-{hashlib.sha1(json.dumps([[f.name for f in parts], chain, cargs]).encode()).hexdigest()[:16]}.mp4"
+        dst = self.work / f"tape-{digest([mark(f) for f in parts], chain, cargs)}.mp4"
         if not dst.exists():
+            if self.a.join:
+                say("  WARNING: no fallback: --make tape makes it (minutes of all the cores there are)")
+                return None
             log, tmp = self.work / "tape-pass", dst.with_name(dst.name + ".part")
             for turn in (1, 2):
                 to = ["-f", "null", "-"] if turn == 1 else ["-movflags", "+faststart", "-video_track_timescale", "60000", "-f", "mp4", tmp]
@@ -1318,35 +1651,49 @@ class Job:
     # ---- the start screen ------------------------------------------------------------------
 
     def door(self, names):
-        """The lamp at every angle, as short streams of their own (one beside each of the film's); and the still."""
+        """The lamp at every angle, as short streams of their own (one beside each of the film's), each with its depth and its moves underneath; and the still."""
         a = self.a
+        box = Cell(self.work / "door")
         folder, plates = of_plates(a.door)
-        src = Source(folder, 60)
-        n = src.count
-        if n % 2 == 0 or n < 3:
-            sys.exit(f"{folder}: {n} pictures; there must be a middle one")
-        mid = n // 2
+        if Path(folder).is_dir():
+            src = Source(folder, 60)
+            n = src.count
+            if n % 2 == 0 or n < 3:
+                sys.exit(f"{folder}: {n} pictures; there must be a middle one")
+            order, ends = door_order(n)
+            files = [src.files[i] for i in order]
+            # (The light in them is that of the way in's first moment.)
+            pics = Plates(files, [-self.way / self.fps] * n, 60, self.dev) if plates else Source.listing(files, 60)
+            deps = [f.with_name(f.name[: -len(f.suffix)] + ".z.png") for f in files]
+            dep = Source.listing(deps, 60) if all(f.exists() for f in deps) else None
+            going = [Path(a.door_moves) / f"{i:05d}.m.png" for i in order] if a.door_moves else []
+            if going and not (dep and all(f.exists() for f in going)):
+                sys.exit(f"--door-moves: {sum(not f.exists() for f in going)} of {n} are not in {a.door_moves}" if dep else f"--door-moves: no depth pictures beside those in {folder}")
+            mov = Source.listing(going, 60) if going else None
+            what = {"plates": pics.stamp(0, n), "depth": dep.stamp(0, n) if mov else "", "moves": mov.stamp(0, n) if mov else "", **({"card": pics.card(0, n)} if plates else {})}
+            if not box.fits(what) and a.join:
+                sys.exit("the start screen that was made is not of these pictures: --make door")
+            if not a.join:
+                box.begin(what, count=n, deep=bool(mov))
+                self.lamp_pictures(box, pics, dep if mov else None, mov, n, names)
+        elif not box.note.get("what"):
+            sys.exit(f"--door: {folder} is not there, and no machine has made it")
+        n, deep = box.note["count"], box.note["deep"]
         order, ends = door_order(n)
-        files = [src.files[i] for i in order]
-        # (The light in them is that of the way in's first moment.)
-        pics = Plates(files, [-self.way / self.fps] * n, 60, self.dev) if plates else Source.listing(files, 60)
-        say(f"door: {n} pictures")
-        self.still(pics)
+        mid = n // 2
+        say(f"door: {n} pictures" + ("" if deep else ", without their depth or their moves: the lamp's light will fade from one into the next"))
+        if a.make:
+            return None
+        to = self.out / "door"
+        to.mkdir(parents=True, exist_ok=True)
+        for name in STILLS:
+            if not (to / name).exists() or (to / name).read_bytes() != box.at(name).read_bytes():
+                shutil.copyfile(box.at(name), to / name)
+        say("  still: " + ", ".join(f"{name} {(to / name).stat().st_size / 1024:.0f} KB" for name in STILLS))
         streams = []
         for name in names:
             codec, shape = STREAMS[name]
-            crf = getattr(a, f"door_{codec}") + (1 if a.quick else 0)
-            graph = picture_chain("[0:v]", pics.size, pics.full, self.lift, shape.size, bits=BITS[codec]) + "[out]"
-            cargs = door_args(codec, crf, n, a.quick, shape.level["at"])
-            key = hashlib.sha1(json.dumps([pics.stamp(0, n), graph, cargs]).encode()).hexdigest()[:16]
-            dst = self.work / f"door-{name}-{key}.{SUFFIX[codec]}"
-            if not dst.exists():
-                tmp = dst.with_name(dst.name + ".part")
-                fine, _, why = ffmpeg(["-y", *(pics.args(0, n) if plates else pics.listed(files)), "-filter_complex", graph, "-map", "[out]", "-frames:v", n, "-fps_mode", "passthrough", *cargs, tmp], pics.feed(0, n))
-                if not fine:
-                    sys.exit(f"ffmpeg failed on the start screen:\n{why[-3000:]}")
-                tmp.replace(dst)
-            data = dst.read_bytes()
+            data = box.at(name).read_bytes()
             units = SPLIT[codec](data)
             if len(units) != n or not units[0][2]:
                 sys.exit(f"door-{name}: {len(units)} pictures came out of {n}")
@@ -1357,8 +1704,8 @@ class Job:
                 blob = head + b"".join(data[o : o + z] for o, z, _ in part)
                 chunks.append([self.name(f"door-{name}-{len(chunks)}", "bin", blob), len(blob), first])
                 first = end
-            streams.append({"name": name, "codec": shape.level[codec], "gop": n, "crf": crf, "bytes": sum(c[1] for c in chunks), "size": shape.size, "coded": shape.size, "chunks": chunks})
-            much = streams[-1]["bytes"] / n > 60e3
+            streams.append({"name": name, "codec": shape.level[codec], "gop": n, "crf": box.files[name]["crf"], "bytes": sum(c[1] for c in chunks), "size": shape.size, "coded": shape.coded if deep else shape.size, **({"depth": shape.where()} if deep else {}), "chunks": chunks})
+            much = streams[-1]["bytes"] / n > 60e3 * (shape.size[1] / H) ** 2 + 10e3
             say(f"  {name}: {streams[-1]['bytes'] / 1e6:.2f} MB ({', '.join(f'{c[1] / 1e6:.2f}' for c in chunks)})" + ("   WARNING: far too much: the start screen should come in a second or two" if much else ""))
         m = self.meta.get("door", {})
         out = {"count": n, "reach": m.get("reach", 16), "order": order, "focus": m.get("focus", [0.6, 0.42]), "streams": streams}
@@ -1366,30 +1713,66 @@ class Job:
         if track:
             out["track"] = [[round(float(v), 5) for v in q] for q in track]
             say(f"  the lamp hangs at {track[mid][0]:.3f}, {track[mid][1]:.3f} on the middle picture, and swings from {track[0][0]:.3f} to {track[-1][0]:.3f}")
-        else:
+        elif not deep:
             say("  WARNING: no door.lamp in the meta: between two pictures the lamp will be seen twice")
         return out
 
-    def still(self, src):
-        """What is on the screen before any script runs. Under fixed names: the page itself says them."""
-        from PIL import Image
+    def lamp_pictures(self, box, pics, dep, mov, n, names):
+        """What the start screen is made of, into its folder: developed once, for all of them."""
         import numpy as np
+        from PIL import Image
 
-        to = self.out / "door"
-        to.mkdir(exist_ok=True)
-        sizes = []
-        for name, w in (("1920.avif", 1920), ("1280.avif", 1280), ("1600.jpg", 1600)):
-            made = self.work / f"still-{hashlib.sha1(json.dumps([src.stamp(0, 1), name, self.a.door_still]).encode()).hexdigest()[:16]}-{name}"
-            if not made.exists():
-                a = np.clip(numbers(src, (w, w * 9 // 16)), 0, 1)
-                if name.endswith("avif"):
-                    avif(a, self.a.door_still, made, 2)
-                else:
-                    Image.fromarray(np.uint8(a * 255 + 0.5)).save(made, quality=84, optimize=True, progressive=True)
-            if not (to / name).exists() or (to / name).read_bytes() != made.read_bytes():
-                shutil.copyfile(made, to / name)
-            sizes.append(f"{name} {(to / name).stat().st_size / 1024:.0f} KB")
-        say(f"  still: {', '.join(sizes)}")
+        a = self.a
+        size = pics.size
+        crf = lambda x: getattr(a, f"door_{STREAMS[x][0]}") + (1 if a.quick else 0)
+
+        def how(x):
+            codec, shape = STREAMS[x]
+            chain = picture_chain("", size, pics.full, self.lift, shape.size, bits=10)
+            return digest(chain, strip.MADE, bool(mov), [shape.coded, shape.rows], door_args(codec, crf(x), n, a.quick, shape.level["at"]))
+
+        # What is on the screen before any script runs. Under fixed names: the page itself says them.
+        for name, w in STILLS.items():
+            if box.has(name, digest(w, a.door_still)):
+                continue
+            p = np.clip(numbers(pics, (w, w * 9 // 16)), 0, 1)
+            if name.endswith("avif"):
+                avif(p, a.door_still, box.path / name, 2)
+            else:
+                Image.fromarray(np.uint8(p * 255 + 0.5)).save(box.path / name, quality=84, optimize=True, progressive=True)
+            box.put(name, name, digest(w, a.door_still))
+        if not box.has("see", "1"):
+            Image.fromarray(np.uint8(self.small(pics, 0) + 0.5)).save(box.path / "see.png")
+            box.put("see", "see.png", "1")
+        todo = [x for x in names if not box.has(x, how(x))]
+        if not todo:
+            return
+        t = time.time()
+        if isinstance(pics, Plates):
+            args, feed = pics.args(0, n), pics.feed(0, n)
+        else:
+            args, feed = pics.listed(pics.files), None
+        master = self.master(args, feed, size, n, "door", {STREAMS[x][1] for x in todo})
+        want = list(dict.fromkeys((STREAMS[x][1], BITS[STREAMS[x][0]]) for x in todo))
+        rows = list(strips(dep, mov, 0, n, want)) if dep else None
+        say(f"  door: {time.time() - t:.0f} s to develop")
+        for x in todo:
+            t = time.time()
+            codec, shape = STREAMS[x]
+            dst = box.path / f"{x}.{SUFFIX[codec]}"
+            cargs = door_args(codec, crf(x), n, a.quick, shape.level["at"])
+            if rows:
+                self.from_master(x, master, rows, want, n, cargs, dst)
+            else:
+                tmp = dst.with_name(dst.name + ".part")
+                fine, _, why = ffmpeg(["-y", "-i", master[shape.tag], *(["-vf", TO_EIGHT] if BITS[codec] == 8 else []), "-frames:v", n, "-fps_mode", "passthrough", *cargs, tmp])
+                if not fine:
+                    sys.exit(f"ffmpeg failed on the start screen:\n{why[-3000:]}")
+                tmp.replace(dst)
+            box.put(x, dst.name, how(x), crf=crf(x))
+            say(f"  door, {x}: {dst.stat().st_size / 1e6:.2f} MB in {time.time() - t:.0f} s")
+        for f in master.values():
+            f.unlink()
 
     # ---- the joins ---------------------------------------------------------------------------
 
@@ -1402,30 +1785,64 @@ class Job:
             sys.exit(f"{src.path}: picture {k} can't be read: {why[-300:]}")
         return np.frombuffer(out, np.uint8).reshape(540, 960, 3).astype(np.float32)
 
+    def read(self, file, size=None):
+        """A small picture that was kept, as numbers."""
+        from PIL import Image
+        import numpy as np
+
+        im = Image.open(file).convert("RGB")
+        return np.asarray(im.resize(size, Image.BOX) if size else im, np.float32)
+
+    def view(self, i):
+        """Picture `i` of the stream, 960 x 540 (of a finished cell only those that were kept: those at the joins)."""
+        leg, a, _ = self.part(i)
+        if not self.live or leg.rough:
+            return self.small(leg.pic, i - leg.at)
+        c = self.cell(leg.at + a)
+        return self.read(c.at(f"see-{i}")) if f"see-{i}" in c.files else None
+
+    def far(self, k):
+        """How far everything is on the film's picture `k`, very small (96 x 54)."""
+        from PIL import Image
+        import numpy as np
+
+        leg, a, n = self.part(self.lead + k)
+        i = self.lead + k - leg.at
+        if self.live and not leg.rough:
+            key = leg.at + a
+            if self.page[0] != key:
+                self.page = key, np.asarray(Image.open(self.cell(key).at("far")).convert("L")).reshape(-1, 54, 96)
+            return self.page[1][i - a]
+        if leg.dep.files:
+            return np.asarray(Image.open(leg.dep.files[leg.dep.first + i]).convert("L").resize((96, 54), Image.BOX))
+        if self.page[0] != "all":  # (a video file: all of it once, small)
+            self.page = "all", np.frombuffer(leg.dep.raw(0, leg.dep.count, "gray", (96, 54)), np.uint8).reshape(-1, 54, 96)
+        return self.page[1][i]
+
+    page = (None, None)
+
     def joins(self):
         """From the lamp to the way in, and from that to the film: is it one picture on both sides?"""
         if not self.lead:
             return
-        see = lambda i: self.small(*self.at(self.lead + i))
-        kind = lambda i: self.parts[bisect_right(self.starts, self.lead + i) - 1][0].rough
+        see = lambda i: self.view(self.lead + i)
+        kind = lambda i: self.part(self.lead + i)[0].rough
         say("joins:")
         said = lambda what, d, far, k, bad: say(f"  {what}: {d:.1f} of 255 apart, {far:.1f} px beside each other, {k:.2f} times as light" + (f"   WARNING: {bad}" if bad else ""))
-        if self.a.door:
-            folder, plates = of_plates(self.a.door)
-            lamps = Source.numbered(Path(folder), False)
-            lamp = lamps[len(lamps) // 2][1]
-            d, far, k = alike(self.small(Plates([lamp], [-self.way / self.fps], 60, self.dev) if plates else Source.listing([lamp], self.fps), 0), see(-self.lead))
+        lamp = Cell(self.work / "door")
+        if self.a.door and "see" in lamp.files:
+            d, far, k = alike(self.read(lamp.at("see")), see(-self.lead))
             said("the lamp hanging straight, and the way in's first", d, far, k, "it will show as a jump (another light, grade or camera?)" if d > 1.5 or far > 1.5 or abs(k - 1) > 0.05 else "")
         # The step into the film should be like the one before it and the one after.
-        if kind(-1) != kind(0):
-            return  # (one of them is still the filler)
+        if kind(-1) != kind(0) or any(see(i) is None for i in (-2, -1, 0, 1)):
+            return  # (one of them is still the filler, or isn't there)
         a, b, c, e = map(see, (-2, -1, 0, 1))
         (d0, f0, _), (d1, f1, k1), (d2, f2, _) = alike(a, b), alike(b, c), alike(c, e)
         most = 1.6 * max(f0, f2) + 1.5
         said(f"the way in's last, and the film's first (a step before it: {f0:.1f} px, after it: {f2:.1f})", d1, f1, k1, "it will show as a jump (another camera or light?)" if f1 > most or abs(k1 - 1) > 0.05 or d1 > 2 * max(d0, d2) + 0.8 else "")
         # (If the way in goes on to the film's own first moment, that picture is not used; it should be the same one.)
         way = self.sides[0][0].pic if not self.live else None
-        last = way and next((f for f in way.path.iterdir() if re.fullmatch(r"0+", f.stem) and f.suffix.lower() in KINDS), None)
+        last = way and way.files and next((f for f in way.path.iterdir() if re.fullmatch(r"0+", f.stem) and f.suffix.lower() in KINDS), None)
         if last and way.files[0].stem.startswith("n"):
             d, far, k = alike(self.small(Source.listing([last], self.fps), 0), c)
             said("the film's first, drawn with the way in and with the film", d, far, k, "they are not the same picture" if d > 1.5 or far > 1.5 or abs(k - 1) > 0.05 else "")
@@ -1440,6 +1857,18 @@ class Job:
 
         size = tuple(map(int, self.a.rest_size.split("x")))
         items, gone, found = [], [], []
+        if self.live:
+            # (Each cell brings its own: the very plate the film's picture is made of.)
+            for P, k, ms, _ in rests:
+                leg, a, _ = self.part(self.lead + k)
+                c = self.cell(leg.at + a)
+                if not leg.rough and f"rest-{ms}" in c.files:
+                    data = c.at(f"rest-{ms}").read_bytes()
+                    items.append([self.lead + k, self.name(f"rest-{ms}", "avif", data), len(data), round(self.drift.pace(k / self.fps)[1] / self.fps if self.drift else 0, 2)])
+                elif not leg.rough:
+                    say(f"  WARNING: P {P:5.2f}  {ms:6d}: no still in its cell")
+            say(f"stills: {len(items)} of {len(rests)}, {size[0]}x{size[1]}, {sum(q[2] for q in items) / 1e6:.1f} MB")
+            return {"size": size, "items": sorted(items)} if items else None
         if self.a.rest:
             folder, plates = of_plates(self.a.rest)
             for ms, file in Source.numbered(Path(folder), False):
@@ -1450,13 +1879,6 @@ class Job:
                     found.append((P, k, ms, Plates([file], [ms / 1000], 60, self.dev) if plates else Source.listing([file], 60)))
             if not found:
                 say(f"  WARNING: --rest: no pictures of the rests in {folder}")
-        else:
-            # The film's own plates, if they are larger than it is.
-            for P, k, ms, _ in rests:
-                pic, j = self.at(self.lead + k)
-                if isinstance(pic, Plates) and pic.size[0] >= 1.2 * W:
-                    found.append((P, k, ms, pic.some([j])))
-                    size = min(size, pic.size)
         if not found:
             return None
         say(f"stills: {len(found)}, {size[0]}x{size[1]}")
@@ -1478,15 +1900,10 @@ class Job:
                 b = np.asarray(Image.open(io.BytesIO(data)).convert("RGB").resize((960, 540), Image.BOX), np.float32) @ light
                 differ, off = round(float(np.abs(a - b).mean()), 2), round(float(beside(a, b)), 2)
                 note.write_text(json.dumps([differ, off]))
-            # (Over a preview that has something else on it, it would be a jump.)
-            rough = self.live and not isinstance(film, Plates)
-            if rough and (differ > 8 or off > 3):
-                say(f"  P {P:5.2f}  {ms:6d}  not used yet: the preview shows something else there ({differ:.1f} of 255 apart, {off:.1f} px beside it)")
-                continue
-            wide = self.moves.pace(k / self.fps)[1] / self.fps if self.moves else 0
+            wide = self.drift.pace(k / self.fps)[1] / self.fps if self.drift else 0
             items.append([self.lead + k, self.name(f"rest-{ms}", "avif", data), len(data), round(wide, 2)])
             say(f"  P {P:5.2f}  {ms:6d}  {len(data) / 1024:4.0f} KB   differs from the film's picture by {differ:.1f} of 255, lies {off:.1f} px beside it"
-                + ("   (that one is still the preview)" if rough else "   WARNING: not the same picture (another moment, camera or grade?)" if differ > 3 or off > 1.5 else ""))
+                + ("   WARNING: not the same picture (another moment, camera or grade?)" if differ > 3 or off > 1.5 else ""))
         for g in gone:
             say(f"  WARNING: {g}: left out")
         items.sort()
@@ -1545,9 +1962,10 @@ class Job:
                 made.write_bytes(data + np.uint8(np.clip(soft * 255 + 0.5, 0, 255)).tobytes())
                 pic.unlink()
                 # The same picture as the film's? (The colours of its things against the film's light: does the one lie beside the other?)
-                film, j = self.at(self.lead + k)
                 light = np.array([0.2126, 0.7152, 0.0722], np.float32)
-                seen = numbers(film, (960, 540), j) @ light * 255
+                leg, a0, _ = self.part(self.lead + k)
+                c = self.cell(leg.at + a0) if self.live and not leg.rough else None
+                seen = self.read(c.at(f"rest-{ms}"), (960, 540)) @ light if c else numbers(leg.pic, (960, 540), self.lead + k - leg.at) @ light * 255
                 own = by.cv2.resize(np.maximum(a[:h], a[h : 2 * h]) @ light, (960, 540), interpolation=by.cv2.INTER_AREA) * 255
                 note.write_text(json.dumps([len(data), w, h, round(float(beside(seen, own)), 1)]))
             n, w, h, off = json.loads(note.read_text())
@@ -1556,7 +1974,7 @@ class Job:
             size = [w, h]
             data = made.read_bytes()
             # (Half the picture's width, a metre away.)
-            lens = 0.5 * W / H / self.moves.pose(t)[2] if self.moves else math.tan(math.radians(float(by.CAM.at(t)[2])) / 2)
+            lens = 0.5 * W / H / self.drift.pose(t)[2] if self.drift else math.tan(math.radians(float(by.CAM.at(t)[2])) / 2)
             items.append([self.lead + k, self.name(f"lamp-{ms}", "bin", data), n, len(data), round(lens, 5)])
             tones.append(by.curve(t))
             say(f"  P {P:5.2f}  {file.stem[:5]}  the hand's lamp: {len(data) / 1024:4.0f} KB, lies {off:.1f} px beside the film" + ("   WARNING: not the same picture?" if off > 6 else ""))
@@ -1584,16 +2002,26 @@ class Job:
 
     # ---- the tracks ----------------------------------------------------------------------
 
-    def map(self):
+    def map(self, quiet=False):
         """The film's time, as it goes to the page."""
         table = self.meta.get("map") or default_map((self.n - 1) / self.fps)
         table = [[float(p), float(t)] for p, t in table]
         for (p0, t0), (p1, t1) in zip(table, table[1:]):
             if p1 <= p0 or t1 < t0:
                 sys.exit(f"map: it must rise ({[p0, t0]} then {[p1, t1]})")
-        if table[-1][1] > self.seconds + 0.02:
+        if table[-1][1] > self.seconds + 0.02 and not quiet:
             say(f"  WARNING: the map runs to {table[-1][1]:.2f} s and the film is {self.seconds:.2f} s long")
         return [[round(p, 4), round(min(t, self.seconds), 4)] for p, t in table]
+
+    def stands(self):
+        """Where the film comes to rest: [(screens of scroll, seconds, its picture, milliseconds)]."""
+        road = Road(self.map(quiet=True))
+        out = []
+        for P in timeline()[0]:
+            t = min(self.seconds - 1 / self.fps, road.at(P))
+            k = min(self.n - 1, round(t * self.fps))
+            out.append((P, t, k, round(k / self.fps * 1000)))
+        return out
 
     def rests(self, show=True):
         """
@@ -1602,18 +2030,15 @@ class Job:
         there is a calmer moment close by with the same words on the same picture.
         """
         road = Road(self.map())
-        stops, cards = timeline()
-        cam, dep = self.meta.get("camera"), self.dep
-        moves = Moves(cam, self.meta.get("depth", {}), dep) if cam and dep else None
+        cards = timeline()[1]
+        cam = self.meta.get("camera")
+        moves = Drift(cam, self.meta.get("depth", {}), self.far, self.n, self.fps) if cam and self.deep else None
         words = lambda P: [c[:2] for c in cards if c[2] <= P <= c[3]]
         out = []
         if show:
             say("rests: draw a still for one at its ms (<ms>.png), if it is to have one")
             say("      P     ms   picture" + ("    the camera, px a second   without a still it" if moves else "   (no camera or no depth: how they move isn't known)"))
-        for P in stops:
-            t = min(self.seconds - 1 / self.fps, road.at(P))
-            k = min(self.n - 1, round(t * self.fps))
-            ms = round(k / self.fps * 1000)
+        for P, t, k, ms in self.stands():
             if not moves:
                 out.append([P, k, ms, None])
                 if show:
@@ -1633,7 +2058,7 @@ class Job:
                 if calm < 0.6 * most and words(Q) == words(P):
                     line += f"   calmer at P {Q:.2f} (t {at:.2f}, {at - t:+.2f} s): {calm:.0f} px a second, {moves.shift(t, at)[0]:.0f} px from this picture"
             say(line)
-        self.moves = moves
+        self.drift = moves
         return out
 
     def tracks(self):
@@ -1652,11 +2077,11 @@ class Job:
                 keys = [[to_t(p), v] for p, v in night] if d is None else d
             out[k] = [[round(float(v), 4) for v in q] for q in thin(sorted(keys))]
         rests = self.rests()
-        if self.moves:
+        if self.drift:
             # How far it may drift, all along the film (what the meta says, within what the picture bears).
             own = lambda t: next((a[1] + (b[1] - a[1]) * (t - a[0]) / max(1e-9, b[0] - a[0]) for a, b in zip(out["creep"], out["creep"][1:]) if a[0] <= t <= b[0]), out["creep"][0 if t < out["creep"][0][0] else -1][1])
             at = {i / 4: None for i in range(int(self.seconds * 4) + 1)} | {k / self.fps: r for _, k, _, r in rests}
-            keys = [[t, own(t) * (self.moves.room(t, self.fps) if r is None else r)] for t, r in sorted(at.items())]
+            keys = [[t, own(t) * (self.drift.room(t, self.fps) if r is None else r)] for t, r in sorted(at.items())]
             out["creep"] = [[round(t, 3), round(k, 3)] for t, k in thin(keys, 0.01)]
         still = self.stills(rests) if self.a.rest or self.live else None
         if still:
@@ -1682,9 +2107,11 @@ class Job:
             doc["lead"] = self.lead
             doc["way"] = self.way
             doc["deep"] = self.live or self.sides[0][0].dep is not None
-        if self.dep or a.coded:
+        if self.deep or a.coded:
             d = self.meta.get("depth", {})
             doc["depth"] = {"y": H + GUARD if not a.coded else a.coded_y, "w": DW, "h": DH, "rows": ROWS, "near": d.get("near", 1.5), "far": d.get("far", 60), "curve": d.get("curve", "log")}
+        if self.going:
+            doc["moves"] = {"per": 60, "top": strip.TOP}  # (the strip's colours: how far each thing goes in a sixtieth of a second)
         doc.update(self.tracks())
         if self.meta.get("camera"):
             cam = self.meta["camera"]
@@ -1720,7 +2147,7 @@ class Job:
         used = [f for f in self.out.rglob("*") if f.is_file() and (f.parent != self.files or f.name in self.kept)]
         big = max(used, key=lambda f: f.stat().st_size)
         full = sum(f.stat().st_size for f in used) / 1e6
-        say(f"{self.out}: {full:.0f} MB, the heaviest file {big.name} {big.stat().st_size / 1e6:.0f} MB" + ("   WARNING: more than 400 MB: take the H.264 down first" if full > 400 else "") + ("   WARNING: a file over 25 MB" if big.stat().st_size > 25e6 else ""))
+        say(f"{self.out}: {full:.0f} MB, the heaviest file {big.name} {big.stat().st_size / 1e6:.0f} MB" + ("   WARNING: more than 900 MB: take the H.264 down first" if full > 900 else "") + ("   WARNING: a file over 25 MB" if big.stat().st_size > 25e6 else ""))
 
 
 def beside(a, b):
@@ -1876,12 +2303,21 @@ def main():
     p.add_argument("--count", type=int, help="how many are used")
     p.add_argument("--develop", help="plates: the Python file that makes pictures of them")
     p.add_argument("--threads", type=int, default=3, help="plates: how many are developed at a time (a hundred megabytes each)")
+    p.add_argument("--moves", help="how far each thing goes by itself in a sixtieth of a second: <sixtieths>.m.png, n<milliseconds>.m.png")
+    p.add_argument("--door-moves", help="the same for the start screen: how far everything goes from one angle of the lamp to the next, 00000.m.png ...")
+    p.add_argument("--make", help="plates: only finish these cells of the film, and put nothing together: 17,20-23,door,tape (any machine can: its --work folder then holds them)")
+    p.add_argument("--shelves", action="append", help="plates: folders with cells that other machines have finished; they are taken in first")
+    p.add_argument("--join", action="store_true", help="plates: only put together what is finished, and make nothing (then not even the plates have to be here)")
+    p.add_argument("--before", type=float, help="plates: how many seconds the way in is long (default: as far as the pictures go back)")
+    p.add_argument("--cores", type=int, default=0, help="keep to about so many of the machine's cores (0: all of them)")
     p.add_argument("--filler", help="plates: a preview of the whole film, to stand in for what isn't there yet")
     p.add_argument("--filler-fps", type=float, default=30, help="what its numbers count")
     p.add_argument("--minutes", type=float, help="plates: no new cell after so long")
     p.add_argument("--hevc-mb", type=float, default=90, help="aim for this weight (MB for 160 s) unless --hevc is given")
     p.add_argument("--hevc-720-mb", type=float, default=35, help="the same for the lighter film, 1280x720")
     p.add_argument("--hevc", type=int, help="HEVC quality (CRF), instead of a weight")
+    p.add_argument("--hevc-1440-mb", type=float, default=140, help="the same for the large one, 2560x1440")
+    p.add_argument("--hevc-1440", type=int, help="the large film's quality, instead of a weight")
     p.add_argument("--hevc-720", type=int, help="the lighter film's, instead of a weight")
     p.add_argument("--gop-hevc", type=int, default=24)
     p.add_argument("--av1-mb", type=float, default=70, help="aim for this weight (MB for 160 s) unless --av1 is given")
@@ -1922,7 +2358,10 @@ def main():
     p.add_argument("--coded", action="store_true", help="the source already is 1920x1152 coded frames")
     p.add_argument("--coded-y", type=int, default=H + GUARD, help="the row its depth starts at")
     a = p.parse_args()
-    if (a.quiet or a.frames.startswith("plates:")) and os.name == "nt":
+    global CORES
+    CORES = a.cores
+    live = a.frames.startswith("plates:")
+    if (a.quiet or live) and os.name == "nt":
         QUIET["creationflags"] = 0x00004000
     a.jobs = a.jobs or (3 if a.quick else 1)
     if a.quick:
@@ -1932,26 +2371,35 @@ def main():
     only = a.only.split(",") if a.only else list(USUAL)
     if set(only) - {*STREAMS, "posters", "tape"}:
         sys.exit(f"--only: there is no {', '.join(set(only) - {*STREAMS, 'posters', 'tape'})}")
+    if (a.make or a.shelves or a.join) and not live:
+        sys.exit("--make, --shelves and --join are for plates (--frames plates:<folder>)")
     job = Job(a)
     # (Frames that are coded already have the one size.)
-    names = [x for x in (*[u for u in USUAL if u in STREAMS], "hevc-720") if x in only and not (a.coded and STREAMS[x][1] is LIGHT)]
+    names = [x for x in (*[u for u in USUAL if u in STREAMS], "hevc-720") if x in only and not (a.coded and STREAMS[x][1] is not FULL)]
+    if a.make:
+        return finish(job, names, a.make)
     if a.rests:
+        job.deal()
         job.rests()
         return
-    if job.live:
-        some = sum(n for leg, _, n in job.parts if not leg.rough)
-        say(f"{job.n} frames, {job.fps:g} a second, {job.seconds:.1f} s; whole cells of plates: {some / job.all * 100:.1f}% of it; parts kept in {job.work}")
-    else:
+    if not live:
         w, h = job.pic.size
         say(f"{job.n} frames, {job.fps:g} a second, {job.seconds:.1f} s"
             + ("" if a.coded or (w, h) == (W, H) else f", {w}x{h} scaled to {W}x{H}")
-            + ("" if job.dep or a.coded else ", no depth") + f"; parts kept in {job.work}")
+            + ("" if job.dep or a.coded else ", no depth") + ("" if job.going or a.coded else ", no moves") + f"; parts kept in {job.work}")
+        job.deal()
     job.choose(names)
-    if job.live:
-        job.fill(names)
+    if live:
+        job.deal(names)
+        say(f"{job.n} frames, {job.fps:g} a second, {job.seconds:.1f} s, and the way in, {job.way / job.fps:g} s; finished: {len(job.cells) - len(job.gone)} of {len(job.cells)} cells; kept in {job.work}")
+        if not a.join and job.gone:
+            job.fill(names)
+        gone = [k for k in job.gone if not job.cells[k][1]]
+        if gone:
+            sys.exit(f"{len(gone)} cells are not finished, and there is no --filler: {ranges(gone)}  (the first: {job.span(gone[0])})")
     job.joins()
     posters = job.posters() if "posters" in only else None
-    drafts = job.live and job.said()
+    drafts = live and job.said()
     shown = drafts and [x for x in names if x in WATCHED] or names
     streams = [job.stream(x) for x in shown]
     tape = job.tape(names) if "tape" in only and not drafts else None
@@ -1966,6 +2414,43 @@ def main():
             + f", quality {job.crf[x]}" + (f"; of its plates {w[0]:.1f} MB so far: the whole of it will be about {w[1]:.0f}" if w else ""))
     if drafts and whole:
         say(f"all of them together, when the film is whole: about {whole:.0f} MB")
+
+
+def ranges(ks):
+    """0-3, 7, 9-12"""
+    out = []
+    for k in ks:
+        if out and out[-1][1] == k - 1:
+            out[-1][1] = k
+        else:
+            out.append([k, k])
+    return ", ".join(f"{a}" if a == b else f"{a}-{b}" for a, b in out)
+
+
+def finish(job, names, what):
+    """Only some cells of the film, or its start screen, or its fallback (--make): for the shelf."""
+    job.choose(names)
+    ks, rest = [], []
+    for x in what.split(","):
+        m = re.fullmatch(r"(\d+)(?:-(\d+))?", x.strip())
+        if m:
+            ks += range(int(m[1]), int(m[2] or m[1]) + 1)
+        else:
+            rest.append(x.strip())
+    if set(rest) - {"door", "tape"} or any(k >= len(job.cells) for k in ks):
+        sys.exit(f"--make {what}: the film has cells 0 to {len(job.cells) - 1}, a door and a tape")
+    if ks:
+        say(f"cells {ranges(ks)} of {len(job.cells)}")
+        job.fill(names, set(ks))
+    if "door" in rest:
+        if not job.a.door:
+            sys.exit("--make door: which pictures? (--door)")
+        job.door(names)
+    if "tape" in rest:
+        job.deal(names)
+        if job.gone:
+            sys.exit(f"--make tape: all cells must be there; {ranges(job.gone)} are not")
+        job.tape(names)
 
 
 if __name__ == "__main__":
