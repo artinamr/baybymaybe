@@ -309,10 +309,7 @@ class World:
             if self.PR is not None and 45 < t < 57:
                 self.PR.rattle(self.old, t)   # the blow goes through every tile on the line
         if self.phone:
-            on = t < 47 or 66 < t < 97
-            self.phone.show(on)
-            if on:
-                self.phone.pose(t)
+            self.phone.pose(t)               # (always, also far off: its light reaches further than it is seen)
         if self.inbox:
             self.inbox.pose(t)
         if self.presses:

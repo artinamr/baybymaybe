@@ -6,7 +6,7 @@ material); then it begins afresh at each of those moments and holds the two agai
 moment (a few sums a group) goes into <out>/<at>.npz, to hold machines against one another.
 
     python tools/bl.py tools/starts.py -- out=DIR [deal=0/8] [ats=85.95,110.8]
-    python tools/farm.py send s2 10 "tool=starts"      on the free machines
+    python tools/farm.py send s2 10 "tool=starts every=1.7"      on the free machines, a moment every 1.7 s besides the ones named here
     python tools/starts.py compare DIR DIR ...         (without Blender) machine against machine
 """
 import os
@@ -57,7 +57,7 @@ import lib as L
 A = dict(a.split("=", 1) for a in L.argv() if "=" in a)
 OUT = os.path.abspath(A["out"])
 os.makedirs(OUT, exist_ok=True)
-ats = [float(x) for x in A["ats"].split(",")] if "ats" in A else ATS
+ats = [float(x) for x in A["ats"].split(",")] if "ats" in A else sorted({*ATS, *np.round(np.arange(-3.9, 160, float(A["every"])), 3).tolist()}) if "every" in A else ATS
 if "deal" in A:
     i, n = map(int, A["deal"].split("/"))
     ats = ats[i::n]
@@ -136,6 +136,23 @@ def note():
     return out
 
 
+def said(w):
+    """What the finish of the picture is told besides (the air, the grade, where the sun and the blades of light are)."""
+    n = []
+
+    def go(v):
+        if isinstance(v, dict):
+            [go(v[k]) for k in sorted(v, key=str)]
+        elif isinstance(v, (list, tuple, np.ndarray)):
+            [go(x) for x in np.asarray(v, dtype=object).ravel()] if not isinstance(v, np.ndarray) else n.extend(np.asarray(v, float).ravel())
+        elif isinstance(v, (int, float, np.floating, np.integer)):
+            n.append(float(v))
+
+    for v in (w.grade, w.air, w.sun, w.hall.blade_deg, w.hall.blade_x, w.hall.blade_w, w.evening.k):
+        go(v)
+    return {"air and grade": np.array([n], np.float32)}
+
+
 def rest(v):
     """What is kept of an array to hold machines against one another: sums that move when any one of it moves."""
     v = np.asarray(v, float).reshape(len(v), -1)
@@ -148,43 +165,51 @@ if "fresh" in A:             # one moment, straight away
 
     w = WD.World()
     w.pose(float(A["fresh"]))
-    np.savez(os.path.join(OUT, "fresh.npz"), **note())
+    np.savez(os.path.join(OUT, "fresh.npz"), **note(), **said(w))
     sys.stdout.flush()
     os._exit(0)
 
-import world as WD
-
-w = WD.World()
-walk, t0 = {}, time.time()
-for t in sorted({*np.round(np.arange(-4, max(ats), 0.25), 4), *ats}):
-    w.pose(float(t))
-    if t in ats:
-        walk[t] = note()
-print(f"walked through in {time.time() - t0:.0f} s, {len(ats)} moments", flush=True)
-bad = 0
-for t in ats:
-    e = {**os.environ}
-    r = subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", "-noaudio", "--python-exit-code", "3", "-P", os.path.abspath(__file__), "--", f"out={OUT}", f"fresh={t}"], capture_output=True, text=True, errors="replace", env=e)
-    f = os.path.join(OUT, "fresh.npz")
-    if r.returncode or not os.path.exists(f):
-        print(f"{t:7.2f} BEGINNING THERE FAILS:", (r.stdout + r.stderr).strip().splitlines()[-6:], flush=True)
-        bad += 1
-        continue
-    z, a = dict(np.load(f)), walk[t]
-    os.remove(f)
+def against(a, z, one, other):
+    """What is not the same in two notes of one moment."""
     d = []
     for k in sorted(set(z) | set(a)):
         if k not in z or k not in a:
-            d.append(f"{k}: only when {'beginning there' if k in z else 'coming from before'}")
+            d.append(f"{k}: only {other if k in z else one}")
         elif z[k].shape != a[k].shape:
-            d.append(f"{k}: {a[k].shape} coming from before, {z[k].shape} beginning there")
+            d.append(f"{k}: {a[k].shape} {one}, {z[k].shape} {other}")
         else:
             x = np.abs(z[k] - a[k])
             if x.max() > 2e-4:
                 m = x.reshape(len(x), -1).max(1)
                 d.append(f"{k}: {int((m > 2e-4).sum())} of {len(m)}, most {x.max():.4f} (number {int(m.argmax())}, column {int(x.reshape(len(x), -1)[m.argmax()].argmax())})")
+    return d
+
+
+import world as WD
+
+w = WD.World()
+walk, back, t0 = {}, {}, time.time()
+for t in sorted({*np.round(np.arange(-4, max(ats), 0.25), 4), *ats}):
+    w.pose(float(t))
+    if t in ats:
+        walk[t] = {**note(), **said(w)}
+w.pose(160.0)
+for t in sorted(ats, reverse=True):          # (a job may also have an earlier moment to draw after a later one)
+    w.pose(float(t))
+    back[t] = against(walk[t], {**note(), **said(w)}, "coming from before", "coming from after")
+print(f"walked through in {time.time() - t0:.0f} s, {len(ats)} moments", flush=True)
+bad = 0
+for t in ats:
+    r = subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", "-noaudio", "--python-exit-code", "3", "-P", os.path.abspath(__file__), "--", f"out={OUT}", f"fresh={t}"], capture_output=True, text=True, errors="replace")
+    f = os.path.join(OUT, "fresh.npz")
+    if r.returncode or not os.path.exists(f):
+        d = ["BEGINNING THERE FAILS: " + " / ".join((r.stdout + r.stderr).strip().splitlines()[-6:])]
+    else:
+        d = against(walk[t], dict(np.load(f)), "coming from before", "beginning there")
+        os.remove(f)
+    d += back[t]
     bad += len(d)
-    print(f"{t:7.2f} {'the same' if not d else str(len(d)) + ' DIFFERENCES'}", *d[:14], sep="\n          ", flush=True)
-    np.savez_compressed(os.path.join(OUT, f"{t:07.2f}.npz"), **{k: rest(v) for k, v in a.items()})
+    print(f"MOMENT {t:7.2f} {'the same' if not d else str(len(d)) + ' DIFFERENCES'}", *[f"MOMENT {t:7.2f}   {x}" for x in d[:14]], sep="\n", flush=True)
+    np.savez_compressed(os.path.join(OUT, f"{t:07.2f}.npz"), **{k: rest(v) for k, v in walk[t].items()})
 print("ALL THE SAME" if not bad else f"{bad} differences", flush=True)
 open(os.path.join(OUT, f"said-{ats[0]:07.2f}.txt"), "w").write("ALL THE SAME\n" if not bad else f"{bad} differences\n")

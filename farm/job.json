@@ -1,8 +1,8 @@
 {
- "id": "g3",
- "shards": 2,
+ "id": "s2",
+ "shards": 10,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1440 ss=2 spp=2 g=1 plan=film/two.txt"
+ "args": "tool=starts every=1.7"
 }
