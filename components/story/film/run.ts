@@ -152,6 +152,7 @@ export function run(stage: HTMLElement): () => void {
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 0;
+    if (last) clock.beat?.tick((now - last) / 1000);
     last = now;
     if (!begun) prepare(now, !player?.ready || player.still);
     if (!player) return;
@@ -168,8 +169,8 @@ export function run(stage: HTMLElement): () => void {
       return;
     }
     if (way !== null) {
-      // The way in: once the lamp hangs straight, a second to a second. The scroll takes over from it in its stride.
-      if (player.away) way = Math.min(0, way + dt * (1 - film.wait));
+      // The way in: once the lamp hangs straight, a second to a second. The film goes on from it in its stride.
+      if (player.away) way += dt * (1 - film.wait + clock.beat!.trim(player.reel.frame(way)));
       if (way < 0) {
         player.frame({ dt, now, time, P: 0, t: way, going: true, hand, freeze: false });
         tally.t = player.t;
@@ -177,8 +178,8 @@ export function run(stage: HTMLElement): () => void {
         score.update(0, tally, dt);
         return;
       }
+      clock.roll(RESTS[1], way, now);
       way = null;
-      clock.roll(RESTS[1], (1 - film.wait) / player.reel.pace(0));
       bar = 4;
     }
     if (bar && !--bar) root.removeAttribute("data-st-in");
@@ -186,7 +187,7 @@ export function run(stage: HTMLElement): () => void {
     clock.update(dt, now);
     const P = clock.Ps;
     // Past the film (the offer, the words, the footer cover it) nothing is drawn.
-    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, halted: clock.halted, words: HUD && dom.words });
+    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, itself: clock.itself, halted: clock.halted, words: HUD && dom.words });
     if (stood >= 0 && AT === null) {
       stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
       root.toggleAttribute("data-st-hint", stood > HINT);
@@ -284,6 +285,7 @@ export function run(stage: HTMLElement): () => void {
     .then(async (reel) => {
       follow(reel.doc.counts);
       if (stop.signal.aborted) return;
+      clock.show(reel);
       const p = (player = new Player(canvas, stage, reel, { phone, threads, reduced: film.reduced, codec: q.get("codec"), set: q.get("set"), scale: Number(q.get("scale")) || 0 }));
       p.failed = () => fail();
       size();

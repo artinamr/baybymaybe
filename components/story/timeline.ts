@@ -30,6 +30,17 @@ export const SPANS: Span[] = [
 
 export const span = (id: ChapterId) => SPANS.find((s) => s.id === id)!;
 
+/** The second of film each chapter starts at, and the film's last: it was shot to these (film.json's map has the same). */
+export const CUTS = [0, 14, 29, 44, 58, 68, 79, 98, 108, 120, 131, 143, 156, 160];
+
+/** A place in the scroll, in seconds of film: straight from cut to cut. */
+export function secondsAt(P: number): number {
+  const i = chapterAt(P);
+  const { P0, P1 } = SPANS[i];
+  const k = Math.min(1, Math.max(0, (P - P0) / (P1 - P0)));
+  return CUTS[i] + k * (CUTS[i + 1] - CUTS[i]);
+}
+
 /** The chapter a point of the film belongs to (index into SPANS). */
 export function chapterAt(P: number): number {
   for (let i = SPANS.length - 1; i >= 0; i--) if (P >= SPANS[i].P0) return i;
@@ -170,7 +181,10 @@ export function entry(id: ChapterId): number {
   return s.P0 && c ? (RESTS.find((r) => r > c.in + 0.1 && r < c.out) ?? s.P0) : s.P0;
 }
 
-/** The film's own pace at P, in seconds a screen: slower for the slow page, the long night, the flight, the turn. */
+/**
+ * How much scroll there is to a second (seconds a screen), as the scroll's ceiling has it: slower for the slow page, the
+ * long night, the flight, the turn.
+ */
 export function paceAt(P: number): number {
   return P > 5.0 && P < 5.7 ? 6.2
     : P > 5.7 && P < 7.0 ? 7.0
@@ -185,27 +199,29 @@ export function paceAt(P: number): number {
 
 /**
  * THE SCROLL'S CEILING: however hard the wheel is thrown, the film runs no
- * faster than this many screens a second (about 2.6 times its own playing
- * pace: brisk, never a blur). Scrolling is steering, not teleporting.
+ * faster than this many screens a second (about two and a half seconds of film
+ * in one: brisk, never a blur). Scrolling is steering, not teleporting.
  */
 export function capAt(P: number): number {
   return 2.6 / paceAt(P);
 }
 
-/** Autoplay's travel between two rests. */
-export function travelDuration(from: number, to: number): number {
-  const distance = to - from;
-  const seconds = paceAt((from + to) * 0.5);
-  return Math.max(1200, distance * seconds * 1000 - Math.max(0, distance - 1) * 900);
+/**
+ * BY ITSELF IT PLAYS AS IT WAS SHOT: a second of film in a second, one drawn picture to every refresh of the screen. What
+ * falls and turns in it, how its people walk, and the score are made for that. (ride.ts)
+ * One leg slower than that: here, by the rest it leaves from: `15.38: 0.5` would be half as fast from the open hands on.
+ */
+const PACE: Record<number, number> = {};
+export function paceFrom(rest: number): number {
+  for (const at in PACE) if (Math.abs(Number(at) - rest) < 0.01) return PACE[at];
+  return 1;
 }
+/** Milliseconds it takes to get going, and to come to rest again. (Each costs half of that.) */
+export const ENDS = 600;
 
-/** ...and how far it has come, `k` of the way through its time: gently off, then at one steady pace, and gently in (`ends`: the milliseconds each takes). */
-export function journey(k: number, ms: number, ends = 800): number {
-  // (The share of the time each end takes.)
-  const r = Math.min(0.4, ends / ms);
-  const end = (x: number) => r * x * x * x * (1 - x / 2);
-  const way = k < r ? end(k / r) : k > 1 - r ? 1 - r - end((1 - k) / r) : k - r / 2;
-  return way / (1 - r);
+/** How long it takes from one rest to the next (milliseconds). */
+export function travelDuration(from: number, to: number): number {
+  return ((secondsAt(to) - secondsAt(from)) / paceFrom(from)) * 1000 + ENDS;
 }
 
 /** How long it plays from its start to P, holds and all (milliseconds). On a composed frame: until it gets there. */

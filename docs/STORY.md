@@ -414,8 +414,8 @@ average, peaks under -1).
 ## Reading and control
 
 **You steer, it keeps its pace** (`clock.ts`, `timeline.ts` `capAt`): the
-film runs no faster than about 2.6 times its own playing pace whatever the
-wheel does (the turn slower still), and the page is held no more than a
+film runs no faster than about two and a half seconds of film in one whatever
+the wheel does (the turn slower still), and the page is held no more than a
 screen ahead of the film, so a hard flick runs it briskly, never past what
 can be seen, and when you stop it coasts for a moment and settles on a
 composed frame. A full flick-through takes about seventy seconds. Measured
@@ -465,9 +465,23 @@ on that very picture, without settling or drifting, until it is moved
 (`clock.ts` `halt`). The space bar pauses it too while it plays; otherwise it
 goes on to the next composed frame, as the arrow keys do.
 
-A few stretches run slower than the rest, the night over the in-tray, the turn
-and the year among them (`timeline.ts` `paceAt`, seconds to a screen); how fast
-one may scroll follows it.
+In a few stretches there is more scroll to a second of film than elsewhere, the
+night over the in-tray, the turn and the year among them (`timeline.ts`
+`paceAt`, seconds to a screen); how fast one may scroll follows it.
+
+**By itself it plays as it was shot** (`ride.ts`): a second of film in a second,
+one drawn picture to every refresh of the screen, the turn too. The tiles, the
+walk and the wheel were made for that speed, and so is the score: by day one
+tile a second goes by, and there is one beat in a second. Between two composed
+frames the film goes along its own seconds, not along the scroll; it sets off
+and comes to rest in 0.6 seconds each (1.2 out of the open hands), and holds as
+long as before (`STOPS`). No two clocks go alike, so it runs up to one per cent
+faster or slower to stay on the screen's own beat (`Beat`): then whole pictures
+come up, never one between two. On a screen of 120 every second refresh is a
+drawn picture. A machine that can't keep up leaves pictures out; only a thin
+line slows the film. One leg can be given a slower pace of its own (`timeline.ts`
+`PACE`, by the rest it leaves from). The whole film takes just under five
+minutes.
 
 Scrolling sets the film clock `P`, in screens. Play, the arrow keys and
 chapter selection use the same positions. The pointer carries a light by
@@ -484,7 +498,8 @@ pace, and fails if one falls short).
   `set=full|light`; `scale=<pixels drawn to one of the page's>`; `window.__story` has `jump`,
   `frames`, `state`, `player`, `reel`, `Score`. A film encoded after the build
   plays without a new one: `node tools/qa/serve.mjs out 3100 --over public`.
-- `node tools/qa/film-units.mjs` (no browser, a second): the sums.
+- `node tools/qa/film-units.mjs` (no browser, three seconds): the sums, and the
+  film's clock run through from the door to the end.
 - `node tools/qa/film-sound.mjs [--from s] [--to s] [--wav file]`: the score.
 - `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real
   graphics card. It says how busy the machine already was; its numbers are

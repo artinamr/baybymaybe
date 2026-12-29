@@ -1,6 +1,6 @@
 import type { PartId } from "@/content/story";
 import { film } from "../store";
-import { FILM_LEN, byNight, capAt, paceAt } from "../timeline";
+import { FILM_LEN, byNight, capAt } from "../timeline";
 import { Camera, type Step } from "./camera";
 import { Creep, Lean, share } from "./creep";
 import { Projector } from "./decode";
@@ -58,6 +58,8 @@ export type Now = {
   hand: Hand;
   /** Look-dev: nothing moves by itself. */
   freeze: boolean;
+  /** Nobody moves the film: it plays by itself, or opens. */
+  itself?: boolean;
   /** The reader stopped it on this very picture: it doesn't drift away from it. */
   halted?: boolean;
   /** There are words on the picture (at its upper left). */
@@ -93,6 +95,8 @@ const GENTLY = 2.5;
 const BEYOND = 6;
 const HUSH = 0.7;
 const HUSHED = 0.3;
+/** Going by itself it is kept to whole pictures (clock.ts); so near to one (a share of the way to the next) it is that one. */
+const WHOLE = 0.03;
 /** Seconds of film that should lie ready in the way it runs; with less the clock is held back. */
 const LEAD = 0.2;
 /** Past this pace (seconds of film in one) not every picture can be shown. */
@@ -566,6 +570,7 @@ export class Player {
     const { fps, frames } = reel.doc;
     const { dt } = n;
     const still = this.o.reduced || n.freeze;
+    const alone = n.t !== null || !!n.itself;
 
     // Where the film is: the clock's place, and the drift of a rest on top of it.
     const t0 = n.t ?? reel.t(n.P);
@@ -574,14 +579,16 @@ export class Player {
     this.t0 = t0;
     const moving = Math.abs(pace) > 0.03;
     // (By night, when nobody moves it, nothing moves: "It only runs while you do." By day it drifts a little.)
-    // (On the start screen the lamp is what lives. Where there is a sharp still of a rest, or the lamp in the hand can light it, the film stands on that very picture.)
+    // (On the start screen the lamp is what lives. Where the film stands it stands on one of its pictures, whole: where there is a sharp still of a rest, or the lamp in the hand can light it, on that one.)
     const pin = (this.pin = n.t === null ? (this.stills?.at(reel.frame(t0)) ?? -1) : -1);
     const lampAt = (this.lampAt = n.t === null ? (this.lamps?.at(reel.frame(t0)) ?? -1) : -1);
-    const on = pin >= 0 ? this.stills!.frame(pin) : lampAt >= 0 ? this.lamps!.frame(lampAt) : -1;
+    const stands = n.t === null && (still || n.halted || byNight(n.P));
+    const on = pin >= 0 ? this.stills!.frame(pin) : lampAt >= 0 ? this.lamps!.frame(lampAt) : stands ? Math.round(reel.frame(t0)) : -1;
     const stand = on >= 0 ? reel.time(on) - t0 : null;
-    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, n.halted || byNight(n.P) ? 0 : reel.creep(t0), t0, reel.length - t0, stand, pace);
+    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, reel.creep(t0), t0, reel.length - t0, stand, pace);
     const t = Math.min(reel.length, Math.max(-reel.before, t0 + drift));
-    const x = reel.frame(t);
+    let x = reel.frame(t);
+    if (alone && Math.abs(x - Math.round(x)) < WHOLE) x = Math.round(x);
     const from = this.x < 0 ? x : this.x;
     const gone = x - from;
     this.since += dt * 1000;
@@ -684,13 +691,15 @@ export class Player {
           at = i0 = j0 = any;
         } else if (this.posters?.has(x)) kind = "poster";
       }
+      const come = shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4)));
       if (push && kind !== "door") {
-        hold = kind === "poster" ? 0.62 : clamp01((lead - ready) / (lead * 0.75));
+        // (By itself it waits for its footage, but never for the machine: that leaves pictures out, for the sound goes on.)
+        hold = alone && come ? 0 : kind === "poster" ? 0.62 : clamp01((lead - ready) / (lead * 0.75));
         if (speed > FAST * fps) hold = 0;
-        else hold = Math.max(hold, this.thin(n.t !== null || film.playing));
+        else hold = Math.max(hold, this.thin(alone));
       }
       if (!run) {
-        this.keepUp(dt, push && ready < lead / 3 && shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4))));
+        this.keepUp(dt, push && ready < lead / 3 && come);
         this.outgrow(dt);
       }
       if (kind === "film" || kind === "still") proj!.pin(i0, j0);
@@ -965,7 +974,7 @@ export class Player {
   /**
    * How far the clock gives way to the line (0..1): the film runs no faster than what is in hand, and what comes
    * in meanwhile, will last. So a thin line makes it a slower film, not one that runs into a wall. (`alone`: it
-   * plays by itself, at its own pace; else as fast as the reader may take it.)
+   * goes by itself, a second in a second; else as fast as the reader may take it.)
    */
   private thin(alone: boolean): number {
     const { line, next, dir } = this;
@@ -980,7 +989,7 @@ export class Player {
       if (more) brings = line.least / next.shelf.pull(end, dir);
     } else brings = line.least / this.shelf!.pull(end, dir);
     const { P } = film;
-    const most = Math.max(1, this.reel.pace(P) * (alone ? 1 / paceAt(P) : capAt(P)));
+    const most = alone ? 1 : Math.max(1, this.reel.pace(P) * capAt(P));
     return clamp01(1 - (brings + Math.max(0, stock - KEEP) / GLIDE) / most);
   }
 

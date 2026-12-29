@@ -1,4 +1,4 @@
-import { SPANS } from "../timeline";
+import { CUTS, SPANS } from "../timeline";
 
 /**
  * THE FILM'S BEATS, in seconds of film: when each thing in the picture
@@ -6,9 +6,6 @@ import { SPANS } from "../timeline";
  * score plays to them and the counters count by them. `at` puts a second of
  * film where it stands in the scroll.
  */
-
-/** The second each chapter starts at (timeline.ts SPANS has the same cuts in screens), and the film's last. */
-const CUTS = [0, 14, 29, 44, 58, 68, 79, 98, 108, 120, 131, 143, 156, 160];
 
 /** A second of film, in screens of scroll: straight from cut to cut, as film.json's map is. */
 export function at(t: number): number {
