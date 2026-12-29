@@ -382,7 +382,7 @@ site (`/story/sound/recordings.txt`).
 
 <!-- the record: tools/sound/record.py writes it -->
 
-**Instruments**, from two libraries, both given to the public domain (CC0 1.0; read in their own `LICENSE` files on 2026-12-29):
+**Instruments**, from two libraries, both given to the public domain (CC0 1.0; read in their own `LICENSE` files on 2026-12-30):
 
 - Versilian Community Sample Library (VCSL), by Versilian Studios LLC: <https://github.com/sgossner/VCSL>
 - VS Chamber Orchestra: Community Edition (VSCO 2 CE), by Sam Gossner and Simon Dalzell: <https://github.com/sgossner/VSCO-2-CE>
@@ -393,11 +393,11 @@ site (`/story/sound/recordings.txt`).
 | Piano (Steinway B) | VCSL: `Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_{A#1, D2, A#2, D3, F#3, D5, F#5, A#5, A#3, D4, F#4, A#4, D6}_vl2_rr1.wav` | Bb1 D2 Bb2 D3 F#3 D5 F#5 Bb5 Bb3 D4 F#4 Bb4 D6 | dies away: 2.6 to 5.6 s, up to 7,000 Hz |
 | Contrabass, bowed | VSCO: `Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_{A#0, D1, A1}_v1_rr1.wav` | Bb1 D2 A2 | goes round: two stretches of about 1.6 and 2.6 s, up to 2,600 Hz |
 | Clarinet | VSCO: `Woodwinds/Clarinet/susLong/DCClar_susLong_{D, F}3_v1_rr1_sum.wav` | D4 F4 | goes round: two stretches of about 1.6 and 2.6 s, up to 5,000 Hz |
-| Violas | VSCO: `Strings/Viola Section/susvib/ViolaEns_susvib_{D, F, A}3_v1_1.wav` | D4 F4 A4 | goes round: two stretches of about 1.6 and 2.6 s, up to 7,000 Hz |
+| Violas, soft | VSCO: `Strings/Viola Section/susvib/ViolaEns_susvib_{D, F, A}3_v1_1.wav` | D4 F4 A4 | goes round: two stretches of about 1.6 and 2.6 s, up to 7,000 Hz |
 | Contrabass, plucked (two takes of each note) | VSCO: `Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_{A#0_v1_rr1, A#0_v1_rr2, D1_v1_rr1, D1_v1_rr2, F#1_v1_rr1, F#1_v1_rr2, A1_v1_rr1, A1_v1_rr2, C#2_v1_rr1, C#2_v1_rr2, E2_v1_rr1, E2_v1_rr2, G#2_v1_rr1, G#2_v1_rr2}.wav` | Bb1 D2 F#2 A2 C#3 E3 Ab3 | dies away: 0.9 to 1.5 s, up to 3,200 Hz |
 | Violin, plucked (two takes) | VSCO: `Strings/Solo Violin/Pizz/LLVln_Pizz_{G3_p_RR1, A3_p_RR2, C4_p_RR1, C4_p_RR2, E4_p_RR1, E4_p_RR2, G4_p_RR1, G4_p_RR2, A4_p_RR1, A4_p_RR2, E5_p_RR1, E5_p_RR2, G5_p_RR1, G5_p_RR2, A5_p_RR2}.wav` | G3 A3 C4 E4 G4 A4 E5 G5 A5 | dies away: 0.35 to 0.9 s, up to 8,000 Hz |
-| Cellos | VSCO: `Strings/Cello Section/susvib/susvib_{G1, B1, D2, F2, A2, C3}_v1_1.wav` | G2 B2 D3 F3 A3 C4 | goes round: two stretches of about 1.6 and 2.6 s, up to 6,000 Hz |
-| Violins | VSCO: `Strings/Violin Section/susVib/VlnEns_susVib_{C4, E4, G4, B4, D5}_v1.wav` | C5 E5 G5 B5 D6 | goes round: two stretches of about 1.6 and 2.6 s, up to 8,500 Hz |
+| Cellos, soft | VSCO: `Strings/Cello Section/susvib/susvib_{G1, B1, D2, F2, A2, C3}_v1_1.wav` | G2 B2 D3 F3 A3 C4 | goes round: two stretches of about 1.6 and 2.6 s, up to 6,000 Hz |
+| Violins, soft | VSCO: `Strings/Violin Section/susVib/VlnEns_susVib_{C4, E4, G4, B4, D5}_v1.wav` | C5 E5 G5 B5 D6 | goes round: two stretches of about 1.6 and 2.6 s, up to 8,500 Hz |
 | Contrabass, high on its strings (the one low string that sings) | VSCO: `Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_{C#, E, G#}2_v1_rr1.wav` | C#3 E3 Ab3 | goes round: two stretches of about 1.6 and 2.6 s, up to 4,200 Hz |
 | Hand chimes | VCSL: `Idiophones/Struck Idiophones/Hand Chimes/sus_{D5, D4, F#4, A4}_r01_main.wav` | D6 D5 F#5 A5 | dies away: 2.4 to 3 s, up to 8,000 Hz |
 | Tremolo: cellos, violas, violins | VSCO: `Strings/Cello Section/trem/trem_{D, A}2_v1_1.wav`; `Strings/Viola Section/trem/Violas_trem_F3_v1_rr1.wav`; `Strings/Violin Section/Trem/VlnEns_Trem_{A3, C4, E4, G4}_v1.wav` | D3 A3 F4 A4 C5 E5 G5 | goes round: two stretches of about 1.6 and 2.6 s, 110 to 7,000 Hz |
@@ -406,6 +406,9 @@ site (`/story/sound/recordings.txt`).
 | Vibraphone, soft mallets | VCSL: `Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_{C3_v1_rr2, E3_v1_rr2, G3_v1_rr1, B3_v1_rr1, D4_v1_rr1, F4_v1_rr1, A4_v1_rr1, C5_v1_rr1}_Main.wav` | C4 E4 G4 B4 D5 F5 A5 C6 | dies away: 2.4 to 3.6 s, up to 7,000 Hz |
 | Vibraphone, bowed | VCSL: `Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_{D, A}4_rr1_Main.wav` | D5 A5 | goes round: two stretches of about 1.6 and 2.6 s, up to 6,000 Hz |
 | Wine glasses | VCSL: `Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass{2_F#4_Slow_1, 4_D5_Slow_2}_Main.wav` | F#5 D6 | goes round: two stretches of about 1.6 and 2.6 s, up to 7,000 Hz |
+| Violins, stronger (by day) | VSCO: `Strings/Violin Section/susVib/VlnEns_susVib_{E4, G4, C4, B4, D5}_v2.wav` | E5 G5 C5 B5 D6 | goes round: two stretches of about 1.6 and 2.6 s, up to 8,500 Hz |
+| Violas, stronger (by day) | VSCO: `Strings/Viola Section/susvib/ViolaEns_susvib_{D, F, A}3_v2_1.wav` | D4 F4 A4 | goes round: two stretches of about 1.6 and 2.6 s, up to 7,000 Hz |
+| Cellos, stronger (by day) | VSCO: `Strings/Cello Section/susvib/susvib_{D2, A2, F2, C3, B1, G1}_v3_1.wav` | D3 A3 F3 C4 B2 G2 | goes round: two stretches of about 1.6 and 2.6 s, up to 6,000 Hz |
 | Violin, alone | VSCO: `Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_{C5, E5, A5, C6}_f.wav` | C5 E5 A5 C6 | goes round: two stretches of about 1.6 and 2.6 s, up to 7,500 Hz |
 | Flute | VSCO: `Woodwinds/Flute/susNV/LDFlute_susNV_{C, E, A}4_v1_1.wav` | C5 E5 A5 | goes round: two stretches of about 1.6 and 2.6 s, up to 7,000 Hz |
 

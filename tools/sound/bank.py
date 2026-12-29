@@ -18,7 +18,7 @@ from ears import FFMPEG, RATE, db, hz, midi, name, onset, pitch, read, rms
 
 import numpy as np
 
-from cook import bend, even, fades, level, loud, one, round_and_round, sieve, shelf, tame, tuned
+from cook import bend, even, fades, level, loud, one, quicker, round_and_round, sieve, shelf, tame, tuned
 from recipe import CLIPS, LIB, PACKS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,7 +31,7 @@ HEAD, BLIP = int(0.12 * RATE), int(0.06 * RATE)
 GAP = int(0.05 * RATE)
 LEAD = int(0.03 * RATE)
 # How finely each pack is written (LAME's VBR scale: 0 is best).
-FINE = {"door": 4, "hall": 5, "page": 5, "press": 5, "turn": 5, "day": 5, "year": 5}
+FINE = {"door": 4, "hall": 5, "page": 5, "press": 5, "turn": 5, "day": 5, "bows": 5, "year": 5}
 
 _seen = {}
 
@@ -146,12 +146,16 @@ def cook(c, done):
         return title, level(y, REF), None, {"from": [p], "pack": c["pack"], **note}
     # loop
     y = x[o:]
+    cut = 0
+    if "speaks" in c:
+        y, cut = quicker(y, c["speaks"], int(c["a"] * RATE), int((c["a"] + sum(c["n"])) * RATE))
+        note["cut"] = round(cut, 3)
     if c.get("tune"):
         y = even(y, int(0.15 * RATE), int((c["a"] + sum(c["n"])) * RATE), 0.8)
     # (Where its first turning point is, too, may be looked for: one that comes again most exactly.)
     tries = [round_and_round(y, int((c["a"] + s) * RATE), c["n"], cross=c.get("cross", 0.3), spread=c.get("spread", 0.4)) for s in np.arange(0, c.get("seek", 0) + 0.01, 0.1)]
     y, points, like = max(tries, key=lambda t: t[2])
-    y = fades(y, c.get("ins", 0.004), 0)
+    y = fades(y, max(c.get("ins", 0.004), min(0.04, cut)), 0)
     # (Its loudness is that of the stretch that goes round.)
     g = 10 ** ((REF - loud(y[points[0] : points[-1]], 1.0)) / 20)
     y = y * min(g, 0.84 / float(np.abs(y).max()))

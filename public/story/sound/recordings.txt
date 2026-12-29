@@ -2,7 +2,7 @@ THE RECORDINGS IN THE STORY'S SOUND
 
 Every sound of the film at /story/ is a recording that its maker has given to the public domain (CC0 1.0,
 https://creativecommons.org/publicdomain/zero/1.0/). No credit is asked for. Here it is all the same, with thanks.
-Each licence was read at its source on 2026-12-29.
+Each licence was read at its source on 2026-12-29, and those of the two libraries again on 2026-12-30.
 
 INSTRUMENTS
 
@@ -41,15 +41,15 @@ https://github.com/sgossner/VSCO-2-CE
     Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_{A#0, D1, A1}_v1_rr1.wav
   Clarinet
     Woodwinds/Clarinet/susLong/DCClar_susLong_{D, F}3_v1_rr1_sum.wav
-  Violas
+  Violas, soft
     Strings/Viola Section/susvib/ViolaEns_susvib_{D, F, A}3_v1_1.wav
   Contrabass, plucked (two takes of each note)
     Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_{A#0_v1_rr1, A#0_v1_rr2, D1_v1_rr1, D1_v1_rr2, F#1_v1_rr1, F#1_v1_rr2, A1_v1_rr1, A1_v1_rr2, C#2_v1_rr1, C#2_v1_rr2, E2_v1_rr1, E2_v1_rr2, G#2_v1_rr1, G#2_v1_rr2}.wav
   Violin, plucked (two takes)
     Strings/Solo Violin/Pizz/LLVln_Pizz_{G3_p_RR1, A3_p_RR2, C4_p_RR1, C4_p_RR2, E4_p_RR1, E4_p_RR2, G4_p_RR1, G4_p_RR2, A4_p_RR1, A4_p_RR2, E5_p_RR1, E5_p_RR2, G5_p_RR1, G5_p_RR2, A5_p_RR2}.wav
-  Cellos
+  Cellos, soft
     Strings/Cello Section/susvib/susvib_{G1, B1, D2, F2, A2, C3}_v1_1.wav
-  Violins
+  Violins, soft
     Strings/Violin Section/susVib/VlnEns_susVib_{C4, E4, G4, B4, D5}_v1.wav
   Contrabass, high on its strings (the one low string that sings)
     Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_{C#, E, G#}2_v1_rr1.wav
@@ -59,6 +59,12 @@ https://github.com/sgossner/VSCO-2-CE
     Strings/Violin Section/Trem/VlnEns_Trem_{A3, C4, E4, G4}_v1.wav
   Horn
     Brass/F Horn/sus/MOHorn_sus_{D, A}2_v1_1.wav
+  Violins, stronger (by day)
+    Strings/Violin Section/susVib/VlnEns_susVib_{E4, G4, C4, B4, D5}_v2.wav
+  Violas, stronger (by day)
+    Strings/Viola Section/susvib/ViolaEns_susvib_{D, F, A}3_v2_1.wav
+  Cellos, stronger (by day)
+    Strings/Cello Section/susvib/susvib_{D2, A2, F2, C3, B1, G1}_v3_1.wav
   Violin, alone
     Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_{C5, E5, A5, C6}_f.wav
   Flute

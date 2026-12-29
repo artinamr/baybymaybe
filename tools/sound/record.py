@@ -20,11 +20,11 @@ LIBS = {
     "vcsl": ("Versilian Community Sample Library (VCSL)", "Versilian Studios LLC", "https://github.com/sgossner/VCSL"),
     "vsco": ("VS Chamber Orchestra: Community Edition (VSCO 2 CE)", "Sam Gossner and Simon Dalzell", "https://github.com/sgossner/VSCO-2-CE"),
 }
-CHECKED = "2026-12-29"
+CHECKED = "2026-12-30"
 BEGIN, END = "<!-- the record: tools/sound/record.py writes it -->", "<!-- the end of the record -->"
 NAMES = {
     "harp": "Harp", "piano": "Piano (Steinway B)", "bass": "Contrabass, bowed", "lone": "Contrabass, high on its strings (the one low string that sings)", "clarinet": "Clarinet",
-    "viola": "Violas", "cello": "Cellos", "violin": "Violins", "pluck": "Contrabass, plucked (two takes of each note)", "pizz": "Violin, plucked (two takes)", "trem": "Tremolo: cellos, violas, violins",
+    "viola": "Violas, soft", "cello": "Cellos, soft", "violin": "Violins, soft", "violas": "Violas, stronger (by day)", "cellos": "Cellos, stronger (by day)", "violins": "Violins, stronger (by day)", "pluck": "Contrabass, plucked (two takes of each note)", "pizz": "Violin, plucked (two takes)", "trem": "Tremolo: cellos, violas, violins",
     "chime": "Hand chimes", "bell": "Tubular bell", "horn": "Horn", "vibes": "Vibraphone, soft mallets", "bowed": "Vibraphone, bowed", "glass": "Wine glasses", "solo": "Violin, alone", "flute": "Flute",
 }
 
@@ -158,7 +158,7 @@ def text():
         "",
         "Every sound of the film at /story/ is a recording that its maker has given to the public domain (CC0 1.0,",
         "https://creativecommons.org/publicdomain/zero/1.0/). No credit is asked for. Here it is all the same, with thanks.",
-        f"Each licence was read at its source on {CHECKED}.",
+        f"Each licence was read at its source on 2026-12-29, and those of the two libraries again on {CHECKED}.",
         "",
         "INSTRUMENTS",
         "",

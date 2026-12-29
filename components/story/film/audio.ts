@@ -22,6 +22,9 @@ import { B, BREEZE, SECONDS as S, UNDO, at } from "./script";
  * happens in the picture is played over it as it happens. (If nobody comes back for a minute or two it goes to sleep.)
  */
 
+/** The storm holds its breath, and so does its china; the first tiles are laid when the day's first stroke has been heard (on the scroll). */
+const [BREATH, LAYING, LAID] = [S.day - 0.18, S.day + 0.3, S.day + 1.7].map(at);
+
 /** Up to this second of film it is night, and from it on day; between them nothing is heard at all. */
 const TURNS = (S.still + S.tremble) / 2;
 
@@ -44,7 +47,9 @@ const AHEAD = 0.36;
 /** So many notes of it at most are begun in one frame (each costs the page a tenth of a millisecond): the others in the next. */
 const HANDS = 16;
 /** How long a bow or a breath takes to speak (seconds): in the day's music it begins as much sooner. */
-const SPEAKS: Partial<Record<string, number>> = { violin: 0.2, viola: 0.26, cello: 0.2, solo: 0.05, bass: 0.08, horn: 0.08, bowed: 0.34, glass: 0.04, flute: 0.05 };
+const SPEAKS: Partial<Record<string, number>> = { violin: 0.2, viola: 0.26, cello: 0.2, violins: 0.1, violas: 0.09, cellos: 0.045, solo: 0.05, bass: 0.08, horn: 0.08, bowed: 0.34, glass: 0.04, flute: 0.05 };
+/** (One that comes out of the note before it, on the same bow, is there at once.) */
+const SLURRED = 0.03;
 /** Left alone, the day's music goes on as long as this, then softer and softer, and then it sleeps (seconds). */
 const [ALONE, SLEEPS] = [50, 110];
 
@@ -117,7 +122,7 @@ export class Score {
   private mail = 0;
   private touch = 0;
   /** What is bowed, blown, or goes round, as long as it is heard. */
-  private going = new Map<string, { v: Voice; level: number; quiet: number }>();
+  private going = new Map<string, { v: Voice; level: number; quiet: number; tau: number }>();
   /** The day's music: where it is, and when its next beat comes (on the loudspeaker's clock). */
   private part: Part | null = null;
   private beat = 0;
@@ -333,7 +338,7 @@ export class Score {
     const t = when + (n.late ?? 0);
     // (By day each has a number of its own every time round: no bar is ever played quite like the last.)
     const way = day ? { ...n, day, k: 1000 + (this.touch = (this.touch % 8000) + 1) } : n;
-    const early = (day && SPEAKS[n.what]) || 0;
+    const early = (day && (n.slur ? SLURRED : SPEAKS[n.what])) || 0;
     if (n.n === null) this.band.play(n.what, t, v, way);
     else this.band.note(n.what as Inst, n.n, t - early, v, early && n.hold !== undefined ? { ...way, hold: n.hold + early } : way);
   }
@@ -356,15 +361,16 @@ export class Score {
     if (!one) {
       const v = to ? this.band.hold(clip, way, inst, n) : null;
       if (!v) return;
-      this.going.set(key, (one = { v, level: 0, quiet: 0 }));
+      this.going.set(key, (one = { v, level: 0, quiet: 0, tau }));
     }
     if (Math.abs(to - one.level) > (to ? Math.max(0.0015, one.level * 0.03) : 0)) {
       one.v.g.gain.setTargetAtTime(to, t, tau);
       if (to) one.v.tone?.setTargetAtTime(one.v.shade(to), t, tau);
       one.level = to;
       one.quiet = t;
+      one.tau = tau;
     }
-    if (one.level || t - one.quiet < Math.max(0.15, tau * 8)) return;
+    if (one.level || t - one.quiet < Math.max(0.1, one.tau * 8)) return;
     one.v.stop(t);
     this.going.delete(key);
   }
@@ -379,7 +385,7 @@ export class Score {
     if (!had && !inside) return;
     let to = inside ? level(c, x) * (stays + (1 - stays) * this.moving) : 0;
     if (h.waves) to *= 1 - h.waves[1] * (0.5 + 0.5 * Math.cos((2 * Math.PI * this.ctx!.currentTime) / h.waves[0]));
-    const [clip, rate] = h.n === null ? [h.what, h.rate ?? 1] : Band.pick(h.what as Inst, h.n);
+    const [clip, rate] = h.n === null ? [h.what, h.rate ?? 1] : Band.pick(this.band.who(h.what as Inst, h.n), h.n);
     // (What is to stop at once does; the rest of it follows gently.)
     const drops = had && to < had.level && x >= end - 0.06;
     this.keep(key, to, drops ? (h.drop ?? 0.12) : 0.07, clip, { ...h, rate }, h.n === null ? undefined : (h.what as Inst), h.n);
@@ -508,16 +514,17 @@ export class Score {
     this.keep("flapping", act > 0.02 ? 0.4 * act : 0, 0.05, "flapping", {});
     if (act > 0.03 && rnd() < dt * 22 * act) band.play(`flap${this.other("flap", 3)}`, when, 0.1 + 0.16 * act * rnd(), { pan: (rnd() - 0.5) * 1.5, rate: 0.8 + 0.4 * rnd(), much: 1 });
 
-    // The storm: china on china, here and there in it; most of all as they are laid.
-    const up = range(P, B.tremble, B.storm) * (1 - range(P, B.day, B.laid));
-    const down = range(P, B.day, B.day + 0.2) * (1 - range(P, B.calm, B.laid));
-    if (rnd() < dt * (7 * up + 11 * down) * this.moving) band.play(`china${this.other("storm", 7)}`, when, this.ease * (0.14 + 0.2 * down) * (0.5 + rnd()), { pan: (rnd() - 0.5) * 1.7, rate: 0.7 + 0.5 * rnd(), much: 1 });
+    // The storm: china on china, here and there in it; and then as they are laid.
+    const up = P < BREATH ? range(P, B.tremble, B.storm) : 0;
+    const down = range(P, LAYING, LAID) * (1 - range(P, B.calm, B.laid));
+    if (rnd() < dt * (7 * up + 9 * down) * this.moving) band.play(`china${this.other("storm", 7)}`, when, this.ease * (0.14 - 0.03 * down) * (0.5 + rnd()), { pan: (rnd() - 0.5) * 1.7, rate: 0.7 + 0.5 * rnd(), much: 1 });
 
     // The night's email, one tile on another.
     const mail = tally.unread;
     if (fwd && mail > this.mail && when - (this.last.mail ?? -9) > 0.036) {
       this.last.mail = when;
-      band.play(`china${3 + (mail % 3)}`, when, this.ease * (0.22 + 0.12 * rnd()), { pan: (rnd() - 0.5) * 0.5, rate: 0.8 + 0.3 * rnd(), much: 3 });
+      // (The first few come one by one, and are heard one by one.)
+      band.play(`china${3 + (mail % 3)}`, when, this.ease * (0.22 + 0.12 * rnd() + 0.32 * Math.max(0, 1 - mail / 8)), { pan: (rnd() - 0.5) * 0.5, rate: 0.8 + 0.3 * rnd(), much: 3 });
     }
     this.mail = mail;
 
@@ -539,23 +546,23 @@ export class Score {
         band.play(`stone${one}`, when + late, this.ease * (0.3 + 0.12 * rnd()), { pan, rate: 0.85 + 0.35 * rnd(), much: 2 });
         band.play(`china${one}`, when + late + 0.004, this.ease * (0.13 + 0.08 * rnd()), { pan, rate: 0.75 + 0.3 * rnd(), much: 1 });
       } else if (type === "second") {
-        // The slow page counts: dry; from three on, when the first of them turns away, a little lower.
-        if (n) band.play(`tick${1 + (n % 2)}`, when, n < 3 ? 0.75 : 0.85, { pan, rate: n < 3 ? 1.12 : 0.92, much: 7, k: 900 + n });
+        // The slow page counts: dry; from three on, when the first of them turns away, a little lower, and stronger with each.
+        if (n) band.play(`tick${1 + (n % 2)}`, when, n < 3 ? 0.75 : 0.8 + 0.035 * n, { pan, rate: n < 3 ? 1.12 : 0.92, much: 7, k: 900 + n });
       } else if (type === "minute") {
-        // One flap of the clock on the wall.
-        const one = this.other("minute", 3);
-        band.play(`flap${one}`, when, 0.42, { pan, rate: 0.72, much: 3, k: k0 });
-        band.play(`flap${1 + (one % 3)}`, when + 0.03, 0.26, { pan, rate: 0.6, much: 2, k: k0 + 1 });
+        // One flap of the clock on the wall. (Under the day's first chord it runs back more softly.)
+        const [one, soft] = [this.other("minute", 3), T > S.day && P < B.laid ? 0.6 : 1];
+        band.play(`flap${one}`, when, 0.36 * soft, { pan, rate: 0.72, much: 3, k: k0 });
+        band.play(`flap${1 + (one % 3)}`, when + 0.03, 0.2 * soft, { pan, rate: 0.6, much: 2, k: k0 + 1 });
       } else if (type === "undo") {
         // A mark comes off Sam's tile again: a press's blow, backwards. It ends where the blow was.
         const quick = Math.min(1.7, Math.max(0.7, (0.538 / UNDO) * this.pace)) * [0.9, 1.06, 1, 1.1][n % 4];
         band.play("unpress", when, 0.7, { pan, rate: quick, much: 6 });
-        // (And there the iron lets go. The last time day is breaking: it has to be heard through that.)
-        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 1.9][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
+        // (And there the iron lets go; the last time under the day's first chord.)
+        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 0.6][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
       } else if (type === "name") {
         // A tile of the line has come round: china, tuned; farther off with every one.
         const [clip, rate] = china(NAMES[n % NAMES.length]);
-        band.play(clip, when, 0.36 - 0.014 * n, { pan, far: n > 7, much: 5, rate });
+        band.play(clip, when, 0.46 - 0.018 * n, { pan, far: n > 7, much: 5, rate });
       } else if (type === "kept" && !(tally.year > -0.2 && tally.year < 4.3)) {
         // A bell for one who stays: on the next half of a beat.
         const wait = this.part ? (((this.beat - when) % 0.5) + 0.5) % 0.5 : 0;
@@ -582,7 +589,7 @@ export class Score {
     this.keep("cicada", 0.5 * heat * live, 0.08, "cicada", {});
     this.keep("green", Math.max(0.72 * on(0.95, 1.3, 1.7, 2), 0.25 * leaves, 0.18 * breeze) * live, 0.12, "green", {});
     this.keep("rain", 0.44 * on(1.8, 2.15, 2.6, 2.95) * live, 0.08, "rain", {});
-    this.keep("wind", 0.85 * on(1.75, 2.1, 2.6, 2.95) * live, 0.12, "green", { on: "hum", rate: 0.42 });
+    this.keep("wind", 1.05 * on(1.75, 2.1, 2.6, 2.95) * live, 0.12, "green", { on: "hum", rate: 0.42 });
     // (The gold blows over the floor from the left to the right; petals are lighter than leaves.)
     const blown = Math.max(1.1 * leaves, 0.26 * breeze) * live;
     const across = (Math.PI / 2) * (breeze ? 0.55 : range(y, 2.55, 3.7));

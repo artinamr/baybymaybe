@@ -32,7 +32,7 @@ try {
   await page.tracing.start({ categories: ["webaudio", "blink.user_timing", ...(FINE ? ["disabled-by-default-webaudio.audionode"] : [])] });
   told = await page.evaluate(
     async (LEGS, REC, counts) => {
-      const [{ Score }, tallyM, script, { FILM_LEN }] = await Promise.all(["audio", "tally", "script"].map((n) => import(`/m/components/story/film/${n}.js`)).concat(import("/m/components/story/timeline.js")));
+      const [{ Score, ROAD }, tallyM] = await Promise.all(["audio", "tally"].map((n) => import(`/m/components/story/film/${n}.js`)));
       tallyM.follow(counts);
       const frame = () => new Promise((done) => requestAnimationFrame(done));
       const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -136,7 +136,7 @@ try {
           score.before(t + 4, t);
           score.update(0, tally, dt);
         } else {
-          const P = Math.min(FILM_LEN, script.at(t));
+          const P = ROAD.back(t);
           tally.t = t;
           tally.update(P, dt);
           score.update(P, tally, dt);

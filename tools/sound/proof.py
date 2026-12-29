@@ -25,7 +25,7 @@ from cook import heard
 
 # How far out a note may be (cents): struck ones are heard clearly, bowed and blown ones move by themselves, and so do the
 # contrabass's plucked strings (on the low B flat the first partial lies 19 cents under the second: it is set between them).
-BOWED = {"bass", "cello", "viola", "violin", "lone", "trem", "solo", "horn", "flute", "clarinet", "pluck"}
+BOWED = {"bass", "cello", "viola", "violin", "cellos", "violas", "violins", "lone", "trem", "solo", "horn", "flute", "clarinet", "pluck"}
 
 
 def decoded():

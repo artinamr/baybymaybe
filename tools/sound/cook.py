@@ -117,6 +117,18 @@ def even(x, a, z, flat):
     return x * m
 
 
+def quicker(x, speaks, a, z):
+    """
+    A bow that takes its time: what comes before the last `speaks` seconds of its way to half its strength (6 dB under what
+    it has between `a` and `z`) is cut off. Gives back the sound, and how much of it went (seconds).
+    """
+    w = int(0.02 * RATE)
+    e = np.sqrt(np.maximum(1e-14, signal.fftconvolve(x[:z] ** 2, np.ones(w) / w, "same")))
+    i = int(np.argmax(e > 0.5 * float(np.median(e[a:z]))))
+    cut = max(0, i - int(speaks * RATE))
+    return x[cut:], cut / RATE
+
+
 def like(a, b):
     return float(np.sum(a * b) / (math.sqrt(float(np.sum(a * a) * np.sum(b * b))) + 1e-12))
 

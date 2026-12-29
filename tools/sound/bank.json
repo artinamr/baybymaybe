@@ -1112,6 +1112,18 @@
   "loud": -22.8,
   "peak": -14.9
  },
+ "violin86": {
+  "from": [
+   "vsco/Strings~Violin Section~susVib~VlnEns_susVib_D5_v1.wav"
+  ],
+  "pack": "press",
+  "alike": 0.22,
+  "sounds": "D6",
+  "was": 0.5,
+  "seconds": 4.347,
+  "loud": -22.8,
+  "peak": -14.6
+ },
  "chime86": {
   "from": [
    "vcsl/Idiophones~Struck Idiophones~Hand Chimes~sus_D5_r01_main.wav"
@@ -1347,18 +1359,6 @@
   "loud": -19.0,
   "peak": -9.6
  },
- "violin86": {
-  "from": [
-   "vsco/Strings~Violin Section~susVib~VlnEns_susVib_D5_v1.wav"
-  ],
-  "pack": "turn",
-  "alike": 0.22,
-  "sounds": "D6",
-  "was": 0.5,
-  "seconds": 4.347,
-  "loud": -22.8,
-  "peak": -14.6
- },
  "vibes60": {
   "from": [
    "vcsl/Idiophones~Struck Idiophones~Vibraphone~Soft Mallets~Vibes_soft_C3_v1_rr2_Main.wav"
@@ -1538,6 +1538,188 @@
   "seconds": 2.6,
   "loud": -23.0,
   "peak": -11.7
+ },
+ "violins76": {
+  "from": [
+   "vsco/Strings~Violin Section~susVib~VlnEns_susVib_E4_v2.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.27,
+  "sounds": "E5",
+  "was": 1.9,
+  "cut": 0.022,
+  "seconds": 4.879,
+  "loud": -22.7,
+  "peak": -13.1
+ },
+ "violins79": {
+  "from": [
+   "vsco/Strings~Violin Section~susVib~VlnEns_susVib_G4_v2.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.32,
+  "sounds": "G5",
+  "was": -2.0,
+  "cut": 0.144,
+  "seconds": 5.017,
+  "loud": -22.8,
+  "peak": -12.8
+ },
+ "violins72": {
+  "from": [
+   "vsco/Strings~Violin Section~susVib~VlnEns_susVib_C4_v2.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.39,
+  "sounds": "C5",
+  "was": -0.6,
+  "cut": 0.0,
+  "seconds": 5.52,
+  "loud": -20.7,
+  "peak": -10.2
+ },
+ "violins83": {
+  "from": [
+   "vsco/Strings~Violin Section~susVib~VlnEns_susVib_B4_v2.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.27,
+  "sounds": "B5",
+  "was": -0.5,
+  "cut": 0.026,
+  "seconds": 4.4,
+  "loud": -22.7,
+  "peak": -14.2
+ },
+ "violins86": {
+  "from": [
+   "vsco/Strings~Violin Section~susVib~VlnEns_susVib_D5_v2.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.21,
+  "sounds": "D6",
+  "was": 4.2,
+  "cut": 0.196,
+  "seconds": 4.634,
+  "loud": -22.8,
+  "peak": -13.5
+ },
+ "violas62": {
+  "from": [
+   "vsco/Strings~Viola Section~susvib~ViolaEns_susvib_D3_v2_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.38,
+  "sounds": "D4",
+  "was": -1.6,
+  "cut": 0.007,
+  "seconds": 5.063,
+  "loud": -22.7,
+  "peak": -13.1
+ },
+ "violas65": {
+  "from": [
+   "vsco/Strings~Viola Section~susvib~ViolaEns_susvib_F3_v2_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.32,
+  "sounds": "F4",
+  "was": -0.5,
+  "cut": 0.0,
+  "seconds": 4.721,
+  "loud": -22.0,
+  "peak": -11.4
+ },
+ "violas69": {
+  "from": [
+   "vsco/Strings~Viola Section~susvib~ViolaEns_susvib_A3_v2_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.47,
+  "sounds": "A4",
+  "was": 1.3,
+  "cut": 0.0,
+  "seconds": 5.012,
+  "loud": -19.6,
+  "peak": -9.8
+ },
+ "cellos50": {
+  "from": [
+   "vsco/Strings~Cello Section~susvib~susvib_D2_v3_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.58,
+  "sounds": "D3",
+  "was": -0.3,
+  "cut": 0.0,
+  "seconds": 5.054,
+  "loud": -20.6,
+  "peak": -10.5
+ },
+ "cellos57": {
+  "from": [
+   "vsco/Strings~Cello Section~susvib~susvib_A2_v3_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.61,
+  "sounds": "A3",
+  "was": -3.5,
+  "cut": 0.0,
+  "seconds": 5.385,
+  "loud": -22.0,
+  "peak": -12.5
+ },
+ "cellos53": {
+  "from": [
+   "vsco/Strings~Cello Section~susvib~susvib_F2_v3_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.39,
+  "sounds": "F3",
+  "was": -2.1,
+  "cut": 0.0,
+  "seconds": 4.422,
+  "loud": -21.8,
+  "peak": -11.2
+ },
+ "cellos60": {
+  "from": [
+   "vsco/Strings~Cello Section~susvib~susvib_C3_v3_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.28,
+  "sounds": "C4",
+  "was": -4.4,
+  "cut": 0.0,
+  "seconds": 5.483,
+  "loud": -22.4,
+  "peak": -11.2
+ },
+ "cellos47": {
+  "from": [
+   "vsco/Strings~Cello Section~susvib~susvib_B1_v3_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.55,
+  "sounds": "B2",
+  "was": 1.8,
+  "cut": 0.0,
+  "seconds": 5.01,
+  "loud": -21.9,
+  "peak": -10.8
+ },
+ "cellos43": {
+  "from": [
+   "vsco/Strings~Cello Section~susvib~susvib_G1_v3_1.wav"
+  ],
+  "pack": "bows",
+  "alike": 0.61,
+  "sounds": "G2",
+  "was": 1.3,
+  "cut": 0.0,
+  "seconds": 4.962,
+  "loud": -22.3,
+  "peak": -12.0
  },
  "cicada": {
   "from": [

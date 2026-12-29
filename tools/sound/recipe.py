@@ -7,7 +7,8 @@ Packs are in the order in which the film needs them. An instrument's clip is nam
 Kinds:
   struck   from the moment it begins, `n` seconds, dying away
   loop     from the moment it begins, into two stretches that go on for ever, in any order (`n`: how long they are, about;
-           `a`: where in the note the first begins; `tune`: it sings one, so it is as loud in its first second as after it)
+           `a`: where in the note the first begins; `tune`: it sings one, so it is as loud in its first second as after it;
+           `speaks`: it has come to half its strength after so many seconds, or what is before that is cut off)
   bed      only what goes round (weather, machines): from `at`, a stretch `n` seconds long, or two of them
   cut      a piece out of a longer recording: `at` second, `n` seconds
   mix      several pieces together, each {src, at, n, rate, gain (dB), low, high, on (when it comes in)}
@@ -20,6 +21,10 @@ LIB = {
     "cello": ("vsco", "Strings~Cello Section~susvib~susvib_{}_v1_1.wav", 12),
     "viola": ("vsco", "Strings~Viola Section~susvib~ViolaEns_susvib_{}_v1_1.wav", 12),
     "violin": ("vsco", "Strings~Violin Section~susVib~VlnEns_susVib_{}_v1.wav", 12),
+    # (And their stronger takes, for the day: these players speak at once, and their left hands are warm. By night the softest, which hardly shake.)
+    "cellos": ("vsco", "Strings~Cello Section~susvib~susvib_{}_v3_1.wav", 12),
+    "violas": ("vsco", "Strings~Viola Section~susvib~ViolaEns_susvib_{}_v2_1.wav", 12),
+    "violins": ("vsco", "Strings~Violin Section~susVib~VlnEns_susVib_{}_v2.wav", 12),
     "cellotrem": ("vsco", "Strings~Cello Section~trem~trem_{}_v1_1.wav", 12),
     "violatrem": ("vsco", "Strings~Viola Section~trem~Violas_trem_{}_v1_rr1.wav", 12),
     "violintrem": ("vsco", "Strings~Violin Section~Trem~VlnEns_Trem_{}_v1.wav", 12),
@@ -44,7 +49,7 @@ LIB = {
 DRUMS = "Membranophones~Struck Membranophones~"
 STRUCK = "Idiophones~Struck Idiophones~"
 
-PACKS = ["door", "hall", "page", "press", "turn", "day", "year"]
+PACKS = ["door", "hall", "page", "press", "turn", "day", "bows", "year"]
 
 CLIPS = []
 
@@ -134,6 +139,8 @@ thing("press", "lift", "mix", parts=[
 thing("press", "scrape", "cut", ("vsco", "Miscellania Raw~Misc 1~brick_scrape.wav"), at=0.05, n=0.9, low=140, high=7000, ins=0.12, outs=0.3)
 notes("press", "lone", "loop", [("C#2", {"lib": "bass"}), ("E2", {"lib": "bass"}), ("G#2", {"lib": "bass"})], n=(1.6, 2.6), a=0.6, **ALONE, high=4200)
 notes("press", "cello", "loop", [("C3", {})], n=(1.6, 2.6), a=0.8, high=6000)
+# (The thin cold morning after the night's email.)
+notes("press", "violin", "loop", [("D5", {})], n=(1.6, 2.6), a=0.8, high=8500)
 notes("press", "chime", "struck", [("D5", {"n": 2.4})], high=8000)
 notes("press", "piano", "struck", [("A#3", {"n": 4.4}), ("D4", {"n": 4.2}), ("F#4", {"n": 4.0}), ("A#4", {"n": 3.8})], **PIANO)
 notes("press", "trem", "loop", [("D2", {"lib": "cellotrem"}), ("A2", {"lib": "cellotrem"}), ("F3", {"lib": "violatrem"})], n=(1.6, 2.6), a=0.5, high=7000, low=110)
@@ -150,7 +157,6 @@ thing("turn", "roll", "bed", ("vcsl", DRUMS + "Timpani 1~Roll~Timpani2_Roll_v3_r
 thing("turn", "boom", "struck", ("vcsl", DRUMS + "Bass Drum 2~bassdrum_hit_ff.wav"), n=3.4, high=1200)
 notes("turn", "bell", "struck", [("D4", {"n": 6.0})], high=6500)
 notes("turn", "horn", "loop", [("D2", {}), ("A2", {})], n=(1.6, 2.6), a=0.8, **ALONE, high=4500)
-notes("turn", "violin", "loop", [("D5", {})], n=(1.6, 2.6), a=0.8, high=8500)
 
 # --- day --------------------------------------------------------------------------------------------------------------
 notes("day", "vibes", "struck", [("C3", {"n": 3.6}), ("E3", {"n": 3.6}), ("G3", {"n": 3.5}), ("B3", {"n": 3.4}), ("D4", {"n": 3.2}), ("F4", {"n": 3.0}), ("A4", {"n": 2.8}), ("C5", {"n": 2.4})], high=7000)
@@ -158,6 +164,11 @@ notes("day", "chime", "struck", [("D4", {"n": 3.0}), ("F#4", {"n": 2.8}), ("A4",
 notes("day", "bowed", "loop", [("D4", {}), ("A4", {})], n=(1.6, 2.6), a=1.4, **ALONE, high=6000)
 notes("day", "glass", "loop", [("F#4", {}), ("D5", {})], n=(1.6, 2.6), a=1.2, **ALONE, high=7000)
 notes("day", "piano", "struck", [("D6", {"n": 2.6})], **PIANO)
+
+# --- the day's strings -----------------------------------------------------------------------------------------------
+notes("bows", "violins", "loop", [("E4", {}), ("G4", {}), ("C4", {"a": 1.2}), ("B4", {}), ("D5", {})], n=(1.6, 2.6), a=0.8, high=8500, speaks=0.1)
+notes("bows", "violas", "loop", [("D3", {}), ("F3", {}), ("A3", {})], n=(1.6, 2.6), a=0.8, high=7000, speaks=0.1)
+notes("bows", "cellos", "loop", [("D2", {}), ("A2", {}), ("F2", {}), ("C3", {}), ("B1", {}), ("G1", {})], n=(1.6, 2.6), a=0.8, high=6000, speaks=0.05)
 
 # --- the year, six o'clock, the door ----------------------------------------------------------------------------------
 thing("year", "cicada", "bed", "cicada2", at=26.6, n=3.2, low=1500, high=11500, cross=0.12)

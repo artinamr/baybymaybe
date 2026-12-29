@@ -11,14 +11,17 @@
 //   every event that has a sound of its own is heard, there and then, over what else is playing
 //   by night it falls still where the film stands; by day it plays on
 //   the turn is silent: nothing at all between the wheel's last tooth and the first tile that trembles
+//   every recording was asked for well before the film gets to its first note
 //   never too many voices at once; none that hangs on; no click where one is let go
 //   it never clips, and it is neither lost nor a shout beside other sites' films
+//   and what holds it together at its loudest (the compressor, the rounding off) takes little off it, and not for long
 // usage: node tools/qa/film-sound.mjs [--how pace] [--wav file.wav] [--notes file.json] [--from s] [--to s] [--bare] [--other]
 //        [--film public/story/film.json]
-//        [--only "n !== null && n <= 45"]
+//        [--only "n !== null && n <= 45"] [--seed 7]
 //        (--bare: before any recording has come: plain voices in their place)
 //        (--other: in a browser that hasn't what only some have, see tools/sound/page.mjs)
 //        (--only: some of it alone. What a note is, is known by: what, its clip; n, its number, or null; on, its seat; T, the second)
+//        (--seed: what is left to chance falls otherwise. On the page it is never the same twice: so more than one is tried)
 //        (exit code 1 on a failure; the WAV and the notes are what tools/sound/roll.py draws)
 import fs from "node:fs";
 import { countsOf, fetched, open, wav } from "../sound/page.mjs";
@@ -27,6 +30,7 @@ const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.ar
 const HOW = arg("--how", "pace");
 const BARE = process.argv.includes("--bare");
 const ONLY = arg("--only", "");
+const SEED = +arg("--seed", 7);
 const [FROM, TO] = [+arg("--from", -4), +arg("--to", 160)];
 const RATE = 48000;
 
@@ -37,11 +41,11 @@ let left, right, told;
 try {
   const took = Date.now();
   told = await page.evaluate(
-    async (HOW, FROM, TO, RATE, BARE, ONLY, counts) => {
+    async (HOW, FROM, TO, RATE, BARE, ONLY, SEED, counts) => {
       const [{ Score, ROAD }, tallyM, script, tl] = await Promise.all(["audio", "tally", "script"].map((n) => import(`/m/components/story/film/${n}.js`)).concat(import("/m/components/story/timeline.js")));
       const { FILM_LEN, RESTS, capAt, dwellAt } = tl;
-      // (The same every time.)
-      let seed = 7;
+      // (The same every time, unless another is asked for.)
+      let seed = SEED;
       Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
       tallyM.follow(counts);
       const DT = 1 / 60;
@@ -125,12 +129,18 @@ try {
         stand(script.at(104), 5);
       }
       const length = run.length * DT;
-      const ctx = new OfflineAudioContext(2, Math.ceil(length * RATE), RATE);
+      const ctx = new OfflineAudioContext(4, Math.ceil(length * RATE), RATE);
       const score = new Score();
       const tally = new tallyM.Tally();
       score.attach(ctx);
       await score.ready(!BARE);
-      const { HELD } = await import("/m/components/story/film/music.js");
+      // (On two channels more: what it is before the compressor gets it.)
+      const [two, four] = [ctx.createChannelSplitter(2), ctx.createChannelMerger(4)];
+      score.master.connect(two);
+      two.connect(four, 0, 2);
+      two.connect(four, 1, 3);
+      four.connect(ctx.destination);
+      const { HELD, NAMES } = await import("/m/components/story/film/music.js");
       const notes = [];
       /** What is held: how strong it is, ten times a second. */
       const lines = {};
@@ -197,11 +207,33 @@ try {
       step();
       next();
       const buf = await ctx.startRendering();
-      window.sound = [buf.getChannelData(0), buf.getChannelData(1)];
+      window.sound = [0, 1, 2, 3].map((c) => buf.getChannelData(c));
+      // How strong it is after the compressor for how strong it was before it, fifty times a second (dB).
+      // (The compressor hears six thousandths of a second ahead: what goes in comes out that much later.)
+      const N = RATE / 50;
+      const by = [];
+      for (let a = 0; a + 2 * N <= buf.length; a += N) {
+        const e = window.sound.map((d, c) => {
+          let s = 0;
+          for (let i = a, z = a + N, o = c < 2 ? 0.006 * RATE : 0; i < z; i++) s += d[i + o] * d[i + o];
+          return s;
+        });
+        const [after, before] = [e[0] + e[1], e[2] + e[3]].map((v) => 10 * Math.log10(v / N / 2 + 1e-12));
+        by.push(before > -50 ? [before, after - before] : null);
+      }
+      // (Where it is soft nothing is taken off: that is what the rest is measured against.)
+      const easy = by.filter((v) => v && v[0] < -20).map((v) => v[1]).sort((a, b) => a - b);
+      const taken = by.map((v) => (v && easy.length ? easy[easy.length >> 1] - v[1] : 0));
       const { SECONDS, COUNTS, LAMPS_ON, BOARD_WAKES } = script;
+      // How long before it is first needed each recording is asked for (seconds of film; the first two packs are for the way in itself).
+      const [{ CLIPS }, { Band, FETCHED }] = await Promise.all(["bank", "band"].map((n) => import(`/m/components/story/film/${n}.js`)));
+      const ahead = {};
+      const needs = (clip, T) => T > 1 && CLIPS[clip]?.[0] > 1 && (ahead[clip] = Math.min(ahead[clip] ?? 999, +(T - FETCHED[CLIPS[clip][0]]).toFixed(1)));
+      for (const [, what, , , , , T] of notes) needs(what, T);
+      for (const h of HELD) if (!h.year) needs(h.n === null ? h.what : Band.pick(h.what, h.n)[0], h.curve[0][0]);
       return {
-        length: buf.length, times, offs, notes, drops, lines: Object.values(lines), most, mostAt, crowded, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
-        SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second),
+        length: buf.length, times, offs, notes, drops, taken: taken.map((v) => +v.toFixed(2)), ahead, lines: Object.values(lines), most, mostAt, crowded, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
+        SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second), NAMES,
       };
     },
     HOW,
@@ -210,6 +242,7 @@ try {
     RATE,
     BARE,
     ONLY,
+    SEED,
     counts
   );
   [left, right] = await fetched(page, told.length);
@@ -225,7 +258,7 @@ const ok = (yes, what) => {
   if (!yes) bad++;
 };
 if (arg("--wav")) wav(arg("--wav"), [left, right], RATE);
-if (arg("--notes")) fs.writeFileSync(arg("--notes"), JSON.stringify({ how: HOW, dt: 1 / 60, times: told.times, notes: told.notes, drops: told.drops, lines: told.lines, rests: told.RESTS }));
+if (arg("--notes")) fs.writeFileSync(arg("--notes"), JSON.stringify({ how: HOW, dt: 1 / 60, times: told.times, notes: told.notes, drops: told.drops, lines: told.lines, rests: told.RESTS, taken: told.taken }));
 
 const db = (v) => 20 * Math.log10(Math.max(1e-9, v));
 /** The real second at which the film first gets to a second of its own. */
@@ -398,17 +431,17 @@ if ((HOW === "pace" || HOW === "played") && !BARE) {
       ["the cicadas over the flowers", [8500, 1.5], flowers, winter, green],
       ["the wind in the green", [3300, 2], green, flowers],
       ["the winter's rain", [2500, 2], winter, flowers, green],
-      ["the winter's wind", [160, 2], winter, flowers, green, gold],
+      ["the winter's wind", [250, 3], winter, flowers, green, gold],
       ["the gold blown over the floor", [11000, 2], gold, green, winter],
       ["a bird on the bare branches", [3300, 5], bare, winter, green],
     ]) {
       const by = over(f, q, ...here) - Math.max(...others.map((o) => over(f, q, ...o)));
       ok(by > 3, `${what}: ${by.toFixed(0)} dB over the rest of the year (at ${f} Hz)`);
     }
-    // And everyone else's: a run of china down the line, one touch for each tile that comes round.
-    const run = (a, z) => db(Math.sqrt(C.names.flatMap((t) => [...band(2400, 1, when(t) + a, when(t) + z)]).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
-    const by = run(0.02, 0.05) - run(-0.025, 0.005);
-    ok(by > 2 && by < 16, `${C.names.length} tiles come round with other names, ${by.toFixed(0)} dB over the moment before each (at 2400 Hz): there, and soft`);
+    // And everyone else's: a run of china down the line, one touch for each tile that comes round, each at a pitch of its own.
+    const by = C.names.map((t, i) => struck(t, 440 * 2 ** ((told.NAMES[i % told.NAMES.length] - 69) / 12)).up).sort((a, b) => a - b);
+    const half = by[by.length >> 1];
+    ok(half > 3 && half < 16, `${C.names.length} tiles come round with other names, half of them ${half.toFixed(0)} dB or more over the moment before, at their own pitch: there, and soft`);
   }
   if (has(146) && has(151)) {
     // The last sun goes up over the person: the chord swells with it, and never in one stroke. (Nothing under 250 Hz is counted.)
@@ -453,8 +486,10 @@ if (HOW === "stops" || HOW === "played") {
       const need = Math.min(12, 3.2 * (z - a));
       if (T > 1) ok(!more && (l0 - l1 > need || l1 < -38), `it stands at ${T.toFixed(1)} s for ${(z - a).toFixed(1)} s, and falls still: ${l0.toFixed(0)} to ${l1.toFixed(0)} dB${more ? `, but ${more} notes are struck` : ""}`);
     } else if (T > S.day) {
+      // (New notes; or the last ones are still held, as the day's first chord is.)
       const more = struckIn(a + 0.2, z);
-      ok(more >= Math.floor((z - a) / 2.2) || T > S.nLamp, `it stands at ${T.toFixed(1)} s for ${(z - a).toFixed(1)} s, and plays on (${more} notes)`);
+      const still = db(rms(z - 0.4, z));
+      ok(more >= Math.floor((z - a) / 2.2) || still > -36 || T > S.nLamp, `it stands at ${T.toFixed(1)} s for ${(z - a).toFixed(1)} s, and plays on (${more} notes; ${still.toFixed(0)} dB as it goes on)`);
     }
   }
 }
@@ -463,6 +498,10 @@ if (HOW !== "back" && HOW !== "jumps" && has(S.still + 0.4) && has(S.tremble - 0
   // (From half a second after the last lamp to the first tile that trembles, as long as that is; the film may be quick there.)
   const [a, z] = [Math.min(when(S.still) + 0.35, when(S.tremble) - 0.08), when(S.tremble) - 0.03];
   ok(db(rms(a, z)) < -66, `the turn is silent: ${db(rms(a, z)).toFixed(0)} dB for ${(z - a).toFixed(1)} s, up to second ${S.tremble}`);
+}
+if (HOW === "pace" && !BARE && !ONLY) {
+  const soon = Object.entries(told.ahead).sort((a, b) => a[1] - b[1]);
+  ok(soon[0][1] >= 8, `every recording is asked for at least ${soon[0][1]} s of film before its first note (${soon.slice(0, 3).map(([k, v]) => `${k} ${v}`).join(", ")})`);
 }
 // (Where day breaks they are more for a moment: tools/sound/live.mjs shows what that costs.)
 ok(told.most <= 60 && told.crowded < 4, `never more than ${told.most} voices at once, and more than 40 for ${told.crowded.toFixed(1)} s in all`);
@@ -473,6 +512,12 @@ if (HOW !== "pace" && HOW !== "back" && HOW !== "jumps") {
 let top = 0;
 for (const d of [left, right]) for (const v of d) top = Math.max(top, Math.abs(v));
 ok(top < 0.89, `it never clips: at most ${db(top).toFixed(1)} dB`);
+{
+  const most = Math.max(...told.taken);
+  const at = told.taken.indexOf(most) / 50;
+  const long = told.taken.filter((v) => v > 3).length / 50;
+  ok(most < 9 && long < 3, `what holds it together takes ${most.toFixed(1)} dB off at most (at ${(told.times[Math.min(told.times.length - 1, Math.round(at * 60))] ?? 0).toFixed(1)} s), and more than 3 dB for ${long.toFixed(1)} s in all`);
+}
 const loud = db(rms(Math.max(0, when(Math.max(0, FROM))), heard));
 ok(loud > -34 && loud < -14, `it is as loud as other films on the web, or a little quieter: ${loud.toFixed(0)} dB on average`);
 ok(!errs.length, `no errors${errs.length ? `: ${errs[0]}` : ""}`);

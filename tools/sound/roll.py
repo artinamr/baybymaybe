@@ -22,7 +22,7 @@ from look import INK, PAPER, font, spectrogram
 HUES = {
     "piano": (40, 44, 60), "harp": (214, 120, 30), "bass": (96, 60, 40), "cello": (150, 60, 40), "viola": (190, 80, 90), "violin": (220, 110, 140), "solo": (240, 60, 120),
     "lone": (120, 30, 30), "pizz": (110, 140, 40), "trem": (170, 100, 170), "horn": (200, 160, 30), "clarinet": (60, 130, 120), "flute": (40, 160, 190), "vibes": (91, 61, 240),
-    "bowed": (120, 100, 230), "glass": (120, 180, 230), "chime": (0, 150, 200), "bell": (180, 140, 0),
+    "bowed": (120, 100, 230), "glass": (120, 180, 230), "chime": (0, 150, 200), "bell": (180, 140, 0), "cellos": (170, 50, 20), "violas": (210, 60, 80), "violins": (240, 90, 130),
 }
 #: How long each rings by itself (seconds, about): what is drawn of it.
 RINGS = {"piano": 2.6, "harp": 1.6, "vibes": 1.8, "chime": 1.8, "bell": 5, "pizz": 0.35}

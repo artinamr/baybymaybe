@@ -169,7 +169,7 @@ export const FALLS = (() => {
   return [...out, 38];
 })();
 // (The shutter jams, rattles up, and bangs as it gets to the top.)
-add(thing("stuck", S.stuck, 1.8, { pan: 0.2, much: 8 }), thing("slats", S.open, 1.7, { pan: 0.2, rate: 1.4, much: 8 }), thing("stuck", S.up, 1.4, { pan: 0.2, rate: 0.72, much: 8 }), thing("drum", S.up, 0.5, { on: "drum" }));
+add(thing("stuck", S.stuck, 1.8, { pan: 0.2, much: 8 }), thing("slats", S.open, 2, { pan: 0.2, rate: 1.4, much: 8 }), thing("stuck", S.up, 1.4, { pan: 0.2, rate: 0.72, much: 8 }), thing("drum", S.up, 0.5, { on: "drum" }));
 {
   // It goes on.
   const t = S.up + 0.37;
@@ -297,30 +297,34 @@ add(line("piano", S.handsOff + 0.02, 1, "E5", 0.5, { on: "far", much: 7 }));
   S.oneMore.forEach((t, i) => add(thing(`china${[5, 1, 6][i % 3]}`, t, i ? 0.55 : 0.8, { pan: -0.7, far: true, rate: 0.94 })));
 }
 
-/* ---- the storm: everything that fell lifts; the strings climb to the last note but one ------------------------------------ */
+/* ---- the storm: everything that fell lifts; the strings climb to the last note but one; and it holds its breath ------------ */
 {
+  // (For a moment only the hall is heard: then it is day.)
+  const top = S.day - 0.19;
+  const breath = S.day - 0.15;
   const lift = { stays: 0.5, drop: 0.03 };
   // (Each of them twice, one a little slower than the other, left and right: so the two never come round together.)
   for (const [pan, rate] of [[-0.55, 1], [0.55, 0.84]]) {
     under(goes("tremble", [[85.9, 0], [86.15, 0.2], [87, 0.37], [88.6, 0.27], [89.4, 0]], { pan, rate, stays: 0.35 }));
-    under(goes("storm", [[87, 0], [88.4, 0.23], [90, 0.36], [90.9, 0.48], [93.4, 0.42], [94.5, 0.34], [97.6, 0]], { pan, rate, stays: 0.35 }));
+    under(goes("storm", [[87, 0], [88.4, 0.23], [90, 0.36], [top - 0.04, 0.46], [breath, 0.05], [91.3, 0.07], [92.8, 0.24], [94.5, 0.24], [97.6, 0]], { pan, rate, stays: 0.35 }));
   }
   // (The timpani, on A.)
-  under(goes("roll", [[86.4, 0], [88, 0.1], [89.6, 0.26], [90.86, 0.5], [90.9, 0]], { on: "drum", rate: 0.866, ...lift }));
-  under(bow("bass", "A1", [[86.6, 0], [88, 0.16], [90.86, 0.34], [90.9, 0]], lift));
+  under(goes("roll", [[86.4, 0], [88, 0.1], [89.6, 0.26], [top, 0.5], [breath, 0]], { on: "drum", rate: 0.866, ...lift }));
+  under(bow("bass", "A1", [[86.6, 0], [88, 0.16], [top, 0.34], [breath, 0]], lift));
   (
     [
-      ["A3", 86.3, 90.9], ["D4", 86.9, 89.2], ["F4", 87.5, 89.2], ["A4", 88.1, 90.9], ["C#4", 89.1, 90.9], ["E4", 89.1, 90.9], ["C#5", 89.35, 90.9], ["E5", 89.7, 90.9], ["F#5", 90.1, 90.9], ["A5", 90.35, 90.9],
+      ["A3", 86.3, breath], ["D4", 86.9, 89.2], ["F4", 87.5, 89.2], ["A4", 88.1, breath], ["C#4", 89.1, breath], ["E4", 89.1, breath], ["C#5", 89.35, breath], ["E5", 89.7, breath], ["F#5", 90.1, breath], ["A5", 90.35, breath],
     ] as [string, number, number][]
-  ).forEach(([note, a, z]) => under(bow("trem", note, z < 90 ? [[a, 0], [a + 0.5, 0.17], [z - 0.3, 0.2], [z + 0.1, 0]] : [[a, 0], [a + 0.4, 0.15], [90, 0.21], [90.86, 0.32], [90.9, 0]], lift)));
-  under(goes("wash", [[87.6, 0], [89, 0.08], [90, 0.22], [90.86, 0.52], [90.9, 0]], { on: "chime", ...lift }));
-  const run = (from: number, to: number, notes: string, v: number) => {
+  ).forEach(([note, a, z]) => under(bow("trem", note, z < 90 ? [[a, 0], [a + 0.5, 0.17], [z - 0.3, 0.2], [z + 0.1, 0]] : [[a, 0], [a + 0.4, 0.15], [90, 0.21], [top, 0.34], [breath, 0]], lift)));
+  under(goes("wash", [[87.6, 0], [89, 0.08], [90, 0.22], [top, 0.52], [breath, 0]], { on: "chime", ...lift }));
+  const run = (from: number, to: number, notes: string, v: number, [hold, out] = [0.3, 0.5]) => {
     const n = notes.split(" ").length;
-    add(line("harp", from, (to - from) / n, notes, v, { hold: 0.3, out: 0.5, much: 3, gap: ["run", 0.03] }));
+    add(line("harp", from, (to - from) / n, notes, v, { hold, out, much: 3, gap: ["run", 0.03] }));
   };
   run(88.2, 88.8, "A3 D4 F4 A4 D5 F5", 0.3);
   run(89.2, 89.8, "A3 C#4 E4 A4 B4 C#5 E5", 0.34);
-  run(90.15, 90.88, "A3 B3 D4 E4 F#4 A4 B4 D5 E5 F#5 B5", 0.4);
+  // (Hands on the strings: they breathe, too.)
+  run(90.12, breath, "A3 B3 D4 E4 F#4 A4 B4 D5 E5 F#5 B5", 0.42, [0.1, 0.16]);
 }
 
 /* ---- the new line: what happens in the picture, in the harmony of the moment ------------------------------------------------ */
@@ -350,7 +354,8 @@ S.nStamp.forEach((t) => (tapped(t), add(thing("china3", t + 0.01, 0.42, { pan: 0
 answers(S.nStamp[2] + 0.02, 0.5);
 asks(S.nReview, 0.56);
 "D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.62 + 0.09 * i, { pan: 0.2, much: 7 }), ringing(line("chime", S.nStars[i], 1, n, 0.36 + 0.05 * i, { much: 6 }))));
-answers(S.nThanks, 0.95);
+// (Through all that rings of the stars: so its first note is the stronger.)
+add(ringing(line("chime", S.nThanks, 0.13, "A5! D6", 0.84, { much: 7 })));
 
 /* ---- booked again: the ramp's own climb, and now its last note ----------------------------------------------------------------- */
 {
@@ -365,7 +370,7 @@ answers(S.nThanks, 0.95);
 {
   const sun = (v: number): Held["curve"] => [[148.7, 0], [149.5, 0.4 * v], [150.3, v], [150.8, v], [152, 0.5 * v], [153.2, 0]];
   // (Fourths upon fourths: it rubs against none of the chords it may come over.)
-  for (const [who, note, v] of [["horn", "D3", 0.54], ["cello", "A3", 0.58], ["viola", "D4", 0.56], ["viola", "F#4", 0.62], ["violin", "B4", 0.54], ["violin", "E5", 0.56], ["violin", "A5", 0.34]] as [Inst, string, number][]) under(bow(who, note, sun(v), { stays: 1, drop: 0.5 }));
+  for (const [who, note, v] of [["horn", "D3", 0.54], ["cellos", "A3", 0.56], ["violas", "D4", 0.54], ["violas", "F#4", 0.6], ["violins", "B4", 0.52], ["violins", "E5", 0.54], ["violins", "A5", 0.33]] as [Inst, string, number][]) under(bow(who, note, sun(v), { stays: 1, drop: 0.5 }));
   add(thing("pull", S.nLamp, 0.9, { much: 8 }), line("chime", S.nLamp + 0.16, 1, "D6", 0.5, { much: 7 }));
   const [a, z] = S.nDoor;
   add(thing("door", a, 0.8, { much: 7 }), thing("drum", z, 0.42, { on: "drum" }), thing("stuck", z, 0.24, { rate: 0.6 }));
@@ -383,9 +388,9 @@ const year: Note[] = [];
   };
   // Summer: warm strings, over G. Autumn: cellos and violas, over E. Winter, in D minor again: the piano, alone; Sam's notes
   // by night, one to a month. Spring, over A: a flute, and the harp. And it is summer again, and home.
-  season(0, [["cello", "G2", 0.24], ["cello", "D3", 0.2], ["viola", "D4", 0.18], ["viola", "G4", 0.17], ["violin", "B4", 0.18], ["violin", "F#5", 0.15]]);
-  season(1, [["cello", "E2", 0.28], ["cello", "B2", 0.24], ["viola", "D4", 0.2], ["viola", "G4", 0.2]]);
-  season(3, [["cello", "A2", 0.24], ["viola", "D4", 0.18], ["viola", "G4", 0.18]]);
+  season(0, [["cellos", "G2", 0.24], ["cellos", "D3", 0.2], ["violas", "D4", 0.18], ["violas", "G4", 0.17], ["violins", "B4", 0.18], ["violins", "F#5", 0.15]]);
+  season(1, [["cellos", "E2", 0.27], ["cellos", "B2", 0.23], ["violas", "D4", 0.2], ["violas", "G4", 0.2]]);
+  season(3, [["cellos", "A2", 0.24], ["violas", "D4", 0.18], ["violas", "G4", 0.18]]);
   year.push(...line("piano", 2, 1 / 3, "D5 F5 A5! E5", 0.6, { on: "far", hold: 0.42, out: 0.3, much: 7 }), ...line("piano", 2, 1, "D2+A2", 0.42, { much: 6, hold: 1.4, out: 0.8 }));
   under(bow("flute", "E5", [[2.98, 0], [3.1, 0.22], [3.3, 0.2], [3.38, 0]], { year: true, stays: 1, drop: 0.08 }), bow("flute", "G5", [[3.32, 0], [3.42, 0.24], [3.6, 0.22], [3.68, 0]], { year: true, stays: 1, drop: 0.08 }), bow("flute", "A5", [[3.62, 0], [3.74, 0.25], [3.98, 0.22], [4.2, 0]], { year: true, stays: 1, drop: 0.3 }));
   year.push(...line("harp", 3.04, 0.07, "A3 D4 E4 G4 A4 D5 E5", 0.34, { hold: 0.7, out: 0.5, much: 6 }));
@@ -415,9 +420,13 @@ export type Part = {
 };
 
 /** A bowed or blown note from a beat on, so many beats long. */
-const sings = (what: Inst, beat: number, notes: string, beats: number, v: number, way: Partial<Note> = {}): Note[] => line(what, beat, beats, notes, v, { hold: beats, out: 0.5, much: 5, swell: beats > 0.8 ? 0.12 : 0, ...way });
+const sings = (what: Inst, beat: number, notes: string, beats: number, v: number, way: Partial<Note> = {}): Note[] => line(what, beat, beats, notes, v, { hold: beats, out: 0.5, much: 5, swell: beats > 0.8 ? 0.14 : 0, ...way });
+/** Where whoever sings a tune in D has its notes, beside a piano's (cents, by their place over C): fifth upon fifth, so that what leads upward lies a little higher. */
+const SUNG: Partial<Record<number, number>> = { 1: 9, 4: 4, 6: 7, 7: -2, 9: 2, 11: 6 };
 /** A tune goes up with more voice, and comes down with less (its middle: B4). */
-const tune = (notes: Note[], middle = 71): Note[] => notes.map((n) => ({ ...n, v: n.v * Math.pow(2, (n.n! - middle) / 30) }));
+const tune = (notes: Note[], middle = 71): Note[] => notes.map((n) => ({ ...n, v: n.v * Math.pow(2, (n.n! - middle) / 30), cents: SUNG[n.n! % 12] ?? 0 }));
+/** On one bow: whatever goes straight on from the note before it comes out of that. */
+const slurred = (notes: Note[]): Note[] => notes.map((n, i) => (i && Math.abs(notes[i - 1].t + notes[i - 1].hold! - n.t) < 0.01 ? { ...n, slur: n.n! - notes[i - 1].n! } : n));
 /** An octave lower. */
 const down = (note: string) => note.replace(/\d/, (d) => String(Number(d) - 1));
 /** The low note of a bar: plucked, the octave under it, and the harp with it. */
@@ -437,7 +446,7 @@ const OVER: Record<string, readonly [tenor: string, figure: string, cups: string
   "C#": ["A3", "A4 E5 C#5", "A6 E7"],
 };
 const over = (low: string) => OVER[low.slice(0, -1)];
-const tenor = (low: string, v = 0.2, beats = 2): Note[] => sings("cello", 0, over(low)[0], beats, v, { out: 0.8, much: 4 });
+const tenor = (low: string, v = 0.2, beats = 2, who: Inst = "cellos"): Note[] => sings(who, 0, over(low)[0], beats, v, { out: 0.5, much: 4 });
 /** A part as a whole louder, or softer. */
 const loud = (by: number, bars: Note[][]): Note[][] => bars.map((b) => b.map((n) => ({ ...n, v: n.v * by })));
 /** THE LINE'S OWN FIGURE: three notes and a gap (in every other bar it comes sooner), and in the gap a cup rings. */
@@ -447,8 +456,12 @@ const figure = (low: string, bar: number, v = 0.21): Note[] => {
   return [...line("vibes", 0, 0.5, bar % 2 ? `${a}! ${b} . ${c}-` : `${a}! ${b} ${c}- .`, v, { much: 4 }), thing(clip, bar % 2 ? 1 : 1.5, v * 0.55, { rate, pan: bar % 2 ? -0.5 : 0.5, much: 2 })];
 };
 
+/** How the day's first chord opens. The light is there at a stroke; the bows come up out of it, are fullest as the raised fourth goes up into the fifth, and have nearly gone when the piano comes in. */
+const OPENS = [[0, 0.2], [2, 1], [2.8, 0.88], [5.6, 0.12]] as const;
+const opens = (what: Inst, notes: string, v: number): Note[] => sings(what, 0, notes, 5.6, v, { out: 1.4, much: 8, arc: OPENS });
+
 const day: Part = {
-  // DAY BREAKS: everybody; then it empties, and Sam's notes come home on the piano, alone.
+  // DAY BREAKS: one stroke, and a chord that opens; then it empties, and Sam's notes come home on the piano, alone.
   name: "day",
   from: S.day,
   least: [11, S.nReply],
@@ -456,19 +469,18 @@ const day: Part = {
   bars: [
     [
       thing("boom", 0, 1, { on: "drum", rate: 0.866, much: 9 }),
-      thing("cymbal", 0, 0.7, { on: "chime", much: 7 }),
+      thing("cymbal", 0, 0.6, { on: "chime", much: 7 }),
       ...line("bell", 0, 1, "D3", 0.6, { much: 8 }),
-      ...line("piano", 0, 1, "D2!+A2!+D3+F#4+A4", 0.5, { on: "light", much: 7 }),
-      ...line("harp", 0, 0.035, "D3 A3 D4 F#4 A4 D5 F#5 D6", 0.5, { much: 6 }),
-      ...sings("bass", 0, "D2", 5.5, 0.55, { out: 2.4, much: 8, swell: 0 }),
-      ...sings("bass", 0, "D1", 4, 0.5, { out: 2, much: 8, swell: 0 }),
-      ...sings("cello", 0, "D3+A3", 5.5, 0.42, { out: 2.6, much: 8, swell: 0 }),
-      ...sings("horn", 0, "D3+A3", 4.6, 0.42, { out: 2.2, much: 8, swell: 0 }),
-      ...sings("viola", 0, "D4+F#4", 5.5, 0.4, { out: 2.6, much: 8, swell: 0 }),
-      ...sings("violin", 0, "D5+F#5", 5.5, 0.32, { out: 2.8, much: 8, swell: 0 }),
+      ...line("piano", 0, 1, "D2!+A2!+F#4+A4", 0.52, { on: "light", much: 7 }),
+      ...line("harp", 0, 0.05, "D3 A3 D4 F#4 A4 D5 F#5 D6", 0.5, { much: 6 }),
+      ...sings("bass", 0, "D2+D1", 5.6, 0.42, { out: 1.6, much: 8, arc: [[0, 0.7], [2, 1], [5.6, 0.2]] }),
+      ...opens("cellos", "D3", 0.8),
+      ...opens("horn", "A3", 0.8),
+      ...opens("violas", "D4+F#4", 0.7),
+      ...opens("violins", "D5", 0.56),
       // (The raised fourth, which goes up.)
-      ...sings("violin", 0, "G#5", 1.9, 0.34, { out: 0.4, much: 8 }),
-      ...sings("violin", 1.9, "A5", 4, 0.36, { out: 3, much: 8 }),
+      ...sings("violins", 0, "G#5", 1.9, 0.68, { out: 0.2, much: 8, arc: [[0, 0.2], [1.9, 1]] }),
+      ...sings("violins", 1.9, "A5", 3.7, 0.72, { out: 1.4, much: 8, slur: 1, arc: [[0, 1], [0.9, 0.9], [3.7, 0.12]] }),
     ],
     [],
     [],
@@ -496,12 +508,14 @@ const web: Part = {
     ...figure(root, i),
     ...tenor(root),
     ...(top ? line("harp", 0, 1, top, 0.38, { much: 6 }) : []),
-    ...(i % 4 === 2 ? sings("violin", 0, "B5", 8, 0.1, { in: 1.5, out: 2 }) : i === 4 ? sings("viola", 0, "D4 E4", 2, 0.15, { out: 0.8 }) : i === 6 ? sings("viola", 0, "F#4 D4", 2, 0.15, { out: 0.8 }) : []),
+    ...(i % 4 === 2 ? sings("violin", 0, "B5", 8, 0.1, { in: 1.5, out: 2 }) : []),
+    // (And round once more the violas have a line of their own in it, on one bow.)
+    ...(i > 3 ? sings("violas", 0, ["D4", "E4", "F#4", "D4"][i - 4], 2, 0.16, { out: 0.24, slur: [0, 2, 2, -4][i - 4] }) : []),
   ])),
 };
 
 const reply: Part = {
-  // A REPLY IN ONE MINUTE: over G, A, B and D the violas sing, and it needn't be answered.
+  // A REPLY IN ONE MINUTE: over G, A, B and D one violin sings, a bow to a bar, and it needn't be answered.
   name: "reply",
   from: 108,
   again: 0,
@@ -514,8 +528,8 @@ const reply: Part = {
     ...figure(root, i, 0.15),
     ...sings("cello", 0, pad, 2, 0.2, { out: 0.8 }),
     ...sings("bass", 0, root.replace("D3", "D2"), 2, 0.12, { out: 0.6 }),
-    ...(pad.endsWith(over(root)[0]) ? [] : tenor(root, 0.17)),
-    ...tune(sings("solo", 0, song, song.includes(" ") ? 1 : 2, 0.31, { out: 0.45, much: 6, swell: 0.16 }), 76),
+    ...(pad.endsWith(over(root)[0]) ? [] : tenor(root, 0.17, 2, "cello")),
+    ...slurred(tune(sings("solo", 0, song, song.includes(" ") ? 1 : 2, 0.31, { out: 0.18, much: 6, swell: 0.18 }), 76)),
   ])),
 };
 
@@ -552,15 +566,19 @@ const platform: Part = {
     const notes: Note[] = [...low(root, 0.44), ...line("harp", 0, 0.5, i === 3 || i === 9 ? "C#4! E4- A4 E5-" : "D4! F#4- A4 E5-", 0.26, { much: 4 })];
     // (Each note until the next one.)
     const slots = song ? song.split(" ") : [];
+    const [violas, solo]: Note[][] = [[], []];
     slots.forEach((n, k) => {
       if (n === ".") return;
       let long = 1;
       while (k + long < slots.length && slots[k + long] === ".") long++;
-      notes.push(...tune(sings("viola", k / 2, n, long / 2, 0.37, { out: 0.4, much: 7 }), 66), ...tune(sings("solo", k / 2, n.replace("4", "5"), long / 2, 0.16, { out: 0.4, much: 6 }), 78));
+      violas.push(...sings("violas", k / 2, n, long / 2, 0.37, { out: 0.26, much: 7 }));
+      solo.push(...sings("solo", k / 2, n.replace("4", "5"), long / 2, 0.16, { out: 0.18, much: 6 }));
     });
-    if (i > 2) notes.push(...sings("cello", 0, root, 2, 0.22, { out: 0.7 }), ...sings("bass", 0, root, 2, 0.15, { out: 0.6 }));
+    // (A bow to a bar.)
+    notes.push(...slurred(tune(violas, 66)), ...slurred(tune(solo, 78)));
+    if (i > 2) notes.push(...sings("cellos", 0, root, 2, 0.2, { out: 0.45 }), ...sings("bass", 0, root, 2, 0.15, { out: 0.5 }));
     // (Over the A it is a D that hasn't come home yet; over the F#, a B.)
-    if (i > 1) notes.push(...(i === 5 || i === 7 ? sings("cello", 0, i === 5 ? "A3" : "B3", 2, 0.18, { out: 0.8, much: 4 }) : tenor(root, 0.18)));
+    if (i > 1) notes.push(...(i === 5 || i === 7 ? sings("cellos", 0, i === 5 ? "A3" : "B3", 2, 0.17, { out: 0.5, much: 4 }) : tenor(root, 0.17)));
     if (i % 2) notes.push(...line("vibes", 1, 0.5, "B5- E5-", 0.12, { much: 2 }));
     const [clip, rate] = china(number(over(root)[2].split(" ")[i % 2]));
     notes.push(thing(clip, 1.5, 0.1, { rate, pan: i % 2 ? -0.5 : 0.5, much: 2 }));
@@ -574,10 +592,10 @@ const gold: Part = {
   from: 131,
   again: 2,
   bars: loud(1.2, [
-    [...low("G2", 0.46), ...sings("bass", 0, "G2", 4, 0.2, { out: 1 }), ...sings("cello", 0, "D3+B3", 4, 0.2, { out: 1 }), ...sings("viola", 0, "F#4", 4, 0.18, { out: 1 }), ...sings("violin", 0, "B4", 4, 0.14, { in: 0.6, out: 1 })],
+    [...low("G2", 0.46), ...sings("bass", 0, "G2", 4, 0.2, { out: 1 }), ...sings("cellos", 0, "D3+B3", 4, 0.2, { out: 0.8 }), ...sings("violas", 0, "F#4", 4, 0.18, { out: 0.8 }), ...sings("violins", 0, "B4", 4, 0.15, { arc: [[0, 0.3], [1.6, 1], [4, 0.7]], out: 0.8 })],
     [...line("harp", 0, 0.5, "G3 D4 F#4 A4", 0.24)],
-    [...low("E3", 0.4), ...sings("cello", 0, "B2+E3", 2, 0.18, { out: 0.8 }), ...sings("viola", 0, "G4", 2, 0.17, { out: 0.8 }), ...line("harp", 0.5, 0.5, "B3 E4 F#4", 0.22)],
-    [...low("A2", 0.4), ...sings("cello", 0, "A2+E3", 2, 0.18, { out: 0.8 }), ...sings("viola", 0, "D4+G4", 2, 0.15, { out: 0.8 }), ...line("harp", 0.5, 0.5, "A3 D4 E4", 0.22)],
+    [...low("E3", 0.4), ...sings("cellos", 0, "B2+E3", 2, 0.18, { out: 0.5 }), ...sings("violas", 0, "G4", 2, 0.17, { out: 0.5 }), ...line("harp", 0.5, 0.5, "B3 E4 F#4", 0.22)],
+    [...low("A2", 0.4), ...sings("cellos", 0, "A2+E3", 2, 0.18, { out: 0.5 }), ...sings("violas", 0, "D4+G4", 2, 0.15, { out: 0.5 }), ...line("harp", 0.5, 0.5, "A3 D4 E4", 0.22)],
   ]),
 };
 
@@ -589,7 +607,7 @@ const again: Part = {
   name: "again",
   from: 139.2,
   again: 0,
-  bars: loud(1.15, (["D3", "B2", "G2", "A2"] as const).map((root, i) => [...low(root, 0.4), ...figure(root, i, 0.17), ...sings("cello", 0, root, 2, 0.2, { out: 0.8 }), ...tenor(root, 0.18)])),
+  bars: loud(1.15, (["D3", "B2", "G2", "A2"] as const).map((root, i) => [...low(root, 0.4), ...figure(root, i, 0.17), ...sings("cellos", 0, root, 2, 0.19, { out: 0.5 }), ...tenor(root, 0.17)])),
 };
 
 const home: Part = {
@@ -604,15 +622,15 @@ const home: Part = {
       ] as const
     ).map(([b, c, t, a, top], i) => {
       const long = i === 4 ? 5 : 2;
-      const way = { out: i === 4 ? 2.4 : 0.6 };
+      const way = { out: i === 4 ? 2.4 : 0.4 };
       return [
         ...sings("bass", 0, b, long, 0.3, way),
-        ...sings("cello", 0, c, long, 0.26, way),
-        ...sings("viola", 0, t, long, 0.24, way),
+        ...sings("cellos", 0, c, long, 0.25, way),
+        ...sings("violas", 0, t, long, 0.24, way),
         // (The fourth of the fifth chord, and its third.)
-        ...(a ? sings("viola", 0, a, long, 0.2, way) : sings("violin", 0, "D5 C#5", 1, 0.2, { out: 0.4 })),
-        ...sings("violin", 0, top, long, 0.28, { ...way, much: 7 }),
-        ...sings("solo", 0, top, long, 0.16, { ...way, much: 6 }),
+        ...(a ? sings("violas", 0, a, long, 0.2, way) : slurred(sings("violins", 0, "D5 C#5", 1, 0.2, { out: 0.26 }))),
+        ...tune(sings("violins", 0, top, long, 0.3, { ...way, much: 7 }), 81),
+        ...tune(sings("solo", 0, top, long, 0.17, { ...way, out: i === 4 ? 2 : 0.18, much: 6 }), 81),
       ];
     }),
     [],

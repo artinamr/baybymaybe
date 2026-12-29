@@ -13,8 +13,8 @@ export const BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/sound/`;
 export type Inst = keyof typeof NOTES;
 
 /** The second of film from which each pack is needed, and the one from which it is fetched (the first two at once, one after the other). */
-const NEEDED = [-4, -4, 14, 44, 82, 90, 131];
-const FETCHED = [-4, -4, -4, 12, 40, 58, 86];
+const NEEDED = [-4, -4, 14, 38, 82, 97, 90, 131];
+export const FETCHED = [-4, -4, -4, 12, 40, 58, 62, 86];
 
 /**
  * THE MIXING DESK. Where each of the band sits (left -1, right 1); how much of the hall is in it (dB: 0, as much echo as
@@ -47,7 +47,9 @@ const DESK = {
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 export type Seat = keyof typeof DESK;
 /** Who sits with others. */
-const WITH: Partial<Record<Inst, Seat>> = { flute: "wind", clarinet: "wind", bowed: "glass" };
+const WITH: Partial<Record<Inst, Seat>> = { flute: "wind", clarinet: "wind", bowed: "glass", violins: "violin", violas: "viola", cellos: "cello" };
+/** By day the strings play out (their stronger takes, which speak at once and shake more warmly); until those are there, the night's play for them. */
+const SOFTER: Partial<Record<Inst, Inst>> = { violins: "violin", violas: "viola", cellos: "cello" };
 
 /**
  * What is played softly is dull, and what is played hard is bright: an instrument's top (Hz) at a middling strength (0.35),
@@ -69,6 +71,22 @@ const odd = (k: number, i: number) => {
   const x = Math.sin(k * 12.9898 + i * 78.233) * 43758.5453;
   return x - Math.floor(x);
 };
+
+/**
+ * What is bowed or blown is played by people, and they are never all quite together nor quite at a piano's pitch: by day each
+ * begins a little before its moment or after it (in so many seconds), and lies up to three cents beside its note; but never
+ * more than half a hertz, so that two on the same note don't beat quicker than once a second.
+ */
+const PEOPLE = new Set<Inst>(["violin", "viola", "cello", "violins", "violas", "cellos", "bass", "solo", "horn", "flute"]);
+const TOGETHER = 0.03;
+const beside = (n: number, k: number) => (2 * odd(k, 5) - 1) * Math.min(3, 866 / hz(n));
+/**
+ * On the same bow as the note before it, a note doesn't begin where the bow takes hold, but further into its recording (from
+ * so many seconds to so many: never twice from the same place); it comes in so quickly; and the finger slides the last of the
+ * way (at most so many half-tones, in about three times so long).
+ */
+const INTO = [0.16, 0.6];
+const [OVER, SLIDES, SLIDE] = [0.06, 0.8, 0.024];
 
 /** What stands in for a recording that isn't there yet: how high it sounds (Hz), and how long (s). */
 const PLAIN: Record<string, [number, number]> = { switch: [1900, 0.02], flap: [3400, 0.012], china: [1300, 0.09], stone: [820, 0.07], tooth: [640, 0.03], tick: [2500, 0.025], tap: [420, 0.05], press: [62, 0.25], lift: [520, 0.05], drum: [58, 0.3], timp: [74, 0.4], boom: [48, 0.8], stuck: [220, 0.12], pull: [1800, 0.03] };
@@ -133,6 +151,12 @@ export type Way = {
   in?: number;
   /** A bow leans into a long note, and comes out of it again: by so much of its strength. */
   swell?: number;
+  /** Or how its strength goes in all: seconds after it begins, how much of it; and in straight lines from one to the next. */
+  arc?: readonly (readonly [number, number])[];
+  /** It comes out of the note before it, on the same bow: so many half-tones up, or down. */
+  slur?: number;
+  /** So many cents over its note (or under it): where a singer would have it. */
+  cents?: number;
   /** Played so many times as fast. */
   rate?: number;
   /** How much it matters: the least is left out first when there is too much at once. */
@@ -308,22 +332,29 @@ export class Band {
   note(inst: Inst, n: number, when: number, v: number, way: Way = {}): Voice | null {
     // (Under the violin's lowest string it is the contrabass that plucks.)
     if (inst === "pizz" && n < 55) inst = "pluck";
+    inst = this.who(inst, n);
     const key = `${inst} ${n}`;
     const was = this.had.get(key);
     const [clip, rate] = Band.pick(inst, n, was && Math.abs(when - was[1]) < SAME ? was[0] : "");
     if (TURNS[inst]) this.had.set(key, [clip, when]);
-    return this.play(clip, when, v, { ...way, rate: rate * (way.rate ?? 1) }, n, inst);
+    const cents = (way.cents ?? 0) + (way.day && way.k && PEOPLE.has(inst) ? beside(n, way.k) : 0);
+    return this.play(clip, when, v, { ...way, rate: rate * (way.rate ?? 1) * Math.pow(2, cents / 1200) }, n, inst);
+  }
+  /** Who plays it: whoever is asked, or, as long as their recordings aren't there, somebody else. */
+  who(inst: Inst, n: number): Inst {
+    const softer = SOFTER[inst];
+    return softer && !this.has(Band.pick(inst, n)[0]) ? softer : inst;
   }
 
   /** A recording. */
   play(clip: string, when: number, v: number, way: Way = {}, n: number | null = null, inst?: Inst): Voice | null {
     const c = CLIPS[clip];
     if (!c || v <= 0.0005) return null;
-    const { hold, out = 0.25, much = 1, day = false, k = 0, swell = 0 } = way;
+    const { hold, out = 0.25, much = 1, day = false, k = 0, swell = 0, slur = 0 } = way;
     // (No hand is ever quite the same: a hair's breadth later, a little softer or stronger, duller or brighter; a thing, a little higher or lower.)
     if (k) v *= 0.93 + 0.14 * odd(k, 1);
     const rate = (way.rate ?? 1) * (k && n === null ? 0.985 + 0.03 * odd(k, 2) : 1);
-    const at = Math.max(when + (k ? 0.006 * odd(k, 3) : 0), this.ctx.currentTime);
+    const at = Math.max(when + (!k ? 0 : day && !slur && inst && PEOPLE.has(inst) ? TOGETHER * (odd(k, 3) - 0.5) : 0.006 * odd(k, 3)), this.ctx.currentTime);
     if (!this.room(much, at)) return null;
     const [seat, on] = this.seat(way, inst);
     const pack = this.packs[c[0]];
@@ -333,9 +364,10 @@ export class Band {
     // How long it lasts by itself; one that goes round, as long as it is held.
     const own = turns.length ? Infinity : length / rate;
     const until = Math.min(at + own, hold === undefined ? (turns.length ? at + 2 : Infinity) : at + hold + out * 1.6);
-    const leans = swell && hold && !way.in;
     // (Its strength in straight lines: seconds after it begins, how strong; and then it is let go.)
-    const lines: [number, number][] = way.in ? [[0, 0], [way.in, v]] : leans ? [[0, v * (1 - 1.4 * swell)], [0.45 * hold, v * (1 + 0.5 * swell)], [hold, v * (1 - 1.4 * swell)]] : [[0, v]];
+    const arc = way.arc ?? (way.in ? [[0, 0], [way.in, 1]] : swell && hold ? [[0, 1 - 1.4 * swell], [0.45 * hold, 1 + 0.5 * swell], [hold, 1 - 1.4 * swell]] : null);
+    const lines = (arc ?? [[0, 1]]).map(([x, y]): [number, number] => [x, y * v]);
+    if (slur) lines.splice(0, lines.filter(([x]) => x <= OVER).length, [0, 0], [OVER, lines[1] ? level(lines, OVER) : v]);
     lines.forEach(([x, y], i) => (i ? g.gain.linearRampToValueAtTime(y, at + x) : g.gain.setValueAtTime(y, at)));
     const lets = hold !== undefined && at + hold < until ? hold : Infinity;
     if (lets < Infinity) g.gain.setTargetAtTime(0, at + lets, out / 4);
@@ -344,12 +376,8 @@ export class Band {
     if (lp) {
       const by = k ? 0.9 + 0.2 * odd(k, 4) : 1;
       lp.frequency.value *= by;
-      if (leans) {
-        // (And as it grows stronger it grows brighter.)
-        lp.frequency.setValueAtTime(by * shade(v * (1 - 2.4 * swell)), at);
-        lp.frequency.linearRampToValueAtTime(by * shade(v * (1 + swell)), at + 0.45 * hold);
-        lp.frequency.linearRampToValueAtTime(by * shade(v * (1 - 2.4 * swell)), at + hold);
-      }
+      // (And as it grows stronger it grows brighter, more than it grows louder.)
+      arc?.forEach(([x, y], i) => (i ? lp.frequency.linearRampToValueAtTime(by * shade(v * y ** 1.9), at + x) : lp.frequency.setValueAtTime(by * shade(v * y ** 1.9), at)));
       g.connect(lp).connect(seat);
     } else g.connect(seat);
     this.heard?.({ at, what: clip, note: n, v, hold: hold ?? 0, out, on, rate, top: lp ? lp.frequency.value : 0 });
@@ -361,9 +389,14 @@ export class Band {
       s.buffer = pack.buffer;
       s.playbackRate.value = rate;
       speed = s.playbackRate;
-      if (turns.length) round = this.rounds(s, pack.zero + start, turns, at, rate);
+      const into = slur && turns.length ? INTO[0] + (INTO[1] - INTO[0]) * odd(k, 6) : 0;
+      if (into) {
+        speed.setValueAtTime(rate * Math.pow(2, -Math.max(-SLIDES, Math.min(SLIDES, slur)) / 12), at);
+        speed.setTargetAtTime(rate, at, SLIDE);
+      }
+      if (turns.length) round = this.rounds(s, pack.zero + start, turns, at, rate, into);
       s.connect(g);
-      s.start(at, pack.zero + start);
+      s.start(at, pack.zero + start + into);
     } else {
       const plain = this.plain(clip, n, at, g, turns.length > 0);
       if (!plain) {
@@ -432,8 +465,8 @@ export class Band {
   private dice = 1;
 
   /** Two stretches and three turning points: it begins with the first stretch, and then goes on with either. */
-  private rounds(s: AudioBufferSourceNode, zero: number, turns: readonly number[], t: number, speed: number): Round | null {
-    const r: Round = { s, zero, turns, speed, t, x: 0, from: 0, to: turns.length - 1, here: 0, again: 1, said: true, k: this.dice++ };
+  private rounds(s: AudioBufferSourceNode, zero: number, turns: readonly number[], t: number, speed: number, x = 0): Round | null {
+    const r: Round = { s, zero, turns, speed, t, x, from: 0, to: turns.length - 1, here: 0, again: 1, said: true, k: this.dice++ };
     s.loop = true;
     // (Whatever happens to the page from here on, it goes round by itself.)
     if (turns.length > 2 && odd(r.k, 0) < 0.4) r.to = 1;
