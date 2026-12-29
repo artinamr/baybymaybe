@@ -6,8 +6,10 @@ jobs of 40 pictures, ten under way and the others waiting: it goes on by itself,
     python tools/rollout.py step [n]             brings back what is ready, checks every picture, makes the owner's copy and a small
                                                  one to look at; comes back after n jobs (12), when the run has ended, or when something is wrong
     python tools/rollout.py state                what is there, what is under way, what is left, and how long it takes
-    python tools/rollout.py stop                 stops the run (what is drawn by then still comes back)
+    python tools/rollout.py stop [F02]           stops the run, or this one (what is drawn by then still comes back)
     python tools/rollout.py again 8640 8820      pictures (60 a second) to be drawn once more
+    python tools/rollout.py beside 8 3500        eight machines more, beside the run under way: the way in, then that run's last 3500
+                                                 pictures from its end backwards. When the two meet: `stop F02`, then `send` for the few left
 
 It works in its own checkout (C:/Nerodyn/wt/final, branch farm/final), so nothing half made on the other
 one is ever drawn. What is to be drawn, in order: C:/Nerodyn/story-film/final/order.txt, one stretch a line:
@@ -31,7 +33,7 @@ REPO = "artinamr/baybymaybe"
 TREE = "C:/Nerodyn/wt/final"
 ROOT = "C:/Nerodyn/story-film/final"
 STATE = os.path.join(ROOT, "state.json")
-MACHINES = 10                  # (max-parallel in .github/workflows/farm.yml)
+MACHINES = 18                  # (ten of the run under way, eight beside it; the account may have twenty at once, two stay free for the site)
 PER = 40                       # pictures a job: under five hours of a machine
 MINUTES = 318                  # a machine takes no new picture after this long
 GUESS = 7.0                    # minutes a picture, until it is known
@@ -44,7 +46,12 @@ def sh(*a, cwd=TREE, **k):
 
 
 def load():
-    return json.load(open(STATE)) if os.path.exists(STATE) else {"runs": {}, "minutes": []}
+    s = json.load(open(STATE)) if os.path.exists(STATE) else {"runs": {}, "minutes": []}
+    d = os.path.join(ROOT, "new")               # (a run sent while another of these is busy fetching: written down for itself, so nobody writes over it)
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if f[:-5] not in s["runs"]:
+            s["runs"][f[:-5]] = json.load(open(os.path.join(d, f)))
+    return s
 
 
 def save(s):
@@ -113,7 +120,7 @@ def send(s, todo=None, per=PER):
         return False
     some = todo[:per * 250]                   # (a run may have 256 jobs)
     shards = -(-len(some) // per)
-    k = 1 + max([int(i[1:]) for i in s["runs"]] or [0])
+    k = 1 + max([int(i[1:]) for i in s["runs"] if i[0] == "F"] or [0])
     i = f"F{k:02d}"
     open(os.path.join(TREE, "film", "now.txt"), "w", newline="\n").write("".join(f"{a} {t:.6f}\n" for a, t in some))
     os.makedirs(os.path.join(TREE, "farm"), exist_ok=True)
@@ -137,6 +144,32 @@ def send(s, todo=None, per=PER):
     save(s)
     print("sent", i, len(some), "pictures in", shards, "jobs,", some[0][0], "to", some[-1][0], "run", rid, flush=True)
     return True
+
+
+def beside(machines="8", most="3500", per="34"):
+    """A second run, from the other checkout's branch (farm/film: nothing there waits for anything), the same film."""
+    import farm
+
+    d = sh("git", "diff", "--name-only", "HEAD", "farm/film", "--", "film").stdout.split()
+    if [x for x in d if x != "film/now.txt"]:
+        raise SystemExit("the film's source is not the same in both checkouts: " + " ".join(d[:9]))
+    s = load()
+    f = [r for r in s["runs"].values() if not r.get("back")][-1]
+    done, when = have(), dict(wanted())
+    way = [f"n{round(k / 60 * 1000):05d}" for k in range(240, 0, -1)]
+    some = [n for n in way if n not in done] + [n for n in f["names"][::-1] if n not in done][: int(most)]
+    when.update({f"n{round(k / 60 * 1000):05d}": -k / 60 for k in range(240, 0, -1)})
+    i = "B%02d" % (1 + sum(x[0] == "B" for x in s["runs"]))
+    n = -(-len(some) // int(per))
+    if n > 250:
+        raise SystemExit(f"{n} jobs: too many for one run")
+    open(os.path.join(HERE, "..", "film", "now.txt"), "w", newline="\n").write("".join(f"{a} {when[a]:.6f}\n" for a in some))
+    os.environ["MOST"] = machines
+    farm.send(i, n, f"{HOW} most={MINUTES} per={per} plan=film/now.txt")
+    rid = farm.run_of(i)
+    os.makedirs(os.path.join(ROOT, "new"), exist_ok=True)
+    json.dump(dict(run=rid, sent=time.time(), names=some, first=some[0], last=some[-1], per=int(per), got=[]), open(os.path.join(ROOT, "new", i + ".json"), "w"))
+    print("sent", i, len(some), "pictures in", n, "jobs, run", rid, flush=True)
 
 
 def fetch(s, i, names):
@@ -236,10 +269,10 @@ def step(n="12"):
         time.sleep(180)
 
 
-def stop():
+def stop(only=None):
     s = load()
     for i, r in s["runs"].items():
-        if not r.get("back"):
+        if not r.get("back") and only in (None, i):
             print(i, sh("gh", "run", "cancel", str(r["run"]), "--repo", REPO).stdout.strip() or "asked to stop")
 
 
