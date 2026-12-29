@@ -1,5 +1,6 @@
-// The story film's small sums, checked by themselves (no browser, a second to run): the living rest,
-// what is shown between two pictures, the road from scroll to seconds, the counters, the timeline.
+// The story film's small sums, checked by themselves (no browser, a few seconds to run): the living rest,
+// what is shown between two pictures, the road from scroll to seconds, the film going by itself, the
+// counters, the timeline.
 //
 // usage: node tools/qa/film-units.mjs [public/story/film.json]     (Node 22.15 or later)
 // PASS or FAIL for each; exits 1 on a FAIL.
@@ -8,10 +9,29 @@ import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-// (The site's own modules leave the ending off their imports, and call the project's folder "@".)
+// (The site's own modules leave the ending off their imports, and call the project's folder "@". And what scrolls the
+// page is a few lines of its own here: there is no page.)
 const root = new URL("../../", import.meta.url);
+const LENIS = `export default class {
+  scroll = 0; targetScroll = 0; velocity = 0; now = 0; go = null;
+  start() {} stop() {} destroy() {}
+  scrollTo(y, { immediate, duration = 1, easing = (t) => t, onComplete } = {}) {
+    this.targetScroll = y;
+    this.go = immediate ? null : { a: this.scroll, b: y, t0: this.now, ms: duration * 1000, easing, done: onComplete };
+    if (immediate) this.scroll = y;
+  }
+  raf(now) {
+    this.now = now;
+    const { go } = this;
+    if (!go) return;
+    const k = Math.min(1, (now - go.t0) / go.ms);
+    this.scroll = go.a + (go.b - go.a) * go.easing(k);
+    if (k >= 1) { this.go = null; go.done?.(); }
+  }
+}`;
 registerHooks({
   resolve(name, from, next) {
+    if (name === "lenis") return { url: `data:text/javascript,${encodeURIComponent(LENIS)}`, shortCircuit: true };
     const to = name.startsWith("@/") ? new URL(name.slice(2), root) : /^\.\.?\//.test(name) && from.parentURL ? new URL(name, from.parentURL) : null;
     if (to && existsSync(fileURLToPath(to.href + ".ts"))) return { url: to.href + ".ts", shortCircuit: true };
     return next(name, from);
@@ -27,9 +47,12 @@ const { Creep, CREEP_REACH, CREEP_WAIT, LEAN, Lean, share } = await film("film/c
 const { Curve, road } = await film("film/curve");
 const { Reel } = await film("film/reel");
 const { STRAIGHT, Sway } = await film("film/sway");
-const { COUNTS, SECONDS, at, minuteAt } = await film("film/script");
+const { COUNTS, SECONDS, at, at: putAt, minuteAt } = await film("film/script");
 const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
-const { CARDS, FACT_DELAY, FILM_LEN, RESTS, SPANS, cardOn, dwellAt, journey, said, travelDuration } = await film("timeline");
+const { Beat, Ride } = await film("film/ride");
+const { Clock } = await film("film/clock");
+const { film: state } = await film("store");
+const { CARDS, CUTS: SHOT, ENDS, FACT_DELAY, FILM_LEN, LETS_GO, LET_GO, RESTS, SPANS, byNight, cardOn, dwellAt, played, said, secondsAt, travelDuration } = await film("timeline");
 const { CHAPTERS, DOOR } = await import(new URL("content/story.ts", root).href);
 
 let fails = 0;
@@ -78,6 +101,29 @@ const DT = 1 / 60;
   let past = 0;
   for (let i = 0; i < 1200; i++) past = Math.max(past, e.step(DT, false, 1, 50, 50, 0.011));
   ok(Math.abs(e.x - 0.011) < 1e-6 && past < 0.0111, "at a still it stands on the still's own picture");
+  // By day the film goes on by itself after a while, wherever the drift is just then: it takes that up, and never runs backwards.
+  let back = 0, least = 1, left = 0;
+  for (let hold = 1.8; hold < 14; hold += 0.4) {
+    const g = new Creep();
+    let x = 0, t0 = 0, pace = 0;
+    for (let i = 0; i < hold * 60; i++) x = g.step(DT, false);
+    const own = Math.min(0, g.v);
+    for (let i = 0; i < 180; i++) {
+      const k = Math.min(1, (i * DT) / 1.2);
+      const v = 1.2 * k * k * (3 - 2 * k);
+      t0 += v * DT;
+      pace = v;
+      const y = t0 + g.step(DT, pace > 0.03, 1, Infinity, Infinity, null, pace);
+      // (The breath may just be on its way back, a fifth of a second of film a second at most: it is never more than that.)
+      if (pace > 0.03) {
+        back = Math.min(back, (y - x) / DT - own);
+        if (k >= 1) least = Math.min(least, (y - x) / DT / v);
+      }
+      x = y;
+    }
+    left = Math.max(left, Math.abs(g.x));
+  }
+  ok(back > -0.02 && left < 0.02 && least > 0.35, `the film goes on by itself, wherever the drift is: it takes that up without ever going back for it (${Math.abs(back).toFixed(3)}); after three seconds ${left.toFixed(3)} s is left of it, and under way the picture never goes slower than ${(least * 100).toFixed(0)}% of the film`);
 }
 {
   // The picture leans by itself, as if whoever holds the camera breathed; and is straight again soon after it moves on.
@@ -268,6 +314,15 @@ const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", roo
   ok(odd.before === 4 && odd.frame(-4) === 48 && odd.frame(0) === 288 && Math.abs(odd.length - 9599 / 60) < 1e-9, "a way in of four seconds: what stands before it to fill the groups is never shown");
   ok(Math.abs(r.length - 9599 / 60) < 1e-9 && r.t(FILM_LEN) <= r.length, "and the film is as long as without it");
   ok(Math.abs(r.focusX(-3.2) - 0.6) < 1e-9 && Math.abs(r.focusX(0) - 0.5) < 1e-9 && r.focusX(-1.6) < 0.6 && r.focusX(-1.6) > 0.5, "what stays in view goes over from the start screen's to the film's");
+  // Words in the picture on a phone held upright (it sees 39% of the width): whole while they are read, and nothing jumps.
+  const phone = 0.394;
+  const wide = (t) => r.width(t, phone);
+  let leap = 0;
+  for (let t = -4; t < 160; t += 1 / 60) leap = Math.max(leap, Math.abs(wide(t + 1 / 60) - wide(t)));
+  ok([0, 5, 8.4, 9.2].every((t) => wide(t) > 0.559) && [102.8, 103.617, 104].every((t) => wide(t) > 0.479), "the board and the phone's headline have the width they need");
+  ok([-4, 11, 60, 101.4, 105.5, 159].every((t) => Math.abs(wide(t) - phone) < 1e-9) && leap < 0.0035, `and before and after them the crop is the usual one (at most ${(leap * 100).toFixed(2)}% of the width from one picture to the next)`);
+  ok([0, 8.4, 103.617].every((t) => r.width(t, 0.9) === 0.9) && r.width(8.4, 0.5) > 0.559, "a window that sees enough of it never changes");
+  ok(Math.abs(new Reel({ ...base, whole: [[50, 52, 0.6]] }).width(51, phone) - 0.6) < 1e-9 && new Reel({ ...base, whole: [] }).width(8.4, phone) === phone, "a film's own list of them counts instead");
   ok(r.deep(-1) === 0 && r.deep(3) === 1 && new Reel({ ...base, deep: true }).deep(-1) === 1 && new Reel({ ...base, lead: 0 }).deep(0) === 1, "what needs the depth waits for the pictures that have it");
 }
 if (doc) {
@@ -279,6 +334,147 @@ if (doc) {
     const off = said.rest.items.map(([f]) => Math.min(...at.map((x) => Math.abs(x - f))));
     ok(Math.max(...off) <= 0.51, `${off.length} stills, each of the picture the film stands on (at most ${Math.max(...off).toFixed(2)} of a picture off)`);
   }
+}
+
+/* ---- the film going by itself ---- */
+/** A film of this story's length, so many pictures a second. */
+const reelOf = (fps, lead = 4) => new Reel({
+  v: 1, id: "", fps, frames: (160 + lead) * fps + 1, lead: lead * fps, size: [1920, 1080], coded: [1920, 1152], map: [...SPANS.map((s, i) => [s.P0, SHOT[i]]), [FILM_LEN, SHOT[SPANS.length]]],
+  focus: [[0, 0.5, 0.5]], lamp: [[0, 1]], dust: [[0, 1]], parallax: [[0, 1]], creep: [[0, 1]], paper: [29.15, FILM_LEN], streams: [],
+});
+{
+  // From one second to another: gently off, a second in a second, gently in, and just as long as the timeline says.
+  let jerk = 0, off = 0, late = 0;
+  for (const [a, b, pace, sets, lands] of [[8.4, 12.0167, 1, 600, 600], [81.4, 85.65, 1, 1200, 600], [0, 8.4, 1, 0, 600], [30, 34, 0.5, 600, 600], [50, 50.2, 1, 600, 600]]) {
+    const r = new Ride(a, b, pace, sets, lands);
+    let was = a, v = r.speed(0);
+    for (let ms = 1; ms <= r.ms + 50; ms++) {
+      const t = r.at(ms);
+      const nv = (t - was) * 1000;
+      if (nv < -1e-9 || nv > pace * 1.0001) off++;
+      if (Math.abs(nv - (r.speed(ms) + r.speed(ms - 1)) / 2) > 0.004) off++;
+      jerk = Math.max(jerk, Math.abs(nv - v) / pace / (1000 / 60) ** -1);
+      [was, v] = [t, nv];
+    }
+    late = Math.max(late, Math.abs(was - b), Math.abs(r.ms - ((b - a) / pace) * 1000 - (sets + lands) / 2));
+  }
+  ok(!off && late < 1e-9 && jerk < 0.045, `it sets off and lands softly (at most ${(jerk * 100).toFixed(1)}% of its speed more from one frame to the next), runs at just its pace, and is there on time`);
+}
+{
+  // Held to whole pictures, whatever the screen.
+  const rows = [];
+  for (const [fps, hz, n] of [[60, 60, 1], [60, 59.94, 1], [60, 60.05, 1], [60, 119.88, 2], [60, 240, 4], [60, 30, 1], [30, 59.94, 2], [60, 75, 0], [60, 90, 0], [60, 144, 0], [60, 50, 0]]) {
+    const b = new Beat(fps);
+    let x = 0.37, on = 0, all = 0, most = 0, seed = 1, shook = 0;
+    for (let i = 0; i < hz * 20; i++) {
+      // (The browser's own clock trembles a little; and now and then a refresh is missed.)
+      seed = (seed * 16807) % 2147483647;
+      const shakes = (seed / 2147483647 - 0.5) * 3e-4;
+      const dt = (i % 137 === 136 ? 2 : 1) / hz + shakes - shook;
+      shook = shakes;
+      b.tick(dt);
+      const k = b.trim(x);
+      most = Math.max(most, Math.abs(k));
+      x += dt * fps * (1 + k);
+      if (i > hz * 4) {
+        all++;
+        if (n && Math.abs(x * n - Math.round(x * n)) / n < 0.03) on++;
+      }
+    }
+    rows.push([fps, hz, n, on / all, most]);
+  }
+  ok(rows.every(([, , n, on, most]) => (n ? on > 0.99 && most <= 0.01 : most === 0)), `by itself it shows whole pictures: ${rows.filter((r) => r[2]).map(([fps, hz, , on]) => `${(on * 100).toFixed(0)}% at ${hz} Hz${fps === 60 ? "" : ` of a film of ${fps}`}`).join(", ")}, going at most ${(Math.max(...rows.map((r) => r[4])) * 100).toFixed(1)}% faster or slower for it; at 50, 75, 90 and 144 Hz it is left alone`);
+}
+{
+  // The page's own clock, without a page: the way in, the opening, Play, and on to the end.
+  const stage = { addEventListener() {}, removeEventListener() {} };
+  globalThis.window = { ...stage, innerWidth: 1440, innerHeight: 900, scrollY: 0 };
+  globalThis.document = { querySelector: () => null };
+  const sim = { now: 5000 };
+  Object.defineProperty(performance, "now", { value: () => sim.now, configurable: true });
+  const go = (hz, fps = 60, miss = 0) => {
+    Object.assign(state, { P: 0, Ps: 0, playing: false, scrub: false, wait: 0, started: true, ready: true, reduced: false });
+    const reel = reelOf(fps);
+    const clock = new Clock();
+    clock.show(reel);
+    clock.start(stage, true);
+    let seed = 1, way = null;
+    const next = () => {
+      seed = (seed * 16807) % 2147483647;
+      const dt = (1 + (seed / 2147483647 < miss ? 1 + (seed % 2) : 0)) / hz;
+      sim.now += dt * 1000;
+      clock.beat.tick(dt);
+      if (way === null) clock.update(Math.min(0.05, dt), sim.now);
+      else if ((way += dt * (1 + clock.beat.trim(reel.frame(way)))) >= 0) {
+        clock.roll(RESTS[1], way, sim.now);
+        way = null;
+        clock.update(Math.min(0.05, dt), sim.now);
+      }
+      return { ms: sim.now, dt, t: way ?? reel.t(clock.Ps), P: clock.P, Ps: clock.Ps };
+    };
+    // (Behind the door.)
+    for (let i = 0; i < 90; i++) clock.beat.tick(1 / hz);
+    way = -4;
+    return { clock, reel, next };
+  };
+  const rows = [];
+  for (const [hz, miss] of [[60, 0], [59.94, 0], [120, 0], [60, 0.03], [30, 0]]) {
+    const { clock, reel, next } = go(hz, 60, miss);
+    const n = hz > 100 ? 2 : 1;
+    let was = { t: -4 }, v = 1, back = 0, jerk = 0, fast = 0, on = 0, steady = 0, seam = 0;
+    const see = (s) => {
+      const nv = (s.t - was.t) / s.dt;
+      back = Math.min(back, s.t - was.t);
+      fast = Math.max(fast, nv);
+      if (Math.abs(s.t) < 0.1) seam = Math.max(seam, Math.abs(nv - 1));
+      if (Math.abs(s.dt - 1 / hz) < 1e-6 && Math.abs((was.dt ?? s.dt) - s.dt) < 1e-6) jerk = Math.max(jerk, Math.abs(nv - v) / (s.dt * 60));
+      if (nv > 0.985) {
+        steady++;
+        const x = reel.frame(s.t) * n;
+        if (Math.abs(x - Math.round(x)) < 0.03 * n) on++;
+      }
+      [was, v] = [s, nv];
+    };
+    const t0 = sim.now;
+    while (clock.itself || was.t < 8) see(next());
+    const opens = (sim.now - t0) / 1000;
+    for (let i = 0; i < 2 * hz; i++) see(next());
+    clock.play();
+    const t1 = sim.now;
+    while (state.playing) see(next());
+    const plays = (sim.now - t1) / 1000;
+    const want = (played(FILM_LEN) - played(RESTS[1])) / 1000 - dwellAt(RESTS[1]) + 0.6;
+    rows.push({ hz, miss, opens, plays, off: Math.abs(plays - want), back, fast, jerk, seam, on: on / steady, end: reel.t(clock.Ps) });
+  }
+  const say = (f) => rows.map(f).join(", ");
+  ok(rows.every((r) => Math.abs(r.opens - 12.7) < 0.12 && r.seam < 0.012), `the way in goes over into the film without a seam (${say((r) => `${(r.seam * 100).toFixed(1)}%`)} of its speed at most), and the board stands after ${say((r) => r.opens.toFixed(2))} s`);
+  ok(rows.every((r) => r.back > -1e-7 && r.fast < 1.012 && r.jerk < 0.046 && Math.abs(r.end - 160) < 1e-6), `then it plays to the end, never back, never faster than it was shot (${say((r) => r.fast.toFixed(3))}), and softly (${say((r) => `${(r.jerk * 100).toFixed(1)}%`)})`);
+  // (Each rest and each ride ends with a frame.)
+  ok(rows.every((r) => r.off < 0.2 + (2 * RESTS.length) / r.hz), `in ${say((r) => r.plays.toFixed(1))} s, however many pictures the machine leaves out (at ${say((r) => `${r.hz} Hz${r.miss ? " with every thirtieth missed" : ""}`)})`);
+  ok(rows.every((r) => r.on > 0.97), `whole pictures on its way: ${say((r) => `${(r.on * 100).toFixed(1)}%`)}`);
+  // Stopped, by Pause or by a hand, wherever it is: it runs out, and never comes back for it.
+  let most = 0, least = 0, soft = 0, stood = 0;
+  for (let k = 0; k < 40; k++) {
+    const { clock, reel, next } = go(60);
+    let s = next();
+    while (clock.itself || s.t < 8) s = next();
+    clock.play();
+    for (let i = 0; i < 36 + 90 + k * 13; i++) s = next();
+    const from = s.t;
+    if (k % 2) clock.halt();
+    else clock.touched();
+    let v = null;
+    for (let i = 0; i < 66; i++) {
+      const o = next();
+      const nv = (o.t - s.t) * 60;
+      least = Math.min(least, nv);
+      if (v !== null) soft = Math.max(soft, Math.abs(nv - v));
+      [s, v] = [o, nv];
+    }
+    most = Math.max(most, s.t - from);
+    if (k % 2) stood = Math.max(stood, Math.abs(v));
+  }
+  ok(least > -0.03 && most < 0.62 && soft < 0.08 && stood < 0.08, `stopped anywhere it runs out (at most ${most.toFixed(2)} s of film) and stands, never back for it (${least.toFixed(3)} s a second; ${soft.toFixed(3)} from one frame to the next; ${stood.toFixed(3)} after a second)`);
 }
 
 /* ---- the counters ---- */
@@ -364,6 +560,17 @@ if (doc) {
   ok(long === "five" && ms <= 300000 && DOOR.kicker.includes(`${long}-minute`), `it plays by itself in ${(ms / 60000).toFixed(2)} minutes, and says so at the start ("${DOOR.kicker}")`);
 }
 
+/* ---- "Let go of the wheel." ---- */
+{
+  // By night it stands when the reader stops; from the open hands on it goes on by itself.
+  const i = RESTS.indexOf(LET_GO);
+  const card = CARDS.find((c) => c.id === "turn" && c.part === "main");
+  ok(i > 0 && !byNight(LET_GO) && byNight(RESTS[i - 1]) && card && cardOn(card, LET_GO), `it goes on by itself from the rest where "${said(CHAPTERS.find((c) => c.id === "turn"), "main").title}" stands (${LET_GO}), and from none before it`);
+  let ms = LETS_GO * 1000;
+  for (let k = i; k < RESTS.length - 1; k++) ms += (k > i ? dwellAt(RESTS[k]) * 1000 : 0) + travelDuration(RESTS[k], RESTS[k + 1]);
+  ok(RESTS.slice(i, -1).every((r) => dwellAt(r) > 1.5), `every rest after it has a time of its own; to the end of the film it takes ${(ms / 60000).toFixed(2)} minutes`);
+}
+
 /* ---- time to read, when it plays by itself ---- */
 {
   // Where the film is, sixty times a second, from rest to rest.
@@ -371,8 +578,8 @@ if (doc) {
   for (let i = 0; i < RESTS.length - 1; i++) {
     const [a, b] = [RESTS[i], RESTS[i + 1]];
     for (let k = 0; k < dwellAt(a) * 60; k++) at.push(a);
-    const ms = travelDuration(a, b);
-    for (let k = 0; k < (ms / 1000) * 60; k++) at.push(a + (b - a) * journey(k / ((ms / 1000) * 60), ms));
+    const r = new Ride(secondsAt(a), secondsAt(b), 1, ENDS, ENDS);
+    for (let k = 0; k * 1000 < r.ms * 60; k++) at.push(putAt(r.at((k * 1000) / 60)));
   }
   const secs = (a, b) => at.filter((p) => p >= a && p < b).length / 60;
   const words = (s = "") => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;

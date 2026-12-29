@@ -1,4 +1,4 @@
-import { SPANS } from "../timeline";
+import { CUTS, SPANS } from "../timeline";
 
 /**
  * THE FILM'S BEATS, in seconds of film: when each thing in the picture
@@ -6,9 +6,6 @@ import { SPANS } from "../timeline";
  * score plays to them and the counters count by them. `at` puts a second of
  * film where it stands in the scroll.
  */
-
-/** The second each chapter starts at (timeline.ts SPANS has the same cuts in screens), and the film's last. */
-const CUTS = [0, 14, 29, 44, 58, 68, 79, 98, 108, 120, 131, 143, 156, 160];
 
 /** A second of film, in screens of scroll: straight from cut to cut, as film.json's map is. */
 export function at(t: number): number {
@@ -22,6 +19,18 @@ export function at(t: number): number {
 export const LAMPS_ON = { from: 0.91, to: 2.51, count: 11 };
 /** ...and the empty board wakes: a wave of flaps runs over it from the left (seconds before the film's own nought). */
 export const BOARD_WAKES = { from: 1.75, to: 0.35 };
+
+/**
+ * Words that belong to the picture, and how much of its width they need: from when to when (seconds of film), 0..1. A
+ * phone held upright sees two fifths of it; there the picture stands less tall for so long, and shows them whole
+ * (reel.ts, `width`). A film may bring its own (film.json `whole`).
+ */
+export const WHOLE: [from: number, to: number, share: number][] = [
+  // The board: The quiet leak.
+  [-0.6, 9.2, 0.56],
+  // The phone, close: Decks built to last.
+  [102.8, 104, 0.48],
+];
 
 export const SECONDS = {
   // THE WEBSITE: a phone for a gate, a page that will not load.

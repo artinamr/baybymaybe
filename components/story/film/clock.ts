@@ -1,10 +1,16 @@
 import Lenis from "lenis";
-import { FILM_LEN, RESTS, capAt, dwellAt, journey, travelDuration } from "../timeline";
+import { ENDS, FILM_LEN, LETS_GO, LET_GO, RESTS, capAt, dwellAt, paceFrom } from "../timeline";
 import { events, film } from "../store";
 import { spring } from "./ease";
+import type { Reel } from "./reel";
+import { Beat, Ride } from "./ride";
 
-/** How closely the film follows the page. */
+/** How closely the film follows the page; and a hand that pulls it along the line on the bar. */
 const WEIGHT = 4.2;
+const PULL = 6;
+/** Milliseconds from Play to its setting off; and how gently it goes on by itself out of the open hands. */
+const TAKES = 600;
+const GENTLY = 1200;
 
 /**
  * THE FILM'S CLOCK. The page scrolls (Lenis smooths the wheel); P is how many
@@ -15,12 +21,16 @@ const WEIGHT = 4.2;
  * kept no more than a short lead ahead of the film, so when you stop, the
  * film coasts a moment and stops too (you steer it; it keeps its pace).
  * Rest a moment and it settles on the nearest composed
- * frame (biased the way you were going). Press play and it runs like a film:
+ * frame (biased the way you were going). Press play and it runs like a film, in
+ * its own time (ride.ts: a second of it in a second, on the screen's own beat):
  * it travels from one composed frame to the next and holds on each long
  * enough to read; press pause and it stands on the very picture you stopped it
  * at. The arrow keys, space and page keys step between frames (while it plays,
- * space is pause); a drag on the picture scrolls it. Any input of yours stops
- * the playing.
+ * space is pause); a drag on the picture scrolls it, and the line on the bar can
+ * be taken anywhere, as a scrollbar can (seek.ts). Any input of yours stops the
+ * playing.
+ * By night it stands when you stop. From "Let go of the wheel." on it goes on by
+ * itself when you do (`goes`): that is what the film is about, felt in the hand.
  * (The way in from the start screen plays by itself: until it is over the page
  * is held, and then the film goes on from it at the speed it had.)
  * When the footage can't keep up, the picture asks the clock to wait a little
@@ -34,7 +44,18 @@ export class Clock {
   private cap = capAt(0);
   private lastInput = -1e9;
   private dir = 1;
-  private auto: { phase: "hold" | "move"; t0: number; from: number; to: number; dur: number; until: number } | null = null;
+  /** What scroll and seconds are to each other (run.ts gives it, once it is there), and the screen's beat. */
+  private reel: Reel | null = null;
+  beat: Beat | null = null;
+  /** The film goes by itself (it plays, or opens): it is on its way since `off`... */
+  private ride: Ride | null = null;
+  private off = 0;
+  /** ...or stands at this second of film, until then; and it sets off from there so gently (milliseconds). */
+  private here = 0;
+  private until = 0;
+  private sets = ENDS;
+  /** How far the film still is from that (seconds of it): it comes to it from wherever it was. */
+  private late = { x: 0, v: 0 };
   private gliding = false;
   private drag: { y: number; moved: boolean } | null = null;
   private touching = false;
@@ -42,15 +63,41 @@ export class Clock {
   private top = 0;
   /** The way in is playing: nothing moves the page. */
   private held = false;
+  /** The line on the bar is in a hand. (Once that lets go, the film may still be on its way: `film.scrub`.) */
+  private gripped = false;
+  /** The film runs faster than it is ever played, as only that line can make it: nothing in it can be read, or heard. */
+  racing = false;
+  /** Where it was sent, while it is on its way there. */
+  goal: number | null = null;
   /** ...and the film goes on from it by itself, as far as its first composed frame. */
   private opening = false;
   /** Somebody has moved the film, by whatever means there is. */
   used = false;
   /** The reader paused it on its way from one composed frame to the next: it stands right there until they move it. */
   halted = false;
+  /** ...and a pause of their own is one: it never goes on by itself again, until they press Play. */
+  private paused = false;
+  /** By day: the composed frame it stands on with nobody holding it, and until when. */
+  private stood: { at: number; until: number } | null = null;
+  /** What a part of the picture is, is being read (its label is open): the film waits. */
+  reading = false;
+  private last = 0;
 
-  /** `settles`: at rest it goes on to the nearest composed frame (look-dev: it stays where it was put). */
-  constructor(private settles = true) {}
+  /** `settles`: at rest it goes on to the nearest composed frame. `alone`: from the open hands on, by itself to the end. (Look-dev: it stays where it was put.) */
+  constructor(
+    private settles = true,
+    private alone = true
+  ) {}
+
+  /** The film it is to run. */
+  show(reel: Reel) {
+    this.reel = reel;
+    this.beat = new Beat(reel.doc.fps);
+  }
+  /** Nobody moves it: it plays, or opens. */
+  get itself() {
+    return film.playing || this.opening;
+  }
 
   /** Behind the door: what scrolls the page, made and held. (It measures the whole page: not in the click that starts the film.) */
   prepare() {
@@ -70,13 +117,7 @@ export class Clock {
     this.prepare();
     this.held = held;
     if (!held) this.lenis!.start();
-    const touched = () => {
-      if (this.held) return;
-      this.lastInput = performance.now();
-      this.gliding = this.opening = this.halted = false;
-      this.used = true;
-      if (film.playing) this.pause();
-    };
+    const touched = () => this.touched();
     const wheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) > 0.5) this.dir = Math.sign(e.deltaY);
       touched();
@@ -90,9 +131,10 @@ export class Clock {
       this.lastInput = performance.now();
     };
     const key = (e: KeyboardEvent) => {
-      if (!film.started || this.held || this.P > FILM_LEN + 0.2) return;
+      // (With another key held down they are the browser's: back, find, print.)
+      if (!film.started || this.held || this.P > FILM_LEN + 0.2 || e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.closest("input, textarea, select, dialog") || t.isContentEditable)) return;
+      if (t && (t.closest("input:not(.st-seek), textarea, select, dialog") || t.isContentEditable)) return;
       const space = e.key === " " && !t?.closest("button, a");
       if (space && film.playing) {
         e.preventDefault();
@@ -158,32 +200,56 @@ export class Clock {
     });
   }
 
+  /** The reader has done something: whatever the film was doing by itself is over. */
+  touched() {
+    if (this.held) return;
+    this.lastInput = performance.now();
+    this.gliding = this.opening = this.halted = false;
+    this.ride = null;
+    this.used = true;
+    this.stood = this.goal = null;
+    if (film.playing) this.pause();
+  }
+
   /**
-   * The way in is over: the film goes on from its first picture, at the speed the way in had (`v` screens a
-   * second), to its first composed frame, at about its own pace all the way. Nothing stops or starts on the seam.
+   * The line on the bar, taken hold of: the page goes where the hand is, and the film after it, on a spring as ever (a
+   * little tighter) but with no ceiling, for here the reader says where to, not how fast. (`press`: they have just put a finger
+   * on it. Far from where the film is, it cuts there, as it does to a chapter.)
    */
-  roll(to: number, v: number) {
-    const lenis = this.lenis;
-    if (!lenis || !this.held) return;
+  hold(P: number, press = false) {
+    const { lenis } = this;
+    if (!lenis || this.held) return;
+    this.touched();
+    const to = Math.min(FILM_LEN, Math.max(0, P));
+    if (Math.abs(to - this.P) > 0.001) this.dir = Math.sign(to - this.P);
+    lenis.scrollTo(this.y(to), { immediate: true, force: true });
+    this.P = to;
+    if (press && Math.abs(to - this.Ps) > 3) {
+      this.sp.x = to;
+      this.sp.v = 0;
+    }
+    this.gripped = film.scrub = true;
+  }
+  /** ...and let go of: it settles as it does after any scroll. */
+  free() {
+    if (this.gripped) this.lastInput = performance.now();
+    this.gripped = false;
+  }
+
+  /**
+   * The way in is over: the film goes on from it (it is so many seconds `past` its first picture) as if nothing had
+   * happened, to its first composed frame. Nothing stops or starts on the seam.
+   */
+  roll(to: number, past: number, now: number) {
+    const { lenis, reel } = this;
+    if (!lenis || !reel || !this.held) return;
     this.held = false;
     lenis.start();
-    // (The page a little ahead of the film, as it is whenever the film runs.)
-    const from = Math.min(to * 0.5, (2 * v) / WEIGHT);
-    lenis.scrollTo(this.y(from), { immediate: true, force: true });
-    this.P = from;
-    this.sp.x = this.Ps = 0;
-    this.sp.v = v;
-    const far = to - from;
-    const duration = Math.min(12, Math.max(1, (1.1 * far) / v));
-    const s = (v * duration) / far;
+    this.ride = new Ride(0, this.whole(to), 1, 0);
+    this.off = now - past * 1000;
+    this.late.x = this.late.v = 0;
     this.gliding = this.opening = true;
-    lenis.scrollTo(this.y(to), {
-      duration,
-      easing: (t: number) => s * t * (1 - t) * (1 - t) + t * t * (3 - 2 * t),
-      force: true,
-      onComplete: () => (this.gliding = this.opening = false),
-    });
-    this.lastInput = performance.now();
+    this.lastInput = now;
   }
 
   /** The film's track: where it starts on the page, and how tall a screen is. */
@@ -213,12 +279,47 @@ export class Clock {
   /** Once per frame (`now`: the frame's own time, in milliseconds). */
   update(dt: number, now: number) {
     const lenis = this.lenis;
+    // (While the page was away, in another tab or held up, no time went by for the film.)
+    const lost = this.last ? now - this.last - dt * 1000 : 0;
+    this.last = now;
+    if (lost > 100) {
+      this.lastInput += lost;
+      this.off += lost;
+      this.until += lost;
+      if (this.stood) this.stood.until += lost;
+    }
     if (lenis) lenis.raf(now);
-    const scrollY = lenis ? lenis.scroll : window.scrollY;
-    this.P = Math.max(0, (scrollY - this.top) / film.vh);
+    if (this.itself) this.runs(dt, now);
+    else this.follows(dt, now);
+    this.Ps = this.sp.x;
+    const most = capAt(this.Ps);
+    const speed = Math.abs(this.sp.v);
+    if (film.scrub && !this.gripped && speed <= most && Math.abs(this.P - this.Ps) < 0.35) film.scrub = false;
+    this.racing = film.scrub && speed > (this.racing ? 1.1 : 1.6) * most;
+    if (this.goal !== null && !this.gliding && Math.abs(this.goal - this.Ps) < 0.01) this.goal = null;
+    // The page keeps a short lead on the film: scroll on past it and the page
+    // is held there, so the film never has a long way to catch up when you
+    // stop (a finger on the screen scrolls natively; the lead is kept after).
+    if (lenis && !this.gliding && !film.playing && !this.touching && !film.scrub) {
+      const lead = Math.min(1.0, Math.max(0.12, FILM_LEN - 0.7 - this.Ps));
+      if (this.P > this.Ps + lead) {
+        this.P = this.Ps + lead;
+        lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
+      } else if (this.P < this.Ps - lead) {
+        this.P = this.Ps - lead;
+        lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
+      }
+    }
+    this.goes(now);
+    film.P = this.P;
+    film.Ps = this.Ps;
+  }
 
-    if (film.playing && this.auto) this.play_(now, dt);
-    else if (this.settles && !this.halted && !film.playing && lenis && film.started && !this.gliding && !this.touching && !this.drag?.moved && now - this.lastInput > 1150 && this.P < FILM_LEN - 0.02) {
+  /** The film goes where the page is scrolled to, with a weight of its own; and once that rests, to the nearest composed frame. */
+  private follows(dt: number, now: number) {
+    const { lenis } = this;
+    this.P = Math.max(0, ((lenis ? lenis.scroll : window.scrollY) - this.top) / film.vh);
+    if (this.settles && !this.halted && lenis && film.started && !this.gliding && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > 1150 && this.P < FILM_LEN - 0.02) {
       // At rest (and nothing holds the picture): settle on the nearest composed frame, biased the way you were going.
       const v = Math.abs(lenis.velocity ?? 0);
       if (v < 0.4) {
@@ -235,11 +336,15 @@ export class Clock {
       }
     }
 
-    // The film follows the scroll with weight, no faster than its ceiling; a big jump cuts.
+    // It follows no faster than its ceiling; a big jump cuts. (Taken along the line on the bar it neither cuts nor
+    // has a ceiling, until it is where the hand is; then that comes down again, gently.)
     const target = Math.min(this.P, FILM_LEN + 0.5);
-    if (film.reduced || Math.abs(target - this.sp.x) > 2.5) {
+    if (film.reduced || (!film.scrub && Math.abs(target - this.sp.x) > 2.5)) {
       this.sp.x = target;
       this.sp.v = 0;
+    } else if (film.scrub) {
+      spring(this.sp, target, PULL, dt);
+      this.cap = Math.max(capAt(this.sp.x), Math.abs(this.sp.v));
     } else {
       const x0 = this.sp.x;
       spring(this.sp, target, WEIGHT, dt);
@@ -253,22 +358,22 @@ export class Clock {
         this.sp.v = sg * vmax;
       }
     }
-    this.Ps = this.sp.x;
-    // The page keeps a short lead on the film: scroll on past it and the page
-    // is held there, so the film never has a long way to catch up when you
-    // stop (a finger on the screen scrolls natively; the lead is kept after).
-    if (lenis && !this.gliding && !film.playing && !this.touching) {
-      const lead = Math.min(1.0, Math.max(0.12, FILM_LEN - 0.7 - this.Ps));
-      if (this.P > this.Ps + lead) {
-        this.P = this.Ps + lead;
-        lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
-      } else if (this.P < this.Ps - lead) {
-        this.P = this.Ps - lead;
-        lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
-      }
+  }
+
+  /**
+   * "Let go of the wheel." From there on, once it has stood its time on a composed frame and nobody has touched it since,
+   * it goes on by itself. (Never for a reader who asked for less motion, or who paused it.)
+   */
+  private goes(now: number) {
+    const at = RESTS.find((r) => Math.abs(r - this.P) < 0.012) ?? -1;
+    const free = this.alone && film.started && !film.reduced && !film.playing && !this.paused && !this.held && !this.gliding && !this.touching && !this.gripped && !this.drag;
+    if (!free || at < LET_GO || at > FILM_LEN - 0.05 || Math.abs(this.P - this.Ps) > 0.003) {
+      this.stood = null;
+      return;
     }
-    film.P = this.P;
-    film.Ps = this.Ps;
+    if (this.stood?.at !== at) this.stood = { at, until: now + 1000 * (at === LET_GO ? LETS_GO : dwellAt(at)) };
+    if (this.reading) this.stood.until = Math.max(this.stood.until, now + 1000);
+    if (now >= this.stood.until) this.play(true);
   }
 
   /**
@@ -324,15 +429,19 @@ export class Clock {
     this.sp.x = P;
     this.sp.v = 0;
     this.P = this.Ps = P;
-    this.halted = false;
+    this.halted = this.gliding = this.opening = this.gripped = film.scrub = false;
+    this.ride = this.goal = null;
     this.lastInput = performance.now();
+    if (film.playing) this.rests(this.lastInput + TAKES);
   }
 
   goto(P: number) {
     this.pause();
-    this.halted = false;
+    this.halted = this.opening = this.gripped = film.scrub = false;
+    this.ride = null;
     const lenis = this.lenis;
     if (!lenis) return;
+    this.goal = P;
     const d = Math.abs(P - this.P);
     this.gliding = true;
     if (d > 3) {
@@ -351,71 +460,113 @@ export class Clock {
 
   /* ---- playing like a film -------------------------------------------------- */
 
-  play() {
+  /** (`itself`: nobody asked, it has stood long enough. Out of the open hands it comes a little more gently still.) */
+  play(itself = false) {
     if (!this.lenis || film.playing) return;
-    if (this.P >= FILM_LEN - 0.05) this.goto(0);
+    if (this.P >= FILM_LEN - 0.05) this.jump(0);
     film.playing = this.used = true;
-    this.halted = false;
-    const now = performance.now();
-    this.auto = { phase: "hold", t0: now, from: this.P, to: this.P, dur: 0, until: now + 600 };
+    this.halted = this.gripped = film.scrub = false;
+    this.stood = this.goal = null;
+    if (!itself) this.paused = false;
+    // (Asked to play while it opens: it opens, and goes on from there.)
+    if (!this.ride) {
+      this.rests(performance.now() + (itself ? 0 : TAKES));
+      if (itself && Math.abs(this.P - LET_GO) < 0.02) this.sets = GENTLY;
+    }
     events.emit("playing", true);
   }
   pause() {
     if (!film.playing) return;
     film.playing = false;
-    this.auto = null;
-    // (Stopped while it still opens: it runs out where it is.)
-    if (this.opening) {
-      this.gliding = this.opening = false;
-      this.lenis?.scrollTo(this.y(this.P), { immediate: true, force: true });
-      this.lastInput = performance.now();
-    }
+    // (Stopped on its way: the page is as far ahead as the film still runs.)
+    this.ride = null;
+    this.gliding = this.opening = false;
+    this.lastInput = performance.now();
     events.emit("playing", false);
   }
   /** The reader's own pause. (On a composed frame it is the same as any rest.) */
   halt() {
     if (!film.playing) return;
+    // (It is coming to rest already: it does.)
+    const lands = this.ride?.landing(this.last - this.off) ? this.ride : null;
     this.pause();
-    this.halted = !RESTS.some((r) => Math.abs(r - this.P) < 0.02);
+    this.paused = true;
+    this.halted = !lands && !RESTS.some((r) => Math.abs(r - this.P) < 0.02);
+    if (lands) {
+      this.ride = lands;
+      this.gliding = this.opening = true;
+    }
   }
   toggle() {
     if (film.playing) this.halt();
     else this.play();
   }
 
-  private play_(now: number, dt: number) {
-    const a = this.auto!;
-    const lenis = this.lenis!;
-    if (a.phase === "hold") {
-      // (Asked to play while it opens: it opens, and plays on from there.)
-      if (this.opening) a.until = now + dwellAt(this.P) * 1000;
-      if (now < a.until) return;
-      let to = FILM_LEN;
-      for (const r of RESTS) if (r > this.P + 0.02) {
-        to = r;
-        break;
-      }
-      if (this.P >= FILM_LEN - 0.02) {
-        this.pause();
-        return;
-      }
-      a.phase = "move";
-      a.t0 = now;
-      a.from = this.P;
-      a.to = to;
-      a.dur = travelDuration(this.P, to);
+  /** A place in the scroll as a second of film: that of the nearest drawn picture (of the composed frame, if it is at one). */
+  private whole(P: number): number {
+    const { reel } = this;
+    return reel!.time(Math.round(reel!.frame(reel!.t(RESTS.find((r) => Math.abs(r - P) < 0.012) ?? P))));
+  }
+
+  /** By itself from here on: it stands where the film is about to come to rest, until then. */
+  private rests(until: number) {
+    const { reel, sp } = this;
+    if (!reel) return;
+    const x = reel.t(sp.x);
+    const v = sp.v * reel.pace(sp.x);
+    // (As far as it still runs; not all the way to a page that is far ahead.)
+    const runs = (2 * v) / WEIGHT;
+    const page = reel.t(this.P);
+    this.here = this.whole(Math.abs(page - x) < Math.abs(runs) + 0.05 ? this.P : reel.P(x + runs));
+    this.late.x = x - this.here;
+    this.late.v = v;
+    this.ride = null;
+    this.until = until;
+    this.sets = ENDS;
+  }
+
+  /** By itself: the film runs in its own time, and the page goes with it. */
+  private runs(dt: number, now: number) {
+    const { reel, lenis, beat, late } = this;
+    if (!reel || !lenis) return;
+    if (!this.ride && now >= this.until) {
+      const P = reel.P(this.here);
+      if (P >= FILM_LEN - 0.02) return this.pause();
+      const to = RESTS.find((r) => r > P + 0.02) ?? FILM_LEN;
+      this.ride = new Ride(this.here, this.whole(to), paceFrom(P), this.sets);
+      this.off = now;
+      this.sets = ENDS;
     }
-    if (a.phase === "move") {
-      // (The picture is waiting for footage: so does the journey.)
-      a.t0 += dt * 1000 * film.wait;
-      const k = Math.min(1, Math.max(0, (now - a.t0) / a.dur));
-      const P = a.from + (a.to - a.from) * journey(k, a.dur);
-      lenis.scrollTo(this.y(P), { immediate: true, force: true });
-      if (k >= 1) {
-        a.phase = "hold";
-        a.until = now + dwellAt(a.to) * 1000;
+    let t = this.here;
+    let v = 0;
+    let to = t;
+    const { ride } = this;
+    if (ride) {
+      // (The picture is waiting for footage: so does the ride. And it keeps to the screen's beat.)
+      const was = now - dt * 1000 - this.off;
+      this.off += dt * 1000 * (film.wait - beat!.trim(ride.steady(was) ? reel.frame(ride.at(was)) : null, ride.pace));
+      const ms = now - this.off;
+      t = ride.at(ms);
+      v = ride.speed(ms);
+      to = ride.to;
+      if (ms >= ride.ms) {
+        this.ride = null;
+        this.here = to;
+        this.until = now + dwellAt(reel.P(to)) * 1000;
+        if (!film.playing) {
+          this.gliding = this.opening = false;
+          this.lastInput = now;
+        }
       }
     }
+    spring(late, 0, WEIGHT, dt);
+    const x = t + late.x;
+    v += late.v;
+    this.sp.x = reel.P(x);
+    this.sp.v = v / (reel.pace(this.sp.x) || 1);
+    this.cap = Math.max(capAt(this.sp.x), Math.abs(this.sp.v));
+    // The page goes a little ahead, as far as the film would still run if it were stopped now.
+    this.P = reel.P(Math.min(to, x + (2 * v) / WEIGHT));
+    lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
   }
 }
-

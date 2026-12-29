@@ -5,6 +5,7 @@ import { Clock } from "./clock";
 import { Dom } from "./dom";
 import { Player, machine, type Hand } from "./player";
 import { loadReel } from "./reel";
+import { Seek } from "./seek";
 import { Tally, follow } from "./tally";
 
 /**
@@ -33,8 +34,9 @@ export function run(stage: HTMLElement): () => void {
   stage.appendChild(canvas);
   const stop = new AbortController();
   const { phone, threads } = machine();
-  const clock = new Clock(!FREEZE);
+  const clock = new Clock(!FREEZE, AT === null);
   const dom = new Dom();
+  const seek = new Seek(clock, stop.signal);
   const score = new Score();
   const tally = new Tally();
   const hand: Hand = { cx: innerWidth / 2, cy: innerHeight / 2, has: false, free: false, moved: 0, touch: false };
@@ -48,6 +50,8 @@ export function run(stage: HTMLElement): () => void {
   let way: number | null = null;
   /** Seconds the film has stood, and nobody has touched it yet: does the reader know that it is theirs to move? */
   let stood = 0;
+  /** The film is racing along under a hand on the bar: the score waits. */
+  let rushed = false;
   /** What holds the page up for a frame or more, and is still to be done behind the door. */
   const heavy = [() => clock.prepare(), () => void dom.update(0, tally, hand)];
   /** So many frames after the way in is over, the bar comes up (not in the same one: that has enough to do). */
@@ -73,15 +77,25 @@ export function run(stage: HTMLElement): () => void {
   /**
    * THE DRESS REHEARSAL. The first time a browser draws a thing of a new kind it has to learn how, and everything waits
    * for it (a tenth of a second, or three). So all that will lie over the film is drawn once behind the start screen,
-   * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In three acts, for a
-   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot.
+   * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In four acts, for a
+   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot, and the
+   * large words the page ends on, a copy of them, for the real ones stay where they are. (And two small things that would
+   * each cost a few frames later: a mark on the bar changing its colour, a label with words in it.)
    * (Once the film is ready to start, not before: learning takes the graphics chip, and so does getting ready.)
    */
   let rehearsed: (() => void) | null = null;
   const rehearse = () => {
     const words = document.querySelectorAll('.st-card:is([data-ch="open"], [data-ch="website"])');
     const ground = document.querySelector(".st-ground");
-    const acts = ["come", "stand", "foot"];
+    const mark = document.querySelector(".st-ticks li:nth-child(2)");
+    const label = document.querySelectorAll<HTMLElement>(".st-tip-n, .st-tip-l");
+    const end = document.querySelector(".st-end-in")?.cloneNode(true) as HTMLElement | undefined;
+    if (end) {
+      end.className += " st-ghost";
+      end.inert = true;
+      end.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+    }
+    const acts = ["come", "stand", "foot", "end"];
     let act = -1, left = 0, id = 0;
     if (player) player.busy = true;
     rehearsed = () => {
@@ -90,6 +104,9 @@ export function run(stage: HTMLElement): () => void {
       root.removeAttribute("data-st-warm");
       words.forEach((e) => e.removeAttribute("data-on"));
       ground?.removeAttribute("data-at");
+      mark?.removeAttribute("data-past");
+      label.forEach((e) => (e.textContent = ""));
+      end?.remove();
       rehearsed = null;
     };
     // (Counted in frames that were drawn: a browser that is learning draws none.)
@@ -97,8 +114,13 @@ export function run(stage: HTMLElement): () => void {
       if (left-- <= 0) {
         if (++act === acts.length) return rehearsed?.();
         root.setAttribute("data-st-warm", acts[act]);
-        if (act === 0) words.forEach((e) => e.setAttribute("data-on", ""));
+        if (act === 0) {
+          words.forEach((e) => e.setAttribute("data-on", ""));
+          mark?.setAttribute("data-past", "");
+          label.forEach((e) => (e.textContent = "Nerodyn"));
+        }
         if (act === 2) ground?.setAttribute("data-at", "foot");
+        if (act === 3 && end) document.body.append(end);
         left = 6;
       }
       id = requestAnimationFrame(step);
@@ -130,6 +152,7 @@ export function run(stage: HTMLElement): () => void {
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 0;
+    if (last) clock.beat?.tick((now - last) / 1000);
     last = now;
     if (!begun) prepare(now, !player?.ready || player.still);
     if (!player) return;
@@ -146,8 +169,8 @@ export function run(stage: HTMLElement): () => void {
       return;
     }
     if (way !== null) {
-      // The way in: once the lamp hangs straight, a second to a second. The scroll takes over from it in its stride.
-      if (player.away) way = Math.min(0, way + dt * (1 - film.wait));
+      // The way in: once the lamp hangs straight, a second to a second. The film goes on from it in its stride.
+      if (player.away) way += dt * (1 - film.wait + clock.beat!.trim(player.reel.frame(way)));
       if (way < 0) {
         player.frame({ dt, now, time, P: 0, t: way, going: true, hand, freeze: false });
         tally.t = player.t;
@@ -155,15 +178,16 @@ export function run(stage: HTMLElement): () => void {
         score.update(0, tally, dt);
         return;
       }
+      clock.roll(RESTS[1], way, now);
       way = null;
-      clock.roll(RESTS[1], (1 - film.wait) / player.reel.pace(0));
       bar = 4;
     }
     if (bar && !--bar) root.removeAttribute("data-st-in");
+    clock.reading = dom.reading;
     clock.update(dt, now);
     const P = clock.Ps;
     // Past the film (the offer, the words, the footer cover it) nothing is drawn.
-    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, halted: clock.halted });
+    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, itself: clock.itself, halted: clock.halted, words: HUD && dom.words });
     if (stood >= 0 && AT === null) {
       stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
       root.toggleAttribute("data-st-hint", stood > HINT);
@@ -172,7 +196,12 @@ export function run(stage: HTMLElement): () => void {
     tally.t = player.t;
     tally.paper = player.paper;
     tally.update(P, dt);
-    if (dom.update(P, tally, hand)) score.land();
+    const { racing } = clock;
+    seek.update(P, dt);
+    const lands = dom.update(P, tally, hand, racing);
+    if (racing !== rushed) score.hush((rushed = racing));
+    if (racing) return;
+    if (lands) score.land();
     score.update(P, tally, dt);
   };
 
@@ -256,6 +285,7 @@ export function run(stage: HTMLElement): () => void {
     .then(async (reel) => {
       follow(reel.doc.counts);
       if (stop.signal.aborted) return;
+      clock.show(reel);
       const p = (player = new Player(canvas, stage, reel, { phone, threads, reduced: film.reduced, codec: q.get("codec"), set: q.get("set"), scale: Number(q.get("scale")) || 0 }));
       p.failed = () => fail();
       size();
@@ -274,7 +304,7 @@ export function run(stage: HTMLElement): () => void {
         jump: (P: number) => clock.jump(P),
         frames: () => p.frames,
         way: () => way,
-        state: () => ({ P: film.P, Ps: film.Ps, playing: film.playing, sound: film.sound, rests: RESTS, lost: tally.lost, kept: tally.kept, hover: tally.hover, ...p.state() }),
+        state: () => ({ P: film.P, Ps: film.Ps, playing: film.playing, scrub: film.scrub, racing: clock.racing, sound: film.sound, rests: RESTS, lost: tally.lost, kept: tally.kept, hover: tally.hover, ...p.state() }),
         player: p,
         reel,
         Score,

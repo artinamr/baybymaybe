@@ -3,6 +3,7 @@ import type { PartId } from "@/content/story";
 import { early } from "../store";
 import { Track, road, type Curve } from "./curve";
 import { range, smooth } from "./ease";
+import { WHOLE } from "./script";
 
 /**
  * THE REEL: what public/story/film.json says about the footage (tools/film/
@@ -41,12 +42,35 @@ export type DoorDoc = {
   focus: [number, number];
   /** The lamp itself on each: its middle, and how a metre along it and a metre up it lie there [u, v, ux, vx, uy, vy]. */
   track?: number[][] | null;
-  /** One beside each of the film's own, by the same name. */
+  /** One beside each of the film's own, by the same name (one with a strip under its pictures says how that lies: `depth`). */
   streams: Stream[];
 };
 
 /** THE SHARP STILLS (sharp.ts): their size, and [the picture of the film it is, file, bytes, how many pixels the film moves there from one picture to the next]. */
 export type RestDoc = { size: [number, number]; items: [number, string, number, number][] };
+
+/**
+ * THE LAMP IN THE READER'S HAND, where the film rests by night (lamp.ts): what those pictures are made of (four of this
+ * size, one under the other, in each file; behind them how near everything is, small and soft), and how the lamp goes:
+ * how far along the hand's ray it hangs and how far beside it, how soon its light is gone, its colour; and the film's
+ * own curve: what is seen of a grey light from 2^span[0] to 2^span[1], evenly.
+ */
+export type LampDoc = {
+  size: [number, number];
+  /** How often the fine part of the distance goes to and fro. */
+  folds: number;
+  soft: [number, number];
+  near: number;
+  far: number;
+  at: number;
+  off: [number, number];
+  pool: number;
+  warm: [number, number, number];
+  span: [number, number];
+  curve: number[];
+  /** [the picture of the film it is, file, bytes of its pictures, all of its bytes, half the view's width a metre away] */
+  items: [number, string, number, number, number][];
+};
 
 export type FilmDoc = {
   v: number;
@@ -60,14 +84,23 @@ export type FilmDoc = {
   deep?: boolean;
   door?: DoorDoc | null;
   rest?: RestDoc | null;
+  lamps?: LampDoc | null;
   /** The picture, in the top left of the coded frame. */
   size: [number, number];
   coded: [number, number];
   /** The depth picture under it: from row `y`, cut into strips of `rows` side by side. What white and black mean, in metres. */
   depth?: Depth | null;
+  /**
+   * The colour of the depth picture says how far everything goes by itself, in points of 1920: in one `per`th of a second
+   * of film, and at most `top` (on the start screen: from one picture of its lamp to the next). Then two pictures can be
+   * moved to any moment between them (glsl.ts, MOVE).
+   */
+  moves?: { per: number; top: number } | null;
   map: [number, number][];
   /** [t, x, y]: what must stay in view when the window isn't the picture's shape. */
   focus: number[][];
+  /** [from, to, share]: words in it that need so much of its width (script.ts, WHOLE, if it says nothing). */
+  whole?: [number, number, number][];
   /** [t, 0..1]: the light in the reader's hand; the dust; how far the picture gives under the pointer; how far it drifts at rest. */
   lamp: number[][];
   dust: number[][];
@@ -89,6 +122,9 @@ export type FilmDoc = {
   /** The picture alone, finished, for browsers that can only play a video. */
   tape?: { file: string; bytes: number; size: [number, number] } | null;
 };
+
+/** So long it takes (seconds of film) to give way to words that need more of the width, and to come back. */
+const GIVES = 1.3;
 
 export const BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/`;
 
@@ -131,6 +167,10 @@ export class Reel {
   time(x: number) {
     return (x - (this.doc.lead ?? 0)) / this.doc.fps;
   }
+  /** Is this second still a preview, whose pictures are fewer than the film's own? */
+  draft(t: number) {
+    return !!this.doc.drafts?.some(([from, to]) => t >= from && t < to);
+  }
   /** Seconds of film to a screen of scroll there. */
   pace(P: number) {
     return this.map.slope(P);
@@ -147,6 +187,11 @@ export class Reel {
     const at = this.focus.at(t, i);
     if (t >= 0 || !door || !this.before || this.focus.from < 0) return at;
     return door[i] + (at - door[i]) * smooth(range(t, -this.before, 0));
+  }
+  /** How much of its width a window sees at t that otherwise sees `seen` of it: more, where there are words that need it. */
+  width(t: number, seen: number) {
+    const more = ([from, to, share]: [number, number, number]) => (share - seen) * smooth(range(t, from - GIVES, from)) * (1 - smooth(range(t, to, to + GIVES)));
+    return seen + Math.max(0, ...(this.doc.whole ?? WHOLE).map(more));
   }
   /** What needs to know how near things are (0..1): the way in's pictures may not say, so it comes in with the film. */
   deep(t: number) {
@@ -201,7 +246,7 @@ export async function loadReel(signal: AbortSignal): Promise<Reel> {
   }
   for (const s of doc.door?.streams ?? []) {
     s.coded ??= s.size;
-    s.depth = null;
+    s.depth = doc.depth && s.depth ? { ...doc.depth, ...s.depth } : null;
   }
   return new Reel(doc);
 }

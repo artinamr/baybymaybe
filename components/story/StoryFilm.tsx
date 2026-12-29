@@ -151,6 +151,8 @@ const OVERLAY = (
 );
 const PROGRESS = (
   <div className="st-prog">
+    {/* What the page's scrollbar would be (film/seek.ts). */}
+    <input type="range" className="st-seek" min={0} max={FILM_LEN} step={0.1} defaultValue={0} aria-label="Place in the film" aria-valuetext={CHAPTERS[0].name} />
     <span className="st-prog-track" aria-hidden>
       <i className="st-prog-fill" />
     </span>
@@ -165,6 +167,10 @@ const PROGRESS = (
         </li>
       ))}
     </ol>
+    <span className="st-head" aria-hidden>
+      <i />
+      <span className="st-head-l">{CHAPTERS[0].name}</span>
+    </span>
   </div>
 );
 
@@ -187,8 +193,11 @@ export function StoryFilm() {
   const wantRef = useRef<boolean | null>(null);
 
   // The page's state, for its CSS: the door holds the scroll; nofilm shows the words.
+  // (And while the door is closed, the keys don't find what lies behind it.)
   useEffect(() => {
     document.documentElement.setAttribute("data-st", phase);
+    const behind = document.querySelectorAll<HTMLElement>(".st-hud, .st-end, #transcript, .site-foot");
+    behind.forEach((e) => (e.inert = phase === "door" || phase === "wait"));
   }, [phase]);
 
   useEffect(() => {
@@ -283,7 +292,11 @@ export function StoryFilm() {
     film.started = false;
     events.emit("reading");
     setPhase("read");
-    requestAnimationFrame(() => document.getElementById("transcript")?.scrollIntoView());
+    requestAnimationFrame(() => {
+      const words = document.getElementById("transcript");
+      words?.scrollIntoView();
+      words?.focus({ preventScroll: true });
+    });
   }
 
   return (

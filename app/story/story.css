@@ -47,21 +47,21 @@ html[data-st-light] :is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-hu
   --st-ahead: 54%;
 }
 
-/* (Said without the script's word, so the first paint has it too. The bar the page scrolls by keeps its place even
-   where there is none, at the door: or everything would move aside as it came. It has the colours of the room.) */
+/* (Said without the script's word, so the first paint has it too. The film has the whole window, to its very edge: the
+   bar a page scrolls by is out of sight here, and the line on the film's own bar does what that does: film/seek.ts.) */
 html:has(.st) {
   background: #050507;
-  scrollbar-gutter: stable;
-  scrollbar-color: #4a4847 #050507;
+  scrollbar-width: none;
+}
+html:has(.st)::-webkit-scrollbar {
+  display: none;
 }
 /* (Behind the picture, should any of it be late: the tone of the half it is in.) */
 html[data-st][data-st-light] {
   background: #eceae5;
-  scrollbar-color: #aeaca8 #eceae5;
 }
 html[data-st][data-st-dusk]:not([data-st-light]) {
   background: #221b1c;
-  scrollbar-color: #6b5f5c #221b1c;
 }
 /* The page holds still at the door, and while the way in plays. */
 html[data-st="door"],
@@ -420,6 +420,8 @@ html[data-st-lit]:not([data-st="nofilm"]) .st-still {
   position: absolute;
   inset: 0;
   touch-action: pan-y;
+  /* (On a phone it may stand less tall for a while: player.ts, `stands`.) */
+  transform-origin: 50% 0;
 }
 .st-film canvas,
 .st-film video {
@@ -877,6 +879,18 @@ html[data-st-warm="stand"] :is(.st-ground, .st-hud)::before,
 html[data-st-warm="stand"] :is(.st-ground, .st-hud)::after {
   opacity: 0.8;
 }
+/* (And a copy of what the page ends on, for these few frames: it would hold up the film's last moment.) */
+.st-ghost {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink);
+  text-align: center;
+  opacity: 0.004;
+  pointer-events: none;
+  will-change: opacity;
+}
 
 /* Look-dev ?hud=0: the picture alone. */
 html[data-st-clean] .st-cards,
@@ -994,14 +1008,16 @@ html[data-st-hint] .st-hint i::after {
   align-items: center;
   gap: 28px;
   color: var(--st-fg);
+  /* (Hidden, not only unseen: or the keys would find it there.) */
   opacity: 0;
+  visibility: hidden;
   transform: translateY(10px);
   pointer-events: none;
   transition:
     color 500ms ease,
-    opacity 700ms ease 300ms,
-    transform 900ms var(--ease-expo) 300ms,
-    color 500ms ease;
+    opacity 700ms ease,
+    transform 900ms var(--ease-expo),
+    visibility 0s linear 700ms;
 }
 /* Its own ground, whatever the picture is doing under it (and between the words, when theirs is gone). */
 /* (Two grounds, one fading into the other: a gradient cannot change its colours smoothly.) */
@@ -1027,17 +1043,39 @@ html[data-st-light] .st-hud::after {
 }
 html[data-st="film"] .st-hud {
   opacity: 1;
+  visibility: visible;
   transform: none;
   pointer-events: auto;
+  transition:
+    color 500ms ease,
+    opacity 700ms ease 300ms,
+    transform 900ms var(--ease-expo) 300ms,
+    visibility 0s;
 }
-html[data-st-last] .st-hud,
-html[data-st-paper] .st-hud {
+/* The last picture stands alone, and so does the paper. */
+html[data-st-last] .st-hud:not([data-held]),
+html[data-st-paper] .st-hud:not([data-held]) {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition-delay: 0ms;
+  transition:
+    color 500ms ease,
+    opacity 700ms ease,
+    visibility 0s linear 700ms;
+}
+/* (But not under the hand, or the keys, that have just brought the film there.) */
+.st-hud[data-held] {
+  z-index: 6;
+}
+html[data-st="film"] .st-hud:has(:focus-visible) {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 6;
 }
 html[data-st-in] .st-hud {
   opacity: 0;
+  visibility: hidden;
   transform: translateY(10px);
   pointer-events: none;
 }
@@ -1061,18 +1099,49 @@ html[data-st-in] .st-hud {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The line: where the film is, and the way to take it somewhere else (film/seek.ts). */
 .st-prog {
   position: relative;
   height: 28px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y;
+}
+/* (As much of it as a hand needs.) */
+.st-prog::before {
+  content: "";
+  position: absolute;
+  inset: -10px 0;
+}
+.st-hud[data-held],
+.st-hud[data-held] button {
+  cursor: grabbing;
+}
+/* (For the keys and for whoever is told what is on the page. What is seen of it is the head.) */
+.st-seek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .st-prog-track {
-  transition: background-color 500ms ease;
+  transition:
+    background-color 500ms ease,
+    transform 300ms var(--ease-expo);
   position: absolute;
   left: 0;
   right: 0;
   top: 50%;
   height: 1px;
   background: color-mix(in oklab, var(--st-fg) calc(var(--st-ahead, 40%) / 2), transparent);
+}
+.st-prog:hover .st-prog-track,
+.st-hud[data-held] .st-prog-track {
+  transform: scaleY(2);
 }
 .st-prog-fill {
   transition: background-color 500ms ease;
@@ -1082,13 +1151,44 @@ html[data-st-in] .st-hud {
   transform-origin: 0 50%;
   transform: scaleX(0);
 }
+.st-head {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.st-head i {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--st-fg);
+  transition:
+    background-color 500ms ease,
+    scale 300ms var(--ease-expo);
+}
+.st-prog:hover .st-head i,
+.st-hud[data-held] .st-head i,
+.st-seek:focus-visible ~ .st-head i {
+  scale: 1.6;
+}
+.st-seek:focus-visible ~ .st-head i {
+  outline: 1.5px solid currentColor;
+  outline-offset: 2.5px;
+}
+.st-hud[data-held] .st-head-l,
+.st-seek:focus-visible ~ .st-head .st-head-l {
+  opacity: 1;
+}
+.st-hud[data-held] .st-ticks .st-tick-l {
+  opacity: 0;
+}
 .st-ticks li {
   position: absolute;
   top: 50%;
   translate: -50% -50%;
-}
-.st-ticks li:first-child {
-  translate: 0 -50%;
 }
 .st-ticks button {
   position: relative;
@@ -1117,6 +1217,16 @@ html[data-st-in] .st-hud {
 .st-ticks button:hover::before,
 .st-ticks button:focus-visible::before {
   scale: 1.6;
+}
+.st-head-l {
+  position: absolute;
+  left: 0;
+  bottom: 27px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: var(--st-fg);
+  opacity: 0;
+  transition: opacity 200ms ease;
 }
 .st-tick-l {
   position: absolute;
@@ -1246,6 +1356,10 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   background: var(--paper);
   color: var(--ink);
   padding: 40px var(--g) calc(var(--vh) * 14);
+}
+/* (Whoever would rather read begins there: it takes the focus, and has no need of a ring round all of it.) */
+.st-tr:focus {
+  outline: none;
 }
 .st-tr-in {
   max-width: 1240px;
@@ -1461,6 +1575,15 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     max-width: 40vw;
   }
 }
+/* (On a phone held sideways the lines are longer still, against the picture: here Sam's tile, and there the person, are right beside them.) */
+@media (max-width: 960px) and (min-aspect-ratio: 5/4) {
+  .st-card[data-ch="followup"]:not(.st-card-beat) .st-l {
+    max-width: 32vw;
+  }
+  .st-card[data-ch="you"]:not(.st-card-beat) .st-l {
+    max-width: 27vw;
+  }
+}
 
 /* ---- phones: the words become a sheet at the bottom ----------------------- */
 @media (max-width: 760px) and (max-aspect-ratio: 5/4), (max-aspect-ratio: 4/5) {
@@ -1557,8 +1680,15 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   }
   .st-card-beat[data-ch="turn"] .st-t {
     display: block;
-    font-size: clamp(28px, 8vw, 40px);
+    font-size: clamp(28px, min(8vw, 4.6vw + 13px), 52px);
     white-space: normal;
+  }
+  .st-half {
+    display: block;
+    text-wrap: balance;
+  }
+  .st-half:first-child {
+    text-align: left;
   }
   .st-card-beat[data-ch="you"] .st-t {
     max-width: 19ch;
@@ -1569,24 +1699,25 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-card[data-ch="turn"]:not(.st-card-beat) {
     width: auto;
   }
+  /* (With the width: on a tablet they have twice a phone's.) */
   .st-card[data-ch="turn"]:not(.st-card-beat) .st-t {
-    font-size: clamp(40px, 12vw, 60px);
+    font-size: clamp(40px, min(12vw, 7vw + 20px), 84px);
   }
   .st-t {
-    font-size: clamp(30px, 8.8vw, 46px);
+    font-size: clamp(30px, min(8.8vw, 5.2vw + 14px), 60px);
   }
   .st-card-beat .st-t {
-    font-size: clamp(28px, 8vw, 40px);
+    font-size: clamp(28px, min(8vw, 4.6vw + 13px), 52px);
   }
   .st-l {
     margin-top: 14px;
-    font-size: 16px;
+    font-size: clamp(16px, 1.05vw + 11.9px, 20px);
   }
   .st-fact {
     margin-top: 18px;
   }
   .st-fact-t {
-    font-size: 14.5px;
+    font-size: clamp(14.5px, 1vw + 10.6px, 18px);
   }
   /* The counter has its place in the bar's row, where it hides nothing; what it adds up stands under the
      picture, if there is room before the words. */

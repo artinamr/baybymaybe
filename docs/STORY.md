@@ -148,7 +148,7 @@ only sources a chapter cites.
 | The shelf marked For you | What still needs a person. |
 | The jacaranda | It stands where the old line dropped its finished customers on a heap: something that grows, inside the line's bend. Its year is the year between two jobs. |
 | The loop | The line has no end: a finished job is the start of the next. |
-| The light in your hand | By night it lifts what is near it. You are the one looking for the leaks. |
+| The light in your hand | By night it lifts what is near it; stop, and it lights the hall itself. You are the one looking for the leaks. |
 
 Rejected, never revive: marbles, tracks and roller coasters; wires or halo
 rings in the air; a system of light over a town; the drop of liquid glass
@@ -205,6 +205,14 @@ What goes with the film, each in a folder of its own:
   streams, about 1.2 MB for all 65, and the still behind the words.
 - `--rest`: the sharp stills, one for a rest, 2880 by 1620, named by the
   film's milliseconds (`8400.png`). `--rests` prints which are wanted.
+- `--lamp`: what the things in the picture are made of, for the rests by night
+  (`04410.g.jxl`, a sixtieth of a second to a number): four pictures of 1440 by
+  810 one under the other, matt colour, the colour of the shine, which way a
+  surface faces, how rough it is and how near. With it the lamp in the reader's
+  hand lights the hall as a real one would (see the player). `--lamp-model` is
+  the studio's own sum for that light (`handlamp.py`): where the lamp hangs, how
+  warm it is and the curve its light goes through are read from there. About
+  0.3 MB a rest.
 
 It looks at the joins (the hanging lamp to the way in's first picture, the
 way in's last to the film's first) and warns when they differ in light or in
@@ -255,6 +263,7 @@ of film, positions are parts of the picture from its top left corner:
 | `focus` | `[t, x, y]`: what must stay in view when the window is not the picture's shape. |
 | `lamp`, `dust`, `parallax`, `creep` | `[t, 0..1]`: the reader's light, the dust, the give under the pointer, the drift at rest (none where the camera is quick). |
 | `rest` | The sharp stills: which picture of the stream each one is, its file, its weight, and how far the picture moves there from one to the next (pixels). |
+| `lamps` | What the lamp in the hand lights at the rests by night: which picture of the stream each one is for, its file, its weight, how long the lens was; and the lamp itself (`at`, `off`, `pool`, `warm`, `curve`). |
 | `door` | The start screen: how far the lamp swings, what stays in view, where its light falls, its pictures. |
 | `counts` | When things are counted in the picture, in seconds, if the film says so itself: the names of `COUNTS` (`script.ts`), and `clock`, `[t, minutes]`, what the wall says. |
 | `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
@@ -279,7 +288,7 @@ WebGL2, no library. `reel.ts` reads `film.json`; `curve.ts` its tracks;
 `camera.ts` and `motes.ts` the dust; `posters.ts` the small stand-in pictures;
 `tape.ts` the plain video. `door.ts` is the start screen's picture and
 `sway.ts` the lamp in the hand; `creep.ts` the living rest, `sharp.ts` its
-stills. `clock.ts` is the scroll, `script.ts` the beats, `tally.ts` the
+stills, `lamp.ts` what the lamp lights there. `clock.ts` is the scroll, `script.ts` the beats, `tally.ts` the
 counters, `dom.ts` the words and controls, `audio.ts` the score.
 
 Rules it keeps:
@@ -296,12 +305,14 @@ Rules it keeps:
   on that way, which leaves its greys a touch green and its white short of the
   page's. The depth picture is pure grey, so its colour tells whether that
   happens here, and then it is put back (`picture.ts` `mend`).
-- **At rest it breathes.** Where the camera is slow the film drifts half a
+- **At rest it breathes, by day.** (By night it stands: a machine that nobody
+  turns does not turn.) Where the camera is slow the film drifts half a
   second each way, as far as the picture bears (no more than 45 pixels in
   all, nor more than about one from one picture to the next: beyond that it
   would step). Where the camera is quick it stands. Everywhere it leans a
   little by itself, near against far, as it does under the pointer. All of it
-  gives way the moment the reader moves. Not with reduced motion.
+  gives way the moment the film moves on, never by running back. Not with reduced
+  motion.
 - **A picture that stands gets sharper.** Where the film is drawn more than
   2,000 pixels wide, a rest that has a still stands, and the still fades in
   over the film's own picture (0.25 s), the same picture half as large again,
@@ -309,8 +320,20 @@ Rules it keeps:
   gone within 0.12 s, before the film has moved a pixel or two. Only the next
   one, and the ones to either side, are ever fetched, when the film has what
   it needs; if one is late or missing, nothing happens.
+- **By night, where the reader stops, the lamp in their hand is a real light.**
+  While the film runs it only lifts what is near the pointer. At a rest the
+  picture's own surfaces come after it (`lamp.ts`), and over 0.7 s it lights
+  them: brass gleams where it should, the boards and the drifts come up out of
+  the dark, and what stands in front throws a soft shadow (looked for through
+  the depth picture, sixteen steps a frame at half the size, gathered over the
+  frames; clear in a quarter of a second once the hand is still). It is held off
+  the words. It goes as the film starts, in a quarter of a second. The studio's
+  model says how it must look (`handlamp.py`); this is within a few 255ths of
+  it. With nobody's hand on the picture it is the picture, to the last bit. A
+  card that is too slow for it, a phone, a thin line: the simple lamp stays.
 - **It is only as sharp as the machine can draw in time**: timed once behind
-  the door, and afterwards it only ever gives way downward.
+  the door, and afterwards it only ever gives way downward: first the true
+  light of the lamp, then the size.
 - **Which encode:** the size that suits the window, then what the graphics
   card decodes, AV1 before HEVC before H.264; by the processor H.264. The line is timed on the first few
   hundred kilobytes: too slow for the full size, and the lighter one starts
@@ -371,7 +394,10 @@ average, peaks under -1).
   one to each press, as its stamp comes down (`timeline.ts` `said`): between
   them the camera moves on, and no words stand while it does.
   On a phone held upright the picture has the
-  upper two thirds and the words stand under it. The turn's answer stands low
+  upper two thirds and the words stand under it; it shows two fifths of the
+  picture's width, and more of it, standing less tall, while there are words
+  in the picture itself to be read whole (the board, the phone's headline:
+  `script.ts` `WHOLE`, `reel.ts` `width`, `player.ts` `stands`). The turn's answer stands low
   instead, one half on each side of the person who has let go, and "What it
   can't answer" at the lower left, where the names go by above. Ink where the
   picture is light, paper white where it is dark (`timeline.ts` `lightAt`).
@@ -388,27 +414,74 @@ average, peaks under -1).
 ## Reading and control
 
 **You steer, it keeps its pace** (`clock.ts`, `timeline.ts` `capAt`): the
-film runs no faster than about 2.6 times its own playing pace whatever the
-wheel does (the turn slower still), and the page is held no more than a
+film runs no faster than about two and a half seconds of film in one whatever
+the wheel does (the turn slower still), and the page is held no more than a
 screen ahead of the film, so a hard flick runs it briskly, never past what
 can be seen, and when you stop it coasts for a moment and settles on a
 composed frame. A full flick-through takes about seventy seconds. Measured
 with a synthetic wheel: a hard flick that used to carry 1.8 screens at 1.5
 screens a second now runs at 0.5 and lands on the next rest.
 
+**The film reaches the window's very edge**: this page shows no scrollbar and
+keeps no place for one. **The line on the bar does what a scrollbar does**
+(`seek.ts`): take hold of it anywhere, or of its head, and pull; the page goes
+where the hand goes (`clock.ts` `hold`), the film follows on a tighter spring
+and without its ceiling, and let go of, it settles as after any scroll. A press
+on a point is still the way to that chapter; a press far away cuts there. While
+the film is pulled past faster than it can be read there are no words and no
+score, and the pictures melt into one another as in a long exposure
+(`player.ts` `EXPOSED`): a film run through like that would flicker, and that
+must never be (measured: at most two and a half flashes a second, three are
+allowed). The decoder waits for the place the hand is making for, so it is
+sharp about a second after it gets there. For the keys and for screen readers
+the line is a slider (`.st-seek`, a real one): the arrow keys go from composed
+frame to composed frame, Page Up and Page Down from chapter to chapter, Home
+and End to the ends, and it says the chapter and the time. What is out of sight
+(the bar behind the start screen, under the last picture and the paper; the page
+behind the start screen) is out of the keys' reach too; under the hand or the
+keys that have brought the film to its end, the bar stays. (`story.mjs` 4, 5.)
+
 The film must make sense with sound off. The full words and scene
 descriptions are server-rendered in `Transcript.tsx`, in the order they
 appear in the film. Reduced motion and unavailable WebGL still reach the
 text.
+
+**"It only runs while you do." Then: "Let go of the wheel."** The reader has a
+wheel under their finger too. By night the film moves only while they move it:
+at a rest it stands, on one picture (what lives there is the lean, the dust and
+the lamp in their hand). From the open hands on (`LET_GO`, P 15.38) it goes on
+by itself when they let go: there after 2.4 seconds, at every later rest after
+its own hold (`dwellAt`), as if they had pressed Play, softly out of standing
+still and to the end. Any input takes it over at once; letting go gives it back.
+Scrolled back into the night, it stands again. Nothing on the page says so:
+whoever scrolls on through it notices nothing, whoever does what the film tells
+them finds out. It never does it with reduced motion, nor after a pause of the
+reader's own (until they press Play), nor while a label is being read; a hidden
+tab costs it no time. (`clock.ts` `goes`; `film-player.mjs` `letgo`, `holds`,
+`ends`.)
 
 **Pause means stop here.** Paused between two composed frames the film stands
 on that very picture, without settling or drifting, until it is moved
 (`clock.ts` `halt`). The space bar pauses it too while it plays; otherwise it
 goes on to the next composed frame, as the arrow keys do.
 
-A few stretches run slower than the rest, the night over the in-tray, the turn
-and the year among them (`timeline.ts` `paceAt`, seconds to a screen); how fast
-one may scroll follows it.
+In a few stretches there is more scroll to a second of film than elsewhere, the
+night over the in-tray, the turn and the year among them (`timeline.ts`
+`paceAt`, seconds to a screen); how fast one may scroll follows it.
+
+**By itself it plays as it was shot** (`ride.ts`): a second of film in a second,
+one drawn picture to every refresh of the screen, the turn too. The tiles, the
+walk and the wheel were made for that speed, and so is the score: by day one
+tile a second goes by, and there is one beat in a second. Between two composed
+frames the film goes along its own seconds, not along the scroll; it sets off
+and comes to rest in 0.6 seconds each (1.2 out of the open hands), and holds as
+long as before (`STOPS`). No two clocks go alike, so it runs up to one per cent
+faster or slower to stay on the screen's own beat (`Beat`): then whole pictures
+come up, never one between two. On a screen of 120 every second refresh is a
+drawn picture. A machine that can't keep up leaves pictures out; only a thin
+line slows the film. One leg can be given a slower pace of its own (`timeline.ts`
+`PACE`, by the rest it leaves from). The whole film takes just under five
+minutes.
 
 Scrolling sets the film clock `P`, in screens. Play, the arrow keys and
 chapter selection use the same positions. The pointer carries a light by
@@ -425,14 +498,16 @@ pace, and fails if one falls short).
   `set=full|light`; `scale=<pixels drawn to one of the page's>`; `window.__story` has `jump`,
   `frames`, `state`, `player`, `reel`, `Score`. A film encoded after the build
   plays without a new one: `node tools/qa/serve.mjs out 3100 --over public`.
-- `node tools/qa/film-units.mjs` (no browser, a second): the sums.
+- `node tools/qa/film-units.mjs` (no browser, three seconds): the sums, and the
+  film's clock run through from the door to the end.
 - `node tools/qa/film-sound.mjs [--from s] [--to s] [--wav file]`: the score.
 - `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real
   graphics card. It says how busy the machine already was; its numbers are
   only fair on a quiet one. `tools/film/standin.py` makes footage that carries
   its own frame numbers, which the check reads off the screen.
-- `node tools/qa/story.mjs <base> [1|2|3]` uses the page: the door, scroll,
-  rests, keys, a part's label, play, the end; no film to be had; reading.
+- `node tools/qa/story.mjs <base> [1|2|3|4|5]` uses the page: the door, scroll,
+  rests, keys, a part's label, play, the end; no film to be had; reading; the
+  window's edge and the line on the bar; a phone.
 - `node tools/qa/story-words.mjs <base>`: the contrast of every word, through
   the whole film.
 - `node tools/qa/story-jolts.mjs <base> [from] [to]`: the page played frame by

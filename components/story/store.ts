@@ -20,6 +20,8 @@ export const film = {
   /** The door was passed (the film runs, the page scrolls). */
   started: false,
   playing: false,
+  /** The line on the bar is in the reader's hand, or the film still on its way to where they let go of it: no ceiling to its speed. */
+  scrub: false,
   /** How much the picture holds the clock back (0: not at all, 1: it stands), while footage is on its way. */
   wait: 0,
   /** Sound wanted (the door's choice, the toggle). */

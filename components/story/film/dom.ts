@@ -65,20 +65,40 @@ export class Dom {
     this.endSum = q(".st-end-sum");
   }
 
+  /** There are words on the picture, at its upper left (on an upright screen they stand under it). */
+  get words(): boolean {
+    return !this.sheet.matches && !!this.last.ground && !this.last.at;
+  }
+  private sheet = matchMedia("(max-width: 760px) and (max-aspect-ratio: 5/4), (max-aspect-ratio: 4/5)");
+
+  /** The label of a part of the picture is open, or one on the bar for somebody at the keys. */
+  get reading(): boolean {
+    return !!this.tipFor || !!document.activeElement?.matches(".st-prog :focus-visible");
+  }
+  /** The pointer is on the words themselves: whoever reads them, or lets it rest there, wants no label over them. */
+  private onWords(p: { cx: number; cy: number }): boolean {
+    const el = this.cards.find((c) => c.on)?.el;
+    if (!el) return false;
+    if (this.box?.el !== el || this.box.vw !== film.vw || this.box.vh !== film.vh) this.box = { el, vw: film.vw, vh: film.vh, r: el.getBoundingClientRect() };
+    const { r } = this.box;
+    return p.cx > r.left - 16 && p.cx < r.right + 16 && p.cy > r.top - 16 && p.cy < r.bottom + 24;
+  }
+  private box: { el: HTMLElement; vw: number; vh: number; r: DOMRect } | null = null;
+
   private set(key: string, v: string | number | boolean, fn: () => void) {
     if (this.last[key] === v) return;
     this.last[key] = v;
     fn();
   }
 
-  /** Returns true when a title has just landed (the score gives it a thump). */
-  update(P: number, tally: Tally, pointer: { cx: number; cy: number; has: boolean; moved: number }): boolean {
+  /** Returns true when a title has just landed (the score gives it a thump). `racing`: nobody could read a word of it. */
+  update(P: number, tally: Tally, pointer: { cx: number; cy: number; has: boolean; moved: number }, racing = false): boolean {
     // The words, and the ground they stand on.
     let up: (typeof CARDS)[number] | null = null;
     let landed = false;
     for (const c of this.cards) {
       const card = CARDS[c.i];
-      const on = cardOn(card, P);
+      const on = !racing && cardOn(card, P);
       if (on !== c.on) {
         c.on = on;
         c.el.toggleAttribute("data-on", on);
@@ -166,7 +186,7 @@ export class Dom {
     const under = pointer.has && P < 27.9 && !(P > B.handsOff && P < B.laid) ? tally.hover : null;
     if (pointer.moved !== this.tipMove) {
       this.tipMove = pointer.moved;
-      this.tipFor = under;
+      this.tipFor = under && !this.onWords(pointer) ? under : null;
     } else if (under !== this.tipFor) this.tipFor = null;
     const id = this.tipFor;
     this.set("tip", id ?? "", () => {

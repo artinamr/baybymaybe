@@ -17,6 +17,8 @@ export class Posters {
   private d: NonNullable<FilmDoc["posters"]>;
   private at: [number, number] = [-1, -1];
   private n = 0;
+  /** How many of them may lie unpacked. */
+  private most = 2;
   private closed = false;
 
   constructor(
@@ -30,11 +32,20 @@ export class Posters {
     this.sheets = this.d.sheets.map((file) => ({ file, blob: null, tex: null, busy: false, used: 0, fails: 0 }));
   }
 
-  /** Fetch them, the ones round the playhead first; one at a time (`all` false: only the one it is on). */
-  tick(frame: number, all = true) {
+  /**
+   * Fetch them, the ones round the playhead first; one at a time (`all` false: only the one it is on). `goal`: where
+   * the film is being taken at a pace that leaves no time to unpack one on the way: the next, and the one it ends on.
+   */
+  tick(frame: number, all = true, goal = frame) {
     if (this.closed) return;
     const s = this.sheetOf(frame);
+    const g = this.sheetOf(goal);
     this.unpack(s);
+    this.most = g === s ? 2 : 4;
+    if (g !== s) {
+      this.unpack(s + Math.sign(g - s));
+      this.unpack(g);
+    }
     if (this.sheets.some((q) => q.busy)) return;
     let best: Sheet | null = null;
     let near = Infinity;
@@ -74,9 +85,8 @@ export class Posters {
         if (this.closed) return img.close();
         q.tex = this.pic.sheet(img);
         img.close();
-        const open = this.sheets.filter((o) => o.tex);
-        if (open.length > 2) {
-          const old = open.reduce((a, b) => (a.used < b.used ? a : b));
+        const open = this.sheets.filter((o) => o.tex).sort((a, b) => a.used - b.used);
+        for (const old of open.slice(0, Math.max(0, open.length - this.most))) {
           this.pic.free(old.tex!);
           old.tex = null;
         }

@@ -1,11 +1,12 @@
 import type { PartId } from "@/content/story";
 import { film } from "../store";
-import { FILM_LEN, capAt, paceAt } from "../timeline";
-import { Camera, type Step } from "./camera";
+import { FILM_LEN, byNight, capAt } from "../timeline";
+import { Camera, noStep } from "./camera";
 import { Creep, Lean, share } from "./creep";
 import { Projector } from "./decode";
 import { Door } from "./door";
 import { clamp01, range, smooth, spring } from "./ease";
+import { Lamps } from "./lamp";
 import { Line } from "./line";
 import { Motes } from "./motes";
 import { ONE, Picture, blueNoise, type Look, type Slot } from "./picture";
@@ -21,7 +22,7 @@ import { Tape } from "./tape";
  *
  *   shelf (the encoded film, fetched round the playhead)
  *     -> projector (decodes it into textures, both ways)
- *       -> picture (draws two film frames, mixed, and all that is live on top).
+ *       -> picture (draws the moment between two film frames, and all that is live on top).
  *
  * It never shows black and never stops the page: when the film can't keep up
  * it holds the clock back a little (`film.wait`), then lets the small
@@ -57,8 +58,12 @@ export type Now = {
   hand: Hand;
   /** Look-dev: nothing moves by itself. */
   freeze: boolean;
+  /** Nobody moves the film: it plays by itself, or opens. */
+  itself?: boolean;
   /** The reader stopped it on this very picture: it doesn't drift away from it. */
   halted?: boolean;
+  /** There are words on the picture (at its upper left). */
+  words?: boolean;
 };
 
 type Kind = "none" | "film" | "still" | "poster" | "tape" | "door";
@@ -77,6 +82,25 @@ const CLEAR = 0.25;
 const UNCLEAR = 0.12;
 /** The picture is drawn at least this wide (the canvas's pixels) before a still has anything to add to it. */
 const WIDE = 2000;
+/**
+ * The lamp in the hand as true light: only where a card draws all the rest in so many milliseconds (at 1920 x 1080); the
+ * seconds it takes to come up, and to go again; how many pictures further it may still be seen while it goes (it is of one
+ * picture only); how much of its light the words are spared, and how quickly.
+ */
+const ABLE = 8;
+const KINDLE = 0.7;
+const QUENCH = 0.25;
+/** (When the film goes on by itself it gets going slowly, and both, the sharp still and the true light, take that much longer to go.) */
+const GENTLY = 2.5;
+const BEYOND = 6;
+const HUSH = 0.7;
+const HUSHED = 0.3;
+/** Going by itself it is kept to whole pictures (clock.ts); so near to one (a share of the way to the next) it is that one. */
+const WHOLE = 0.03;
+/** ...and where it comes to a stand on one of its pictures. */
+const HERE = 0.06;
+/** Up to so many pictures a second every moment between two is the true one (four of them to a refresh); beyond, the nearest picture. */
+const TRULY = 260;
 /** Seconds of film that should lie ready in the way it runs; with less the clock is held back. */
 const LEAD = 0.2;
 /** Past this pace (seconds of film in one) not every picture can be shown. */
@@ -96,6 +120,20 @@ const LAME = 8;
 /** The film slows down gently before it runs out (what is in hand lasts so many seconds longer), and keeps a little in hand. */
 const GLIDE = 2;
 const KEEP = 0.35;
+/**
+ * Taken along the line on the bar, the film runs through far more than can be fetched or decoded: the small pictures
+ * carry it. What is got ready meanwhile is the place it is being taken to, once that is so many seconds of film away,
+ * and the hand has kept it there (within half a second of film) for a moment: the last second before it above all, for
+ * that is seen first. A cut leaps farther than any hand can pull.
+ * It is seen as through a long exposure then (seconds; all of it from so many times the film's own pace on): one picture
+ * melts into the next. A film run through like that flickers, and that is more than unpleasant for some.
+ */
+const RUNS = 1;
+const SURE = 0.08;
+const SHY = 0.5;
+const LEAP = 12;
+const EXPOSED = 0.12;
+const RACES = [4, 16];
 /** Seconds the lighter film stays, once a line has turned out too thin for the whole one. */
 const STAYS = 20;
 /**
@@ -103,6 +141,9 @@ const STAYS = 20;
  * start screen is up its lamp has most of them: 65, on a phone 33.)
  */
 const RING = { full: 72, light: 96, phone: 40 };
+
+/** From a camera to itself. */
+const STANDS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
 /** A phone; and what a machine can hold. */
 export function machine() {
@@ -140,13 +181,22 @@ export class Player {
   /** Where the hand was, across the window (none: it wasn't there). */
   private swept: number | null = null;
   private cam: Camera | null = null;
-  private step: Step = { m: new Float64Array(12), tx: 0.62 };
+  private step = noStep();
+  /** How the camera goes from one of two pictures to the other, and back. */
+  private there = noStep();
+  private back = noStep();
   private creep = new Creep();
   private lean = new Lean();
   private stills: Stills | null = null;
   /** The still at this rest, and how much of it is seen. */
   private pin = -1;
   private clear = 0;
+  /** The lamp's true light: the rest it has here, how much of it is seen; and whether it has turned out too much for this machine. */
+  private lamps: Lamps | null = null;
+  private lampAt = -1;
+  private truth = 0;
+  private dim = false;
+  private hush = 0;
   private choices: Choice[] = [];
   private stream: Choice | null = null;
   /** The lighter film is enough here (a small window, a phone, a thin line). */
@@ -175,6 +225,9 @@ export class Player {
   private x = -1;
   private v = 0;
   private dir = 1;
+  /** Where the hand on the bar is taking it, and how long that has been so. */
+  private goal = 0;
+  private sure = 0;
   /** What is in hand, the way it runs: the first picture that isn't decoded; the first that hasn't come; the seconds up to there (all there is that way: never short). */
   private edge = 0;
   private end = 0;
@@ -204,6 +257,9 @@ export class Player {
   /* the canvas */
   private cw = 1;
   private ch = 1;
+  /** It has a place of its own, over the words (a phone held upright: story.css), and how tall it stands in that (0..1). */
+  private apart = false;
+  private tall = 1;
   private dpr = 1;
   private most = 2.1e6;
   private scale = 1;
@@ -399,20 +455,39 @@ export class Player {
     this.onReady();
   }
 
-  /** How sharp the picture is drawn: what a frame costs here, measured once where nobody sees it. */
-  private async fit() {
+  /** How sharp the picture is drawn: what a frame costs here, measured where nobody sees it (again with what is seen: `now`). */
+  private async fit(now?: Look) {
     const { pic } = this;
     if (!pic || this.o.scale) return;
-    const s = pic.stand[0];
-    const l: Look = { ...this.look(0), a: s, b: pic.stand[1], mix: 0.5, px: 0.5, py: 0.5, lamp: 1, dust: 1 };
-    this.motes?.step(0.016, 0, null, { x: 0.5, y: 0.5, vx: 0, vy: 0, on: 0 }, 0);
-    const ms = (this.cost = await pic.cost(l, this.motes, 1920, 1080));
+    const l: Look = now ? { ...now, lamp: 1, dust: 1, lit: null, truth: 0 } : { ...this.look(0), a: pic.stand[0], b: pic.stand[1], mix: 0.5, moved: pic.moves, px: 0.5, py: 0.5, lamp: 1, dust: 1 };
+    if (!now) this.motes?.step(0.016, 0, null, { x: 0.5, y: 0.5, vx: 0, vy: 0, on: 0 }, 0);
+    // (The best answer counts: a card is never quicker than it is.)
+    const ms = Math.min(this.cost || Infinity, await pic.cost(l, this.motes, 1920, 1080));
     if (this.pic !== pic || !(ms < Infinity)) return;
+    this.cost = ms;
     // A frame leaves about seven milliseconds for the picture (the rest is the decoder's and the browser's).
-    this.most = Math.min(this.o.phone ? 2.2e6 : 4.3e6, Math.max(0.75e6, (1920 * 1080 * 7) / Math.max(0.2, ms)));
+    const most = Math.min(this.o.phone ? 2.2e6 : 4.3e6, Math.max(0.75e6, (1920 * 1080 * 7) / Math.max(0.2, ms)));
+    if (now && most < this.most * 1.08) return;
+    this.most = most;
     this.size(this.cw, this.ch, this.dpr);
   }
   private cost = 0;
+  /**
+   * A machine may be busy with something else in the very moment it is measured, and would be taken for a slow one for the
+   * whole visit. So if the answer left something out (the lamp's true light, or some of the sharpness), it is asked again
+   * where the film stands and the hand is still; a few times at most.
+   */
+  private second(dt: number, l: Look, rest: boolean) {
+    this.stood = rest && Math.abs(this.hx.v) + Math.abs(this.hy.v) < 0.02 ? this.stood + dt : 0;
+    if (!this.asks || this.stood < 2 || this.scale < 1) return;
+    const full = Math.min(this.dpr, this.o.phone ? 1.75 : 2) ** 2 * this.cw * this.ch;
+    if (!(this.cost >= ABLE && this.reel.doc.lamps && !this.dim) && this.most >= Math.min(full, this.o.phone ? 2.2e6 : 4.3e6)) return;
+    this.asks--;
+    this.stood = -4;
+    void this.fit(l);
+  }
+  private asks = 3;
+  private stood = 0;
   private trial = 0;
   private dt = 0;
 
@@ -428,8 +503,11 @@ export class Player {
     this.cw = Math.max(1, w);
     this.ch = Math.max(1, h);
     this.dpr = dpr;
+    this.apart = h < 0.9 * window.innerHeight;
     const { pic } = this;
     if (!pic || this.down) return;
+    this.stands(this.t0);
+    for (const l of this.looks) l.tall = this.tall;
     const k = this.density();
     const W = Math.max(1, Math.round(w * k));
     const H = Math.max(1, Math.round(h * k));
@@ -441,6 +519,19 @@ export class Player {
     }
   }
 
+  /**
+   * A phone held upright sees two fifths of the picture's width. Where words in it need more than that (reel.ts, `width`)
+   * the picture stands less tall for so long, and shows them whole: the room under it grows by what it gives up.
+   */
+  private stands(t: number) {
+    const [W, H] = this.reel.doc.size;
+    const seen = ((this.cw / this.ch) * H) / W;
+    const tall = this.apart && seen < 1 ? seen / this.reel.width(t, seen) : 1;
+    if (Math.abs(tall - this.tall) < 1e-4 && (tall < 1 || this.tall === 1)) return;
+    this.tall = tall;
+    this.stage.style.transform = tall < 1 ? `scaleY(${tall.toFixed(4)})` : "";
+  }
+
   /** Only a machine that has clearly slowed (hot, or busy) gives way, and only downward. */
   private watch(dt: number) {
     this.gaps.push(dt);
@@ -448,6 +539,11 @@ export class Player {
     const median = this.gaps.sort((a, b) => a - b)[45];
     this.gaps.length = 0;
     this.slow = median > 0.024 ? this.slow + 1 : 0;
+    // (The lamp's true light goes first.)
+    if (this.slow === 2 && this.truth > 0) {
+      this.dim = true;
+      this.slow = 0;
+    }
     if (this.slow < 2 || this.scale < 0.65 || !this.pic || this.o.scale) return;
     this.slow = 0;
     // Is it the picture, or the browser keeping its own pace?
@@ -484,6 +580,7 @@ export class Player {
     const { fps, frames } = reel.doc;
     const { dt } = n;
     const still = this.o.reduced || n.freeze;
+    const alone = n.t !== null || !!n.itself;
 
     // Where the film is: the clock's place, and the drift of a rest on top of it.
     const t0 = n.t ?? reel.t(n.P);
@@ -491,16 +588,22 @@ export class Player {
     if (Math.abs(t0 - this.t0) > 1.5) this.creep.cut();
     this.t0 = t0;
     const moving = Math.abs(pace) > 0.03;
-    // (On the start screen the lamp is what lives. Where there is a sharp still of a rest, the film stands on that very picture.)
+    // (By night, when nobody moves it, nothing moves: "It only runs while you do." By day it drifts a little.)
+    // (On the start screen the lamp is what lives. Where the film stands it stands on one of its pictures, whole: where there is a sharp still of a rest, or the lamp in the hand can light it, on that one.)
     const pin = (this.pin = n.t === null ? (this.stills?.at(reel.frame(t0)) ?? -1) : -1);
-    const stand = pin >= 0 ? reel.time(this.stills!.frame(pin)) - t0 : null;
-    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, n.halted ? 0 : reel.creep(t0), t0, reel.length - t0, stand);
+    const lampAt = (this.lampAt = n.t === null ? (this.lamps?.at(reel.frame(t0)) ?? -1) : -1);
+    const stands = n.t === null && (still || n.halted || byNight(n.P));
+    const on = pin >= 0 ? this.stills!.frame(pin) : lampAt >= 0 ? this.lamps!.frame(lampAt) : stands ? Math.round(reel.frame(t0)) : -1;
+    const stand = on >= 0 ? reel.time(on) - t0 : null;
+    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, reel.creep(t0), t0, reel.length - t0, stand, pace);
     const t = Math.min(reel.length, Math.max(-reel.before, t0 + drift));
-    const x = reel.frame(t);
+    let x = reel.frame(t);
+    if (Math.abs(x - Math.round(x)) < (alone ? WHOLE : stand !== null && !moving ? HERE : 0.004)) x = Math.round(x);
     const from = this.x < 0 ? x : this.x;
     const gone = x - from;
     this.since += dt * 1000;
-    if (Math.abs(gone) > fps) this.v = this.since = 0;
+    const run = film.scrub && !this.o.reduced && n.t === null;
+    if (Math.abs(gone) > (run ? LEAP : 1) * fps) this.v = this.since = 0;
     else if (dt > 0) this.v += (gone / dt - this.v) * (1 - Math.exp(-dt / 0.06));
     // Which way: where the page is pulling, else where the film is going.
     const pull = film.P - film.Ps;
@@ -508,6 +611,12 @@ export class Player {
     if (Math.abs(pull) > 0.004) this.dir = Math.sign(pull);
     else if (Math.abs(this.v) > 0.5) this.dir = Math.sign(this.v);
     this.x = x;
+    // (Where it is being taken to, and how long the hand has kept it there.)
+    const goal = run ? Math.min(frames - 1, Math.max(0, reel.frame(reel.t(film.P)))) : x;
+    const far = Math.abs(goal - x) > RUNS * fps;
+    const aim = far ? goal - Math.sign(goal - x) * SHY * fps : x;
+    this.sure = far && Math.abs(goal - this.goal) < 0.5 * fps ? this.sure + dt : 0;
+    if (!this.sure) this.goal = goal;
 
     if (this.mode !== "film") this.away = n.going;
     if (this.mode === "bare") {
@@ -528,6 +637,9 @@ export class Player {
     let kind: Kind = "none";
     let at = x;
     let hold = 0;
+    let trail = 0;
+    /** How many steps of the film's moves lie between the two (none: they are not moved). */
+    let steps = 0;
     const lamp = this.mode === "film" && n.t !== null ? this.hall(n) : null;
     if (this.mode === "tape") {
       const tape = this.tape!;
@@ -546,13 +658,13 @@ export class Player {
       const proj = this.proj;
       const speed = Math.abs(this.v);
       const wide = n.going || !this.door || this.door.full;
-      this.survey(x);
-      shelf.tick(this.edge, this.dir, n.t === null || n.going ? this.ahead : wide ? 12 : 5);
+      this.survey(aim);
+      if (!far || this.sure > SURE) shelf.tick(this.edge, this.dir, n.t === null || n.going ? this.ahead : wide ? 12 : 5);
       // (The small pictures of other places wait while the film itself is short.)
-      this.posters?.tick(x, wide && this.stock > 2 * SHORT);
+      this.posters?.tick(x, wide && this.stock > 2 * SHORT, far ? goal : x);
       // (Before the film begins there is no hurry at all: the lamp is swinging, or the words are leaving.)
-      proj?.want(x, this.dir, speed, n.t !== null ? 3 : Math.ceil(this.lead * 1.5));
-      if (this.next) this.hand(x);
+      proj?.want(aim, this.dir, far ? 0 : speed, n.t !== null ? 3 : Math.ceil(this.lead * 1.5));
+      if (this.next && !far) this.hand(x);
 
       const i = Math.min(frames - 1, Math.floor(x + 1e-3));
       const f = Math.max(0, x - i);
@@ -562,17 +674,22 @@ export class Player {
       a = proj?.get(i) ?? null;
       b = proj?.get(j) ?? null;
       const { lead } = this;
-      const ready = proj ? proj.ready(this.dir, lead) : 0;
+      const ready = proj ? proj.ready(this.dir, lead, x) : 0;
       const landing = this.since < Infinity;
       let finer = !!lamp && this.kind === "door" && this.door!.finest !== this.fine;
       if (lamp) {
         ({ a, b, mix } = lamp);
+        if (pic.moves && a.goes && b.goes && mix > 0.004 && mix < 0.996) steps = lamp.steps;
         kind = "door";
         this.late = 0;
         this.fine = this.door!.finest;
       } else if (a && b && (this.kind !== "poster" || ready >= lead * 0.66 || !push)) {
         kind = "film";
-        mix = j === i ? 0 : share(f, this.v);
+        if (j > i) {
+          const truly = pic.moves && a.goes && b.goes && !!this.cam && reel.time(i) >= this.cam.from && !reel.draft(reel.time(i));
+          mix = !truly ? share(f, this.v) : speed > TRULY ? Math.round(f) : f;
+          if (truly && mix % 1) steps = reel.doc.moves!.per / fps;
+        }
         at = i + mix;
         this.late = 0;
         // (It stands, and here is the same picture out of the whole film, where it was the lighter one's.)
@@ -591,19 +708,25 @@ export class Player {
           at = i0 = j0 = any;
         } else if (this.posters?.has(x)) kind = "poster";
       }
+      const come = shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4)));
       if (push && kind !== "door") {
-        hold = kind === "poster" ? 0.62 : clamp01((lead - ready) / (lead * 0.75));
+        // (By itself it waits for its footage, but never for the machine: that leaves pictures out, for the sound goes on.)
+        hold = alone && come ? 0 : kind === "poster" ? 0.62 : clamp01((lead - ready) / (lead * 0.75));
         if (speed > FAST * fps) hold = 0;
-        else hold = Math.max(hold, this.thin(n.t !== null || film.playing));
+        else hold = Math.max(hold, this.thin(alone));
       }
-      this.keepUp(dt, push && ready < lead / 3 && shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4))));
-      this.outgrow(dt);
+      if (!run) {
+        this.keepUp(dt, push && ready < lead / 3 && come);
+        this.outgrow(dt);
+      }
       if (kind === "film" || kind === "still") proj!.pin(i0, j0);
 
       // A cut (a jump; the film taking over from its stand-in): what was there dissolves into what comes.
       const leap = landing || finer || soft(kind) !== soft(this.kind) || Math.abs(at - this.at) > Math.abs(gone) + (kind === "poster" ? 0.75 * fps : Math.max(1.5, 0.06 * fps));
       if (kind !== "none") {
-        if (leap && this.kind !== "none" && !n.freeze && pic.keep()) {
+        const long = run && dt > 0 ? EXPOSED * smooth(range(speed / fps, RACES[0], RACES[1])) : 0;
+        if (long > 0.004 && this.kind !== "none" && pic.keep()) trail = Math.exp(-dt / long);
+        else if (leap && this.kind !== "none" && !n.freeze && pic.keep()) {
           this.was = 1;
           this.fade = finer ? FINER : FADE;
         }
@@ -629,16 +752,21 @@ export class Player {
     l.a = a;
     l.b = b;
     l.mix = mix;
-    l.was = smooth(this.was);
+    this.go(l, steps, kind === "film" ? Math.floor(at) : -1);
+    l.was = Math.max(smooth(this.was), trail);
     l.plain = kind === "tape";
-    l.wide = lamp?.hang ? lamp.wide : 0;
+    l.wide = lamp?.hang && !steps ? lamp.wide : 0;
     if (lamp?.hang) l.hang.set(lamp.hang);
     l.fx = reel.focusX(t);
     l.fy = reel.focusY(t);
+    this.stands(t);
+    l.tall = this.tall;
     // (Not the hall behind the door: the still that stands in for it knows only the one way. The way in goes over to it.)
     l.even = reel.before ? smooth(range(t, -reel.before, 0)) : 1;
-    this.sharpen(n, l, x, !moving && Math.abs(pull) < 0.0015);
+    const rest = !moving && Math.abs(pull) < 0.0015;
+    this.sharpen(n, l, x, rest);
     this.reach(n, l, t, moving);
+    this.illuminate(n, l, x, rest);
     const { paper } = reel.doc;
     // (All of it before the last picture is drawn: the page's own paper comes up over it.)
     l.paper = this.paper = smooth(range(n.P, paper[0], Math.min(paper[1], FILM_LEN - 0.06)));
@@ -654,7 +782,7 @@ export class Player {
         n.freeze ? 0.016 : dt,
         n.time,
         cam,
-        { x: at.cx + (this.hx.x * 2 - 1) * at.hx, y: at.cy + (this.hy.x * 2 - 1) * at.hy, vx: (this.hx.v * this.cw) / this.ch, vy: this.hy.v, on: this.hold },
+        { x: at.cx + (this.hx.x * 2 - 1) * at.hx, y: at.cy + (this.hy.x * 2 - 1) * at.hy, vx: (this.hx.v * this.cw) / (this.ch * this.tall), vy: this.hy.v, on: this.hold },
         cam ? 0 : Math.max(-3, Math.min(3, gone / Math.max(dt, 1e-3) / fps))
       );
       this.fresh = still;
@@ -662,7 +790,30 @@ export class Player {
     pic.draw(l, this.motes);
     this.frames++;
     this.probe?.(this);
-    if (film.started && dt > 0 && !n.freeze) this.watch(dt);
+    if (film.started && dt > 0 && !n.freeze) {
+      this.watch(dt);
+      this.second(dt, l, rest && n.t === null);
+    }
+  }
+
+  /** What moves the two pictures to the moment between them (glsl.ts, MOVE): `i`: the first of the two, in the film (on the start screen, where the camera stands: -1). */
+  private go(l: Look, steps: number, i: number) {
+    l.moved = steps > 0;
+    l.steps = steps;
+    if (!l.moved) return;
+    const { there, back, reel } = this;
+    if (i < 0) {
+      l.go.set(STANDS);
+      l.go.set(STANDS, 12);
+      l.wide2[0] = l.wide2[1] = 1;
+      return;
+    }
+    this.cam!.step(reel.time(i), reel.time(i + 1), there);
+    this.cam!.step(reel.time(i + 1), reel.time(i), back);
+    l.go.set(there.m);
+    l.go.set(back.m, 12);
+    l.wide2[0] = there.fx;
+    l.wide2[1] = there.tx;
   }
 
   /** At rest, on a large screen: the sharp still of the picture that stands there, if there is one and it has come. */
@@ -685,12 +836,50 @@ export class Player {
     const fine = i >= 0 ? stills.get(i) : null;
     if (!fine) return void (this.clear = l.clear = 0);
     const on = rest && this.pin >= 0 && this.kind === "film" && !this.was && this.at === stills.frame(i);
-    this.clear = n.freeze ? (on ? 1 : 0) : clamp01(this.clear + (on ? dt / CLEAR : -dt / UNCLEAR));
+    this.clear = n.freeze ? (on ? 1 : 0) : clamp01(this.clear + (on ? dt / CLEAR : -dt / (film.playing ? GENTLY * UNCLEAR : UNCLEAR)));
     // (It is of one picture only. The further the film has gone from it, the less it may be seen.)
     const gone = (Math.abs(x - stills.frame(i)) * stills.stride(i)) / 2;
     if (!on) this.clear = Math.min(this.clear, clamp01(1 - gone));
     l.fine = fine;
     l.clear = smooth(this.clear);
+  }
+
+  /** The lamp in the hand: where the film rests by night it lights the room truly, once what that picture is made of has come (lamp.ts). */
+  private illuminate(n: Now, l: Look, x: number, rest: boolean) {
+    const { dt } = n;
+    const { pic, shelf, stream } = this;
+    const { lamps: doc, fps } = this.reel.doc;
+    l.lit = null;
+    l.truth = 0;
+    this.hush += ((n.words ? HUSH : 0) - this.hush) * (n.freeze ? 1 : 1 - Math.exp(-dt / HUSHED));
+    l.hush = this.hush;
+    // (Its shaders are made once the start screen has all its own, and first used when nothing moves there.)
+    const able =
+      !!doc && !this.dim && this.mode === "film" && !this.o.phone && this.scale === 1 && this.cost < ABLE && !spare().save && !spare().thin &&
+      (n.t === null || !this.door || this.door.full) && pic!.lamplight(doc, l, n.t === null ? rest : this.still);
+    if (able) this.lamps ??= new Lamps(pic!, doc, this.line);
+    const { lamps } = this;
+    if (!lamps) return void (this.truth = 0);
+    // (It has turned out too much for this machine, or the canvas is a smaller one now: it goes as it came.)
+    if (!able && this.truth === 0) {
+      lamps.close();
+      this.lamps = null;
+      return;
+    }
+    // (As the stills are: when the film has what it needs for a while; and after them.)
+    const ample = !!shelf && !!stream && n.going && this.line.rate > 2 * EASE * this.pull(stream.stream) && this.stock > 8 && Math.abs(this.v) < 2 * fps;
+    lamps.tick(x, this.dir, able && ample && !this.stills?.busy, this.truth > 0);
+    const i = this.lampAt >= 0 ? this.lampAt : lamps.at(x, 12);
+    const lit = i >= 0 ? lamps.get(i) : null;
+    if (!lit) return void (this.truth = 0);
+    const on = able && rest && this.lampAt >= 0 && this.kind === "film" && !this.was && this.at === lamps.frame(i);
+    const dark = this.truth === 0;
+    this.truth = n.freeze ? (on ? 1 : 0) : clamp01(this.truth + (on ? dt / KINDLE : -dt / (film.playing ? GENTLY * QUENCH : QUENCH)));
+    if (!on) this.truth = Math.min(this.truth, clamp01(1 - Math.abs(x - lamps.frame(i)) / BEYOND));
+    const { cx, cy, hx, hy } = pic!.view;
+    l.keep = lamps.hold(i, cx + (l.lx * 2 - 1) * hx, cy + (l.ly * 2 - 1) * hy, dark || n.freeze ? null : dt, l.held, l.lens);
+    l.lit = lit;
+    l.truth = smooth(this.truth);
   }
 
   /** The start screen: the lamp swings under the reader's hand, until the film is asked for. (None: it isn't there, or not yet.) */
@@ -742,7 +931,7 @@ export class Player {
     const { hand, dt } = n;
     const on = hand.has || hand.touch;
     const x = clamp01(hand.cx / this.cw);
-    const y = clamp01(hand.cy / this.ch);
+    const y = clamp01(hand.cy / (this.ch * this.tall));
     if (this.hold < 0.02) {
       // (It comes in where the hand is, not from where it was last.)
       this.hx.x = x;
@@ -789,14 +978,14 @@ export class Player {
 
   private look(i: number): Look {
     const s = this.pic!.stand[0];
-    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, even: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0 });
+    return (this.looks[i] ??= { a: s, b: s, mix: 0, moved: false, go: new Float32Array([...STANDS, ...STANDS]), wide2: [1, 1], steps: 1, was: 0, fx: 0.5, fy: 0.5, even: 1, tall: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0, lit: null, truth: 0, held: new Float32Array(4), lens: new Float32Array(3), keep: 0, hush: 0 });
   }
 
   /** The part of the picture under the hand. */
   under(hand: Hand): PartId | null {
     if (!hand.has || this.x < 0) return null;
     const v = this.view();
-    return this.reel.spot(this.t, v.cx + ((hand.cx / this.cw) * 2 - 1) * v.hx, v.cy + ((hand.cy / this.ch) * 2 - 1) * v.hy);
+    return this.reel.spot(this.t, v.cx + ((hand.cx / this.cw) * 2 - 1) * v.hx, v.cy + ((hand.cy / (this.ch * this.tall)) * 2 - 1) * v.hy);
   }
   private view() {
     if (this.pic) return this.pic.view;
@@ -823,7 +1012,7 @@ export class Player {
   /**
    * How far the clock gives way to the line (0..1): the film runs no faster than what is in hand, and what comes
    * in meanwhile, will last. So a thin line makes it a slower film, not one that runs into a wall. (`alone`: it
-   * plays by itself, at its own pace; else as fast as the reader may take it.)
+   * goes by itself, a second in a second; else as fast as the reader may take it.)
    */
   private thin(alone: boolean): number {
     const { line, next, dir } = this;
@@ -838,7 +1027,7 @@ export class Player {
       if (more) brings = line.least / next.shelf.pull(end, dir);
     } else brings = line.least / this.shelf!.pull(end, dir);
     const { P } = film;
-    const most = Math.max(1, this.reel.pace(P) * (alone ? 1 / paceAt(P) : capAt(P)));
+    const most = alone ? 1 : Math.max(1, this.reel.pace(P) * capAt(P));
     return clamp01(1 - (brings + Math.max(0, stock - KEEP) / GLIDE) / most);
   }
 
@@ -968,6 +1157,9 @@ export class Player {
     this.door = null;
     this.stills?.close();
     this.stills = null;
+    this.lamps?.close();
+    this.lamps = null;
+    this.truth = 0;
     this.proj?.close();
     this.proj = null;
     this.posters?.close();
@@ -1014,7 +1206,10 @@ export class Player {
       shown: this.at,
       kind: this.kind,
       /** This stretch is still a preview: its real pictures are being drawn. */
-      draft: !!this.reel.doc.drafts?.some(([from, to]) => this.reel.time(this.x) >= from && this.reel.time(this.x) < to),
+      draft: this.reel.draft(this.reel.time(this.x)),
+      /** Two pictures, moved to the moment between them (and may this film's be moved here at all?). */
+      moved: this.looks[this.li]?.moved ?? false,
+      moves: pic?.moves ?? false,
       wait: film.wait,
       drift: this.creep.x,
       fading: this.was,
@@ -1032,11 +1227,15 @@ export class Player {
       rate: this.line.rate,
       memory: { film: shelf?.memory ?? 0, textures: pic?.memory ?? 0 },
       canvas: [this.canvas.width, this.canvas.height],
+      /** What is seen of the picture (0..1: left, right, top, bottom), and how tall it stands in its place. */
+      seen: (({ cx, cy, hx, hy }) => [cx - hx, cx + hx, cy - hy, cy + hy])(this.view()),
+      tall: this.tall,
       cost: this.cost,
       door: this.door ? { angle: this.door.sway.a, speed: this.door.sway.v, level: this.door.finest, full: this.door.full } : null,
       away: this.away,
       lean: [this.lean.at[0], this.lean.at[1]],
       still: this.stills ? { at: this.pin, px: this.pin >= 0 ? this.stills.stride(this.pin) : 0, clear: this.clear, here: this.stills.here, memory: this.stills.memory, fetched: this.stills.fetched } : null,
+      lamp: this.lamps ? { at: this.lampAt, truth: this.truth, here: this.lamps.here, ready: this.lamps.ready, fetched: this.lamps.fetched } : null,
     };
   }
   /** Pixels of what is on the screen (for the checks). */
@@ -1061,6 +1260,7 @@ export class Player {
     this.shelf?.close();
     this.door?.close();
     this.stills?.close();
+    this.lamps?.close();
     this.proj?.close();
     this.posters?.close();
     this.tape?.close();

@@ -1,25 +1,48 @@
-import type { FilmDoc, Layout } from "./reel";
-import { DUST_F, DUST_V, FROM_SHEET, FROM_STILL, FULL, GLOW, KEEP, NEAR, SHOW, SLIDE, SOFTEN, TO_COLOUR, TO_DEPTH, TO_LIGHT } from "./glsl";
+import type { FilmDoc, LampDoc, Layout } from "./reel";
+import { CAST, DUST_F, DUST_V, EASE, FROM_SHEET, FROM_STILL, FULL, GLOW, KEEP, MOVE, NEAR, SHOW, SLIDE, SOFTEN, SURFACE, TO_COLOUR, TO_DEPTH, TO_LIGHT, TO_MOVE, TO_NEAR, WIDEN } from "./glsl";
 import { MOTE_FLOATS, type Motes } from "./motes";
 
 /**
  * THE PICTURE, on the graphics card: decoded frames go into its textures
- * (light at full size, colour at half, depth small: three bytes and a bit for
- * every two pixels, so a whole second fits beside the browser's own needs),
- * and what is on the screen is drawn from them, every frame, in one pass.
+ * (light at full size, colour at half, small how near things are and how they
+ * move: three bytes and a bit for every two pixels, so a whole second fits
+ * beside the browser's own needs), and what is on the screen is drawn from
+ * them, every frame: any moment of the film, also those between its pictures.
  */
 
-/** One decoded frame. */
-export type Slot = { y: WebGLTexture; c: WebGLTexture; d: WebGLTexture; fy: WebGLFramebuffer; fc: WebGLFramebuffer; fd: WebGLFramebuffer; w: number; h: number };
+/** One decoded frame: its light, its colour; how near everything is (`dw` x `dh`), and how far each thing goes by itself (if the film says so, and this one's strip has been read: `goes`). */
+export type Slot = {
+  y: WebGLTexture;
+  c: WebGLTexture;
+  d: WebGLTexture;
+  m: WebGLTexture | null;
+  fy: WebGLFramebuffer;
+  fc: WebGLFramebuffer;
+  fd: WebGLFramebuffer;
+  fm: WebGLFramebuffer | null;
+  w: number;
+  h: number;
+  dw: number;
+  dh: number;
+  goes: boolean;
+};
 
 /** A sharp still (sharp.ts): light and colour, as a frame has them. */
 export type Fine = Pick<Slot, "y" | "c" | "fy" | "fc" | "w" | "h">;
+
+/** What a picture is made of, for the lamp in the hand (lamp.ts): its matt colour, and how rough it is; its shine, and which way it faces; how far away it is. */
+export type Lit = { matt: WebGLTexture; make: WebGLTexture; far: WebGLTexture; fm: WebGLFramebuffer; fk: WebGLFramebuffer; ff: WebGLFramebuffer; w: number; h: number; of: number };
 
 export type Look = {
   /** The two film frames, and the second one's share. */
   a: Slot;
   b: Slot;
   mix: number;
+  /** They are moved to that moment, not faded: how the camera goes from the first's to the second's, and back; half of what it sees across a metre away, at each; and how many of the moves' own steps lie between the two. */
+  moved: boolean;
+  go: Float32Array;
+  wide2: [number, number];
+  steps: number;
   /** How much of the picture before the cut is still seen. */
   was: number;
   /** What must stay in view, 0..1 of the picture. */
@@ -27,6 +50,8 @@ export type Look = {
   fy: number;
   /** How far a window near the picture's own shape keeps to its middle instead (0..1). */
   even: number;
+  /** How tall the canvas stands on the page, of its own height (less: it shows more of the picture's width; player.ts, `stands`). */
+  tall: number;
   /** The pointer's push on the picture, -1..1, and how much the film allows. */
   px: number;
   py: number;
@@ -47,9 +72,19 @@ export type Look = {
   /** The sharp still over them, and how much of it is seen. */
   fine: Fine | null;
   clear: number;
+  /** The lamp as true light: on what; how much of it is seen in place of the simple one; where it hangs, and the view (Lamps.hold). */
+  lit: Lit | null;
+  truth: number;
+  held: Float32Array;
+  lens: Float32Array;
+  /** How much of the shadows found before still holds (it hasn't moved much since). */
+  keep: number;
+  /** How far the lamp's light keeps off the words (0..1). */
+  hush: number;
 };
 
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+type Making = { key: string; p: WebGLProgram; vs: WebGLShader; fs: WebGLShader };
 
 /** The widest the nearest thing slides, in parts of the picture's width. */
 const GIVE = 0.0085;
@@ -69,7 +104,17 @@ export class Picture {
   /** Two that never hold film: what stands in for it. */
   readonly stand: Slot[] = [];
   private progs = new Map<string, Program>();
-  private making: { key: string; p: WebGLProgram; vs: WebGLShader; fs: WebGLShader }[] = [];
+  private making: Making[] = [];
+  /** ...and those of the lamp's true light, which nothing waits for. */
+  private later: Making[] | null = null;
+  private lampDoc: LampDoc | null = null;
+  private tone: WebGLTexture | null = null;
+  /** Its shadows as they were and as they are (which: `cast`), and softened; what part of the picture they are in, and of which picture. */
+  private casts: { t: WebGLTexture; f: WebGLFramebuffer; w: number; h: number }[] = [];
+  private cast = 0;
+  private turn = 0;
+  private shade = { cx: 0, cy: 0, hx: 0, hy: 0, of: -1 };
+  private float: boolean;
   private parallel: { COMPLETION_STATUS_KHR: number } | null;
   private vao: WebGLVertexArrayObject;
   private src: WebGLTexture;
@@ -77,9 +122,17 @@ export class Picture {
   private keeps: { t: WebGLTexture; f: WebGLFramebuffer; w: number; h: number }[] = [];
   private kept = 0;
   private near: { t: WebGLTexture; f: WebGLFramebuffer };
+  /** The film's strips say how things move (then how near they are has come with crisp edges); and this card can move them. */
+  private crisp: boolean;
+  readonly moves: boolean;
+  /** The moment between two pictures: where each is looked up; how near things are then, and the second's share. And that made soft (in two turns); it is that of what was drawn last. */
+  private between: { to: WebGLTexture; part: WebGLTexture; f: WebGLFramebuffer } | null = null;
+  private deeps: { t: WebGLTexture; f: WebGLFramebuffer }[] = [];
+  private known = false;
   private slide: { t: WebGLTexture; f: WebGLFramebuffer };
   private glows: { t: WebGLTexture; f: WebGLFramebuffer }[] = [];
   private curve: WebGLTexture | null = null;
+  private lifts: Float32Array | null = null;
   private blue: WebGLTexture;
   private dust: { vao: WebGLVertexArrayObject; at: WebGLBuffer; n: number } | null = null;
   /** A few rows of a sharp still, on their way. */
@@ -112,18 +165,22 @@ export class Picture {
     this.src = this.texture(gl.RGBA8, 0, 0);
     this.blue = this.texture(gl.R8, 128, 128, gl.NEAREST, gl.REPEAT);
     this.noise(rough());
-    const float = !!gl.getExtension("EXT_color_buffer_float") || !!gl.getExtension("EXT_color_buffer_half_float");
+    const float = (this.float = !!gl.getExtension("EXT_color_buffer_float") || !!gl.getExtension("EXT_color_buffer_half_float"));
     this.near = this.target(float ? gl.RGBA16F : gl.RGBA8, 480, 270);
     this.slide = this.target(float ? gl.R16F : gl.R8, 960, 540);
     this.glows = [this.target(gl.RGBA8, 96, 54), this.target(gl.RGBA8, 96, 54)];
+    this.crisp = !!doc.moves && !!doc.depth;
+    if (this.crisp) this.deeps = [0, 1].map(() => this.target(float ? gl.RG16F : gl.RG8, 480, 270));
+    if (this.crisp && float && doc.depth!.curve === "log") this.between = this.pairOf(480, 270);
+    this.moves = !!this.between;
     if (doc.ungrade?.length) {
       this.curve = this.texture(gl.R16F, 256, 1);
       const u = doc.ungrade;
-      const v = Float32Array.from({ length: 256 }, (_, i) => {
+      const v = (this.lifts = Float32Array.from({ length: 256 }, (_, i) => {
         const x = (i / 255) * (u.length - 1);
         const k = Math.min(u.length - 2, Math.floor(x));
         return u[k] + (u[k + 1] - u[k]) * (x - k);
-      });
+      }));
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED, gl.FLOAT, v);
     }
     for (let i = 0; i < 2; i++) this.stand.push(this.room(960, 540));
@@ -134,8 +191,12 @@ export class Picture {
       this.make(`light${x}`, FULL, TO_LIGHT(planes, true));
       this.make(`fit${x}`, FULL, TO_LIGHT(planes, false));
       this.make(`colour${x}`, FULL, TO_COLOUR(planes));
-      this.make(`depth${x}`, FULL, TO_DEPTH(planes));
+      if (this.crisp) this.make(`edges${x}`, FULL, TO_NEAR(planes));
+      else this.make(`depth${x}`, FULL, TO_DEPTH(planes));
+      if (this.moves) this.make(`moves${x}`, FULL, TO_MOVE(planes));
     }
+    if (this.moves) this.make("move", FULL, MOVE);
+    if (this.crisp) this.make("widen", FULL, WIDEN);
     this.make("sheetY", FULL, FROM_SHEET(false));
     this.make("sheetC", FULL, FROM_SHEET(true));
     this.make("keep", FULL, KEEP);
@@ -143,7 +204,7 @@ export class Picture {
     this.make("slide", FULL, SLIDE);
     this.make("glow", FULL, GLOW);
     this.make("soften", FULL, SOFTEN);
-    this.make("show", FULL, SHOW);
+    this.make("show", FULL, SHOW(false));
     if (doc.rest) {
       this.make("stillY", FULL, FROM_STILL(false));
       this.make("stillC", FULL, FROM_STILL(true));
@@ -160,8 +221,12 @@ export class Picture {
   scrap(s: Slot) {
     this.slots.splice(this.slots.indexOf(s), 1);
     this.empty(s);
-    this.gl.deleteFramebuffer(s.fd);
-    this.gl.deleteTexture(s.d);
+    this.hollow(s);
+  }
+  private hollow(s: Slot) {
+    const gl = this.gl;
+    for (const f of [s.fd, s.fm]) gl.deleteFramebuffer(f);
+    for (const t of [s.d, s.m]) gl.deleteTexture(t);
   }
   private empty(s: Fine) {
     const gl = this.gl;
@@ -172,9 +237,14 @@ export class Picture {
   private suit(s: Slot, film: Layout) {
     const w = this.wide(film);
     const h = Math.min(film.size[1], this.o.most[1]);
-    if (s.w === w && s.h === h) return;
-    this.empty(s);
-    Object.assign(s, this.sheets(w, h));
+    if (s.w !== w || s.h !== h) {
+      this.empty(s);
+      Object.assign(s, this.sheets(w, h));
+    }
+    const d = this.crisp ? film.depth : null;
+    if (!d || (s.dw === d.w && s.dh === d.h)) return;
+    this.hollow(s);
+    Object.assign(s, this.deep(d.w, d.h));
   }
   /** How wide it is kept. */
   wide(film: Layout) {
@@ -182,7 +252,7 @@ export class Picture {
   }
   /** Bytes in textures. */
   get memory() {
-    return this.slots.reduce((n, s) => n + s.w * s.h * 1.5 + 480 * 270, 0);
+    return this.slots.reduce((n, s) => n + s.w * s.h * 1.5 + s.dw * s.dh * (s.m ? 2 : 1), 0);
   }
 
   /* ---- making things -------------------------------------------------------- */
@@ -210,19 +280,36 @@ export class Picture {
     const t = this.texture(format, Math.round(w), Math.round(h));
     return { t, f: this.frameOf(t), w, h };
   }
+  /** Two pictures drawn at once: where to look, and what is there (none: this card won't have it). */
+  private pairOf(w: number, h: number) {
+    const gl = this.gl;
+    const to = this.texture(gl.RGBA16F, w, h);
+    const part = this.texture(gl.RG16F, w, h);
+    const f = this.frameOf(to);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, part, 0);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    const good = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return good ? { to, part, f } : null;
+  }
   /** Textures for one frame. */
   room(w: number, h: number): Slot {
-    const d = this.texture(this.gl.R8, 480, 270);
-    return { ...this.sheets(w, h), d, fd: this.frameOf(d) };
+    return { ...this.sheets(w, h), ...this.deep(480, 270) };
+  }
+  private deep(dw: number, dh: number) {
+    const gl = this.gl;
+    const d = this.texture(gl.R8, dw, dh);
+    const m = this.moves ? this.texture(gl.RG16F, dw >> 1, dh >> 1) : null;
+    return { d, fd: this.frameOf(d), m, fm: m && this.frameOf(m), dw, dh, goes: false };
   }
   /** ...and for a sharp still; its rows from `row` on; and let go of. */
   fine(w: number, h: number): Fine {
     return this.sheets(w, h);
   }
-  strip(to: Fine, img: ImageBitmap, row: number, n: number) {
-    if (this.gone) return;
+  /** `n` rows of a picture from `row` on, where the shaders can read them. */
+  private rowsOf(img: ImageBitmap, row: number, n: number) {
     const gl = this.gl;
-    const { w } = to;
+    const w = img.width;
     if (!this.rows || this.rows.w !== w || this.rows.h < n) {
       if (this.rows) gl.deleteTexture(this.rows.t);
       this.rows = { t: this.texture(gl.RGBA8, w, n), w, h: n };
@@ -232,14 +319,21 @@ export class Picture {
     gl.pixelStorei(gl.UNPACK_SKIP_ROWS, row);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, n, gl.RGBA, gl.UNSIGNED_BYTE, img);
     gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    return this.rows;
+  }
+  strip(to: Fine, img: ImageBitmap, row: number, n: number) {
+    if (this.gone) return;
+    const gl = this.gl;
+    const { w } = to;
+    const rows = this.rowsOf(img, row, n);
     for (const [key, f, k] of [
       ["stillY", to.fy, 1],
       ["stillC", to.fc, 2],
     ] as const) {
       const u = this.use(key);
-      this.bind(0, this.rows.t, u.uSrc);
+      this.bind(0, rows.t, u.uSrc);
       gl.uniform1f(u.uRow, row / k);
-      gl.uniform4f(u.uTo, w / k, n / k, k / w, k / this.rows.h);
+      gl.uniform4f(u.uTo, w / k, n / k, k / w, k / rows.h);
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.viewport(0, row / k, w / k, n / k);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -249,6 +343,160 @@ export class Picture {
   drop(s: Fine) {
     if (!this.gone) this.empty(s);
   }
+
+  /* ---- the lamp in the reader's hand ------------------------------------------ */
+
+  /**
+   * Can the lamp be lit truly here? Asked again and again: the first time its shaders are begun (beside the page); once
+   * they are done they are used, where nobody sees it (`now`: just now nothing moves that it could hold up).
+   */
+  lamplight(doc: LampDoc, l: Look, now: boolean): boolean {
+    if (!this.float || this.gone) return false;
+    if (!this.later) {
+      this.lampDoc = doc;
+      const was = this.making;
+      this.making = [];
+      this.make("surface", FULL, SURFACE);
+      this.make("cast", FULL, CAST);
+      this.make("ease", FULL, EASE);
+      this.make("lit", FULL, SHOW(true));
+      this.later = this.making;
+      this.making = was;
+      this.tone = this.tones(doc);
+    }
+    if (!this.later.length) return true;
+    if (!now || !this.parallel || this.later.some((m) => !this.gl.getProgramParameter(m.p, this.parallel!.COMPLETION_STATUS_KHR))) return false;
+    try {
+      this.later = this.done(this.later, true);
+    } catch {
+      // (Not on this card: the simple lamp stays.)
+      this.float = false;
+      return false;
+    }
+    // (A program's first use is not free, however ready it says it is.)
+    const some = this.surfaces(16, 9);
+    const at = this.target(this.gl.RGBA8, 64, 36);
+    this.aside({ ...l, lit: some, truth: 1, lamp: 1 }, null, 64, 36, at.f);
+    this.leave(some);
+    this.gl.deleteFramebuffer(at.f);
+    this.gl.deleteTexture(at.t);
+    this.shadowRoom();
+    return true;
+  }
+  /** The studio's curve and its way back, as a table; and the film's own under them (its first 256; glsl.ts, LAMP). */
+  private tones(doc: LampDoc) {
+    const gl = this.gl;
+    const { curve, span } = doc;
+    const N = 1024;
+    const m = curve.length - 1;
+    const v = new Float32Array(3 * N).fill(1);
+    if (this.lifts) v.set(this.lifts, 2 * N);
+    for (let i = 0; i < N; i++) {
+      const x = (i / (N - 1)) * m;
+      const k = Math.min(m - 1, Math.floor(x));
+      v[i] = curve[k] + (curve[k + 1] - curve[k]) * (x - k);
+    }
+    for (let i = 0, k = 0; i < N; i++) {
+      const y = i / (N - 1);
+      while (k < m - 1 && curve[k + 1] < y) k++;
+      const f = Math.min(1, Math.max(0, (y - curve[k]) / Math.max(1e-7, curve[k + 1] - curve[k])));
+      v[N + i] = span[0] + ((k + f) / m) * (span[1] - span[0]);
+    }
+    const t = this.texture(gl.R16F, N, 3);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, 3, gl.RED, gl.FLOAT, v);
+    return t;
+  }
+  /** Room for what one picture is made of. */
+  surfaces(w: number, h: number): Lit {
+    const gl = this.gl;
+    const matt = this.texture(gl.RGBA8, w, h);
+    const make = this.texture(gl.RGBA8, w, h);
+    const far = this.texture(gl.R16F, w, h);
+    return { matt, make, far, fm: this.frameOf(matt), fk: this.frameOf(make), ff: this.frameOf(far), w, h, of: -1 };
+  }
+  /** Some rows of one of its four pictures (`tile`: 0..3), to where they belong. */
+  lay(to: Lit, img: ImageBitmap, tile: number, row: number, n: number, doc: LampDoc) {
+    if (this.gone) return;
+    const gl = this.gl;
+    const rows = this.rowsOf(img, tile * to.h + row, n);
+    const u = this.use("surface");
+    this.bind(0, rows.t, u.uSrc);
+    gl.uniform1f(u.uRow, row);
+    gl.uniform3f(u.uFar, doc.far, Math.log2(doc.far / doc.near), doc.folds);
+    const part = (k: number, f: WebGLFramebuffer, r: boolean, g: boolean, b: boolean, a: boolean) => {
+      gl.uniform1i(u.uPart, k);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.viewport(0, row, to.w, n);
+      gl.colorMask(r, g, b, a);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    if (tile === 0) part(0, to.fm, true, true, true, false);
+    else if (tile === 1) part(1, to.fk, false, false, true, true);
+    else if (tile === 2) part(2, to.fk, true, true, false, false);
+    else {
+      part(3, to.fm, false, false, false, true);
+      part(4, to.ff, true, true, true, true);
+    }
+    gl.colorMask(true, true, true, true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  leave(l: Lit) {
+    if (this.gone) return;
+    for (const f of [l.fm, l.fk, l.ff]) this.gl.deleteFramebuffer(f);
+    for (const t of [l.matt, l.make, l.far]) this.gl.deleteTexture(t);
+  }
+  /** Where the lamp hangs, on what, and how the picture is seen, for a shader that asks. */
+  private lampTo(u: Program["u"], l: Look, on: Lit) {
+    const gl = this.gl;
+    this.bind(12, on.make, u.uMake);
+    this.bind(13, on.far, u.uZ);
+    gl.uniform4fv(u.uHeld, l.held);
+    gl.uniform4f(u.uLens, l.lens[0], l.lens[1], l.lens[2], this.lampDoc!.pool);
+  }
+  /** Room for its shadows: half the canvas's size (or less, on a large one). */
+  private shadowRoom() {
+    const { gl } = this;
+    const k = Math.max(2, this.w / 960);
+    const w = Math.max(1, Math.round(this.w / k));
+    const h = Math.max(1, Math.round(this.h / k));
+    if (this.casts[0]?.w === w && this.casts[0].h === h) return;
+    for (const c of this.casts) {
+      gl.deleteFramebuffer(c.f);
+      gl.deleteTexture(c.t);
+    }
+    this.casts = [0, 1, 2, 3].map(() => this.target(gl.RG16F, w, h));
+    this.shade.of = -1;
+  }
+  /** The shadows it throws: this frame's few steps on top of what is known, and softened. They lie in the picture, not in the window: so they stay true while it gives under the pointer. */
+  private shadows(l: Look, on: Lit) {
+    const gl = this.gl;
+    this.shadowRoom();
+    const v = this.view;
+    const r = this.shade;
+    const spare = 2 * GIVE;
+    const fresh = r.of !== on.of || Math.abs(r.cx - v.cx) + Math.abs(r.cy - v.cy) > 0.5 * GIVE || Math.abs(r.hx - v.hx - spare) + Math.abs(r.hy - v.hy - spare) > 1e-5;
+    if (fresh) this.shade = { cx: v.cx, cy: v.cy, hx: v.hx + spare, hy: v.hy + spare, of: on.of };
+    const { w, h } = this.casts[0];
+    let u = this.use("cast");
+    this.lampTo(u, l, on);
+    this.bind(6, this.blue, u.uBlue);
+    this.bind(14, this.casts[this.cast].t, u.uWas);
+    this.cast = 1 - this.cast;
+    this.turn = (this.turn + 1) & 1023;
+    gl.uniform4f(u.uShade, this.shade.cx, this.shade.cy, this.shade.hx, this.shade.hy);
+    gl.uniform2f(u.uKeep, fresh ? 0 : l.keep, this.turn);
+    this.pass(this.casts[this.cast].f, w, h, u);
+    for (const [from, to, y] of [
+      [this.cast, 2, 0],
+      [2, 3, 1],
+    ]) {
+      u = this.use("ease");
+      this.bind(14, this.casts[from].t, u.uSrc);
+      gl.uniform2f(u.uWay, 1 - y, y);
+      this.pass(this.casts[to].f, w, h, u);
+    }
+  }
+
   private sheets(w: number, h: number) {
     const gl = this.gl;
     const y = this.texture(gl.R8, w, h);
@@ -274,9 +522,14 @@ export class Picture {
   }
   /** Are the shaders built? (They are built beside the page, never in its way.) `now`: wait for them. */
   built(now = false): boolean {
+    this.making = this.done(this.making, now);
+    return !this.making.length;
+  }
+  /** Those that aren't. */
+  private done(some: Making[], now: boolean): Making[] {
     const gl = this.gl;
     const x = this.parallel;
-    this.making = this.making.filter((m) => {
+    return some.filter((m) => {
       if (!now && x && !gl.getProgramParameter(m.p, x.COMPLETION_STATUS_KHR)) return true;
       if (!gl.getProgramParameter(m.p, gl.LINK_STATUS)) {
         if (gl.isContextLost()) return false;
@@ -293,7 +546,6 @@ export class Picture {
       this.progs.set(m.key, { p: m.p, u });
       return false;
     });
-    return !this.making.length;
   }
 
   private use(key: string): Program["u"] {
@@ -343,7 +595,8 @@ export class Picture {
   /**
    * Ten-bit pictures the card has decoded come through the browser with a little taken off (Chrome and Edge 159 on
    * Windows count them as if they had eight: all three of light and colours by a 256th, so white arrives as 253, 254,
-   * 253 and every grey a touch green). The depth picture is pure grey: its colour tells whether it is so here.
+   * 253 and every grey a touch green). The depth picture is grey, but where things move by themselves (that is what its
+   * colour says): so all that is nearly grey in it tells whether it is so here.
    */
   private mend(film: Layout): number {
     const known = this.lots.get(film);
@@ -364,7 +617,7 @@ export class Picture {
     let r = 0;
     let b = 0;
     for (let i = 0; i < a.length; i += 4) {
-      if (a[i + 1] < 10 || a[i + 1] > 245) continue;
+      if (a[i + 1] < 10 || a[i + 1] > 245 || Math.abs(a[i + 1] - a[i]) > 3 || Math.abs(a[i + 1] - a[i + 2]) > 3) continue;
       n++;
       r += a[i + 1] - a[i];
       b += a[i + 1] - a[i + 2];
@@ -427,16 +680,26 @@ export class Picture {
     this.pass(to.fc, to.w >> 1, to.h >> 1, start("colour"), kx / (to.w >> 1), ky / (to.h >> 1));
     const d = film?.depth;
     if (d) {
-      const u = start("depth");
+      let u = start(this.crisp ? "edges" : "depth");
       gl.uniform4i(u.uStrips, d.y, d.w, d.h, d.rows);
-      this.pass(to.fd, 480, 270, u);
+      this.pass(to.fd, to.dw, to.dh, u);
+      to.goes = !!to.fm;
+      if (!to.fm) return;
+      u = start("moves");
+      gl.uniform4i(u.uStrips, d.y, d.w, d.h, d.rows);
+      gl.uniform1f(u.uTop, this.doc.moves!.top);
+      this.pass(to.fm, to.dw >> 1, to.dh >> 1, u);
     } else this.flat(to);
   }
   private flat(to: Slot) {
     const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, to.fd);
+    to.goes = false;
     gl.clearColor(0, 0, 0, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    for (const f of [to.fd, to.fm]) {
+      if (!f) continue;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
   }
 
   /** A small picture off a sheet, into a slot, softly. */
@@ -477,10 +740,10 @@ export class Picture {
     const l = this.drawn;
     if (!l || this.gone) return false;
     const gl = this.gl;
+    if (this.crisp && !this.known) this.moment(l);
     const u = this.use("keep");
     this.pair(u, l);
-    this.bind(5, l.a.d, u.uD0);
-    this.bind(6, l.b.d, u.uD1);
+    this.depths(u, l);
     let to = this.keeps[1 - this.kept];
     if (to.w < l.a.w) {
       gl.deleteFramebuffer(to.f);
@@ -505,7 +768,42 @@ export class Picture {
       this.gl.uniform1f(u.uWide, l.wide);
       if (l.wide) this.gl.uniform3fv(u["uHang[0]"], l.hang);
     }
-    this.bind(7, this.curve, u.uCurve);
+    if (u.uMoved) this.gl.uniform1f(u.uMoved, l.moved ? 1 : 0);
+    this.bind(7, this.between?.to ?? this.blue, u.uMove);
+    this.bind(11, this.curve, u.uCurve);
+  }
+  private depths(u: Program["u"], l: Look) {
+    this.bind(5, l.a.d, u.uD0);
+    this.bind(6, l.b.d, u.uD1);
+    this.bind(8, this.deeps[1]?.t ?? this.blue, u.uDeep);
+    if (u.uSoft) this.gl.uniform1f(u.uSoft, this.crisp ? 1 : 0);
+  }
+  /** Both pictures moved to the moment between them (if they are to be), and how near everything is then, soft. */
+  private moment(l: Look) {
+    const gl = this.gl;
+    const d = this.doc.depth!;
+    const { between } = this;
+    const moved = l.moved && between;
+    if (moved) {
+      const u = this.use("move");
+      const [W, H] = this.doc.size;
+      this.bind(0, l.a.d, u.uD0);
+      this.bind(1, l.b.d, u.uD1);
+      this.bind(2, l.a.m, u.uM0);
+      this.bind(3, l.b.m, u.uM1);
+      gl.uniform4fv(u["uGo[0]"], l.go);
+      gl.uniform4f(u.uWide, l.wide2[0], (l.wide2[0] * H) / W, l.wide2[1], (l.wide2[1] * H) / W);
+      gl.uniform4f(u.uWhen, l.mix, l.steps, d.far, Math.log2(d.far / d.near));
+      this.pass(between.f, 480, 270, u);
+    }
+    for (const y of [0, 1]) {
+      const u = this.use("widen");
+      this.bind(0, y ? this.deeps[0].t : moved ? between.part : l.a.d, u.uD0);
+      this.bind(1, l.b.d, u.uD1);
+      gl.uniform3f(u.uWay, 1 - y, y, y || moved ? 0 : l.mix);
+      this.pass(this.deeps[y].f, 480, 270, u);
+    }
+    this.known = true;
   }
 
   /**
@@ -516,11 +814,11 @@ export class Picture {
    */
   private frameUp(l: Look) {
     const [W, H] = this.doc.size;
-    const window = this.w / this.h;
+    const window = this.w / (this.h * l.tall);
     const film = W / H;
     const spare = 1 - 2.2 * GIVE;
     const wide = Math.min(1, window / film);
-    const tall = Math.min(1, film / window);
+    const tall = Math.min(1, film / (this.w / this.h));
     const v = this.view;
     v.hx = 0.5 * spare * wide;
     v.hy = 0.5 * spare * tall;
@@ -544,18 +842,18 @@ export class Picture {
     const gl = this.gl;
     this.drawn = l;
     this.air = motes;
+    this.known = false;
     this.frameUp(l);
     const v = this.view;
     const d = this.doc.depth;
 
     // How near everything is, small.
     const depth = !!d && (l.px !== 0 || l.py !== 0 || l.lamp > 0.001 || l.dust > 0.001);
-    if (depth) {
+    if (d && (depth || l.moved)) {
+      if (this.crisp) this.moment(l);
       const u = this.use("near");
-      this.bind(5, l.a.d, u.uD0);
-      this.bind(6, l.b.d, u.uD1);
-      this.bind(4, this.keeps[this.kept].t, u.uWas);
-      gl.uniform2f(u.uMix, l.mix, l.was);
+      this.pair(u, l);
+      this.depths(u, l);
       gl.uniform4f(u.uDepth, d.curve === "log" ? 0 : d.curve === "inverse" ? 1 : 2, Math.log2(d.far / d.near), ONE / d.near, ONE / d.far);
       this.pass(this.near.f, 480, 270, u);
     }
@@ -585,8 +883,20 @@ export class Picture {
       gl.uniform1f(u.uStill, STILL);
       this.pass(this.slide.f, 960, 540, u);
     }
-    const shape = this.w / this.h;
-    const u = this.use("show");
+    const shape = this.w / (this.h * l.tall);
+    const lit = depth && l.lamp > 0.001 && l.truth > 0 ? l.lit : null;
+    if (lit) this.shadows(l, lit);
+    const u = this.use(lit ? "lit" : "show");
+    if (lit) {
+      const { warm, span } = this.lampDoc!;
+      this.lampTo(u, l, lit);
+      this.bind(11, lit.matt, u.uMatt);
+      this.bind(14, this.casts[3].t, u.uCast);
+      gl.uniform4f(u.uShade, this.shade.cx, this.shade.cy, this.shade.hx, this.shade.hy);
+      this.bind(15, this.tone, u.uTone);
+      gl.uniform4f(u.uTrue, warm[0], warm[1], warm[2], l.truth);
+      gl.uniform2f(u.uSpan, span[0], span[1] - span[0]);
+    }
     this.pair(u, l);
     this.bind(5, this.near.t, u.uN);
     this.bind(6, this.blue, u.uBlue);
@@ -603,6 +913,7 @@ export class Picture {
     gl.uniform2f(u.uGive, gx, gy);
     gl.uniform1f(u.uStill, STILL);
     gl.uniform4f(u.uLamp, l.lx, l.ly, depth ? l.lamp : 0, shape);
+    gl.uniform1f(u.uHush, l.hush);
     gl.uniform4f(u.uPaper, PAPER[0], PAPER[1], PAPER[2], l.paper);
     const f = l.still ? 0 : Math.floor(l.time * 60);
     gl.uniform4f(u.uNoise, (f * 47) & 127, (f * 101) & 127, 0.011, 1 / 255);
@@ -635,7 +946,7 @@ export class Picture {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.data);
     this.bind(0, this.near.t, u.uN);
     this.bind(1, this.glows[0].t, u.uGlow);
-    gl.uniform4f(u.uTo, this.w, this.h, 1 / this.w, 1 / this.h);
+    gl.uniform4f(u.uTo, this.w, this.h, 1 / this.w, 1 / (this.h * l.tall));
     gl.uniform4f(u.uView, v.cx, v.cy, v.hx, v.hy);
     gl.uniform4f(u.uLamp, l.lx, l.ly, l.lamp, shape);
     gl.uniform2f(u.uGive, gx, gy);
@@ -653,6 +964,19 @@ export class Picture {
     if (this.drawn) this.draw(this.drawn, this.air);
   }
 
+  /** Drawn at another size, where nobody sees it. */
+  private aside(l: Look, motes: Motes | null, w: number, h: number, to: WebGLFramebuffer) {
+    const was = [this.w, this.h] as const;
+    const { drawn, air } = this;
+    const view = { ...this.view };
+    this.w = Math.round(w);
+    this.h = Math.round(h);
+    this.draw(l, motes, to);
+    [this.w, this.h] = was;
+    Object.assign(this, { drawn, air, view, known: false });
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+  }
+
   /** Wait until the card has done all it was asked. */
   private finish() {
     const gl = this.gl;
@@ -668,15 +992,7 @@ export class Picture {
     const gl = this.gl;
     const clock = gl.getExtension("EXT_disjoint_timer_query_webgl2") as { TIME_ELAPSED_EXT: number } | null;
     const t = this.target(gl.RGBA8, w, h);
-    const draw = () => {
-      const was = [this.w, this.h] as const;
-      const shown = this.drawn;
-      this.w = Math.round(w);
-      this.h = Math.round(h);
-      this.draw(l, motes, t.f);
-      [this.w, this.h] = was;
-      this.drawn = shown;
-    };
+    const draw = () => this.aside(l, motes, w, h, t.f);
     const beat = () => new Promise((r) => setTimeout(r, 12));
     let best = Infinity;
     // (A card that has been idle runs at a crawl to save power: it is woken first.)

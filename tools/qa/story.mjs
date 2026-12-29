@@ -1,11 +1,12 @@
 // The story (/story/), used: the door, the film starting, scroll, settling on a
 // composed frame, the keys, a part's label on hover, play and pause, the last words
 // waiting for the paper; then a film that can't be had, "Rather read it?", reduced
-// motion, and the transcript in the HTML. PASS/FAIL per check; exits 1 on a FAIL.
+// motion, and the transcript in the HTML; the whole window for the film, and the line on
+// its bar, taken hold of. PASS/FAIL per check; exits 1 on a FAIL.
 // (The picture itself, frame by frame, is tools/qa/film-player.mjs.)
 // usage: node tools/qa/story.mjs <base> [part]   (serve a plain build of out/ first)
-//   part: 1 the film, used · 2 no film to be had · 3 reading, reduced motion, the HTML (default: all three;
-//   they don't depend on each other, so they can run side by side)
+//   part: 1 the film, used · 2 no film to be had · 3 reading, reduced motion, the HTML · 4 the window's edge, the
+//   line by mouse and by keys · 5 the line under a finger (default: all; they don't depend on each other)
 // The browser: CHROME=<path>; on Windows the real GPU (ANGLE/D3D11), elsewhere
 // SwiftShader (slow: the film draws about a frame a second, so allow minutes).
 import puppeteer from "puppeteer-core";
@@ -21,7 +22,7 @@ const ok = (c, m) => {
   if (!c) fails++;
   console.log(c ? "PASS" : "FAIL", m);
 };
-const launch = (extra = []) => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 600000, args: ["--no-sandbox", ...extra] });
+const launch = (extra = [], own = {}) => puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 600000, args: ["--no-sandbox", ...extra], ...own });
 const watch = (page, errs) => {
   page.on("pageerror", (e) => errs.push("pageerror: " + e.message.slice(0, 300)));
   page.on("console", (m) => {
@@ -210,6 +211,193 @@ if (!only || only === "3") {
   ok(h3 >= 12, `the transcript is in the HTML (${h3} chapter headings)`);
   ok(html.includes("blog.google/products/admanager/the-need-for-mobile-speed"), "the cited source is in the HTML");
   ok(!/\u2014/.test(html.replace(/<script[\s\S]*?<\/script>/g, "")), "no em dashes in what a reader sees");
+}
+
+/** The line on the bar: where P is on it, and what it says. */
+const LEN = 29.6;
+const lineOf = (page) => page.$eval(".st-prog", (e) => (({ x, y, width, height }) => ({ x, y: y + height / 2, w: width }))(e.getBoundingClientRect()));
+const slider = (page) => page.$eval(".st-seek", (e) => ({ value: Number(e.value), says: e.getAttribute("aria-valuetext"), label: e.getAttribute("aria-label"), role: e.computedRole ?? e.type }));
+const landed = (page, P, ms = 8000) =>
+  page.waitForFunction((P) => (({ Ps, kind, fading }) => Math.abs(Ps - P) < 0.012 && kind === "film" && !fading)(window.__story.state()), { timeout: ms, polling: 50 }, P).then(() => true, () => false);
+
+// 4. The film has the whole window: no bar to scroll by, no place kept for one. The line on the film's own bar does what that did.
+if (!only || only === "4") {
+  // (As a visitor's browser has it: the tests' own habit is to hide every scrollbar.)
+  const browser = await launch(GL, { ignoreDefaultArgs: ["--hide-scrollbars"] });
+  for (const [w, h] of win ? [[1440, 900], [1920, 1080]] : [[960, 600]]) {
+    const page = await browser.newPage();
+    const errs = [];
+    watch(page, errs);
+    await page.setViewport({ width: w, height: h });
+    const st = () => page.evaluate(() => window.__story.state());
+    await page.goto(`${B}/story/`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__story?.state().kind !== undefined && document.documentElement.hasAttribute("data-st-lit"), { timeout: 120000 });
+    const seen = {};
+    const look = async (where) => {
+      seen[where] = await page.evaluate(() => {
+        const box = (q) => ((r) => r && [r.left, r.right].map((v) => +v.toFixed(2)))(document.querySelector(q)?.getBoundingClientRect());
+        return { room: document.documentElement.clientWidth, needs: document.documentElement.scrollWidth, picture: box(".st-film canvas"), name: box(".st-brand"), back: box(".st-back"), words: box(".st-end-in") };
+      });
+    };
+    await look("the door");
+    // (The keys find what can be seen, and nothing behind it.)
+    const met = [];
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      met.push(
+        await page.evaluate(() => {
+          const e = document.activeElement;
+          if (!e || e === document.body) return "none";
+          const place = e.closest(".st-door, .st-bar, .st-hud, .st-end, #transcript, .site-foot");
+          return place ? place.className.split(" ")[0] || place.id : e.className || e.tagName;
+        })
+      );
+    }
+    ok(met.includes("st-door") && !met.some((m) => ["st-hud", "st-end", "st-tr", "site-foot"].includes(m)), `${w} x ${h}: at the door the keys find what is seen there, and nothing behind it (${[...new Set(met)].join(", ")})`);
+    await page.click(".st-btn:not(.st-btn-pri)");
+    await page.waitForFunction(() => window.__story.way() === null, { timeout: 40000 });
+    await sleep(1500);
+    await look("the film");
+    await page.evaluate((P) => window.__story.jump(P), LEN);
+    await sleep(1800);
+    await look("the end");
+    await page.evaluate(() => document.getElementById("transcript").scrollIntoView());
+    await sleep(700);
+    await look("the written version");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await sleep(700);
+    await look("the foot of the page");
+    const all = Object.entries(seen);
+    const bad = all.filter(([, s]) => s.room !== w || s.needs > w || (s.picture && (s.picture[0] !== 0 || s.picture[1] !== w)));
+    ok(!bad.length, `${w} x ${h}: the picture reaches both edges of the window, and nothing is wider${bad.length ? ": " + JSON.stringify(bad) : ""}`);
+    const still = ["name", "back", "words"].every((k) => new Set(all.map(([, s]) => JSON.stringify(s[k]))).size === 1);
+    ok(still, `${w} x ${h}: nothing moves sideways from the door to the foot of the page${still ? "" : ": " + JSON.stringify(seen)}`);
+
+    // Taken by its head, pulled along, held, let go of.
+    await page.evaluate(() => window.__story.jump(2.06));
+    await sleep(1500);
+    const line = await lineOf(page);
+    const px = (P) => line.x + (P / LEN) * line.w;
+    await page.mouse.move(px(2.06) + 4, line.y);
+    await page.mouse.down();
+    await sleep(300);
+    ok(Math.abs((await st()).P - 2.06) < 0.02, `${w} x ${h}: taken hold of, it stays where it is`);
+    await page.mouse.move(px(9.2) + 4, line.y + 30, { steps: 12 });
+    await sleep(60);
+    const pulled = await st();
+    ok(Math.abs(pulled.P - 9.2) < 0.06, `${w} x ${h}: it goes where the hand goes (P ${pulled.P.toFixed(2)} for 9.20; the film is at ${pulled.Ps.toFixed(2)}, on its way)`);
+    ok(await landed(page, pulled.P), `${w} x ${h}: and the film comes to it, sharp, while it is held there`);
+    await sleep(1600);
+    ok(Math.abs((await st()).P - pulled.P) < 0.002, `${w} x ${h}: held, it doesn't settle`);
+    await page.mouse.move(px(9.55) + 4, line.y, { steps: 6 });
+    await page.mouse.up();
+    const { rests } = await st();
+    const near = rests.find((r) => r > 9.55);
+    ok(await landed(page, near), `${w} x ${h}: let go of, it settles on the next composed frame (P ${(await st()).P.toFixed(3)} of ${near})`);
+
+    // A press on one of its points is the way to that chapter; a pull that begins on one is a pull.
+    const point = (n) => page.$eval(`.st-ticks li:nth-child(${n}) button`, (e) => (({ x, y, width, height }) => [x + width / 2, y + height / 2])(e.getBoundingClientRect()));
+    await page.mouse.click(...(await point(5)));
+    ok(await landed(page, 11.6), `${w} x ${h}: a press on a point goes to its chapter (P ${(await st()).P.toFixed(2)})`);
+    const [x5, y5] = await point(5);
+    await page.mouse.move(x5, y5);
+    await page.mouse.down();
+    await page.mouse.move(x5 + 60, y5, { steps: 5 });
+    await sleep(100);
+    const from5 = await st();
+    await page.mouse.up();
+    await sleep(120);
+    ok(Math.abs(from5.P - (10.6 + (60 / line.w) * LEN)) < 0.3 && Math.abs((await st()).P - from5.P) < 0.1, `${w} x ${h}: a pull that begins on a point is a pull (P ${from5.P.toFixed(2)})`);
+    // Pressed far away, it is there at once.
+    await page.mouse.move(px(26.68), line.y);
+    await page.mouse.down();
+    const t0 = Date.now();
+    const there = await landed(page, 26.68, 4000);
+    await page.mouse.up();
+    ok(there, `${w} x ${h}: pressed far away, the film is there at once (${Date.now() - t0} ms)`);
+
+    // The keys, once it has the focus; and what it says.
+    await page.evaluate(() => window.__story.jump(5.34));
+    await sleep(900);
+    await page.focus(".st-seek");
+    const says = [await slider(page)];
+    const press = async (key, P) => {
+      await page.keyboard.press(key);
+      const yes = await landed(page, P, 9000);
+      says.push(await slider(page));
+      ok(yes, `${w} x ${h}: ${key} goes to P ${P} ("${says.at(-1).says}")`);
+    };
+    for (const [key, P] of w === 1440 || !win ? [["ArrowRight", 5.98], ["ArrowDown", 5.34], ["PageUp", 8.48], ["PageDown", 5.34], ["Home", 0]] : [["ArrowUp", 5.98], ["ArrowLeft", 5.34]]) await press(key, P);
+    // At the end the bar makes room for the page's last words, but not from under the keys that have brought the film there.
+    const bar = () => page.$eval(".st-hud", (e) => (({ opacity, visibility }) => visibility === "visible" && Number(opacity) > 0.99)(getComputedStyle(e)));
+    await page.keyboard.press("End");
+    await sleep(3500);
+    ok((await bar()) && (await page.evaluate(() => document.activeElement?.className === "st-seek")), `${w} x ${h}: End takes it to the end, and the bar stays under the keys ("${(await slider(page)).says}")`);
+    await page.evaluate(() => document.activeElement.blur());
+    await sleep(1200);
+    ok(!(await bar()), `${w} x ${h}: left alone, it goes`);
+    ok(says.every((s) => /^.+, (\d+ minutes? )?(\d+ seconds?)? ?of 4 minutes \d+ seconds$/.test(s.says)) && says[0].says.startsWith("Your inbox,"), `${w} x ${h}: it says the chapter and the time ("${says[0].says}")`);
+    ok(says[0].label && Math.abs(says[0].value - 5.34) < 0.06, `${w} x ${h}: it is a slider by the name of "${says[0].label}", at ${says[0].value} of ${LEN}`);
+    ok(errs.length === 0, `${w} x ${h}: no errors${errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""}`);
+    await page.close();
+  }
+  await browser.close();
+}
+
+// 5. Under a finger: along the line it is pulled; up from it the page is scrolled, as anywhere else.
+if (!only || only === "5") {
+  const browser = await launch(GL);
+  const page = await browser.newPage();
+  const errs = [];
+  watch(page, errs);
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await page.goto(`${B}/story/?at=2.06`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__story?.state().kind === "film", { timeout: 120000 });
+  await sleep(1500);
+  const st = () => page.evaluate(() => window.__story.state());
+  const line = await lineOf(page);
+  const px = (P) => line.x + (P / LEN) * line.w;
+  const finger = async (...at) => {
+    await page.touchscreen.touchStart(...at[0]);
+    for (const [x, y] of at.slice(1)) {
+      await page.touchscreen.touchMove(x, y);
+      await sleep(16);
+    }
+  };
+  const way = (a, b, n = 14) => Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
+  await finger(...way([px(2.06), line.y], [px(12), line.y]));
+  await sleep(80);
+  const held = await st();
+  ok(Math.abs(held.P - 12) < 0.4 && held.scrub, `a finger along the line pulls the film along (P ${held.P.toFixed(2)})`);
+  await page.touchscreen.touchEnd();
+  const near = held.rests.find((r) => r > held.P);
+  ok(await landed(page, near, 9000), `lifted, it settles (P ${(await st()).P.toFixed(3)} of ${near})`);
+  await page.touchscreen.tap(px(20.6), line.y);
+  await sleep(500);
+  ok(Math.abs((await st()).P - 20.6) < 0.4, `a tap on the line goes there (P ${(await st()).P.toFixed(2)})`);
+  await page.evaluate(() => window.__story.jump(5.34));
+  await sleep(1200);
+  await finger(...way([px(8.9), line.y], [px(8.9) + 6, line.y - 260]));
+  await page.touchscreen.touchEnd();
+  await sleep(400);
+  const up = await st();
+  ok(up.P > 5.4 && up.P < 7, `a finger that goes up the page from it scrolls the film, no more (P ${up.P.toFixed(2)})`);
+
+  // What is written in the picture is there from its first letter to its last (the board; the phone's headline; where each is in it).
+  for (const [P, from, to, what] of [[1.44, 0.268, 0.742, "the board"], [19.01, 0.198, 0.625, "the headline on the phone"]]) {
+    await page.evaluate((P) => window.__story.jump(P), P);
+    await landed(page, P);
+    await sleep(500);
+    const { seen: [l, r, t, b], tall } = await st();
+    const shape = await page.$eval(".st-film canvas", (e) => (({ width, height }) => width / height)(e.getBoundingClientRect()));
+    ok(l < from && r > to, `${what} is seen whole at P ${P} (${l.toFixed(3)} to ${r.toFixed(3)} of the width, ${from} to ${to} of it words; ${Math.round(tall * 100)}% as tall)`);
+    ok(Math.abs(((r - l) * 16) / ((b - t) * 9) / shape - 1) < 0.01, "and nothing in it is squeezed");
+  }
+  await page.evaluate(() => window.__story.jump(5.34));
+  await sleep(1200);
+  ok((await st()).tall === 1 && (await page.$eval(".st-film", (e) => e.style.transform)) === "", "elsewhere the picture has all of its place");
+  ok(errs.length === 0, `under a finger: no errors${errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""}`);
+  await browser.close();
 }
 
 console.log(fails ? `${fails} FAILED` : "all passed");

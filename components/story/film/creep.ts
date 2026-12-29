@@ -16,6 +16,12 @@ export const CREEP_WAIT = 0.6;
 export const CREEP_REACH = 0.5;
 /** Seconds for one breath: there, back, and there again. */
 export const CREEP_TURN = 15;
+/** How quickly it comes to a drift; and to the one picture it is to stand on, once that is hardly a picture away. */
+const EASY = 2;
+const HOME = 7;
+const HARD_BY = 0.034;
+/** It has drifted ahead, and now the film goes on the same way: the film takes that up, never backwards, using so much of its speed. */
+const TAKEN = 0.6;
 
 /**
  * ...and the camera breathes with it: the picture leans a little, near against
@@ -56,7 +62,8 @@ export const CHANGE = 0.04;
  * to it, at `pace` pictures a second. As the film plays the one fades into the
  * other all the way, so it never steps. The slower it goes, the shorter the
  * change is against the time each picture is held; and when it stands there
- * is ONE picture, the nearest, never two mixed.
+ * is ONE picture, the nearest, never two mixed. (That is for a film, or a
+ * browser, that can't move its pictures to the moment itself: glsl.ts, MOVE.)
  */
 export function share(f: number, pace: number, change = CHANGE): number {
   const w = Math.min(0.5, (Math.abs(pace) * change) / 2);
@@ -87,8 +94,9 @@ export class Creep {
    * much of the drift this moment of the film allows (0..1). `before`, `after`:
    * seconds of film there are on each side. `stand`: it stays just there (as
    * far from where the film is: a hair), for there is a still of that picture.
+   * `pace`: how fast the film goes, in seconds of it a second.
    */
-  step(dt: number, moving: boolean, reach = 1, before = Infinity, after = Infinity, stand: number | null = null): number {
+  step(dt: number, moving: boolean, reach = 1, before = Infinity, after = Infinity, stand: number | null = null, pace = 0): number {
     this.still = moving ? 0 : this.still + dt;
     const on = this.still - CREEP_WAIT;
     let to = moving ? 0 : (stand ?? 0);
@@ -97,7 +105,12 @@ export class Creep {
       const hi = Math.min(CREEP_REACH * reach, after);
       to = smooth(on / 3) * ((lo + hi) / 2 + ((hi - lo) / 2) * Math.sin((2 * Math.PI * on) / CREEP_TURN));
     }
-    spring(this.s, to, moving ? 3.2 : 2, dt);
+    const x = this.s.x;
+    spring(this.s, to, moving ? 3.2 : stand !== null && Math.abs(to - x) < HARD_BY ? HOME : EASY, dt);
+    if (moving && x * pace > 0 && (this.s.x - x) * pace < 0 && Math.abs(this.s.x - x) > TAKEN * Math.abs(pace) * dt) {
+      this.s.v = -TAKEN * pace;
+      this.s.x = x + this.s.v * dt;
+    }
     return this.s.x;
   }
 }

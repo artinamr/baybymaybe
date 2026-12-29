@@ -115,6 +115,43 @@ void main() {
   o = vec4(s / 16.0);
 }`;
 
+/**
+ * ...of a film that says how everything in it moves by itself. How near things are is taken as it came: a moment between
+ * two pictures needs its edges where they are (what wants them soft gets them so from WIDEN).
+ */
+export const TO_NEAR = (planes: boolean) => /* glsl */ `${HEAD}${planes ? "#define PLANES\n" : ""}${FRAME}
+uniform ivec4 uStrips;
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  int k = p.y / uStrips.w;
+  o = vec4(lightAt(ivec2(p.x + k * uStrips.y, uStrips.x + p.y - k * uStrips.w)));
+}`;
+
+/**
+ * ...and the moves are the colour of that same strip, half as fine: across and down, in points of 1920, for one step of
+ * the film's own time (film.json, `moves`), as a root of them, so that small ones are finer than large ones.
+ */
+export const TO_MOVE = (planes: boolean) => /* glsl */ `${HEAD}${planes ? "#define PLANES\n" : ""}${FRAME}
+uniform ivec4 uStrips;
+uniform float uTop; // the most it can say
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  int k = p.y * 2 / uStrips.w;
+  p = ivec2(p.x + k * uStrips.y / 2, (uStrips.x + 2 * p.y - k * uStrips.w) / 2);
+#ifdef PLANES
+  vec2 c = (vec2(value(texelFetch(uSrcU, p, 0)), value(texelFetch(uSrcV, p, 0))) - uRange.w) * uRange.z;
+#else
+  // (Its four pixels: whichever way the colour was spread over them, their mean is the least wrong.)
+  vec3 a = vec3(0.0);
+  for (int i = 0; i < 4; i++) a += 0.25 * whole(texelFetch(uSrc, 2 * p + ivec2(i & 1, i >> 1), 0));
+  float y = dot(a, vec3(0.2126, 0.7152, 0.0722));
+  vec2 c = vec2((a.b - y) / 1.8556, (a.r - y) / 1.5748);
+#endif
+  o = vec4(4.0 * c * abs(c) * uTop, 0.0, 1.0);
+}`;
+
 /** A sharp still, a few rows at a time, into textures like the film's own. */
 export const FROM_STILL = (colour: boolean) => /* glsl */ `${HEAD}
 uniform sampler2D uSrc;
@@ -156,8 +193,78 @@ void main() {
 
 const PAIR = /* glsl */ `
 uniform sampler2D uY0, uC0, uY1, uC1, uWas;
-uniform vec2 uMix; // the second picture's share; the share of the picture there was before a cut
+uniform vec2 uMix;       // the second picture's share; the share of the picture there was before a cut
+uniform sampler2D uMove; // both moved to one moment (MOVE): how far from here each is looked up
+uniform float uMoved;
 `;
+
+/**
+ * THE MOMENT BETWEEN TWO PICTURES. To fade from the one into the next shows everything twice where the camera is quick.
+ * So both are moved to the moment that is asked for, and nothing about that is guessed: how the camera went is known,
+ * how near everything is came with the film, and how far each thing goes by itself did too. For every point: which thing
+ * of the first picture has got here by now, and which of the second was here? Asked three times over: from where it
+ * seems to be, where does it get to? Where both pictures know what is here they are mixed by the time; if one of them
+ * couldn't see it, the other alone; if they find two different things, the nearer one hides the other.
+ * A small pass, as fine as the depth picture; the picture itself then takes one look at each where this says.
+ * (The studio's model of it, which it is held against: docs/STORY.md.)
+ */
+export const MOVE = /* glsl */ `${HEAD}
+uniform sampler2D uD0, uD1, uM0, uM1;
+uniform vec4 uTo;
+uniform vec4 uGo[6]; // from the first picture's camera to the second's, and back: right, up, away
+uniform vec4 uWide;  // half of what they see, a metre away: the first across and down, the second
+uniform vec4 uWhen;  // how far on the moment is (0..1); how many steps of the moves lie between the pictures; the farthest; log2(farthest / nearest)
+layout(location = 0) out vec4 oTo;
+layout(location = 1) out vec2 oPart; // how near what is there is; the second picture's share
+const vec2 POINTS = vec2(1920.0, 1080.0);
+// Where it is in that picture; by how many points that is off; how near it is.
+vec4 find(sampler2D d, sampler2D m, vec2 s, vec2 k, vec2 to, vec4 x, vec4 y, vec4 z, float f, float own) {
+  vec2 p = s;
+  vec4 at = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    float e = textureLod(d, p, 0.0).r, far = uWhen.z * exp2(-e * uWhen.w);
+    vec4 a = vec4(vec2(2.0 * p.x - 1.0, 1.0 - 2.0 * p.y) * k * far, far, 1.0);
+    vec2 q = 0.5 + vec2(0.5, -0.5) * vec2(dot(x, a), dot(y, a)) / (max(dot(z, a), 0.05) * to);
+    q = s - f * (q - p + textureLod(m, p, 0.0).rg * own / POINTS);
+    at = vec4(p, length((q - p) * POINTS), e);
+    p = q;
+  }
+  return at;
+}
+void main() {
+  vec2 s = gl_FragCoord.xy * uTo.zw;
+  float f = uWhen.x;
+  vec4 a = find(uD0, uM0, s, uWide.xy, uWide.zw, uGo[0], uGo[1], uGo[2], f, uWhen.y);
+  vec4 b = find(uD1, uM1, s, uWide.zw, uWide.xy, uGo[3], uGo[4], uGo[5], 1.0 - f, -uWhen.y);
+  // Found (within a few points), or not; and how many doublings of the distance the second's lies behind the first's.
+  float ga = clamp(1.5 - a.z / 3.0, 0.0, 1.0), gb = clamp(1.5 - b.z / 3.0, 0.0, 1.0);
+  float r = (a.w - b.w) * uWhen.w / 0.08;
+  float wa = (1.0 - f) * (ga * (1.0 - clamp(-r - 1.0, 0.0, 1.0) * gb) + 1e-4);
+  float wb = f * (gb * (1.0 - clamp(r - 1.0, 0.0, 1.0) * ga) + 1e-4);
+  float part = wb / (wa + wb);
+  oTo = vec4(a.xy - s, b.xy - s);
+  oPart = vec2(mix(a.w, b.w, part), part);
+}`;
+
+/**
+ * How near things are, for what leans, hangs in the air or is lit: each thing a pixel larger, and soft, in two turns (so
+ * no edge shows a halo). The other number, if there is one, goes along as it is.
+ */
+export const WIDEN = /* glsl */ `${HEAD}
+uniform sampler2D uD0, uD1;
+uniform vec4 uTo;
+uniform vec3 uWay; // across, or down; the second's share
+out vec4 o;
+vec2 at(vec2 s) {
+  vec2 a = textureLod(uD0, s, 0.0).rg;
+  return uWay.z > 0.0 ? mix(a, textureLod(uD1, s, 0.0).rg, uWay.z) : a;
+}
+void main() {
+  vec2 s = gl_FragCoord.xy * uTo.zw, h = uWay.xy * uTo.zw, m = at(s);
+  float a = at(s - 3.0 * h).r, b = at(s - 2.0 * h).r, c = at(s - h).r, d = at(s + h).r, e = at(s + 2.0 * h).r, f = at(s + 3.0 * h).r;
+  float bc = max(b, c), de = max(d, e), cm = max(c, m.r);
+  o = vec4(0.3434 * max(cm, d) + 0.2427 * (max(bc, m.r) + max(m.r, de)) + 0.0856 * (max(a, bc) + max(de, f)), m.g, 0.0, 1.0);
+}`;
 
 /**
  * The lamp of the start screen, between two pictures of it. The hall's light and shadows are soft, and simply fade
@@ -180,27 +287,39 @@ void hang(inout vec2 s0, inout vec2 s1) {
 }
 `;
 
+/** How near things are, softly, and the second picture's share: from WIDEN; or, in a film without moves, from the two pictures' own. */
+const DEEP = /* glsl */ `
+uniform sampler2D uD0, uD1, uDeep;
+uniform float uSoft;
+vec2 deep(vec2 s) {
+  if (uSoft < 0.5) return vec2(mix(textureLod(uD0, s, 0.0).r, textureLod(uD1, s, 0.0).r, uMix.x), uMix.x);
+  vec2 d = textureLod(uDeep, s, 0.0).rg;
+  return vec2(d.x, uMoved > 0.5 ? d.y : uMix.x);
+}
+`;
+
 /** What is on the screen, kept as one picture (its depth beside it), to fade from when the film cuts. */
-export const KEEP = /* glsl */ `${HEAD}${YCC}${PAIR}${HANG}
-uniform sampler2D uD0, uD1;
+export const KEEP = /* glsl */ `${HEAD}${YCC}${PAIR}${HANG}${DEEP}
 uniform vec4 uTo;
 out vec4 o;
 void main() {
   vec2 s = gl_FragCoord.xy * uTo.zw, s0 = s, s1 = s;
-  hang(s0, s1);
-  vec3 c = mix(rgb(texture(uY0, s0).r, texture(uC0, s0).rg), rgb(texture(uY1, s1).r, texture(uC1, s1).rg), uMix.x);
-  float d = mix(texture(uD0, s).r, texture(uD1, s).r, uMix.x);
-  o = mix(vec4(c, d), texture(uWas, s), uMix.y);
+  vec2 d = deep(s);
+  if (uMoved > 0.5) {
+    vec4 g = textureLod(uMove, s, 0.0);
+    s0 += g.xy;
+    s1 += g.zw;
+  } else hang(s0, s1);
+  vec3 c = mix(rgb(texture(uY0, s0).r, texture(uC0, s0).rg), rgb(texture(uY1, s1).r, texture(uC1, s1).rg), d.y);
+  o = mix(vec4(c, d.x), texture(uWas, s), uMix.y);
 }`;
 
-/** How near everything is (one over its distance, 1 for all that is nearer than ONE), and which way it leans. */
-export const NEAR = /* glsl */ `${HEAD}
-uniform sampler2D uD0, uD1, uWas;
-uniform vec2 uMix;
+/** How near everything is (one over its distance, 1 for all that is nearer than ONE), and which way it leans; the second picture's share goes along. */
+export const NEAR = /* glsl */ `${HEAD}${PAIR}${DEEP}
 uniform vec4 uTo;
 uniform vec4 uDepth; // the kind of scale; log2(far / near); how near its near end is, and its far end
 out vec4 o;
-float d(vec2 s) { return mix(mix(texture(uD0, s).r, texture(uD1, s).r, uMix.x), texture(uWas, s).a, uMix.y); }
+float d(vec2 s) { return mix(deep(s).x, textureLod(uWas, s, 0.0).a, uMix.y); }
 float near(float e) {
   if (uDepth.x < 0.5) return min(1.0, uDepth.z * exp2((e - 1.0) * uDepth.y));
   if (uDepth.x < 1.5) return min(1.0, mix(uDepth.w, uDepth.z, e));
@@ -213,7 +332,7 @@ void main() {
   // (Slopes of the distance's logarithm, over a few pixels: enough to say which way a surface faces.)
   float l = log2(near(d(s - vec2(h.x, 0.0)))), r = log2(near(d(s + vec2(h.x, 0.0))));
   float t = log2(near(d(s - vec2(0.0, h.y)))), b = log2(near(d(s + vec2(0.0, h.y))));
-  o = vec4(n, clamp(vec2(r - l, b - t) / (2.0 * h) * 0.0577 + 0.5, 0.0, 1.0), 1.0);
+  o = vec4(n, clamp(vec2(r - l, b - t) / (2.0 * h) * 0.0577 + 0.5, 0.0, 1.0), deep(s).y);
 }`;
 
 /**
@@ -263,9 +382,10 @@ uniform vec4 uTo;
 out vec4 o;
 void main() {
   vec3 c = vec3(0.0);
+  vec2 to = uMoved > 0.5 ? textureLod(uMove, gl_FragCoord.xy * uTo.zw, 0.0).xy : vec2(0.0);
   for (int j = 0; j < 4; j++)
     for (int i = 0; i < 4; i++) {
-      vec2 s = (gl_FragCoord.xy + (vec2(i, j) - 1.5) * 0.5) * uTo.zw;
+      vec2 s = (gl_FragCoord.xy + (vec2(i, j) - 1.5) * 0.5) * uTo.zw + to;
       vec3 a = finish(rgb(texture(uY0, s).r, texture(uC0, s).rg));
       c += a * a;
     }
@@ -282,13 +402,194 @@ void main() {
   o = 0.227 * texture(uSrc, s) + 0.316 * (texture(uSrc, s + 1.385 * h) + texture(uSrc, s - 1.385 * h)) + 0.0705 * (texture(uSrc, s + 3.231 * h) + texture(uSrc, s - 3.231 * h));
 }`;
 
+/* ---- the lamp in the reader's hand, as true light (lamp.ts) ----------------- */
+
+/**
+ * One of the four pictures a rest is made of, a few rows at a time, into the lamp's own textures (`uPart`): its matt
+ * colour (the root of it); how strongly it shines (the root), and how far from white to brass that shine is; which way
+ * it faces (folded onto a square); how rough it is; how far away (metres).
+ */
+export const SURFACE = /* glsl */ `${HEAD}
+uniform sampler2D uSrc;
+uniform int uPart;
+uniform float uRow;  // where these rows begin
+uniform vec3 uFar;   // the farthest; log2(farthest / nearest); how often the fine part of it goes to and fro
+out vec4 o;
+void main() {
+  vec3 a = texelFetch(uSrc, ivec2(gl_FragCoord.x, gl_FragCoord.y - uRow), 0).rgb;
+  if (uPart == 0) o = vec4(a, 0.0);
+  else if (uPart == 1) {
+    float m = max(a.r, max(a.g, a.b));
+    o = vec4(0.0, 0.0, m, clamp((1.0 - a.b * a.b / max(a.r * a.r, 1e-3)) / 0.72, 0.0, 1.0) * smoothstep(0.1, 0.25, m));
+  } else if (uPart == 2) {
+    vec3 n = a * 2.0 - 1.0;
+    n /= abs(n.x) + abs(n.y) + abs(n.z) + 1e-5;
+    vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+    o = vec4(e * 0.5 + 0.5, 0.0, 0.0);
+  } else if (uPart == 3) o = vec4(a.r);
+  else {
+    // (The coarse part says which fold it is in, the fine one where in it.)
+    float c = a.g * uFar.z, v = c, best = 9.0;
+    for (float i = -1.0; i <= 1.0; i++) {
+      float q = floor(c) + i;
+      float t = q + (mod(q, 2.0) < 0.5 ? a.b : 1.0 - a.b);
+      if (abs(t - c) < best) {
+        best = abs(t - c);
+        v = t;
+      }
+    }
+    o = vec4(uFar.x * exp2(-v / uFar.z * uFar.y));
+  }
+}`;
+
+const HELD = /* glsl */ `
+uniform sampler2D uMake, uZ;
+uniform vec4 uHeld; // the lamp: where (metres: right, up, towards us), and the square of how far it hangs from what it is held to
+uniform vec4 uLens; // the view: half its width and height, a metre away; how far away what the lamp is held to is; how soon its light is gone
+vec3 facing(vec2 e) {
+  e = e * 2.0 - 1.0;
+  vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+  float t = max(-n.z, 0.0);
+  n.xy += vec2(n.x >= 0.0 ? -t : t, n.y >= 0.0 ? -t : t);
+  return normalize(n);
+}
+float away(vec2 s) {
+  ivec2 n = textureSize(uZ, 0);
+  return texelFetch(uZ, clamp(ivec2(s * vec2(n)), ivec2(0), n - 1), 0).r;
+}
+vec3 place(vec2 s, float z) { return vec3((s.x * 2.0 - 1.0) * uLens.x, (1.0 - s.y * 2.0) * uLens.y, -1.0) * z; }
+`;
+
+/**
+ * Its shadows, at half the canvas's size or less: from every point of the picture towards the lamp, step by step (closer
+ * together at first): is anything in the way, and not so far before it that it may as well be passed behind? A few steps
+ * a frame, each time to another point of the lamp (it has a size: so a shadow is soft where it is far from what throws
+ * it), and most of what was found before stays: they come clear while the hand rests.
+ */
+export const CAST = /* glsl */ `${HEAD}${HELD}
+uniform sampler2D uBlue, uWas;
+uniform vec4 uTo, uShade; // the part of the picture they are thrown in: its centre, and half its size
+uniform vec2 uKeep;       // how much of what was found before stays; which frame it is
+out vec4 o;
+void main() {
+  vec2 s = uShade.xy + (gl_FragCoord.xy * uTo.zw * 2.0 - 1.0) * uShade.zw;
+  float z = away(s), stop = 0.0;
+  vec3 p = place(s, z), n = facing(textureLod(uMake, s, 0.0).rg);
+  ivec2 i = ivec2(gl_FragCoord.xy);
+  vec4 grain = fract(vec4(texelFetch(uBlue, i & 127, 0).r, texelFetch(uBlue, (i + ivec2(37, 71)) & 127, 0).r,
+    texelFetch(uBlue, (i + ivec2(89, 17)) & 127, 0).r, texelFetch(uBlue, (i + ivec2(13, 101)) & 127, 0).r)
+    + uKeep.y * vec4(0.6180, 0.7549, 0.5698, 0.4384));
+  vec3 d = uHeld.xyz + (grain.yzw * 2.0 - 1.0) * 0.05 * sqrt(uHeld.w) - p;
+  if (dot(n, d) > 0.0) {
+    const float STEPS = 16.0;
+    vec3 from = p + n * (0.004 * z + 0.012);
+    vec4 gaps = vec4(1.0, 2.5, 0.0, 0.0) * (0.015 + 0.004 * z) + vec4(0.0, 0.0, 0.085, 0.115) * uLens.z;
+    for (float k = 1.0; k <= STEPS && stop < 0.99; k++) {
+      float f = (k - grain.x) / STEPS;
+      vec3 c = from + d * (f * sqrt(f) * 0.94);
+      float gap = -c.z - away(vec2(c.x, -c.y) / (-c.z * uLens.xy) * 0.5 + 0.5);
+      stop = max(stop, smoothstep(gaps.x, gaps.y, gap) * (1.0 - smoothstep(gaps.z, gaps.w, gap)));
+    }
+  }
+  float seen = 1.0 - stop;
+  if (uKeep.x > 0.0) seen = mix(seen, texelFetch(uWas, i, 0).r, uKeep.x);
+  o = vec4(seen, z, 0.0, 1.0);
+}`;
+
+/** ...softened along each surface, never across an edge. */
+export const EASE = /* glsl */ `${HEAD}
+uniform sampler2D uSrc;
+uniform vec2 uWay;
+out vec4 o;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy), most = textureSize(uSrc, 0) - 1, way = ivec2(uWay);
+  vec2 c = texelFetch(uSrc, p, 0).rg;
+  float s = 0.4 * c.r, w = 0.4;
+  for (int i = 1; i <= 2; i++)
+    for (int k = -1; k <= 1; k += 2) {
+      vec2 a = texelFetch(uSrc, clamp(p + way * (i * k), ivec2(0), most), 0).rg;
+      float g = (i == 1 ? 0.24 : 0.06) * step(abs(a.g - c.g), 0.03 * c.g);
+      s += g * a.r;
+      w += g;
+    }
+  o = vec4(s / w, c.g, 0.0, 1.0);
+}`;
+
+/** (A shader can only hold so many textures: here the film's curve lies in the lamp's table.) */
+const LAMP = /* glsl */ `${HELD}
+uniform sampler2D uMatt, uCast, uTone;
+uniform float uLifted;
+vec3 finish(vec3 c) {
+  if (uLifted < 0.5) return c;
+  vec3 p = c * (255.0 / 1024.0) + 0.5 / 1024.0;
+  return vec3(textureLod(uTone, vec2(p.r, 5.0 / 6.0), 0.0).r, textureLod(uTone, vec2(p.g, 5.0 / 6.0), 0.0).r, textureLod(uTone, vec2(p.b, 5.0 / 6.0), 0.0).r);
+}
+uniform vec4 uTrue; // the lamp's colour, and its share: how much of it is seen in place of the simple one
+uniform vec2 uSpan; // the least light the film's curve knows (its log2), and how much more the most is
+uniform vec4 uShade;
+
+float shaded(vec2 s, float z) {
+  vec2 n = vec2(textureSize(uCast, 0));
+  vec2 p = ((s - uShade.xy) / uShade.zw * 0.5 + 0.5) * n - 0.5, f = fract(p);
+  ivec2 i = ivec2(floor(p)), most = ivec2(n) - 1;
+  float seen = 0.0, all = 0.0;
+  for (int y = 0; y < 2; y++)
+    for (int x = 0; x < 2; x++) {
+      vec2 a = texelFetch(uCast, clamp(i + ivec2(x, y), ivec2(0), most), 0).rg;
+      float k = ((x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y) + 0.02) * (abs(a.g - z) < 0.03 * z ? 1.0 : 0.004);
+      seen += k * a.r;
+      all += k;
+    }
+  return seen / all;
+}
+// (The film's curve on grey: what is seen of a light; and the light, as its log2, of what is seen.)
+vec3 film(vec3 l) {
+  vec3 u = clamp((log2(l) - uSpan.x) / uSpan.y, 0.0, 1.0) * (1023.0 / 1024.0) + 0.5 / 1024.0;
+  return vec3(textureLod(uTone, vec2(u.r, 1.0 / 6.0), 0.0).r, textureLod(uTone, vec2(u.g, 1.0 / 6.0), 0.0).r, textureLod(uTone, vec2(u.b, 1.0 / 6.0), 0.0).r);
+}
+vec3 before(vec3 a) {
+  vec3 u = a * (1023.0 / 1024.0) + 0.5 / 1024.0;
+  return exp2(vec3(textureLod(uTone, vec2(u.r, 0.5), 0.0).r, textureLod(uTone, vec2(u.g, 0.5), 0.0).r, textureLod(uTone, vec2(u.b, 0.5), 0.0).r));
+}
+
+// The finished picture, lit once more. (r: how far from the hand, in heights of the window.)
+vec3 lamplit(vec3 a, vec2 s, float r, float power) {
+  float z = away(s);
+  vec4 m = textureLod(uMatt, s, 0.0), k = textureLod(uMake, s, 0.0);
+  vec3 n = facing(k.rg), p = place(s, z), v = -normalize(p), d = uHeld.xyz - p;
+  float r2 = dot(d, d);
+  vec3 l = d * inversesqrt(r2), h = normalize(l + v);
+  float nl = dot(n, l), wrap = clamp(nl * 0.5 + 0.5, 0.0, 1.0);
+  nl = max(nl, 0.0);
+  float nh = clamp(dot(n, h), 0.0, 1.0), nv = clamp(dot(n, v), 0.08, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
+  float e = power * 1.7 * uHeld.w / (r2 + 0.35 * uHeld.w) * exp(-r2 / (uHeld.w * uLens.w));
+  float lit = nl * e;
+  if (lit > 0.0005) lit *= shaded(s, z);
+  // (What is white is held back, so that a name on a tile stays as easy to read under the lamp as without it.)
+  vec3 add = m.rgb * m.rgb * (lit + wrap * e * 0.1);
+  add /= 1.0 + 1.1 * max(add.r, max(add.g, add.b));
+  float t = max(m.a, 0.2);
+  t *= t;
+  float g = 0.5 * t, w = nh * nh * (t * t - 1.0) + 1.0;
+  float spec = min(t * t / (w * w) / ((nl * (1.0 - g) + g) * (nv * (1.0 - g) + g) * 4.0 + 1e-4), 9.0);
+  vec3 shine = k.b * k.b * mix(vec3(1.0), vec3(1.0, 0.65, 0.28), k.a);
+  float graze = 1.0 - vh;
+  graze *= graze * graze * graze * graze;
+  add += spec * lit * (shine + (1.0 - shine) * graze * 0.4 * (1.0 - m.a));
+  // (And the air about the lamp.)
+  add += power * (0.02 * exp(-r / 0.055) + 0.05 * exp(-r * r / 0.000144));
+  vec3 x = before(a);
+  return clamp(a + film(x + add * uTrue.rgb) - film(x), 0.0, 1.0);
+}
+`;
+
 /**
  * THE PICTURE. The window onto it (cover, about the focus); how it gives under
- * the pointer; two film frames mixed by the time between them; the lamp in the
+ * the pointer; two film frames moved to the moment between them; the lamp in the
  * reader's hand; the paper at the end; grain, and a dither that no gradient
- * bands under.
+ * bands under. (`lit`: with the lamp as true light over the simple one.)
  */
-export const SHOW = /* glsl */ `${HEAD}${YCC}${PAIR}${HANG}${CURVE}
+export const SHOW = (lit: boolean) => /* glsl */ `${HEAD}${YCC}${PAIR}${HANG}${lit ? LAMP : CURVE}
 uniform sampler2D uN, uSlide, uBlue, uY2, uC2;
 uniform vec4 uFine;   // the sharp still's share, its pixels, how much sharper it is drawn
 uniform vec4 uTo;     // the canvas, and one over it
@@ -298,6 +599,7 @@ uniform float uSharp;
 uniform vec2 uGive;   // how far the nearest thing slides, in the picture
 uniform float uStill; // the nearness that stays where it is
 uniform vec4 uLamp;   // where (in the window, 0..1), how strong, the canvas's shape
+uniform float uHush;  // how far its light keeps off the words (their ground: story.css, .st-ground)
 uniform vec4 uPaper;  // colour, how much
 uniform vec4 uNoise;  // its offset; grain; dither
 out vec4 o;
@@ -330,15 +632,23 @@ void main() {
   vec2 s = uView.xy + (q * 2.0 - 1.0) * uView.zw;
   if (uGive != vec2(0.0)) s -= uGive * (textureLod(uSlide, q, 0.0).r - uStill);
   vec2 s0 = s, s1 = s;
-  hang(s0, s1);
+  float part = uMix.x;
+  if (uMoved > 0.5) {
+    vec4 g = textureLod(uMove, s, 0.0);
+    s0 += g.xy;
+    s1 += g.zw;
+    part = textureLod(uN, s, 0.0).a;
+  } else hang(s0, s1);
   float y = 0.0;
   vec2 c = vec2(0.0);
   if (uFine.x < 1.0) {
-    y = light(uY0, s0, uSize, uSharp);
-    c = textureLod(uC0, s0, 0.0).rg;
-    if (uMix.x > 0.0) {
-      y = mix(y, light(uY1, s1, uSize, uSharp), uMix.x);
-      c = mix(c, textureLod(uC1, s1, 0.0).rg, uMix.x);
+    if (part < 0.998) {
+      y = light(uY0, s0, uSize, uSharp);
+      c = textureLod(uC0, s0, 0.0).rg;
+    } else part = 1.0;
+    if (part > 0.002) {
+      y = mix(y, light(uY1, s1, uSize, uSharp), part);
+      c = mix(c, textureLod(uC1, s1, 0.0).rg, part);
     }
   }
   if (uFine.x > 0.0) {
@@ -352,7 +662,10 @@ void main() {
   // The lamp: held at the glass, so what is near is lit most, and what faces it. It only ever multiplies
   // what is there, and lifts what is bright already the least.
   if (uLamp.z > 0.001) {
+    float power = uLamp.z;
+    if (uHush > 0.0) power *= 1.0 - uHush * (1.0 - smoothstep(0.42, 1.0, length((q - vec2(0.05, 0.26)) / vec2(0.48, 0.54))));
     vec2 r = (q - uLamp.xy) * vec2(uLamp.w, 1.0) / 0.18;
+${lit ? "    vec3 truly = lamplit(a, s, length(r) * 0.18, power);" : ""}
     float f = exp(-0.75 * dot(r, r)) + 0.16 * exp(-0.11 * dot(r, r));
     vec3 g = textureLod(uN, s, 0.0).rgb;
     float near = mix(0.34, 1.0, smoothstep(0.03, 0.4, g.r));
@@ -361,9 +674,10 @@ void main() {
     float lit = mix(1.0, clamp(dot(face, to) * 1.25, 0.0, 1.5), 0.7);
     vec3 l = a * a;
     float bright = dot(l, LUMA);
-    float k = uLamp.z * f * near * lit / (1.0 + 5.0 * bright);
+    float k = power * f * near * lit / (1.0 + 5.0 * bright);
     l *= 1.0 + k * vec3(2.5, 1.95, 1.3);
     a = sqrt(l / (1.0 + max(0.0, dot(l, LUMA) - bright) * 0.35));
+${lit ? "    a = mix(a, truly, uTrue.w);" : ""}
   }
 
   a = mix(a, uPaper.rgb, uPaper.a);

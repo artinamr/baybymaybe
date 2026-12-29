@@ -1,6 +1,31 @@
+# Where I am (30 December 2026, 00:35; the laptop is being turned off)
+
+**Done and committed**
+- The pace (46th message), commit 2494f9f: by itself the film plays at exactly its own speed, whole pictures on 60 Hz (`ride.ts`, `clock.ts`, the table `PACE` in `timeline.ts`; 4.95 minutes, the holds unchanged). Sums, types and build pass. NOT yet looked at in a browser: demo4 (built 00:05:29) is that build, demo5 (3140) is the one before it.
+
+**Half done, in the commit after it: the moved moments (43rd message), the PAGE's half**
+- Written, types clean, unit checks still 0 FAIL; no browser has run it yet:
+  `glsl.ts` (TO_NEAR, TO_MOVE: the strip taken apart; MOVE: the small pass, `find` and `moment` of between.py; WIDEN: the soft depth for lean, dust and lamp; KEEP, NEAR, GLOW, SHOW look the pictures up moved; the film's curve now lies in the lamp's table, third row),
+  `picture.ts` (slots with `m`, `goes`; `between`, `deeps`, `moment()`; `mend` only by what is nearly grey), `camera.ts` (place, turn and lens on one cubic; both lenses in a `Step`), `player.ts` (`go()`, TRULY, HERE), `door.ts` (`steps`), `reel.ts` (`moves` in film.json, `draft()`), `creep.ts` (HOME).
+- A film without `moves` in its film.json plays as before (that is every film there is now).
+- NOT begun: the encoder's half (`tools/film/encode.py`: the strip's colours, `--moves`, `--door-moves`, 46 rows in the small size, `moves: {per: 60, top: 256}`, a strip for the start screen's streams, `hevc-1440`).
+
+**The next three steps**
+1. `cd C:/Nerodyn/story-film/player; python -B between/coded.py` (it hadn't written anything yet), then `node between/shader.mjs`: the twelve places of y2 through the page's own shader, against the model's numbers (within 0.5), f = 0 and 1 the pictures themselves, and what it costs (under 2.5 ms). Look at 43.8, 88.6 and 99.2 in `between/seen/`.
+2. The encoder's half, tried on the real stretches 01020 to 01059, 06384 to 06423, 07890 to 07929 (`final/plates`) with the real moves (`final/moves`); then the new encoder settings on the last two (`t3/masters.py`, `study.py`, `kept.py`, `crops.py`), and a proposal within 90 MB a viewing at 1080 and 160 MB at 1440 (47th message).
+3. The pace in the browser: `film-player.mjs http://127.0.0.1:3147 opens,letgo,holds,ends,alive,rests` and `story.mjs`; then tell the coordinator (his 47th and 48th messages are not answered yet).
+Then: Firefox in the checks, `NEXT_PUBLIC_FILM_BASE`, p3 encoded again (new meta, new settings, moves), publish on 3140.
+
+**What matters in `C:/Nerodyn/story-film/player/`**
+- `between/` (`lab.py`, `lab-1.txt`, `lab-2.txt`, `soft.py`, `stats.py`, `coded.py`, `shader.mjs`): the strip's code is the brief's own, light widened once and softened 0.6, no squeeze; the page widens by one and softens 1.2 for lean, dust and lamp (0.46 of 255 from today's). HEVC with -0.1 `addroi` on the strip: 7.16 against 7.10 without any codec; H.264 7.23; AV1 7.42.
+- `t3/` (encoder recipes h1, n1, g3 and their numbers), `p3/site` (what 3140 plays), `standin/`, `demo4`, `demo5`, `sub.py`, `site.mjs`. The next edit script is 309.
+- Servers, all stopped now: `bash serve.sh 3140`, `3146`, `3147`.
+
+<!-- where I am: end -->
+
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 29 December 2026, 17:40 (NZ), in the middle of the day's work.
+Kept up to date at every stop. Last written: 29 December 2026, 22:30 (NZ), in the middle of the day's work.
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## What this is
@@ -13,9 +38,9 @@ lie over it, a light follows the reader's hand, the score is made live. It
 replaces the older film that was drawn live with three.js; the new page uses
 no three.js at all.
 
-It plays today with a preview of the real film (called m2: 15 pictures a
-second, 640 wide). When the real one is there, one command encodes it and
-nothing in the page has to change.
+It plays today with a preview of the whole film (called p3: 30 pictures a
+second, 640 wide, the film as it will be drawn). When the real one is there, one
+command encodes it and nothing in the page has to change.
 
 ## Where everything is
 
@@ -25,7 +50,7 @@ nothing in the page has to change.
 | The page | `app/story/` (page, layout, `story.css`), `components/story/StoryFilm.tsx`, `StoryBar.tsx`, `Transcript.tsx` |
 | The words | `content/story.ts`; when each card stands: `components/story/timeline.ts` (`CARDS`, `STOPS`, `LIGHT`; every card has its own `ground`) |
 | When things happen in the picture | `components/story/film/script.ts` (`SECONDS`, `COUNTS`, `HOURS`), for the counters and the score |
-| The player | `components/story/film/`: `run.ts` (the frame loop), `player.ts` (what is fetched, decoded, shown), `decode.ts`, `shelf.ts` and `line.ts` (fetching), `picture.ts` and `glsl.ts` (drawing), `door.ts` and `sway.ts` (start screen and its lamp), `sharp.ts` (sharp stills), `creep.ts` (the slow drift at rest), `audio.ts` (the score), `clock.ts` (scroll) |
+| The player | `components/story/film/`: `run.ts` (the frame loop), `player.ts` (what is fetched, decoded, shown), `decode.ts`, `shelf.ts` and `line.ts` (fetching), `picture.ts` and `glsl.ts` (drawing), `door.ts` and `sway.ts` (start screen and its lamp), `sharp.ts` (sharp stills), `lamp.ts` (what the lamp in the hand lights at the night's rests), `creep.ts` (the slow drift at rest), `clock.ts` (scroll), `seek.ts` (the line on the bar, taken by hand or by keys); `audio.ts` (the score) belongs to the branch `story/sound` since 29 December |
 | The encoder | `tools/film/encode.py` (`--help` tells all); test footage: `tools/film/standin.py` |
 | The checks | `tools/qa/film-player.mjs`, `film-units.mjs`, `film-sound.mjs`, `story-words.mjs`, `story.mjs`, `axe.mjs`, `twcheck.mjs` |
 | The document of the whole thing | `docs/STORY.md` |
@@ -34,7 +59,7 @@ nothing in the page has to change.
 
 ## Start it and look at it
 
-After the laptop was off no server is running (while the day's work goes on, 3140, 3147 and 3149 are). In Git Bash or PowerShell:
+After the laptop was off no server is running (while the day's work goes on, 3140, 3146, 3147 and 3149 are). In Git Bash or PowerShell:
 
     cd C:/Nerodyn/wt/story
     node tools/qa/serve.mjs C:/Nerodyn/story-film/player/demo5 3140 --over C:/Nerodyn/wt/story/public
@@ -48,12 +73,12 @@ The other servers, for the checks: `bash C:/Nerodyn/story-film/player/serve.sh <
 
 | Port | Shows |
 |---|---|
-| 3140 | what the coordinator looks at: the last build that passed, with m2 |
+| 3140 | what the coordinator looks at: the last build that passed, with the film in `public/story` (now p3) |
 | 3141 | the FINAL film as it comes in, the preview in its holes (`final/arrive.sh`), in the build of 3140 |
 | 3145 | the newest build (`demo4`) with a test film that has the sharp stills |
 | 3146 | the newest build with the numbered stand-in film, 60 a second (for measuring) |
-| 3147 | the newest build with m2 |
-| 3149 | the newest build with m2 at 30 a second and the newest stretch from the farm in it (g1, later g2) |
+| 3147 | the newest build with the whole preview p3, the lamp's true light in it |
+| 3149 | the newest build with g1, an older preview (can go) |
 | 3144, 3148 | the player alone, straight from its TypeScript, no build needed |
 
 From nothing but the git branch (another machine):
@@ -73,37 +98,32 @@ A new build for 3145 to 3147 (one to three minutes; a new film needs none):
 
     bash C:/Nerodyn/story-film/player/rebuild.sh
 
-Give 3140 that build, once it has passed its checks:
+Give 3140 that build and a film, once both have passed their checks:
 
-    cd C:/Nerodyn/story-film/player && rm -rf demo5 && cp -rl demo4 demo5
+    bash C:/Nerodyn/story-film/player/publish.sh C:/Nerodyn/story-film/player/p3/site/story
 
-A preview from the farm (names as in m2; three to four minutes):
+A preview of the whole film from the farm, 30 a second (`farm/p3`; names: pictures at 30 a second, a minus before the film,
+`.z.png` the depth). Only the parts that changed are made again (from nothing 27 minutes on a busy machine):
 
-    python -B C:/Nerodyn/story-film/player/m2/link.py
-    bash C:/Nerodyn/story-film/player/m2/enc.sh
+    python -B C:/Nerodyn/story-film/player/p3/link.py --go      (`--go`: the very last picture isn't there; the paper covers it)
+    bash C:/Nerodyn/story-film/player/p3/enc.sh                 (lands in `player/p3/site/story`, port 3147)
 
-It lands in `player/m2/site/story` (port 3147). Newer stretches at 30 a second (a folder
-with `c/` and `z/`, its pictures hard-linked from the farm) go over it with
-
-    python -B C:/Nerodyn/story-film/player/g1/link30.py <folder first ...>
-    bash C:/Nerodyn/story-film/player/g1/enc.sh          (eight minutes; port 3149)
-
-To show a preview on 3140, copy
-`film`, `door` and `film.json` from there into `C:/Nerodyn/wt/story/public/story`.
+What the film's notes say otherwise than a film already put together: `python -B C:/Nerodyn/story-film/player/harness/metadiff.py`.
 
 THE REAL FILM, AS IT COMES IN (five days; run it after every arrival, as often as you like, it only works on what is new):
 
     bash C:/Nerodyn/story-film/player/final/arrive.sh 60        (begins no new cell after 60 minutes)
 
 It takes the plates from `story-film/final/plates` (`00600.jxl` and `n04000.jxl`, sixteen bits, with the depth beside), the
-grade from the farm's `tools/develop.py`, and stands the newest preview (`FILL=<folder>`, now `farm/m2`) in the holes. A cell
+grade from the farm's `tools/develop.py`, the start screen's 65 from `final/door` and `final/home/door` (both: gathered as
+links), and stands the newest preview (`FILL=<folder>`, now `farm/p3`) in the holes. A cell
 is 96 pictures (1.6 s); a cell whose plates are all there is developed once and encoded in every stream. Everything else keeps
 its files. What is made lies in `player/final/work` (keep it: it is days of work), the film in `player/final/site/story`:
 
     bash C:/Nerodyn/story-film/player/serve.sh 3141             then http://127.0.0.1:3141/story/
 
-When it says 100% and `film.json` has no `drafts` any more, copy `film`, `door` and `film.json` from there into
-`C:/Nerodyn/wt/story/public/story`, take the three lines for `/public/story/` out of `.gitignore`, and commit the film once.
+When it says 100% and `film.json` has no `drafts` any more, `publish.sh C:/Nerodyn/story-film/player/final/site/story`, take the
+three lines for `/public/story/` out of `.gitignore`, and commit the film once.
 Limits (the coordinator's, 29 December): no file over 25 MB (so that any free host takes it), all of `public/story` under
 about 400 MB (600 with a third size, 2560 by 1440, should that be worth it); if it is more, the H.264 is made smaller first.
 The encoder says both at the end.
@@ -151,9 +171,65 @@ The checks, one at a time (a minute or less each; one browser at a time):
 - The score: heard over its own pad now, timed to m2's pictures, made ready
   behind the door so that the click on "Start" doesn't hold the page up.
 - The encoder, its document, the checks.
-- m2 on 3140, with the build of 29 December, 00:31 (commit c0bda63). The newest build is on 3147.
+- By night the lamp in the reader's hand is a true light wherever the film stops (21 places).
+- "It only runs while you do" / "Let go of the wheel.": by night the film moves only while the reader moves it; from the
+  open hands on it goes on by itself when they let go.
+- The film has the whole window: no scrollbar on this page, and no place kept for one. What that did the line on the bar
+  does now: taken by its head or anywhere on it, pulled, let go of; by the arrow keys, Page Up and Down, Home and End; and a
+  screen reader is told the chapter and the time (`seek.ts`, `clock.ts` `hold`, `player.ts` `RUNS` to `RACES`).
+- A phone held upright shows words that belong to the picture whole (the board, the phone's headline): for so long the
+  picture stands less tall (`script.ts` `WHOLE`, `reel.ts` `width`, `player.ts` `stands`).
+- p3 on 3140, with the build of 29 December, 22:12.
 
-## Exactly where it stands (29 December, 17:40)
+## Exactly where it stands (29 December, 22:30)
+
+The line on the bar, measured on a machine that was full (1440 by 900, `harness/line.mjs`): pulled through ten screens in 0.9
+s, or the whole film in 1.5, the film stands sharp at the new place 0.9 to 1.1 s after the hand got there; frames median 16.7,
+95% under 33, worst 67 to 133 ms. Pulled like that a film flickers (up to seven and a half flashes a second by the rules for
+that, three are allowed), so while it races the pictures melt into one another as in a long exposure (`EXPOSED`, 0.12 s): at
+most two now (`m2/flash3.py`). The checks: `story.mjs` 4 (a mouse, the keys, two window sizes, real scrollbars) and 5 (a phone).
+
+The real drawing is running: plates land in `final/plates`, the start screen's in `final/door` (30 of 65 by 21:54). All 34
+resting pictures are there since 22:00.
+
+### Before that (21:40)
+
+p3, the whole film as it will be drawn, came at 19:41; its stretch from 78.4 to
+88 s was drawn again (a new camera at "Let go of the wheel.") and is in since
+20:55. Encoded, judged at all 34 stopping places, on 3140 and 3147.
+- Flashes: "as one" never more than three a second, by itself 2.5, at the wheel's fastest 3.0.
+- The grounds behind the words are much lighter now, for the picture is calmer
+  (`ground` in `timeline.ts`, `GROUND` 0.25 where none is said). Measured word by
+  word at 1440 by 810 and 1536 by 730: titles at least 4.7 to 1 (almost all over
+  6), the small lines at least 5.9, also with the lamp held right on them.
+- The film's last moment stood still for 0.2 s on a first visit (the browser
+  meets the large words of the ending for the first time): a copy of them is
+  drawn behind the start screen now, unseen (`run.ts` `rehearse`).
+- A machine that was busy in the moment it was measured was taken for a slow one
+  for the whole visit (no true lamp, a softer picture): it is asked again where
+  the film stands, three times at most (`player.ts` `second`).
+
+"Let go of the wheel" (`clock.ts` `goes`): stands 2.6 s, then goes on, half its
+speed after a second, never a step back (a rest's drift is taken up as the film
+starts to move: `creep.ts` `TAKEN`); from there to the end by itself 141 s. The
+checks: `film-player.mjs` `letgo`, `holds`, `ends` (`FULL=1`: all the way).
+
+The lamp: held against the studio's model (`farm/tools/handlamp.py`) at every one
+of the 21 places, two or three spots each: 1 to 4 of 255 apart on average where
+the light adds 4 to 48. Its shadows are softer than the model's: the lamp has a
+size. It costs this laptop's chip 1.1 to 2.2 ms a frame at 1440 by 900 (limit
+2.5); with nobody's hand on the picture nothing changes, to the last bit
+(`player/lamp/same.mjs`). At P 2.06, 3.75 and 5.34 its surfaces lie 2 to 5 pixels
+beside p3: those stopping places fall between two of its pictures. In the real
+film (sixty a second) they can't.
+
+Would it be worth having while the film moves (the coordinator's question)? No.
+Two more strips under the night's pictures, matt colour and facing, 480 by 270
+(`player/lamp/motion.py`), add 21 to 26 KB a picture in H.264, 30 to 42 in HEVC,
+25 to 39 in AV1: at sixty a second some 65 to 85 MB more for the first and 100 to
+135 for the others, twice the weight of the night, and an eighth more to decode.
+
+### Earlier today
 
 Ten bits (the coordinator's question of 15:00): yes. Straight from the
 sixteen-bit plates the dark slopes keep a step of 0.20 of 255 in AV1 and 0.23
@@ -187,7 +263,7 @@ when the three plates on either side of it are there too, because `read16` of
 the farm's `develop.py` holds a plate's light still against those (tried:
 `player/p2/near.py`; picture and depth in step in 96 of 96: `p2/enc.sh`). The
 34 sharp stills are the plates themselves and come with their cell; the start
-screen's 65 pictures come from `final/door` once all of them are there.
+screen's 65 pictures are taken once all of them are there.
 
 Still open, a question of the coordinator's to measure on the first real
 stretches (17.0, 106.4 and 131.5 s, 40 pictures each): is a third size of 2560
@@ -212,21 +288,16 @@ The day before that: `farm/g2` (90 to 160 s at 30 a second, port 3149) judged:
   (face), as they press the lamp: a chord goes up with it (`LAST_SUN` in
   `script.ts`, `sunlight` in `audio.ts`, a check in `film-sound.mjs`).
 
-Coming from the coordinator at about 20:00: `farm/p3`, a new preview of the
-whole film (30 a second, 640 wide, depth; `player/p3/link.py`, `p3/enc.sh`) with the lamps up, the sun's new times and the new
-line rising as one long bow (92.9 to 97.2 s; the thread of light and its sound
-stay as they are). Then: flashes, all grounds, the sounds against the events,
-the scene descriptions, the sunset at 155.5 s; and it becomes the filler.
-
 ## Half done
 
-- The whole run of checks on the newest build. Done on it: units, opens, the
-  first five screens of a first visit, rests, first, fall, alive, black, lean,
-  `story.mjs` 1 to 3. Door, scroll and jumps too, on a
-  quiet machine at 13:55. Still to run: still, axe, the whole score, and all of
-  it once more on the last build.
+- The whole run of checks on the newest build and a quiet machine. Done on
+  the build of 22:12, on a full one: units, opens, alive, letgo, holds, ends,
+  black, `story.mjs` 1 to 5, axe at 1440 by 810 and on a phone. On builds before
+  it: rests, lean, door (nothing late; only its first seconds were slower than
+  asked, with everything else that ran). Still to run: scroll, jumps, first,
+  fall, still, the whole score.
 - Not looked at again since the last changes: the reminder's card at small
-  windows, the platform card on a phone.
+  windows, the platform card on a phone, 768 by 1024, 1920 by 1080.
 
 ## Still wrong
 
@@ -234,25 +305,37 @@ In the player:
 - Under a very full machine (Blender drawing) the browser itself drops frames;
   nothing in the player's hands was found for it.
 
-In the preview m2 (the coordinator knows, or will be told with the list):
-two hanging lamps behind the words (16 to 20 s, 35.6 to 36.6 s), the red badge
-that flickers from 57 to 58 for one picture each time an email lands (77 to
-82 s), a board that shows "A YEAR" cut off for half a second (70 s), the
-lamp's picture and the way in's first one in two different grades, the year
-going by in hard flickers of light (138 to 140 s).
+In the film: nothing that is known. (By day, at about 150.7 s, a tile called
+"Ana" goes by right beside the logo.)
 
 ## The next steps
 
-1. The new preview when it comes: the list above; then `FILL=` for `arrive.sh`.
+1. The third size (2560 by 1440): measured on the first real stretches (pictures
+   1020 to 1059, 6384 to 6423, 7890 to 7929) as soon as they lie in `final/plates`.
 2. The quality of the three streams (`SETTLED` in `encode.py`) chosen by eye on
    the first real pictures in a row, against the weights (AV1 70, HEVC 90,
    H.264 about 100 MB for the whole film).
 3. All checks one after another on the newest build, on a quiet machine; then
    that build on 3140 and 3141.
-4. `arrive.sh` after every arrival (the lamp's 65 pictures from `final/door`, or
-   wherever `DOOR=` says, with `plates:` in front if they are plates).
+4. `arrive.sh` after every arrival.
 5. The film into `public/story`, `.gitignore`, the commit, the last checks, the
    last report to the coordinator.
+
+## For the sound
+
+(One line for every change in `run.ts`, `tally.ts`, `script.ts` or `clock.ts` that the score would feel. The score itself,
+`audio.ts` and `film-sound.mjs`, belongs to the branch `story/sound` since 29 December, cut from 1446a41.)
+
+- 29 December, 20:20. From P 15.38 on ("Let go of the wheel.") the film goes on by itself when the reader lets go:
+  `film.playing` turns true there without anybody pressing Play, after 2.4 s at the first rest and after the rest's own hold
+  at every later one, and `events` says "playing" as it does for Play. A touch of the wheel turns it false again.
+- The same day. By night (P under 15.2) a film that stands really stands: the second of film the score is given (`tally.t`,
+  the player's `t`) no longer drifts back and forth at a rest there. By day it drifts as before, up to half a second each way.
+- The same day, 22:30. The line on the bar can be pulled: then the film runs through at up to a hundred times its pace
+  (`clock.racing`, `film.scrub`). While it races `run.ts` calls `score.hush(true)` once and gives the score nothing (no
+  `update`, no `land`); when it has slowed down it calls `score.hush(false)` and goes on with `update` at the new place, which
+  may be a hundred seconds away from the last one. (A slow pull, up to 1.6 times the film's ceiling, is an ordinary scroll.)
+- Names, meaning and order of the calls are as they were otherwise.
 
 ## Rules that hold
 
@@ -300,6 +383,9 @@ going by in hard flickers of light (138 to 140 s).
 | `harness/firstpaint.mjs`, `joingpu.mjs`, `layers.mjs`, `painted.mjs` | what a browser has to learn to draw on a first visit, where, and which layer it is |
 | `harness/watch.mjs`, `opening.mjs`, `walk.mjs` | the film playing itself; its pace at the start; the page as a stranger sees it |
 | `restlist.py` | the 34 stills, to the millisecond |
+| `lamp/compare.mjs`, `compare.py` | the page's lamp against the studio's model |
+| `lamp/gpu.mjs`, `laycost.mjs`, `change.mjs`, `same.mjs`, `words.mjs` | what it costs, whether it holds a frame up, that nothing changes without it, the words under it |
+| `harness/kinds.mjs`, `gaptrace.mjs` | which small change makes the browser stop to learn; what every thread did in the longest gap |
 | `final/arrive.sh` | the final film as it comes in |
 | `ten/patches.*`, `ten/upload.mjs`, `ten/hold.mjs`, `ten/plates.py` | ten bits: do colours arrive as they were, how fast; made-up plates |
 | `harness/streams.py`, `codecs.*`, `mend.mjs` | the three streams against each other and their source, in files and on the page |
@@ -308,6 +394,9 @@ going by in hard flickers of light (138 to 140 s).
 | `harness/ceiling.mjs`, `present.mjs`, `longgaps.mjs`, `thin.mjs` | where time goes while scrolling |
 | `harness/clicksound.mjs`, `attachprof.mjs`, `audioearly.mjs` | what the sound costs at the click |
 | `harness/truth.mjs`, `truth.py` | the page's pictures against the drawn ones |
+| `harness/line.mjs`, `m2/flash3.py`, `m2/flash4.py` | the line on the bar pulled by hand: what is shown when; how it flickers |
+| `round.sh` | the checks one after another, into one log |
+| `plate.py` | a real plate, developed, as a picture to look at |
 | `harness/load.mjs` | how busy the machine is |
 | `at.mjs`, `cardtimes.py`, `reading.mjs` | scroll to seconds and back; the cards' times; time to read |
 | `wavband.py` | how loud a recording is, band by band |
