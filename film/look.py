@@ -78,6 +78,9 @@ class Rig:
         for o in (self.mwall, self.mback, self.sky):
             o.visible_camera = False
             o.visible_glossy = False
+        self.panes = None
+        if L.K("panes", 0.0) > 0:
+            self.panes = panes(c)
         self.world()
 
     def world(self):
@@ -101,6 +104,39 @@ class Rig:
 
         o.rotation_mode = "QUATERNION"
         o.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
+
+
+def panes(c, n=15, wide=3.4, high=13.0, foot=1.6):
+    """
+    Tall windows in the wall behind the lens, for the glaze alone: a shaded white tile has nothing to shine with
+    if everything it looks at is white too. Each tile, hung a little differently, shows another piece of them.
+    """
+    V, F = [], []
+    gap = 100.0 / n
+    for i in range(n):
+        x0 = -50 + gap * (i + 0.5) - wide / 2
+        for a in range(2):
+            for b in range(5):
+                u0, u1 = x0 + wide * (a + 0.04) / 2, x0 + wide * (a + 0.96) / 2
+                z0, z1 = foot + high * (b + 0.03) / 5, foot + high * (b + 0.97) / 5
+                k = len(V)
+                V += [(u0, 0, z0), (u1, 0, z0), (u1, 0, z1), (u0, 0, z1)]
+                F.append((k + 3, k + 2, k + 1, k))
+    me = bpy.data.meshes.new("panes")
+    me.from_pydata(V, [], F)
+    m = L.Mat("panes")
+    e = m.node("ShaderNodeEmission")
+    m.put(e.inputs[0], (0.86, 0.93, 1.0))
+    e.name = "e"
+    m.surface(e.outputs[0])
+    mat = m.done()
+    mat.cycles.emission_sampling = "NONE"
+    me.materials.append(mat)
+    o = bpy.data.objects.new("panes", me)
+    o.location = (0, H.SOUTH_Y + 0.06, 0)
+    c.objects.link(o)
+    o.visible_camera = o.visible_diffuse = o.visible_shadow = o.visible_transmission = o.visible_volume_scatter = False
+    return o
 
 
 _rig = None
@@ -372,6 +408,10 @@ def at(t, w):
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     r.sky.visible_glossy = bool(L.K("skygl", 0.0))
+    if r.panes is not None:
+        k = L.K("panes", 0.0) * day * (1 - dark) * (1 - 0.6 * late)
+        r.panes.hide_render = k < 1e-3
+        r.panes.data.materials[0].node_tree.nodes["e"].inputs[1].default_value = k
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q

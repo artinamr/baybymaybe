@@ -332,7 +332,7 @@ def china(name="china", cols=8, rows=8, old=0.28):
     c = m.mix(m.mul(chip, 0.7), c, (0.62, 0.52, 0.41))
     c = m.mix(m.mul(grime, 0.6), c, (0.30, 0.265, 0.22))
     d = m.shed.outputs[0]
-    m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 0.55)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.09)), coat_normal=gl,
+    m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 0.55)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.09)), coat_normal=gl, coat_ior=m.mixf(d, 1.5, L.K("tile.cior", 1.5)),
            normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=(1.0, 0.86, 0.66), emit_strength=m.attr("glow"))
     return m.done()
 

@@ -1,0 +1,6 @@
+times=110,125.4 w=1200 spp=24 tag=_c1 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.09/bed.k:0.45/sunang:0.5/door.wood:1/sky:3500/panes:6/tile.cior:1.8
+times=110,125.4 w=1200 spp=24 tag=_c2 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.09/bed.k:0.45/sunang:0.5/door.wood:1/sky:3500/panes:12/tile.cior:1.8
+times=110,125.4 w=1200 spp=24 tag=_c3 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.09/bed.k:0.45/sunang:0.5/door.wood:1/sky:3500/panes:6/tile.cior:1.8/say.rim:0.15/own:1.8
+times=133.5,148.5 w=1200 spp=24 tag=_c1 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.09/bed.k:0.45/sunang:0.5/door.wood:1/sky:3500/panes:6/tile.cior:1.8
+times=133.5,148.5 w=1200 spp=24 tag=_c2 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.09/bed.k:0.45/sunang:0.5/door.wood:1/sky:3500/panes:12/tile.cior:1.8
+times=133.5,148.5 w=1200 spp=24 tag=_c3 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.09/bed.k:0.45/sunang:0.5/door.wood:1/sky:3500/panes:6/tile.cior:1.8/say.rim:0.15/own:1.8
