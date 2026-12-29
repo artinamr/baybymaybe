@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { preconnect } from "react-dom";
 import { CrumbsLd, PageLd, SiteLd } from "@/components/site/JsonLd";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SubReveal } from "@/components/site/SubReveal";
 import { StoryBar } from "@/components/story/StoryBar";
 import { StoryFilm } from "@/components/story/StoryFilm";
 import { Transcript } from "@/components/story/Transcript";
+import { ELSEWHERE } from "@/components/story/where";
 import { STORY_TITLE } from "@/content/story";
 import { PAGES, ogCard } from "@/lib/content";
 import { pageMeta } from "@/lib/meta";
@@ -26,6 +28,7 @@ export const metadata: Metadata = pageMeta({
  * page as the transcript; the footer carries the audit form.
  */
 export default function StoryPage() {
+  if (ELSEWHERE) preconnect(ELSEWHERE, { crossOrigin: "anonymous" });
   return (
     <div className="st">
       <SiteLd />

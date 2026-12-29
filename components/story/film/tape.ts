@@ -1,94 +1,248 @@
-import { BASE, type FilmDoc } from "./reel";
+import type { Line } from "./line";
+import type { FilmDoc } from "./reel";
 
 /**
- * THE TAPE: for browsers that can only play a video. The same film as one
- * plain MP4 with a key frame every half second, made to follow the film's
- * clock: played at whatever speed the clock runs while it runs forward, and
- * placed frame by frame when it runs back, jumps or stands still.
+ * THE TAPE: for browsers that can only play a video. The same film as plain
+ * MP4s of some sixteen seconds each. A piece is fetched whole before it is
+ * shown: then every place in it is there at once, wherever it was kept. It
+ * follows the film's clock: played at whatever speed the clock runs while it
+ * runs forward, and placed picture by picture when it runs back, jumps or
+ * stands still. The next piece stands ready behind the one that is shown.
  */
+type Piece = {
+  file: string;
+  /** The seconds of film in it. */
+  from: number;
+  till: number;
+  /** Where it lies, once it is here; and its video, while it is needed. */
+  url: string;
+  el: HTMLVideoElement | null;
+  /** There is a picture in it, of this film time. */
+  up: boolean;
+  at: number;
+  seeking: boolean;
+  asked: number;
+};
+
+/** So many failures in a row, and the tape is given up. */
+const LAME = 4;
+/** The next piece is opened so many seconds before it is needed. */
+const SOON = 3;
+/** A piece comes on show once its picture is so near to the one wanted (seconds). */
+const NEAR = 0.3;
+
 export class Tape {
-  readonly el: HTMLVideoElement;
-  private seeking = false;
-  private seekAt = 0;
+  private pieces: Piece[];
+  /** The one on show. */
+  private on = 0;
+  private dir = 1;
   private want = 0;
   private fps: number;
   /** The system won't let it play (a phone saving its battery): it is only ever sought through. */
   private barred = false;
-  /** The film time of the picture it shows. */
-  shown = 0;
+  private loading: { k: number; stop: AbortController } | null = null;
+  private failed = 0;
+  private closed = false;
+  private wake: (() => void)[] = [];
   /** A new picture since it was last asked. */
   fresh = false;
 
-  constructor(doc: FilmDoc) {
-    this.fps = doc.fps;
-    const v = (this.el = document.createElement("video"));
+  /** `stage`: where it is shown just as it is (without one its pictures are only taken from it). `lost`: it can't be played. */
+  constructor(
+    doc: FilmDoc,
+    private line: Line,
+    private stage: HTMLElement | null,
+    private lost: (e: Error) => void
+  ) {
+    const fps = (this.fps = doc.fps);
+    const all = doc.tape!.pieces;
+    this.pieces = all.map(([file, , first], i) => ({
+      file,
+      from: first / fps,
+      till: (all[i + 1]?.[2] ?? doc.frames) / fps,
+      url: "",
+      el: null,
+      up: false,
+      at: first / fps,
+      seeking: false,
+      asked: 0,
+    }));
+    this.fetch();
+  }
+
+  /** The video on show, if there is a picture in it. */
+  get el(): HTMLVideoElement | null {
+    const p = this.pieces[this.on];
+    return p.up && p.el!.readyState >= 2 ? p.el : null;
+  }
+  /** The film time of the picture it shows... */
+  get shown() {
+    return this.pieces[this.on].at;
+  }
+  /** ...and how far that is from the one wanted (seconds): the clock waits for it. */
+  get lag() {
+    return Math.abs(this.want - this.shown);
+  }
+
+  /** The first picture is there. */
+  ready(): Promise<void> {
+    return new Promise((ok) => (this.el ? ok() : this.wake.push(ok)));
+  }
+
+  private piece(t: number) {
+    const k = this.pieces.findIndex((p) => t < p.till - 0.5 / this.fps);
+    return k < 0 ? this.pieces.length - 1 : k;
+  }
+
+  /** One after another: the piece that is wanted, then those the film is going to, then the others. */
+  private fetch() {
+    if (this.closed || this.failed >= LAME) return;
+    const k = this.piece(this.want);
+    const order = [k];
+    for (let i = 1; i < this.pieces.length; i++) order.push(k + this.dir * i);
+    for (let i = 1; i < this.pieces.length; i++) order.push(k - this.dir * i);
+    const next = order.find((i) => this.pieces[i] && !this.pieces[i].url);
+    if (next === undefined) return;
+    if (this.loading) {
+      // (Only the one that is wanted right now may push another aside.)
+      if (this.loading.k === next || next !== k) return;
+      this.loading.stop.abort();
+    }
+    const mine = (this.loading = { k: next, stop: new AbortController() });
+    const over = () => {
+      if (this.loading !== mine) return;
+      this.loading = null;
+      this.fetch();
+    };
+    this.line.whole(this.pieces[next].file, mine.stop.signal, "video/mp4").then(
+      (file) => {
+        if (this.closed) return;
+        this.failed = 0;
+        this.pieces[next].url = URL.createObjectURL(file);
+        over();
+      },
+      () => {
+        if (this.closed || mine.stop.signal.aborted) return;
+        if (++this.failed >= LAME) this.lost(new Error("the video can't be fetched"));
+        else setTimeout(over, 700 * this.failed);
+      }
+    );
+  }
+
+  private open(p: Piece) {
+    const v = (p.el = document.createElement("video"));
     v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
     v.disablePictureInPicture = true;
     v.setAttribute("aria-hidden", "true");
     v.tabIndex = -1;
-    v.src = BASE + doc.tape!.file;
+    const came = (at: number) => {
+      if (p.el !== v) return;
+      p.up = true;
+      p.at = p.from + at;
+      if (this.pieces[this.on] === p) this.fresh = true;
+    };
+    v.addEventListener("loadeddata", () => came(v.currentTime));
     v.addEventListener("seeked", () => {
-      this.seeking = false;
-      this.fresh = true;
-      this.shown = v.currentTime;
+      p.seeking = false;
+      came(v.currentTime);
     });
+    v.addEventListener("error", () => !this.closed && p.el === v && this.lost(new Error("the video can't be played")));
     const each = (_: number, m?: { mediaTime: number }) => {
-      this.fresh = true;
-      this.shown = m?.mediaTime ?? v.currentTime;
+      came(m?.mediaTime ?? v.currentTime);
       v.requestVideoFrameCallback?.(each);
     };
     v.requestVideoFrameCallback?.(each);
+    if (this.stage) {
+      v.style.visibility = "hidden";
+      this.stage.appendChild(v);
+    }
+    v.src = p.url;
+    v.load();
+  }
+  private shut(p: Piece) {
+    const v = p.el;
+    p.el = null;
+    p.up = p.seeking = false;
+    if (!v) return;
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    v.remove();
   }
 
-  /** The first pictures are in (or it can't be played at all). */
-  ready(): Promise<void> {
-    const v = this.el;
-    return new Promise((ok, no) => {
-      if (v.readyState >= 3) return ok();
-      v.addEventListener("canplay", () => ok(), { once: true });
-      v.addEventListener("error", () => no(new Error("the video can't be played")), { once: true });
-      v.load();
-    });
+  /** One piece, taken to a moment of the film (or run from there, `speed` seconds of film a second). */
+  private drive(p: Piece, t: number, speed: number, now: number) {
+    const v = p.el!;
+    if (!p.up) return;
+    const off = t - p.from - v.currentTime;
+    if (!this.barred && speed > 0.12 && off > -0.12 && off < 0.6) {
+      const rate = Math.min(4, Math.max(0.1, speed + off * 3));
+      if (Math.abs(v.playbackRate - rate) > 0.04) v.playbackRate = rate;
+      if (v.paused && !v.ended) void v.play().catch((e: DOMException) => (this.barred ||= e.name === "NotAllowedError"));
+    } else {
+      if (!v.paused) v.pause();
+      if (Math.abs(off) > 0.6 / this.fps && (!p.seeking || now - p.asked > 600)) {
+        p.seeking = true;
+        p.asked = now;
+        // (Half a frame in, so rounding never lands on the one before.)
+        v.currentTime = Math.max(0, Math.min(p.till - p.from - 0.5 / this.fps, t - p.from + 0.5 / this.fps));
+      }
+    }
+    if (!v.requestVideoFrameCallback && !p.seeking && !v.paused) {
+      p.at = p.from + v.currentTime;
+      if (this.pieces[this.on] === p) this.fresh = true;
+    }
   }
 
   /** Once a frame: the film time wanted, and how fast it runs (seconds of film a second). */
   follow(t: number, speed: number, now: number) {
-    const v = this.el;
     this.want = t;
-    const off = t - v.currentTime;
-    // (Half a frame in, so rounding never lands on the one before.)
-    const at = Math.max(0, t + 0.5 / this.fps);
-    if (!this.barred && speed > 0.12 && off > -0.12 && off < 0.6) {
-      const rate = Math.min(4, Math.max(0.1, speed + off * 3));
-      if (Math.abs(v.playbackRate - rate) > 0.04) v.playbackRate = rate;
-      if (v.paused) void v.play().catch((e: DOMException) => (this.barred ||= e.name === "NotAllowedError"));
-    } else {
-      if (!v.paused) v.pause();
-      if (Math.abs(off) > 0.6 / this.fps && (!this.seeking || now - this.seekAt > 600)) {
-        this.seeking = true;
-        this.seekAt = now;
-        v.currentTime = at;
+    if (Math.abs(speed) > 0.12) this.dir = Math.sign(speed);
+    const k = this.piece(t);
+    if (!this.pieces[k].url && this.loading?.k !== k) this.fetch();
+    const soon = k + this.dir;
+    const near = (this.dir > 0 ? this.pieces[k].till - t : t - this.pieces[k].from) < SOON;
+    this.pieces.forEach((p, i) => {
+      const wanted = i === k || i === this.on || (near && i === soon);
+      if (wanted && p.url && !p.el) this.open(p);
+      else if (!wanted && p.el) this.shut(p);
+    });
+    const p = this.pieces[k];
+    if (p.el) this.drive(p, t, speed, now);
+    // (The next one waits at its near end.)
+    if (near && this.pieces[soon]?.el) this.drive(this.pieces[soon], this.dir > 0 ? this.pieces[soon].from : this.pieces[soon].till - 1 / this.fps, 0, now);
+    if (p.up && (k !== this.on ? !p.seeking && Math.abs(p.at - t) < NEAR : !!this.wake.length)) {
+      const was = this.pieces[this.on].el;
+      if (k !== this.on && was) {
+        was.pause();
+        was.style.visibility = "hidden";
       }
-    }
-    if (!v.requestVideoFrameCallback && !this.seeking && !v.paused) {
+      this.on = k;
       this.fresh = true;
-      this.shown = v.currentTime;
-    }
+      for (const ok of this.wake.splice(0)) ok();
+    } else if (k !== this.on) this.pieces[this.on].el?.pause();
+    const v = this.pieces[this.on].el;
+    if (this.stage && v && this.pieces[this.on].up) v.style.visibility = "visible";
   }
 
-  /** How far it lags (seconds): the clock waits for it. */
-  get lag() {
-    return Math.abs(this.want - this.shown);
+  /** Where its picture is held in the window (as CSS's object-position says it). */
+  place(at: string) {
+    const v = this.pieces[this.on].el;
+    if (v && v.style.objectPosition !== at) v.style.objectPosition = at;
   }
+
   stop() {
-    if (!this.el.paused) this.el.pause();
+    for (const p of this.pieces) p.el?.pause();
   }
   close() {
-    this.stop();
-    this.el.removeAttribute("src");
-    this.el.load();
-    this.el.remove();
+    this.closed = true;
+    this.loading?.stop.abort();
+    for (const p of this.pieces) {
+      this.shut(p);
+      if (p.url) URL.revokeObjectURL(p.url);
+      p.url = "";
+    }
   }
 }

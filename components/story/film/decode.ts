@@ -362,13 +362,14 @@ export class Projector {
     this.dec?.flush().catch(() => {});
   }
 
-  /** Fewer textures from now on (larger ones). */
-  trim(most: number) {
-    while (this.pic.slots.length > most) {
+  /** Fewer textures from now on (for larger pictures), or more. */
+  hold(n: number) {
+    while (this.pic.slots.length > n) {
       const s = this.lend();
       if (!s) return;
       this.pic.scrap(s);
     }
+    this.pic.hold(n).forEach((s) => this.give(s));
   }
   /** One of its textures for something else: a free one, or that of the picture that matters least. */
   lend(): Slot | null {

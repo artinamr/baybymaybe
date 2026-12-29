@@ -7,6 +7,7 @@ import { CHAPTERS, CONTROLS, COUNTER, DOOR, ENDING, SOURCES, type StoryChapter }
 import { CARDS, FILM_LEN, SPANS, entry, said, type Card as CardAt } from "./timeline";
 import { cmd, early, events, film } from "./store";
 import { setSound, SoundIcon } from "./StoryBar";
+import { FILM, STILL } from "./where";
 
 // The film itself (its player, the sound) is its own chunk, fetched as soon as
 // the page is up; the first of the footage arrives behind the door. No other
@@ -15,14 +16,11 @@ const Film = dynamic(() => import("./film/Film"), { ssr: false });
 // (Asked for before React has woken the page: a first visit waits for the footage alone.)
 if (typeof window !== "undefined") {
   void import("./film/Film").catch(() => {});
-  early.reel = fetch(`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/film.json`, { cache: "no-cache" });
+  early.reel = fetch(`${FILM}film.json`, { cache: "no-cache" });
   early.reel.catch(() => {});
 }
 
 type Phase = "door" | "wait" | "film" | "read" | "nofilm";
-
-/** The hall behind the door, before any script has run (written beside the footage by tools/film/encode.py). */
-const STILL = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/door/`;
 
 /** A line's words as spans, so they can land one after another. */
 function Words({ text, base = 0 }: { text: string; base?: number }) {

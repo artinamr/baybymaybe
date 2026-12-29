@@ -217,6 +217,14 @@ export class Picture {
     while (n-- > 0 && this.slots.length < this.o.slots) this.slots.push(this.room(...this.o.size));
     return this.slots.length >= this.o.slots;
   }
+  /** From now on so many: those that come new. (Fewer: the ones that go are the decoder's to choose, if they are in use.) */
+  hold(n: number): Slot[] {
+    this.o.slots = n;
+    while (this.slots.length > n) this.scrap(this.slots[this.slots.length - 1]);
+    const from = this.slots.length;
+    this.grow(n);
+    return this.slots.slice(from);
+  }
   /** One of them fewer. */
   scrap(s: Slot) {
     this.slots.splice(this.slots.indexOf(s), 1);

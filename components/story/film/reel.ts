@@ -1,6 +1,7 @@
 import type { Counts } from "./tally";
 import type { PartId } from "@/content/story";
 import { early } from "../store";
+import { FILM } from "../where";
 import { Track, road, type Curve } from "./curve";
 import { range, smooth } from "./ease";
 import { WHOLE } from "./script";
@@ -119,14 +120,12 @@ export type FilmDoc = {
   streams: Stream[];
   /** While the film is still being drawn: the seconds of it where a preview stands in. */
   drafts?: [number, number][];
-  /** The picture alone, finished, for browsers that can only play a video. */
-  tape?: { file: string; bytes: number; size: [number, number] } | null;
+  /** The picture alone, finished, for browsers that can only play a video: [file, bytes, its first frame], one after another. */
+  tape?: { size: [number, number]; bytes: number; pieces: [string, number, number][] } | null;
 };
 
 /** So long it takes (seconds of film) to give way to words that need more of the width, and to come back. */
 const GIVES = 1.3;
-
-export const BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/`;
 
 export class Reel {
   private map: Curve;
@@ -235,7 +234,7 @@ export class Reel {
 export async function loadReel(signal: AbortSignal): Promise<Reel> {
   const first = early.reel;
   early.reel = null;
-  const res = (await first?.catch(() => null)) ?? (await fetch(`${BASE}film.json`, { cache: "no-cache", signal }));
+  const res = (await first?.catch(() => null)) ?? (await fetch(`${FILM}film.json`, { cache: "no-cache", signal }));
   if (!res.ok) throw new Error(`film.json: ${res.status}`);
   const doc = (await res.json()) as FilmDoc;
   if (doc.v !== 1 || !doc.frames || !doc.streams?.length) throw new Error("film.json: not a film this page can play");
