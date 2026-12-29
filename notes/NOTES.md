@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 21:20 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 00:35 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -27,11 +27,13 @@ Never bring back: marbles, roller coasters, wires or rings in the air, the town,
 The live site is published by every push to `master`. Nothing of the new film is on `master` yet.
 
 ## To start again after the laptop was off
-1. `cd C:\Nerodyn\wt\farm`, `git status`, `git log --oneline -5`. Same in `C:\Nerodyn\wt\story`.
-2. Machines: `gh run list --repo artinamr/baybymaybe --limit 5`. A finished job comes back with `python tools/farm.py get <job>` (results are kept online for 10 days). Which jobs are out: `ls C:/Nerodyn/story-film/farm` against the runs online.
-3. The player with the newest preview: see `save\player.md` (it used to stand at http://127.0.0.1:3140/story/).
-4. The two helpers (player, person) end when the session ends; their files `save\player.md` and `save\person.md` say how to carry on.
-5. Start `python tools/save.py --auto 15` again in the background, ask the app to keep the laptop awake. Then "Where it stands" below.
+1. `cd C:\Nerodyn\wt\farm`, `git status`, `git log --oneline -5`. Same in `C:\Nerodyn\wt\story` and `C:\Nerodyn\wt\sound`.
+2. The film goes on being drawn while the laptop is off (run F02, ten free machines). Bring it home: `cd C:/Nerodyn/wt/farm && python tools/rollout.py step 12` in the background, again and again (`state` says how far it is). Results are kept online for 30 days.
+3. The moves of the whole film (run v1): `python tools/farm.py get v1` in the background, then `python tools/movescheck.py C:/Nerodyn/story-film/farm/v1` and `python tools/moveshome.py`; send missing ones again.
+4. The laptop's own drawing: delete the file `C:/Nerodyn/story-film/final/home/pause`, then `python tools/home.py door` (the start screen's last pictures) and `python tools/home.py way` in the background.
+5. The Mac and iPhone test: `gh run list --repo artinamr/baybymaybe --branch test/safari`, `gh run download <run> -n safari-mac-macos-26` and so on into `C:/Nerodyn/story-film/safari/run3/<name>` (kept 5 days); read `log.txt` with `safari/firefox/read.py`.
+6. The two helpers go on where they were as soon as they get a message: the player (`tools/film/workshop/player.md` in `wt/story`, "Where I am"), the composer (`C:/Nerodyn/story-film/sound/WHERE.md`). If they cannot be woken, those files are the brief for new ones.
+7. Start `python tools/save.py --auto 15` again in the background, ask the app to keep the laptop awake. Then "Where it stands" below.
 Save again with `python tools/save.py` (laptop and online; it never touches master).
 
 ## How a picture is made
@@ -48,6 +50,30 @@ A pure function of film time t, 160 s. P (screens of scroll) to t: 0 0, 2.4 14, 
 Night (0 to 88): an old black factory; every tile is a customer's job; one with an amber edge is Sam's. The slow phone (53 of 100 leave), the in-tray all night, three stamps, the belt that ends in mid-air and the heap, one person at the wheel at 11:47pm. The turn (81 to 98): they let go, stillness, every lost tile lifts into one storm round them and lays itself down as the floor and wall of a white hall. Day (98 to 143): the same places answered: phone whose button is a doorway, an answer at 7:41pm and at 3:12am, three sheets that fill themselves in, the bend, a year on. 143 to 160: six o'clock, the lamp, the walk out to the sea.
 The words are in the site's `content/story.ts` (unchanged but for one beat: "What it can't answer, it hands to you."). When each stands: `film/cards.py`; the player keeps the same. They stand at the upper left (the 3:12am one at the lower left).
 Where things are and when: `film/timeline.py`, `film/newline.py` (`B`), `film/storm.py`, `film/camera.py`.
+
+## The moments BETWEEN two film pictures (29 Dec, late evening)
+What was promised stays: every one of the film's 9,600 pictures is drawn. But a reader scrolls at any pace, and screens of 90, 120 or 144 pictures a second ask for moments the film has no picture of. Until now the page faded one picture into the next, which shows everything twice where the camera is quick. From now on both pictures are MOVED to that moment.
+- The brief and the numbers: `wt/farm/notes/between.md`. The sum as a model: `tools/between.py`. The player helper builds it into the page.
+- The camera's part is worked out on the page (depth picture and camera keys, now one every 0.05 s from -4.05 s in `film.meta.json`; read turn and lens as cubics too). What things do by themselves is asked of the film: `tools/moves.py` (`shot.py -- tool=moves frames=-240:9600`): run v1 on the farm (40 jobs, four machines at once: `MOST=4 python tools/farm.py send ...`), home in `farm/v1`, to be put into `story-film/final/moves/`; the start screen's 65 in `final/moves/door`. It travels in the two colour planes of the depth strip (next to nothing in weight, +5 KB a picture in the storm).
+- Against the truly drawn picture between two others (job y2, twelve places): faded 15.6 of 255 off and 20 % of the picture plainly wrong; moved 5.7 and 3.8 %. Looked at twice enlarged: Sam's tile, columns, floor and heaps as drawn.
+- Traps found: `plan=` rounds to sixtieths (use `times=`); a paint without light (Emission strength 0) is no surface in Cycles: the camera saw two surfaces and added their numbers.
+- The first two finished stretches (1020..1059, 6384..6423) do not shimmer (`notes/shimmer.py`): PASS.
+- `verify.py` works its limit out for each batch: look at `final/verified.json` for anything over about 30 yourself. Its remarks on pictures with the tree (08087, 08490, 07890) are the clump of blossom that was taken away after the preview was made.
+- A third size of the film, 2560 x 1440 (HEVC only, about 125 MB), is decided: `public/story` then about 550 MB (650 at the very most; GitHub Pages publishes 1 GB).
+- Lamp in the reader's hand at 3:12 am: none (`tools/meta.py`).
+
+## Where it stands (30 Dec, 00:35): the newest first
+- **F01 is whole and passed**: all 34 resting pictures (looked at together, nothing to change) and three stretches of 40 at sixty a second (17.0, 106.4 and 131.5 s): none shimmers (`notes/shimmer.py`). **F02 (52479295916, 9,447 pictures, 237 jobs of 40) has been drawing since 23:43** on ten machines, first every twelfth picture of the whole film (801), then the stretches of `final/order.txt`: about 4.5 to 6 days in all. SEND NO OTHER RUN on `farm/final` while one waits there.
+- When the 801 are home: look at `final/look` over the whole film and at `final/verified.json`'s high numbers before much more is drawn.
+- The laptop's and the free machines' pictures are the same (picture 0: 0.055 of 255 apart). The way in begins exactly where the start screen stands with its lamp straight (0.003 apart).
+- The start screen: 65 moves done (`final/moves/door`), pictures nearly done (`final/door`). The way in: 240 pictures, just begun (`final/home/way`, then `final/plates`).
+- The moves of the film: 984 of 9,840 home and right (`final/moves`), the rest comes with v1 (40 jobs, four machines at once, whole about 06:30 on the 30th).
+- **DECIDED: by itself the film runs at exactly the speed it was drawn for** (one film second a second, one drawn picture per refresh at 60 Hz), the turn too; getting going and coming to rest 0.6 s; a small table of a pace for each leg. With its holds 4.95 minutes: still "a five-minute film".
+- **PROPOSED, NEEDS THE OWNER'S YES WHEN IT IS PUBLISHED: the film's files in a second repository of the owner's with a GitHub Pages of its own**, so that the site stays light. The player takes `NEXT_PUBLIC_FILM_BASE` (default `/story/`); both ways must work. With it: about 900 MB in all, one whole viewing at most about 90 MB (1080) or 160 MB (1440), files of at most 25 MB. Without it: `public/story` about 600 MB.
+- Firefox (162, Windows): right, no errors. Safari and iPhone: being tested on free Macs (branch `test/safari`, a private draft release `story-test` holds the page; delete both at the end). GitHub was short of Macs at midnight; a run that is not taken within 15 minutes fails: push again.
+- The phone's button reads "Get a quote" (the owner's wish, 29 Dec). The owner's pictures are in `C:\Nerodyn\Story film pictures` (say so at the end).
+- At most about ten machines for the film at a time; `MOST=4 python tools/farm.py send ...` limits any other job.
+- STILL TO DO on a quiet machine: how long it takes from the click on Start to the film moving; scroll smoothness (the numbers of the 29th say nothing, the laptop was full of Blender).
 
 ## Where it stands (29 Dec, 21:20): THE REAL DRAWING HAS BEGUN
 - Sent at 21:11: run F01 (52479220027: the 34 resting pictures and three stretches of 40, `film/first.txt`, 4 a job, about 2 h) and behind it F02 (52479295916: the other 9,447 pictures, 237 jobs of 40, first every twelfth picture of the whole film, then the stretches of `final/order.txt`). F02 waits in the queue and starts by itself; ten machines at a time; about 4 to 5 days. SEND NO THIRD RUN WHILE ONE WAITS (it would take the waiting one's place).

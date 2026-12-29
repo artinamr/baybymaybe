@@ -1,3 +1,28 @@
+# Where I am (30 December 2026, 00:35; the laptop is being turned off)
+
+**Done and committed**
+- The pace (46th message), commit 2494f9f: by itself the film plays at exactly its own speed, whole pictures on 60 Hz (`ride.ts`, `clock.ts`, the table `PACE` in `timeline.ts`; 4.95 minutes, the holds unchanged). Sums, types and build pass. NOT yet looked at in a browser: demo4 (built 00:05:29) is that build, demo5 (3140) is the one before it.
+
+**Half done, in the commit after it: the moved moments (43rd message), the PAGE's half**
+- Written, types clean, unit checks still 0 FAIL; no browser has run it yet:
+  `glsl.ts` (TO_NEAR, TO_MOVE: the strip taken apart; MOVE: the small pass, `find` and `moment` of between.py; WIDEN: the soft depth for lean, dust and lamp; KEEP, NEAR, GLOW, SHOW look the pictures up moved; the film's curve now lies in the lamp's table, third row),
+  `picture.ts` (slots with `m`, `goes`; `between`, `deeps`, `moment()`; `mend` only by what is nearly grey), `camera.ts` (place, turn and lens on one cubic; both lenses in a `Step`), `player.ts` (`go()`, TRULY, HERE), `door.ts` (`steps`), `reel.ts` (`moves` in film.json, `draft()`), `creep.ts` (HOME).
+- A film without `moves` in its film.json plays as before (that is every film there is now).
+- NOT begun: the encoder's half (`tools/film/encode.py`: the strip's colours, `--moves`, `--door-moves`, 46 rows in the small size, `moves: {per: 60, top: 256}`, a strip for the start screen's streams, `hevc-1440`).
+
+**The next three steps**
+1. `cd C:/Nerodyn/story-film/player; python -B between/coded.py` (it hadn't written anything yet), then `node between/shader.mjs`: the twelve places of y2 through the page's own shader, against the model's numbers (within 0.5), f = 0 and 1 the pictures themselves, and what it costs (under 2.5 ms). Look at 43.8, 88.6 and 99.2 in `between/seen/`.
+2. The encoder's half, tried on the real stretches 01020 to 01059, 06384 to 06423, 07890 to 07929 (`final/plates`) with the real moves (`final/moves`); then the new encoder settings on the last two (`t3/masters.py`, `study.py`, `kept.py`, `crops.py`), and a proposal within 90 MB a viewing at 1080 and 160 MB at 1440 (47th message).
+3. The pace in the browser: `film-player.mjs http://127.0.0.1:3147 opens,letgo,holds,ends,alive,rests` and `story.mjs`; then tell the coordinator (his 47th and 48th messages are not answered yet).
+Then: Firefox in the checks, `NEXT_PUBLIC_FILM_BASE`, p3 encoded again (new meta, new settings, moves), publish on 3140.
+
+**What matters in `C:/Nerodyn/story-film/player/`**
+- `between/` (`lab.py`, `lab-1.txt`, `lab-2.txt`, `soft.py`, `stats.py`, `coded.py`, `shader.mjs`): the strip's code is the brief's own, light widened once and softened 0.6, no squeeze; the page widens by one and softens 1.2 for lean, dust and lamp (0.46 of 255 from today's). HEVC with -0.1 `addroi` on the strip: 7.16 against 7.10 without any codec; H.264 7.23; AV1 7.42.
+- `t3/` (encoder recipes h1, n1, g3 and their numbers), `p3/site` (what 3140 plays), `standin/`, `demo4`, `demo5`, `sub.py`, `site.mjs`. The next edit script is 309.
+- Servers, all stopped now: `bash serve.sh 3140`, `3146`, `3147`.
+
+<!-- where I am: end -->
+
 # The story film's player: where everything stands
 
 Kept up to date at every stop. Last written: 29 December 2026, 22:30 (NZ), in the middle of the day's work.
