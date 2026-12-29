@@ -1461,6 +1461,15 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     max-width: 40vw;
   }
 }
+/* (On a phone held sideways the lines are longer still, against the picture: here Sam's tile, and there the person, are right beside them.) */
+@media (max-width: 960px) and (min-aspect-ratio: 5/4) {
+  .st-card[data-ch="followup"]:not(.st-card-beat) .st-l {
+    max-width: 32vw;
+  }
+  .st-card[data-ch="you"]:not(.st-card-beat) .st-l {
+    max-width: 27vw;
+  }
+}
 
 /* ---- phones: the words become a sheet at the bottom ----------------------- */
 @media (max-width: 760px) and (max-aspect-ratio: 5/4), (max-aspect-ratio: 4/5) {
@@ -1557,8 +1566,15 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   }
   .st-card-beat[data-ch="turn"] .st-t {
     display: block;
-    font-size: clamp(28px, 8vw, 40px);
+    font-size: clamp(28px, min(8vw, 4.6vw + 13px), 52px);
     white-space: normal;
+  }
+  .st-half {
+    display: block;
+    text-wrap: balance;
+  }
+  .st-half:first-child {
+    text-align: left;
   }
   .st-card-beat[data-ch="you"] .st-t {
     max-width: 19ch;
@@ -1569,24 +1585,25 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-card[data-ch="turn"]:not(.st-card-beat) {
     width: auto;
   }
+  /* (With the width: on a tablet they have twice a phone's.) */
   .st-card[data-ch="turn"]:not(.st-card-beat) .st-t {
-    font-size: clamp(40px, 12vw, 60px);
+    font-size: clamp(40px, min(12vw, 7vw + 20px), 84px);
   }
   .st-t {
-    font-size: clamp(30px, 8.8vw, 46px);
+    font-size: clamp(30px, min(8.8vw, 5.2vw + 14px), 60px);
   }
   .st-card-beat .st-t {
-    font-size: clamp(28px, 8vw, 40px);
+    font-size: clamp(28px, min(8vw, 4.6vw + 13px), 52px);
   }
   .st-l {
     margin-top: 14px;
-    font-size: 16px;
+    font-size: clamp(16px, 1.05vw + 11.9px, 20px);
   }
   .st-fact {
     margin-top: 18px;
   }
   .st-fact-t {
-    font-size: 14.5px;
+    font-size: clamp(14.5px, 1vw + 10.6px, 18px);
   }
   /* The counter has its place in the bar's row, where it hides nothing; what it adds up stands under the
      picture, if there is room before the words. */
