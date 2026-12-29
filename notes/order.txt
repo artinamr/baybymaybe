@@ -1,0 +1,17 @@
+# What is drawn, in this order (pictures are numbered 60 a second; film <from> <to> [<every so many>]).
+# First five pictures of every second of the whole film: if anything still has to be mended, it shows here, before the rest is drawn.
+film 0 9601 12
+# Then stretch by stretch, so that the player's cells fill up. First what has no person in it.
+film 600 936        # 10.0 to 15.6   the belt, the platform
+film 1254 2640      # 20.9 to 44.0   the 53, the climb, the night, the pile
+film 2706 4236      # 45.1 to 70.6   the presses, the ramp, the fall, the year
+film 6384 7074      # 106.4 to 117.9 the reply, 3:12 am
+film 7128 8580      # 118.8 to 143.0 the quote, the invoice, the review, the year
+film 0 600          # 0 to 10        the hall, the first sight of the line
+film 936 1254       # 15.6 to 20.9   the slow phone
+film 2640 2706      # 44.0 to 45.1
+film 4236 5340      # 70.6 to 89.0   the one at the wheel, letting go, the first tiles lift
+film 5340 6384      # 89.0 to 106.4  the storm, the white hall, through the phone
+film 7074 7128      # 117.9 to 118.8
+film 8580 9601      # 143.0 to 160   the lamp, the walk out, the sea
+# way: the laptop draws it (tools/home.py way)
