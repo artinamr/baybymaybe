@@ -175,6 +175,16 @@ def year_at(t):
     return 0.5 - 0.5 * math.cos(2 * math.pi * (t - a) / (b - a)), s5(t, a, a + 1.0) * (1 - s5(t, b - 1.15, b))
 
 
+def _from(d):
+    """The same light, seen from the side across the hall, but come over the wall (sunp > 0) or along it (about 0) instead of over the lens."""
+    p = L.K("sunp", -9.0)
+    if p <= -9:
+        return d
+    q = d[0] / d[2] * L.K("sunq", 1.0)
+    n = math.sqrt(q * q + p * p + 1)
+    return (q / n, p / n, 1 / n)
+
+
 def sun_at(t):
     """(towards the sun, its colour, strength)"""
     if t < 98:
@@ -195,12 +205,12 @@ def sun_at(t):
             e = SUN_E * (1 - 0.05 * u)
             gold = tuple(lerp(np.array(sun_rgb(t)), np.array((1.0, 0.80, 0.55)), u))
             a, b = math.radians(az), math.radians(el)
-            return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), gold, e
+            return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), gold, e
     else:
         k = s5(t, 141.85, 151.85)            # (its edge is at the person's feet at 148.8, at their head as they press the lamp)
         az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k - 0.53 * s5(t, 150.4, 155.0))
     a, b = math.radians(az), math.radians(el)
-    return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), sun_rgb(t), e
+    return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), sun_rgb(t), e
 
 
 # By night a few louvres hang open and the rest are shut: the moon comes in as a dozen
