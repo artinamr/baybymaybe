@@ -37,11 +37,11 @@ const css = async (...names) => {
 };
 
 /** Pictures and videos keep their names, so their addresses end in a mark made from what is in
- *  them. A browser can hold on to them for as long as it likes, and still never shows an old
- *  one on a new page. */
+ *  them. A browser, or a chat that has unfolded the link before, can hold on to them for as long
+ *  as it likes and still never shows an old one with a new page. */
 const mark = async () => {
   const all = createHash("sha256");
-  for (const d of ["img", "video"]) for (const f of (await readdir(at("public", d))).sort()) all.update(f).update(await readFile(at("public", d, f)));
+  for (const f of ["og.jpg", ...(await Promise.all(["img", "video"].map(async (d) => (await readdir(at("public", d))).sort().map((x) => `${d}/${x}`)))).flat()]) all.update(f).update(await readFile(at("public", f)));
   return all.digest("hex").slice(0, 8);
 };
 
@@ -59,7 +59,7 @@ async function build() {
 
   // Everything is made first and only then put in the folder, so a mistake leaves the last
   // good build where it was.
-  const MARK = await mark(), media = new RegExp(`${BASE}(?:img|video)/[\\w-]+\\.(?:webp|mp4)`, "g");
+  const MARK = await mark(), media = new RegExp(`${BASE}(?:img|video)/[\\w-]+\\.(?:webp|mp4)|/og\\.jpg`, "g");
   const js = await esbuild.build({
     entryPoints: { main: at("src/js/main.js"), plain: at("src/js/plain.js") },
     bundle: true, format: "esm", splitting: true, minify: !DEV, sourcemap: DEV ? "inline" : false,

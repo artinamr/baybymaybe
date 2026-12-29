@@ -12,9 +12,10 @@ import { cut } from "./edits.js";
 import { again as remeasure, onMeasure } from "./page.js";
 
 const save = navigator.connection?.saveData;
+const HERE = "-64px 0px -76px 0px";        // the screen, without the bar at the top and the box at the bottom
 /** Call fn once, the first time this much of an element is on screen. */
 const once = (el, part, fn) => {
-  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fn(); } }, { threshold: part, rootMargin: "-64px 0px -76px 0px" });
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); fn(); } }, { threshold: part, rootMargin: HERE });
   io.observe(el);
 };
 
@@ -75,12 +76,12 @@ function card() {
 }
 
 // ---- the videos in the page ------------------------------------------------------------------------
-// Each stands on a still. Its video is asked for when it is near, plays once when it is here,
-// and goes back to the still when it is over or when you leave. Tap it and it stops where it
-// is, tap again and it goes on.
+// Each stands on a still. Its video is asked for when it is near, plays when it is here, and
+// goes back to the still when it is over or when you leave. Tap it and it stops where it is, tap
+// again and it goes on. Once you have seen it through, or stopped it, it waits to be asked.
 function plays(view, { tick, rest, is } = {}) {
   const v = $("video", view);
-  let on = false, seen = false;
+  let on = false, seen = false, stopped = false;
   const shown = () => "on" in view.dataset, tell = () => is?.(on ? "pause" : seen && !shown() ? "again" : "play");
   const load = () => { if (!v.src) { v.preload = "auto"; v.src = v.dataset.src; } };
   const home = () => { on = false; v.pause(); delete view.dataset.on; rest?.(); tell(); };
@@ -94,10 +95,10 @@ function plays(view, { tick, rest, is } = {}) {
   };
   if (tick) onFrame(() => { if (!on || !shown()) return false; tick(v.currentTime); return true; });
   v.addEventListener("ended", () => { seen = true; home(); });
-  view.addEventListener("click", () => { if (on) { on = false; v.pause(); tell(); } else play(); });
+  view.addEventListener("click", () => { stopped = on; if (on) { on = false; v.pause(); tell(); } else play(); });
   new IntersectionObserver(([e], near) => { if (e.isIntersecting && !save) { near.disconnect(); load(); } }, { rootMargin: "80% 0px" }).observe(view);
   new IntersectionObserver(([e]) => { if (!e.isIntersecting && (on || shown())) home(); }).observe(view);
-  once(view, 0.7, () => { if (!still.matches && !save) play(); });
+  new IntersectionObserver(([e]) => { if (e.intersectionRatio >= 0.69 && !seen && !stopped && !still.matches && !save) play(); }, { threshold: 0.7, rootMargin: HERE }).observe(view);
   return play;
 }
 

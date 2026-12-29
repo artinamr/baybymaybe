@@ -15,7 +15,7 @@ import { NONE, renderer } from "./gl.js";
 import { $, $$, clamp, mix, onFrame, smooth, snap, span, still, view, wake, wide } from "./loop.js";
 import { clock, onMeasure, page } from "./page.js";
 import { arrive, leave, played, playing } from "./reel.js";
-import { device, quiet } from "./device.js";
+import { carryOn, device, quiet } from "./device.js";
 import { rests } from "./glide.js";
 import { onTheme } from "./theme.js";
 import { wall } from "./wall.js";
@@ -147,6 +147,10 @@ function build() {
     const a = A[pair[i]], [sheet, cells, , clip] = pictures[pair[i]], from = Math.hypot(a.x - g.ax, a.y - g.ay);
     return { a, b, i, sheet: SHEET[sheet], cells, clip, turn: stones[i]?.turn ?? 0, lift: 0, raw: FEED[i].raw, from, late: from * RIPPLE };
   });
+  // The wall's video comes in two sizes. The small one will do where it has a pixel for every one
+  // of the screen's. On a phone, which has them packed so tightly, two for three.
+  const small = SHEETS["wall-small"], fine = Math.min(...stones.filter((s) => s.clip >= 0).map(({ a }) => Math.min(small.w / (a.right - a.left), small.h / (a.down - a.up)))) / Math.min(devicePixelRatio || 1, 2);
+  g.clips = fine >= (g.big ? 1 : 0.66) ? "wall-small" : "wall";
   // Which of the clips that play each stone shows, shot by shot.
   g.late = Math.max(...stones.map((s) => s.late));
   const home = []; pictures.forEach(([, , , clip], j) => { if (clip >= 0) home[clip] = j; });
@@ -350,6 +354,7 @@ function aWord(beat, f) {
 
 // ---- the page's side of it ------------------------------------------------------------------------
 let at = null, fresh = true, drawn = {};         // fresh: something changed that the scroll can't tell
+let left = false;                                // the film has been on since the opening was
 function tick(now, dt) {
   if (!ready || !root.classList.contains("live") || reel.hidden) { bin?.hush(); return false; }
   const y = view.y - g.y;
@@ -364,7 +369,8 @@ function tick(now, dt) {
   beats.forEach((b, i) => flag(b, "data-on", i === beat));
   if (beat >= 0 && root.dataset.words === "1") aWord(beat, f);
   const work = g.film && (S > 0.56 || !g.intro), shown = g.film && f >= BACK[1];
-  if (work && !phone._work) quiet();
+  if (work && !phone._work) { quiet(); left = true; }
+  else if (left && S < 0.1) { left = false; carryOn(); }
   phone._work = work;
   flag(phone, "data-work", work);
   flag(lane, "data-on", g.film && (S > 0.64 || !g.intro));
@@ -393,7 +399,7 @@ function cutting(now, dt, S) {
   const wait = born ? now - born - SHY : 1e9, shy = !device.begun && born && wait < EVERY * TIMES;
   const shot = device.begun ? Math.max(0, BEATS.findLastIndex((c) => device.t >= c)) : clamp(Math.floor(wait / EVERY) + 1, 0, born ? TIMES : 0);
   const near = S < 0.7 && g.intro;
-  if (near && !bin.asked && document.readyState === "complete" && !saver()) bin.load(g.big ? "wall" : "wall-small");
+  if (near && !bin.asked && document.readyState === "complete" && !saver()) bin.load(g.clips);
   bin.follow(Math.min(shot, BEATS.length - 2), near && device.on, now, g.late);
   // It is the first thing to go when the page can't keep up. The stills still cut.
   if (bin.playing && !__DEV__ && !window.drawAnyway) { slow = mix(slow, dt > 0.042 ? 1 : 0, 0.04); if (slow > 0.6) bin.quit(); }

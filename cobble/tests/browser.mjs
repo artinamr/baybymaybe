@@ -344,6 +344,10 @@ await test("three kinds of video, each cut once when you get there", {}, async (
   assert.deepEqual(await kindsOn(p), [false, false, false]);
   await go(p, "#kinds");
   await allKinds(p, true);
+  await go(p, "#questions");
+  await allKinds(p, false);
+  await go(p, "#kinds");
+  await allKinds(p, true);                   // you left before the end, so they start again
   // The line under each is where its film is: in the clip that is on.
   await p.waitForFunction(() => document.querySelector('[data-kind="talk"] video').currentTime > 1.4, null, { timeout: 15000 });
   const line = await p.evaluate(() => { const k = document.querySelector('[data-kind="talk"]'), v = k.querySelector("video"), bits = [...k.querySelector(".k-row").children], on = bits.findIndex((b) => b.hasAttribute("data-on")), h = k.querySelector(".kind-h").getBoundingClientRect(), b = bits[on].getBoundingClientRect(); return { on, t: v.currentTime, in: h.left >= b.left - 2 && h.left <= b.right + 2, says: k.querySelector(".kind-c").textContent }; });
@@ -394,6 +398,9 @@ await test("their teaser plays once when you get there, stops when you press, an
   await go(p, "#price");
   await p.waitForTimeout(400);
   assert.deepEqual([(await at()).on, (await at()).runs], [false, false], "leaving it stops it");
+  await go(p, "#people");
+  await p.waitForTimeout(700);
+  assert.equal((await at()).runs, false, "you have seen it, so it waits to be asked");
 });
 
 await test("the questions open one at a time, and the page’s length follows", {}, async (p) => {
@@ -506,6 +513,32 @@ await test("the phone at the top works: play, drag its clips, and its box is the
     assert.equal((await reelAt())[0], false, "it was standing still, so it stays where you put it");
     if (w >= 900) { await q.locator("[data-dev-ask]").click(); assert.equal(await q.evaluate(() => document.activeElement.id), "q"); }
     await q.close();
+  }
+});
+
+await test("come back to the top and its reel carries on, unless you stopped it", {}, async (_, context) => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const p = await context.newPage();
+    await p.setViewportSize({ width, height });
+    await p.goto(BASE, { waitUntil: "load" });
+    const at = () => p.evaluate(() => document.querySelector(".live-reel").currentTime);
+    const runs = (on) => p.waitForFunction((on) => document.querySelector(".live-reel").paused !== on, on, { timeout: 20000 });
+    const to = (f) => p.evaluate((f) => scrollTo({ top: f * innerHeight, behavior: "instant" }), f);
+    await runs(true);
+    await p.waitForTimeout(900);
+    await to(1.2); await runs(false);
+    const t = await at();
+    assert.ok(t > 0.4, `it had played ${t} s`);
+    await p.waitForTimeout(500);
+    assert.equal(await at(), t, "it stands still while you are away");
+    await to(0); await runs(true);
+    const now = await at();
+    assert.ok(now >= t - 0.05 && now < t + 1.5, `it stopped at ${t} and went on from ${now}`);
+    await p.locator("[data-dev-play]").click(); await runs(false);
+    await to(1.2); await p.waitForTimeout(600);
+    await to(0); await p.waitForTimeout(1000);
+    assert.equal(await p.evaluate(() => document.querySelector(".live-reel").paused), true, "you stopped it, so it stays stopped");
+    await p.close();
   }
 });
 

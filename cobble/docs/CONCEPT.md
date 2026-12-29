@@ -76,10 +76,11 @@ seconds and it leaves out what matters least until it fits.
 
 - The film comes from the scroll, so it stops when you stop and runs backwards
   when you go back. Nothing swings, bounces or loops.
-- What plays by itself plays once, when you get to it, one thing at a time, and a press
-  stops it. The wall plays only while the reel in the phone does.
+- What plays by itself plays through once, when you get to it, and a press stops it. Leave
+  halfway and it's there for you when you come back. The wall plays only while the reel in
+  the phone does.
 - Video is the last thing to load and the first to go. It comes after everything the
-  page needs, a phone gets a smaller one, and on a slow machine, a slow line, or a
+  page needs, no larger than the screen can show, and on a slow machine, a slow line, or a
   phone that saves data, the same stills cut at the same moments.
 - On a wide screen a mouse wheel is one smooth movement, and when you stop
   between two pictures the page moves on to the next one. A nudge is put back,
