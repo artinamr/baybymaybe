@@ -78,9 +78,9 @@ else:
     todo = [(f"{f:05d}", f / TM.FPS) for f in parse(A["frames"], int)]
 # To try a framing: cams=149.01@ex,ey,ez,ax,ay,az,fov/150.01@...
 TRY = {f"{int(round(float(k) * 1000)):06d}": [float(x) for x in v.split(",")] for k, v in (q.split("@") for q in A.get("cams", "").split("/") if q)}
-if "deal" in A:  # deal=3/20: every 20th, from the 3rd
+if "deal" in A:  # deal=3/20: every 20th, from the 3rd (with per=40: the 40 from number 120 on)
     i, n = map(int, A["deal"].split("/"))
-    todo = todo[i::n]
+    todo = todo[i * int(A["per"]):(i + 1) * int(A["per"])] if "per" in A else todo[i::n]
 
 s0 = time.time()
 L.reset()
