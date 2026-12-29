@@ -1,9 +1,12 @@
 """
-THE REAL RENDER, for days, on the free machines: ten at a time, a stretch of the film after another.
+THE REAL RENDER, for days, on the free machines, ten at a time. The whole film goes out as ONE run of some 250 small
+jobs of 40 pictures, ten under way and the others waiting: it goes on by itself, whether this laptop is on or not.
 
+    python tools/rollout.py send [list] [per]    everything that is wanted and not there (or a list: lines "name seconds"), `per` pictures a job
+    python tools/rollout.py step [n]             brings back what is ready, checks every picture, makes the owner's copy and a small
+                                                 one to look at; comes back after n jobs (12), when the run has ended, or when something is wrong
     python tools/rollout.py state                what is there, what is under way, what is left, and how long it takes
-    python tools/rollout.py step                 keeps one run going and one waiting; waits for one to end, brings it
-                                                 back, checks every picture, makes it small (JPEG XL) and a small graded copy to look at
+    python tools/rollout.py stop                 stops the run (what is drawn by then still comes back)
     python tools/rollout.py again 8640 8820      pictures (60 a second) to be drawn once more
 
 It works in its own checkout (C:/Nerodyn/wt/final, branch farm/final), so nothing half made on the other
@@ -28,7 +31,8 @@ REPO = "artinamr/baybymaybe"
 TREE = "C:/Nerodyn/wt/final"
 ROOT = "C:/Nerodyn/story-film/final"
 STATE = os.path.join(ROOT, "state.json")
-MACHINES = 10
+MACHINES = 10                  # (max-parallel in .github/workflows/farm.yml)
+PER = 40                       # pictures a job: under five hours of a machine
 MINUTES = 318                  # a machine takes no new picture after this long
 GUESS = 7.0                    # minutes a picture, until it is known
 HOW = "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1"        # (kept as large as they are drawn: 2880 x 1620)
@@ -80,20 +84,40 @@ def rate(s):
     return sum(m) / len(m) if m else GUESS
 
 
-def send(s):
+def artifacts(run):
+    r = sh("gh", "api", "--paginate", f"repos/{REPO}/actions/runs/{run}/artifacts?per_page=100", "--jq", ".artifacts[] | .name")
+    return r.stdout.split() if r.returncode == 0 else []
+
+
+def status(r):
+    g = json.loads(sh("gh", "run", "view", str(r["run"]), "--repo", REPO, "--json", "status,conclusion").stdout or "{}")
+    return g.get("status"), g.get("conclusion")
+
+
+def jobs(r):
+    """How many of its jobs are under way, waiting, done, failed."""
+    q = sh("gh", "api", "--paginate", f"repos/{REPO}/actions/runs/{r['run']}/jobs?per_page=100", "--jq", '.jobs[] | select(.name != "plan") | [.name, .status, .conclusion // "-"] | @tsv')
+    n = {}
+    for line in q.stdout.splitlines():
+        a, st, c = line.split("\t")
+        k = c if st == "completed" else st
+        n.setdefault(k, []).append(a)
+    return n
+
+
+def send(s, todo=None, per=PER):
     done = have()
     away = {n for r in s["runs"].values() if not r.get("back") for n in r["names"]}
-    todo = [x for x in wanted() if x[0] not in done and x[0] not in away]
+    todo = [x for x in (todo or wanted()) if x[0] not in done and x[0] not in away]
     if not todo:
         return False
-    n = int(MACHINES * MINUTES / rate(s) * 1.04)
-    some = todo[:n]
+    some = todo[:per * 250]                   # (a run may have 256 jobs)
+    shards = -(-len(some) // per)
     k = 1 + max([int(i[1:]) for i in s["runs"]] or [0])
     i = f"F{k:02d}"
-    shards = min(MACHINES, max(1, len(some) // 3))
     open(os.path.join(TREE, "film", "now.txt"), "w", newline="\n").write("".join(f"{a} {t:.6f}\n" for a, t in some))
     os.makedirs(os.path.join(TREE, "farm"), exist_ok=True)
-    json.dump({"id": i, "shards": shards, "os": ["windows-11-arm"], "args": f"{HOW} most={MINUTES} plan=film/now.txt"}, open(os.path.join(TREE, "farm", "job.json"), "w"), indent=1)
+    json.dump({"id": i, "shards": shards, "os": ["windows-11-arm"], "args": f"{HOW} most={MINUTES} per={per} plan=film/now.txt"}, open(os.path.join(TREE, "farm", "job.json"), "w"), indent=1)
     sh("git", "add", "farm/job.json", "film/now.txt")
     r = sh("git", "commit", "-m", f"Film: {i}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
     if r.returncode:
@@ -109,37 +133,22 @@ def send(s):
             rid = g[0]["databaseId"]
             break
         time.sleep(4)
-    s["runs"][i] = dict(run=rid, sha=sha, sent=time.time(), names=[a for a, _ in some], first=some[0][0], last=some[-1][0])
+    s["runs"][i] = dict(run=rid, sha=sha, sent=time.time(), names=[a for a, _ in some], first=some[0][0], last=some[-1][0], per=per, got=[])
     save(s)
-    print("sent", i, len(some), "pictures,", some[0][0], "to", some[-1][0], flush=True)
+    print("sent", i, len(some), "pictures in", shards, "jobs,", some[0][0], "to", some[-1][0], "run", rid, flush=True)
     return True
 
 
-def bring(s, i):
-    """What a run has drawn, checked and put away."""
+def fetch(s, i, names):
+    """These jobs' pictures, checked and put away. Says what is wrong, if anything is."""
     import cv2
 
     import keep
 
     r = s["runs"][i]
-    a = json.loads(sh("gh", "api", f"repos/{REPO}/actions/runs/{r['run']}/artifacts?per_page=100").stdout or "{}").get("artifacts", [])
-    tmp = os.path.join(ROOT, "tmp", i)
-    shutil.rmtree(tmp, ignore_errors=True)
-
-    def one(x):
-        for _ in range(4):
-            q = sh("gh", "run", "download", str(r["run"]), "--repo", REPO, "-n", x["name"], "-D", os.path.join(tmp, x["name"]))
-            if q.returncode == 0:
-                return True
-            shutil.rmtree(os.path.join(tmp, x["name"]), ignore_errors=True)
-            time.sleep(10)
-        return False
-
-    with ThreadPoolExecutor(3) as ex:
-        ok = list(ex.map(one, a))
-    names = set(r["names"])
-    good, bad = [], []
-    os.makedirs(os.path.join(ROOT, "plates"), exist_ok=True)
+    want = set(r["names"])
+    plates = os.path.join(ROOT, "plates")
+    os.makedirs(plates, exist_ok=True)
 
     def check(p):
         n = os.path.basename(p)[:-4]
@@ -148,70 +157,100 @@ def bring(s, i):
         except (OSError, ValueError, TypeError):
             im = None
         z = cv2.imread(p[:-4] + ".z.png", cv2.IMREAD_UNCHANGED)
-        if n not in names or im is None or z is None or im.shape[:2] != SIZE or im.max() - im.min() < 0.05:
+        if n not in want or im is None or z is None or im.shape[:2] != SIZE or im.max() - im.min() < 0.05:
             return n, False
         for q in (".z.png", p[-4:]):
-            os.replace(p[:-4] + q, os.path.join(ROOT, "plates", n + q))
+            os.replace(p[:-4] + q, os.path.join(plates, n + q))
         return n, True
 
-    fs = [os.path.join(d, f) for d, _, g in os.walk(tmp) for f in g if f.endswith((".png", ".jxl")) and not f.endswith((".z.png", ".tmp.jxl"))]
-    with ThreadPoolExecutor(4) as ex:
-        for n, o in ex.map(check, fs):
-            (good if o else bad).append(n)
-    for d, _, g in os.walk(tmp):
-        for f in g:
-            if f.endswith(".log"):
-                s["minutes"] += [float(m) / 60 for m in re.findall(r"^took ([\d.]+)", open(os.path.join(d, f)).read(), re.M)]
-    shutil.rmtree(tmp, ignore_errors=True)
-    r["back"], r["good"], r["bad"], r["parts"] = time.time(), len(good), bad, f"{sum(ok)}/{len(a)}"
-    save(s)
-    left = names - set(good)
-    print(i, "back:", len(good), "good,", len(bad), "bad,", len(left), "not drawn this time,", f"{rate(s):.1f} min a picture", flush=True)
-    # Every picture at full quality into the owner's folder (and a small copy to look at), and the plates made small on the disk.
-    for tool, *arg in (("gallery.py", "film"), ("keep.py", os.path.join(ROOT, "plates")), ("verify.py",)):
+    good, bad, lost = [], [], []
+    for x in names:
+        tmp = os.path.join(ROOT, "tmp", x)
+        for _ in range(4):
+            shutil.rmtree(tmp, ignore_errors=True)
+            if sh("gh", "run", "download", str(r["run"]), "--repo", REPO, "-n", x, "-D", tmp).returncode == 0:
+                break
+            time.sleep(10)
+        else:
+            lost.append(x)
+            continue
+        fs = [os.path.join(d, f) for d, _, g in os.walk(tmp) for f in g if f.endswith((".png", ".jxl")) and not f.endswith((".z.png", ".tmp.jxl"))]
+        with ThreadPoolExecutor(3) as ex:
+            for n, o in ex.map(check, fs):
+                (good if o else bad).append(n)
+        for d, _, g in os.walk(tmp):
+            for f in g:
+                if f.endswith(".log"):
+                    s["minutes"] += [float(m) / 60 for m in re.findall(r"^took ([\d.]+)", open(os.path.join(d, f)).read(), re.M)]
+        shutil.rmtree(tmp, ignore_errors=True)
+        r["got"].append(x)
+        save(s)
+    return good, bad, lost
+
+
+def after():
+    """Every picture at full quality into the owner's folder (and a small copy to look at), and held against the preview."""
+    said = []
+    for tool, *arg in (("keep.py", os.path.join(ROOT, "plates")), ("gallery.py", "film"), ("verify.py",)):
         q = subprocess.run([sys.executable, os.path.join(HERE, tool), *arg], capture_output=True, text=True, encoding="utf8", env={**os.environ, "ONLY_NEW": "1"})
-        print(" ", tool, "\n    ".join((q.stdout.strip().splitlines() or q.stderr.strip().splitlines()[-3:] or ["?"])[:12]), flush=True)
+        out = (q.stdout.strip().splitlines() or q.stderr.strip().splitlines()[-3:] or ["?"])[:14]
+        said += out
+        print(" ", tool, "\n    ".join(out), flush=True)
+    return said
 
 
-def status(r):
-    g = json.loads(sh("gh", "run", "view", str(r["run"]), "--repo", REPO, "--json", "status,conclusion").stdout or "{}")
-    return g.get("status"), g.get("conclusion")
-
-
-def step():
-    os.makedirs(ROOT, exist_ok=True)
-    s = load()
-    t0 = time.time()
+def step(n="12"):
+    """Bring back what is ready, for as long as it takes to have n jobs more."""
+    n, t0, news = int(n), time.time(), 0
     while True:
+        s = load()
         out = {i: r for i, r in s["runs"].items() if not r.get("back")}
-        while len(out) < 2 and send(s):
-            out = {i: r for i, r in s["runs"].items() if not r.get("back")}
         if not out:
-            print("ALL THERE:", len(have()), "pictures")
+            left = [x for x in wanted() if x[0] not in have()]
+            print("nothing is under way;", len(left), "pictures left to be drawn")
             return
+        ended = wrong = False
         for i, r in out.items():
             st, end = status(r)
-            if st == "completed":
-                time.sleep(5)
-                bring(s, i)
-                while len({k for k, v in s["runs"].items() if not v.get("back")}) < 2 and send(s):
-                    pass
-                state()
-                return
-        if time.time() - t0 > 9 * 3600:
-            print("nothing has come back for nine hours")
+            new = [x for x in artifacts(r["run"]) if x not in r["got"]]
+            if new:
+                good, bad, lost = fetch(s, i, new)
+                news += len(new)
+                wrong |= bool(bad) or len(good) < 0.5 * r["per"] * len(new)
+                print(time.strftime("%H:%M"), i, "jobs", " ".join(x.split("-")[-1] for x in new[:20]), len(good), "good", ("BAD " + " ".join(bad[:9])) if bad else "", ("NOT FETCHED " + " ".join(lost[:9])) if lost else "", f"{rate(s):.1f} min a picture", flush=True)
+                after()
+            if st == "completed" and not [x for x in artifacts(r["run"]) if x not in r["got"]]:
+                r["back"] = time.time()
+                save(s)
+                print(i, "has ended:", end, "; not drawn of it:", len(set(r["names"]) - have()), flush=True)
+                ended = True
+            f = jobs(r).get("failure", [])
+            if len(f) > r.get("failed", 0):
+                r["failed"] = len(f)
+                save(s)
+                wrong = True
+                print(i, "JOBS FAILED:", len(f), f[-3:], flush=True)
+        if news >= n or ended or wrong or time.time() - t0 > 11 * 3600:
+            state()
             return
-        time.sleep(60)
+        time.sleep(180)
+
+
+def stop():
+    s = load()
+    for i, r in s["runs"].items():
+        if not r.get("back"):
+            print(i, sh("gh", "run", "cancel", str(r["run"]), "--repo", REPO).stdout.strip() or "asked to stop")
 
 
 def state():
     s = load()
     w, h = wanted(), have()
     left = [x for x in w if x[0] not in h]
-    out = {i: r for i, r in s["runs"].items() if not r.get("back")}
     print(len(w), "pictures in all,", len(w) - len(left), "there,", len(left), "left:", f"{len(left) * rate(s) / 60 / MACHINES:.0f} h at {rate(s):.1f} min each on {MACHINES} machines")
-    for i, r in out.items():
-        print(" under way:", i, r["first"], "to", r["last"], len(r["names"]), "pictures, sent", time.strftime("%H:%M", time.localtime(r["sent"])), status(r)[0])
+    for i, r in s["runs"].items():
+        if not r.get("back"):
+            print(" under way:", i, r["first"], "to", r["last"], len(r["names"]), "pictures, sent", time.strftime("%a %H:%M", time.localtime(r["sent"])), "jobs:", {k: len(v) for k, v in jobs(r).items()}, "fetched", len(r["got"]))
 
 
 def again(a, b):
@@ -232,4 +271,9 @@ def again(a, b):
 
 
 if __name__ == "__main__":
-    globals()[sys.argv[1]](*sys.argv[2:])
+    if sys.argv[1] == "send":
+        lst = [(q[0], float(q[1])) for q in map(str.split, open(sys.argv[2])) if len(q) == 2] if len(sys.argv) > 2 and sys.argv[2] != "-" else None
+        if not send(load(), lst, int(sys.argv[3]) if len(sys.argv) > 3 else PER):
+            print("nothing left to send")
+    else:
+        globals()[sys.argv[1]](*sys.argv[2:])
