@@ -13,7 +13,7 @@ look() {  # look <name in the list> <tag> <places>
   if [ -n "$4" ]; then xcrun simctl openurl "$U" "http://localhost:3100/story/?go=1&tag=$2-go"; sleep 24; xcrun simctl io "$U" screenshot "out/$2-go1.png" 2>/dev/null; sleep 9; xcrun simctl io "$U" screenshot "out/$2-go2.png" 2>/dev/null; sleep 12; fi
   xcrun simctl shutdown "$U"
 }
-look "iPhone 17" iphone "2.0 7.0 16.4 19.6 22.5 27.2 29.6" go
+P=$(grep -oE "iPhone 1[5-9]( Pro)?( Max)?" out/devices.txt | sort -V | uniq | grep -vE "Max" | tail -1); echo "newest: $P"; look "$P" iphone "2.0 7.0 16.4 19.6 22.5 27.2 29.6" go
 look "iPad [^(]*" ipad "7.0 19.6"
 grep -c . out/log.txt; ls out
 exit 0
