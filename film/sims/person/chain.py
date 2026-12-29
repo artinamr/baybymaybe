@@ -146,8 +146,8 @@ elif what == "A2":
         half("off", i, (300, 400, 480))
     save("off")
 elif what == "E":
-    # the way out, from the last easy seconds of standing
-    a = 146.0
+    # the way out, from the last easy seconds of standing (a little before P.END_AT, where this piece takes over)
+    a = P.END_AT - 0.1
     z = np.load(WORK + "dressed.npz")
     begin(z["x"], 0, REST)
     first = P.act(a - 1.5)
@@ -168,8 +168,8 @@ elif what == "E":
 elif what == "S":
     # standing: starts from the folds the ending starts from, goes once round and a little over
     C = P.STAND_CYCLE
-    a = 146.0
     Z, zt = np.load(WORK + "take_end.npy", mmap_mode="r"), np.load(WORK + "take_end_t.npy")
+    a = float(zt[0])
     ph = (a - TM.LET_GO - P.OFF["stand"]) % C
     p = P.stand(ph)
     begin(Z[0].astype(float) + p.root, 0, p)

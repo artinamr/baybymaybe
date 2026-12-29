@@ -1093,9 +1093,9 @@ class NewLine:
         pv = m.math("DIVIDE", m.sub(V, 1 - ph), ph)
         photo = m.image(os.path.join(NEW, "deck.jpg"), m.vec(U, pv, 0), ext="EXTEND")
         top = m.step(V, 1 - ph, 0.0003)
-        # The photo goes a little darker at the very top, so the name stands on it.
-        shade = m.ramp(pv, 1.0, 0.62, 0.66, 1.0, smooth=True)
-        photo = m.mix(1.0, photo, m.vec(shade, shade, shade), "MULTIPLY")
+        # The photo goes darker and bluer towards the top, so the name and the menu stand on it.
+        shade = m.ramp(pv, 1.0, 0.44, 0.50, 0.92, smooth=True)
+        photo = m.mix(1.0, photo, m.vec(m.math("POWER", shade, 1.18), m.math("POWER", shade, 1.04), m.math("POWER", shade, 0.86)), "MULTIPLY")
         paper = m.mix(ink, (0.93, 0.925, 0.905), (0.006, 0.006, 0.009))
         photo = m.mix(ink, photo, (1.0, 1.0, 1.0))
         c = m.mix(top, paper, photo)

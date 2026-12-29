@@ -41,9 +41,10 @@ STEPS = [
     ("fall", "fall.py save", [N + "moves.npz"], "the arms' fall after letting go (a simulated pair of arms). Again after any change of _letting, HANG, RIDE, BACK, GONE or _watch_state in person.py", 0),
     ("B", "chain.py B", [W + "take_start.npy"], "clothes: the start, -4 to 0 s", 0),
     ("A", "chain.py A", [W + "take_helm.npy", W + "take_off.npy"], "clothes: once round at the wheel, letting go, the storm, to 98.8 s", 0),
-    ("E", "chain.py E", [W + "take_end.npy"], "clothes: the lamp and the way out, 146 to 160.3 s", 0),
+    ("E", "chain.py E", [W + "take_end.npy"], "clothes: the lamp and the way out, from just before P.END_AT (145 s) to 160.3 s", 0),
     ("steps", "first_step.py d70 0.70 160.3 0.4", [W + "try_d70.npy"], "the same from 151.2 on with rougher, softer trouser legs (they then break over the boots)", 0),
     ("splice", "splice.py try_d70", [W + "take_end.npy"], "puts the two together", 0),
+    ("walk", "keep_walk.py set1355 150.3 151.2 153.0 153.8", [W + "take_end.npy"], "eases the lamp's clothes into those of the walk as it was accepted (needs WORKDIR/set1355/take_end.npy and person/work/set1355; without them the walk simply keeps the clothes of E and steps)", 1),
     ("S", "chain.py S", [W + "take_stand.npy"], "clothes: standing, one round of it", 0),
     ("bake", "bake.py 400", [N + "folds.npz"], "all folds taken back to the resting body and packed", 0),
 ]

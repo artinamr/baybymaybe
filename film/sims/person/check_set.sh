@@ -10,7 +10,7 @@ run joins joins.py
 run grip grip_check.py
 run open open_check.py 81 82.5
 run feet_go feet_slide.py 80.9 83.6 60
-run feet_end feet_slide.py 148.3 154.6 60
+run feet_end feet_slide.py 147.2 154.6 60
 run give_go give_all.py 81.5 96.0 0.0333
 run give_end give_all.py 146.0 160.3 0.0333
 run lamp lamp_check.py
@@ -20,7 +20,7 @@ run fall fall_near.py 81.6 84.4 0.0667
 run folds cloth_jumps.py -4:10 72:80 80:96 146:160.3
 run still head_still.py 82 160
 run through_go through.py 82.2 84.0 0.1
-run through_end through.py 148.4 160.2 0.2
+run through_end through.py 147.4 160.2 0.2
 run inside_a inside.py 72.4 99 0.2
 run inside_b inside.py 146 160 0.2
 run px_a px_jolts.py -4 10

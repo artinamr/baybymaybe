@@ -2,7 +2,7 @@
 import numpy as np
 from common import *
 g = P.rig()
-C = np.array([1.15, -2.05])
+C = np.array([1.25, -2.05])
 hand = BW[:, [k for k, b in enumerate(g.names) if b.endswith("_r") and (b[0] == "f" and b[1].isdigit() or b.startswith("meta") or b in ("hand_r", "fore2_r"))]].sum(1) > 0.5
 out = []
 for t in np.arange(148.4, 153.6, 0.1):

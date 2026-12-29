@@ -397,14 +397,29 @@ def deck(W, SPP, out=None):
     Fq = np.stack([i * bb + j, i * bb + j + 1, (i + 1) * bb + j + 1, (i + 1) * bb + j], 1)
     L.obj("lawn", L.mesh_from("lawn", Vv, Fq, None, True, [gr.done()]))
     L.obj("near", L.lathe("near", [(0.01, 0.10), (3.0, 0.02), (4.3, -0.10), (5.2, -0.30), (5.6, -0.6)], 90, mats=[bank.done()])).location = (9.6, 12.6, -0.40)
-    for q, (dist, h, col) in enumerate(((95, 9.0, (0.030, 0.038, 0.020)), (210, 26.0, (0.045, 0.048, 0.050)), (420, 62.0, (0.10, 0.095, 0.11)))):
-        xs = np.linspace(-dist * 1.5, dist * 1.5, 700)
-        hh = np.array([h * (0.52 + 0.75 * Nz.fractal(Vector((v / dist * 2.1 + q * 7.7, q * 3.1, 0)), 0.9, 2.1, 7)) + (0.5 * Nz.noise(Vector((v * 0.9, q, 0))) if q == 0 else 0) for v in xs])
+    # One ridge behind the other, each further into the evening's haze, with trees along the near ones and mist on the water.
+    for q, (dist, h, seed) in enumerate(((92, 6.4, 0.0), (126, 11.5, 1.3), (176, 20.0, 2.1), (250, 31.0, 3.7), (350, 47.0, 4.4), (500, 74.0, 2.0), (720, 118.0, 6.2))):
+        xs = np.linspace(-dist * 1.5, dist * 1.5, 5600 if q < 3 else 2400)
+        tree = max(0.0, 1.0 - q * 0.30)
+
+        def ridge(v):
+            u = v / dist
+            a = 0.52 + 0.75 * Nz.fractal(Vector((u * 2.1 + seed * 7.7, seed * 3.1, 0)), 0.9, 2.1, 7)
+            return h * a + tree * (0.55 * abs(Nz.noise(Vector((v * 0.9, seed, 3.0)))) + 0.45 * abs(Nz.noise(Vector((v * 2.6, seed, 7.0)))) + 0.20 * abs(Nz.noise(Vector((v * 7.0, seed, 9.0)))))
+
+        hh = np.array([ridge(v) for v in xs])
         Vh = np.concatenate([np.stack([xs, np.full_like(xs, dist), np.full_like(xs, -30)], 1), np.stack([xs, np.full_like(xs, dist), hh], 1)])
         k = len(xs)
         hm = L.Mat(f"hill{q}")
-        hm.bsdf(col, 1.0, spec=0.0, emit=(0.95, 0.52, 0.30), emit_strength=(0.0, 0.035, 0.13)[q])
-        L.obj("hill", L.mesh_from("hill", Vh, [[i, i + 1, k + i + 1, k + i] for i in range(k - 1)], None, False, [hm.done()]))
+        hx, _, hz = hm.xyz(hm.coord())
+        far = 1 - math.exp(-dist / 620)                                  # how much of the evening's air stands before it
+        side = hm.ramp(hx, 0, 1, -0.55 * dist, 0.75 * dist, smooth=True)    # cool on the left, gold towards the sun
+        air = hm.mix(side, (0.36, 0.33, 0.42), (1.00, 0.60, 0.30))
+        low = hm.math("POWER", 2.718, hm.mul(hm.math("MAXIMUM", hm.add(hz, 1.6 + 0.004 * dist), 0.0), -1.0 / (0.7 + 0.022 * dist)))
+        wood = hm.noise(1.0, 6, 0.65, vec=hm.scaled(hm.coord(), (6.0 / dist ** 0.5, 1, 9.0 / dist ** 0.5)))
+        hm.bsdf(hm.mix(wood, (0.012, 0.017, 0.010), (0.040, 0.048, 0.026)), 1.0, spec=0.0, emit=air, emit_strength=hm.add(hm.mul(0.42 * far ** 1.25, hm.ramp(wood, 0.93, 1.07)), hm.mul(low, 0.10 + 0.13 * far)))
+        o = L.obj("hill", L.mesh_from("hill", Vh, [[i, i + 1, k + i + 1, k + i] for i in range(k - 1)], None, False, [hm.done()]))
+        o.visible_shadow = False         # (the sun stands in a dip of the ridge: its light reaches the deck)
     e = model("island_tree_01")
     bpy.context.view_layer.update()
     lo = np.array([min((o.matrix_world @ Vector(c))[a] for o in e.children_recursive if o.type == "MESH" for c in o.bound_box) for a in range(3)])

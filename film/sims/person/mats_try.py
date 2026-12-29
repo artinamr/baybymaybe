@@ -142,6 +142,17 @@ def apply(person, what):
                 nt.links.remove(l)
                 b.default_value = 0.0
     for x in what:
+        if x.startswith("crease"):
+            # crease0.0007:0.10:0.15[:9:30] = the small creases: how deep, how wide, how much of them where the shirt is taut, how many a metre along and across
+            import lib as L
+            import person as PM
+            q = [float(q) for q in x[6:].split(":")]
+            PM.CREASE, PM.CREASE_WIDE, PM.CREASE_TAUT = q[:3]
+            if len(q) > 3:
+                PM.CREASE_LIE = (q[3], q[3], q[4])
+            k = person._cloth(L)
+            for n in ("cloth", "pockets"):
+                person.obs[n].data.materials[0] = k
         if x.startswith("sheen"):
             # sheen0.30:0.35 = shirt and trousers with that weight and roughness
             wt, ro = (float(q) for q in x[5:].split(":"))

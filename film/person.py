@@ -1134,22 +1134,28 @@ def _sky_state(t):
 
 
 STAND_CYCLE = 12.4     # the weight goes from one leg to the other and back
+EASY = {"r": (0.250, -2.250, -20.0), "l": (-0.005, -2.415, 11.0)}     # where their feet are when we come back to them in the evening: a little closer together
+EASY_AT = 121.0        # when they move them (in seconds of the film: nobody sees them then, from 107 to 143)
 
 
-def _stand_state(t, dx=0.0):
-    """Easy, the weight on one leg and then the other, watching the line overhead."""
+def _stand_state(t, dx=0.0, easy=0.0):
+    """Easy, the weight on one leg and then the other, watching the line overhead; easy: 1 with the feet as in EASY."""
     w = math.sin(TAU * t / STAND_CYCLE + 0.9)
     w = math.tanh(2.3 * w) / math.tanh(2.3)
     b = math.sin(TAU * t / (STAND_CYCLE / 3))
     look = 13 * math.sin(TAU * t / STAND_CYCLE + 2.4) + 5 * math.sin(2 * TAU * t / STAND_CYCLE + 0.4)
     z = STAND_Z
+    feet = _feet(AWAY, dx)
+    if easy > 0:
+        for s, k in (("l", soft(easy, 0.0, 0.45)), ("r", soft(easy, 0.55, 1.0))):
+            feet["f" + s][:4] += (np.array([*EASY[s][:2], 0, EASY[s][2]]) - np.array([*AWAY[s][:2], 0, AWAY[s][2]])) * k + np.array([0, 0, 0.02, 0]) * math.sin(math.pi * k)
     return _rise(dict(
-        p=np.array([MIDDLE + dx + 0.078 * w, -2.345, z, -2 + 1.5 * w, 0.5, -3.6 * w]),
+        p=np.array([MIDDLE + dx + 0.0525 * easy + (0.078 - 0.014 * easy) * w, -2.345, z, -2 + 1.5 * w, 0.5, -3.6 * w]),
         sp=np.array([4.0 - 1.0 * b, 4.6 * w, 1.5 - 1.5 * w + 0.08 * look]),
         nk=np.array([-13.0 + 2.0 * math.sin(TAU * t / STAND_CYCLE + 4.0), -1.6 * w + 0.12 * look, 1 + 0.75 * look]),
         ar=np.array([-1.0 + 1.1 * b - 0.8 * w, 3.0, 3.0 + 1.5 * w, 11.2 + 0.5 * b - 1.0 * w, 6.0, 15.0 + 0.8 * b + 2 * w, 26.0, 3.0, 3.0]),
         al=np.array([-1.0 + 1.1 * b + 0.8 * w, 4.0, 1.0 + 1.5 * w, 10.3 + 0.5 * b + 1.0 * w, 4.0, 18.0 + 0.8 * b - 2 * w, 22.0, 5.0, 2.0]),
-        hr=_hand(EASE, EASE_THUMB, 0, LAY, CLOSE), hl=_hand(EASE + [1.5, 1.5, 1], EASE_THUMB, 0, LAY + 2, CLOSE), **_feet(AWAY, dx)))
+        hr=_hand(EASE, EASE_THUMB, 0, LAY, CLOSE), hl=_hand(EASE + [1.5, 1.5, 1], EASE_THUMB, 0, LAY + 2, CLOSE), **feet))
 
 
 # Each hand has its own moment. RIDE: how long it goes along with its handle
@@ -1293,21 +1299,33 @@ def look_down(t):
     return f.done([("off", OFF["down"] + min(max(t, 0.0), OFF["stand"] - OFF["down"]), 1.0)])
 
 
-def stand(t):
-    """Easy, the weight on one leg, watching the line overhead; every six seconds or so it goes over to the other. t in seconds."""
-    f = stand.last = _build(_stand_state(t))
+def stand(t, easy=0.0):
+    """Easy, the weight on one leg, watching the line overhead; every six seconds or so it goes over to the other. t in seconds; easy: 1 with the feet a little closer together."""
+    f = stand.last = _build(_stand_state(t, 0.0, easy))
     return f.done([("stand", (t / STAND_CYCLE) % 1.0, 1.0)])
 
 
 # --------------------------------------------------------------------------
 # the lamp
 # --------------------------------------------------------------------------
-LAMP_TIME = 2.9        # seconds that lamp_off is made for
-PRESS = 1.7            # when the finger goes down
+LAMP_TIME = 3.9        # seconds that lamp_off is made for
+PRESS = 2.7            # when the finger goes down
 SWITCH = np.array([1.075, -2.095, FLOOR + 1.0875])    # the knob on top of the lamp's dome
 TOUCH = [np.array([0.62, 0.689, -0.375]), np.array([-0.145, -0.369, -0.918])]      # which way the hand points as it presses, and the palm faces
 ASIDE = 0.40           # how far to the right it takes them
 THERE = {s: (x + ASIDE, y, a) for s, (x, y, a) in AWAY.items()}      # the feet beside the table
+# How they get there: the right foot a hip's width out, the left one up beside it, the right one a little further. Each time: where to,
+# when it leaves the floor and when it is there, how high the sole goes, how far the heel comes up first and how far it is still up as the
+# foot lands (degrees), how far the way bends forward.
+OVER_TO = {"r": (((EASY["r"][0] + 0.205, -2.270, -22.0), 0.60, 1.08, 0.022, 9.0, 8.0, 0.010), (THERE["r"], 1.96, 2.30, 0.015, 7.0, 3.0, 0.006)),
+           "l": ((THERE["l"], 1.46, 1.89, 0.022, 15.0, 6.0, 0.022),)}
+# where the pelvis is meanwhile: the moments, then across, towards the door, and how much lower than standing. Worked out so that the
+# weight is always over the foot that has to carry it (dev/step_plan.py): it falls towards the lamp off the left foot, and the right one catches it
+OVER_AT = (0.0, 0.25, 0.50, 0.70, 0.90, 1.10, 1.30, 1.50, 1.70, 1.90, 2.10, 2.30, 2.50, 2.70, 3.10, 3.50)
+OVER_X = (0.0540, 0.0492, 0.0426, 0.0529, 0.0775, 0.1392, 0.2411, 0.3390, 0.3752, 0.3790, 0.3804, 0.4102, 0.4771, 0.5280, 0.5455, 0.5450)
+OVER_Y = (0.0000, -0.0013, -0.0025, -0.0023, 0.0080, 0.0152, 0.0231, 0.0244, 0.0253, 0.0285, 0.0281, 0.0249, 0.0211, 0.0201, 0.0182, 0.0220)
+OVER_LOW = (0.0000, -0.0008, -0.0036, -0.0072, -0.0101, -0.0094, -0.0060, -0.0026, -0.0005, 0.0004, 0.0005, 0.0004, 0.0002, 0.0000, -0.0000, -0.0000)
+OVER_TILT = (0, 0.55, 0.85, 1.25, 1.65, 2.10, 2.60, 3.3, LAMP_TIME), (3.7, 1.2, 0.4, -1.6, -0.6, -2.4, -3.3)      # and how it tilts: moments, degrees (+ the left side higher)
 
 
 def _ready(dx=0.0):
@@ -1340,49 +1358,54 @@ POINT_LAY, POINT_NEAR = 22.0, 0.7
 TIP = 0.0012           # from the end of the finger's last bone to the skin that touches
 
 
+def _over(s, T):
+    """A foot on its way to the lamp: each step of it (OVER_TO), low, the heel up first."""
+    at, high, roll, fwd = np.array(EASY[s], float), 0.0, 0.0, 0.0
+    for to, a, b, up, heel, land, bow in OVER_TO[s]:
+        v = smooth(T, a, b)
+        at = at + (np.array(to) - at) * v
+        fwd += bow * math.sin(math.pi * v)
+        high += up * _hop(T, a, b)
+        roll -= heel * soft(T, a - 0.24, a + 0.05) * soft(T, a + 0.62 * (b - a), a + 0.05) + land * soft(T, b - 0.18, b - 0.02) * soft(T, b + 0.18, b)
+    return np.array([at[0], at[1] + fwd, high, at[2], roll, 3.0])
+
+
 def _lamp_state(T):
     """The body T seconds into the lamp, its right arm still hanging."""
     # (the sway and the breath of standing run on for a moment under the first of it)
     x = min(T / 0.9, 1.0)
-    A, Z = _stand_state(0.9 * (x - x ** 4 * (2.5 - 3 * x + x * x))), _ready(ASIDE)
-    a, z = A["p"], Z["p"]
-    reach = smooth(T, 0.95, 1.72) * smooth(T, 2.85, 1.98)
-    ready = smooth(T, 2.10, LAMP_TIME)
-    S = _to(A, Z, ready)
-    b = math.sin(TAU * (T - 1.5) / 3.4) * smooth(T, 0.9, 1.6) * smooth(T, LAMP_TIME, 2.5)      # (they breathe while the hand rests)
-    # the pelvis: over the left foot, across with the step, and at rest over the right
-    x = _flow(T, [0.0, 0.52, 0.76, 1.12, 1.52, 1.90, LAMP_TIME], [a[0], -0.022, -0.004, 0.232, 0.480, z[0] - 0.002, z[0]], 0.16)
-    low = 0.041 * smooth(T, 0.36, 1.04) * smooth(T, 1.86, 1.12)
-    S["p"] = np.array([x, a[1] + (z[1] - a[1]) * ready + 0.022 * reach, a[2] + (z[2] - a[2]) * ready - low + 0.0012 * b, a[3] - 9.0 * reach, a[4] + (z[4] - a[4]) * ready + 1.0 * reach,
-                       _flow(T, [0, 0.52, 1.05, 1.60, 2.3, LAMP_TIME], [a[5], 3.3, 1.0, -2.4, -3.3, z[5]], 0.16)])
-    go = smooth(T, 0.62, 1.14) * smooth(T, 1.72, 1.14)             # (the trunk stays a little behind the hips as they go across)
-    S["sp"] = A["sp"] + (Z["sp"] - A["sp"]) * ready + np.array([5.0 - 0.9 * b, 0.5, -13.0]) * reach + np.array([1.5, -8.0, 0]) * smooth(T, 0.0, 0.58) * smooth(T, 1.42, 0.68) + np.array([0, -2.5, 0]) * go
+    q = T - PRESS                                          # (seconds since the finger went down; before it: minus)
+    reach = smooth(q, -1.10, 0.02) * smooth(q, 1.15, 0.28)
+    over, ready = smooth(T, 0.70, 1.80), smooth(q, 0.40, LAMP_TIME - PRESS)
+    turn = smooth(T, 0.45, 1.25) * smooth(q, -0.10, -0.90)      # (they turn a little towards it on the way)
+    # standing on the left leg, then on the right one beside the table, then about to go
+    A, Z = _stand_state(STAND_CYCLE / 2 + 0.9 * (x - x ** 4 * (2.5 - 3 * x + x * x)), 0.0, 1.0), _ready(ASIDE)
+    S = _to(_to(A, _stand_state(0.45), over), Z, ready)
+    p, z = S["p"], Z["p"]
+    b = math.sin(TAU * (q + 0.2) / 3.4) * smooth(q, -0.8, -0.1) * smooth(q, LAMP_TIME - PRESS, 0.8)      # (they breathe while the hand rests)
+    end = (*OVER_AT, LAMP_TIME)
+    S["p"] = np.array([_flow(T, end, (A["p"][0], *OVER_X[1:], z[0]), 0.16), p[1] + _flow(T, end, (*OVER_Y, OVER_Y[-1]), 0.16) * smooth(q, 1.15, 0.28), p[2] + _flow(T, end, (*OVER_LOW, 0.0), 0.16) + 0.0012 * b,
+                       p[3] - 4.0 * turn - 9.0 * reach, p[4] + 1.0 * reach, _flow(T, OVER_TILT[0], (A["p"][5], *OVER_TILT[1], z[5]), 0.16)])
+    S["sp"] = S["sp"] + np.array([5.0 - 0.9 * b, 0.5, -13.0]) * reach + np.array([1.0, 0, -4.0]) * turn
     # the eyes: to the lamp before anything else moves; then up, to the door
-    look, up = smooth(T, 0.0, 0.55) * smooth(T, 2.70, 1.90), smooth(T, 1.95, 2.70) * smooth(T, LAMP_TIME, 2.50)
-    S["nk"] = (A["nk"] + (Z["nk"] - A["nk"]) * ready) * (1 - look) + np.array([18, 5, -34.0 + 12 * reach]) * look + np.array([3.0, 0, -1.0]) * up
-    # the feet
-    v = smooth(T, 0.62, 1.14)
-    r0, r1 = AWAY["r"], THERE["r"]
-    S["fr"] = np.array([r0[0] + (r1[0] - r0[0]) * v, r0[1] + 0.022 * math.sin(math.pi * v), 0.041 * _hop(T, 0.62, 1.14), r0[2] - 7 * math.sin(math.pi * v), -17 * soft(T, 0.42, 0.66) * soft(T, 0.92, 0.70) + 4 * soft(T, 0.90, 1.05) * soft(T, 1.24, 1.10), 3.0])
-    v = smooth(T, 1.12, 1.62)
-    l0, l1 = AWAY["l"], THERE["l"]
-    S["fl"] = np.array([l0[0] + (l1[0] - l0[0]) * v, l0[1] + (l1[1] - l0[1]) * v + 0.030 * math.sin(math.pi * v), 0.041 * _hop(T, 1.12, 1.62), l0[2] + (l1[2] - l0[2]) * v, -30 * soft(T, 0.80, 1.13) * soft(T, 1.44, 1.16) - 6 * soft(T, 1.42, 1.54) * soft(T, 1.76, 1.58), 3.0])
+    look, up = smooth(T, 0.0, 0.62) * smooth(q, 1.0, 0.20), smooth(q, 0.25, 1.0) * smooth(q, LAMP_TIME - PRESS, 0.80)
+    S["nk"] = S["nk"] * (1 - look) + np.array([18, 5, -34.0 + 12 * reach]) * look + np.array([3.0, 0, -1.0]) * up
+    S["fr"], S["fl"] = _over("r", T), _over("l", T)
     # the other arm hangs, and swings out a little as they stop
-    swing = math.exp(-max(T - 1.55, 0) * 2.6) * math.sin(max(T - 1.15, 0) * 5.2) * smooth(T, 1.10, 1.50) * smooth(T, LAMP_TIME, 2.5)
-    S["al"] = S["al"] + np.array([0, 0, -2.0, 3.0, 0, 5.0, 0, 0, 0]) * reach + np.array([0, 0, 0, -2.0, 0, 0, 0, 0, 0]) * swing + np.array([0, 0, 0, 3.5, 0, 0, 0, 0, 0]) * go + np.array([0, 0, 0, 1.6, 0, 0, 0, 0, 0]) * smooth(T, 1.0, 1.35) * smooth(T, 1.85, 1.40)
-    # (and this one keeps out of the way of the leg that comes up beside it)
-    S["ar"] = S["ar"] + np.array([0, 0, 0, 2.5, 0, 3.0, 0, 0, 0]) * go + np.array([0, 0, 0, 5.5, 0, 0, 0, 0, 0]) * smooth(T, 0.28, 0.84) * smooth(T, 1.55, 1.0)
+    x = max(q + 0.80, 0.0)
+    swing = 2.4 * math.exp(-2.6 * x) * math.sin(5.2 * x) * smooth(x, 0.0, 0.45) * smooth(q, LAMP_TIME - PRESS, 0.8)
+    S["al"] = S["al"] + np.array([0, 0, -2.0, 3.0, 0, 5.0, 0, 0, 0]) * reach + np.array([0, 0, 0, -1.5, 0, 0, 0, 0, 0]) * swing
     return _down_to(S, 0.996, smooth(T, 0.0, 0.5) * smooth(T, LAMP_TIME, LAMP_TIME - 0.4))
 
 
 def _on_lamp(T):
     """The wrist and the turn of the hand whose finger is on the switch, or as good as."""
     down = 0.004 * math.exp(-((T - PRESS) / 0.10) ** 2)
-    over = 0.026 * (1 - soft(T, 1.44, PRESS - 0.04) * soft(T, 2.24, 1.98))
+    over = 0.026 * (1 - soft(T, PRESS - 0.26, PRESS - 0.04) * soft(T, PRESS + 0.54, PRESS + 0.28))
     return _point("r", SWITCH + np.array([0, 0, TIP + over - down]), *TOUCH)
 
 
-LANDED = 1.62          # from here on the arm reaches the lamp with ease
+LANDED = PRESS - 0.08  # from here on the arm reaches the lamp with ease
 
 
 def _landing():
@@ -1399,16 +1422,17 @@ _landing.known = []
 
 def lamp_off(u):
     """
-    To the lamp on the table at their right: the weight goes over to the left
-    foot, the right steps out, the left follows, and the hand comes to rest on
-    top of the shade, a finger on its switch (at u = PRESS / LAMP_TIME, 0.53);
-    a beat, and it comes down as they turn to the door. Starts as stand(0) and
-    ends where walk(0) starts, ASIDE further to the right.
+    To the lamp on the table at their right: from the left leg the right foot
+    goes out a little, the left one comes up beside it, the right one makes a
+    little room, and the hand comes to rest on top of the shade, a finger on its
+    switch (at u = PRESS / LAMP_TIME); a beat, and it comes down as they turn to
+    the door. Starts as stand(STAND_CYCLE / 2, 1), the weight on the left leg,
+    and ends where walk(0) starts.
     """
     T = min(max(u, 0.0), 1.0) * LAMP_TIME
     S = _lamp_state(T)
     f = _build(S)
-    k = smooth(T, 0.78, 1.65) * smooth(T, 2.90, 1.98)
+    k = smooth(T, PRESS - 1.12, PRESS - 0.05) * smooth(T, PRESS + 1.20, PRESS + 0.28)
     if k > 0:
         W, R = _on_lamp(T)
         q = soft(k, 0.10, 0.85)
@@ -1419,7 +1443,7 @@ def lamp_off(u):
         W0, mid = f.pos("hand_r"), f.elbow["r"] - 0.5 * (f.pos("arm1_r") + f.pos("hand_r"))
         f.arm("r", W, R, ELBOW)
         # (while the lamp is still out of reach: how it will be bent there)
-        w = _landing() + (f.arm_read("r")[6:] - _landing()) * smooth(T, 1.27, LANDED)
+        w = _landing() + (f.arm_read("r")[6:] - _landing()) * smooth(T, PRESS - 0.43, LANDED)
         w = S["ar"][6:] + (w - S["ar"][6:]) * smooth(k, 0.12, 1.0)
         way = W0 * (1 - k) + W * k + np.array(ARC) * math.sin(math.pi * k)
         H = R
@@ -1496,12 +1520,15 @@ def walk(s, stop=None):
     S["sp"] = go * np.array([8.0 + 0.8 * bob, -2.6 * math.cos(ph - 0.45), -9.5 * lead(0)]) + A["sp"] * rest
     S["nk"] = go * np.array([5.0 - 1.0 * bob, -0.6 * math.cos(ph - 0.45), 4.0 * lead(0)]) + A["nk"] * rest * np.array([1, 1, 1 - 0.4 * smooth(s, 0, 0.35)])
     trail = smooth(s, 0.0, 0.10) * smooth(s, 0.60, 0.12)
-    wide = {"r": 4.3 * smooth(s, 0.01, 0.34) * smooth(s, 0.70, 0.40), "l": 0.9 * smooth(s, 0.80, 1.06) * smooth(s, 1.45, 1.15)}       # (clear of the leg as the first step comes through)
+    wide = {"r": PAST[2] * smooth(s, 0.05, 0.34) * smooth(s, 0.70, 0.40), "l": 0.9 * smooth(s, 0.80, 1.06) * smooth(s, 1.45, 1.15)}       # (clear of the leg as the first step comes through)
+    past = smooth(s, PAST[3], PAST[4]) * smooth(s, PAST[6], PAST[5])          # (the table is close on their right: that hand stays back until it is past the edge)
     for k, q, swing in (("r", -1, 1.0), ("l", 1, 0.92)):
         w = q * lead(0.03) * swing         # 1 all the way forward
         late = q * lead(0.09) * swing
         S["a" + k] = go * np.array([-1.0, 3.0 + 3.0 * w, 2.0 + 17.0 * w, 8.3 + 0.8 * w, 7 + 5 * w, 21.0 + 9.0 * late, 24, 5 - 5 * late, 3.0]) + A["a" + k] * rest
         S["a" + k] = S["a" + k] + np.array([0, 0, -5.0, 0, 0, 3.0, 0, 0, 0]) * trail + np.array([0, 0, 0, 1.0, 0, 0, 0, 0, 0]) * wide[k]
+        if k == "r":
+            S["ar"] = S["ar"] + np.array([0, 0, PAST[0], 0, 0, PAST[1], 0, 0, 0]) * past
         S["h" + k] = A["h" + k]
         S["f" + k] = _footfall(k, s, F)
         S["f" + k][5] = 3.0 - smooth(s, 0.0, 0.8)
@@ -1511,6 +1538,7 @@ def walk(s, stop=None):
     return f.done(c)
 
 
+PAST = (-16.7, -3.3, 0.0, 0.008, 0.334, 0.364, 1.017)      # how far that arm stays back, how much more it bends, how far out it goes (degrees); from .. to, all of it until .., gone at (metres walked)
 WALK0 = FIRST + SECOND + 2 * STEP         # after this many metres every stride is the same
 
 
@@ -1630,7 +1658,7 @@ def act(t):
     elif T < OFF["stand"]:
         p = look_down(T - OFF["down"])
     elif t < a:
-        p = stand(_sway(t))
+        p = stand(_sway(t), soft(t, EASY_AT, EASY_AT + 1.4))
     elif t < WALK_AT:
         p = lamp_off((t - a) / LAMP_TIME)
     else:
@@ -1650,16 +1678,16 @@ def act(t):
     return p
 
 
-END_AT = 146.1         # the last piece takes over while they still stand easy
+END_AT = 145.0         # the last piece takes over while they still stand easy
 
 
 def _sway(t):
-    """Where they are in standing (see stand) at film time t: the last seconds go a little slower or faster, so that the lamp's step finds the weight where it starts."""
+    """Where they are in standing (see stand) at film time t: it goes a little slower than told there, so that the way to the lamp finds the weight on the left leg."""
     import timeline as TM
 
-    a = LAMP_AT - PRESS
-    slip = (a - TM.LET_GO - OFF["stand"] + STAND_CYCLE / 2) % STAND_CYCLE - STAND_CYCLE / 2
-    return t - TM.LET_GO - OFF["stand"] - slip * smooth(t, a - 7.0, a)
+    a, b = TM.LET_GO + OFF["stand"], LAMP_AT - PRESS
+    slip = (b - a) % STAND_CYCLE - STAND_CYCLE / 2
+    return t - a - slip * soft(t, a + 1.0, b)
 
 
 def _when(s):
@@ -1781,7 +1809,10 @@ class Folds:
 FOLD = {"lamp": lambda x: ("end", LAMP_AT - PRESS + x * LAMP_TIME), "walk0": lambda x: ("end", _when(x * WALK0)), "walk": lambda x: ("end", _when(WALK0 + 2 * STEP * (1 + x)))}
 
 
-CREASE = 0.0007        # metres: how deep the small creases in the cloth are
+CREASE = 0.0009        # metres: how deep the small creases in the cloth are
+CREASE_WIDE = 0.14     # and how wide (0.10: sharp as in paper; 0.2: soft)
+CREASE_LIE = (7, 7, 24)      # how many a metre, along x, y, z of the standing figure: they lie across the leg (the same every way, they looked like worms)
+CREASE_TAUT = 0.15     # how much of them is left over the shoulders and the upper back, where the shirt is drawn smooth at the wheel
 RIM = 0.8              # how strongly the fuzz of the cloth lights up with the low sun behind them (0: not at all)
 RIM_WIDE = 0.005       # metres: how far in from every edge that goes, fading
 RIM_ON = {"cloth": 1.0, "collar": 1.0, "head": 0.7, "belt": 0.6, "boots": 0.6}      # one part of each surface: cotton has more of it than plaster and leather
@@ -1866,10 +1897,12 @@ class Person:
         hgt = m.add(m.add(m.mul(lap, 0.00075), m.mul(turn, 0.00065)), m.mul(m.add(sew, hemmed), -0.00050))
         hgt = m.add(hgt, m.add(m.mul(pucker, 0.0016), m.add(m.mul(weave, 0.00016), m.mul(rough_, 0.0011))))
         # the short creases that stay in worn cotton, more of them in some places than in others
-        crease = lambda q: m.ramp(m.math("ABSOLUTE", m.sub(q, 0.5)), 1, 0, 0.0, 0.10, smooth=True)
+        crease = lambda q: m.ramp(m.math("ABSOLUTE", m.sub(q, 0.5)), 1, 0, 0.0, CREASE_WIDE, smooth=True)
         where = m.ramp(m.noise(8.5, 2, 0.5, vec=v), 0.15, 1, 0.40, 0.62, smooth=True)
-        worn = m.add(m.mul(crease(m.noise(23, 2, 0.5, vec=v)), 0.6), m.mul(crease(m.noise(41, 1, 0.5, vec=m.scaled(v, 1.0, (3.1, 1.7, 0.4)))), 0.4))
-        hgt = m.add(hgt, m.mul(m.mul(worn, where), CREASE))
+        worn = m.add(m.mul(crease(m.noise(1.0, 2, 0.5, vec=m.scaled(v, CREASE_LIE))), 0.7), m.mul(crease(m.noise(36, 1, 0.5, vec=m.scaled(v, 1.0, (3.1, 1.7, 0.4)))), 0.3))
+        x, _, z = m.xyz(v)
+        taut = m.mul(m.ramp(z, 0, 1, 1.05, 1.20, smooth=True), m.ramp(m.math("ABSOLUTE", x), 1, 0, 0.18, 0.26, smooth=True))
+        hgt = m.add(hgt, m.mul(m.mul(m.mul(worn, where), m.mixf(taut, 1.0, CREASE_TAUT)), CREASE))
         n = m.bump(hgt, 1.0, 1.0)
         deep = m.ramp(m.ao(0.05, 5, only_local=True), 0.0, 1.0, 0.18, 0.80)
         tone = m.mul(deep, m.sub(1.0, m.mul(m.add(sew, hemmed), 0.10)))
