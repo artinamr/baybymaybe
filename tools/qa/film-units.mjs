@@ -49,6 +49,7 @@ const { Curve, road } = await film("film/curve");
 const { Reel } = await film("film/reel");
 const { STRAIGHT, Sway } = await film("film/sway");
 const { COUNTS, SECONDS, at, at: putAt, minuteAt } = await film("film/script");
+const { MEAN, spread } = await film("film/spread");
 const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
 const { Beat, Ride } = await film("film/ride");
 const { Clock } = await film("film/clock");
@@ -605,6 +606,45 @@ const reelOf = (fps, lead = 4) => new Reel({
   for (let i = 0; i < RESTS.length; i++) ms += dwellAt(RESTS[i]) * 1000 + (i ? travelDuration(RESTS[i - 1], RESTS[i]) : 0);
   const long = ["one", "two", "three", "four", "five", "six"][Math.round(ms / 60000) - 1];
   ok(long === "five" && ms <= 300000 && DOOR.kicker.includes(`${long}-minute`), `it plays by itself in ${(ms / 60000).toFixed(2)} minutes, and says so at the start ("${DOOR.kicker}")`);
+}
+
+/* ---- the film's colours, spread over their neighbours on the way through the browser, and taken back ---- */
+{
+  const [W, H] = [96, 40];
+  const rnd = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+  // Blocks of colour (things that go this way and that), over a soft light.
+  const patch = Array.from({ length: 24 * 10 * 2 }, () => rnd() * 0.36 - 0.18);
+  const own = (n) => (x, y) => patch[(Math.min(H - 1, Math.max(0, y)) >> 2) * 24 * 2 + (Math.min(W - 1, Math.max(0, x)) >> 2) * 2 + n];
+  const put = {
+    middle: (c, x, y) => { const [i, j] = [x >> 1, y >> 1], [a, b] = [x & 1 ? 1 : -1, y & 1 ? 1 : -1]; return 0.5625 * c(i, j) + 0.1875 * (c(i + a, j) + c(i, j + b)) + 0.0625 * c(i + a, j + b); },
+    first: (c, x, y) => { const [i, j] = [x >> 1, y >> 1], b = y & 1 ? 1 : -1; const row = (q) => (x & 1 ? (c(i, q) + c(i + 1, q)) / 2 : c(i, q)); return 0.75 * row(j) + 0.25 * row(j + b); },
+    same: (c, x, y) => c(x >> 1, y >> 1),
+  };
+  const said = [];
+  for (const [name, way] of Object.entries(put)) {
+    const a = new Uint8Array(W * 2 * H * 2 * 4);
+    for (let y = 0; y < H * 2; y++)
+      for (let x = 0; x < W * 2; x++) {
+        const l = 0.5 + 0.1 * Math.sin(x / 17) * Math.cos(y / 11);
+        const [cb, cr] = [way(own(0), x, y), way(own(1), x, y)];
+        [l + 1.5748 * cr, l - 0.187324 * cb - 0.468124 * cr, l + 1.8556 * cb, 1].forEach((v, k) => (a[(y * W * 2 + x) * 4 + k] = Math.round(Math.min(1, Math.max(0, v)) * 255)));
+      }
+    const how = spread(a, W * 2, H * 2);
+    // What comes back, and what the plain mean of its four pixels would have been.
+    const get = (across, down, i, j) => {
+      const s = [0, 0, 0];
+      for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) for (let k = 0; k < 3; k++) s[k] += (across[u] * down[v] * a[((j * 2 + v - 1) * W * 2 + i * 2 + u - 1) * 4 + k]) / 255;
+      return (s[2] - (0.2126 * s[0] + 0.7152 * s[1] + 0.0722 * s[2])) / 1.8556;
+    };
+    let [now, was] = [0, 0];
+    if (how) for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
+      now = Math.max(now, Math.abs(get(how.across, how.down, i, j) - own(0)(i, j)));
+      was = Math.max(was, Math.abs(get(MEAN, MEAN, i, j) - own(0)(i, j)));
+    }
+    said.push([name, !!how && now < 0.008, `${name}: ${how ? `within ${(now * 255).toFixed(1)} of 255 (their mean: ${(was * 255).toFixed(1)})` : "not found"}`]);
+  }
+  ok(said.every((s) => s[1]), `colours the browser has spread over their neighbours are found out and put back: ${said.map((s) => s[2]).join("; ")}`);
+  ok(spread(new Uint8Array(W * H * 4).fill(90), W, H) === null, "...and where there is no colour it says so");
 }
 
 /* ---- "Let go of the wheel." ---- */

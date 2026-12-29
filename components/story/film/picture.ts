@@ -1,6 +1,7 @@
 import type { FilmDoc, LampDoc, Layout } from "./reel";
 import { CAST, DUST_F, DUST_V, EASE, FROM_SHEET, FROM_STILL, FULL, GLOW, KEEP, MOVE, NEAR, SHOW, SLIDE, SOFTEN, SURFACE, TO_COLOUR, TO_DEPTH, TO_LIGHT, TO_MOVE, TO_NEAR, WIDEN } from "./glsl";
 import { MOTE_FLOATS, type Motes } from "./motes";
+import { MEAN, OFF, spread, taken } from "./spread";
 
 /**
  * THE PICTURE, on the graphics card: decoded frames go into its textures
@@ -90,9 +91,6 @@ type Making = { key: string; p: WebGLProgram; vs: WebGLShader; fs: WebGLShader }
 const GIVE = 0.0085;
 /** The distance (metres) that counts as near: nearness is one over the distance, in these. */
 export const ONE = 1.5;
-/** Red, green and blue of a sample without light or colour, if its black and its middle were not taken off: (16, 128, 128) of 255. */
-const OFF = [0.97293, -0.30147, 1.13341] as const;
-
 /** The nearness that stays put under the pointer (about nine metres off). */
 const STILL = 0.16;
 
@@ -216,6 +214,14 @@ export class Picture {
   grow(n: number) {
     while (n-- > 0 && this.slots.length < this.o.slots) this.slots.push(this.room(...this.o.size));
     return this.slots.length >= this.o.slots;
+  }
+  /** From now on so many: those that come new. (Fewer: the ones that go are the decoder's to choose, if they are in use.) */
+  hold(n: number): Slot[] {
+    this.o.slots = n;
+    while (this.slots.length > n) this.scrap(this.slots[this.slots.length - 1]);
+    const from = this.slots.length;
+    this.grow(n);
+    return this.slots.slice(from);
   }
   /** One of them fewer. */
   scrap(s: Slot) {
@@ -588,50 +594,44 @@ export class Picture {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.src);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, from as unknown as TexImageSource);
-    this.lost = film ? this.mend(film) : 0;
+    if (film) this.learn(film);
     this.split(to, "", [this.src], film);
   }
 
   /**
-   * Ten-bit pictures the card has decoded come through the browser with a little taken off (Chrome and Edge 159 on
-   * Windows count them as if they had eight: all three of light and colours by a 256th, so white arrives as 253, 254,
-   * 253 and every grey a touch green). The depth picture is grey, but where things move by themselves (that is what its
-   * colour says): so all that is nearly grey in it tells whether it is so here.
+   * What the way through the browser has done to a film's pictures (spread.ts). It is read off the first of them, and
+   * where those don't tell off later ones, more and more seldom: a card that is read from is held up.
    */
-  private mend(film: Layout): number {
-    const known = this.lots.get(film);
-    if (known !== undefined) return known;
-    const d = film.depth;
-    if (!d) return this.lost;
+  private learn(film: Layout) {
+    const way = this.ways.get(film) ?? { lost: null, spread: null, seen: 0 };
+    this.ways.set(film, way);
+    const { depth: d, size } = film;
+    if (d && (way.lost === null || !way.spread) && !(way.seen & (way.seen - 1)) && way.seen < 2048) {
+      const [w, h] = [d.w * 4, d.rows - 16];
+      const strip = this.peek(0, d.y + 8, w, h);
+      way.lost ??= taken(strip);
+      if (way.lost !== null) this.lost = way.lost;
+      // (Nothing there that goes by itself: the picture has colours too.)
+      const [W, H] = [size[0] >> 1, 64];
+      way.spread ??= spread(strip, w, h) ?? spread(this.peek(size[0] >> 2, ((size[1] - H) >> 2) * 2, W, H), W, H);
+    }
+    way.seen++;
+  }
+  private ways = new WeakMap<Layout, { lost: number | null; spread: ReturnType<typeof spread>; seen: number }>();
+  /** (Where one doesn't tell, it is as the last one was.) */
+  private lost = 0;
+  /** Some of the pixels of what came last. */
+  private peek(x: number, y: number, w: number, h: number) {
     const gl = this.gl;
-    const w = d.w * 4;
-    const h = d.rows - 16;
     const a = new Uint8Array(w * h * 4);
     const f = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.src, 0);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.readPixels(0, d.y + 8, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.deleteFramebuffer(f);
-    let n = 0;
-    let r = 0;
-    let b = 0;
-    for (let i = 0; i < a.length; i += 4) {
-      if (a[i + 1] < 10 || a[i + 1] > 245 || Math.abs(a[i + 1] - a[i]) > 3 || Math.abs(a[i + 1] - a[i + 2]) > 3) continue;
-      n++;
-      r += a[i + 1] - a[i];
-      b += a[i + 1] - a[i + 2];
-    }
-    // (Nothing grey enough in this one: the next will tell.)
-    if (n < 2000) return this.lost;
-    // How many 256ths, by its red and by its blue.
-    const [x, y] = [r / n / (OFF[0] - OFF[1]), b / n / (OFF[2] - OFF[1])];
-    const lost = Math.abs(x - y) < 0.4 && x + y > 1 && x + y < 3 ? 1 / 256 : 0;
-    this.lots.set(film, lost);
-    return lost;
+    return a;
   }
-  private lots = new WeakMap<Layout, number>();
-  private lost = 0;
 
   /** The same from its three planes (decoded by the processor). */
   planes(to: Slot, data: Uint8Array, at: PlaneLayout[], w: number, h: number, bytes: 1 | 2, full: boolean, film: Layout) {
@@ -662,10 +662,16 @@ export class Picture {
     const [W, H] = film ? film.size : [to.w, to.h];
     const kx = film ? W / film.coded[0] : 1;
     const ky = film ? H / film.coded[1] : 1;
+    const way = film && this.ways.get(film);
+    const lost = way ? (way.lost ?? this.lost) : 0;
+    const across = way?.spread?.across ?? MEAN;
+    const down = way?.spread?.down ?? MEAN;
     const start = (key: string) => {
       const u = this.use(key + x);
       this.bind(0, from[0], u.uSrc);
-      if (u.uMend) gl.uniform4f(u.uMend, 1 + this.lost, OFF[0] * this.lost, OFF[1] * this.lost, OFF[2] * this.lost);
+      if (u.uMend) gl.uniform4f(u.uMend, 1 + lost, OFF[0] * lost, OFF[1] * lost, OFF[2] * lost);
+      if (u.uAcross) gl.uniform4f(u.uAcross, ...across);
+      if (u.uDown) gl.uniform4f(u.uDown, ...down);
       if (from.length > 1) {
         this.bind(1, from[1], u.uSrcU);
         this.bind(2, from[2], u.uSrcV);

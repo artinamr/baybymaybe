@@ -1612,37 +1612,50 @@ class Job:
 
     # for browsers that can only play a video: the picture alone, finished, in one file
     def tape(self, names):
-        """The film as one plain video, for browsers that can do no better: made of the finished stream, in two passes, to a weight (free hosts often take no file over 25 MB)."""
+        """The film as plain videos, for browsers that can do no better: made of the finished stream, in pieces of some sixteen seconds (the page fetches one whole before it shows it)."""
         name = next((x for x in ("hevc", "h264") if x in names), None)
         if not name:
             sys.exit("the fallback is made of the film's HEVC or H.264: --only must have one of them")
         parts = [self.stretch(name, self.crf[name], leg, a, n, "quick" if self.a.quick else None)[0] for leg, a, n in self.parts]
-        kbit = round(self.a.tape_mb * 8e3 / (160 + self.lead / self.fps) * 0.99)
         chain = picture_chain(f"[0:v]crop={W}:{H}:0:0,", (W, H), False, 0, (1280, 720), self.back()) + "[out]"
-        x = "keyint=48:min-keyint=48:scenecut=0:open-gop=0:bframes=2:b-pyramid=none:ref=3:aq-mode=3:aq-strength=1.0"
-        cargs = ["-c:v", "libx264", "-preset", "veryfast" if self.a.quick else "slow", "-profile:v", "high", "-b:v", f"{kbit}k", "-maxrate", f"{kbit * 4}k", "-bufsize", f"{kbit * 8}k", "-x264-params", x, *BT709]
-        dst = self.work / f"tape-{digest([mark(f) for f in parts], chain, cargs)}.mp4"
-        if not dst.exists():
+        gop = 48
+        x = f"keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3:aq-mode=3:aq-strength=1.0"
+        cargs = ["-c:v", "libx264", "-preset", "veryfast" if self.a.quick else "slow", "-profile:v", "high", "-crf", str(self.a.tape), "-maxrate", "9000k", "-bufsize", "18000k", "-x264-params", x, *BT709]
+        per = max(1, round(16 * self.fps / gop)) * gop
+        firsts = list(range(0, self.all, per))
+        if len(firsts) > 1 and self.all - firsts[-1] < per / 4:
+            firsts.pop()  # (a short end goes with the piece before it)
+        key = digest([mark(f) for f in parts], chain, cargs, firsts)
+        made = [self.work / f"tape-{key}-{i:02d}.mp4" for i in range(len(firsts))]
+        if not all(f.exists() for f in made):
             if self.a.join:
                 say("  WARNING: no fallback: --make tape makes it (minutes of all the cores there are)")
                 return None
-            log, tmp = self.work / "tape-pass", dst.with_name(dst.name + ".part")
-            for turn in (1, 2):
-                to = ["-f", "null", "-"] if turn == 1 else ["-movflags", "+faststart", "-video_track_timescale", "60000", "-f", "mp4", tmp]
-                fine, _, why = ffmpeg(["-y", "-framerate", f"{self.fps:g}", "-f", STREAMS[name][0], "-i", "-", "-filter_complex", chain, "-map", "[out]", "-r", f"{self.fps:g}", *cargs, "-pass", turn, "-passlogfile", log, *to],
-                                      (f.read_bytes() for f in parts))
-                if not fine:
-                    sys.exit(f"ffmpeg failed on the fallback:\n{why[-3000:]}")
-            got = int(Source.look(tmp, count=True)["nb_read_packets"])
-            if got != self.all:
-                sys.exit(f"the fallback has {got} pictures of {self.all}")
-            tmp.replace(dst)
-            for f in [*self.work.glob("tape-*.mp4"), *self.work.glob("tape-pass*")]:
-                if f != dst:
-                    f.unlink()
-        data = dst.read_bytes()
-        say(f"fallback MP4: {len(data) / 1e6:.1f} MB")
-        return {"file": self.name("tape", "mp4", data), "bytes": len(data), "size": [1280, 720]}
+            room = self.work / "tape.new"
+            shutil.rmtree(room, ignore_errors=True)
+            room.mkdir()
+            cut = ["-segment_frames", ",".join(map(str, firsts[1:]))] if len(firsts) > 1 else ["-segment_time", "100000"]
+            fine, _, why = ffmpeg(["-y", "-framerate", f"{self.fps:g}", "-f", STREAMS[name][0], "-i", "-", "-filter_complex", chain, "-map", "[out]", "-r", f"{self.fps:g}", *cargs,
+                                   "-f", "segment", "-segment_format", "mp4", "-segment_format_options", "movflags=+faststart:video_track_timescale=60000", *cut, "-reset_timestamps", "1", room / "%02d.mp4"],
+                                  (f.read_bytes() for f in parts))
+            if not fine:
+                sys.exit(f"ffmpeg failed on the fallback:\n{why[-3000:]}")
+            for i, f in enumerate(made):
+                n, want = int(Source.look(room / f"{i:02d}.mp4", count=True)["nb_read_packets"]), (firsts[i + 1] if i + 1 < len(firsts) else self.all) - firsts[i]
+                if n != want:
+                    sys.exit(f"piece {i} of the fallback has {n} pictures of {want}")
+            for f in self.work.glob("tape-*.mp4"):
+                f.unlink()
+            for i, f in enumerate(made):
+                (room / f"{i:02d}.mp4").replace(f)
+            shutil.rmtree(room)
+        pieces = []
+        for i, f in enumerate(made):
+            data = f.read_bytes()
+            pieces.append([self.name(f"tape-{i:02d}", "mp4", data), len(data), firsts[i]])
+        size = sum(p[1] for p in pieces)
+        say(f"fallback: {len(pieces)} MP4s, {size / 1e6:.1f} MB, the heaviest {max(p[1] for p in pieces) / 1e6:.1f}")
+        return {"size": [1280, 720], "bytes": size, "pieces": pieces}
 
     def back(self):
         """The curve that takes back the lift the streams were given (or the frames themselves)."""
@@ -2335,7 +2348,7 @@ def main():
     p.add_argument("--soften", type=float, default=1.1, help="how much the depth picture is softened")
     p.add_argument("--chunk", type=float, default=1.2, help="size of a chunk, MB (of the lighter film a quarter of that)")
     p.add_argument("--poster-quality", type=int, default=48)
-    p.add_argument("--tape-mb", type=float, default=23.5, help="weight of the fallback MP4 (MB, for the whole film)")
+    p.add_argument("--tape", type=int, default=24, help="quality of the fallback video (CRF, 1280x720)")
     p.add_argument("--way", help="the way in: the pictures before the film's first")
     p.add_argument("--way-depth", help="their depth pictures")
     p.add_argument("--way-fps", type=float, help="how many of them make a second, if it is not the film's rate and their names don't say")
@@ -2358,12 +2371,13 @@ def main():
     p.add_argument("--coded", action="store_true", help="the source already is 1920x1152 coded frames")
     p.add_argument("--coded-y", type=int, default=H + GUARD, help="the row its depth starts at")
     a = p.parse_args()
+    a.jobs = a.jobs or (3 if a.quick else 1)
+    # (For all that runs at once: a part of them each.)
     global CORES
-    CORES = a.cores
+    CORES = max(1, round(a.cores / a.jobs)) if a.cores else 0
     live = a.frames.startswith("plates:")
     if (a.quiet or live) and os.name == "nt":
         QUIET["creationflags"] = 0x00004000
-    a.jobs = a.jobs or (3 if a.quick else 1)
     if a.quick:
         a.only = a.only or "h264,posters"
         a.h264 = a.h264 or 23

@@ -1344,6 +1344,7 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   margin-top: 46px;
   font-size: 13.5px;
   color: var(--muted);
+  text-wrap: balance;
 }
 .st-end-sum:empty {
   display: none;

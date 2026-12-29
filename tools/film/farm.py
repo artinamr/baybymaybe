@@ -284,7 +284,7 @@ def job(a):
         sys.exit(r.returncode)
     # Only what has to go home.
     for f in Path(a.shelf).iterdir():
-        if f.is_file() and not re.fullmatch(r"tape-\w+\.mp4", f.name) or f.is_dir() and j["what"] == "tape":
+        if f.is_file() and not re.fullmatch(r"tape-\w+-\d+\.mp4", f.name) or f.is_dir() and j["what"] == "tape":
             shutil.rmtree(f) if f.is_dir() else f.unlink()
     size = sum(f.stat().st_size for f in Path(a.shelf).rglob("*") if f.is_file())
     said(f"finished: {size / 1e6:.1f} MB for the shelf")

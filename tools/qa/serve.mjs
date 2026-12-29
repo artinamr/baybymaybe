@@ -2,11 +2,13 @@
 // comparisons look like the live site's), directory index.html, and the
 // export's 404.html for unknown paths. Cache-Control: no-store.
 // It re-reads every file per request, so a rebuild needs no restart.
-// usage: node tools/qa/serve.mjs <dir> <port> [--nogzip] [--over <dir>]
+// usage: node tools/qa/serve.mjs <dir> <port> [--nogzip] [--noranges] [--over <dir>]
 //   e.g. node tools/qa/serve.mjs out 3100   (run it in the background)
 // --over: a file that is there is served instead of the export's own. With
 // `--over public`, a film encoded after the build (tools/film/encode.py) plays
 // without another one.
+// --noranges: a request for a part of a file is answered with all of it, as
+// some hosts do.
 // (Round 30's copy lived in C:/Nerodyn/wt/bin; this one is the same script.
 // tools/qa/serve-out.mjs is the older server without gzip.)
 import http from "node:http";
@@ -18,6 +20,7 @@ const [, , dirArg, portArg, ...flags] = process.argv;
 const ROOT = path.resolve(dirArg || "out");
 const PORT = +(portArg || 3100);
 const GZIP = !flags.includes("--nogzip");
+const RANGES = !flags.includes("--noranges");
 const OVER = flags.includes("--over") ? path.resolve(flags[flags.indexOf("--over") + 1]) : null;
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -61,7 +64,7 @@ http
     }
     const type = TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
     const headers = { "Content-Type": type, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" };
-    const part = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+    const part = RANGES && /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
     if (part && status === 200) {
       const size = fs.statSync(file).size;
       const a = +part[1];
@@ -70,7 +73,7 @@ http
       if (req.method === "HEAD") return void res.end();
       return void fs.createReadStream(file, { start: a, end: b }).on("error", () => res.destroy()).pipe(res);
     }
-    if (type.startsWith("video/")) headers["Accept-Ranges"] = "bytes";
+    if (type.startsWith("video/") && RANGES) headers["Accept-Ranges"] = "bytes";
     const body = fs.readFileSync(file);
     if (GZIP && COMPRESSIBLE.test(type) && /\bgzip\b/.test(req.headers["accept-encoding"] || "")) {
       const z = zlib.gzipSync(body, { level: 6 });

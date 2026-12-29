@@ -286,7 +286,7 @@ export function run(stage: HTMLElement): () => void {
       follow(reel.doc.counts);
       if (stop.signal.aborted) return;
       clock.show(reel);
-      const p = (player = new Player(canvas, stage, reel, { phone, threads, reduced: film.reduced, codec: q.get("codec"), set: q.get("set"), scale: Number(q.get("scale")) || 0 }));
+      const p = (player = new Player(canvas, stage, reel, { phone, threads, reduced: film.reduced, codec: q.get("codec"), set: q.get("set"), scale: Number(q.get("scale")) || 0, straight: AT !== null }));
       p.failed = () => fail();
       size();
       watch.observe(stage);

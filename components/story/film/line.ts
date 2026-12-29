@@ -1,4 +1,4 @@
-import { BASE } from "./reel";
+import { FILM } from "../where";
 
 /**
  * THE LINE the film comes down, as it has shown itself: how fast what was
@@ -58,7 +58,7 @@ export class Line {
     const asked = performance.now();
     if (!this.busy++) this.last = asked;
     try {
-      const res = await fetch(BASE + file, { signal, cache: "force-cache", priority: urgent ? "high" : "low" } as RequestInit);
+      const res = await fetch(FILM + file, { signal, cache: "force-cache", priority: urgent ? "high" : "low" } as RequestInit);
       if (!res.ok || !res.body) throw new Error(`${file}: ${res.status}`);
       const body = res.body.getReader();
       try {
