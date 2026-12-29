@@ -10,7 +10,7 @@ await p.addStyleTag({ content: fs.readFileSync("C:/Nerodyn/wt/story/app/story/st
 await p.evaluate(() => window.__story.jump(22.15));
 await new Promise((r) => setTimeout(r, 1500));
 console.log(await p.evaluate(() => {
-  const c = document.querySelector(".st-cards");
+  const c = document.querySelector(".st-ground");
   const s = getComputedStyle(c, "::after"), t = getComputedStyle(c, "::before");
   return JSON.stringify({ attrs: document.documentElement.getAttributeNames(), shade: c.style.getPropertyValue("--shade"), after: [s.opacity, s.content, s.backgroundImage.slice(0, 120), s.position, s.inset], before: [t.opacity, t.backgroundImage.slice(0, 80)] }, null, 1);
 }));

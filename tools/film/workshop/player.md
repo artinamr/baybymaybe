@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 29 December 2026, 01:15 (NZ), stopped for the night: no server is running.
+Kept up to date at every stop. Last written: 29 December 2026, 13:15 (NZ), in the middle of the day's work.
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## What this is
@@ -34,7 +34,7 @@ nothing in the page has to change.
 
 ## Start it and look at it
 
-After the laptop was off, no server is running. In Git Bash or PowerShell:
+After the laptop was off no server is running (while the day's work goes on, 3140, 3147 and 3149 are). In Git Bash or PowerShell:
 
     cd C:/Nerodyn/wt/story
     node tools/qa/serve.mjs C:/Nerodyn/story-film/player/demo5 3140 --over C:/Nerodyn/wt/story/public
@@ -52,6 +52,7 @@ The other servers, for the checks: `bash C:/Nerodyn/story-film/player/serve.sh <
 | 3145 | the newest build (`demo4`) with a test film that has the sharp stills |
 | 3146 | the newest build with the numbered stand-in film, 60 a second (for measuring) |
 | 3147 | the newest build with m2 |
+| 3149 | the newest build with m2 at 30 a second and the newest stretch from the farm in it (g1, later g2) |
 | 3144, 3148 | the player alone, straight from its TypeScript, no build needed |
 
 From nothing but the git branch (another machine):
@@ -80,7 +81,13 @@ A preview from the farm (names as in m2; three to four minutes):
     python -B C:/Nerodyn/story-film/player/m2/link.py
     bash C:/Nerodyn/story-film/player/m2/enc.sh
 
-It lands in `player/m2/site/story` (port 3147). To show it on 3140, copy
+It lands in `player/m2/site/story` (port 3147). Newer stretches at 30 a second (a folder
+with `c/` and `z/`, its pictures hard-linked from the farm) go over it with
+
+    python -B C:/Nerodyn/story-film/player/g1/link30.py <folder first ...>
+    bash C:/Nerodyn/story-film/player/g1/enc.sh          (eight minutes; port 3149)
+
+To show a preview on 3140, copy
 `film`, `door` and `film.json` from there into `C:/Nerodyn/wt/story/public/story`.
 
 THE REAL FILM (about an hour for all four streams):
@@ -90,7 +97,8 @@ THE REAL FILM (about an hour for all four streams):
 
 It writes `public/story/`. Then take the three lines for `/public/story/` out
 of `.gitignore` and commit the film once (about 280 MB). Which sharp stills are
-wanted, and their names: the same command with `--rests` added.
+wanted, and their names: the same command with `--rests` added (it needs `--frames` too), or, without any
+pictures, `python -B C:/Nerodyn/story-film/player/restlist.py`: 34 of them, confirmed by the coordinator.
 
 The checks, one at a time (a minute or less each; one browser at a time):
 
@@ -114,65 +122,55 @@ The checks, one at a time (a minute or less each; one browser at a time):
   transcript where nothing works.
 - The start screen with the lamp that hangs from the pointer (65 pictures),
   and the way in of four seconds.
-- All card times the coordinator gave, up to his message about "Let go of the
-  wheel." and "What it can't answer" at the lower left. Every card stands long
-  enough to be read when the film plays itself (4.79 minutes in all).
+- The words as approved on 29 December (15 changes taken, "Get a quote" on the
+  phone), all card times, all rests (34 stills). Every card stands long enough
+  to be read when the film plays itself (4.81 minutes in all).
+- The film opens by itself: the way in runs on to the first composed frame,
+  then a thread of light says "Scroll". Pause stands on that very picture.
+- The sound of a year going by, in step with the tree in the picture.
+- The click on "Start" does next to nothing now, and nothing is drawn for the
+  first time while the film runs: all of it is rehearsed behind the start
+  screen, unseen (`run.ts` `rehearse`).
 - The score: heard over its own pad now, timed to m2's pictures, made ready
   behind the door so that the click on "Start" doesn't hold the page up.
 - The encoder, its document, the checks.
-- m2 on 3140, with the newest build (29 December, 00:31).
+- m2 on 3140, with the build of 29 December, 00:31 (commit c0bda63). The newest build is on 3147.
 
-## Exactly where it stopped (29 December, 01:15)
+## Exactly where it stands (29 December, 13:15)
 
-The code on `story/film` is whole: it builds, the units pass, nothing is half
-changed. Build `demo4`/`demo5` is commit c0bda63 (one card stands 0.02 screens
-later in the code since: 88430a9). Two things were begun and are not in the code:
+All of the day so far is committed (882935a and after). The coordinator is
+drawing `farm/g2`: the bright half again (90 to 160 s, 30 a second, 640 wide)
+with the new day grade, louvres that stand still in the year, and a wave of
+turning tiles that brings other customers' names (136.55 to 138.6 s).
 
-1. **The work at the start, cut into small pieces.** To give the browser the
-   room's echo takes 42 ms at one go (170 to 290 ms on a processor four times
-   slower), and the start screen's lamp stands for that long. The change is
-   written but NOT RUN: `player/todo-166-echo.py` (in git: `workshop/`). It cuts
-   the echo to the 3.1 s that are heard, in two pieces of 13 ms, and does them,
-   and the making of the sound's context, at the moments the lamp turns, when
-   nothing moves. Run it once, then tsc, `film-units`, `film-sound`, `door`.
-   Also found (`harness/clicktrace.mjs`): the click on "Start" is 104 ms of work
-   at a fourth of the speed (26 here), a third of it the scroll library being
-   made (`clock.start`, `new Lenis`) and two forced layouts. Make Lenis behind
-   the door, stopped; read before writing; set `data-st-in` last.
-2. **The sound of the year** (only thought out): one table in `script.ts` with
-   the second each season begins. Summer: cicadas (noise round 4.8 and 7.4 kHz,
-   pulsing 29 times a second). Autumn: a gust, and leaves as dry small clicks
-   going left to right. Winter: low wind, thin rain, the pad's filter nearly
-   shut. Spring: a few bird calls (short gliding tones). Under them four chords
-   that come home (F, D minor, B flat minor, C, F), and twelve bells, one a
-   month, falling in autumn, rising in spring, the last where the year is round.
-   Everything follows the film's own seconds, so it runs back too; no random
-   bells of the kept customers during it.
-
-The score as it is: 30 and more events 4 to 42 dB clear of what they come out
-of, -24.9 LUFS on average, peak -1.8 dB (`film-sound.mjs`, all pass). It could
-be 3 to 5 dB louder (`master`, 0.9 in `heard` and `update`).
-
-What the coordinator decided on the list: he mends in the film the badge (57
-until 83.0), the chosen time (goes as one piece), the board at 69.3 (whole or
-blank), 3% more room at 42 s (the two lines stay), the year without flashes (at
-most one slow dark and light a second of film), the plate at 49.4 s; the start
-screen and the way in get one grade when both are drawn for good.
+To do as soon as g2 is there (his words: "measure both with your
+picture-based flash.py on g2 as soon as it is there"):
+1. `python -B C:/Nerodyn/story-film/player/m2/flash.py <folder> 30`, above all
+   at 104.4 s (the camera goes through the phone) and 147.4 to 148.2 s, at the
+   film's pace and at 2.6 times.
+2. Put g2 into the player (3149) and measure every card's ground on it
+   (`harness/ground.mjs`, `tools/qa/story-words.mjs`): 4.5 to 1 for titles, 6 to
+   1 for the small line. He expects the dark words to need less ground than
+   before. Tone and strength of all grounds: one block at the top of `story.css`;
+   each card's own: `ground` in `timeline.ts`.
+3. A soft run of ticks for the wave of turning tiles (`audio.ts` `year`, its
+   times into `COUNTS`, `script.ts`).
 
 ## Half done
 
-- **The whole run of checks on the newest build.** Done on it: units, rests,
-  door, sound, words where cards moved, axe (0 violations at 1440 and 390).
-  Passed on the build before it, still to run again: scroll, jumps, first,
-  fall, alive, black, lean, still.
-- `docs/STORY.md` does not yet say: how the sound is made ready, the new mix,
-  `film-sound.mjs`, the card at the lower left, the board's wave.
+- The whole run of checks on the newest build. Done on it: units, opens, the
+  first five screens of a first visit. Still to run: rests, door (on a quiet
+  machine), scroll, jumps, first, fall, alive, black, lean, still, `story.mjs`
+  1 to 3 (it has a new check of the hover labels), words, axe, the whole score.
+- Not looked at again since the last changes: the reminder's card at small
+  windows, the platform card on a phone.
 
 ## Still wrong
 
 In the player:
-- On a processor four times slower than this one, 9 to 17 frames are lost in
-  the second after "Start" (none to 7 on this laptop).
+- On a processor four times slower than this one the start screen's lamp
+  loses frames now and then while the rehearsal runs (to be measured again on a
+  quiet machine).
 - Under a very full machine (Blender drawing) the browser itself drops frames;
   nothing in the player's hands was found for it.
 
@@ -185,15 +183,15 @@ going by in hard flickers of light (138 to 140 s).
 
 ## The next five steps
 
-1. The start's work in small pieces: run `todo-166-echo.py`, Lenis behind the
-   door, check (`door`, `film-sound`, `harness/clicksound.mjs` with `CPU=4`).
-2. The sound of the year, with its times in one table, and a check that each
-   season is heard; then the loudness.
-3. A new build (`rebuild.sh`), all checks on it one after another, then 3140.
-4. `docs/STORY.md` and `tools/qa/README.md` brought up to date.
-5. The next preview as soon as it is there: encode, the words over the new
-   pictures (the bright half gets darker: measure every ground there again), the
-   sound against the new times, `m2/flash.py` over the year.
+1. g2: the three things above; send the coordinator what the measures say.
+2. All checks one after another on the newest build, on a quiet machine; then
+   that build on 3140.
+3. The whole film's preview when it comes: flashes first, then everything
+   (words against pictures, the transcript's scenes, the sound against the
+   events, the dark band over the sunset at 155.5 s).
+4. The final film: the command above, about an hour; the list of stills; then
+   `.gitignore`, the commit, 3140.
+5. The last report to the coordinator.
 
 ## Rules that hold
 
@@ -209,7 +207,8 @@ going by in hard flickers of light (138 to 140 s).
 
 ## Traps that cost time
 
-- `python -` with a here-document hangs in this shell. Write a file, run it.
+- `python -` with a here-document hangs in this shell, always. Write a file, run it.
+- When memory runs out (Blender holds up to 16 GB of the 37 there are) a build fails half way and says so only in `player/build.log`; `demo4` then stays the old one. Look at its time (`stat demo4/story/index.html`).
 - Paths that begin with `/` as an argument need `MSYS_NO_PATHCONV=1` in Git Bash.
 - `encode.py` writes to `public/story` unless `--out` says otherwise: always say so for a test.
 - `tools/meta.py` in the film's own tools writes to whatever its first argument is. Don't try it out.
@@ -235,6 +234,10 @@ going by in hard flickers of light (138 to 140 s).
 | `m2/link.py`, `m2/enc.sh` | a preview from the farm, encoded |
 | `m2/sheet.py`, `m2/strip.py`, `m2/crops.py` | the preview's pictures side by side, with their times |
 | `m2/blinks.py`, `m2/flash.py` | what shows for one single picture; whether light flashes more than is safe |
+| `g1/link30.py`, `g1/enc.sh`, `g1/slit.py`, `g1/sunmodel.py` | newer stretches into the preview; the year as one picture; the sun's way reckoned |
+| `harness/firstpaint.mjs`, `joingpu.mjs`, `layers.mjs`, `painted.mjs` | what a browser has to learn to draw on a first visit, where, and which layer it is |
+| `harness/watch.mjs`, `opening.mjs`, `walk.mjs` | the film playing itself; its pace at the start; the page as a stranger sees it |
+| `restlist.py` | the 34 stills, to the millisecond |
 | `harness/page.mjs` | screenshots of the page at places in the film |
 | `harness/ground.mjs` | how dark the soft ground behind a card must be |
 | `harness/ceiling.mjs`, `present.mjs`, `longgaps.mjs`, `thin.mjs` | where time goes while scrolling |

@@ -55,7 +55,7 @@ for (const c of cards) {
       return out;
     });
     for (const s of list) {
-      await p.evaluate((s) => { document.body.classList.add("words-off"); document.querySelector(".st-cards").style.setProperty("--shade", String(s)); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }, s);
+      await p.evaluate((s) => { document.body.classList.add("words-off"); document.querySelector(".st-ground").style.setProperty("--shade", String(s)); return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }, s);
       const shot = await p.screenshot({ encoding: "base64", captureBeyondViewport: false });
       const r = await p.evaluate(async (shot, words) => {
         const img = await createImageBitmap(await (await fetch("data:image/png;base64," + shot)).blob());
