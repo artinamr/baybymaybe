@@ -39,9 +39,21 @@ float lightOf(vec4 t) { return clamp((value(t) - uRange.x) * uRange.y, 0.0, 1.0)
 float lightAt(ivec2 p) { return lightOf(texelFetch(uSrc, p, 0)); }
 float scatter(vec2 p) { return (fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5) * uBits.z; }
 #else
-uniform vec4 uMend; // what the way here has taken off a ten-bit picture, given back (picture.ts, mend)
+// What the way here has taken off a ten-bit picture, given back; and how it has spread each of the film's colours over the pixels round it, undone (spread.ts).
+uniform vec4 uMend, uAcross, uDown;
 vec3 whole(vec4 c) { return c.rgb * uMend.x + uMend.yzw; }
 float lightAt(ivec2 p) { return dot(whole(texelFetch(uSrc, p, 0)), vec3(0.2126, 0.7152, 0.0722)); }
+vec2 colourOf(vec3 a) {
+  float y = dot(a, vec3(0.2126, 0.7152, 0.0722));
+  return vec2((a.b - y) / 1.8556, (a.r - y) / 1.5748);
+}
+// The colour of four pixels (p: the first of them).
+vec2 colourAt(ivec2 p) {
+  ivec2 most = textureSize(uSrc, 0) - 1;
+  vec3 a = vec3(0.0);
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) a += uAcross[i] * uDown[j] * texelFetch(uSrc, clamp(p + ivec2(i, j) - 1, ivec2(0), most), 0).rgb;
+  return colourOf(whole(vec4(a, 1.0)));
+}
 #endif
 `;
 
@@ -76,10 +88,10 @@ void main() {
   c = (c - uRange.w) * uRange.z + 0.50196 + vec2(scatter(gl_FragCoord.xy), scatter(gl_FragCoord.xy + 31.0));
   o = vec4(c, 0.0, 1.0);
 #else
-  // (Between four pixels: their mean.)
-  vec3 a = whole(texture(uSrc, uv));
-  float y = dot(a, vec3(0.2126, 0.7152, 0.0722));
-  o = vec4((a.b - y) / 1.8556 + 0.50196, (a.r - y) / 1.5748 + 0.50196, 0.0, 1.0);
+  // (Where it is made smaller, a colour is the mean of what it covers.)
+  vec2 k = uTo.zw * vec2(textureSize(uSrc, 0)) - 2.0;
+  vec2 c = abs(k.x) + abs(k.y) < 0.01 ? colourAt(2 * ivec2(gl_FragCoord.xy)) : colourOf(whole(texture(uSrc, uv)));
+  o = vec4(c + 0.50196, 0.0, 1.0);
 #endif
 }`;
 
@@ -143,11 +155,7 @@ void main() {
 #ifdef PLANES
   vec2 c = (vec2(value(texelFetch(uSrcU, p, 0)), value(texelFetch(uSrcV, p, 0))) - uRange.w) * uRange.z;
 #else
-  // (Its four pixels: whichever way the colour was spread over them, their mean is the least wrong.)
-  vec3 a = vec3(0.0);
-  for (int i = 0; i < 4; i++) a += 0.25 * whole(texelFetch(uSrc, 2 * p + ivec2(i & 1, i >> 1), 0));
-  float y = dot(a, vec3(0.2126, 0.7152, 0.0722));
-  vec2 c = vec2((a.b - y) / 1.8556, (a.r - y) / 1.5748);
+  vec2 c = colourAt(2 * p);
 #endif
   o = vec4(4.0 * c * abs(c) * uTop, 0.0, 1.0);
 }`;
