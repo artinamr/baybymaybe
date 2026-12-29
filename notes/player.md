@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 29 December 2026, 17:40 (NZ), in the middle of the day's work.
+Kept up to date at every stop. Last written: 29 December 2026, 19:55 (NZ), in the middle of the day's work.
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## What this is
@@ -25,7 +25,7 @@ nothing in the page has to change.
 | The page | `app/story/` (page, layout, `story.css`), `components/story/StoryFilm.tsx`, `StoryBar.tsx`, `Transcript.tsx` |
 | The words | `content/story.ts`; when each card stands: `components/story/timeline.ts` (`CARDS`, `STOPS`, `LIGHT`; every card has its own `ground`) |
 | When things happen in the picture | `components/story/film/script.ts` (`SECONDS`, `COUNTS`, `HOURS`), for the counters and the score |
-| The player | `components/story/film/`: `run.ts` (the frame loop), `player.ts` (what is fetched, decoded, shown), `decode.ts`, `shelf.ts` and `line.ts` (fetching), `picture.ts` and `glsl.ts` (drawing), `door.ts` and `sway.ts` (start screen and its lamp), `sharp.ts` (sharp stills), `creep.ts` (the slow drift at rest), `audio.ts` (the score), `clock.ts` (scroll) |
+| The player | `components/story/film/`: `run.ts` (the frame loop), `player.ts` (what is fetched, decoded, shown), `decode.ts`, `shelf.ts` and `line.ts` (fetching), `picture.ts` and `glsl.ts` (drawing), `door.ts` and `sway.ts` (start screen and its lamp), `sharp.ts` (sharp stills), `lamp.ts` (what the lamp in the hand lights at the night's rests), `creep.ts` (the slow drift at rest), `clock.ts` (scroll); `audio.ts` (the score) belongs to the branch `story/sound` since 29 December |
 | The encoder | `tools/film/encode.py` (`--help` tells all); test footage: `tools/film/standin.py` |
 | The checks | `tools/qa/film-player.mjs`, `film-units.mjs`, `film-sound.mjs`, `story-words.mjs`, `story.mjs`, `axe.mjs`, `twcheck.mjs` |
 | The document of the whole thing | `docs/STORY.md` |
@@ -153,7 +153,29 @@ The checks, one at a time (a minute or less each; one browser at a time):
 - The encoder, its document, the checks.
 - m2 on 3140, with the build of 29 December, 00:31 (commit c0bda63). The newest build is on 3147.
 
-## Exactly where it stands (29 December, 17:40)
+## Exactly where it stands (29 December, 19:55)
+
+The lamp in the reader's hand is a true light now at the 21 rests by night
+(`lamp.ts`, `glsl.ts` `SURFACE`, `CAST`, `EASE`, `LAMP`; `encode.py --lamp`).
+Held against the studio's model (`farm/tools/handlamp.py`) at every one of them,
+two or three places each: 1 to 4 of 255 apart on average where the light adds 4
+to 48, its strength within a few hundredths (the last rest is darker on purpose:
+the film's own `lamp` track is at 0.7 there). Its shadows are softer than the
+model's: the lamp has a size. It costs this laptop's chip 1.1 to 2.2 ms a frame
+at 1440 by 900 (limit 2.5); with nobody's hand on the picture nothing changes, to
+the last bit (`player/lamp/same.mjs`); fetching and laying a rest's surfaces (0.3
+MB each, 6 MB for all) costs no frame that is not late without it too
+(`lamp/change.mjs`, turn about). The words keep at least 6.7 to 1 with the lamp
+held right on them (`lamp/words.mjs`), but for the label at P 11.6 that lies over
+them (mended with the next change: no label opens on the words).
+Two small things more are rehearsed behind the start screen: a mark on the bar
+changing its colour (0.3 to 0.7 s of standing still on a first visit!) and a label
+with words in it. `harness/kinds.mjs` finds such things: one small change after
+the other, and which of them makes the browser learn a new way to draw.
+
+p3, the whole new preview, came at 19:41 and is being encoded (`p3/enc.sh`).
+
+### Earlier today
 
 Ten bits (the coordinator's question of 15:00): yes. Straight from the
 sixteen-bit plates the dark slopes keep a step of 0.20 of 255 in AV1 and 0.23
@@ -254,6 +276,18 @@ going by in hard flickers of light (138 to 140 s).
 5. The film into `public/story`, `.gitignore`, the commit, the last checks, the
    last report to the coordinator.
 
+## For the sound
+
+(One line for every change in `run.ts`, `tally.ts`, `script.ts` or `clock.ts` that the score would feel. The score itself,
+`audio.ts` and `film-sound.mjs`, belongs to the branch `story/sound` since 29 December, cut from 1446a41.)
+
+- 29 December, 20:20. From P 15.38 on ("Let go of the wheel.") the film goes on by itself when the reader lets go:
+  `film.playing` turns true there without anybody pressing Play, after 2.4 s at the first rest and after the rest's own hold
+  at every later one, and `events` says "playing" as it does for Play. A touch of the wheel turns it false again.
+- The same day. By night (P under 15.2) a film that stands really stands: the second of film the score is given (`tally.t`,
+  the player's `t`) no longer drifts back and forth at a rest there. By day it drifts as before, up to half a second each way.
+- Names, meaning and order of the calls are as they were.
+
 ## Rules that hold
 
 - Work only in `C:/Nerodyn/wt/story` and `C:/Nerodyn/story-film/player`. Commit
@@ -300,6 +334,9 @@ going by in hard flickers of light (138 to 140 s).
 | `harness/firstpaint.mjs`, `joingpu.mjs`, `layers.mjs`, `painted.mjs` | what a browser has to learn to draw on a first visit, where, and which layer it is |
 | `harness/watch.mjs`, `opening.mjs`, `walk.mjs` | the film playing itself; its pace at the start; the page as a stranger sees it |
 | `restlist.py` | the 34 stills, to the millisecond |
+| `lamp/compare.mjs`, `compare.py` | the page's lamp against the studio's model |
+| `lamp/gpu.mjs`, `laycost.mjs`, `change.mjs`, `same.mjs`, `words.mjs` | what it costs, whether it holds a frame up, that nothing changes without it, the words under it |
+| `harness/kinds.mjs`, `gaptrace.mjs` | which small change makes the browser stop to learn; what every thread did in the longest gap |
 | `final/arrive.sh` | the final film as it comes in |
 | `ten/patches.*`, `ten/upload.mjs`, `ten/hold.mjs`, `ten/plates.py` | ten bits: do colours arrive as they were, how fast; made-up plates |
 | `harness/streams.py`, `codecs.*`, `mend.mjs` | the three streams against each other and their source, in files and on the page |

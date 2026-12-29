@@ -100,10 +100,10 @@ key(78.85, (0.0, -23.1, 4.05), (0, 6.0, 6.4), 52)
 # of the head); then away backwards, slowly, as it runs down and the lamps go; low behind them as the
 # tiles tremble; then round and up through the eye of the storm until we look straight down on them, and
 # back out and down to where the film began, by daylight. (The climb is worked out in `eye_of`.)
-key(79.9, (1.35, -10.4, 3.0), (-0.30, -0.9, 3.0), 52)
-key(80.75, (1.33, -5.95, 2.08), (-0.37, -2.24, 2.74), 52)
-key(82.9, (1.22, -5.45, 1.98), (-0.33, -2.36, 2.62), 51)
-key(84.2, (0.80, -7.4, 2.45), (-0.20, -0.8, 3.0), 52)
+key(79.9, (1.32, -10.3, 2.9), (-0.32, -0.9, 3.0), 52)
+key(80.75, (1.28, -5.72, 1.98), (-0.38, -2.22, 2.74), 52.5)
+key(82.9, (1.08, -5.20, 1.80), (-0.33, -2.36, 2.62), 52.5)
+key(84.2, (0.74, -7.4, 2.35), (-0.20, -0.8, 3.0), 52.5)
 key(85.7, (0.0, -11.6, 2.55), (0, 0.8, 3.75), 53.5)
 key(87.6, (0.0, -7.6, 1.75), (0, -0.6, 3.6), 58)
 TURN = (88.0, 95.0)     # between these the climb takes over, blended in and out
