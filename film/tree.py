@@ -50,11 +50,15 @@ def when(u):
 # --------------------------------------------------------------------------
 # shapes. Each point carries (how far along 0..1, a number of its flower's own, what it is).
 # --------------------------------------------------------------------------
-def _flower(rng, open_=1.0, n=15):
-    """One jacaranda flower, 45 mm long: a bent trumpet with five lobes. Its foot at 0, along +Z."""
+def _flower(rng, open_=1.0, n=15, fine=0):
+    """One jacaranda flower, 45 mm long: a bent trumpet with five lobes. Its foot at 0, along +Z. (`fine`: so many rings, for one that comes near the lens.)"""
     th = np.arange(n) / n * 2 * np.pi
     lob = np.abs(np.cos(2.5 * th)) ** 0.7
     rings = [(0.000, 0.0022, 0), (0.007, 0.0034, 0), (0.017, 0.0078, 0), (0.028, 0.0100, 0), (0.036, 0.0142 * open_ + 0.004 * (1 - open_), 0.30), (0.0395, 0.0232 * open_ + 0.003, 1.0)]
+    if fine:
+        x = np.linspace(0, len(rings) - 1, fine)
+        rings = np.stack([L.spline(np.arange(len(rings)), np.array(rings)[:, k], x) for k in range(3)], 1)
+        rings[:, 2] = np.clip(rings[:, 2], 0, 1)
     V, K = [], []
     for i, (z, r, l) in enumerate(rings):
         rr = r * (1 - 0.40 * l * (1 - lob))
@@ -152,7 +156,7 @@ def panicle(seed, mat, flowers=19, buds=9):
 def bloom(seed, mat):
     """One flower by itself, as it falls and lies: its middle at 0."""
     h = _Heap()
-    V, F, K = _flower(np.random.default_rng(seed))
+    V, F, K = _flower(np.random.default_rng(seed), n=60, fine=17)
     h.add((V - np.array([0.003, 0, 0.022])) * 1.12, F, K, 0.5, 0.0)
     return h.mesh(f"bloom{seed}", (mat,))
 
@@ -249,7 +253,7 @@ def _k(m):
     return m.xyz(n.outputs["Vector"])
 
 
-def petal_mat(name="petal"):
+def petal_mat(name="petal", through=(1.30, 1.05, 1.15)):
     """Violet near the brand's indigo. Deep in the lobes, a lighter throat; no two heads quite the same."""
     m = L.Mat(name)
     along, own, stalk = _k(m)
@@ -260,7 +264,7 @@ def petal_mat(name="petal"):
     c = m.mix(m.ramp(q, 0, 1, 0.62, 1.00), c, warm)
     c = m.mix(m.ramp(along, 0.42, 0.0, 0.10, 0.80), c, (0.42, 0.33, 0.74))
     c = m.mix(stalk, c, (0.10, 0.075, 0.050))
-    t = m.mix(1.0, c, (1.30, 1.05, 1.15), "MULTIPLY")
+    t = m.mix(1.0, c, through, "MULTIPLY")
     m.surface(thin(m, c, t, m.mixf(stalk, L.K("petal.thin", 0.44), 0.0)))
     return m.done()
 
@@ -298,7 +302,7 @@ def bark_mat(part):
     n = m.normal_map(m.image(p % "nor_gl", uv, data=True), 1.0)
     h = m.node("ShaderNodeHueSaturation")
     m.put(h.inputs["Saturation"], L.K("bark.sat", 0.64))
-    m.put(h.inputs["Value"], L.K("bark.val", 1.80))
+    m.put(h.inputs["Value"], L.K("bark.val", 2.50))
     m.put(h.inputs["Color"], c)
     m.bsdf(h.outputs[0], m.ramp(r, 0.55, 0.95), normal=n, spec=0.35)
     return m.done()
@@ -308,7 +312,7 @@ def cut_mat():
     """Where a limb was taken off, years ago: weathered as dark as the bark."""
     m = L.Mat("bark.cut")
     n = m.noise(16, 5, 0.6)
-    k = L.K("bark.val", 1.80) / 1.25
+    k = L.K("bark.val", 2.50) / 1.25
     m.bsdf(m.mix(n, (0.055 * k, 0.043 * k, 0.033 * k), (0.125 * k, 0.100 * k, 0.078 * k)), 0.85, spec=0.2)
     return m.done()
 
@@ -344,13 +348,14 @@ class Tree:
         L.link(e, c)
         mats = dict(trunk=bark_mat("trunk"), branch=bark_mat("branches"), cut=cut_mat())
         for k in ("trunk", "branch", "cut"):
-            V, F, UV = Z[k + "V"], Z[k + "F"], Z[k + "UV"]
+            V, F, UV = Z[k + "V"], Z[k + "F"], Z[k + "UV"] * [1, -1] + [0, 1]      # (their picture's first row is the top one)
             if len(F):
                 o = L.obj("tree." + k, L.mesh_from("tree." + k, V, F, uvs=UV[F.ravel()], mats=(mats[k],), smooth=k != "cut"), c)
                 o.parent = e
         foot, way, flat = (Z[k].astype(float) for k in ("foot", "way", "flat"))
         self.foot = foot
         n = len(foot)
+        self.off = Z["off"] if "off" in Z else np.zeros(n, bool)      # (sims/tree/trim.py: places whose limb is gone; they keep their numbers)
         rng = np.random.default_rng(12)
         # --- a place's own delay in every season: from the outside and the top in, and from the left over to the right
         out = foot - np.array([0, 0, 5.0])
@@ -371,7 +376,7 @@ class Tree:
         d = 0.28 * wn + 0.42 * o + np.array([0, 0, 0.72]) + rng.normal(size=(n, 3)) * 0.20
         Q = quats(_basis(d, rng.random(n) * 6.283))
         tone = np.clip(0.5 + 0.20 * patch + rng.normal(size=n) * 0.17, 0, 1)
-        size = L.K("tree.head", 1.12) * (0.78 + 0.50 * rng.random(n))
+        size = L.K("tree.head", 1.12) * (0.78 + 0.50 * rng.random(n)) * ~self.off
         self.heads = []
         for k in range(3):
             i = np.nonzero(self.has & (kind == k))[0]
@@ -388,7 +393,7 @@ class Tree:
         Y /= np.linalg.norm(Y, axis=1, keepdims=True) + 1e-9
         Q = quats(np.stack([X, Y, np.cross(X, Y)], -1))
         lk = rng.integers(0, 2, n)
-        self.lsize = np.clip(np.linalg.norm(way, axis=1), 0.17, 0.40) * L.K("tree.leaf", 0.86)
+        self.lsize = np.clip(np.linalg.norm(way, axis=1), 0.17, 0.40) * L.K("tree.leaf", 0.86) * ~self.off
         self.fronds = []
         for k in range(2):
             i = np.nonzero(lk == k)[0]
@@ -455,7 +460,12 @@ class Tree:
             b[:, 2] = self.floor_z(b)
             ok = (b[:, 2] > 0) & self.way_free(a, b)
             A.append(a[ok]), B.append(b[ok]), I.append(i[ok])
-        return np.concatenate(A)[:n], np.concatenate(B)[:n], np.concatenate(I)[:n]
+        A, B, I = np.concatenate(A)[:n], np.concatenate(B)[:n], np.concatenate(I)[:n]
+        # (Out of a limb that is gone nothing falls: those take the way of another.)
+        no, yes = np.flatnonzero(self.off[I]), np.flatnonzero(~self.off[I])
+        k = yes[np.arange(len(no)) * 7919 % len(yes)]
+        A[no], B[no], I[no] = A[k], B[k], I[k]
+        return A, B, I
 
     def falls(self, rng):
         c = self.c

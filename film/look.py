@@ -197,7 +197,7 @@ def sun_at(t):
             a, b = math.radians(az), math.radians(el)
             return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), gold, e
     else:
-        k = s5(t, 142.0, 152.0)
+        k = s5(t, 141.85, 151.85)            # (its edge is at the person's feet at 148.8, at their head as they press the lamp)
         az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k - 0.53 * s5(t, 150.4, 155.0))
     a, b = math.radians(az), math.radians(el)
     return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), sun_rgb(t), e
@@ -230,20 +230,31 @@ def roof_at(t, bx, sd, dark=0.0):
     # light. While the story is there, the wall to its left (the bubble, the words) is in the shade.
     # (In the year the louvres keep still, or every edge of the light would go in jumps: the light
     # wanders, and over the tree they stand open as far as it goes.)
-    y, _ = year_at(t)
-    q = -0.980 if y > 0 else sd[0] / sd[2]
+    # (And after it they stay as they are: the sun goes down, and one edge of its light climbs up over the person,
+    # from the feet to the head, as they turn to the lamp.)
+    q = -0.980 if t > 131 else sd[0] / sd[2]
     x = bx - (28.5 + q * (H.ROOF - 8.6))            # (from the middle of the crown, along the light)
     gap = lambda a, b: np.clip((np.minimum(x - a, b - x) + 0.76) / 1.3, 0, 1)
     pat = np.maximum(pat, gap(-8.6, 6.0))
-    k = s5(t, 127.5, 131.0) * (1 - s5(t, 145.0, 149.4))
+    # (The new hall's first light goes to the person: two louvres more stand open. The sun is still coming
+    # round as they get up, so the edge of the light runs down over them, from the head to the feet, and
+    # comes to rest on the floor where they stand: their lit side before shade, their shaded side before light.)
+    k = 1 - s5(t, 99.6, 101.8)
+    if k > 0:
+        a, b = L.K("first", (-25.9, -21.0))
+        pat = np.maximum(pat, k * np.clip((np.minimum(bx - a, b - bx) + 0.76) / 1.3, 0, 1))
+    k = s5(t, 127.5, 131.0)
     if k > 0:
         want = np.zeros(n)
-        for a, b in ((-60.0, -41.0), (-34.0, -26.0), (-15.0, -12.6), (-8.6, 6.0), (12.0, 15.0), (22.0, 40.0)):
-            want = np.maximum(want, gap(a, b))
         a, b = (year_span()[i] for i in (0, 1))
+        # (The narrow one, a blade of sun on the wall beside the review, goes with the year: on the way back to the
+        # person the camera swings past that wall, and there should be one edge of light on it, not four.)
+        blade = ((-15.0, -12.6),) if t < (a + b) / 2 else ()
+        for q0, q1 in ((-71.3, -61.3), (-55.5, -50.3), (-34.0, -26.0), (-8.6, 6.0), (12.0, 15.0), (22.0, 40.0)) + blade:
+            want = np.maximum(want, gap(q0, q1))
         w = s5(t, a, a + 1.3) * (1 - s5(t, b - 1.3, b))
         far = SWING * (H.ROOF - 8.6)
-        want = lerp(want, np.maximum(np.where(np.abs(x - 6 - far / 2) < 9, 0, want), np.maximum(gap(-8.6, 6.0 + far), gap(22.0, 40.0))), w)
+        want = lerp(want, np.maximum(np.where((np.abs(x - 6 - far / 2) < 9) | (np.abs(x + 13.8) < 3), 0, want), np.maximum(gap(-8.6, 6.0 + far), gap(22.0, 40.0))), w)
         pat = lerp(pat, want, k)
     go = np.clip((t - (87.7 + 0.030 * np.abs(bx))) / 1.5, 0, 1)
     go = go * go * (3 - 2 * go)
@@ -261,8 +272,11 @@ def lamps_at(t):
     k = s5(t, 13.0, 15.2)
     up[1] = max(up[1], 3.6 * k)
     v[1] *= 1 + 1.9 * k
-    # (And the one to the left of the tray, behind the words about the night: the same.)
-    k = s5(t, 33.45, 35.4) * (1 - s5(t, 41.6, 44.6))
+    # (And the two that would pass behind the words about the night: up while the camera looks at the phone,
+    # down again while it is at the tray.)
+    k = s5(t, 27.1, 29.7) * (1 - s5(t, 41.6, 44.6))
+    up[2] = max(up[2], 3.0 * k)
+    v[2] *= 1 + 1.1 * k
     up[3] = max(up[3], 7.6 * k)
     v[3] *= 1 + 2.4 * k
     return v, up

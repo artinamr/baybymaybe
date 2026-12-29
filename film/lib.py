@@ -166,9 +166,114 @@ def slab(name, w, h, d, r=0.05, bevel=0.012, seg=8, bseg=4, crown=0.0, mats=(), 
     return me
 
 
+def fair(P, closed=True, hard=47.0, turn=3.0, long=3.0, most=24, axis=False):
+    """
+    A line of points made round where it means to be round. The points stay where they are; between them it follows
+    the curve they stand for. Where it turns by more than `hard` degrees at once there is a corner, and it stays one;
+    a piece much longer than its neighbour is a straight one, and the neighbour (a chamfer, say) is bent to meet it.
+    `turn`: about how much it may turn from one new point to the next. `axis`: the first column is a radius, and a
+    dome meets the axis level.
+    """
+    P = np.asarray(P, float)
+    keep = np.linalg.norm(P - np.roll(P, 1, 0), axis=1) > 1e-7
+    if not closed:
+        keep[0] = True
+    P = P[keep]
+    n = len(P)
+    if n < 4:
+        return P
+    ang = lambda v: math.atan2(v[1], v[0])
+    wrap = lambda a: (a + math.pi) % (2 * math.pi) - math.pi
+    D = np.roll(P, -1, 0) - P
+    ln = np.maximum(np.linalg.norm(D, axis=1), 1e-12)
+    way = np.arctan2(D[:, 1], D[:, 0])
+    into, out = [None] * n, [None] * n          # the line's way as it comes to each point, and as it leaves it (None: whatever the piece likes)
+    for i in range(n):
+        if not closed and i in (0, n - 1):
+            continue
+        a, b, la, lb = way[i - 1], way[i], ln[i - 1], ln[i]
+        th = wrap(b - a)
+        if abs(th) > math.radians(hard):
+            continue
+        if la > long * lb:
+            t = a
+        elif lb > long * la:
+            t = b
+        else:
+            t = a + th * la / (la + lb)
+        into[i] = out[i] = t
+    top = np.abs(P[:, 0]).max()
+    res = []
+    for i in range(n if closed else n - 1):
+        j = (i + 1) % n
+        res.append(P[i])
+        w = way[i]
+        a = None if out[i] is None else wrap(w - out[i])         # how far it bends from here to the straight way ...
+        b = None if into[j] is None else wrap(into[j] - w)       # ... and from there to the way it leaves
+        if axis and not closed:
+            level = 0.0 if D[i][0] > 0 else math.pi
+            if i == 0 and P[0, 0] < 0.01 * top and abs(wrap(w - level)) < 0.6:
+                a = wrap(w - level)
+            if j == n - 1 and P[j, 0] < 0.01 * top and abs(wrap(level - w)) < 0.6:
+                b = wrap(level - w)
+        if a is None and b is None:
+            continue
+        # (At a corner a curve just ends, bent as it was; at the end of an open line it runs out straight.)
+        ends = not closed and (i == 0 or j == n - 1)
+        a, b = (b * (0.5 if ends else 1) if a is None else a), (a * (0.5 if ends else 1) if b is None else b)
+        k = min(most, int(math.ceil((abs(a) + abs(b)) / math.radians(turn))))
+        if k < 2 or abs(a) + abs(b) < math.radians(0.8):
+            continue
+        q = max((abs(a) + abs(b)) / 2, 1e-6)
+        h = ln[i] * (2 / 3) * math.tan(q / 2) / math.sin(q)
+        p0, p3 = P[i], P[j]
+        p1 = p0 + h * np.array([math.cos(w - a), math.sin(w - a)])
+        p2 = p3 - h * np.array([math.cos(w + b), math.sin(w + b)])
+        for u in np.arange(1, k) / k:
+            v = 1 - u
+            res.append(v * v * v * p0 + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3)
+    if not closed:
+        res.append(P[-1])
+    res = np.array(res)
+    if axis:
+        res[:, 0] = np.maximum(res[:, 0], 0.0)
+    return res
+
+
+def fillet(P, r, seg=8, hard=47.0):
+    """A closed outline with every real corner (turning more than `hard` degrees) rounded to the radius r, as a casting's are."""
+    P = np.asarray(P, float)
+    out = []
+    for i in range(len(P)):
+        a, p, b = P[i - 1], P[i], P[(i + 1) % len(P)]
+        u, v = a - p, b - p
+        lu, lv = np.linalg.norm(u), np.linalg.norm(v)
+        if min(lu, lv) < 1e-9:
+            continue
+        u, v = u / lu, v / lv
+        turn = math.pi - math.acos(np.clip(u @ v, -1, 1))
+        if turn < math.radians(hard):
+            out.append(p)
+            continue
+        k = math.tan(turn / 2)
+        d = min(r * k, 0.45 * lu, 0.45 * lv)
+        w = (u + v) / np.linalg.norm(u + v)
+        c = p + w * (d / k) / math.cos(turn / 2)
+        x, y = p + u * d - c, p + v * d - c
+        for t in np.linspace(0, 1, seg + 1):
+            out.append(c + (x * math.sin((1 - t) * turn) + y * math.sin(t * turn)) / math.sin(turn) if turn < 3.1 else p)
+    return np.array(out)
+
+
 def lathe(name, prof, seg=48, axis="Z", mats=(), caps=False, smooth=True):
-    """Spin a profile [(radius, height)...] round an axis."""
+    """Spin a profile [(radius, height)...] round an axis. (A smooth one is made round: its profile and its girth.)"""
     prof = np.asarray(prof, dtype=float)
+    if K("fair", 1.0):
+        if smooth:
+            prof = fair(prof, False, axis=True)
+            seg = max(48, round(seg * 1.35))
+        elif seg == 6:       # (a hexagon keeps its six sides; only what is turned off them is round)
+            prof = fair(prof, False, turn=6.0, axis=True)
     a = np.linspace(0, 2 * np.pi, seg, endpoint=False)
     c, s = np.cos(a), np.sin(a)
     m = len(prof)
@@ -221,6 +326,9 @@ def tube(name, path, radius, seg=12, closed=False, mats=()):
 
 def extrude(name, outline, depth, bevel=0.0, bseg=3, holes=(), mats=(), axis="Y", smooth=True):
     """A flat shape (outline in XZ, with holes) given a thickness along Y, its edges rounded."""
+    if smooth and K("fair", 1.0):
+        outline, holes = fair(outline), [fair(h) for h in holes]
+        bseg = max(bseg, 4)
     cu = bpy.data.curves.new(name, "CURVE")
     cu.dimensions = "2D"
     cu.fill_mode = "BOTH"
@@ -259,6 +367,43 @@ def autosmooth(me, deg=30):
     """Smooth shading with hard edges past an angle (as custom normals, so no modifier is needed)."""
     me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), dtype=bool))
     me.set_sharp_from_angle(angle=math.radians(deg))
+
+
+def shade(names):
+    """
+    FLAT FACES FLAT, EDGES ROUND. Where a small rounded edge meets a big flat face the face wins: it stays level
+    right up to the edge, so a reflection runs over it as straight as over a machined one (weighted normals).
+    Done once, for every mesh in these collections that has no shading of its own. Says how many.
+    """
+    if not K("flats", 1.0):
+        return 0
+    todo = {}
+    for n in names:
+        c = bpy.data.collections.get(n)
+        for ob in c.all_objects if c else ():
+            me = ob.data if ob.type == "MESH" else None
+            if me is not None and me.name not in todo and "custom_normal" not in me.attributes and not ob.modifiers and len(me.polygons) > 1:
+                todo[me.name] = me
+    tmp = collection("shade.tmp")
+    obs = []
+    for me in todo.values():
+        o = link(bpy.data.objects.new("shade.tmp", me), tmp)
+        w = o.modifiers.new("w", "WEIGHTED_NORMAL")
+        w.keep_sharp, w.mode, w.weight = True, "FACE_AREA_WITH_ANGLE", 50
+        obs.append(o)
+    dg = bpy.context.evaluated_depsgraph_get()
+    N = []
+    for o in obs:
+        n = np.empty(len(o.data.loops) * 3, np.float32)
+        o.evaluated_get(dg).data.corner_normals.foreach_get("vector", n)
+        N.append((o.data, n))
+    for o in obs:
+        bpy.data.objects.remove(o)
+    bpy.data.collections.remove(tmp)
+    for me, n in N:
+        me.attributes.new("custom_normal", "FLOAT_VECTOR", "CORNER").data.foreach_set("vector", n)
+        me.update()
+    return len(N)
 
 
 def box(name, sx, sy, sz, bevel=0.0, seg=3, mats=()):
@@ -912,7 +1057,7 @@ def sweep(name, path, profile, y=0.0, step=0.25, mats=(), hard=35, caps=True):
     acc = 0.0
     for i in range(1, len(path.s)):
         acc = path.s[i] - path.s[keep[-1]]
-        if np.dot(last, path.t[i]) < math.cos(math.radians(2.2)) or acc > max(step, 4.0) or i == len(path.s) - 1:
+        if np.dot(last, path.t[i]) < math.cos(math.radians(0.45)) or acc > max(step, 4.0) or i == len(path.s) - 1:
             keep.append(i)
             last = path.t[i]
     P, Tn = path.p[keep], path.t[keep]

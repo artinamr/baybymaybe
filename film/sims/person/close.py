@@ -36,8 +36,8 @@ print("person from", P.__file__, flush=True)
 s0 = time.time()
 L.reset()
 w = WD.World(tuple(A.get("parts", "hall,board,person").split(",")))
+sys.path.append("C:/Nerodyn/story-film/person/dev")
 if "mat" in A:
-    sys.path.insert(0, "C:/Nerodyn/story-film/person/dev")
     import mats_try
     mats_try.apply(w.person, A["mat"])
 sc = L.cycles((W, H), SPP, threshold=float(A.get("thr", 0.03)), device="CPU")
@@ -96,7 +96,11 @@ class Take(Raw):
 
 
 RAWS = A["raw"].split(",") if "raw" in A else [None]
-for s, raw in [(s, r) for r in RAWS for s in A["shots"].split(",")]:
+MATS = A["mats"].split(",") if "mats" in A else [None]          # (several surfaces one after the other, each picture named after its own)
+for s, raw, mat in [(s, r, m) for m in MATS for r in RAWS for s in A["shots"].split(",")]:
+    if mat:
+        import mats_try
+        mats_try.apply(w.person, mat)
     if raw:
         w.person.folds = Raw(raw)
     ts, what = s.split("@")
@@ -121,7 +125,7 @@ for s, raw in [(s, r) for r in RAWS for s in A["shots"].split(",")]:
     r = sc.render
     r.use_border, r.use_crop_to_border = True, False
     r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = x0, x1, 1 - y1, 1 - y0
-    name = (os.path.basename(os.path.dirname(raw)) + "-" if raw else "") + f"{ts.replace('.', '_').replace('-', 'n')}-{what.replace(':', '_')}"
+    name = (os.path.basename(os.path.dirname(raw)) + "-" if raw else "") + f"{ts.replace('.', '_').replace('-', 'n')}-{what.replace(':', '_')}" + (f"-{mat.replace(':', '_')}" if mat else "")
     exr = os.path.join(OUT, name + ".exr")
     r.filepath = exr
     bpy.ops.render.render(write_still=True)

@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 29 December 2026, 01:15 (NZ), stopped for the night: no server is running.
+Kept up to date at every stop. Last written: 29 December 2026, 17:40 (NZ), in the middle of the day's work.
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## What this is
@@ -34,7 +34,7 @@ nothing in the page has to change.
 
 ## Start it and look at it
 
-After the laptop was off, no server is running. In Git Bash or PowerShell:
+After the laptop was off no server is running (while the day's work goes on, 3140, 3147 and 3149 are). In Git Bash or PowerShell:
 
     cd C:/Nerodyn/wt/story
     node tools/qa/serve.mjs C:/Nerodyn/story-film/player/demo5 3140 --over C:/Nerodyn/wt/story/public
@@ -49,9 +49,11 @@ The other servers, for the checks: `bash C:/Nerodyn/story-film/player/serve.sh <
 | Port | Shows |
 |---|---|
 | 3140 | what the coordinator looks at: the last build that passed, with m2 |
+| 3141 | the FINAL film as it comes in, the preview in its holes (`final/arrive.sh`), in the build of 3140 |
 | 3145 | the newest build (`demo4`) with a test film that has the sharp stills |
 | 3146 | the newest build with the numbered stand-in film, 60 a second (for measuring) |
 | 3147 | the newest build with m2 |
+| 3149 | the newest build with m2 at 30 a second and the newest stretch from the farm in it (g1, later g2) |
 | 3144, 3148 | the player alone, straight from its TypeScript, no build needed |
 
 From nothing but the git branch (another machine):
@@ -80,17 +82,40 @@ A preview from the farm (names as in m2; three to four minutes):
     python -B C:/Nerodyn/story-film/player/m2/link.py
     bash C:/Nerodyn/story-film/player/m2/enc.sh
 
-It lands in `player/m2/site/story` (port 3147). To show it on 3140, copy
+It lands in `player/m2/site/story` (port 3147). Newer stretches at 30 a second (a folder
+with `c/` and `z/`, its pictures hard-linked from the farm) go over it with
+
+    python -B C:/Nerodyn/story-film/player/g1/link30.py <folder first ...>
+    bash C:/Nerodyn/story-film/player/g1/enc.sh          (eight minutes; port 3149)
+
+To show a preview on 3140, copy
 `film`, `door` and `film.json` from there into `C:/Nerodyn/wt/story/public/story`.
 
-THE REAL FILM (about an hour for all four streams):
+THE REAL FILM, AS IT COMES IN (five days; run it after every arrival, as often as you like, it only works on what is new):
+
+    bash C:/Nerodyn/story-film/player/final/arrive.sh 60        (begins no new cell after 60 minutes)
+
+It takes the plates from `story-film/final/plates` (`00600.jxl` and `n04000.jxl`, sixteen bits, with the depth beside), the
+grade from the farm's `tools/develop.py`, and stands the newest preview (`FILL=<folder>`, now `farm/m2`) in the holes. A cell
+is 96 pictures (1.6 s); a cell whose plates are all there is developed once and encoded in every stream. Everything else keeps
+its files. What is made lies in `player/final/work` (keep it: it is days of work), the film in `player/final/site/story`:
+
+    bash C:/Nerodyn/story-film/player/serve.sh 3141             then http://127.0.0.1:3141/story/
+
+When it says 100% and `film.json` has no `drafts` any more, copy `film`, `door` and `film.json` from there into
+`C:/Nerodyn/wt/story/public/story`, take the three lines for `/public/story/` out of `.gitignore`, and commit the film once.
+Limits (the coordinator's, 29 December): no file over 25 MB (so that any free host takes it), all of `public/story` under
+about 400 MB (600 with a third size, 2560 by 1440, should that be worth it); if it is more, the H.264 is made smaller first.
+The encoder says both at the end.
+
+The same from finished pictures instead of plates (about an hour for all five streams):
 
     cd C:/Nerodyn/wt/story
     python tools/film/encode.py --fps 60 --frames DIR --depth DIR --way DIR --way-depth DIR --door DIR --rest DIR --meta C:/Nerodyn/story-film/film.meta.json --work DIR
 
-It writes `public/story/`. Then take the three lines for `/public/story/` out
-of `.gitignore` and commit the film once (about 280 MB). Which sharp stills are
-wanted, and their names: the same command with `--rests` added.
+Which sharp stills are
+wanted, and their names: the same command with `--rests` added (it needs `--frames` too), or, without any
+pictures, `python -B C:/Nerodyn/story-film/player/restlist.py`: 34 of them, confirmed by the coordinator.
 
 The checks, one at a time (a minute or less each; one browser at a time):
 
@@ -106,73 +131,106 @@ The checks, one at a time (a minute or less each; one browser at a time):
 
 ## Finished
 
-- The player with everything the brief asked for: two codecs in two sizes, a
-  lighter film for small windows and slow lines, posters that stand in at once,
+- The player with everything the brief asked for: three codecs (AV1 and HEVC with
+  ten bits, H.264 with eight), two sizes, a lighter film for small windows and slow lines, posters that stand in at once,
   cross-fades between two pictures, depth under the pointer, the light in the
   hand, dust, dither, the slow drift at a rest, sharp stills on big screens,
   hover labels, a plain `<video>` where the browser can do no better, the
   transcript where nothing works.
 - The start screen with the lamp that hangs from the pointer (65 pictures),
   and the way in of four seconds.
-- All card times the coordinator gave, up to his message about "Let go of the
-  wheel." and "What it can't answer" at the lower left. Every card stands long
-  enough to be read when the film plays itself (4.79 minutes in all).
+- The words as approved on 29 December (15 changes taken, "Get a quote" on the
+  phone), all card times, all rests (34 stills). Every card stands long enough
+  to be read when the film plays itself (4.81 minutes in all).
+- The film opens by itself: the way in runs on to the first composed frame,
+  then a thread of light says "Scroll". Pause stands on that very picture.
+- The sound of a year going by, in step with the tree in the picture.
+- The click on "Start" does next to nothing now, and nothing is drawn for the
+  first time while the film runs: all of it is rehearsed behind the start
+  screen, unseen (`run.ts` `rehearse`).
 - The score: heard over its own pad now, timed to m2's pictures, made ready
   behind the door so that the click on "Start" doesn't hold the page up.
 - The encoder, its document, the checks.
-- m2 on 3140, with the newest build (29 December, 00:31).
+- m2 on 3140, with the build of 29 December, 00:31 (commit c0bda63). The newest build is on 3147.
 
-## Exactly where it stopped (29 December, 01:15)
+## Exactly where it stands (29 December, 17:40)
 
-The code on `story/film` is whole: it builds, the units pass, nothing is half
-changed. Build `demo4`/`demo5` is commit c0bda63 (one card stands 0.02 screens
-later in the code since: 88430a9). Two things were begun and are not in the code:
+Ten bits (the coordinator's question of 15:00): yes. Straight from the
+sixteen-bit plates the dark slopes keep a step of 0.20 of 255 in AV1 and 0.23
+in HEVC, against 0.43 to 0.48 with eight bits, for the same bytes. This laptop's
+chip decodes HEVC with ten bits at 430 pictures a second, AV1 not at all (the
+processor does 240); so three streams: AV1 where the card decodes it, HEVC on
+the others, H.264 for everything else. On this laptop the page now plays HEVC.
+- Chrome and Edge take a 256th off every ten-bit picture that comes from the
+  card (white arrives as 253, 254, 253). The player measures it on the grey
+  depth picture and puts it back (`picture.ts` `mend`; `harness/mend.mjs`,
+  `ten/patches.mjs` show it).
+- What the processor decodes comes over as planes, all ten bits (`decode.ts`).
 
-1. **The work at the start, cut into small pieces.** To give the browser the
-   room's echo takes 42 ms at one go (170 to 290 ms on a processor four times
-   slower), and the start screen's lamp stands for that long. The change is
-   written but NOT RUN: `player/todo-166-echo.py` (in git: `workshop/`). It cuts
-   the echo to the 3.1 s that are heard, in two pieces of 13 ms, and does them,
-   and the making of the sound's context, at the moments the lamp turns, when
-   nothing moves. Run it once, then tsc, `film-units`, `film-sound`, `door`.
-   Also found (`harness/clicktrace.mjs`): the click on "Start" is 104 ms of work
-   at a fourth of the speed (26 here), a third of it the scroll library being
-   made (`clock.start`, `new Lenis`) and two forced layouts. Make Lenis behind
-   the door, stopped; read before writing; set `data-st-in` last.
-2. **The sound of the year** (only thought out): one table in `script.ts` with
-   the second each season begins. Summer: cicadas (noise round 4.8 and 7.4 kHz,
-   pulsing 29 times a second). Autumn: a gust, and leaves as dry small clicks
-   going left to right. Winter: low wind, thin rain, the pad's filter nearly
-   shut. Spring: a few bird calls (short gliding tones). Under them four chords
-   that come home (F, D minor, B flat minor, C, F), and twelve bells, one a
-   month, falling in autumn, rising in spring, the last where the year is round.
-   Everything follows the film's own seconds, so it runs back too; no random
-   bells of the kept customers during it.
+The encoder goes on stretch by stretch (`final/arrive.sh`, above). Tried on
+made-up plates (`player/p1`, `p1/enc.sh`) and on plates that carry their own
+number (`player/p2`): picture and depth stay together.
 
-The score as it is: 30 and more events 4 to 42 dB clear of what they come out
-of, -24.9 LUFS on average, peak -1.8 dB (`film-sound.mjs`, all pass). It could
-be 3 to 5 dB louder (`master`, 0.9 in `heard` and `update`).
+The plain video for old browsers is made of the finished stream now, in two
+passes, to a weight of 23.5 MB; nothing else was over 2.
 
-What the coordinator decided on the list: he mends in the film the badge (57
-until 83.0), the chosen time (goes as one piece), the board at 69.3 (whole or
-blank), 3% more room at 42 s (the two lines stay), the year without flashes (at
-most one slow dark and light a second of film), the plate at 49.4 s; the start
-screen and the way in get one grade when both are drawn for good.
+The line under a title breaks where a sentence ends (`Sentences` in
+`StoryFilm.tsx`, `.st-s`), and in a window wider than the film the titles go by
+its height (`--title` in `story.css`).
+
+The plates of the final film are kept as large as they are drawn, 2880 by 1620
+(`.jxl`, about 2 MB each), and the encoder takes them in (18:10): developed at
+their own size, twelve rows at a time (1.4 s a plate, 0.73 with three threads,
+420 MB in all), made smaller after with the coordinator's kernel (bicubic, B 0.2
+and C 0.4: 0.001 of 255 from his own `comp.smaller`), and a cell is only done
+when the three plates on either side of it are there too, because `read16` of
+the farm's `develop.py` holds a plate's light still against those (tried:
+`player/p2/near.py`; picture and depth in step in 96 of 96: `p2/enc.sh`). The
+34 sharp stills are the plates themselves and come with their cell; the start
+screen's 65 pictures come from `final/door` once all of them are there.
+
+Still open, a question of the coordinator's to measure on the first real
+stretches (17.0, 106.4 and 131.5 s, 40 pictures each): is a third size of 2560
+by 1440 worth its weight, for canvases wider than about 2100 pixels? (HEVC
+alone would do at that size: every card that decodes AV1 decodes HEVC as well.)
+
+The words in other windows: a window near the film's own shape now loses its
+margin evenly as long as it is small, and only goes over to the focus as more
+is lost (`picture.ts` `frameUp`): before, at 1024 by 640, the picture went all
+the way to one side and the speech bubble touched the words.
+
+The day before that: `farm/g2` (90 to 160 s at 30 a second, port 3149) judged:
+- Flashes (`m2/flash2.py <folder> 30`, in real seconds, at the page's true
+  speeds from `m2/played.mjs`): no part of the day flashes as a whole. What
+  flickered point by point at 142.3 and 148 s has been changed in the film.
+- Every card's ground set for the day (`ground` in `timeline.ts`); titles 6.4 to
+  1 or more, lines 6.9 or more, at 1440 by 810. The night's were measured
+  without any ground (`harness/ground.mjs`): once the lamps 2 and 3 are up (in
+  the next preview) "Sam's message" can go from 0.67 to about 0.4, "Your
+  website" perhaps lower too.
+- One edge of evening sun climbs over the person from 148.8 (feet) to 150.4 s
+  (face), as they press the lamp: a chord goes up with it (`LAST_SUN` in
+  `script.ts`, `sunlight` in `audio.ts`, a check in `film-sound.mjs`).
+
+Coming from the coordinator at about 20:00: `farm/p3`, a new preview of the
+whole film (30 a second, 640 wide, depth; `player/p3/link.py`, `p3/enc.sh`) with the lamps up, the sun's new times and the new
+line rising as one long bow (92.9 to 97.2 s; the thread of light and its sound
+stay as they are). Then: flashes, all grounds, the sounds against the events,
+the scene descriptions, the sunset at 155.5 s; and it becomes the filler.
 
 ## Half done
 
-- **The whole run of checks on the newest build.** Done on it: units, rests,
-  door, sound, words where cards moved, axe (0 violations at 1440 and 390).
-  Passed on the build before it, still to run again: scroll, jumps, first,
-  fall, alive, black, lean, still.
-- `docs/STORY.md` does not yet say: how the sound is made ready, the new mix,
-  `film-sound.mjs`, the card at the lower left, the board's wave.
+- The whole run of checks on the newest build. Done on it: units, opens, the
+  first five screens of a first visit, rests, first, fall, alive, black, lean,
+  `story.mjs` 1 to 3. Door, scroll and jumps too, on a
+  quiet machine at 13:55. Still to run: still, axe, the whole score, and all of
+  it once more on the last build.
+- Not looked at again since the last changes: the reminder's card at small
+  windows, the platform card on a phone.
 
 ## Still wrong
 
 In the player:
-- On a processor four times slower than this one, 9 to 17 frames are lost in
-  the second after "Start" (none to 7 on this laptop).
 - Under a very full machine (Blender drawing) the browser itself drops frames;
   nothing in the player's hands was found for it.
 
@@ -183,17 +241,18 @@ that flickers from 57 to 58 for one picture each time an email lands (77 to
 lamp's picture and the way in's first one in two different grades, the year
 going by in hard flickers of light (138 to 140 s).
 
-## The next five steps
+## The next steps
 
-1. The start's work in small pieces: run `todo-166-echo.py`, Lenis behind the
-   door, check (`door`, `film-sound`, `harness/clicksound.mjs` with `CPU=4`).
-2. The sound of the year, with its times in one table, and a check that each
-   season is heard; then the loudness.
-3. A new build (`rebuild.sh`), all checks on it one after another, then 3140.
-4. `docs/STORY.md` and `tools/qa/README.md` brought up to date.
-5. The next preview as soon as it is there: encode, the words over the new
-   pictures (the bright half gets darker: measure every ground there again), the
-   sound against the new times, `m2/flash.py` over the year.
+1. The new preview when it comes: the list above; then `FILL=` for `arrive.sh`.
+2. The quality of the three streams (`SETTLED` in `encode.py`) chosen by eye on
+   the first real pictures in a row, against the weights (AV1 70, HEVC 90,
+   H.264 about 100 MB for the whole film).
+3. All checks one after another on the newest build, on a quiet machine; then
+   that build on 3140 and 3141.
+4. `arrive.sh` after every arrival (the lamp's 65 pictures from `final/door`, or
+   wherever `DOOR=` says, with `plates:` in front if they are plates).
+5. The film into `public/story`, `.gitignore`, the commit, the last checks, the
+   last report to the coordinator.
 
 ## Rules that hold
 
@@ -209,7 +268,8 @@ going by in hard flickers of light (138 to 140 s).
 
 ## Traps that cost time
 
-- `python -` with a here-document hangs in this shell. Write a file, run it.
+- `python -` with a here-document hangs in this shell, always. Write a file, run it.
+- When memory runs out (Blender holds up to 16 GB of the 37 there are) a build fails half way and says so only in `player/build.log`; `demo4` then stays the old one. Look at its time (`stat demo4/story/index.html`).
 - Paths that begin with `/` as an argument need `MSYS_NO_PATHCONV=1` in Git Bash.
 - `encode.py` writes to `public/story` unless `--out` says otherwise: always say so for a test.
 - `tools/meta.py` in the film's own tools writes to whatever its first argument is. Don't try it out.
@@ -234,7 +294,15 @@ going by in hard flickers of light (138 to 140 s).
 | `rebuild.sh`, `serve.sh`, `save.sh` | build, servers, copy into git |
 | `m2/link.py`, `m2/enc.sh` | a preview from the farm, encoded |
 | `m2/sheet.py`, `m2/strip.py`, `m2/crops.py` | the preview's pictures side by side, with their times |
-| `m2/blinks.py`, `m2/flash.py` | what shows for one single picture; whether light flashes more than is safe |
+| `m2/blinks.py`, `m2/flash.py`, `m2/flash2.py` | what shows for one single picture; whether light flashes more than is safe (the second in real seconds, as played and as scrolled) |
+| `g1/take.py`, `g1/look.py`, `g1/wavestrip.py`, `g1/strips.py` | a farm folder into the preview; its pictures side by side; something that travels; how light it is behind the bar and the words |
+| `g1/link30.py`, `g1/enc.sh`, `g1/slit.py`, `g1/sunmodel.py` | newer stretches into the preview; the year as one picture; the sun's way reckoned |
+| `harness/firstpaint.mjs`, `joingpu.mjs`, `layers.mjs`, `painted.mjs` | what a browser has to learn to draw on a first visit, where, and which layer it is |
+| `harness/watch.mjs`, `opening.mjs`, `walk.mjs` | the film playing itself; its pace at the start; the page as a stranger sees it |
+| `restlist.py` | the 34 stills, to the millisecond |
+| `final/arrive.sh` | the final film as it comes in |
+| `ten/patches.*`, `ten/upload.mjs`, `ten/hold.mjs`, `ten/plates.py` | ten bits: do colours arrive as they were, how fast; made-up plates |
+| `harness/streams.py`, `codecs.*`, `mend.mjs` | the three streams against each other and their source, in files and on the page |
 | `harness/page.mjs` | screenshots of the page at places in the film |
 | `harness/ground.mjs` | how dark the soft ground behind a card must be |
 | `harness/ceiling.mjs`, `present.mjs`, `longgaps.mjs`, `thin.mjs` | where time goes while scrolling |

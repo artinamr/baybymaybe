@@ -62,6 +62,19 @@ jobs:
           rm -f b.pkg b.dmg
           P=python3; command -v python3 >/dev/null || P=python
           $P film/fetch.py assets
+      - uses: actions/cache@v4
+        id: ff
+        if: contains(needs.plan.outputs.args, 'pack=1') && runner.os == 'Windows'
+        with:
+          path: ff
+          key: ff-${{ matrix.os }}-n8.1-1
+      - name: Get the packer
+        if: contains(needs.plan.outputs.args, 'pack=1') && runner.os == 'Windows' && steps.ff.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          curl -L --fail --retry 4 -sS -o ff.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-winarm64-gpl-8.1.zip
+          mkdir -p ff && 7z e ff.zip -off -r -y -bso0 -bsp0 ffmpeg.exe && rm -f ff.zip
+          ls -la ff
       - name: Libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 libice6 > /dev/null
@@ -69,6 +82,7 @@ jobs:
         shell: bash
         env:
           FILM_STRICT: "1"
+          FFMPEG: ${{ github.workspace }}/ff/ffmpeg.exe
         run: |
           case "$RUNNER_OS" in Windows) BL=blender/blender.exe ;; macOS) BL=blender/Blender.app/Contents/MacOS/Blender ;; *) BL=blender/blender ;; esac
           "$BL" -b --factory-startup -noaudio --python-exit-code 1 -P film/shot.py -- out=out deal=${{ matrix.i }}/${{ matrix.n }} ${{ needs.plan.outputs.args }} 2>&1 | grep -vE "^(Fra:|Saved|Time:|$)" | tail -60
@@ -78,5 +92,5 @@ jobs:
         with:
           name: ${{ needs.plan.outputs.id }}-${{ matrix.i }}
           path: out
-          retention-days: 10
+          retention-days: 30
           compression-level: 0

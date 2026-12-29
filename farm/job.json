@@ -1,8 +1,8 @@
 {
- "id": "F01",
- "shards": 2,
+ "id": "k1",
+ "shards": 1,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 most=318 plan=film/now.txt"
+ "args": "w=1920 spp=3 ss=1.5 plates=1 z=1 full=1 pack=1 times=6.5,139.2,110.816667"
 }

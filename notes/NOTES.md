@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 01:00 NZDT)
+# The story film: how to come back to it (kept up to date; last change 29 Dec 2026, 17:00 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -16,7 +16,7 @@ Never bring back: marbles, roller coasters, wires or rings in the air, the town,
 |---|---|
 | The film's source (Blender in Python), its tools | `C:\Nerodyn\wt\farm`, branch `farm/film` (online too) |
 | The player and the page | `C:\Nerodyn\wt\story`, branch `story/film` (online too) |
-| The checkout the final drawing runs from | `C:\Nerodyn\wt\final`, branch `farm/final` (bring up to date with `git merge --ff-only farm/film` before use; a push of `farm/job.json` there starts machines) |
+| The checkout the final drawing runs from | `C:\Nerodyn\wt\final`, branch `farm/final` (bring up to date with `git merge farm/film` before use, farm/film's side of `farm/job.json`; a push of `farm/job.json` there starts machines) |
 | Pictures back from the machines | `C:\Nerodyn\story-film\farm\<job>` |
 | Pictures drawn on the laptop | `C:\Nerodyn\story-film\out\<folder>` |
 | The person's workshop (body, clothes, movements) | `C:\Nerodyn\story-film\person` (how: `save\person.md`) |
@@ -28,18 +28,20 @@ The live site is published by every push to `master`. Nothing of the new film is
 
 ## To start again after the laptop was off
 1. `cd C:\Nerodyn\wt\farm`, `git status`, `git log --oneline -5`. Same in `C:\Nerodyn\wt\story`.
-2. Machines: `gh run list --repo artinamr/baybymaybe --limit 5`. A finished job comes back with `python tools/farm.py get <job>` (results are kept online for 10 days). Which jobs are out: see "Out now" below.
+2. Machines: `gh run list --repo artinamr/baybymaybe --limit 5`. A finished job comes back with `python tools/farm.py get <job>` (results are kept online for 10 days). Which jobs are out: `ls C:/Nerodyn/story-film/farm` against the runs online.
 3. The player with the newest preview: see `save\player.md` (it used to stand at http://127.0.0.1:3140/story/).
 4. The two helpers (player, person) end when the session ends; their files `save\player.md` and `save\person.md` say how to carry on.
-5. Then "Where it stands" and "Next" below.
+5. Start `python tools/save.py --auto 15` again in the background, ask the app to keep the laptop awake. Then "Where it stands" below.
 Save again with `python tools/save.py` (laptop and online; it never touches master).
 
 ## How a picture is made
 - `python tools/bl.py film/shot.py -- out=<absolute folder> times=<seconds,...> w=960 spp=12` (tools/bl.py is the ONLY way to run Blender here: two at once at most). Add `plates=1 z=1` for log plates and depth (then `python tools/develop.py <plates> <out>`), `ss=1.5` to draw larger and shrink, `part=x0,y0,x1,y1` for a piece, `cams=<ms>@ex,ey,ez,ax,ay,az,fov` to try a framing, `try=sky:7000/bg:1.4` to try numbers (`L.K(name, value)` in the code). Times before the start are negative: `-1.7`.
 - On the free machines: `python tools/farm.py send <new id> <machines> "<shot.py arguments>"` (commits and pushes farm/film), then `python tools/farm.py get <id>`. Ten machines at a time, to be gentle.
-- Final quality: `w=1920 spp=14 ss=1.5 plates=1 z=1` (drawn at 2880, made smaller after the film curve); about 6.5 minutes a picture on a machine. All of it: 9,601 film frames (0..9600, sixty a second) + 240 of the way in (t -4..0) + 65 of the start screen (`door=0:65`) + about 35 resting stills at 2880 = about 1,100 machine-hours, 4.5 to 5 days at ten machines.
-- The driver of the final drawing: `tools/rollout.py` (`state | step | again a b`), order in `story-film/final/order.txt`. Not used yet. Before the first run: `film/plan.txt` must become every number 0..9600.
-- After it: `tools/steady.py` (halves the flicker) -> `tools/develop.py` (the grade) -> `tools/keep.py` (JPEG XL) -> the player's `tools/film/encode.py` with `film.meta.json` (`python tools/meta.py`, make it again at the end).
+- Final quality: `w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1`: drawn at 2880 x 1620 and KEPT that large (`full=1`), packed on the machine itself as JPEG XL (`pack=1`, film/pack.py: made, read back, compared; about 2 MB each); 7 to 8.7 minutes a picture on a machine. All of it: 9,601 film frames (0..9600, sixty a second) + 240 of the way in (t -4..0) + 65 of the start screen (`door=0:65`) = about 1,200 machine-hours, 5 days at ten machines. The 34 resting stills need no drawing of their own any more: they are the same plates.
+- The driver of the final drawing: `tools/rollout.py` (`state | step | again a b`), order in `story-film/final/order.txt`. Rehearsed on 29 Dec. Before the first real run: `film/plan.txt` must become every number 0..9600.
+- After it: `develop.read16(plate)` gives a plate already held against its three neighbours on either side (tools/steady.py, the flicker filter: nothing is written, no folder between), `develop.develop(...)` the grade; the player's `tools/film/encode.py` asks for both itself and makes the picture smaller after that. With `film.meta.json` (`python tools/meta.py`, make it again at the end).
+- Checks on the drawn pictures: `tools/pops.py <dir> fps=.. sheet=..` (anything that comes, goes or flashes in one picture), `tools/verify.py` (every final picture held against the preview of the whole film in farm/p3).
+- Disk: plates about 20 GB, the owner's jpgs about 9 GB. The machines' results also stay on GitHub for 30 days.
 
 ## The film
 A pure function of film time t, 160 s. P (screens of scroll) to t: 0 0, 2.4 14, 5 29, 7.8 44, 10.6 58, 12.8 68, 15 79, 18 98, 19.8 108, 21.8 120, 23.8 131, 25.8 143, 28 156, 29.6 160. By itself it plays at about 0.57 film seconds a second, with holds: 4.8 minutes.
@@ -47,44 +49,25 @@ Night (0 to 88): an old black factory; every tile is a customer's job; one with 
 The words are in the site's `content/story.ts` (unchanged but for one beat: "What it can't answer, it hands to you."). When each stands: `film/cards.py`; the player keeps the same. They stand at the upper left (the 3:12am one at the lower left).
 Where things are and when: `film/timeline.py`, `film/newline.py` (`B`), `film/storm.py`, `film/camera.py`.
 
-## Where it stands (29 Dec, 01:05)
-- Night half: finished in stills and in motion at preview quality, rich.
-- The whole film as a moving preview: job m2 (640 wide), in the player.
-- Judged at large size: the DAY HALF was too pale and flat beside the night. Being lifted now:
-  * done in the code, looks right: handmade glazed tiles (each its own white, each catching the light a little differently: mats._china), a cedar ceiling (mats TIMBER on the louvres), less sky so the shade is deeper. Tried with `try=sky:7000/bg:1.4`; these numbers are to be made the standard ones in look.py; the shade perhaps a little bluer in the grade.
-  * then: the sheets and speech bubbles as thicker, finer objects; the tray of stars under the second bubble is clumsy; sun on the person at 146 to 150; look at the band and posts of the new line close up.
-- Then every scene once more at full size (job r1), realism and the biggest moments, everything in motion, and only then the final drawing.
+## Where it stands (29 Dec, 18:20)
+- The film is complete from the way in to the sea, in stills and in motion. Job r2 (105 moments of the whole film at final quality, `farm/r2`, developed in `out/r2`) is back and EVERY picture has been judged at size: excellent; the owner has them as Round 2 in `C:\Nerodyn\Story film pictures`.
+- Mended because of r2 (not in r2's pictures; commits 97a6a78, 600b0c7, 20dc8ff, 4718b2b): lamps 2 and 3 clear of the words; the evening sun timed to the lamp; the line rises as one bow; the table's ring opens from its middle; a new photo on the phone with real hills and a deeper sky; the pale box on the evening floor (the mirror image of the fill light `ev.fill`: `visible_glossy = False`); the picked time "Wed 2pm" shines white (it was 2.8 to 1); **the violet is #5B3DF0 again by day** (`v` in newline.pose: 0.72 of the light by day, all of it by night and in the evening; the day's grade had moved since INDIGO was set).
+- The person's last set: published 16:16:39 (small natural steps to the lamp, 147.9 to 149.6). Their files stay as they are from now on.
+- Since then: the final plates are kept at 2880 x 1620 (compared at the size of a large screen: small print and gold lines are clearly crisper; same machine time), the player helper is asked to measure a third size of 2560 x 1440 for large screens; the tree lost one low limb whose tip hung like a violet ball behind the second bubble (film/sims/tree/trim.py; `off` in data/tree.npz; not yet in p3); the jump check over the whole film goes on in `out/jw` (compare with farm/j1 and j2: scratch newjolts.py; nothing new to 38 s but the flap board of the way in).
+- The person's LAST set: published 18:04:08 (the left hand nearer the wheel, only 81.104 to 84.408 s changed, proven bit for bit; seen and good; commit 1b1aa77). Nothing more is published there; p3 does not have it, the final frames do.
+- The packer works on the farm (job k1: three plates of 2880 x 1620 as jxl, 1.4 to 2.5 MB, right).
+- NEW, for the page: THE LAMP IN THE READER'S HAND can light a finished picture truly (tools/handlamp.py is the model, its head comment the recipe). It needs the "surfaces" of a picture (matt colour, shine, facing, roughness, nearness: `shot.py -- w=1440 ss=2 spp=2 g=1 plan=film/rests.txt`, 20 s a picture on a quiet laptop); all 34 rests are drawn into `C:/Nerodyn/story-film/surfaces/rests`. About 0.3 MB a rest as AVIF. The player helper has it as a job after the encoder: the night's 21 rests first; by day no lamp (they have let go). If it is worth having in motion, the night's surfaces are a few hours on the farm, at any time: they have no light in them, so they need not be drawn with the plates.
+- GOING ON: job p3 (run 52443513680, sent 16:46): the whole film as a moving preview, 640 wide, 8 samples, depth, 30 a second, -4 to 160 s, comes back to `farm/p3` at about 20:00.
+- NEXT: (1) watch p3 as strips with words, measure flashes and contrast, give it to the player; (2) jumps over everything (`tool=jolts`); (3) right after p3: three stretches of 40 real final frames at 60 a second (1020, 6384 and 7890 onwards; `film/s1.txt`) as job s1: `python tools/farm.py send s1 10 "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 plan=film/s1.txt"`, looked at in motion for shimmer, given to the player to measure the third size, then kept as the first final plates; (4) then the real drawing: farm/final brought up to date (its own commit "Film: F01" makes it a real merge: farm/film's side), all of `final/order.txt` (complete: first every twelfth picture of the whole film), `rollout.py step` again and again; the start screen (`door=0:65`) as a job of its own.
+- The samples: 14 at ss=1.5 is enough (true-size crops of the press, the heap, the tree and the evening floor are clean).
+- With the player helper: the encoder that reads the plates, the third stream (HEVC 10-bit beside AV1 10-bit and H.264), no file over 90 MB, all of `public/story` under 400 MB.
+- The final driver has been REHEARSED (6 pictures, 2 machines, everything arrived, developed, copied to the owner's folder, kept small); its pictures were taken out again. The first real run may be named F01 again like the rehearsal: check that the new one is fetched.
 
-### The tree (being built, 29 Dec)
-Meaning: where the old line dropped its customers on a heap (x 27.75, y 1.5) the new line bends back, and inside that bend a big jacaranda stands. Sam's tile is carried towards it all through the day half (it is in the picture, far away, from 100 s on, in full blossom, in the middle at 104.5 to 106). Its blossom is deep violet, near the brand's indigo, NEVER pale lavender. While Sam gives the stars it is in full blossom; then the year goes by in one great wide shot: petals fall, green, gold, bare, blossom again; then back in to the bubble.
-- Model: `assets/models/jacaranda_tree` (Poly Haven, CC0; z up after a turn; 24 x 19 x 19.3 m; trunk 230,112 triangles, branches 1,231,286 in 30,337 pieces, 60,378 leaves 0.15 to 0.75 m long, median 0.31). `film/sims/tree/parts.py` takes it apart into `C:/Nerodyn/story-film/tree/parts.npz` (every leaf's foot, way and flat side; the wood by pieces).
-- Place: scale 0.62 (12 m tall), trunk at about (28.2, 3.35), turned 105 degrees (then no stem is in the line's way, and the crown's left end is at x 22.6, right 33, front y -3.7, back 9.5; `turn.py`, `turnlook.py`). The line's bend moves out with it: newline.py X1 26.0 -> 27.5. What still crosses the jobs' way (z 2.85 to 4.15 along the loop) and the space before the second bubble (x 22 to 26, z 3.6 to 7.5, y below 3.9) is pruned, and whatever hangs on nothing afterwards goes too.
-- It stands in a low round bed with a kerb (that hides the floor's tiles under it: the storm and its physics stay as they are); it is there from t = 98.5 on (first seen at 99.6).
-- Blossom and leaves: real small shapes on the leaf places, three kinds of blossom, one fern-like leaf; no see-through cards. Petals fall as a pure function of t, and lie on the white floor.
-- The great wide shot: eye about (18, -20, 3.5), looking at (22, 3, 6.5), 55 to 58 degrees wide. Words at the upper left: nothing busy left of x = 22.
-- New times, to be tried: stars 132.9 to 134.7, thanks 135.1, the year 135.6 to about 139.2, reminder 139.3, booked 140.7, away by 142. Then `B` in newline.py, look.sun_at, the board's "ONE YEAR ON", cards.py, meta and the player's table all follow.
-- NO FLASHES: the light of the whole picture may go dark and light at most about once a second of film (the player's helper measured four to seven a second in m2 while the year goes by: over the safety limit for photosensitive people). The seasons do the counting, the sun moves smoothly.
+- IDEAS FOR THE END (cheap once the frames are there): a trailer of 30 to 45 s and the whole film as one file for the owner (social media, awards); the share card from a final picture.
 
-### Faults found by the player's helper in m2, to be mended in the film
-1. The year going by flashes (above).
-2. 113.4 to 113.7: when the reply is wiped, the chosen "Wed 2pm" loses its middle first and looks crossed out: it must go as one piece with the rest (newline.py `sink`, `on`, `left`).
-3. 77.27, 78.33, 79.47, 80.53, 81.67: the red badge says 58 for one single picture, then 57 again.
-4. 35.6 to 36.6: a lit lamp passes right behind the inbox title: move it for that stretch.
-5. 69.3 to 70.2: the board says "A YEAR..." cut by the top edge of the picture: all of it in the picture, or a blank board.
-6. 42 s: "Eleven others have gone." ends at the tray's left brass rod: about 3% more room on the left (camera).
-7. Start screen and way in must get the same grade (the way in was 1.6 times as light).
-8. 49.4: the last letter of the first press's plate still stands at the left edge (small).
-
-## Out now
-- r1: 47 moments of the whole film at final quality, log plates (how good, and how long one takes: about 7 minutes each). `python tools/farm.py get r1`.
-
-## STOPPED ON PURPOSE on 29 Dec 2026, about 01:00 NZDT (the owner switched the laptop off for the night). Going on:
-1. In the same conversation; the owner writes "continue". Read this file, then `save/player.md` and `save/person.md`.
-2. `git fetch` in C:/Nerodyn/wt/farm and C:/Nerodyn/wt/story: farm/film and story/film are the newest state (save/film and save/story are automatic copies of the folders, possibly half finished).
-3. Start again in the background: `python tools/save.py --auto 15` (from C:/Nerodyn/wt/farm) and `python tools/farm.py get r1` (the 47 full-quality moments: drawn online while the laptop was off, kept there 10 days, until about 7 January).
-4. Ask the owner once to keep the laptop plugged in, and ask the app to keep it awake.
-5. The two helpers (player, person) go on where their notes stop. If they can't be woken, start new ones with their notes as the brief.
-6. Then the next step: write `film/sims/tree/prune.py` (parts.npz -> film/data/tree.npz: turn 105 degrees, scale 0.62, cut what is in the jobs' way and before the bubble, drop what hangs on nothing, close the cuts, fewer triangles in trunk and limbs), then `film/tree.py`, then stills at 101, 105, 133.6, 137, 141 s.
+### Known and left as it is
+- Bars of light passing while the camera moves (99.7, 103.6 to 105.3, 106.8, 118.5, 131.4 s): counted point by point 4 to 5 changes a second, but as a whole under 3; they read as one movement.
+- Petals on the way out: nearest to the person 7 cm, none through them.
 
 ## Older notes that still hold
 - `film/flow.py` knows where every tile of the old line is at any moment; belts are closed loops; the in-tray empties while the page is stuck, then fills all night (127 emails), eleven slide off, Sam's comes out at the bottom at 9:13.
@@ -93,7 +76,7 @@ Meaning: where the old line dropped its customers on a heap (x 27.75, y 1.5) the
 - Sam's fall: number 081 of 160 real falls (tools/falls.py), in film/data/end.npz; `sam.clock(t)` is the simulation's time.
 - The storm: `film/sims/jostle.py` makes every tile within 15 m of the lens a body. Run again if the storm, the heaps or the camera between 86 and 97 s change: `python tools/bl.py tools/stormdump.py -- C:/Nerodyn/story-film/out/storm_in.npz`, then `python film/sims/jostle.py`.
 - Heaps are poured (sims/heap.py), the last seven come down for real (sims/ends.py), long drifts tools/under.py.
-- Grades (film/look.py): night 1.50/1.68/1.14; day cev -0.80, contrast 1.43, sat 1.18, cool shade (0.940,0.982,1.085). Indigo (0.2727,0.1386,1.6199) shows #5B3DF0 with it.
+- Grades: film/look.py (`_DAY` cev -0.18, contrast 1.34, sat 1.18, cool shade (0.880,0.972,1.150); `_LATE`; night 1.50/1.68/1.14). INDIGO (0.2727,0.1386,1.6199) at 0.6 to 0.72 of its light shows #5B3DF0 with the day's grade: change the grade and this must be looked at again.
 - `sample_clamp_direct` 12 by night, 5 by day (shot.py): no steps on edges before very bright things.
 - The evening's picture outside the door is toned by tools/eveningtone.py from out/evening_full.exr.
 - The second lamp goes up out of the picture at 13.0 to 15.2 (it hung behind words); the empty board wakes with a ripple of flaps from -1.75 to -0.35.

@@ -228,7 +228,7 @@ class Hall:
         # The surround: a heavy frame and the track it hangs from.
         for s in (-1, 1):
             L.obj("jamb", L.box("jamb", 0.42, 0.5, h + 0.3, 0.02, 2, [lac]), c).location = (s * (DOOR_W / 2 + 0.2), WALL_Y - 0.05, (h + 0.3) / 2)
-        L.obj("head", L.box("head", DOOR_W + 0.84, 0.55, 0.5, 0.02, 2, [lac]), c).location = (0, WALL_Y - 0.06, h + 0.25)
+        L.obj("head", L.box("head", DOOR_W + 0.84, 0.55, 0.5, 0.02, 2, [lac]), c).location = (0, WALL_Y - 0.06, h + 0.23)      # (2 cm lower than the wall over it: two faces in one place come out black)
         self.open_door(0)
 
     def open_door(self, k):

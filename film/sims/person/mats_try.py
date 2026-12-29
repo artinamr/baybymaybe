@@ -2,6 +2,7 @@
 Other ways for the figure's surface to look, tried on over the ones it has (close.py ... mat=a+b):
   skin   the head and hands as plaster that was finished by hand: a little uneven, patches a little more matt, a few pinholes
   cloth  a heavier weave that can be seen from two metres
+  sheenW:R  sheen of weight W and roughness R on shirt and trousers
   worn   the marks of a day's work: hems, knees, seat, pocket edges and boots a little greyed
 """
 import math
@@ -118,6 +119,8 @@ def boots():
     return m.done()
 
 
+
+
 def apply(person, what):
     what = what.split("+")
     if "skin" in what or "skin2" in what:
@@ -130,6 +133,33 @@ def apply(person, what):
             person.obs[n].data.materials[0] = k
     if "worn" in what:
         person.obs["boots"].data.materials[0] = boots()
+    if "norim" in what:
+        # without the line of light (person.py's own _rim)
+        for ob in person.obs.values():
+            nt = ob.data.materials[0].node_tree
+            for l in [l for l in nt.links if l.to_socket.name == "Emission Strength"]:
+                b = l.to_socket
+                nt.links.remove(l)
+                b.default_value = 0.0
+    for x in what:
+        if x.startswith("crease"):
+            # crease0.0007:0.10:0.15[:9:30] = the small creases: how deep, how wide, how much of them where the shirt is taut, how many a metre along and across
+            import lib as L
+            import person as PM
+            q = [float(q) for q in x[6:].split(":")]
+            PM.CREASE, PM.CREASE_WIDE, PM.CREASE_TAUT = q[:3]
+            if len(q) > 3:
+                PM.CREASE_LIE = (q[3], q[3], q[4])
+            k = person._cloth(L)
+            for n in ("cloth", "pockets"):
+                person.obs[n].data.materials[0] = k
+        if x.startswith("sheen"):
+            # sheen0.30:0.35 = shirt and trousers with that weight and roughness
+            wt, ro = (float(q) for q in x[5:].split(":"))
+            for n in ("cloth", "pockets"):
+                for b in person.obs[n].data.materials[0].node_tree.nodes:
+                    if b.type == "BSDF_PRINCIPLED":
+                        b.inputs["Sheen Weight"].default_value, b.inputs["Sheen Roughness"].default_value = wt, ro
     if "edge" in what:
         # a soft fuzz that takes the light of whatever stands behind them
         for ob in person.obs.values():

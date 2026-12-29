@@ -56,7 +56,7 @@ def leg_mesh(h, spread=0.62, w=0.34, slot=0.0):
     if top - arch_h - 0.17 > 0.12:
         uu = zz / h
         xi = np.maximum(w + (spread - w) * (1 - uu) ** 2.1 - 0.11, 0.03) * np.sin(np.linspace(0.35, math.pi - 0.35, 14)) ** 0.35
-        holes = [np.concatenate([np.stack([xi, zz], 1), np.stack([-xi[::-1], zz[::-1]], 1)])[::-1]]
+        holes = [L.fillet(np.concatenate([np.stack([xi, zz], 1), np.stack([-xi[::-1], zz[::-1]], 1)])[::-1], 0.055)]
     web = L.extrude("web", base, 0.045, 0.010, 3, holes, [lac], axis="X")
     parts = [(web, T())]
     if slot:
@@ -100,11 +100,11 @@ def moving_leather(name, length):
 def loop_mesh(name, lp, mat):
     """The belt: one closed band, thick enough to have an edge."""
     p = lp.p
-    a = np.linspace(0, np.pi, 25)
+    a = np.linspace(0, np.pi, 61)
     # as few rings as the bends need, on the way out; the same ones on the way back
     keep, last = [0], p.t[0]
     for i in range(1, len(p.s)):
-        if np.dot(last, p.t[i]) < math.cos(math.radians(1.4)) or p.s[i] - p.s[keep[-1]] > 1.5 or i == len(p.s) - 1:
+        if np.dot(last, p.t[i]) < math.cos(math.radians(0.7)) or p.s[i] - p.s[keep[-1]] > 1.5 or i == len(p.s) - 1:
             keep.append(i)
             last = p.t[i]
     s = p.s[keep]
@@ -134,7 +134,7 @@ def loop_mesh(name, lp, mat):
 class Cut:
     """A stretch of a path, for sweeping a profile along."""
 
-    def __init__(self, p, a, b, n=500):
+    def __init__(self, p, a, b, n=1600):
         s = np.linspace(a, b, n)
         self.p, self.t, self.s, self.len, self.closed = p.at(s), p.dir(s), s - a, b - a, False
 

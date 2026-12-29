@@ -288,6 +288,32 @@ def plate_gain(grade):
 NEAR, FAR = 0.7, 90.0
 
 
+def surfaces(img, cam):
+    """
+    What the page needs to light a finished picture once more, by the reader's own hand: what everything is made
+    of and which way it faces, at half the size it was drawn. Four pictures, one under the other (0..1, three
+    channels each):
+        1. its own matt colour (square root)           2. the colour of its shine (square root)
+        3. which way it faces, in the camera's axes: right, up, towards us; each * 0.5 + 0.5 (the mean of the four
+           points, so shorter where they differ)
+        4. how rough it is; how near (as in depth_code, but the nearest of the four points); how far they are apart
+    """
+    def half(a):
+        h, w = a.shape[0] // 2, a.shape[1] // 2
+        return a[: h * 2, : w * 2].reshape(h, 2, w, 2, -1)
+
+    low = {k.lower(): np.nan_to_num(v.astype(np.float32)) for k, v in img.items()}
+    get = lambda *names: next(low[n] for n in names if n in low)
+    mean = lambda a: half(a).mean((1, 3))
+    matt, shine = get("diffuse color", "diffcol")[..., :3], get("glossy color", "glosscol")[..., :3]
+    n = np.clip(get("normal")[..., :3], -1, 1) @ np.array(cam.matrix_world, np.float32)[:3, :3]      # (the world's axes into the camera's)
+    z = get("depth", "z")[..., 0]
+    near = half((np.log2(FAR / np.clip(z, NEAR, FAR)) / np.log2(FAR / NEAR))[..., None])
+    top = near.max((1, 3))
+    last = np.concatenate([mean(get("denoising roughness")[..., :1]), top, np.minimum((top - near.min((1, 3))) * 4, 1)], -1)
+    return np.clip(np.concatenate([np.sqrt(np.clip(mean(matt), 0, 1)), np.sqrt(np.clip(mean(shine), 0, 1)), mean(n) * 0.5 + 0.5, last]), 0, 1)
+
+
 def depth_code(z, w):
     """Depth as a picture a video can carry: 1 at NEAR, 0 at FAR, even steps in log z (the player's "log")."""
     k = z.shape[1] // w

@@ -8,7 +8,7 @@ THE REAL RENDER, for days, on the free machines: ten at a time, a stretch of the
 
 It works in its own checkout (C:/Nerodyn/wt/final, branch farm/final), so nothing half made on the other
 one is ever drawn. What is to be drawn, in order: C:/Nerodyn/story-film/final/order.txt, one stretch a line:
-    film 600 936        pictures of film/plan.txt, 60 a second
+    film 600 936        pictures of film/plan.txt, 60 a second (film 0 9601 12: every twelfth)
     way                 the way in, -4 to 0
 Everything it knows is in final/state.json.
 """
@@ -31,7 +31,8 @@ STATE = os.path.join(ROOT, "state.json")
 MACHINES = 10
 MINUTES = 318                  # a machine takes no new picture after this long
 GUESS = 7.0                    # minutes a picture, until it is known
-HOW = "w=1920 spp=14 ss=1.5 plates=1 z=1"
+HOW = "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1"        # (kept as large as they are drawn: 2880 x 1620)
+SIZE = (1620, 2880)
 
 
 def sh(*a, cwd=TREE, **k):
@@ -62,7 +63,7 @@ def wanted():
             continue
         if w[0] == "film":
             a, b = int(w[1]), int(w[2])
-            some = [(f"{f:05d}", f / 60) for f in plan if a <= f < b]
+            some = [(f"{f:05d}", f / 60) for f in plan if a <= f < b and (f - a) % int(w[3] if len(w) > 3 else 1) == 0]
         elif w[0] == "way":
             some = [("n%05d" % round(-i / 60 * 1000), i / 60) for i in range(-240, 0)]
         else:
@@ -118,6 +119,8 @@ def bring(s, i):
     """What a run has drawn, checked and put away."""
     import cv2
 
+    import keep
+
     r = s["runs"][i]
     a = json.loads(sh("gh", "api", f"repos/{REPO}/actions/runs/{r['run']}/artifacts?per_page=100").stdout or "{}").get("artifacts", [])
     tmp = os.path.join(ROOT, "tmp", i)
@@ -140,15 +143,18 @@ def bring(s, i):
 
     def check(p):
         n = os.path.basename(p)[:-4]
-        im = cv2.imread(p, cv2.IMREAD_UNCHANGED)
+        try:
+            im = keep.read(p)
+        except (OSError, ValueError, TypeError):
+            im = None
         z = cv2.imread(p[:-4] + ".z.png", cv2.IMREAD_UNCHANGED)
-        if n not in names or im is None or z is None or im.shape[:2] != (1080, 1920) or im.dtype.name != "uint16" or im.max() == im.min():
+        if n not in names or im is None or z is None or im.shape[:2] != SIZE or im.max() - im.min() < 0.05:
             return n, False
-        for q in (".z.png", ".png"):
+        for q in (".z.png", p[-4:]):
             os.replace(p[:-4] + q, os.path.join(ROOT, "plates", n + q))
         return n, True
 
-    fs = [os.path.join(d, f) for d, _, g in os.walk(tmp) for f in g if f.endswith(".png") and not f.endswith(".z.png")]
+    fs = [os.path.join(d, f) for d, _, g in os.walk(tmp) for f in g if f.endswith((".png", ".jxl")) and not f.endswith((".z.png", ".tmp.jxl"))]
     with ThreadPoolExecutor(4) as ex:
         for n, o in ex.map(check, fs):
             (good if o else bad).append(n)
@@ -162,9 +168,9 @@ def bring(s, i):
     left = names - set(good)
     print(i, "back:", len(good), "good,", len(bad), "bad,", len(left), "not drawn this time,", f"{rate(s):.1f} min a picture", flush=True)
     # Every picture at full quality into the owner's folder (and a small copy to look at), and the plates made small on the disk.
-    for tool, *arg in (("gallery.py", "film"), ("keep.py", os.path.join(ROOT, "plates"))):
+    for tool, *arg in (("gallery.py", "film"), ("keep.py", os.path.join(ROOT, "plates")), ("verify.py",)):
         q = subprocess.run([sys.executable, os.path.join(HERE, tool), *arg], capture_output=True, text=True, encoding="utf8", env={**os.environ, "ONLY_NEW": "1"})
-        print(" ", tool, (q.stdout.strip().splitlines() or q.stderr.strip().splitlines() or ["?"])[-1][:200], flush=True)
+        print(" ", tool, "\n    ".join((q.stdout.strip().splitlines() or q.stderr.strip().splitlines()[-3:] or ["?"])[:12]), flush=True)
 
 
 def status(r):

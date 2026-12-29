@@ -1,4 +1,4 @@
-"""The clothes through the whole part, without a break: chain.py B (the start) | A (on from there: the wheel, letting go, the storm) | E (the lamp, the way out) | S (standing)"""
+"""The clothes through the whole part, without a break: chain.py B (the start) | A (on from there: the wheel, letting go, the storm) | E (the lamp, the way out) | S (standing) | L (the letting go again, for the left sleeve)"""
 import os
 import sys
 import time
@@ -145,9 +145,30 @@ elif what == "A2":
         tell(i, "off", round(TM.LET_GO + t, 2))
         half("off", i, (300, 400, 480))
     save("off")
+elif what == "L":
+    # the letting go once more, for another way of the left arm only: on from an early moment of the piece as it is, till the arms hang (left_patch.py mixes the sleeve in)
+    Z, zt = np.load(WORK + "take_off.npy", mmap_mode="r"), np.load(WORK + "take_off_t.npy")
+    k = 3
+    ra, rb = P.act(TM.LET_GO + zt[k - 1]).root, P.act(TM.LET_GO + zt[k]).root
+    p = P.act(TM.LET_GO + zt[k])
+    x0 = Z[k].astype(float) + rb
+    v0 = (x0 - (Z[k - 1].astype(float) + ra)) * FPS
+    S.x[...], S.keep["v"][...] = x0, v0
+    S.last = S.lastd = None
+    S.breeze = None
+    X, T = [Z[i] for i in range(k + 1)], [float(v) for v in zt[:k + 1]]
+    S.frame(p, sub=1)                   # (only to learn the body's place; the cloth is put back)
+    S.x[...], S.keep["v"][...] = x0, v0
+    for i in range(k + 1, int(6.2 * FPS) + 1):
+        t = i / FPS
+        S.breeze = storm(TM.LET_GO + t)
+        S.frame(P.act(TM.LET_GO + t))
+        rec(t)
+        tell(i, "left", round(TM.LET_GO + t, 2))
+    save("left")
 elif what == "E":
-    # the way out, from the last easy seconds of standing
-    a = 146.0
+    # the way out, from the last easy seconds of standing (a little before P.END_AT, where this piece takes over)
+    a = P.END_AT - 0.1
     z = np.load(WORK + "dressed.npz")
     begin(z["x"], 0, REST)
     first = P.act(a - 1.5)
@@ -168,8 +189,8 @@ elif what == "E":
 elif what == "S":
     # standing: starts from the folds the ending starts from, goes once round and a little over
     C = P.STAND_CYCLE
-    a = 146.0
     Z, zt = np.load(WORK + "take_end.npy", mmap_mode="r"), np.load(WORK + "take_end_t.npy")
+    a = float(zt[0])
     ph = (a - TM.LET_GO - P.OFF["stand"]) % C
     p = P.stand(ph)
     begin(Z[0].astype(float) + p.root, 0, p)
