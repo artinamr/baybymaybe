@@ -1,8 +1,8 @@
 import { FILM_LEN, SPANS } from "../timeline";
 import type { Tally } from "./tally";
-import { Band, gain, type Inst, type Voice, type Way } from "./band";
+import { BASE, Band, gain, type Inst, type Voice, type Way } from "./band";
 import { level, range, smooth } from "./ease";
-import { DAY, FALLS, FILM, HELD, NAMES, RAMP, SLIDE, YEAR, type Held, type Note, type Part } from "./music";
+import { DAY, FALLS, FILM, HELD, NAMES, RAMP, SLIDE, YEAR, china, type Held, type Note, type Part } from "./music";
 import { hall } from "./room";
 import { B, BREEZE, SECONDS as S, UNDO, at } from "./script";
 
@@ -25,13 +25,13 @@ import { B, BREEZE, SECONDS as S, UNDO, at } from "./script";
 const TURNS = (S.still + S.tremble) / 2;
 
 /** How loud all of it is (dB), what it is rounded off from, and what it never goes over. */
-const LOUD = -3;
+const LOUD = 0.5;
 const SOFT = 0.62;
-const MOST = 0.88;
+const MOST = 0.84;
 
 /** The rate most loudspeakers run at: what is worked out before there is one, is worked out for that. */
 const RATE = 48000;
-/** The hall's echo is given to the browser in so many pieces: it takes each in at one go, about 10 ms for a second of it. */
+/** (Where our own code can't do the hall's echo, the browser's does: it is given it in so many pieces, for it takes each in at one go, 10 ms for a second of it.) */
 const PIECES = 4;
 /** From this second of film on the day's hall is made ready. */
 const NEAR = 30;
@@ -40,16 +40,18 @@ const NEAR = 30;
 const LATE = 0.022;
 /** The day's music is given to the browser so far ahead (seconds): the page may be held up as long, and nobody hears it. */
 const AHEAD = 0.36;
+/** So many notes of it at most are begun in one frame (each costs the page a tenth of a millisecond): the others in the next. */
+const HANDS = 16;
 /** How long a bow or a breath takes to speak (seconds): in the day's music it begins as much sooner. */
 const SPEAKS: Partial<Record<string, number>> = { violin: 0.2, viola: 0.26, cello: 0.2, solo: 0.18, bass: 0.08, horn: 0.08, bowed: 0.34, glass: 0.04, flute: 0.05 };
 /** Left alone, the day's music goes on as long as this, then softer and softer, and then it sleeps (seconds). */
 const [ALONE, SLEEPS] = [50, 110];
 
-/** What suits every chord of the day: for the bells of those who stay. */
-const KEPT = [78, 81, 83, 86, 88, 83, 78, 81];
+/** The bells of those who stay: B, E and F#, which suit every chord of the day, and leave Sam's own notes to Sam. */
+const KEPT = [83, 88, 83, 90, 88, 83, 88, 83];
 
-/** A step of the score's making: a few milliseconds at most; as much as half a frame, in one go; only once there is a loudspeaker; not before the film is on its way to it. */
-type Step = "bit" | "dear" | "wait" | "late";
+/** A step of the score's making: a few milliseconds at most; as much as half a frame, in one go; only once there is a loudspeaker; only once it is known who does the echo; not before the film is on its way to it. */
+type Step = "bit" | "dear" | "wait" | "who" | "late";
 
 const LAST = 160;
 /** The second of film each chapter begins at, from the script's own map. */
@@ -115,7 +117,7 @@ export class Score {
   private offset = NaN;
   private last: Record<string, number> = {};
   private mail = 0;
-  private hand = 7;
+  private touch = 0;
   /** What is bowed, blown, or goes round, as long as it is heard. */
   private going = new Map<string, { v: Voice; level: number; quiet: number }>();
   /** The day's music: where it is, and when its next beat comes (on the loudspeaker's clock). */
@@ -124,6 +126,8 @@ export class Score {
   private half = 0;
   private bar = 0;
   private count = 0;
+  /** What of it is still to be begun: a note, when, how strong. */
+  private due: [Note, number, number][] = [];
 
   /**
    * ITS MAKING, step by step. A page has one thread for all it does, and what holds that up is seen: so this goes on for
@@ -133,22 +137,30 @@ export class Score {
     const t0 = performance.now();
     while (this.next && performance.now() - t0 < ms) {
       const { next } = this;
-      if (next === "dear" ? !still : next === "wait" ? !this.ctx : next === "late" && this.live && (this.T ?? -9) < NEAR) return;
+      if (next === "dear" ? !still : next === "wait" ? !this.ctx : next === "who" ? this.own === null : next === "late" && this.live && (this.T ?? -9) < NEAR) return;
       const { done, value } = this.steps.next();
       this.next = done ? null : value;
       if (next === "dear") return;
     }
   }
 
-  /** The loudspeaker it plays to. (Played into a file it is made at once: there is nobody to hold up.) */
+  /** The loudspeaker it plays to. */
   attach(ctx: AudioContext) {
-    this.ctx ??= ctx;
-    while (!this.live && this.next) this.make(Infinity, true);
+    if (this.ctx) return;
+    this.ctx = ctx;
+    this.asked = ctx.audioWorklet ? ctx.audioWorklet.addModule(`${BASE}hall.js`).then(() => void (this.own = true)) : Promise.reject();
+    this.asked = this.asked.catch(() => void (this.own = false));
   }
+  /** Does our own code do the hall's echo (public/story/sound/hall.js)? Not known at first. */
+  private own: boolean | null = null;
+  private asked: Promise<void> | null = null;
+  private echoes: AudioWorkletNode[] = [];
 
-  /** For the checks: every recording is here. (On the page they come by themselves, once somebody wants sound.) */
-  ready() {
-    return this.band.all();
+  /** For the checks, which play it into a file: all of it is made, at once; and every recording is here. (On the page they come by themselves, once somebody wants sound.) */
+  async ready(recordings = true) {
+    await this.asked;
+    while (this.next) this.make(Infinity, true);
+    if (recordings) await this.band.all();
   }
 
   private *making(): Generator<Step, void> {
@@ -178,8 +190,14 @@ export class Score {
     }
     soft.curve = curve;
     this.master.connect(comp).connect(by).connect(soft).connect(c.destination);
+    // (All of Sam's notes lie between the D and the D above it, and so does half of what else is played: a wide dip there, or it would all be middle.)
+    const dip = c.createBiquadFilter();
+    dip.type = "peaking";
+    dip.frequency.value = 680;
+    dip.Q.value = 0.8;
+    dip.gain.value = -3.2;
     this.duck = c.createGain();
-    this.duck.connect(this.master);
+    this.duck.connect(dip).connect(this.master);
     yield "bit";
     this.band = new Band(c);
     this.band.out.connect(this.duck);
@@ -217,6 +235,15 @@ export class Score {
 
   private *echo(d: Float32Array[], rate: number, [into, from]: GainNode[]): Generator<Step, void> {
     const c = this.ctx!;
+    yield "who";
+    // (Its blocks have to fit into the silence before the first echo, 61 ms of it.)
+    const block = Math.pow(2, Math.floor(Math.log2(0.06 * rate - 256)));
+    if (this.own && block >= 512) {
+      const node = new AudioWorkletNode(c, "hall", { outputChannelCount: [2], channelCount: 1, channelCountMode: "explicit", processorOptions: { echo: d, block } });
+      into.connect(node).connect(from);
+      this.echoes.push(node);
+      return;
+    }
     const n = Math.ceil(d[0].length / PIECES);
     for (let k = 0; k < PIECES; k++) {
       yield "dear";
@@ -243,8 +270,10 @@ export class Score {
   }
   /** The tab is hidden, or back: nothing plays to an empty room. */
   hush(on: boolean) {
+    this.away = on;
     if (this.on) this.heard(!on);
   }
+  private away = false;
   /** Up, or down and then asleep (a context that runs costs power, silent or not). */
   private heard(yes: boolean) {
     const c = this.ctx;
@@ -275,6 +304,7 @@ export class Score {
     this.going.clear();
     if (!this.built) return;
     this.band.dispose();
+    for (const node of this.echoes) node.port.postMessage("over");
     this.master.disconnect();
   }
 
@@ -297,15 +327,13 @@ export class Score {
       if (when - (this.last[what] ?? -9) < least) return;
       this.last[what] = when;
     }
-    // (No hand is ever quite the same.)
-    this.hand = (this.hand * 16807 + 11) % 2147483647;
-    const v = n.v * loud * (n.n === null ? 1 : 0.93 + 0.14 * ((this.hand % 997) / 997));
+    const v = n.v * loud;
     const t = when + (n.late ?? 0);
-    if (n.n === null) this.band.play(n.what, t, v, day ? { ...n, day } : n);
-    else if (day) {
-      const early = SPEAKS[n.what] ?? -0.008 * ((this.hand % 991) / 991);
-      this.band.note(n.what as Inst, n.n, t - early, v, { ...n, day, hold: n.hold === undefined ? undefined : n.hold + early });
-    } else this.band.note(n.what as Inst, n.n, t, v, n);
+    // (By day each has a number of its own every time round: no bar is ever played quite like the last.)
+    const way = day ? { ...n, day, k: 1000 + (this.touch = (this.touch % 8000) + 1) } : n;
+    const early = (day && SPEAKS[n.what]) || 0;
+    if (n.n === null) this.band.play(n.what, t, v, way);
+    else this.band.note(n.what as Inst, n.n, t - early, v, early && n.hold !== undefined ? { ...way, hold: n.hold + early } : way);
   }
 
   /** Whatever stands between two places of a list, as the film goes from the one to the other in `dt` seconds; `when`: it is there. */
@@ -353,7 +381,11 @@ export class Score {
     // (What is to stop at once does; the rest of it follows gently.)
     const drops = had && to < had.level && x >= end - 0.06;
     this.keep(key, to, drops ? (h.drop ?? 0.12) : 0.07, clip, { ...h, rate }, h.n === null ? undefined : (h.what as Inst), h.n);
-    if (h.bend) this.going.get(key)?.v.rate?.setTargetAtTime(rate * Math.pow(2, level(h.bend, x) / 12), this.ctx!.currentTime, 0.02);
+    const one = h.bend && this.going.get(key);
+    if (!one) return;
+    one.v.rate?.setTargetAtTime(rate * Math.pow(2, level(h.bend!, x) / 12), this.ctx!.currentTime, 0.02);
+    // (Bent, it is somewhere else in its recording than the band thinks: it just goes round.)
+    one.v.round = null;
   }
 
   /** A soft thump as a title lands. */
@@ -414,6 +446,7 @@ export class Score {
       if (y !== wasY && Math.abs(y - wasY) < 1) this.pass(YEAR, wasY, y, when, dt);
     }
     HELD.forEach((h, i) => this.holds(h, i, T));
+    this.band.turn();
     this.happens(P, tally, when, fwd, dt);
     this.weather(T, y);
 
@@ -421,6 +454,7 @@ export class Score {
     if (T >= S.day) this.conduct(T, fwd && was < S.day ? when - dt * ((T - S.day) / (T - was)) : null);
     else if (this.part) {
       this.part = null;
+      this.due.length = 0;
       this.band.quiet(1.2, true);
     }
   }
@@ -436,6 +470,7 @@ export class Score {
     const c = this.ctx!;
     this.stood = moved ? 0 : this.stood + dt;
     this.over = P > FILM_LEN - 0.1 ? this.over + dt : 0;
+    if (this.away) return;
     const left = Math.min(1 - range(this.over, 5, 14), 1 - range(this.stood, SLEEPS, SLEEPS + 12));
     const to = (1 - 0.6 * range(P, 28.0, 29.2)) * left;
     if (Math.abs(to - this.level) > (to ? 0.01 : 0)) this.master.gain.setTargetAtTime((this.level = to), c.currentTime, 0.5);
@@ -455,6 +490,7 @@ export class Score {
         g.linearRampToValueAtTime(k === which ? 1 : 0, t + 0.2);
       }
     this.inside = which;
+    this.band.open = which === "day" ? 1.6 : 1;
   }
 
   /** What has just happened to the film's customers, and what its board and its storm do. (The film's own list of it: tally.ts.) */
@@ -462,21 +498,23 @@ export class Score {
     const T = this.T!;
     const { band } = this;
     const rnd = Math.random;
+    // (The number of what is struck here: by the second it is struck at.)
+    const k0 = 9000 + Math.round(T * 30);
     // The board: its flaps, as many as are turning.
     const act = tally.rustle;
     this.keep("flapping", act > 0.02 ? 0.4 * act : 0, 0.05, "flapping", {});
-    if (act > 0.03 && rnd() < dt * 22 * act) band.play(`flap${1 + Math.floor(rnd() * 3)}`, when, 0.1 + 0.16 * act * rnd(), { pan: (rnd() - 0.5) * 1.5, rate: 0.8 + 0.4 * rnd(), much: 1 });
+    if (act > 0.03 && rnd() < dt * 22 * act) band.play(`flap${this.other("flap", 3)}`, when, 0.1 + 0.16 * act * rnd(), { pan: (rnd() - 0.5) * 1.5, rate: 0.8 + 0.4 * rnd(), much: 1 });
 
     // The storm: china on china, here and there in it; most of all as they are laid.
     const up = range(P, B.tremble, B.storm) * (1 - range(P, B.day, B.laid));
     const down = range(P, B.day, B.day + 0.2) * (1 - range(P, B.calm, B.laid));
-    if (rnd() < dt * (7 * up + 11 * down) * this.moving) band.play(`china${1 + Math.floor(rnd() * 7)}`, when, (0.14 + 0.2 * down) * (0.5 + rnd()), { pan: (rnd() - 0.5) * 1.7, rate: 0.7 + 0.5 * rnd(), much: 1 });
+    if (rnd() < dt * (7 * up + 11 * down) * this.moving) band.play(`china${this.other("storm", 7)}`, when, (0.14 + 0.2 * down) * (0.5 + rnd()), { pan: (rnd() - 0.5) * 1.7, rate: 0.7 + 0.5 * rnd(), much: 1 });
 
     // The night's email, one tile on another.
     const mail = tally.unread;
     if (fwd && mail > this.mail && when - (this.last.mail ?? -9) > 0.036) {
       this.last.mail = when;
-      band.play(`china${3 + (mail % 3)}`, when, 0.42 + 0.2 * rnd(), { pan: (rnd() - 0.5) * 0.5, rate: 0.8 + 0.3 * rnd(), much: 3 });
+      band.play(`china${3 + (mail % 3)}`, when, 0.22 + 0.12 * rnd(), { pan: (rnd() - 0.5) * 0.5, rate: 0.8 + 0.3 * rnd(), much: 3 });
     }
     this.mail = mail;
 
@@ -493,36 +531,40 @@ export class Score {
         // ...and it is china on stone when it gets there.
         if (when - (this.last.drop ?? -9) < 0.05) continue;
         this.last.drop = when;
-        const [one, late] = [1 + Math.floor(rnd() * 6), 0.55 + rnd() * 0.2];
+        const [one, late] = [this.other("stone", 6), 0.55 + rnd() * 0.2];
         band.play(`stone${one}`, when + late, 0.3 + 0.12 * rnd(), { pan, rate: 0.85 + 0.35 * rnd(), much: 2 });
         band.play(`china${one}`, when + late + 0.004, 0.13 + 0.08 * rnd(), { pan, rate: 0.75 + 0.3 * rnd(), much: 1 });
       } else if (type === "second") {
         // The slow page counts: dry; from three on, when the first of them turns away, a little lower.
-        if (n) band.play(n < 3 ? "tick1" : "tick2", when, n < 3 ? 0.75 : 0.85, { pan, rate: n < 3 ? 1.12 : 0.92, much: 7 });
+        if (n) band.play(`tick${1 + (n % 2)}`, when, n < 3 ? 0.75 : 0.85, { pan, rate: n < 3 ? 1.12 : 0.92, much: 7, k: 900 + n });
       } else if (type === "minute") {
         // One flap of the clock on the wall.
-        band.play("flap1", when, 0.42, { pan, rate: 0.72, much: 3 });
-        band.play("flap3", when + 0.03, 0.26, { pan, rate: 0.6, much: 2 });
+        const one = this.other("minute", 3);
+        band.play(`flap${one}`, when, 0.42, { pan, rate: 0.72, much: 3, k: k0 });
+        band.play(`flap${1 + (one % 3)}`, when + 0.03, 0.26, { pan, rate: 0.6, much: 2, k: k0 + 1 });
       } else if (type === "undo") {
         // A mark comes off Sam's tile again: a press's blow, backwards. It ends where the blow was.
-        const quick = Math.min(1.7, Math.max(0.7, (0.538 / UNDO) * this.pace));
-        band.play("unpress", when, n ? 0.55 : 0.75, { pan, rate: quick * (n ? 1.05 : 0.9), much: 6 });
+        const quick = Math.min(1.7, Math.max(0.7, (0.538 / UNDO) * this.pace)) * [0.9, 1.06, 1, 1.1][n % 4];
+        band.play("unpress", when, 0.7, { pan, rate: quick, much: 6 });
+        // (And there the iron lets go. The last time day is breaking: it has to be heard through that.)
+        band.play("lift", when + 0.51 / quick - 0.06, [0.7, 0.8, 1, 1.3][n % 4], { pan, rate: [1, 1.12, 1.06, 1.2][n % 4], much: 6 });
       } else if (type === "name") {
         // A tile of the line has come round: china, tuned; farther off with every one.
-        this.china(NAMES[n % NAMES.length], when, 0.36 - 0.014 * n, { pan, far: n > 7, much: 5 });
+        const [clip, rate] = china(NAMES[n % NAMES.length]);
+        band.play(clip, when, 0.36 - 0.014 * n, { pan, far: n > 7, much: 5, rate });
       } else if (type === "kept" && !(tally.year > -0.2 && tally.year < 4.3)) {
         // A bell for one who stays: on the next half of a beat.
         const wait = this.part ? (((this.beat - when) % 0.5) + 0.5) % 0.5 : 0;
         const soft = T > S.nNight[0] && T < S.nNight[1] ? 0.5 : T > CUTS[11] ? 0.6 : 1;
-        band.note("vibes", KEPT[Math.floor(Math.abs(pan) * 1000) % KEPT.length], when + wait, 0.17 * soft, { pan, much: 2, day: true });
+        band.note("vibes", KEPT[Math.floor(Math.abs(pan) * 1000) % KEPT.length], when + wait, 0.17 * soft, { pan, much: 2, day: true, k: k0 });
       }
     }
   }
 
-  /** China that rings at a note: the one of the cups and saucers that is nearest to it, turned to it. */
-  private china(note: number, when: number, v: number, way: Way) {
-    const [i, own] = [[1, 95.34], [5, 94.3], [6, 90.66], [7, 90.66], [4, 100.6]].reduce((a, b) => (Math.abs(b[1] - note) < Math.abs(a[1] - note) ? b : a));
-    this.band.play(`china${i}`, when, v, { ...way, rate: Math.pow(2, (note - own) / 12) });
+  /** One of so many recordings by chance, but never the one there was last. */
+  private other(what: string, many: number) {
+    const was = this.last[`n${what}`] ?? 0;
+    return (this.last[`n${what}`] = 1 + ((was + Math.floor(Math.random() * (many - 1))) % many));
   }
 
   /** THE YEAR'S WEATHER, as the tree has it; and the breeze of the last evening. */
@@ -536,7 +578,7 @@ export class Score {
     this.keep("cicada", 0.5 * heat * live, 0.08, "cicada", {});
     this.keep("green", Math.max(0.72 * on(0.95, 1.3, 1.7, 2), 0.25 * leaves, 0.18 * breeze) * live, 0.12, "green", {});
     this.keep("rain", 0.44 * on(1.8, 2.15, 2.6, 2.95) * live, 0.08, "rain", {});
-    this.keep("wind", 0.55 * on(1.75, 2.1, 2.6, 2.95) * live, 0.12, "green", { on: "hum", rate: 0.42 });
+    this.keep("wind", 0.85 * on(1.75, 2.1, 2.6, 2.95) * live, 0.12, "green", { on: "hum", rate: 0.42 });
     // (The gold blows over the floor from the left to the right; petals are lighter than leaves.)
     const blown = Math.max(1.1 * leaves, 0.26 * breeze) * live;
     const across = (Math.PI / 2) * (breeze ? 0.55 : range(y, 2.55, 3.7));
@@ -553,7 +595,7 @@ export class Score {
     if (began !== null && began - (this.last.dawn ?? -99) < 6) began = null;
     if (!this.part || began !== null) {
       this.part = partAt(T);
-      [this.bar, this.half, this.count] = [0, 0, 0];
+      [this.bar, this.half, this.count, this.touch] = [0, 0, 0, 0];
       this.beat = began ?? now + 0.1;
       if (began !== null) this.last.dawn = began;
       // (And whoever comes in from somewhere else hasn't seen it: they hear what comes after.)
@@ -565,12 +607,15 @@ export class Score {
     while (this.beat < now - 0.12) this.goes(T, 0);
     const loud = 1 - range(this.stood, ALONE, SLEEPS);
     while (this.beat < now + AHEAD) this.goes(T, loud);
+    // (What is struck stands before what is bowed in every bar: when day breaks, the bows come a frame later.)
+    for (const [n, when, by] of this.due.splice(0, HANDS)) this.strike(n, when, by, true);
   }
 
   /** Another part of it: what the last one still holds is let go in so many seconds. */
   private enters(part: Part, seconds: number) {
     this.part = part;
     [this.bar, this.half, this.count] = [0, 0, 0];
+    this.due.length = 0;
     this.band.leave(seconds);
   }
 
@@ -580,7 +625,7 @@ export class Score {
     const [beats, until] = this.part!.least ?? [0, 0];
     if (to !== this.part && (this.count >= beats || T >= until || T < this.part!.from)) this.enters(to, 1);
     const { bars, again } = this.part!;
-    if (loud) for (const n of bars[this.bar] ?? []) if (n.t >= this.half && n.t < this.half + 1) this.strike(n, this.beat + n.t - this.half, loud, true);
+    if (loud) for (const n of bars[this.bar] ?? []) if (n.t >= this.half && n.t < this.half + 1) this.due.push([n, this.beat + n.t - this.half, loud]);
     this.beat += 1;
     this.count++;
     this.half = 1 - this.half;

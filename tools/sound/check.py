@@ -7,8 +7,8 @@ For each clip:
   its place     the blip at the head of its pack is found, and is alone there
   its note      within 5 cents of the note it is named after
   its ends      it begins and stops without a click (its first and last samples, against its peak)
-  its round     where it jumps back, the wave goes on (how much the jump is over its usual step from sample to sample);
-                no step in level there, beyond what it does by itself anyway; how much it breathes
+  its turns     from every turning point to every other the wave goes on (how much the jump is over its usual step from
+                sample to sample); no step in level there, beyond what it does by itself anyway; how much it breathes
   its loudness  its loudest 0.4 s (LUFS), and its peak
 """
 import json
@@ -19,12 +19,14 @@ import sys
 from ears import RATE, cents, db, midi, pitch, read, rms
 
 import numpy as np
+from scipy import signal
 
-from cook import loud
+from cook import heard, loud, voted
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-NOTE = re.compile(r"([a-z]+?)(\d{2,3})$")
+NOTE = re.compile(r"([a-z]+?)(\d{2,3})b?$")
+PLUCKED = ("pizz", "pluck")
 
 
 def bank():
@@ -40,11 +42,27 @@ def blip(x):
     return int(np.argmax(np.abs(x[:8000])))
 
 
-def seam(y, a, b):
-    """What the page does to every loop once it is decoded (band.ts): the last 20 ms before its end become what leads up to its start."""
+def seam(y, points):
+    """What the page does to a held note once it is decoded (band.ts `ready`): 20 ms on either side of its turning points are made one and the same."""
     n = int(0.02 * RATE)
-    k = (np.arange(n) + 1) / n
-    y[b - n : b] = y[b - n : b] * (1 - k) + y[a - n : a] * k
+    a = points[0]
+    for b in points[1:]:
+        k = (np.arange(n) + 1) / n
+        y[b - n : b] += (y[a - n : a] - y[b - n : b]) * k
+        m = min(n, len(y) - b)
+        k = 1 - np.arange(m) / n
+        y[b : b + m] += (y[a : a + m] - y[b : b + m]) * k
+
+
+def out_of(inst, seg, to):
+    """How high it is (Hz), measured as fits the instrument."""
+    f = 440 * 2 ** ((to - 69) / 12)
+    if inst in PLUCKED:
+        return voted(seg, f)[0]
+    if inst == "bell":
+        low = signal.butter(4, [1.7 * f, 2.4 * f], "band", fs=RATE, output="sos")
+        return heard(signal.sosfiltfilt(low, seg), 2 * f, window=0.2) / 2
+    return pitch(seg, f, inharmonic=inst == "piano")[0]
 
 
 def main():
@@ -70,25 +88,26 @@ def main():
         x, o = data[k], zero[k]
         y = x[o + round(at * RATE) : o + round((at + n) * RATE)]
         if ring:
-            seam(y, *(int(v * RATE) for v in ring))
+            ring = [int(round(v * RATE)) for v in ring]
+            seam(y, ring)
         pk = float(np.abs(y).max())
         m = NOTE.match(name)
         said, wrong = [], []
         if m and m.group(1) in insts:
             to = int(m.group(2))
             if ring:
-                seg = y[int(ring[0] * RATE) : int(ring[1] * RATE)]
+                seg = y[ring[0] : ring[-1]]
             else:
-                seg = y[int(0.12 * RATE) : int(0.12 * RATE) + int(min(1.5, n * 0.6) * RATE)]
-            f, _ = pitch(seg, 440 * 2 ** ((to - 69) / 12), inharmonic=m.group(1) == "piano")
-            c = cents(f, to)
+                a = int((0.02 if m.group(1) in PLUCKED else 0.12) * RATE)
+                seg = y[a : a + int((min(0.35, n * 0.8) if m.group(1) in PLUCKED else min(1.5, n * 0.6)) * RATE)]
+            c = cents(out_of(m.group(1), seg, to), to)
             worst["cents"] = max(worst["cents"], abs(c))
             said.append(f"{c:+5.1f} c")
             if abs(c) > 5:
                 wrong.append("out of tune")
         # Its ends: over the first and the last half a millisecond.
         first, last = db(float(np.abs(y[:24]).max()) / pk), db(float(np.abs(y[-24:]).max()) / pk)
-        if not (ring and ring[0] < 0.04):
+        if not (ring and ring[0] < 0.04 * RATE):
             worst["ends"] = max(worst["ends"], first)
             if first > -24:
                 wrong.append("begins with a step")
@@ -98,29 +117,31 @@ def main():
                 wrong.append("stops with a step")
         said.append(f"ends {first:5.0f} {last:5.0f} dB")
         if ring:
-            a, b = int(ring[0] * RATE), int(ring[1] * RATE)
-            # (How well the last samples say the next one, by going straight on: at the jump, and everywhere else.)
-            j = np.concatenate([y[b - 40 : b], y[a : a + 40]])
-            err = np.abs(j[2:] - 2 * j[1:-1] + j[:-2])
-            every_ = np.abs(y[a + 2 : b] - 2 * y[a + 1 : b - 1] + y[a : b - 2])
-            jump = float(err[36:41].max() / np.percentile(every_, 99))
-            worst["round"] = max(worst["round"], jump)
-            # Its level, in steps of 50 ms, three rounds of it: how it goes by itself, and over the seam.
-            z = np.concatenate([y[a:b]] * 3)
+            first, last = ring[0], ring[-1]
+            every_ = np.abs(y[first + 2 : last] - 2 * y[first + 1 : last - 1] + y[first : last - 2])
             w = int(0.05 * RATE)
-            e = np.array([db(rms(z[i : i + w])) for i in range(0, len(z) - w, w // 2)])
-            d = np.abs(np.diff(e))
-            i = (b - a) // (w // 2)
-            step = float(d[i - 3 : i + 2].max())
-            usual = float(np.percentile(d, 98))
-            worst["step"] = max(worst["step"], step - usual)
+            e = np.array([db(rms(y[i : i + w])) for i in range(first, last - w, w // 2)])
+            usual = float(np.percentile(np.abs(np.diff(e)), 98))
             slow = np.convolve(10 ** (e / 10), np.ones(8) / 8, "valid")
             breath = 10 * np.log10(slow.max() / slow.min())
-            said.append(f"round {b / RATE - a / RATE:5.2f} s, jump {jump:3.1f} of its usual, seam {step:4.1f} dB (usual {usual:4.1f}), breathes {breath:4.1f} dB")
+            jump = step = 0.0
+            for b in ring[1:]:
+                for a in ring[:-1]:
+                    # (How well the last samples say the next one, by going straight on: at the turn, and everywhere else.)
+                    j = np.concatenate([y[b - 40 : b], y[a : a + 40]])
+                    err = np.abs(j[2:] - 2 * j[1:-1] + j[:-2])
+                    jump = max(jump, float(err[36:41].max() / np.percentile(every_, 99)))
+                    # Its level over the turn, in steps of 25 ms: 50 ms of it at a time.
+                    z = np.concatenate([y[b - 4 * w : b], y[a : a + 4 * w]])
+                    d = np.abs(np.diff([db(rms(z[i : i + w])) for i in range(0, len(z) - w, w // 2)]))
+                    step = max(step, float(d.max()))
+            worst["round"] = max(worst["round"], jump)
+            worst["step"] = max(worst["step"], step - usual)
+            said.append(f"stretches {' '.join(f'{(b - a) / RATE:.2f}' for a, b in zip(ring, ring[1:]))} s, jump {jump:3.1f} of its usual, a turn {step:4.1f} dB (usual {usual:4.1f}), breathes {breath:4.1f} dB")
             if jump > 1.5:
-                wrong.append("doesn't go round")
+                wrong.append("has a step where it turns")
             if step > usual * 1.15 + 1.0:
-                wrong.append("a step at the seam")
+                wrong.append("a jump in level where it turns")
         l = loud(y)
         said.append(f"{l:5.1f} LUFS peak {db(pk):5.1f}")
         if pk > 0.9:

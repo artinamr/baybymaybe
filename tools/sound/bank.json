@@ -177,8 +177,8 @@
    "things/flaps.mp3"
   ],
   "pack": "door",
-  "alike": 0.13,
-  "seconds": 1.89,
+  "alike": 0.08,
+  "seconds": 1.901,
   "loud": -23.0,
   "peak": -6.8
  },
@@ -277,58 +277,58 @@
   "pack": "hall",
   "alike": 1.0,
   "sounds": "Bb1",
-  "was": -0.2,
-  "seconds": 3.675,
-  "loud": -22.8,
-  "peak": -16.4
+  "was": 0.0,
+  "seconds": 4.839,
+  "loud": -20.6,
+  "peak": -13.7
  },
  "bass38": {
   "from": [
    "vsco/Strings~Solo Contrabass~SusVib~BKCtbss_SusVib_D1_v1_rr1.wav"
   ],
   "pack": "hall",
-  "alike": 0.78,
+  "alike": 0.84,
   "sounds": "D2",
-  "was": -0.6,
-  "seconds": 3.485,
-  "loud": -22.7,
-  "peak": -12.1
+  "was": -0.0,
+  "seconds": 4.472,
+  "loud": -21.0,
+  "peak": -11.5
  },
  "bass45": {
   "from": [
    "vsco/Strings~Solo Contrabass~SusVib~BKCtbss_SusVib_A1_v1_rr1.wav"
   ],
   "pack": "hall",
-  "alike": 0.97,
+  "alike": 0.94,
   "sounds": "A2",
-  "was": -0.1,
-  "seconds": 3.908,
-  "loud": -22.4,
-  "peak": -15.2
+  "was": 1.2,
+  "seconds": 4.774,
+  "loud": -21.5,
+  "peak": -14.7
  },
  "clarinet62": {
   "from": [
    "vsco/Woodwinds~Clarinet~susLong~DCClar_susLong_D3_v1_rr1_sum.wav"
   ],
   "pack": "hall",
-  "alike": 1.0,
+  "alike": 0.99,
   "sounds": "D4",
-  "was": 5.6,
-  "seconds": 2.915,
-  "loud": -22.4,
-  "peak": -17.6
+  "was": 4.0,
+  "seconds": 5.179,
+  "loud": -21.6,
+  "peak": -16.9
  },
  "clarinet65": {
   "from": [
    "vsco/Woodwinds~Clarinet~susLong~DCClar_susLong_F3_v1_rr1_sum.wav"
   ],
   "pack": "hall",
-  "alike": 0.98,
+  "alike": 1.0,
   "sounds": "F4",
-  "was": 0.1,
-  "seconds": 2.86,
-  "loud": -22.9,
-  "peak": -18.2
+  "was": -0.3,
+  "seconds": 4.811,
+  "loud": -22.3,
+  "peak": -17.5
  },
  "drum": {
   "from": [
@@ -353,8 +353,8 @@
    "things/hall1.mp3"
   ],
   "pack": "hall",
-  "alike": 0.29,
-  "seconds": 4.253,
+  "alike": 0.18,
+  "seconds": 6.449,
   "loud": -23.0,
   "peak": -10.3
  },
@@ -363,20 +363,20 @@
    "things/belt.mp3"
   ],
   "pack": "hall",
-  "alike": 0.18,
-  "seconds": 3.002,
+  "alike": 0.15,
+  "seconds": 4.491,
   "loud": -23.0,
-  "peak": -10.7
+  "peak": -10.8
  },
  "crank": {
   "from": [
    "things/cider.mp3"
   ],
   "pack": "hall",
-  "alike": 0.15,
-  "seconds": 2.742,
+  "alike": 0.12,
+  "seconds": 4.334,
   "loud": -23.0,
-  "peak": -8.8
+  "peak": -8.7
  },
  "tooth1": {
   "from": [
@@ -558,9 +558,9 @@
    "things/shutter2.mp3"
   ],
   "pack": "page",
-  "seconds": 0.62,
+  "seconds": 0.5,
   "loud": -23.0,
-  "peak": -7.4
+  "peak": -7.3
  },
  "slats": {
   "from": [
@@ -576,212 +576,377 @@
    "vsco/Strings~Viola Section~susvib~ViolaEns_susvib_D3_v1_1.wav"
   ],
   "pack": "page",
-  "alike": 0.49,
+  "alike": 0.31,
   "sounds": "D4",
-  "was": 0.7,
-  "seconds": 3.295,
-  "loud": -22.9,
-  "peak": -11.4
+  "was": -1.3,
+  "seconds": 5.024,
+  "loud": -22.8,
+  "peak": -11.8
  },
  "viola65": {
   "from": [
    "vsco/Strings~Viola Section~susvib~ViolaEns_susvib_F3_v1_1.wav"
   ],
   "pack": "page",
-  "alike": 0.66,
+  "alike": 0.4,
   "sounds": "F4",
-  "was": -1.6,
-  "seconds": 2.981,
-  "loud": -22.8,
-  "peak": -13.8
+  "was": -0.3,
+  "seconds": 5.291,
+  "loud": -22.9,
+  "peak": -13.1
  },
  "viola69": {
   "from": [
    "vsco/Strings~Viola Section~susvib~ViolaEns_susvib_A3_v1_1.wav"
   ],
   "pack": "page",
-  "alike": 0.88,
+  "alike": 0.85,
   "sounds": "A4",
-  "was": 1.4,
-  "seconds": 3.499,
+  "was": -0.3,
+  "seconds": 4.877,
   "loud": -22.9,
-  "peak": -14.4
+  "peak": -14.0
  },
- "pizz43": {
+ "pluck34": {
   "from": [
-   "vsco/Strings~Cello Section~pizzT~pizzT_G1_v1_RR1.wav"
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_A#0_v1_rr1.wav"
   ],
   "pack": "page",
-  "sounds": "G2",
-  "was": -1.4,
-  "seconds": 1.1,
+  "sounds": "Bb1",
+  "was": -3.2,
+  "seconds": 1.5,
   "loud": -23.0,
-  "peak": -10.2
+  "peak": -11.6
  },
- "pizz47": {
+ "pluck34b": {
   "from": [
-   "vsco/Strings~Cello Section~pizzT~pizzT_B1_v1_RR1.wav"
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_A#0_v1_rr2.wav"
   ],
   "pack": "page",
-  "sounds": "B2",
-  "was": -7.0,
-  "seconds": 1.0,
+  "sounds": "Bb1",
+  "was": 1.7,
+  "seconds": 1.5,
   "loud": -23.0,
-  "peak": -12.8
+  "peak": -11.0
  },
- "pizz50": {
-  "from": [
-   "vsco/Strings~Cello Section~pizzT~pizzT_D2_v1_RR1.wav"
-  ],
-  "pack": "page",
-  "sounds": "D3",
-  "was": -2.7,
-  "seconds": 1.0,
-  "loud": -23.0,
-  "peak": -10.5
- },
- "pizz53": {
-  "from": [
-   "vsco/Strings~Cello Section~pizzT~pizzT_F2_v1_RR1.wav"
-  ],
-  "pack": "page",
-  "sounds": "F3",
-  "was": 3.4,
-  "seconds": 0.9,
-  "loud": -23.0,
-  "peak": -11.1
- },
- "pizz57": {
-  "from": [
-   "vsco/Strings~Cello Section~pizzT~pizzT_A2_v1_RR1.wav"
-  ],
-  "pack": "page",
-  "sounds": "A3",
-  "was": 2.3,
-  "seconds": 0.9,
-  "loud": -23.0,
-  "peak": -12.2
- },
- "pizz60": {
-  "from": [
-   "vsco/Strings~Cello Section~pizzT~pizzT_C3_v1_RR1.wav"
-  ],
-  "pack": "page",
-  "sounds": "C4",
-  "was": 3.3,
-  "seconds": 0.8,
-  "loud": -23.0,
-  "peak": -10.9
- },
- "pizz64": {
-  "from": [
-   "vsco/Strings~Cello Section~pizzT~pizzT_E3_v1_RR1.wav"
-  ],
-  "pack": "page",
-  "sounds": "E4",
-  "was": -3.0,
-  "seconds": 0.7,
-  "loud": -23.0,
-  "peak": -9.2
- },
- "pizz66": {
-  "from": [
-   "vsco/Strings~Violin Section~Pizz~VlnEns_Pizz_F#3_v1_rr1.wav"
-  ],
-  "pack": "page",
-  "sounds": "F#4",
-  "was": -10.8,
-  "seconds": 0.7,
-  "loud": -23.0,
-  "peak": -7.2
- },
- "pizz69": {
-  "from": [
-   "vsco/Strings~Violin Section~Pizz~VlnEns_Pizz_A3_v1_rr1.wav"
-  ],
-  "pack": "page",
-  "sounds": "A4",
-  "was": 5.0,
-  "seconds": 0.6,
-  "loud": -23.0,
-  "peak": -10.9
- },
- "pizz72": {
-  "from": [
-   "vsco/Strings~Violin Section~Pizz~VlnEns_Pizz_C4_v1_rr1.wav"
-  ],
-  "pack": "page",
-  "sounds": "C5",
-  "was": -7.1,
-  "seconds": 0.5,
-  "loud": -23.0,
-  "peak": -7.7
- },
- "pizz76": {
-  "from": [
-   "vsco/Strings~Violin Section~Pizz~VlnEns_Pizz_E4_v1_rr1.wav"
-  ],
-  "pack": "page",
-  "sounds": "E5",
-  "was": -2.0,
-  "seconds": 0.45,
-  "loud": -23.0,
-  "peak": -9.2
- },
- "pizz79": {
-  "from": [
-   "vsco/Strings~Violin Section~Pizz~VlnEns_Pizz_G4_v1_rr1.wav"
-  ],
-  "pack": "page",
-  "sounds": "G5",
-  "was": 0.0,
-  "seconds": 0.4,
-  "loud": -23.0,
-  "peak": -9.8
- },
- "pizz83": {
-  "from": [
-   "vsco/Strings~Violin Section~Pizz~VlnEns_Pizz_B4_v1_rr1.wav"
-  ],
-  "pack": "page",
-  "sounds": "B5",
-  "was": -2.2,
-  "seconds": 0.35,
-  "loud": -23.0,
-  "peak": -5.8
- },
- "pizz38": {
+ "pluck38": {
   "from": [
    "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_D1_v1_rr1.wav"
   ],
   "pack": "page",
   "sounds": "D2",
-  "was": 7.8,
-  "seconds": 1.8,
+  "was": 4.5,
+  "seconds": 1.5,
   "loud": -23.0,
   "peak": -15.3
+ },
+ "pluck38b": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_D1_v1_rr2.wav"
+  ],
+  "pack": "page",
+  "sounds": "D2",
+  "was": -2.5,
+  "seconds": 1.5,
+  "loud": -23.0,
+  "peak": -14.4
+ },
+ "pluck42": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_F#1_v1_rr1.wav"
+  ],
+  "pack": "page",
+  "sounds": "F#2",
+  "was": -17.8,
+  "seconds": 1.4,
+  "loud": -23.0,
+  "peak": -12.3
+ },
+ "pluck42b": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_F#1_v1_rr2.wav"
+  ],
+  "pack": "page",
+  "sounds": "F#2",
+  "was": -13.3,
+  "seconds": 1.4,
+  "loud": -23.0,
+  "peak": -13.9
+ },
+ "pluck45": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_A1_v1_rr1.wav"
+  ],
+  "pack": "page",
+  "sounds": "A2",
+  "was": 37.2,
+  "seconds": 1.3,
+  "loud": -23.0,
+  "peak": -10.8
+ },
+ "pluck45b": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_A1_v1_rr2.wav"
+  ],
+  "pack": "page",
+  "sounds": "A2",
+  "was": 31.5,
+  "seconds": 1.3,
+  "loud": -23.0,
+  "peak": -11.1
+ },
+ "pluck49": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_C#2_v1_rr1.wav"
+  ],
+  "pack": "page",
+  "sounds": "C#3",
+  "was": 0.9,
+  "seconds": 1.1,
+  "loud": -23.0,
+  "peak": -8.0
+ },
+ "pluck49b": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_C#2_v1_rr2.wav"
+  ],
+  "pack": "page",
+  "sounds": "C#3",
+  "was": 4.2,
+  "seconds": 1.1,
+  "loud": -23.0,
+  "peak": -8.1
+ },
+ "pluck52": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_E2_v1_rr1.wav"
+  ],
+  "pack": "page",
+  "sounds": "E3",
+  "was": 0.4,
+  "seconds": 1.0,
+  "loud": -23.0,
+  "peak": -9.0
+ },
+ "pluck52b": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_E2_v1_rr2.wav"
+  ],
+  "pack": "page",
+  "sounds": "E3",
+  "was": -0.7,
+  "seconds": 1.0,
+  "loud": -23.0,
+  "peak": -9.1
+ },
+ "pluck56": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_G#2_v1_rr1.wav"
+  ],
+  "pack": "page",
+  "sounds": "Ab3",
+  "was": -6.5,
+  "seconds": 0.9,
+  "loud": -23.0,
+  "peak": -12.4
+ },
+ "pluck56b": {
+  "from": [
+   "vsco/Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_G#2_v1_rr2.wav"
+  ],
+  "pack": "page",
+  "sounds": "Ab3",
+  "was": 2.6,
+  "seconds": 0.9,
+  "loud": -23.0,
+  "peak": -13.0
+ },
+ "pizz55": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_G3_p_RR1.wav"
+  ],
+  "pack": "page",
+  "sounds": "G3",
+  "was": -13.3,
+  "seconds": 0.9,
+  "loud": -23.0,
+  "peak": -10.4
+ },
+ "pizz57": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_A3_p_RR2.wav"
+  ],
+  "pack": "page",
+  "sounds": "A3",
+  "was": -5.7,
+  "seconds": 0.8,
+  "loud": -23.0,
+  "peak": -7.3
+ },
+ "pizz60": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_C4_p_RR1.wav"
+  ],
+  "pack": "page",
+  "sounds": "C4",
+  "was": -18.1,
+  "seconds": 0.8,
+  "loud": -23.0,
+  "peak": -12.3
+ },
+ "pizz60b": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_C4_p_RR2.wav"
+  ],
+  "pack": "page",
+  "sounds": "C4",
+  "was": -18.1,
+  "seconds": 0.8,
+  "loud": -23.0,
+  "peak": -13.2
+ },
+ "pizz64": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_E4_p_RR1.wav"
+  ],
+  "pack": "page",
+  "sounds": "E4",
+  "was": -13.2,
+  "seconds": 0.7,
+  "loud": -23.0,
+  "peak": -8.5
+ },
+ "pizz64b": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_E4_p_RR2.wav"
+  ],
+  "pack": "page",
+  "sounds": "E4",
+  "was": -10.3,
+  "seconds": 0.7,
+  "loud": -23.0,
+  "peak": -10.1
+ },
+ "pizz67": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_G4_p_RR1.wav"
+  ],
+  "pack": "page",
+  "sounds": "G4",
+  "was": -15.1,
+  "seconds": 0.6,
+  "loud": -23.0,
+  "peak": -8.4
+ },
+ "pizz67b": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_G4_p_RR2.wav"
+  ],
+  "pack": "page",
+  "sounds": "G4",
+  "was": -18.1,
+  "seconds": 0.6,
+  "loud": -23.0,
+  "peak": -8.3
+ },
+ "pizz69": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_A4_p_RR1.wav"
+  ],
+  "pack": "page",
+  "sounds": "A4",
+  "was": -8.1,
+  "seconds": 0.55,
+  "loud": -23.0,
+  "peak": -2.6
+ },
+ "pizz69b": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_A4_p_RR2.wav"
+  ],
+  "pack": "page",
+  "sounds": "A4",
+  "was": -9.8,
+  "seconds": 0.55,
+  "loud": -23.0,
+  "peak": -4.3
+ },
+ "pizz76": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_E5_p_RR1.wav"
+  ],
+  "pack": "page",
+  "sounds": "E5",
+  "was": 2.9,
+  "seconds": 0.45,
+  "loud": -23.0,
+  "peak": -12.2
+ },
+ "pizz76b": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_E5_p_RR2.wav"
+  ],
+  "pack": "page",
+  "sounds": "E5",
+  "was": 4.0,
+  "seconds": 0.45,
+  "loud": -23.0,
+  "peak": -12.0
+ },
+ "pizz79": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_G5_p_RR1.wav"
+  ],
+  "pack": "page",
+  "sounds": "G5",
+  "was": -1.3,
+  "seconds": 0.4,
+  "loud": -23.0,
+  "peak": -7.9
+ },
+ "pizz79b": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_G5_p_RR2.wav"
+  ],
+  "pack": "page",
+  "sounds": "G5",
+  "was": -4.4,
+  "seconds": 0.4,
+  "loud": -23.0,
+  "peak": -7.6
+ },
+ "pizz81": {
+  "from": [
+   "vsco/Strings~Solo Violin~Pizz~LLVln_Pizz_A5_p_RR2.wav"
+  ],
+  "pack": "page",
+  "sounds": "A5",
+  "was": -15.5,
+  "seconds": 0.35,
+  "loud": -23.0,
+  "peak": -10.1
  },
  "cello43": {
   "from": [
    "vsco/Strings~Cello Section~susvib~susvib_G1_v1_1.wav"
   ],
   "pack": "page",
-  "alike": 0.69,
+  "alike": 0.56,
   "sounds": "G2",
-  "was": -2.8,
-  "seconds": 2.986,
-  "loud": -22.7,
-  "peak": -13.7
+  "was": -1.3,
+  "seconds": 5.017,
+  "loud": -22.9,
+  "peak": -13.0
  },
  "cello47": {
   "from": [
    "vsco/Strings~Cello Section~susvib~susvib_B1_v1_1.wav"
   ],
   "pack": "page",
-  "alike": 0.73,
+  "alike": 0.74,
   "sounds": "B2",
-  "was": -0.1,
-  "seconds": 4.008,
+  "was": -0.7,
+  "seconds": 4.379,
   "loud": -22.8,
   "peak": -13.3
  },
@@ -790,84 +955,84 @@
    "vsco/Strings~Cello Section~susvib~susvib_D2_v1_1.wav"
   ],
   "pack": "page",
-  "alike": 0.79,
+  "alike": 0.22,
   "sounds": "D3",
-  "was": 3.1,
-  "seconds": 3.278,
-  "loud": -22.8,
-  "peak": -13.9
+  "was": 0.7,
+  "seconds": 4.269,
+  "loud": -22.9,
+  "peak": -13.2
  },
  "cello53": {
   "from": [
    "vsco/Strings~Cello Section~susvib~susvib_F2_v1_1.wav"
   ],
   "pack": "page",
-  "alike": 0.58,
+  "alike": 0.53,
   "sounds": "F3",
-  "was": 0.2,
-  "seconds": 3.022,
-  "loud": -22.7,
-  "peak": -13.1
+  "was": -0.1,
+  "seconds": 5.308,
+  "loud": -22.6,
+  "peak": -12.4
  },
  "cello57": {
   "from": [
    "vsco/Strings~Cello Section~susvib~susvib_A2_v1_1.wav"
   ],
   "pack": "page",
-  "alike": 0.59,
+  "alike": 0.58,
   "sounds": "A3",
-  "was": 0.2,
-  "seconds": 2.816,
+  "was": -1.6,
+  "seconds": 5.348,
   "loud": -22.8,
-  "peak": -14.9
+  "peak": -13.8
  },
  "violin72": {
   "from": [
    "vsco/Strings~Violin Section~susVib~VlnEns_susVib_C4_v1.wav"
   ],
   "pack": "page",
-  "alike": 0.8,
+  "alike": 0.6,
   "sounds": "C5",
-  "was": -0.6,
-  "seconds": 2.994,
-  "loud": -22.9,
-  "peak": -15.0
+  "was": 0.2,
+  "seconds": 4.473,
+  "loud": -22.8,
+  "peak": -15.2
  },
  "violin76": {
   "from": [
    "vsco/Strings~Violin Section~susVib~VlnEns_susVib_E4_v1.wav"
   ],
   "pack": "page",
-  "alike": 0.66,
+  "alike": 0.49,
   "sounds": "E5",
-  "was": 0.6,
-  "seconds": 2.719,
-  "loud": -22.7,
-  "peak": -14.4
+  "was": 1.2,
+  "seconds": 4.567,
+  "loud": -22.8,
+  "peak": -13.6
  },
  "violin79": {
   "from": [
    "vsco/Strings~Violin Section~susVib~VlnEns_susVib_G4_v1.wav"
   ],
   "pack": "page",
-  "alike": 0.36,
+  "alike": 0.3,
   "sounds": "G5",
-  "was": -1.0,
-  "seconds": 3.252,
+  "was": -0.3,
+  "seconds": 5.413,
   "loud": -22.7,
-  "peak": -14.3
+  "peak": -15.2
  },
  "violin83": {
   "from": [
    "vsco/Strings~Violin Section~susVib~VlnEns_susVib_B4_v1.wav"
   ],
   "pack": "page",
-  "alike": 0.46,
+  "alike": 0.29,
   "sounds": "B5",
-  "was": 3.0,
-  "seconds": 3.559,
-  "loud": -22.8,
-  "peak": -14.7
+  "was": 0.5,
+  "seconds": 5.09,
+  "loud": -22.9,
+  "peak": -13.9
  },
  "press": {
   "from": [
@@ -904,36 +1069,36 @@
    "vsco/Strings~Solo Contrabass~SusVib~BKCtbss_SusVib_C#2_v1_rr1.wav"
   ],
   "pack": "press",
-  "alike": 0.89,
+  "alike": 0.95,
   "sounds": "C#3",
-  "was": -0.6,
-  "seconds": 3.209,
+  "was": -0.4,
+  "seconds": 4.046,
   "loud": -22.9,
-  "peak": -12.4
+  "peak": -12.6
  },
  "lone52": {
   "from": [
    "vsco/Strings~Solo Contrabass~SusVib~BKCtbss_SusVib_E2_v1_rr1.wav"
   ],
   "pack": "press",
-  "alike": 0.99,
+  "alike": 0.92,
   "sounds": "E3",
-  "was": 0.1,
-  "seconds": 2.341,
+  "was": 0.2,
+  "seconds": 5.382,
   "loud": -22.9,
-  "peak": -15.9
+  "peak": -15.3
  },
  "lone56": {
   "from": [
    "vsco/Strings~Solo Contrabass~SusVib~BKCtbss_SusVib_G#2_v1_rr1.wav"
   ],
   "pack": "press",
-  "alike": 0.91,
+  "alike": 0.55,
   "sounds": "Ab3",
-  "was": -0.1,
-  "seconds": 2.971,
-  "loud": -22.9,
-  "peak": -14.7
+  "was": 0.1,
+  "seconds": 5.403,
+  "loud": -21.9,
+  "peak": -14.3
  },
  "chime86": {
   "from": [
@@ -995,23 +1160,23 @@
    "vsco/Strings~Cello Section~trem~trem_D2_v1_1.wav"
   ],
   "pack": "press",
-  "alike": 0.72,
+  "alike": 0.28,
   "sounds": "D3",
-  "was": -8.3,
-  "seconds": 2.795,
-  "loud": -22.7,
-  "peak": -12.5
+  "was": -2.0,
+  "seconds": 4.373,
+  "loud": -22.6,
+  "peak": -12.3
  },
  "trem57": {
   "from": [
    "vsco/Strings~Cello Section~trem~trem_A2_v1_1.wav"
   ],
   "pack": "press",
-  "alike": 0.3,
+  "alike": 0.18,
   "sounds": "A3",
-  "was": 1.1,
-  "seconds": 2.193,
-  "loud": -22.5,
+  "was": 0.6,
+  "seconds": 5.102,
+  "loud": -22.4,
   "peak": -10.5
  },
  "trem65": {
@@ -1019,35 +1184,35 @@
    "vsco/Strings~Viola Section~trem~Violas_trem_F3_v1_rr1.wav"
   ],
   "pack": "press",
-  "alike": 0.32,
+  "alike": 0.17,
   "sounds": "F4",
-  "was": 1.8,
-  "seconds": 2.99,
+  "was": -1.4,
+  "seconds": 5.091,
   "loud": -22.8,
-  "peak": -12.2
+  "peak": -11.4
  },
  "trem69": {
   "from": [
    "vsco/Strings~Violin Section~Trem~VlnEns_Trem_A3_v1.wav"
   ],
   "pack": "turn",
-  "alike": 0.35,
+  "alike": 0.22,
   "sounds": "A4",
-  "was": -4.8,
-  "seconds": 2.445,
+  "was": -2.7,
+  "seconds": 4.913,
   "loud": -22.8,
-  "peak": -12.3
+  "peak": -12.1
  },
  "trem72": {
   "from": [
    "vsco/Strings~Violin Section~Trem~VlnEns_Trem_C4_v1.wav"
   ],
   "pack": "turn",
-  "alike": 0.48,
+  "alike": 0.24,
   "sounds": "C5",
-  "was": 5.1,
-  "seconds": 2.872,
-  "loud": -22.8,
+  "was": 1.5,
+  "seconds": 4.868,
+  "loud": -22.7,
   "peak": -12.1
  },
  "trem76": {
@@ -1055,24 +1220,24 @@
    "vsco/Strings~Violin Section~Trem~VlnEns_Trem_E4_v1.wav"
   ],
   "pack": "turn",
-  "alike": 0.23,
+  "alike": 0.22,
   "sounds": "E5",
-  "was": 4.2,
-  "seconds": 2.822,
-  "loud": -22.7,
-  "peak": -13.3
+  "was": 1.9,
+  "seconds": 4.689,
+  "loud": -22.8,
+  "peak": -12.6
  },
  "trem79": {
   "from": [
    "vsco/Strings~Violin Section~Trem~VlnEns_Trem_G4_v1.wav"
   ],
   "pack": "turn",
-  "alike": 0.3,
+  "alike": 0.24,
   "sounds": "G5",
-  "was": -0.1,
-  "seconds": 2.568,
-  "loud": -22.8,
-  "peak": -14.2
+  "was": -2.3,
+  "seconds": 4.306,
+  "loud": -22.7,
+  "peak": -13.5
  },
  "tremble": {
   "from": [],
@@ -1093,8 +1258,8 @@
    "vcsl/Idiophones~Struck Idiophones~Suspended Cymbal 2~susCymb2_roll_f1_nloop.wav"
   ],
   "pack": "turn",
-  "alike": 0.15,
-  "seconds": 2.892,
+  "alike": 0.13,
+  "seconds": 3.326,
   "loud": -23.0,
   "peak": -11.7
  },
@@ -1121,8 +1286,8 @@
    "vcsl/Membranophones~Struck Membranophones~Timpani 1~Roll~Timpani2_Roll_v3_rr1_Sum.wav"
   ],
   "pack": "turn",
-  "alike": 0.64,
-  "seconds": 2.956,
+  "alike": 0.45,
+  "seconds": 3.239,
   "loud": -23.0,
   "peak": -12.2
  },
@@ -1141,7 +1306,7 @@
   ],
   "pack": "turn",
   "sounds": "D4",
-  "was": -7.0,
+  "was": 3.3,
   "seconds": 6.0,
   "loud": -23.0,
   "peak": -12.7
@@ -1151,36 +1316,36 @@
    "vsco/Brass~F Horn~sus~MOHorn_sus_D2_v1_1.wav"
   ],
   "pack": "turn",
-  "alike": 0.98,
+  "alike": 0.99,
   "sounds": "D3",
-  "was": -1.7,
-  "seconds": 3.468,
-  "loud": -21.6,
-  "peak": -11.2
+  "was": -0.7,
+  "seconds": 5.613,
+  "loud": -19.3,
+  "peak": -9.7
  },
  "horn57": {
   "from": [
    "vsco/Brass~F Horn~sus~MOHorn_sus_A2_v1_1.wav"
   ],
   "pack": "turn",
-  "alike": 0.72,
+  "alike": 0.96,
   "sounds": "A3",
-  "was": -2.2,
-  "seconds": 2.614,
-  "loud": -21.5,
-  "peak": -11.1
+  "was": -1.5,
+  "seconds": 5.124,
+  "loud": -19.0,
+  "peak": -9.6
  },
  "violin86": {
   "from": [
    "vsco/Strings~Violin Section~susVib~VlnEns_susVib_D5_v1.wav"
   ],
   "pack": "turn",
-  "alike": 0.29,
+  "alike": 0.22,
   "sounds": "D6",
-  "was": 0.7,
-  "seconds": 3.699,
+  "was": 0.5,
+  "seconds": 4.347,
   "loud": -22.8,
-  "peak": -14.4
+  "peak": -14.6
  },
  "vibes60": {
   "from": [
@@ -1308,12 +1473,12 @@
    "vcsl/Idiophones~Struck Idiophones~Vibraphone~Bowed~Vibes_bowed_D4_rr1_Main.wav"
   ],
   "pack": "day",
-  "alike": 1.0,
+  "alike": 0.98,
   "sounds": "D5",
-  "was": -0.6,
-  "seconds": 3.246,
+  "was": -0.4,
+  "seconds": 4.858,
   "loud": -22.9,
-  "peak": -17.6
+  "peak": -17.5
  },
  "bowed81": {
   "from": [
@@ -1322,10 +1487,10 @@
   "pack": "day",
   "alike": 0.99,
   "sounds": "A5",
-  "was": -0.5,
-  "seconds": 4.022,
-  "loud": -22.8,
-  "peak": -17.2
+  "was": -0.3,
+  "seconds": 6.263,
+  "loud": -22.7,
+  "peak": -17.1
  },
  "glass78": {
   "from": [
@@ -1334,10 +1499,10 @@
   "pack": "day",
   "alike": 0.99,
   "sounds": "F#5",
-  "was": -10.0,
-  "seconds": 5.009,
-  "loud": -19.9,
-  "peak": -13.6
+  "was": -9.4,
+  "seconds": 5.168,
+  "loud": -18.5,
+  "peak": -12.3
  },
  "glass86": {
   "from": [
@@ -1347,9 +1512,9 @@
   "alike": 0.99,
   "sounds": "D6",
   "was": 4.5,
-  "seconds": 3.996,
-  "loud": -22.3,
-  "peak": -15.7
+  "seconds": 4.366,
+  "loud": -21.3,
+  "peak": -15.1
  },
  "piano86": {
   "from": [
@@ -1367,8 +1532,8 @@
    "things/cicada2.wav"
   ],
   "pack": "year",
-  "alike": 0.15,
-  "seconds": 3.369,
+  "alike": 0.11,
+  "seconds": 3.378,
   "loud": -23.0,
   "peak": -10.5
  },
@@ -1377,7 +1542,7 @@
    "things/green.mp3"
   ],
   "pack": "year",
-  "alike": 0.07,
+  "alike": 0.05,
   "seconds": 3.677,
   "loud": -23.0,
   "peak": -8.4
@@ -1387,8 +1552,8 @@
    "things/drops.mp3"
   ],
   "pack": "year",
-  "alike": 0.11,
-  "seconds": 4.333,
+  "alike": 0.07,
+  "seconds": 5.157,
   "loud": -23.0,
   "peak": -9.9
  },
@@ -1397,10 +1562,10 @@
    "things/leaves.mp3"
   ],
   "pack": "year",
-  "alike": 0.06,
-  "seconds": 2.863,
+  "alike": 0.05,
+  "seconds": 3.013,
   "loud": -23.0,
-  "peak": -15.3
+  "peak": -15.5
  },
  "riroriro": {
   "from": [
@@ -1425,8 +1590,8 @@
    "things/sea1.mp3"
   ],
   "pack": "year",
-  "alike": 0.11,
-  "seconds": 7.893,
+  "alike": 0.08,
+  "seconds": 6.67,
   "loud": -23.0,
   "peak": -9.3
  },
@@ -1453,58 +1618,58 @@
    "vsco/Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_A4_p.wav"
   ],
   "pack": "year",
-  "alike": 0.89,
+  "alike": 0.85,
   "sounds": "A4",
-  "was": 1.5,
-  "seconds": 3.332,
+  "was": -1.1,
+  "seconds": 4.217,
   "loud": -22.8,
-  "peak": -13.9
+  "peak": -14.0
  },
  "solo76": {
   "from": [
    "vsco/Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_E5_p.wav"
   ],
   "pack": "year",
-  "alike": 0.77,
+  "alike": 0.78,
   "sounds": "E5",
-  "was": 5.7,
-  "seconds": 3.383,
-  "loud": -22.8,
-  "peak": -15.1
+  "was": 4.7,
+  "seconds": 6.548,
+  "loud": -22.9,
+  "peak": -15.2
  },
  "flute72": {
   "from": [
    "vsco/Woodwinds~Flute~susNV~LDFlute_susNV_C4_v1_1.wav"
   ],
   "pack": "year",
-  "alike": 0.99,
+  "alike": 1.0,
   "sounds": "C5",
   "was": -0.0,
-  "seconds": 3.038,
-  "loud": -22.9,
-  "peak": -17.7
+  "seconds": 4.221,
+  "loud": -22.8,
+  "peak": -17.2
  },
  "flute76": {
   "from": [
    "vsco/Woodwinds~Flute~susNV~LDFlute_susNV_E4_v1_1.wav"
   ],
   "pack": "year",
-  "alike": 0.99,
+  "alike": 1.0,
   "sounds": "E5",
   "was": -0.0,
-  "seconds": 2.433,
-  "loud": -21.9,
-  "peak": -16.3
+  "seconds": 5.515,
+  "loud": -21.8,
+  "peak": -17.0
  },
  "flute81": {
   "from": [
    "vsco/Woodwinds~Flute~susNV~LDFlute_susNV_A4_v1_1.wav"
   ],
   "pack": "year",
-  "alike": 1.0,
+  "alike": 0.99,
   "sounds": "A5",
   "was": 0.0,
-  "seconds": 2.505,
+  "seconds": 3.742,
   "loud": -22.9,
   "peak": -18.7
  }

@@ -88,20 +88,23 @@ def cook(c, done):
         to = midi(c["note"]) + up
         x, p = recording((lib, f.format(c["note"])))
         low = c.get("low", max(28, hz(to) * 0.6))
-        x = sieve(x, low, c.get("high"))
+        # (As much of it as is wanted: the rest needn't be worked on.)
+        long = c["n"] + 0.5 if k == "struck" else c["a"] + sum(c["n"]) + 2 * c.get("spread", 0.4) + c.get("seek", 0) + 1
+        x = sieve(x[: onset(x) + int(1.35 * long * RATE)], low, c.get("high"))
         if "soft" in c:
             x = shelf(x, *c["soft"])
         # (Measured where it will be heard: a held note in the stretch that goes round.)
-        x, off = tuned(x, to, inharmonic=c.get("struck", False), start=0.12 if k == "struck" else c["a"], length=0.6 if c["inst"] == "pizz" else 1.5 if k == "struck" else c["n"])
+        how = {"piano": "struck", "pizz": "plucked", "pluck": "plucked", "bell": "bell"}.get(c["inst"], "held")
+        x, off = tuned(x, to, how=how, start={"plucked": 0.015}.get(how, 0.12) if k == "struck" else c["a"], length={"plucked": 0.35}.get(how, 1.5) if k == "struck" else sum(c["n"]))
         o = max(0, onset(x) - int(0.004 * RATE))
         note = {"sounds": name(to), "was": round(off, 1)}
-        title = f"{c['inst']}{to}"
+        title = f"{c['inst']}{to}{c.get('take', '')}"
     else:
         to, title = None, c["name"]
         if k == "swarm":
-            y, a, b = swarm(c, done)
+            y, *points = swarm(c, done)
             y = level(y, REF)
-            return title, y, a, b, {"from": [], "pack": c["pack"]}
+            return title, y, points, {"from": [], "pack": c["pack"]}
         if k == "mix":
             n = int(c["n"] * RATE)
             y = np.zeros(n + RATE)
@@ -114,7 +117,7 @@ def cook(c, done):
                 y[i : i + m] += s[:m]
                 ps.append(p)
             y = level(fades(y[:n], 0.001, min(0.4, c["n"] * 0.5)), REF)
-            return title, y, None, None, {"from": ps, "pack": c["pack"]}
+            return title, y, None, {"from": ps, "pack": c["pack"]}
         x, p = recording(c["src"]) if k in ("bed", "struck") else (None, None)
         if k == "cut":
             y, p = piece(c)
@@ -123,31 +126,34 @@ def cook(c, done):
                 y = level(fades(y, c["outs"], 0.004), REF)
             else:
                 y = level(fades(y, c.get("ins", 0.0015), c.get("outs", min(0.08, c["n"] * 0.4))), REF)
-            return title, y, None, None, {"from": [p], "pack": c["pack"]}
+            return title, y, None, {"from": [p], "pack": c["pack"]}
         if k == "struck":
             x = sieve(x, c.get("low", 24), c.get("high"))
             o = max(0, onset(x) - int(0.004 * RATE))
         if k == "bed":
             a0 = int((c["at"] - 1.2) * RATE)
-            s = sieve(x[max(0, a0) : a0 + int((c["n"] + 4) * RATE)], c.get("low"), c.get("high"), c.get("order", 2))
+            n = c["n"] if isinstance(c["n"], tuple) else (c["n"],)
+            s = sieve(x[max(0, a0) : a0 + int((sum(n) + 4) * RATE)], c.get("low"), c.get("high"), c.get("order", 2))
             if "tame" in c:
                 s = tame(s, c["tame"])
-            y, a, b, like = round_and_round(s, int(1.2 * RATE), c["n"], cross=c.get("cross", 0.6), spread=c.get("spread", 0.6), flat=c.get("flat", 0.85))
+            y, points, like = round_and_round(s, int(1.2 * RATE), n, cross=c.get("cross", 0.5), spread=c.get("spread", 0.6), flat=c.get("flat", 0.85))
             # (Only what goes round is kept, and the 30 ms that lead up to it.)
-            y = y[a - LEAD :]
-            return title, level(y, REF), LEAD, b - a + LEAD, {"from": [p], "pack": c["pack"], "alike": round(like, 2)}
+            y = y[points[0] - LEAD :]
+            return title, level(y, REF), [p_ - points[0] + LEAD for p_ in points], {"from": [p], "pack": c["pack"], "alike": round(like, 2)}
     if k == "struck":
         n = int(c["n"] * RATE)
         y = fades(x[o : o + n], c.get("ins", 0.002), c["n"] * 0.45)
-        return title, level(y, REF), None, None, {"from": [p], "pack": c["pack"], **note}
+        return title, level(y, REF), None, {"from": [p], "pack": c["pack"], **note}
     # loop
     y = x[o:]
-    y, a, b, like = round_and_round(y, int(c["a"] * RATE), c["n"], cross=c.get("cross", 0.35))
+    # (Where its first turning point is, too, may be looked for: one that comes again most exactly.)
+    tries = [round_and_round(y, int((c["a"] + s) * RATE), c["n"], cross=c.get("cross", 0.3), spread=c.get("spread", 0.4)) for s in np.arange(0, c.get("seek", 0) + 0.01, 0.1)]
+    y, points, like = max(tries, key=lambda t: t[2])
     y = fades(y, c.get("ins", 0.004), 0)
     # (Its loudness is that of the stretch that goes round.)
-    g = 10 ** ((REF - loud(y[a:b], 1.0)) / 20)
+    g = 10 ** ((REF - loud(y[points[0] : points[-1]], 1.0)) / 20)
     y = y * min(g, 0.84 / float(np.abs(y).max()))
-    return title, y, a, b, {"from": [p], "pack": c["pack"], "alike": round(like, 2), **note}
+    return title, y, points, {"from": [p], "pack": c["pack"], "alike": round(like, 2), **note}
 
 
 def main():
@@ -160,20 +166,20 @@ def main():
     done, info = {}, {}
     rows = {p: [] for p in PACKS}
     for c in CLIPS:
-        t, y, a, b, note = cook(c, done)
+        t, y, points, note = cook(c, done)
         done[t] = y
-        rows[c["pack"]].append((t, y, a, b))
+        rows[c["pack"]].append((t, y, points))
         info[t] = {**note, "seconds": round(len(y) / RATE, 3), "loud": round(loud(y), 1), "peak": round(db(float(np.abs(y).max())), 1), "from": [os.path.relpath(q, RAW).replace("\\", "/") for q in note["from"]]}
-        print(f"{c['pack']:6s} {t:12s} {len(y) / RATE:5.2f} s  loud {loud(y):6.1f}  peak {db(float(np.abs(y).max())):6.1f}  {('was %+5.1f c' % note['was']) if 'was' in note else '':14s} {('round %.2f..%.2f alike %.2f' % (a / RATE, b / RATE, note.get('alike', 1))) if a is not None else ''}", flush=True)
+        print(f"{c['pack']:6s} {t:12s} {len(y) / RATE:5.2f} s  loud {loud(y):6.1f}  peak {db(float(np.abs(y).max())):6.1f}  {('was %+5.1f c' % note['was']) if 'was' in note else '':14s} {('round ' + ' '.join('%.2f' % (p_ / RATE) for p_ in points) + ' alike %.2f' % note.get('alike', 1)) if points else ''}", flush=True)
     packs, clips = [], {}
     for k, p in enumerate(PACKS):
         buf = [np.zeros(HEAD)]
         t = np.arange(-240, 241) / RATE
         buf[0][BLIP - 240 : BLIP + 241] = 0.7 * np.exp(-((t / 0.0006) ** 2)) * np.cos(2 * np.pi * 2500 * t)
         at = HEAD
-        for name_, y, a, b in rows[p]:
+        for name_, y, points in rows[p]:
             # (Counted from the blip, in seconds.)
-            clips[name_] = [k, round((at - BLIP) / RATE, 5), round(len(y) / RATE, 5)] + ([round(a / RATE, 5), round(b / RATE, 5)] if a is not None else [])
+            clips[name_] = [k, round((at - BLIP) / RATE, 5), round(len(y) / RATE, 5)] + [round(p_ / RATE, 5) for p_ in points or []]
             buf += [y, np.zeros(GAP)]
             at += len(y) + GAP
         x = np.concatenate(buf + [np.zeros(int(0.1 * RATE))]).astype("<f4")
@@ -195,12 +201,12 @@ def main():
         return
     insts = {}
     for c in CLIPS:
-        if "inst" in c:
+        if "inst" in c and not c.get("take"):
             to = midi(c["note"]) + LIB[c.get("lib", c["inst"])][2]
             insts.setdefault(c["inst"], []).append(to)
     with open(os.path.join(ROOT, "components", "story", "film", "bank.ts"), "w", encoding="utf8", newline="\n") as fh:
-        fh.write("/**\n * THE RECORDINGS, as the page finds them. Written by tools/sound/bank.py: change recipe.py and cook again, never this.\n *\n * A pack is one MP3 with many clips in it. A clip: its pack, where it begins (seconds after the pack's blip), how long it\n * is, and, if it goes round, from where to where in it. Which recordings they are: docs/STORY-SOUND.md.\n */\n")
-        fh.write("export type Clip = readonly [pack: number, at: number, length: number, from?: number, to?: number];\n\n")
+        fh.write("/**\n * THE RECORDINGS, as the page finds them. Written by tools/sound/bank.py: change recipe.py and cook again, never this.\n *\n * A pack is one MP3 with many clips in it. A clip: its pack, where it begins (seconds after the pack's blip), how long it\n * is, and, if it can go on for ever, its turning points: from any of them it may go on at any other. Which recordings they\n * are: docs/STORY-SOUND.md.\n */\n")
+        fh.write("export type Clip = readonly [pack: number, at: number, length: number, ...turns: number[]];\n\n")
         fh.write("/** [file, bytes, seconds], in the order the film needs them. */\nexport const PACKS: readonly (readonly [string, number, number])[] = [\n" + "".join(f'  ["{a}", {b}, {c}],\n' for a, b, c in packs) + "];\n\n")
         fh.write("/** The notes each instrument has been recorded at (their numbers: 60 is C4). Its clips are named after them. */\nexport const NOTES = {\n" + "".join(f"  {i}: {sorted(v)},\n" for i, v in insts.items()) + "} as const;\n\n")
         fh.write("export const CLIPS: Record<string, Clip> = {\n" + "".join(f"  {n}: {json.dumps(v)},\n" for n, v in clips.items()) + "};\n")

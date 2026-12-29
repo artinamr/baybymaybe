@@ -42,6 +42,8 @@ export const HALLS: Record<"night" | "day", Hall> = {
 
 /** Up to here each way by itself; from here on noise (seconds). */
 const [EACH, ALL] = [0.28, 0.52];
+/** How much of what one ear hears the other hears as well: on a telephone, which has one loudspeaker for both, half of the echo would be gone without it. */
+const SHARED = 0.2;
 /** Into so many pieces what is scattered breaks. */
 const BITS = 14;
 const BLOCK = 1024;
@@ -87,7 +89,7 @@ export function* hall(which: "night" | "day", rate: number): Generator<void, Flo
   const kept = (k: number, sides: number, down: number, up: number) => Math.pow(1 - walls[k], sides / 2) * Math.pow(1 - floor[k], down / 2) * Math.pow(1 - roof[k], up / 2);
   for (let i = -turns[0]; i <= turns[0]; i++)
     for (let j = -turns[1]; j <= turns[1]; j++) {
-      for (let u = -turns[2]; u <= turns[2]; u++)
+      for (let u = -turns[2]; u <= turns[2]; u++) {
         for (let q = 0; q < 8; q++) {
           const [a, b, c] = [q & 1, (q >> 1) & 1, q >> 2];
           const at = [2 * i * SIZE[0] + (a ? -FROM[0] : FROM[0]), 2 * j * SIZE[1] + (b ? -FROM[1] : FROM[1]), 2 * u * SIZE[2] + (c ? -FROM[2] : FROM[2])];
@@ -120,7 +122,8 @@ export function* hall(which: "night" | "day", rate: number): Generator<void, Flo
             }
           });
         }
-      yield;
+        yield;
+      }
     }
 
   /* ---- and then all of them together ---- */
@@ -142,6 +145,7 @@ export function* hall(which: "night" | "day", rate: number): Generator<void, Flo
   const swells = new Float32Array(BLOCK);
   const end = 0.5 * rate;
   const last = [0, 0];
+  const both = 1 / Math.hypot(1, SHARED);
   for (let a = 0; a < n; a += BLOCK) {
     const m = Math.min(BLOCK, n - a);
     const early = Math.max(0, Math.min(m, n0 - a));
@@ -174,15 +178,16 @@ export function* hall(which: "night" | "day", rate: number): Generator<void, Flo
     }
     // (What the lower bands let through high up goes with the high ones; and it all ends in nothing.)
     const dull = 1 - Math.exp((-2 * Math.PI * (2600 + 15000 * Math.exp((-3.2 * a) / rate))) / rate);
-    for (let e = 0; e < 2; e++) {
-      const d = out[e];
-      let y = last[e];
-      for (let i = a; i < a + m; i++) {
-        y += (d[i] - y) * dull;
-        d[i] = i > n - end ? y * (0.5 + 0.5 * Math.cos((Math.PI * (i - n + end)) / end)) : y;
-      }
-      last[e] = y;
+    const [left, right] = out;
+    let [y, z] = last;
+    for (let i = a; i < a + m; i++) {
+      y += (left[i] - y) * dull;
+      z += (right[i] - z) * dull;
+      const w = i > n - end ? both * (0.5 + 0.5 * Math.cos((Math.PI * (i - n + end)) / end)) : both;
+      left[i] = w * (y + SHARED * z);
+      right[i] = w * (z + SHARED * y);
     }
+    [last[0], last[1]] = [y, z];
     yield;
   }
   return out;

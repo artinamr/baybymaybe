@@ -104,59 +104,143 @@ def level(x, to=-23.0, top=-1.5, window=0.4):
     return x * g * min(1.0, 10 ** (top / 20) / max(pk, 1e-9))
 
 
-def round_and_round(x, a, n, cross=0.35, spread=0.6, flat=0.85):
+def even(x, a, z, flat):
+    """Its loudness evened out from `a` to `z` (no breathing from one round to the next), and gently up to there."""
+    w = int(0.25 * RATE) | 1
+    e = np.sqrt(np.maximum(1e-14, signal.fftconvolve(x**2, np.hanning(w) / np.hanning(w).sum(), "same")))
+    g = np.clip((np.exp(np.mean(np.log(e[a:z]))) / e) ** flat, 0.4, 2.5)
+    r = int(min(0.4 * RATE, a))
+    m = np.ones(len(x))
+    if r > 0:
+        m[a - r : a] = 1 + (g[a] - 1) * ramp(r)
+    m[a:] = g[a:]
+    return x * m
+
+
+def like(a, b):
+    return float(np.sum(a * b) / (math.sqrt(float(np.sum(a * a) * np.sum(b * b))) + 1e-12))
+
+
+def round_and_round(x, a, parts, cross=0.3, spread=0.4, flat=0.85):
     """
-    A stretch of x, about `n` seconds long and beginning at sample `a` or a little after, that goes round without a seam. Its
-    end melts into what came before its beginning; where exactly it ends is chosen so that the two are most alike there.
-    Gives back (the whole up to the loop's end and a little beyond it, which is the loop's beginning again; start; end; how alike).
-    What leads up to the start is also what leads up to the end: the page lays the last 20 ms of the one over the other once
-    more after decoding (band.ts `seam`), so that not even the coder's own noise has a step in it.
+    Some stretches of x, about so many seconds long each (`parts`), the first beginning at sample `a` or a little after. Where
+    one ends and the next begins there is a turning point, and all turning points sound the same: the moment round the first
+    of them is laid over the others, melting in and out (`cross` seconds each way), where they are most alike anyway. So it
+    can go from any turning point to any other without a seam: a held note never needs to go the same round twice (band.ts).
+    Gives back (the whole up to the last turning point and a little beyond it; the turning points; how alike they were).
+    The page lays the 20 ms on either side of them over each other once more after decoding (band.ts `ready`), so that not
+    even the coder's own noise has a step in it.
     """
     X = int(cross * RATE)
-    x = x.copy()
     a = max(a, X + 2)
-    # Its loudness evened out from there on (no breathing from one round to the next).
     if flat:
-        w = int(0.25 * RATE) | 1
-        e = np.sqrt(np.maximum(1e-14, signal.fftconvolve(x**2, np.hanning(w) / np.hanning(w).sum(), "same")))
-        z = min(len(x), a + int((n + spread) * RATE) + X)
-        mean = np.exp(np.mean(np.log(e[a - X : z])))
-        g = (mean / e) ** flat
-        g = np.clip(g, 0.4, 2.5)
-        w0 = a - X
-        r = int(min(0.4 * RATE, w0))
-        m = np.ones(len(x))
-        if r > 0:
-            m[w0 - r : w0] = 1 + (g[w0] - 1) * ramp(r)
-        m[w0:] = g[w0:]
-        x *= m
-    lo, hi = a + int((n - spread) * RATE), min(len(x) - 2, a + int((n + spread) * RATE))
-    t = x[a - X : a]
-    seg = x[lo - X : hi]
-    # How alike: the template against every place it could end.
-    c = signal.fftconvolve(seg, t[::-1], "valid")
-    p = np.concatenate([[0], np.cumsum(seg**2)])
-    q = np.sqrt(np.maximum(1e-14, (p[X:] - p[:-X]) * float(np.sum(t * t))))
-    m = min(len(c), len(q))
-    r = c[:m] / q[:m]
-    k = int(np.argmax(r))
-    b = lo + k
-    like = float(r[k])
+        x = even(x, a - X, min(len(x), a + int((sum(parts) + spread * len(parts)) * RATE) + X), flat)
+    t = x[a - X : a + X].copy()
+    y = x.copy()
     fo, fi = ramp(X)[::-1], ramp(X)
-    # (Alike: the two add up by their size; unlike: by their power.)
-    g = 1 / np.sqrt(fo**2 + fi**2 + 2 * max(0.0, like) * fo * fi)
-    y = x[:b].copy()
-    y[b - X : b] = (x[b - X : b] * fo + t * fi) * g
-    over = int(0.012 * RATE)
-    y = np.concatenate([y, y[a : a + over]])
-    return y, a, b, like
+    points, alike = [a], []
+    for n in parts:
+        lo, hi = points[-1] + int((n - spread) * RATE), min(len(x) - X - 2, points[-1] + int((n + spread) * RATE))
+        seg = x[lo - X : hi + X]
+        # The moment round the first against every place it could be.
+        c = signal.fftconvolve(seg, t[::-1], "valid")
+        p = np.concatenate([[0], np.cumsum(seg**2)])
+        q = np.sqrt(np.maximum(1e-14, (p[2 * X :] - p[: -2 * X]) * float(np.sum(t * t))))
+        m = min(len(c), len(q))
+        k = int(np.argmax(c[:m] / q[:m]))
+        j = lo + k
+        alike.append(float(c[k] / q[k]))
+        # (Alike: the two add up by their size; unlike: by their power.)
+        for own, laid, out, into, at in ((x[j - X : j], t[:X], fo, fi, j - X), (x[j : j + X], t[X:], fi, fo, j)):
+            g = 1 / np.sqrt(out**2 + into**2 + 2 * max(0.0, like(own, laid)) * out * into)
+            y[at : at + X] = (own * out + laid * into) * g
+        points.append(j)
+    return y[: points[-1] + int(0.012 * RATE)], points, min(alike)
 
 
-def tuned(x, to, start=0.12, length=1.5, near=None, inharmonic=False):
-    """Bent so that it sounds the note `to` (a number, 60 is C4). Gives back the sound and how far off it was (cents)."""
+def heard(x, near, inharmonic=False, window=None):
+    """
+    A note's own frequency by the turning of its partials' phases: each of the first six is brought down to nought, and how
+    fast what is left turns, weighted by how strong it is at each moment, is how far off it is. (A second way of measuring
+    what `pitch` measures by the peaks of a spectrum.)
+    """
+    t = np.arange(len(x)) / RATE
+    got = []
+    for k in range(1, 7):
+        f = near * k
+        if f > 9000:
+            break
+        z = x * np.exp(-2j * np.pi * f * t)
+        w = min(int(RATE * max(6 / near, window or 0)), len(x) // 3)
+        h = np.hanning(w)
+        s = max(1, w // 16)
+        z = signal.fftconvolve(z, h / h.sum(), "valid")[::s]
+        got.append((k, f + float(np.angle(np.sum(z[1:] * np.conj(z[:-1])))) * RATE / (2 * np.pi * s), float(np.sqrt(np.mean(np.abs(z) ** 2)))))
+    top = max(g[2] for g in got)
+    got = [g for g in got if g[2] > 0.05 * top]
+    k, v, w = (np.array([g[i] for g in got], float) for i in range(3))
+    v = v / k
+    if inharmonic and len(got) > 2:
+        # (A struck string's partials are stretched, see `pitch`.)
+        r = w**0.5
+        A = np.stack([np.ones_like(k), k * k], 1) * r[:, None]
+        c, *_ = np.linalg.lstsq(A, v * v * r, rcond=None)
+        return math.sqrt(c[0]) * math.sqrt(1 + 0.5 * max(0.0, c[1] / c[0]) * float(np.sum(r * k * k) / np.sum(r)))
+    return float(np.sum(w * v) / np.sum(w))
+
+
+def voted(x, near):
+    """
+    A plucked note's frequency: every peak within a half-tone of one of its first five partials has a vote, as strong as it is,
+    and where most of the votes lie close together, there it is. (Not led astray by the thump of the body, or by a player who
+    is out.) Back: the frequency, and the share of all votes that lie within 20 cents of it.
+    """
+    n = 1 << 17
+    s = np.abs(np.fft.rfft(x * np.hanning(len(x)), n))
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    votes = []
+    for k in range(1, 6):
+        if near * k > 8000:
+            break
+        a, b = np.searchsorted(f, [near * k * 2 ** (-110 / 1200), near * k * 2 ** (110 / 1200)])
+        q = s[a:b]
+        i = np.arange(1, len(q) - 1)
+        i = i[(q[i] > q[i - 1]) & (q[i] >= q[i + 1])]
+        votes += [(1200 * math.log2(f[a + j] / (near * k)), q[j]) for j in i]
+    c, w = (np.array([v[i] for v in votes]) for i in (0, 1))
+    c, w = c[w > 0.05 * w.max()], w[w > 0.05 * w.max()]
+    at = np.arange(-100, 100.5, 0.5)
+    m = at[int(np.argmax((w[None] * np.exp(-0.5 * ((at[:, None] - c[None]) / 10) ** 2)).sum(1)))]
+    close = np.abs(c - m) < 20
+    return near * 2 ** (float(np.sum(w[close] * c[close]) / np.sum(w[close])) / 1200), float(w[close].sum() / w.sum())
+
+
+def tuned(x, to, start=0.12, length=1.5, near=None, how="struck"):
+    """
+    Bent so that it sounds the note `to` (a number, 60 is C4), measured from `start` seconds after it begins, for `length`.
+    Gives back the sound and how far off it was (cents). `how`: struck (a string's stretched partials), held, plucked, or a
+    bell (a tubular bell's note is an octave under its strongest low partial).
+    """
     o = onset(x)
-    a = o + int(start * RATE)
-    seg = x[a : a + int(length * RATE)]
-    f, _ = pitch(seg, near or hz(to), inharmonic=inharmonic)
-    off = 1200 * math.log2(f / hz(to))
-    return bend(x, hz(to) / f), off
+    f0 = hz(to)
+
+    def measure(y):
+        a = onset(y) + int(start * RATE)
+        seg = y[a : a + int(length * RATE)]
+        if how == "plucked":
+            return voted(seg, f0)[0]
+        if how == "bell":
+            low = signal.butter(4, [1.7 * f0, 2.4 * f0], "band", fs=RATE, output="sos")
+            return heard(signal.sosfiltfilt(low, seg), 2 * f0, window=0.2) / 2
+        f = pitch(seg, near or f0, inharmonic=how == "struck")[0]
+        # (Many bows, and vibrato: two ways of measuring say it a cent or two apart. Between the two.)
+        return math.sqrt(f * heard(seg, f0, window=0.25)) if how == "held" and start > 0.2 else f
+
+    f = measure(x)
+    off = 1200 * math.log2(f / f0)
+    r = f0 / f
+    # (Measured again once it is bent, and put right by what is left.)
+    some = x[: o + int(1.1 * (start + length + 0.3) * RATE)]
+    for _ in range(2):
+        r *= f0 / measure(bend(some, r))
+    return bend(x, r), off

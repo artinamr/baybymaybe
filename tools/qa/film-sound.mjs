@@ -15,58 +15,28 @@
 //   it never clips, and it is neither lost nor a shout beside other sites' films
 // usage: node tools/qa/film-sound.mjs [--how pace] [--wav file.wav] [--notes file.json] [--from s] [--to s] [--bare]
 //        [--film public/story/film.json]
+//        [--only "n !== null && n <= 45"]
 //        (--bare: before any recording has come: plain voices in their place)
+//        (--only: some of it alone. What a note is, is known by: what, its clip; n, its number, or null; on, its seat; T, the second)
 //        (exit code 1 on a failure; the WAV and the notes are what tools/sound/roll.py draws)
-import http from "node:http";
 import fs from "node:fs";
-import path from "node:path";
-import { createRequire } from "node:module";
-import puppeteer from "puppeteer-core";
+import { countsOf, fetched, open, wav } from "../sound/page.mjs";
 
-const require = createRequire(import.meta.url);
-const ts = require("typescript");
-const ROOT = path.resolve(import.meta.dirname, "../..");
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const HOW = arg("--how", "pace");
 const BARE = process.argv.includes("--bare");
+const ONLY = arg("--only", "");
 const [FROM, TO] = [+arg("--from", -4), +arg("--to", 160)];
 const RATE = 48000;
 
-/* ---- the modules, straight from their TypeScript; and the recordings ----------------------------- */
-const server = http.createServer((q, r) => {
-  const p = decodeURIComponent(new URL(q.url, "http://x").pathname);
-  if (p === "/") return r.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>score</title>");
-  if (p === "/favicon.ico") return r.writeHead(204).end();
-  if (/^\/story\/sound\/[\w.]+\.mp3$/.test(p)) {
-    const f = path.join(ROOT, "public", p);
-    if (!fs.existsSync(f)) return r.writeHead(404).end();
-    return r.writeHead(200, { "content-type": "audio/mpeg" }).end(fs.readFileSync(f));
-  }
-  const f = path.join(ROOT, p.replace(/^\/m\//, "").replace(/\.js$/, ".ts"));
-  if (!p.startsWith("/m/") || !f.startsWith(ROOT) || !fs.existsSync(f)) return r.writeHead(404).end();
-  const js = ts
-    .transpileModule(fs.readFileSync(f, "utf8"), { compilerOptions: { target: "ES2022", module: "ESNext" } })
-    .outputText.replace(/from "(\.[^"]*)"/g, 'from "$1.js"')
-    .replace(/from "@\/([^"]*)"/g, 'from "/m/$1.js"');
-  r.writeHead(200, { "content-type": "text/javascript" }).end(js);
-});
-await new Promise((done) => server.listen(0, "127.0.0.1", done));
-
-const film = arg("--film", path.join(ROOT, "public/story/film.json"));
-const counts = fs.existsSync(film) ? JSON.parse(fs.readFileSync(film, "utf8")).counts : undefined;
-const win = process.platform === "win32";
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium"), headless: true, protocolTimeout: 900000, args: ["--no-sandbox"] });
-const errs = [];
+/* ---- playing it ---------------------------------------------------------------------------------- */
+const counts = countsOf(arg("--film"));
+const { page, errs, close } = await open();
 let left, right, told;
 try {
-  const page = await browser.newPage();
-  page.on("pageerror", (e) => errs.push(String(e)));
-  page.on("console", (m) => ["error", "warn"].includes(m.type()) && errs.push(m.text()));
-  await page.evaluateOnNewDocument(() => (window.process = { env: {} }));
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
   const took = Date.now();
   told = await page.evaluate(
-    async (HOW, FROM, TO, RATE, BARE, counts) => {
+    async (HOW, FROM, TO, RATE, BARE, ONLY, counts) => {
       const [{ Score }, tallyM, script, tl] = await Promise.all(["audio", "tally", "script"].map((n) => import(`/m/components/story/film/${n}.js`)).concat(import("/m/components/story/timeline.js")));
       const { FILM_LEN, RESTS, SPANS, capAt, dwellAt, journey, travelDuration } = tl;
       // (The same every time.)
@@ -168,17 +138,29 @@ try {
       const score = new Score();
       const tally = new tallyM.Tally();
       score.attach(ctx);
-      if (!BARE) await score.ready();
+      await score.ready(!BARE);
       const { HELD } = await import("/m/components/story/film/music.js");
       const notes = [];
       /** What is held: how strong it is, ten times a second. */
       const lines = {};
       let k = 0;
       let T = 0;
-      score.band.heard = (e) => notes.push([+e.at.toFixed(4), e.what, e.note, +e.v.toFixed(4), +e.hold.toFixed(3), e.on, +T.toFixed(3)]);
+      const drops = [];
+      score.band.heard = (e) => notes.push([+e.at.toFixed(4), e.what, e.note, +e.v.toFixed(4), +e.hold.toFixed(3), e.on, +T.toFixed(3), +e.rate.toFixed(5), Math.round(e.top), +e.out.toFixed(3)]);
+      score.band.dropped = (e) => e.v > 0.003 && drops.push([+e.at.toFixed(3), +e.from.toFixed(3), e.what, +e.v.toFixed(4), e.seconds, +T.toFixed(3)]);
+      if (ONLY) {
+        const wanted = new Function("what", "n", "on", "T", `return ${ONLY}`);
+        const { play, hold } = score.band;
+        score.band.play = function (clip, when, v, way = {}, n = null, inst) {
+          return wanted(clip, n, way.on ?? inst ?? "", T) ? play.call(this, clip, when, v, way, n, inst) : null;
+        };
+        score.band.hold = function (clip, way = {}, inst, n = null) {
+          return wanted(clip, n, way.on ?? inst ?? "", T) ? hold.call(this, clip, way, inst, n) : null;
+        };
+      }
       score.setOn(true);
       const times = [];
-      let [most, mostAt, worstAt] = [0, 0, 0];
+      let [most, mostAt, worstAt, crowded] = [0, 0, 0, 0];
       let spent = 0;
       let worst = 0;
       const step = () => {
@@ -202,6 +184,7 @@ try {
         times.push(+T.toFixed(4));
         const sounding = score.band.voices.filter((v) => v.from <= ctx.currentTime && v.until > ctx.currentTime).length;
         if (sounding > most) [most, mostAt] = [sounding, T];
+        if (sounding > 40) crowded += DT;
         if (ms > worst) [worst, worstAt] = [ms, T];
         if (k % 6 === 0)
           for (const [key, { level }] of score.going) {
@@ -224,7 +207,7 @@ try {
       window.sound = [buf.getChannelData(0), buf.getChannelData(1)];
       const { SECONDS, COUNTS, LAMPS_ON, BOARD_WAKES } = script;
       return {
-        length: buf.length, times, notes, lines: Object.values(lines), most, mostAt, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
+        length: buf.length, times, notes, drops, lines: Object.values(lines), most, mostAt, crowded, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
         SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second),
       };
     },
@@ -233,34 +216,13 @@ try {
     TO,
     RATE,
     BARE,
+    ONLY,
     counts
   );
-  // (Handed over in pieces: a message to the browser has its limits.)
-  const channel = async (c) => {
-    const out = new Float32Array(told.length);
-    for (let a = 0; a < told.length; a += 1 << 20) {
-      const s = await page.evaluate(
-        (c, a, z) => {
-          const u = new Uint8Array(window.sound[c].slice(a, z).buffer);
-          let t = "";
-          for (let i = 0; i < u.length; i += 32768) t += String.fromCharCode(...u.subarray(i, i + 32768));
-          return btoa(t);
-        },
-        c,
-        a,
-        Math.min(told.length, a + (1 << 20))
-      );
-      const b = Buffer.from(s, "base64");
-      out.set(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), a);
-    }
-    return out;
-  };
-  left = await channel(0);
-  right = await channel(1);
+  [left, right] = await fetched(page, told.length);
   console.log(`${HOW}: ${(told.length / RATE).toFixed(0)} s, played in ${((Date.now() - took) / 1000).toFixed(0)} s; ${told.notes.length} notes and things, ${told.most} voices at once at most (at ${told.mostAt.toFixed(1)} s); ${told.spent.toFixed(2)} ms a frame, ${told.worst.toFixed(0)} at worst (at ${told.worstAt.toFixed(1)} s)`);
 } finally {
-  await browser.close();
-  server.close();
+  await close();
 }
 
 /* ---- listening ---------------------------------------------------------------------------------- */
@@ -269,30 +231,8 @@ const ok = (yes, what) => {
   console.log(`${yes ? "PASS" : "FAIL"} ${what}`);
   if (!yes) bad++;
 };
-const wav = arg("--wav");
-if (wav) {
-  const n = left.length;
-  const b = Buffer.alloc(44 + n * 6);
-  b.write("RIFF", 0);
-  b.writeUInt32LE(36 + n * 6, 4);
-  b.write("WAVEfmt ", 8);
-  b.writeUInt32LE(16, 16);
-  b.writeUInt16LE(1, 20);
-  b.writeUInt16LE(2, 22);
-  b.writeUInt32LE(RATE, 24);
-  b.writeUInt32LE(RATE * 6, 28);
-  b.writeUInt16LE(6, 32);
-  b.writeUInt16LE(24, 34);
-  b.write("data", 36);
-  b.writeUInt32LE(n * 6, 40);
-  const s24 = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 8388607);
-  for (let i = 0; i < n; i++) {
-    b.writeIntLE(s24(left[i]), 44 + i * 6, 3);
-    b.writeIntLE(s24(right[i]), 47 + i * 6, 3);
-  }
-  fs.writeFileSync(wav, b);
-}
-if (arg("--notes")) fs.writeFileSync(arg("--notes"), JSON.stringify({ how: HOW, dt: 1 / 60, times: told.times, notes: told.notes, lines: told.lines, rests: told.RESTS }));
+if (arg("--wav")) wav(arg("--wav"), [left, right], RATE);
+if (arg("--notes")) fs.writeFileSync(arg("--notes"), JSON.stringify({ how: HOW, dt: 1 / 60, times: told.times, notes: told.notes, drops: told.drops, lines: told.lines, rests: told.RESTS }));
 
 const db = (v) => 20 * Math.log10(Math.max(1e-9, v));
 /** The real second at which the film first gets to a second of its own. */
@@ -336,17 +276,15 @@ function band(f, q, a, z, on = [left, right]) {
 const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
 /**
  * Is something struck at second `t` of the film? In each of the bands it lives in: how much louder the 80 ms after it are
- * (at their loudest) than the 60 ms before (dB). The band that says it most clearly counts, if it is one that can be heard
+ * (at their loudest) than the 60 ms before (or before `from`, if it takes its time to get there; dB). The band that says it most clearly counts, if it is one that can be heard
  * at all beside the others; and when, after `t`, it is at its loudest there.
  */
-function struck(t, bands, long = 0.11) {
-  const at = when(t);
+function struck(t, bands, long = 0.11, at = when(t), from = at) {
   const all = db(rms(at, at + long));
   let best = { up: -99, late: 0, f: 0 };
   for (const f of [bands].flat()) {
-    const e = band(f, 1.6, at - 0.06, at + long);
-    const before = Math.max(...e.slice(0, 11), 1e-6);
-    const after = e.slice(12);
+    const before = Math.max(...band(f, 1.6, from - 0.06, from - 0.005), 1e-6);
+    const after = band(f, 1.6, at, at + long);
     const top = Math.max(...after);
     const up = db(top) - db(before);
     if (up > best.up && db(top) > all - 34) best = { up, late: after.indexOf(top) * 5, f };
@@ -359,6 +297,9 @@ const has = (t) => {
   const w = when(t);
   return w > 0.2 && w < heard - 0.2;
 };
+
+const undone = told.notes.filter(([, what]) => what === "unpress");
+const blow = (i) => (undone[i] ? undone[i][0] + 0.51 / undone[i][7] : 0);
 
 if (HOW === "pace" || HOW === "played") {
   /** What is struck, and where in the spectrum it sounds (the recordings themselves were looked at for that). */
@@ -385,7 +326,8 @@ if (HOW === "pace" || HOW === "played") {
     ["the hand is off the wheel", S.handsOff, [659, 1318]],
     ...Array.from({ length: 12 }, (_, i) => [`lamp ${i + 1} goes out`, S.lampsOut[0] + Math.pow(i / 11, 0.9) * (S.lampsOut[1] - S.lampsOut[0]), CLICK]),
     ...S.oneMore.map((t, i) => [`one more email, ${i + 1}`, t, [1250, 2000, 3150, 5000]]),
-    ...C.undo.map((t, i) => [`a mark comes off again, ${i + 1}`, t + 0.27, [500, 1250, 3150, 5000], 0.2]),
+    // (A blow backwards: it ends where the blow was, 0.51 s into the recording. How fast that is played goes by the film.)
+    ...C.undo.map((t, i) => [`a mark comes off again, ${i + 1}`, t, [180, 500, 1250, 3150], 0.16, blow(i)]),
     ["day breaks", S.day, [60, 1175, 5000]],
     ["the last tile lies", S.laid, D6],
     ["a tap on the button", S.nTap, TAP],
@@ -409,8 +351,8 @@ if (HOW === "pace" || HOW === "played") {
     ["the lamp is put out", S.nLamp, CLICK],
   ].filter(([, t]) => has(t));
   let worst = Infinity;
-  for (const [what, t, f, long] of EVENTS) {
-    const h = struck(t, f, long);
+  for (const [what, t, f, long, at] of EVENTS) {
+    const h = struck(t, f, long, at, at && when(t));
     worst = Math.min(worst, h.up);
     if (h.up < 3) ok(false, `${what} at ${t.toFixed(2)} s: ${h.up.toFixed(1)} dB over what was there before`);
     else console.log(`  ${what.padEnd(32)} ${t.toFixed(2).padStart(7)} s  +${h.up.toFixed(0).padStart(2)} dB at ${String(h.f).padStart(5)} Hz, loudest ${String(h.late).padStart(3)} ms after`);
@@ -453,12 +395,13 @@ if (HOW === "pace" || HOW === "played") {
   }
   if (has(146) && has(151)) {
     // The last sun goes up over the person: the chord swells with it, and never in one stroke. (Nothing under 250 Hz is counted.)
-    const m = (f, a, z) => mean(f, 1.4, when(a), when(z));
-    const low = m(330, 149.9, 150.7) - m(330, 147.2, 148.5);
-    const high = m(620, 149.9, 150.7) - m(620, 147.2, 148.5);
-    const swell = Array.from({ length: 20 }, (_, i) => mean(330, 0.8, when(148) + i * 0.1, when(148) + 0.1 + i * 0.1));
+    const m = (f, a, z) => mean(f, 0.6, when(a), when(z));
+    // (Wide enough that it doesn't matter which chord it comes over.)
+    const low = m(420, 149.9, 150.7) - m(420, 147.2, 148.5);
+    const high = m(900, 149.9, 150.7) - m(900, 147.2, 148.5);
+    const swell = Array.from({ length: 20 }, (_, i) => mean(420, 0.6, when(148) + i * 0.1, when(148) + 0.1 + i * 0.1));
     const step = Math.max(...swell.slice(1).map((v, i) => v - swell[i]));
-    ok(low > 1 && high > 1 && low < 16 && step < 5, `the last sun: a chord swells as the light goes up, by ${low.toFixed(0)} dB at 330 Hz and ${high.toFixed(0)} dB at 620 Hz, never more than ${step.toFixed(1)} dB in a tenth of a second`);
+    ok(low > 1 && high > 1 && low < 16 && step < 5, `the last sun: a chord swells as the light goes up, by ${low.toFixed(0)} dB round 420 Hz and ${high.toFixed(0)} dB round 900 Hz, never more than ${step.toFixed(1)} dB in a tenth of a second`);
   }
   if (has(146) && has(157)) {
     // The petals over the floor: heard, and no more than that (the year's leaves are stronger).
@@ -488,9 +431,10 @@ if (HOW === "stops" || HOW === "played") {
     const night = T < S.still + 0.5;
     if (night) {
       const [l0, l1] = [db(rms(a, a + 0.6)), db(rms(z - 0.4, z))];
-      const more = struckIn(a + 0.15, z);
+      // (The film comes to rest gently: what it passes in the first half second still sounds. And the hall's own breath stays.)
+      const more = struckIn(a + 0.6, z);
       const need = Math.min(12, 3.2 * (z - a));
-      if (T > 1) ok(!more && (l0 - l1 > need || l1 < -50), `it stands at ${T.toFixed(1)} s for ${(z - a).toFixed(1)} s, and falls still: ${l0.toFixed(0)} to ${l1.toFixed(0)} dB${more ? `, but ${more} notes are struck` : ""}`);
+      if (T > 1) ok(!more && (l0 - l1 > need || l1 < -38), `it stands at ${T.toFixed(1)} s for ${(z - a).toFixed(1)} s, and falls still: ${l0.toFixed(0)} to ${l1.toFixed(0)} dB${more ? `, but ${more} notes are struck` : ""}`);
     } else if (T > S.day) {
       const more = struckIn(a + 0.2, z);
       ok(more >= Math.floor((z - a) / 2.2) || T > S.nLamp, `it stands at ${T.toFixed(1)} s for ${(z - a).toFixed(1)} s, and plays on (${more} notes)`);
@@ -503,7 +447,8 @@ if (has(S.still + 0.4) && has(S.tremble - 0.05)) {
   const [a, z] = [Math.min(when(S.still) + 0.35, when(S.tremble) - 0.08), when(S.tremble) - 0.03];
   ok(db(rms(a, z)) < -66, `the turn is silent: ${db(rms(a, z)).toFixed(0)} dB for ${(z - a).toFixed(1)} s, up to second ${S.tremble}`);
 }
-ok(told.most <= 48, `never more than ${told.most} voices at once`);
+// (Where day breaks they are more for a moment: tools/sound/live.mjs shows what that costs.)
+ok(told.most <= 60 && told.crowded < 3, `never more than ${told.most} voices at once, and more than 40 for ${told.crowded.toFixed(1)} s in all`);
 if (HOW !== "pace" && HOW !== "back" && HOW !== "jumps") {
   const tail = db(rms(heard - 0.5, heard));
   ok(tail < -60, `after the end it goes: ${tail.toFixed(0)} dB, 14 s after it`);

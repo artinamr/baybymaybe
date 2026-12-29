@@ -1,4 +1,4 @@
-import { CLIPS, NOTES, PACKS } from "./bank";
+import { CLIPS, NOTES, PACKS, type Clip } from "./bank";
 
 /**
  * THE BAND: the recordings, and what plays them. Which recordings there are, and where in their packs: bank.ts (written
@@ -7,7 +7,7 @@ import { CLIPS, NOTES, PACKS } from "./bank";
  * A pack is one MP3 with many short recordings in it. Nothing of it is fetched before somebody wants sound; then the packs
  * come one at a time, in the order the film needs them. A note whose recording isn't there yet is played by a plain voice.
  */
-const BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/sound/`;
+export const BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/sound/`;
 
 export type Inst = keyof typeof NOTES;
 
@@ -23,21 +23,22 @@ const DESK = {
   // The piano by night, close by, its lid closed; far away in the hall; and by day.
   piano: [-0.06, -7, 0, 0],
   far: [0.24, 5, 0, -2],
-  light: [0.05, -5, 0, 0],
-  harp: [-0.42, -3, 0, 0],
-  bass: [0.2, -9, 0, 0],
-  cello: [0.36, -4, 0, 0],
+  light: [0.05, -6.5, 0, 0],
+  harp: [-0.42, -4.5, 0, 0],
+  bass: [0.2, -9, 0, 1.5],
+  cello: [0.36, -5, 0, 1.5],
   viola: [0.14, -3, 0, 0],
-  violin: [-0.34, -1, 0, 0],
+  violin: [-0.34, -3.5, 0, -1],
   lone: [0.1, -2, 0, 0],
-  pizz: [0.26, -5, 0, 0],
+  pizz: [0.22, -5, 0, 0],
+  pluck: [0.24, -8, 0, 1.5],
   trem: [-0.08, -3, 0, 0],
-  solo: [-0.16, -1, 0, 0],
-  horn: [-0.26, 0, 0, 0],
+  solo: [-0.16, -3, 0, -0.5],
+  horn: [-0.26, -2, 0, 0],
   wind: [-0.2, -1, 0, 0],
-  vibes: [0.3, -4, 0, 0],
-  chime: [-0.26, -2, 0, 0],
-  glass: [0.0, 0, 6500, 0],
+  vibes: [0.3, -7, 0, -1],
+  chime: [-0.26, -6, 0, -1.5],
+  glass: [0.0, -2, 6500, 0],
   bell: [0.0, 0, 5000, 0],
   drum: [0.02, -8, 0, 0],
   /** The machine and the weather: all round, not much echo. */
@@ -53,21 +54,53 @@ const WITH: Partial<Record<Inst, Seat>> = { flute: "wind", clarinet: "wind", bow
  */
 const TONE: Partial<Record<Seat, readonly [number, number]>> = {
   piano: [1900, 0.7], far: [2600, 0.6], light: [5200, 0.7], harp: [5200, 0.6], bass: [900, 0.6], cello: [2600, 0.7], viola: [3200, 0.75], violin: [5200, 0.7],
-  lone: [2600, 0.7], pizz: [3600, 0.7], trem: [4200, 0.8], solo: [5200, 0.6], horn: [1700, 0.9], wind: [3600, 0.6], vibes: [5600, 0.6], chime: [8000, 0.4],
+  lone: [2600, 0.7], pizz: [3600, 0.7], pluck: [1700, 0.7], trem: [4200, 0.8], solo: [5200, 0.6], horn: [1700, 0.9], wind: [3600, 0.6], vibes: [5600, 0.6], chime: [8000, 0.4],
 };
-/** These are played from a recording above their note, then from one below it, and so on: no two notes in a row are ever quite the same. */
-const TURNS: Partial<Record<Inst, number>> = { pizz: 4, vibes: 4, harp: 5 };
+/**
+ * The same recording twice in a row is what gives a machine away. So a note that is struck again is played from its second
+ * take (its clip's name has a b), or else from the recording above it, then from the one below it, if that is no further off
+ * than so many half-tones...
+ */
+const TURNS: Partial<Record<Inst, number>> = { piano: 4, pizz: 3, pluck: 3, vibes: 4, harp: 5, chime: 4 };
+/** ...and every touch has its own small oddities (0..1, by its number: the same ones every time the film passes there). */
+const odd = (k: number, i: number) => {
+  const x = Math.sin(k * 12.9898 + i * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
 
 /** What stands in for a recording that isn't there yet: how high it sounds (Hz), and how long (s). */
 const PLAIN: Record<string, [number, number]> = { switch: [1900, 0.02], flap: [3400, 0.012], china: [1300, 0.09], stone: [820, 0.07], tooth: [640, 0.03], tick: [2500, 0.025], tap: [420, 0.05], press: [62, 0.25], lift: [520, 0.05], drum: [58, 0.3], timp: [74, 0.4], boom: [48, 0.8], stuck: [220, 0.12], pull: [1800, 0.03] };
 
 const hz = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+/** Where a recording can turn (none: it is over when it is over). */
+const turnsOf = (c: Clip) => c.slice(3) as readonly number[];
 export const gain = (db: number) => Math.pow(10, db / 20);
 
 /** How many may sound at once. */
 const MANY = 40;
-/** So long before its end a stretch that goes round is laid over what leads up to its beginning (seconds). */
+/** So long before and after each turning point of a held note, all of them are made one and the same (seconds). */
 const SEAM = 0.02;
+/** Which way it goes on at the next one is settled at least so long before it (seconds). */
+const SOON = 0.09;
+
+/** A held note, and where in its recording it is. */
+type Round = {
+  s: AudioBufferSourceNode;
+  /** The recording's own beginning in its pack, and its turning points after that (seconds). */
+  zero: number;
+  turns: readonly number[];
+  speed: number;
+  /** At second `t` of the context it was at `x`; it goes round from turning point `from` to turning point `to`. */
+  t: number;
+  x: number;
+  from: number;
+  to: number;
+  /** The stretch it is in, how often in a row, whether it is settled what comes after it; and its number, for the dice. */
+  here: number;
+  again: number;
+  said: boolean;
+  k: number;
+};
 
 export type Voice = {
   g: GainNode;
@@ -82,6 +115,7 @@ export type Voice = {
   rate: AudioParam | null;
   tone: AudioParam | null;
   shade: (v: number) => number;
+  round: Round | null;
 };
 export type Way = {
   /** Where on the desk; or a thing: how far to the left or right (-1..1), and whether it is far off. */
@@ -99,6 +133,8 @@ export type Way = {
   much?: number;
   /** It belongs to the day's music, and goes with it. */
   day?: boolean;
+  /** Its number: which touch of all of them this is. */
+  k?: number;
 };
 
 export class Band {
@@ -111,8 +147,9 @@ export class Band {
   private again = 0;
   private strips = new Map<string, GainNode>();
   readonly voices: Voice[] = [];
-  /** For the checks: told of everything that is played (tools/qa/film-sound.mjs). */
-  heard: ((e: { at: number; what: string; note: number | null; v: number; hold: number; on: string }) => void) | null = null;
+  /** For the checks: told of everything that is played, and of everything that is let go before its time (tools/qa/film-sound.mjs). */
+  heard: ((e: { at: number; what: string; note: number | null; v: number; hold: number; out: number; on: string; rate: number; top: number }) => void) | null = null;
+  dropped: ((e: { at: number; from: number; what: string; v: number; seconds: number }) => void) | null = null;
 
   constructor(private ctx: BaseAudioContext) {
     this.out = ctx.createGain();
@@ -157,8 +194,9 @@ export class Band {
   }
 
   /**
-   * Decoders cut a different bit off an MP3's beginning each: its place is found by the blip at its head. And where a held
-   * note goes round, the last moment before its end is laid over the moment before its start, so that there is no seam.
+   * Decoders cut a different bit off an MP3's beginning each: its place is found by the blip at its head. And a held note's
+   * turning points sound alike (tools/sound/cook.py): the moment round the first is laid over the others once more, so that
+   * they are exactly the same, and it can go from any of them to any other without a seam.
    */
   private ready(k: number, buffer: AudioBuffer) {
     const { sampleRate } = buffer;
@@ -171,8 +209,10 @@ export class Band {
     const d = buffer.getChannelData(0);
     for (const c of Object.values(CLIPS)) {
       if (c[0] !== k || c.length < 5) continue;
-      const [a, b] = [c[3]!, c[4]!].map((x) => Math.round((zero + c[1] + x) * sampleRate));
-      for (let i = 1; i <= n; i++) d[b - i] += (d[a - i] - d[b - i]) * (1 - (i - 1) / n);
+      const [a, ...more] = turnsOf(c).map((x) => Math.round((zero + c[1] + x) * sampleRate));
+      const end = Math.round((zero + c[1] + c[2]) * sampleRate);
+      for (const b of more)
+        for (let i = -n; i < n && b + i < end; i++) d[b + i] += (d[a + i] - d[b + i]) * (i < 0 ? 1 + (i + 1) / n : 1 - i / n);
     }
     return { buffer, zero };
   }
@@ -184,10 +224,15 @@ export class Band {
   /** The recording a note is played from (the nearest there is; or, not to have the same one twice, the next), and how much faster. */
   static pick(inst: Inst, note: number, not = ""): [clip: string, rate: number] {
     let best = 0;
+    // (Its other take?)
+    if (not.endsWith("b")) not = "";
+    else if (not && CLIPS[not + "b"]) return [not + "b", Math.pow(2, (note - Number(not.slice(inst.length))) / 12)];
     for (const n of NOTES[inst]) if (inst + n !== not && (!best || Math.abs(n - note) < Math.abs(best - note) || (Math.abs(n - note) === Math.abs(best - note) && n > best))) best = n;
     if (not && Math.abs(best - note) > TURNS[inst]!) return Band.pick(inst, note);
     return [inst + best, Math.pow(2, (note - best) / 12)];
   }
+  /** How bright all of them are: by night the piano's lid is down and the strings have their mutes on (1); by day, not. */
+  open = 1;
   /** What each note of an instrument was last played from. */
   private had = new Map<string, string>();
 
@@ -197,10 +242,12 @@ export class Band {
     if (!top || n === null) return [null, () => 0];
     // (A high note keeps its own first partials, however soft it is.)
     const least = Math.min(16000, 1.6 * hz(n));
-    const shade = (x: number) => Math.min(18000, Math.max(least, top * Math.pow(Math.max(0.02, x) / 0.35, by)));
+    const shade = (x: number) => Math.min(18000, Math.max(least, top * this.open * Math.pow(Math.max(0.02, x) / 0.35, by)));
     const lp = this.ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.Q.value = -3;
+    // (Worked out anew 375 times a second, not 48,000: nobody hears the difference, and it is half of what it costs.)
+    lp.frequency.automationRate = "k-rate";
     lp.frequency.value = shade(v);
     return [lp, shade];
   }
@@ -253,6 +300,8 @@ export class Band {
 
   /** A note of an instrument, `v` strong (1: as loud as a single voice ever is), at `when` on the context's clock. */
   note(inst: Inst, n: number, when: number, v: number, way: Way = {}): Voice | null {
+    // (Under the violin's lowest string it is the contrabass that plucks.)
+    if (inst === "pizz" && n < 55) inst = "pluck";
     const key = `${inst} ${n}`;
     const [clip, rate] = Band.pick(inst, n, TURNS[inst] ? this.had.get(key) : "");
     if (TURNS[inst]) this.had.set(key, clip);
@@ -263,42 +312,44 @@ export class Band {
   play(clip: string, when: number, v: number, way: Way = {}, n: number | null = null, inst?: Inst): Voice | null {
     const c = CLIPS[clip];
     if (!c || v <= 0.0005) return null;
-    const { rate = 1, hold, out = 0.25, much = 1, day = false } = way;
-    const at = Math.max(when, this.ctx.currentTime);
+    const { hold, out = 0.25, much = 1, day = false, k = 0 } = way;
+    // (No hand is ever quite the same: a hair's breadth later, a little softer or stronger, duller or brighter; a thing, a little higher or lower.)
+    if (k) v *= 0.93 + 0.14 * odd(k, 1);
+    const rate = (way.rate ?? 1) * (k && n === null ? 0.985 + 0.03 * odd(k, 2) : 1);
+    const at = Math.max(when + (k ? 0.006 * odd(k, 3) : 0), this.ctx.currentTime);
     if (!this.room(much, at)) return null;
     const [seat, on] = this.seat(way, inst);
-    this.heard?.({ at, what: clip, note: n, v, hold: hold ?? 0, on });
     const pack = this.packs[c[0]];
     const g = this.ctx.createGain();
-    const [, start, length, from, to] = c;
+    const [, start, length] = c;
+    const turns = turnsOf(c);
     // How long it lasts by itself; one that goes round, as long as it is held.
-    const own = to === undefined ? length / rate : Infinity;
-    const until = Math.min(at + own, hold === undefined ? (to === undefined ? Infinity : at + 2) : at + hold + out * 1.6);
+    const own = turns.length ? Infinity : length / rate;
+    const until = Math.min(at + own, hold === undefined ? (turns.length ? at + 2 : Infinity) : at + hold + out * 1.6);
     if (way.in) {
       g.gain.setValueAtTime(0, at);
       g.gain.linearRampToValueAtTime(v, at + way.in);
     } else g.gain.setValueAtTime(v, at);
     if (hold !== undefined && at + hold < until) g.gain.setTargetAtTime(0, at + hold, out / 4);
     const [lp, shade] = this.shade(way.on ?? (inst && (WITH[inst] ?? (inst as Seat))), n, v);
-    if (lp) g.connect(lp).connect(seat);
-    else g.connect(seat);
+    if (lp) {
+      if (k) lp.frequency.value *= 0.9 + 0.2 * odd(k, 4);
+      g.connect(lp).connect(seat);
+    } else g.connect(seat);
+    this.heard?.({ at, what: clip, note: n, v, hold: hold ?? 0, out, on, rate, top: lp ? lp.frequency.value : 0 });
     let src: AudioBufferSourceNode | OscillatorNode;
     let speed: AudioParam | null = null;
+    let round: Round | null = null;
     if (pack) {
       const s = (src = this.ctx.createBufferSource());
       s.buffer = pack.buffer;
       s.playbackRate.value = rate;
       speed = s.playbackRate;
-      if (to !== undefined) {
-        const r = pack.buffer.sampleRate;
-        s.loop = true;
-        s.loopStart = Math.round((pack.zero + start + from!) * r) / r;
-        s.loopEnd = Math.round((pack.zero + start + to) * r) / r;
-      }
+      if (turns.length) round = this.rounds(s, pack.zero + start, turns, at, rate);
       s.connect(g);
       s.start(at, pack.zero + start);
     } else {
-      const plain = this.plain(clip, n, at, g, to !== undefined);
+      const plain = this.plain(clip, n, at, g, turns.length > 0);
       if (!plain) {
         g.disconnect();
         return null;
@@ -316,6 +367,7 @@ export class Band {
       rate: speed,
       tone: lp && lp.frequency,
       shade,
+      round,
       stop: (t) => {
         if (t >= voice.until) return;
         voice.until = t;
@@ -346,18 +398,62 @@ export class Band {
     if (lp) g.connect(lp).connect(this.seat(way, inst)[0]);
     else g.connect(this.seat(way, inst)[0]);
     const s = this.ctx.createBufferSource();
-    const r = pack.buffer.sampleRate;
+    const { rate = 1 } = way;
     s.buffer = pack.buffer;
-    s.playbackRate.value = way.rate ?? 1;
-    s.loop = true;
-    s.loopStart = Math.round((pack.zero + c[1] + c[3]!) * r) / r;
-    s.loopEnd = Math.round((pack.zero + c[1] + c[4]!) * r) / r;
+    s.playbackRate.value = rate;
+    const round = this.rounds(s, pack.zero + c[1], turnsOf(c), t, rate);
     s.connect(g);
     s.start(t, pack.zero + c[1]);
-    const voice: Voice = { g, from: t, until: Infinity, much: 9, day: !!way.day, held: true, rate: s.playbackRate, tone: lp && lp.frequency, shade, stop: (at) => ((voice.until = at), s.stop(at)) };
+    const voice: Voice = { g, from: t, until: Infinity, much: 9, day: !!way.day, held: true, rate: s.playbackRate, tone: lp && lp.frequency, shade, round, stop: (at) => ((voice.until = at), s.stop(at)) };
     s.onended = () => this.gone(voice, lp);
     this.voices.push(voice);
     return voice;
+  }
+
+  /* ---- a held note never goes the same round for long ------------------------------------- */
+
+  private dice = 1;
+
+  /** Two stretches and three turning points: it begins with the first stretch, and then goes on with either. */
+  private rounds(s: AudioBufferSourceNode, zero: number, turns: readonly number[], t: number, speed: number): Round | null {
+    const r: Round = { s, zero, turns, speed, t, x: 0, from: 0, to: turns.length - 1, here: 0, again: 1, said: true, k: this.dice++ };
+    s.loop = true;
+    // (Whatever happens to the page from here on, it goes round by itself.)
+    if (turns.length > 2 && odd(r.k, 0) < 0.4) r.to = 1;
+    else if (turns.length > 2) r.from = 1;
+    this.set(r);
+    return turns.length > 2 ? r : null;
+  }
+  private set({ s, zero, turns, from, to }: Round) {
+    const { sampleRate } = s.buffer!;
+    s.loopStart = Math.round((zero + turns[from]) * sampleRate) / sampleRate;
+    s.loopEnd = Math.round((zero + turns[to]) * sampleRate) / sampleRate;
+  }
+
+  /** Once a frame: whoever has come into a new stretch is told which one comes after it. No stretch comes three times in a row. */
+  turn() {
+    const t = this.ctx.currentTime;
+    for (const { round: r, until } of this.voices) {
+      if (!r || t <= r.t || t > until) continue;
+      const { turns } = r;
+      const was = r.x;
+      const long = turns[r.to] - turns[r.from];
+      r.x += (t - r.t) * r.speed;
+      r.t = t;
+      const wraps = Math.max(0, Math.ceil((r.x - turns[r.to]) / long));
+      r.x -= wraps * long;
+      const here = r.x < turns[1] ? 0 : 1;
+      if (wraps || here !== r.here || r.x < was) {
+        r.again = here === r.here ? r.again + 1 : 1;
+        r.here = here;
+        r.said = false;
+      }
+      if (r.said || (turns[here + 1] - r.x) / r.speed < SOON) continue;
+      r.said = true;
+      const next = r.again > 1 || odd(r.k, r.k * 0.37 + t) < 0.6 ? 1 - here : here;
+      [r.from, r.to] = next > here ? [1, 2] : [next, here + 1];
+      this.set(r);
+    }
   }
 
   /** A plain voice in place of a recording: one tone that dies away, or is held. */
@@ -386,7 +482,7 @@ export class Band {
     let least: Voice | null = null;
     for (const v of this.voices) if (v.until > at + 0.05 && (!least || v.much < least.much || (v.much === least.much && v.from < least.from))) least = v;
     if (!least || least.much > much) return false;
-    this.end(least, 0.05);
+    this.end(least, 0.14);
     return true;
   }
 
@@ -396,6 +492,7 @@ export class Band {
     // (One that hasn't begun yet never does.)
     if (v.from > t + 0.01) return v.stop(v.from);
     const { gain } = v.g;
+    this.dropped?.({ at: t, from: v.from, what: v.held ? "held" : "struck", v: gain.value, seconds });
     if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(t);
     else {
       gain.cancelScheduledValues(t);

@@ -6,9 +6,9 @@ Packs are in the order in which the film needs them. An instrument's clip is nam
 
 Kinds:
   struck   from the moment it begins, `n` seconds, dying away
-  loop     from the moment it begins, into a stretch that goes round for ever (`n`: how long that stretch is, about; `a`:
-           where in the note it begins)
-  bed      only a stretch that goes round (weather, machines): from `at`, `n` seconds long
+  loop     from the moment it begins, into two stretches that go on for ever, in any order (`n`: how long they are, about;
+           `a`: where in the note the first begins)
+  bed      only what goes round (weather, machines): from `at`, a stretch `n` seconds long, or two of them
   cut      a piece out of a longer recording: `at` second, `n` seconds
   mix      several pieces together, each {src, at, n, rate, gain (dB), low, high, on (when it comes in)}
 """
@@ -17,15 +17,17 @@ Kinds:
 LIB = {
     "piano": ("vcsl", "Chordophones~Zithers~Grand Piano, Steinway B~Sus~JHPiano_Sus_Close_{}_vl2_rr1.wav", 0),
     "bass": ("vsco", "Strings~Solo Contrabass~SusVib~BKCtbss_SusVib_{}_v1_rr1.wav", 12),
-    "basspizz": ("vsco", "Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_{}_v1_rr1.wav", 12),
     "cello": ("vsco", "Strings~Cello Section~susvib~susvib_{}_v1_1.wav", 12),
     "viola": ("vsco", "Strings~Viola Section~susvib~ViolaEns_susvib_{}_v1_1.wav", 12),
     "violin": ("vsco", "Strings~Violin Section~susVib~VlnEns_susVib_{}_v1.wav", 12),
     "cellotrem": ("vsco", "Strings~Cello Section~trem~trem_{}_v1_1.wav", 12),
     "violatrem": ("vsco", "Strings~Viola Section~trem~Violas_trem_{}_v1_rr1.wav", 12),
     "violintrem": ("vsco", "Strings~Violin Section~Trem~VlnEns_Trem_{}_v1.wav", 12),
-    "cellopizz": ("vsco", "Strings~Cello Section~pizzT~pizzT_{}_v1_RR1.wav", 12),
-    "violinpizz": ("vsco", "Strings~Violin Section~Pizz~VlnEns_Pizz_{}_v1_rr1.wav", 12),
+    # (Plucked: one player each. In the sections' recordings the players are up to 85 cents apart. Two takes of every note.)
+    "pluck": ("vsco", "Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_{}_v1_rr1.wav", 12),
+    "pluckb": ("vsco", "Strings~Solo Contrabass~Pizz~BKCtbss_Pizz_{}_v1_rr2.wav", 12),
+    "pizz": ("vsco", "Strings~Solo Violin~Pizz~LLVln_Pizz_{}_p_RR1.wav", 0),
+    "pizzb": ("vsco", "Strings~Solo Violin~Pizz~LLVln_Pizz_{}_p_RR2.wav", 0),
     "solo": ("vsco", "Strings~Solo Violin~Arco Vib~LLVln_ArcoVib_{}_p.wav", 0),
     "harp": ("vsco", "Strings~Harp~KSHarp_{}_mf.wav", 0),
     "vibes": ("vcsl", "Idiophones~Struck Idiophones~Vibraphone~Soft Mallets~Vibes_soft_{}_v1_rr*_Main.wav", 12),
@@ -53,6 +55,18 @@ def notes(pack, inst, kind, which, **kw):
         CLIPS.append({"pack": pack, "inst": inst, "kind": kind, "note": n, **kw, **own})
 
 
+def takes(pack, inst, which, **kw):
+    """Notes that were recorded twice: the first take under the note's own name, the second with a b after it. (Or only one of them.)"""
+    for n, long, *only in which:
+        for k, lib in ((1, inst), (2, inst + "b")):
+            if not only or only == [k]:
+                CLIPS.append({"pack": pack, "inst": inst, "kind": "struck", "note": n, "n": long, "lib": lib, "take": "" if k == 1 or only else "b", **kw})
+
+
+# One player's note goes on in step with itself, vibrato and all: its turns are short, and there is more choice where they are.
+ALONE = {"cross": 0.12, "spread": 0.7, "seek": 0.6}
+
+
 def thing(pack, name, kind, src=None, **kw):
     CLIPS.append({"pack": pack, "name": name, "kind": kind, "src": src, **kw})
 
@@ -71,14 +85,14 @@ thing("door", "flapping", "bed", "flaps", at=87.0, n=1.8, low=300, high=9000, sp
 # --- the hall: the piano, the ground under it, the machine ------------------------------------------------------------
 PIANO = {"high": 7000, "soft": (1500, -7), "ins": 0.005, "struck": True}
 notes("hall", "piano", "struck", [("A#1", {"n": 5.6}), ("D2", {"n": 5.6}), ("A#2", {"n": 5.0}), ("D3", {"n": 4.8}), ("F#3", {"n": 4.8}), ("D5", {"n": 3.8}), ("F#5", {"n": 3.6}), ("A#5", {"n": 3.2})], **PIANO)
-notes("hall", "bass", "loop", [("A#0", {}), ("D1", {}), ("A1", {})], n=2.4, a=0.9, high=2600)
-notes("hall", "clarinet", "loop", [("D3", {}), ("F3", {})], n=2.0, a=0.7, high=5000)
+notes("hall", "bass", "loop", [("A#0", {}), ("D1", {}), ("A1", {})], n=(1.6, 2.6), a=0.9, **ALONE, high=2600)
+notes("hall", "clarinet", "loop", [("D3", {}), ("F3", {})], n=(1.6, 2.6), a=0.7, **ALONE, high=5000)
 thing("hall", "drum", "struck", ("vcsl", DRUMS + "Bass Drum 2~bassdrum_hit_pp1.wav"), n=1.8, high=900)
 # (Its main tone is 99.4 Hz: brought down to D2, 73.4, with its fifth on A2.)
 thing("hall", "timp", "cut", ("vcsl", DRUMS + "Timpani 2~Hit~Timpani2A_hit_v2_rr1_main.wav"), at=0.0, n=1.6, rate=0.7386, low=45, high=900, ins=0.004, outs=1.0)
-thing("hall", "room", "bed", "hall1", at=20.0, n=4.0, low=32, high=170, order=3)
-thing("hall", "belt", "bed", "belt", at=40.0, n=2.6, low=45, high=900)
-thing("hall", "crank", "bed", "cider", at=15.2, n=2.6, low=70, high=1500)
+thing("hall", "room", "bed", "hall1", at=20.0, n=(3.1, 4.4), low=32, high=170, order=3)
+thing("hall", "belt", "bed", "belt", at=40.0, n=(2.0, 3.0), low=45, high=900)
+thing("hall", "crank", "bed", "cider", at=15.2, n=(1.9, 2.9), low=70, high=1500)
 RATCHET = STRUCK + "Ratchet~Ratchet1_Slow_rr1_Mid.wav"
 IRON = "Miscellania Raw~Misc 1~metal_hit{}.wav"
 for i, (at, hit, r) in enumerate([(7.158, 7, 1.5), (4.022, 7, 1.36), (2.584, 6, 1.6)]):
@@ -98,13 +112,13 @@ thing("page", "tap", "mix", parts=[
     {"src": "phone1", "at": 14.612, "n": 0.12, "gain": 0, "low": 90, "high": 6000},
     {"src": "glasstap", "at": 0.090, "n": 0.3, "gain": -9, "low": 400, "high": 7000},
 ], n=0.3)
-thing("page", "stuck", "cut", "shutter2", at=0.95, n=0.62, low=45, high=6000)
+thing("page", "stuck", "cut", "shutter2", at=1.075, n=0.5, low=45, high=6000)
 thing("page", "slats", "cut", "shutter2", at=2.3, n=1.1, low=60, high=8000)
-notes("page", "viola", "loop", [("D3", {}), ("F3", {}), ("A3", {})], n=2.6, a=0.8, high=7000)
-notes("page", "pizz", "struck", [("G1", {"lib": "cellopizz", "n": 1.1}), ("B1", {"lib": "cellopizz", "n": 1.0}), ("D2", {"lib": "cellopizz", "n": 1.0}), ("F2", {"lib": "cellopizz", "n": 0.9}), ("A2", {"lib": "cellopizz", "n": 0.9}), ("C3", {"lib": "cellopizz", "n": 0.8}), ("E3", {"lib": "cellopizz", "n": 0.7}), ("F#3", {"lib": "violinpizz", "n": 0.7}), ("A3", {"lib": "violinpizz", "n": 0.6}), ("C4", {"lib": "violinpizz", "n": 0.5}), ("E4", {"lib": "violinpizz", "n": 0.45}), ("G4", {"lib": "violinpizz", "n": 0.4}), ("B4", {"lib": "violinpizz", "n": 0.35})], high=7500)
-notes("page", "pizz", "struck", [("D1", {"lib": "basspizz", "n": 1.8})], high=3000)
-notes("page", "cello", "loop", [("G1", {}), ("B1", {}), ("D2", {}), ("F2", {}), ("A2", {})], n=2.6, a=0.8, high=6000)
-notes("page", "violin", "loop", [("C4", {}), ("E4", {}), ("G4", {}), ("B4", {})], n=2.4, a=0.8, high=8500)
+notes("page", "viola", "loop", [("D3", {}), ("F3", {}), ("A3", {})], n=(1.6, 2.6), a=0.8, high=7000)
+takes("page", "pluck", [("A#0", 1.5), ("D1", 1.5), ("F#1", 1.4), ("A1", 1.3), ("C#2", 1.1), ("E2", 1.0), ("G#2", 0.9)], high=3200)
+takes("page", "pizz", [("G3", 0.9, 1), ("A3", 0.8, 2), ("C4", 0.8), ("E4", 0.7), ("G4", 0.6), ("A4", 0.55), ("E5", 0.45), ("G5", 0.4), ("A5", 0.35, 2)], high=8000)
+notes("page", "cello", "loop", [("G1", {}), ("B1", {}), ("D2", {}), ("F2", {}), ("A2", {})], n=(1.6, 2.6), a=0.8, high=6000)
+notes("page", "violin", "loop", [("C4", {}), ("E4", {}), ("G4", {}), ("B4", {})], n=(1.6, 2.6), a=0.8, high=8500)
 
 # --- the presses, the ramp, the wheel ---------------------------------------------------------------------------------
 thing("press", "press", "mix", parts=[
@@ -117,13 +131,13 @@ thing("press", "lift", "mix", parts=[
     {"src": "press1", "at": 13.416, "n": 0.3, "rate": 1.0, "gain": -6, "low": 200, "high": 6000},
 ], n=0.45)
 thing("press", "scrape", "cut", ("vsco", "Miscellania Raw~Misc 1~brick_scrape.wav"), at=0.05, n=0.9, low=140, high=7000, ins=0.12, outs=0.3)
-notes("press", "lone", "loop", [("C#2", {"lib": "bass"}), ("E2", {"lib": "bass"}), ("G#2", {"lib": "bass"})], n=2.0, a=0.6, high=4200)
+notes("press", "lone", "loop", [("C#2", {"lib": "bass"}), ("E2", {"lib": "bass"}), ("G#2", {"lib": "bass"})], n=(1.6, 2.6), a=0.6, **ALONE, high=4200)
 notes("press", "chime", "struck", [("D5", {"n": 2.4})], high=8000)
 notes("press", "piano", "struck", [("A#3", {"n": 4.4}), ("D4", {"n": 4.2}), ("F#4", {"n": 4.0}), ("A#4", {"n": 3.8})], **PIANO)
-notes("press", "trem", "loop", [("D2", {"lib": "cellotrem"}), ("A2", {"lib": "cellotrem"}), ("F3", {"lib": "violatrem"})], n=2.2, a=0.5, high=7000, low=110)
+notes("press", "trem", "loop", [("D2", {"lib": "cellotrem"}), ("A2", {"lib": "cellotrem"}), ("F3", {"lib": "violatrem"})], n=(1.6, 2.6), a=0.5, high=7000, low=110)
 
 # --- the turn: the storm, and day -------------------------------------------------------------------------------------
-notes("turn", "trem", "loop", [("A3", {"lib": "violintrem"}), ("C4", {"lib": "violintrem"}), ("E4", {"lib": "violintrem"}), ("G4", {"lib": "violintrem"})], n=2.2, a=0.5, high=8500, low=200)
+notes("turn", "trem", "loop", [("A3", {"lib": "violintrem"}), ("C4", {"lib": "violintrem"}), ("E4", {"lib": "violintrem"}), ("G4", {"lib": "violintrem"})], n=(1.6, 2.6), a=0.5, high=8500, low=200)
 thing("turn", "tremble", "swarm", many=11, n=3.0, low=500, high=9500, seed=3, rate=(0.95, 1.35))
 thing("turn", "storm", "swarm", many=46, n=3.2, low=200, high=9000, seed=5, rate=(0.6, 1.25))
 thing("turn", "wash", "bed", ("vcsl", STRUCK + "Suspended Cymbal 2~susCymb2_roll_f1_nloop.wav"), at=6.2, n=2.8, low=190, high=12000)
@@ -133,14 +147,14 @@ thing("turn", "unpress", "cut", "stamp1", at=0.497, n=0.42, rate=0.78, low=60, h
 thing("turn", "roll", "bed", ("vcsl", DRUMS + "Timpani 1~Roll~Timpani2_Roll_v3_rr1_Sum.wav"), at=2.0, n=2.6, low=40, high=1400, cross=0.5)
 thing("turn", "boom", "struck", ("vcsl", DRUMS + "Bass Drum 2~bassdrum_hit_ff.wav"), n=3.4, high=1200)
 notes("turn", "bell", "struck", [("D4", {"n": 6.0})], high=6500)
-notes("turn", "horn", "loop", [("D2", {}), ("A2", {})], n=2.4, a=0.8, high=4500)
-notes("turn", "violin", "loop", [("D5", {})], n=2.4, a=0.8, high=8500)
+notes("turn", "horn", "loop", [("D2", {}), ("A2", {})], n=(1.6, 2.6), a=0.8, **ALONE, high=4500)
+notes("turn", "violin", "loop", [("D5", {})], n=(1.6, 2.6), a=0.8, high=8500)
 
 # --- day --------------------------------------------------------------------------------------------------------------
 notes("day", "vibes", "struck", [("C3", {"n": 3.6}), ("E3", {"n": 3.6}), ("G3", {"n": 3.5}), ("B3", {"n": 3.4}), ("D4", {"n": 3.2}), ("F4", {"n": 3.0}), ("A4", {"n": 2.8}), ("C5", {"n": 2.4})], high=7000)
 notes("day", "chime", "struck", [("D4", {"n": 3.0}), ("F#4", {"n": 2.8}), ("A4", {"n": 2.6})], high=8000)
-notes("day", "bowed", "loop", [("D4", {}), ("A4", {})], n=2.4, a=1.4, high=6000)
-notes("day", "glass", "loop", [("F#4", {}), ("D5", {})], n=3.2, a=1.2, high=7000)
+notes("day", "bowed", "loop", [("D4", {}), ("A4", {})], n=(1.6, 2.6), a=1.4, **ALONE, high=6000)
+notes("day", "glass", "loop", [("F#4", {}), ("D5", {})], n=(1.6, 2.6), a=1.2, **ALONE, high=7000)
 notes("day", "piano", "struck", [("D6", {"n": 2.6})], **PIANO)
 
 # --- the year, six o'clock, the door ----------------------------------------------------------------------------------
@@ -153,5 +167,5 @@ thing("year", "tui", "cut", "tui1", at=34.545, n=1.66, low=560, high=11000, ins=
 thing("year", "sea", "bed", "sea1", at=40.0, n=8.0, low=70, high=6500, cross=1.2, spread=1.5, flat=0.35)
 thing("year", "door", "cut", "door1", at=0.0, n=3.25, low=32, high=8000, ins=0.2, outs=0.5)
 thing("year", "pull", "cut", "pullstring", at=6.86, n=0.62, low=120, high=9000)
-notes("year", "solo", "loop", [("A4", {}), ("E5", {})], n=2.4, a=0.8, high=8500)
-notes("year", "flute", "loop", [("C4", {}), ("E4", {}), ("A4", {})], n=2.2, a=0.8, high=7000)
+notes("year", "solo", "loop", [("A4", {}), ("E5", {})], n=(1.6, 2.6), a=0.8, **ALONE, high=8500)
+notes("year", "flute", "loop", [("C4", {}), ("E4", {}), ("A4", {})], n=(1.6, 2.6), a=0.8, **ALONE, high=7000)
