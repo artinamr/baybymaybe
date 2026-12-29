@@ -16,8 +16,12 @@ export function countsOf(film = path.join(ROOT, "public/story/film.json")) {
   return fs.existsSync(film) ? JSON.parse(fs.readFileSync(film, "utf8")).counts : undefined;
 }
 
-/** The page, open: `page`, what went wrong in it (`errs`), and `close`. `slow`: the recordings come at so many bytes a second. */
-export async function open(flags = [], slow = 0) {
+/**
+ * The page, open: `page`, what went wrong in it (`errs`), and `close`. `slow`: the recordings come at so many bytes a second.
+ * `other`: as in a browser that hasn't what only some have: no sound code of our own, nothing that holds a gain where it is,
+ * and a gain that only says what it was last told, not what it is.
+ */
+export async function open(flags = [], slow = 0, other = false) {
   const server = http.createServer(async (q, r) => {
     const p = decodeURIComponent(new URL(q.url, "http://x").pathname);
     if (p === "/") return r.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>score</title>");
@@ -50,6 +54,22 @@ export async function open(flags = [], slow = 0) {
   page.on("pageerror", (e) => errs.push(String(e)));
   page.on("console", (m) => ["error", "warn"].includes(m.type()) && errs.push(m.text()));
   await page.evaluateOnNewDocument(() => (window.process = { env: {} }));
+  if (other)
+    await page.evaluateOnNewDocument(() => {
+      delete AudioParam.prototype.cancelAndHoldAtTime;
+      delete BaseAudioContext.prototype.audioWorklet;
+      const { set } = Object.getOwnPropertyDescriptor(AudioParam.prototype, "value");
+      const said = new WeakMap();
+      Object.defineProperty(AudioParam.prototype, "value", {
+        get() {
+          return said.get(this) ?? this.defaultValue;
+        },
+        set(v) {
+          said.set(this, v);
+          set.call(this, v);
+        },
+      });
+    });
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   return {
     page,

@@ -1,0 +1,218 @@
+THE RECORDINGS IN THE STORY'S SOUND
+
+Every sound of the film at /story/ is a recording that its maker has given to the public domain (CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/). No credit is asked for. Here it is all the same, with thanks.
+Each licence was read at its source on 2026-12-29.
+
+INSTRUMENTS
+
+Versilian Community Sample Library (VCSL)
+by Versilian Studios LLC
+https://github.com/sgossner/VCSL
+
+  Piano (Steinway B)
+    Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_{A#1, D2, A#2, D3, F#3, D5, F#5, A#5, A#3, D4, F#4, A#4, D6}_vl2_rr1.wav
+  Hand chimes
+    Idiophones/Struck Idiophones/Hand Chimes/sus_{D5, D4, F#4, A4}_r01_main.wav
+  Tubular bell
+    Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_D4_v2_1.wav
+  Vibraphone, soft mallets
+    Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_{C3_v1_rr2, E3_v1_rr2, G3_v1_rr1, B3_v1_rr1, D4_v1_rr1, F4_v1_rr1, A4_v1_rr1, C5_v1_rr1}_Main.wav
+  Vibraphone, bowed
+    Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_{D, A}4_rr1_Main.wav
+  Wine glasses
+    Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass{2_F#4_Slow_1, 4_D5_Slow_2}_Main.wav
+  Drums, bells and iron
+    Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_pp1.wav
+    Membranophones/Struck Membranophones/Timpani 2/Hit/Timpani2A_hit_v2_rr1_main.wav
+    Idiophones/Struck Idiophones/Ratchet/Ratchet1_Slow_rr1_Mid.wav
+    Idiophones/Struck Idiophones/Suspended Cymbal 2/susCymb2_roll_f1_nloop.wav
+    Idiophones/Struck Idiophones/Suspended Cymbal 2/susCymb2_roll_fff1_rel.wav
+    Membranophones/Struck Membranophones/Timpani 1/Roll/Timpani2_Roll_v3_rr1_Sum.wav
+    Membranophones/Struck Membranophones/Bass Drum 2/bassdrum_hit_ff.wav
+
+VS Chamber Orchestra: Community Edition (VSCO 2 CE)
+by Sam Gossner and Simon Dalzell
+https://github.com/sgossner/VSCO-2-CE
+
+  Harp
+    Strings/Harp/KSHarp_{A2, E3, B3, D4, F4, A4, C5, E5, G5, D6}_mf.wav
+  Contrabass, bowed
+    Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_{A#0, D1, A1}_v1_rr1.wav
+  Clarinet
+    Woodwinds/Clarinet/susLong/DCClar_susLong_{D, F}3_v1_rr1_sum.wav
+  Violas
+    Strings/Viola Section/susvib/ViolaEns_susvib_{D, F, A}3_v1_1.wav
+  Contrabass, plucked (two takes of each note)
+    Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_{A#0_v1_rr1, A#0_v1_rr2, D1_v1_rr1, D1_v1_rr2, F#1_v1_rr1, F#1_v1_rr2, A1_v1_rr1, A1_v1_rr2, C#2_v1_rr1, C#2_v1_rr2, E2_v1_rr1, E2_v1_rr2, G#2_v1_rr1, G#2_v1_rr2}.wav
+  Violin, plucked (two takes)
+    Strings/Solo Violin/Pizz/LLVln_Pizz_{G3_p_RR1, A3_p_RR2, C4_p_RR1, C4_p_RR2, E4_p_RR1, E4_p_RR2, G4_p_RR1, G4_p_RR2, A4_p_RR1, A4_p_RR2, E5_p_RR1, E5_p_RR2, G5_p_RR1, G5_p_RR2, A5_p_RR2}.wav
+  Cellos
+    Strings/Cello Section/susvib/susvib_{G1, B1, D2, F2, A2, C3}_v1_1.wav
+  Violins
+    Strings/Violin Section/susVib/VlnEns_susVib_{C4, E4, G4, B4, D5}_v1.wav
+  Contrabass, high on its strings (the one low string that sings)
+    Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_{C#, E, G#}2_v1_rr1.wav
+  Tremolo: cellos, violas, violins
+    Strings/Cello Section/trem/trem_{D, A}2_v1_1.wav
+    Strings/Viola Section/trem/Violas_trem_F3_v1_rr1.wav
+    Strings/Violin Section/Trem/VlnEns_Trem_{A3, C4, E4, G4}_v1.wav
+  Horn
+    Brass/F Horn/sus/MOHorn_sus_{D, A}2_v1_1.wav
+  Violin, alone
+    Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_{C5, E5, A5, C6}_f.wav
+  Flute
+    Woodwinds/Flute/susNV/LDFlute_susNV_{C, E, A}4_v1_1.wav
+  Drums, bells and iron
+    Miscellania Raw/Misc 1/metal_hit7.wav
+    Miscellania Raw/Misc 1/metal_hit6.wav
+    Miscellania Raw/Misc 1/metal_hit10.wav
+    Miscellania Raw/Misc 1/metal_hit13.wav
+    Miscellania Raw/Misc 1/brick_scrape.wav
+
+THINGS, WEATHER AND BIRDS
+
+181115 Light switches clicks chains on off old house foley LONDON ON.flac
+  by TRP
+  https://freesound.org/people/TRP/sounds/571213/
+  heard as: switch1, switch2
+
+Light switch, clicking on off, many different, 2011.wav
+  by TRP
+  https://freesound.org/people/TRP/sounds/577286/
+  heard as: switch3
+
+130111 light switches, clicks, dimmer slides, hotel London ON
+  by TRP
+  https://freesound.org/people/TRP/sounds/713997/
+  heard as: switch4
+
+Split Flap Display
+  by ngruber
+  https://freesound.org/people/ngruber/sounds/261244/
+  heard as: flap1, flap2, flap3, flapping
+
+Room Tone, Sci Fi, Large Hall
+  by Kinoton
+  https://freesound.org/people/Kinoton/sounds/353159/
+  heard as: room
+
+Industrial Conveyor Belt
+  by Kinoton
+  https://freesound.org/people/Kinoton/sounds/519027/
+  heard as: belt
+
+crank - conveyor belt - cider press
+  by dtony76
+  https://freesound.org/people/dtony76/sounds/461714/
+  heard as: crank
+
+COFFEE MUG STRIKES 1
+  by tbsounddesigns
+  https://freesound.org/people/tbsounddesigns/sounds/530233/
+  heard as: china1
+
+COFFEE MUG STRIKES 2
+  by tbsounddesigns
+  https://freesound.org/people/tbsounddesigns/sounds/530232/
+  heard as: china2
+
+COFFEE MUG CLANKS
+  by tbsounddesigns
+  https://freesound.org/people/tbsounddesigns/sounds/530234/
+  heard as: china3
+
+Cup and Saucer 2.wav
+  by bowlingballout
+  https://freesound.org/people/bowlingballout/sounds/568758/
+  heard as: china4
+
+Ceramic Tink
+  by OwlStorm
+  https://freesound.org/people/OwlStorm/sounds/209014/
+  heard as: china5
+
+Ceramic Plate Sounds.wav
+  by bbrocer
+  https://freesound.org/people/bbrocer/sounds/382648/
+  heard as: china6, china7, stone1, stone2, stone3, stone4, stone5, stone6
+
+Loopable Ticking Clock
+  by OwlStorm
+  https://freesound.org/people/OwlStorm/sounds/212181/
+  heard as: tick1, tick2
+
+Texting - Tapping screen with Index finger (Samsung smartphone)
+  by mondofred
+  https://freesound.org/people/mondofred/sounds/520435/
+  heard as: tap
+
+Glass Tap
+  by zembacraftworks
+  https://freesound.org/people/zembacraftworks/sounds/427389/
+  heard as: tap
+
+Opening Garage.mp3
+  by bokal
+  https://freesound.org/people/bokal/sounds/414820/
+  heard as: stuck, slats
+
+traditional stamp.wav
+  by I.fekry
+  https://freesound.org/people/I.fekry/sounds/470710/
+  heard as: press, unpress
+
+S32-10 Old printing press; no motor noise.wav
+  by craigsmith
+  https://freesound.org/people/craigsmith/sounds/675545/
+  heard as: press, lift
+
+Kihikihi wawā (Amphipsalta zelandica), 2025-02-10
+  by Samuel Brown
+  https://www.inaturalist.org/observations/261679364
+  heard as: cicada
+
+Wind(leaves).WAV
+  by o_ciz
+  https://freesound.org/people/o_ciz/sounds/475448/
+  heard as: green
+
+raindrops falling on leaves.mp3
+  by J_Bond
+  https://freesound.org/people/J_Bond/sounds/201811/
+  heard as: rain
+
+Autumn wind and dry leaves.wav
+  by Stek59
+  https://freesound.org/people/Stek59/sounds/457318/
+  heard as: leaves
+
+Gray Gerygone (Gerygone igata), 2021-10-26
+  by Ria
+  https://www.inaturalist.org/observations/99398547
+  heard as: riroriro
+
+Tui Birdsong New Zealand
+  by Capitalmind
+  https://freesound.org/people/Capitalmind/sounds/349470/
+  heard as: tui
+
+230619 Surf distant ocean waves like pink noise, R-07 EM272s, Brackley PEI, 7am
+  by TRP
+  https://freesound.org/people/TRP/sounds/717853/
+  heard as: sea
+
+Train/Container - Sliding Door
+  by Bowesy
+  https://freesound.org/people/Bowesy/sounds/522127/
+  heard as: door
+
+Light pull string.wav
+  by bdunis4
+  https://freesound.org/people/bdunis4/sounds/271467/
+  heard as: pull
+
+WHAT WAS DONE TO THEM
+
+Made one channel, cut to what is needed, tuned, cleaned of what lies below and above, and brought to one loudness.
+What was taken of each: docs/STORY-SOUND.md in the site's repository.

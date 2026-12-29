@@ -1,4 +1,5 @@
 import { CLIPS, NOTES, PACKS, type Clip } from "./bank";
+import { level } from "./ease";
 
 /**
  * THE BAND: the recordings, and what plays them. Which recordings there are, and where in their packs: bank.ts (written
@@ -111,6 +112,8 @@ export type Voice = {
   day: boolean;
   /** Bowed, blown, or held down: it would go on for so long. */
   held: boolean;
+  /** How strong it is at a second of the context's clock. (Not every browser says what a gain is while it changes. Null: whoever has it sets it, and nothing is planned for it ahead.) */
+  strong: ((t: number) => number) | null;
   stop: (at: number) => void;
   /** How fast it is played; and how bright it is (`shade` says how bright, for its strength). */
   rate: AudioParam | null;
@@ -331,15 +334,12 @@ export class Band {
     const own = turns.length ? Infinity : length / rate;
     const until = Math.min(at + own, hold === undefined ? (turns.length ? at + 2 : Infinity) : at + hold + out * 1.6);
     const leans = swell && hold && !way.in;
-    if (way.in) {
-      g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(v, at + way.in);
-    } else if (leans) {
-      g.gain.setValueAtTime(v * (1 - 1.4 * swell), at);
-      g.gain.linearRampToValueAtTime(v * (1 + 0.5 * swell), at + 0.45 * hold);
-      g.gain.linearRampToValueAtTime(v * (1 - 1.4 * swell), at + hold);
-    } else g.gain.setValueAtTime(v, at);
-    if (hold !== undefined && at + hold < until) g.gain.setTargetAtTime(0, at + hold, out / 4);
+    // (Its strength in straight lines: seconds after it begins, how strong; and then it is let go.)
+    const lines: [number, number][] = way.in ? [[0, 0], [way.in, v]] : leans ? [[0, v * (1 - 1.4 * swell)], [0.45 * hold, v * (1 + 0.5 * swell)], [hold, v * (1 - 1.4 * swell)]] : [[0, v]];
+    lines.forEach(([x, y], i) => (i ? g.gain.linearRampToValueAtTime(y, at + x) : g.gain.setValueAtTime(y, at)));
+    const lets = hold !== undefined && at + hold < until ? hold : Infinity;
+    if (lets < Infinity) g.gain.setTargetAtTime(0, at + lets, out / 4);
+    const strong = (t: number) => (lines.length > 1 ? level(lines, Math.min(t - at, lets)) : v) * Math.exp((-4 * Math.max(0, t - at - lets)) / out);
     const [lp, shade] = this.shade(way.on ?? (inst && (WITH[inst] ?? (inst as Seat))), n, v);
     if (lp) {
       const by = k ? 0.9 + 0.2 * odd(k, 4) : 1;
@@ -380,6 +380,7 @@ export class Band {
       much,
       day,
       held: hold !== undefined,
+      strong,
       rate: speed,
       tone: lp && lp.frequency,
       shade,
@@ -420,7 +421,7 @@ export class Band {
     const round = this.rounds(s, pack.zero + c[1], turnsOf(c), t, rate);
     s.connect(g);
     s.start(t, pack.zero + c[1]);
-    const voice: Voice = { g, from: t, until: Infinity, much: 9, day: !!way.day, held: true, rate: s.playbackRate, tone: lp && lp.frequency, shade, round, stop: (at) => ((voice.until = at), s.stop(at)) };
+    const voice: Voice = { g, from: t, until: Infinity, much: 9, day: !!way.day, held: true, strong: null, rate: s.playbackRate, tone: lp && lp.frequency, shade, round, stop: (at) => ((voice.until = at), s.stop(at)) };
     s.onended = () => this.gone(voice, lp);
     this.voices.push(voice);
     return voice;
@@ -509,10 +510,10 @@ export class Band {
     if (v.from > t + 0.01) return v.stop(v.from);
     const { gain } = v.g;
     this.dropped?.({ at: t, from: v.from, what: v.held ? "held" : "struck", v: gain.value, seconds });
-    if (gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(t);
-    else {
+    if (v.strong && gain.cancelAndHoldAtTime) gain.cancelAndHoldAtTime(t);
+    else if (v.strong) {
       gain.cancelScheduledValues(t);
-      gain.setValueAtTime(gain.value, t);
+      gain.setValueAtTime(v.strong(t), t);
     }
     gain.setTargetAtTime(0, t, seconds / 5);
     v.stop(t + seconds * 1.6);

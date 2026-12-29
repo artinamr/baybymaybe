@@ -13,10 +13,11 @@
 //   the turn is silent: nothing at all between the wheel's last tooth and the first tile that trembles
 //   never too many voices at once; none that hangs on; no click where one is let go
 //   it never clips, and it is neither lost nor a shout beside other sites' films
-// usage: node tools/qa/film-sound.mjs [--how pace] [--wav file.wav] [--notes file.json] [--from s] [--to s] [--bare]
+// usage: node tools/qa/film-sound.mjs [--how pace] [--wav file.wav] [--notes file.json] [--from s] [--to s] [--bare] [--other]
 //        [--film public/story/film.json]
 //        [--only "n !== null && n <= 45"]
 //        (--bare: before any recording has come: plain voices in their place)
+//        (--other: in a browser that hasn't what only some have, see tools/sound/page.mjs)
 //        (--only: some of it alone. What a note is, is known by: what, its clip; n, its number, or null; on, its seat; T, the second)
 //        (exit code 1 on a failure; the WAV and the notes are what tools/sound/roll.py draws)
 import fs from "node:fs";
@@ -31,7 +32,7 @@ const RATE = 48000;
 
 /* ---- playing it ---------------------------------------------------------------------------------- */
 const counts = countsOf(arg("--film"));
-const { page, errs, close } = await open();
+const { page, errs, close } = await open([], 0, process.argv.includes("--other"));
 let left, right, told;
 try {
   const took = Date.now();
