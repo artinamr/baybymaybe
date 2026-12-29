@@ -1,0 +1,26 @@
+name: Story page on Safari and iPhone
+on:
+  push:
+    branches: ["test/safari"]
+permissions:
+  contents: write
+jobs:
+  look:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: The page and the preview film
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download story-test --repo "$GITHUB_REPOSITORY" --pattern site.zip
+          mkdir site && unzip -q site.zip -d site && rm site.zip && du -sm site
+      - name: Look
+        run: bash run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: safari
+          path: out
+          retention-days: 5
