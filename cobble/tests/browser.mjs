@@ -482,6 +482,35 @@ await test("the line and the page behind it cross the screen as one, whatever el
   }
 });
 
+await test("under the film's screen the app's own is gone, and it's back when you go back", {}, async (p) => {
+  await up(p);
+  const seen = () => p.evaluate(() => [...document.querySelectorAll("[data-phone] .screen > *")].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.classList[0] ?? e.tagName).sort());
+  const before = await seen();
+  assert.ok(before.includes("live-reel") && before.includes("tl"));
+  await p.evaluate(() => scrollTo(0, document.querySelector("#how").getBoundingClientRect().top + scrollY + innerHeight));
+  await p.waitForFunction(() => document.querySelector("[data-phone]").hasAttribute("data-work"));
+  await p.waitForTimeout(600);
+  assert.deepEqual(await seen(), ["work"]);
+  await p.evaluate(() => scrollTo(0, 0));
+  await p.waitForFunction(() => !document.querySelector("[data-phone]").hasAttribute("data-work"));
+  assert.deepEqual(await seen(), before);
+});
+
+await test("asking for bigger words never makes the film's smaller", {}, async (_, context) => {
+  for (const [w, h] of [[390, 844], [1024, 700], [1440, 900], [1920, 1080]]) {
+    const q = await context.newPage(), sizes = [];
+    await q.setViewportSize({ width: w, height: h });
+    for (const cut of ["", "#bigger", "#biggest"]) {
+      await q.goto("about:blank");
+      await q.goto(BASE + cut, { waitUntil: "load" });
+      await up(q);
+      sizes.push(await q.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".beat .h2")).fontSize)));
+    }
+    assert.ok(sizes[1] >= sizes[0] - 0.7 && sizes[2] >= sizes[1] - 0.7, `${w} by ${h}: ${sizes.map((s) => s.toFixed(1)).join(", ")}`);
+    await q.close();
+  }
+});
+
 await test("a highlight is as tall as its line, and never covers the next", {}, async (_, context) => {
   for (const [w, h] of [[390, 844], [1440, 900]]) for (const words of ["edits it", "film it", "want it", "not a template"]) {
     const q = await context.newPage();

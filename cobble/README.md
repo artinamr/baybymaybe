@@ -29,8 +29,8 @@ It opens on http://localhost:4400 and rebuilds when a file changes.
 | `npm run build` | Builds the site into `dist/` |
 | `npm run preview` | Builds it and serves it on http://localhost:4400 |
 | `npm run single` | The home page as one file to send to someone: `preview/cobble.html` |
-| `npm test` | What people type, and what the page makes of it (and the physics) |
-| `npm run test:browser` | The whole page in a real browser. Needs Playwright |
+| `npm test` | What people type and what the page makes of it, and where the wall's stones go |
+| `npm run test:browser` | The whole page in a real browser. Needs Playwright. `-- --only="price"` runs the ones with that in their name, `-- --part=1/4` a quarter of them |
 | `npm run legal` | Copies the privacy, terms, support and delete-my-data text from the live site again |
 | `npm run deploy` | Puts the preview on cobble.nerodyn.com (below) |
 
@@ -119,6 +119,7 @@ The names are in `src/js/tokens.js`.
 | What the ask bar understands | `src/js/say.js`, and add the phrase to `tests/say.test.js` |
 | What it answers | `src/js/ask.js` |
 | The reel | `tools/assets.py` makes the videos and pictures; the cut times are in `src/content/reel.mjs` |
+| The other videos' stills, the app's screens | `tools/cast.py` crops and packs them; which is which is in `src/content/cast.mjs` |
 | The icon or the share card | `public/icon.svg`, then `node tools/icons.mjs` (and `node tools/icons.mjs card`) |
 
 ## What it does when something is missing

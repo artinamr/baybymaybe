@@ -164,7 +164,6 @@ const price = () => `<section class="sec" id="price" data-clip="Price" data-fixe
       <div class="col">
         ${h2(`Free for ${PRICE.freeVideos} videos a month.`, `${PRICE.freeVideos} a month, free.`, "price-h")}
         <p class="p lead" ${both(`Post more than that? Pro makes ${PRICE.proVideos} a month for ${usd(PRICE.pro)}. Work out what it gives you back.`, `Pro makes ${PRICE.proVideos}, for ${usd(PRICE.pro)}.`)}</p>
-        <p class="small" ${both(esc(PRICE_SMALL), PRICE_SMALL_SHORT)}</p>
       </div>
       <div class="price-b">
         <div class="calc" data-calc hidden>
@@ -183,6 +182,7 @@ const price = () => `<section class="sec" id="price" data-clip="Price" data-fixe
           </article>`).join("\n          ")}
         </div>
       </div>
+      <p class="small" ${both(esc(PRICE_SMALL), PRICE_SMALL_SHORT)}</p>
     </div>
   </section>`;
 

@@ -79,7 +79,7 @@ function lay() {
   if (big) {
     g.first = BEAT[0];
     g.by = (g.bar + g.foot) / 2;
-    const over = g.by - g.bh / 2 - 34, under = g.by + g.bh / 2 + 34;
+    const over = g.by - g.bh / 2 - 44, under = g.by + g.bh / 2 + 34;
     s.setProperty("--over", `${over}px`); s.setProperty("--under", `${under}px`);
     s.setProperty("--room", `${g.bx - g.pw / 2 - 36 - $(".beats").offsetLeft}px`);
     if (one) fill((over - g.bar - 14) / 1.02);
@@ -101,8 +101,11 @@ function lay() {
 /** The film's words are captions, and you can ask for them bigger. They get as big as fits. */
 const across = (b) => $("h3", b).scrollWidth <= $("h3", b).clientWidth + 1;
 function fit(fits) {
-  let k = 1;
-  for (; k > 0.3; k -= 0.06) { pin.style.setProperty("--fit", k.toFixed(2)); if (beats.every(fits)) break; }
+  const at = (k) => { pin.style.setProperty("--fit", k.toFixed(3)); return beats.every(fits); };
+  if (at(1)) return;
+  let small = 0.3, large = 1;
+  for (let i = 0; i < 7; i++) { const k = (small + large) / 2; if (at(k)) small = k; else large = k; }
+  at(small);
 }
 
 /** One word at a time: there is only ever one of them, so it takes the room there is, and
