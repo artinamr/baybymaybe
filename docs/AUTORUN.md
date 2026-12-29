@@ -143,9 +143,10 @@ Backups: tags `pre-round26` (before 2026-10-20's story rebuild) and
 7. **Micro-interactions and finish** across the site: hovers, focus,
    transitions, small delights that make it feel world class; consistent and
    restrained.
-8. **Story mode polish** (`/story/`, docs/STORY.md): the new half in motion
-   (the drop's departures, arrivals, chases; `tools/qa/story-drop.mjs`), the
-   town at every rest, desktop and phone.
+8. **Story mode** (`/story/`, docs/STORY.md) is a finished film since round 37,
+   every picture of it drawn beforehand, and is not a job for a night run: its
+   pictures cannot be changed from this branch. Leave its files alone. (Only if
+   it is broken on the live page: mend that, and say so in the log.)
 
 ## Log (one line per finished step: time UTC, what, commit)
 

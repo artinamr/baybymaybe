@@ -44,6 +44,7 @@ registerHooks({
 });
 const film = (m) => import(new URL(`components/story/${m}.ts`, root).href);
 const { Creep, CREEP_REACH, CREEP_WAIT, LEAN, Lean, share } = await film("film/creep");
+const { Camera, noStep } = await film("film/camera");
 const { Curve, road } = await film("film/curve");
 const { Reel } = await film("film/reel");
 const { STRAIGHT, Sway } = await film("film/sway");
@@ -101,6 +102,11 @@ const DT = 1 / 60;
   let past = 0;
   for (let i = 0; i < 1200; i++) past = Math.max(past, e.step(DT, false, 1, 50, 50, 0.011));
   ok(Math.abs(e.x - 0.011) < 1e-6 && past < 0.0111, "at a still it stands on the still's own picture");
+  // (Hardly a picture away it goes there at once: until then what is seen is a moment between two pictures.)
+  const h = new Creep();
+  let quick = 0;
+  while (Math.abs(h.step(DT, false, 1, 50, 50, 0.008) - 0.008) > 0.0005) quick += DT;
+  ok(quick < 0.8, `and it is there ${quick.toFixed(2)} s after the film has come to rest beside it`);
   // By day the film goes on by itself after a while, wherever the drift is just then: it takes that up, and never runs backwards.
   let back = 0, least = 1, left = 0;
   for (let hold = 1.8; hold < 14; hold += 0.4) {
@@ -160,6 +166,45 @@ const DT = 1 / 60;
   ok(same, "it only ever goes one way between them");
   const held = f.filter((x) => share(x, 6) === 0 || share(x, 6) === 1).length / f.length;
   ok(held > 0.7, `creeping at six pictures a second, ${(held * 100).toFixed(0)}% of the way shows one of them alone`);
+}
+{
+  // The camera between its keys (one every twentieth of a second): against a path that is known everywhere. It goes round
+  // in a bow, quicker and quicker, tilts, and changes its lens; and half of its keys say the same turn with the other sign.
+  const RAD = Math.PI / 180;
+  const real = (t) => {
+    const g = 0.5 * t + 0.11 * t * t;
+    const [yaw, tip] = [g * 0.9, 78 * RAD + 0.2 * Math.sin(1.7 * t)];
+    // (First tipped up from looking down, then turned about the room's upright.)
+    const [a, b, c, d] = [Math.sin(tip / 2), Math.cos(tip / 2), Math.sin(yaw / 2), Math.cos(yaw / 2)];
+    return [6 * Math.cos(g), 6 * Math.sin(g), 1.5 + 0.4 * Math.sin(2.1 * t), a * d, a * c, b * c, b * d, 40 + 6 * Math.sin(1.3 * t)];
+  };
+  const n = 81;
+  const keys = new Float32Array(n * 9);
+  for (let i = 0; i < n; i++) keys.set([i / 20, ...real(i / 20).map((x, k) => (i % 2 && k > 2 && k < 7 ? -x : x))], i * 9);
+  const cam = await Camera.load({ camera: { file: "", keys: n, up: "z" } }, { whole: async () => new Response(keys) });
+  const turned = ([x, y, z, w]) => [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+  const step = noStep();
+  let worst = 0, far = 0;
+  for (let k = 0; k < 4000; k++) {
+    const from = 0.1 + ((k * 0.6180339) % 1) * 3.75;
+    const to = from + (k % 2 ? 1 : -1) / 60;
+    const [u, v, z] = [((k * 0.7548777) % 1) * 2 - 1, ((k * 0.5698403) % 1) * 2 - 1, 1 + ((k * 0.3247179) % 1) * 30];
+    const [p, q] = [real(from), real(to)];
+    const [rp, rq] = [turned(p.slice(3, 7)), turned(q.slice(3, 7))];
+    const wide = (o) => Math.tan((o[7] * RAD) / 2) * (16 / 9);
+    // Where it is in the room, and where the other one sees it. (Down its own -z it looks.)
+    const own = [u * wide(p) * z, (v * wide(p) * z * 9) / 16, -z];
+    const at = [0, 1, 2].map((i) => p[i] + rp[i * 3] * own[0] + rp[i * 3 + 1] * own[1] + rp[i * 3 + 2] * own[2] - q[i]);
+    const seen = [0, 1, 2].map((i) => rq[i] * at[0] + rq[3 + i] * at[1] + rq[6 + i] * at[2]);
+    const truth = [seen[0] / -seen[2] / wide(q), ((seen[1] / -seen[2] / wide(q)) * 16) / 9];
+    cam.step(from, to, step);
+    const { m, fx, tx } = step;
+    const me = [u * fx * z, (v * fx * z * 9) / 16, z];
+    const [X, Y, Z] = [0, 1, 2].map((i) => m[i * 4] * me[0] + m[i * 4 + 1] * me[1] + m[i * 4 + 2] * me[2] + m[i * 4 + 3]);
+    worst = Math.max(worst, Math.hypot((X / Z / tx - truth[0]) * 960, (((Y / Z / tx) * 16) / 9 - truth[1]) * 540));
+    far = Math.max(far, Math.hypot((truth[0] - u) * 960, (truth[1] - v) * 540));
+  }
+  ok(worst < 0.1, `the camera between its keys: what goes up to ${far.toFixed(0)} points to the next picture lies within ${worst.toFixed(3)} of a point of where it is`);
 }
 
 /* ---- the lamp of the start screen ---- */
@@ -323,6 +368,8 @@ const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", roo
   ok([-4, 11, 60, 101.4, 105.5, 159].every((t) => Math.abs(wide(t) - phone) < 1e-9) && leap < 0.0035, `and before and after them the crop is the usual one (at most ${(leap * 100).toFixed(2)}% of the width from one picture to the next)`);
   ok([0, 8.4, 103.617].every((t) => r.width(t, 0.9) === 0.9) && r.width(8.4, 0.5) > 0.559, "a window that sees enough of it never changes");
   ok(Math.abs(new Reel({ ...base, whole: [[50, 52, 0.6]] }).width(51, phone) - 0.6) < 1e-9 && new Reel({ ...base, whole: [] }).width(8.4, phone) === phone, "a film's own list of them counts instead");
+  const part = new Reel({ ...base, drafts: [[-3.2, 17], [17.6, 40]] });
+  ok(part.draft(-1) && part.draft(16.99) && !part.draft(17) && !part.draft(17.5) && part.draft(17.6) && !part.draft(40) && !r.draft(3), "it knows which of its stretches are still the preview's");
   ok(r.deep(-1) === 0 && r.deep(3) === 1 && new Reel({ ...base, deep: true }).deep(-1) === 1 && new Reel({ ...base, lead: 0 }).deep(0) === 1, "what needs the depth waits for the pictures that have it");
 }
 if (doc) {

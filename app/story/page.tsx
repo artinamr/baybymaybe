@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMeta({
   title: `${STORY_TITLE}: a short film`,
   description: DESCRIPTION,
   path: "story/",
-  image: ogCard("story", "The quiet leak: a dark factory hall where job tiles fall off a production line."),
+  image: ogCard("story", "A dark hall with “The quiet leak” on a station board. Below it, one person turns a great wheel by hand to drive a line of job tiles past an inbox and a press."),
 });
 
 /**

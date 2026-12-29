@@ -1,0 +1,70 @@
+# The story film's encoding, on free machines: tools/film/farm.py says what goes where and why.
+name: Film, encoded
+on:
+  push:
+    branches: ["farm/encode"]
+    paths: ["farm/encode.json"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: film-encode
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.p.outputs.matrix }}
+      id: ${{ steps.p.outputs.id }}
+      machines: ${{ steps.p.outputs.machines }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 tools/film/farm.py matrix >> "$GITHUB_OUTPUT"
+  cells:
+    needs: plan
+    name: ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJson(needs.plan.outputs.machines) }}
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FFMPEG_DIR: ${{ github.workspace }}/ff
+      FFMPEG: ${{ github.workspace }}/ff/ffmpeg
+    steps:
+      - uses: actions/checkout@v4
+      # (The studio's own tools: how a plate is developed.)
+      - uses: actions/checkout@v4
+        with:
+          ref: farm/film
+          path: studio
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install -q numpy pillow opencv-python-headless
+      # (Kept, so that every machine has the very same encoders.)
+      - uses: actions/cache@v4
+        id: ff
+        with:
+          path: ff
+          key: ff-linux64-n8.1-1
+      - name: Get ffmpeg
+        if: steps.ff.outputs.cache-hit != 'true'
+        run: |
+          curl -L --fail --retry 4 -sS -o ff.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz
+          mkdir -p ff && tar -xJf ff.tar.xz -C ff --strip-components=2 --wildcards '*/bin/ffmpeg' '*/bin/ffprobe' && rm ff.tar.xz
+          ls -la ff
+      - name: Encode
+        run: python tools/film/farm.py job ${{ matrix.i }}
+      # (What is finished comes home even if the rest went wrong.)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ needs.plan.outputs.id }}-${{ matrix.i }}
+          path: shelf
+          if-no-files-found: ignore
+          retention-days: 30
+          compression-level: 0

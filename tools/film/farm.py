@@ -1,0 +1,321 @@
+"""
+THE FILM, ENCODED ON OTHER MACHINES. Its stretches of 96 pictures (encode.py: "cells") go out to the host's free runners, a
+few to a job. Each job fetches the plates it needs from the render's own results, and brings back finished folders; at home they
+only have to be put side by side. The laptop does nothing but ask and unpack.
+
+    python tools/film/farm.py plan E01 [--cells 10,11,20-23] [--per 2] [--machines 18] [-- --hevc 27 ...]
+                                          writes farm/encode.json: what each job makes, and where what it needs lies. Without --cells:
+                                          every cell whose plates are all at home and that isn't finished yet. Nothing is sent.
+    python tools/film/farm.py plan T01 --tape
+                                          the same for the fallback video, once all cells are finished: one job
+    python tools/film/farm.py send        commits that file and pushes this branch as farm/encode: that starts the run
+    python tools/film/farm.py get E01     brings home what is finished, as often as you like, into <shelves>/E01
+
+On the machine itself (.github/workflows/film-encode.yml): `farm.py matrix` says which jobs there are, `farm.py job 3` does one.
+
+Then, at home: encode.py ... --shelves <shelves> --join (or without --join: what is still missing is made here, or filled with the preview).
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+TREE = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+
+REPO = "artinamr/baybymaybe"
+BRANCH = "farm/encode"
+PLAN = TREE / "farm" / "encode.json"
+# At home: what the studio knows about its runs, its plates and moves, the film's meta, and where the finished cells lie.
+FINAL = Path("C:/Nerodyn/story-film/final")
+META = Path("C:/Nerodyn/story-film/film.meta.json")
+SHELVES = Path("C:/Nerodyn/story-film/player/shelves")
+# The run that drew the moves: so many equal parts, from the first picture of the way in to the last but one of the film.
+MOVES = {"run": 52499938889, "name": "v1", "parts": 40, "of": [-240, 9600]}
+# The stream: 240 pictures of the way in, brought up to whole cells, then the film.
+WAY, LEAD, CELL, REACH = 240, 288, 96, 3
+
+
+def sh(*a, **k):
+    return subprocess.run([str(x) for x in a], cwd=TREE, capture_output=True, text=True, encoding="utf8", **k)
+
+
+def name(k):
+    """What the studio calls the film's picture `k` (before the film: milliseconds)."""
+    return f"{k:05d}" if k >= 0 else f"n{round(-k * 1000 / 60):05d}"
+
+
+def length():
+    """The film's pictures, from its map."""
+    return round(float(json.loads(META.read_text(encoding="utf-8"))["map"][-1][1]) * 60) + 1
+
+
+def pictures(cell, last, reach=REACH):
+    """The film's pictures a cell is made of, and those next to them that have a say in it (develop.py holds the light still by them)."""
+    a = cell * CELL - LEAD
+    return list(range(max(-WAY, a - reach), min(last, a + CELL - 1 + reach) + 1))
+
+
+def numbers(text):
+    """10,11,20-23"""
+    out = []
+    for x in text.split(","):
+        a, _, b = x.partition("-")
+        out += range(int(a), int(b or a) + 1)
+    return out
+
+
+def runs():
+    """Where every picture lies: {name: [(run, part)]}, those that were brought home from there first."""
+    s = json.loads((FINAL / "state.json").read_text())
+    for f in sorted((FINAL / "new").glob("*.json")) if (FINAL / "new").is_dir() else []:
+        s["runs"].setdefault(f.stem, json.loads(f.read_text()))
+    out = {}
+    for i, r in s["runs"].items():
+        for j, n in enumerate(r["names"]):
+            part = f"{i}-{j // r['per']}"
+            out.setdefault(n, []).append((part not in r.get("got", []), r["run"], part))
+    return {n: [(run, part) for _, run, part in sorted(q, key=lambda q: q[0])] for n, q in out.items()}
+
+
+def finished():
+    """The cells that are at home, and what they were made of: {number: note}."""
+    out = {}
+    for f in SHELVES.rglob("cell-*/note.json") if SHELVES.is_dir() else []:
+        k, note = int(f.parent.name[5:]), json.loads(f.read_text(encoding="utf-8"))
+        if note.get("when", 0) >= out.get(k, {}).get("when", 0):
+            out[k] = note
+    return out
+
+
+def plan(a):
+    import encode
+
+    assert CELL == encode.CELL
+    last = length() - 1
+    cells = -(-(LEAD + last + 1) // CELL)
+    base = {"id": a.id, "map": json.loads(META.read_text(encoding="utf-8"))["map"], "machines": a.machines, "args": a.more}
+    if a.tape:
+        got = sorted(SHELVES.glob("*/*/from.json"))
+        there = {**{k: n for k, n in finished().items()}}
+        gone = [k for k in range(cells) if k not in there]
+        if gone:
+            sys.exit(f"the fallback is made of the whole film; not finished: {encode.ranges(gone)}")
+        jobs = [{"i": 0, "what": "tape", "get": [[*json.loads(f.read_text()), "shelves"] for f in got]}]
+        return write({**base, "jobs": jobs})
+    where, plates, moves = runs(), FINAL / "plates", FINAL / "moves"
+    done = finished()
+    ready, wait = [], []
+    for k in numbers(a.cells) if a.cells else range(cells):
+        if not a.cells and k in done:
+            continue
+        need = [name(p) for p in pictures(k, last)]
+        (ready if all((plates / f"{n}.jxl").exists() and (plates / f"{n}.z.png").exists() for n in need) else wait).append(k)
+    if a.cells and wait:
+        sys.exit(f"their plates are not all at home yet: cells {encode.ranges(wait)}")
+    # Neighbours go together: they share most of what has to be fetched.
+    groups, some = [], []
+    for k in ready:
+        if some and (k != some[-1] + 1 or len(some) >= a.per):
+            groups.append(some)
+            some = []
+        some.append(k)
+    groups += [some] if some else []
+    jobs = []
+    for i, ks in enumerate(groups):
+        ps = sorted({p for k in ks for p in pictures(k, last)})
+        get, marks = [], {}
+        for p in ps:
+            n = name(p)
+            if n not in where:
+                sys.exit(f"{n}: no run has drawn it")
+            marks[n] = encode.mark(plates / f"{n}.jxl")
+            # (Drawn twice, by two runs: both are fetched, and the one that is at home is taken.)
+            for run, part in where[n]:
+                if [run, part, "plates"] not in get:
+                    get.append([run, part, "plates"])
+        lo, hi = MOVES["of"]
+        for p in ps:
+            q = min(p, hi - 1) - lo
+            part = next(j for j in range(MOVES["parts"]) if j * (hi - lo) // MOVES["parts"] <= q < (j + 1) * (hi - lo) // MOVES["parts"])
+            if [MOVES["run"], f"{MOVES['name']}-{part}", "moves"] not in get:
+                get.append([MOVES["run"], f"{MOVES['name']}-{part}", "moves"])
+        jobs.append({"i": i, "what": encode.ranges(ks).replace(" ", ""), "first": ps[0], "last": ps[-1], "get": get, "marks": marks})
+    write({**base, "jobs": jobs})
+    if wait:
+        print(f"not drawn yet: cells {encode.ranges(wait)}")
+
+
+def write(doc):
+    PLAN.parent.mkdir(exist_ok=True)
+    PLAN.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+    n = len(doc["jobs"])
+    print(f"{PLAN}: {doc['id']}, {n} job{'s' if n != 1 else ''}, {doc['machines']} machines at once" + (f"; for encode.py: {' '.join(doc['args'])}" if doc["args"] else ""))
+    for j in doc["jobs"]:
+        kinds = {k: sum(g[2] == k for g in j["get"]) for k in ("plates", "moves", "shelves")}
+        print(f"  {j['i']:3d}  cells {j['what']}  fetches " + ", ".join(f"{v} parts of the {k}" for k, v in kinds.items() if v))
+
+
+def send(a):
+    """The coordinator's step: nothing else in here writes to the host."""
+    doc = json.loads(PLAN.read_text(encoding="utf-8"))
+    sh("git", "add", PLAN)
+    r = sh("git", "commit", "-m", f"Film, encoded: {doc['id']}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
+    print((r.stdout or r.stderr).strip().splitlines()[0])
+    r = sh("git", "push", "origin", f"HEAD:{BRANCH}")
+    print((r.stderr or r.stdout).strip().splitlines()[-1])
+    if r.returncode:
+        sys.exit(1)
+
+
+def run_of(i):
+    sha = sh("git", "log", "--all", "--format=%H", "-1", "--grep", f"^Film, encoded: {i}$").stdout.strip()
+    r = json.loads(sh("gh", "run", "list", "--repo", REPO, "--commit", sha, "--json", "databaseId").stdout or "[]") if sha else []
+    if not r:
+        sys.exit(f"{i}: no run of that name")
+    return r[0]["databaseId"]
+
+
+def get(a):
+    """What is finished of a run, home."""
+    import encode
+
+    run, to = run_of(a.id), SHELVES / a.id
+    q = sh("gh", "api", "--paginate", f"repos/{REPO}/actions/runs/{run}/artifacts?per_page=100", "--jq", ".artifacts[] | select(.expired | not) | .name")
+    new = [n for n in q.stdout.split() if not (to / n / "from.json").exists()]
+
+    def one(n):
+        tmp = SHELVES / "tmp" / n
+        shutil.rmtree(tmp, ignore_errors=True)
+        if sh("gh", "run", "download", run, "--repo", REPO, "-n", n, "-D", tmp).returncode:
+            return False
+        (tmp / "from.json").write_text(json.dumps([run, n]))
+        shutil.rmtree(to / n, ignore_errors=True)
+        (to / n).parent.mkdir(parents=True, exist_ok=True)
+        tmp.replace(to / n)
+        return True
+
+    with ThreadPoolExecutor(3) as pool:
+        fine = list(pool.map(one, new))
+    st = json.loads(sh("gh", "run", "view", run, "--repo", REPO, "--json", "status,conclusion").stdout or "{}")
+    print(f"{a.id}: {sum(fine)} new, {len(new) - sum(fine)} not fetched; the run: {st.get('status')} {st.get('conclusion') or ''}")
+    done = finished()
+    print(f"finished cells at home: {encode.ranges(sorted(done)) or 'none'}")
+
+
+# ---- on the machine ---------------------------------------------------------------------------
+
+
+def matrix(a):
+    doc = json.loads(PLAN.read_text(encoding="utf-8"))
+    print("matrix=" + json.dumps({"include": [{"i": j["i"], "what": j["what"]} for j in doc["jobs"]]}))
+    print("id=" + doc["id"])
+    print("machines=" + str(doc["machines"]))
+
+
+def job(a):
+    """Fetches what the job needs, makes its cells, and leaves them in ./shelf (nothing but them)."""
+    import encode
+
+    doc = json.loads(PLAN.read_text(encoding="utf-8"))
+    j = next(j for j in doc["jobs"] if j["i"] == a.i)
+    t0 = time.time()
+    said = lambda s: print(f"{time.time() - t0:5.0f} s  {s}", flush=True)
+    room = Path(a.room)
+    got, plates, moves, shelves = room / "got", room / "plates", room / "moves", room / "shelves"
+    for d in (got, plates, moves, shelves):
+        d.mkdir(parents=True, exist_ok=True)
+
+    def fetch(q):
+        run, part, kind = q
+        to = shelves / part if kind == "shelves" else got / f"{run}-{part}"
+        for k in range(5):
+            shutil.rmtree(to, ignore_errors=True)
+            r = sh("gh", "run", "download", run, "--repo", os.environ.get("GITHUB_REPOSITORY", REPO), "-n", part, "-D", to)
+            if not r.returncode:
+                break
+            time.sleep(5 * (k + 1))
+        else:
+            return f"{part} of run {run}: {r.stderr.strip()[-300:]}"
+        if kind != "shelves":
+            # (Only what this job needs stays on its disk.)
+            for f in [f for f in to.rglob("*") if f.is_file()]:
+                if f.name.split(".")[0] not in need:
+                    f.unlink()
+        return None
+
+    need = {name(p) for p in range(j["first"], j["last"] + 1)} if "first" in j else set()
+    with ThreadPoolExecutor(3) as pool:
+        lost = [x for x in pool.map(fetch, j["get"]) if x]
+    old = time.time() - 3600
+    for n in sorted(need):
+        there = list(got.rglob(f"{n}.jxl"))
+        mine = [f for f in there if encode.mark(f) == j["marks"].get(n)]
+        if not mine:
+            lost.append(f"{n}: " + ("another drawing of it than the one at home" if there else "not in any of the parts"))
+            continue
+        for f, to in ((mine[0], plates / f"{n}.jxl"), (mine[0].with_name(f"{n}.z.png"), plates / f"{n}.z.png")):
+            f.replace(to)
+            os.utime(to, (old, old))
+        for f in list(got.rglob(f"{n}.m.png"))[:1]:
+            f.replace(moves / f.name)
+    shutil.rmtree(got, ignore_errors=True)
+    if lost:
+        sys.exit("not everything is here:\n  " + "\n  ".join(lost[:40]))
+    said(f"{len(need)} pictures are here")
+    meta = room / "meta.json"
+    meta.write_text(json.dumps({"map": doc["map"]}))
+    cmd = [sys.executable, "-B", HERE / "encode.py", "--frames", f"plates:{plates}", "--before", WAY / 60, "--meta", meta, "--work", a.shelf, "--out", room / "site", "--make", j["what"], *doc["args"]]
+    if j["what"] == "tape":
+        cmd += ["--shelves", shelves]
+    else:
+        cmd += ["--moves", moves, "--develop", Path(a.studio) / "tools" / "develop.py", "--threads", a.threads]
+    r = subprocess.run([str(x) for x in cmd])
+    if r.returncode:
+        sys.exit(r.returncode)
+    # Only what has to go home.
+    for f in Path(a.shelf).iterdir():
+        if f.is_file() and not re.fullmatch(r"tape-\w+\.mp4", f.name) or f.is_dir() and j["what"] == "tape":
+            shutil.rmtree(f) if f.is_dir() else f.unlink()
+    size = sum(f.stat().st_size for f in Path(a.shelf).rglob("*") if f.is_file())
+    said(f"finished: {size / 1e6:.1f} MB for the shelf")
+
+
+def main():
+    argv, more = sys.argv[1:], []
+    if "--" in argv:
+        argv, more = argv[: argv.index("--")], argv[argv.index("--") + 1 :]
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    s = p.add_subparsers(dest="do", required=True)
+    q = s.add_parser("plan")
+    q.add_argument("id")
+    q.add_argument("--cells")
+    q.add_argument("--per", type=int, default=2, help="cells a job")
+    q.add_argument("--machines", type=int, default=18)
+    q.add_argument("--tape", action="store_true")
+    s.add_parser("send")
+    q = s.add_parser("get")
+    q.add_argument("id")
+    s.add_parser("matrix")
+    q = s.add_parser("job")
+    q.add_argument("i", type=int)
+    q.add_argument("--room", default="room", help="where what is fetched lies")
+    q.add_argument("--shelf", default="shelf", help="where the finished cells go")
+    q.add_argument("--studio", default="studio", help="the studio's checkout (tools/develop.py)")
+    q.add_argument("--threads", default="4", help="plates developed at once")
+    a = p.parse_args(argv)
+    a.more = more
+    {"plan": plan, "send": send, "get": get, "matrix": matrix, "job": job}[a.do](a)
+
+
+if __name__ == "__main__":
+    main()
