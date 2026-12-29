@@ -185,7 +185,11 @@ beside each, `00600.z.png`). They take days to draw, in no particular order.
 one whose plates are all there is developed once and encoded in every form,
 straight from the sixteen bits; everywhere else stands the preview, so the
 whole film can be watched on any day (in H.264 and HEVC; the AV1 and the plain video
-are put together when all of it is there). Run the same command again whenever
+are put together when all of it is there). The studio holds each plate's light
+still against the three on either side of it, so a cell waits for these as
+well. The plates are larger than the film, 2880 by 1620: each is developed at
+its own size and made smaller after, and the sharp stills for the rests are
+the plates themselves (no `--rest` needed). Run the same command again whenever
 more has come: only what is new is worked on, and the files of everything else
 keep their names. A plate that is drawn again, or a grade that changes there, makes
 its cell again. `film.json` lists under `drafts` the seconds that are still

@@ -178,16 +178,21 @@ The line under a title breaks where a sentence ends (`Sentences` in
 `StoryFilm.tsx`, `.st-s`), and in a window wider than the film the titles go by
 its height (`--title` in `story.css`).
 
-Told by the coordinator at 17:30, NOT DONE YET: the plates of the final film
-are kept as large as they are drawn, 2880 by 1620 (`.jxl`, about 2 MB each);
-`read16` of the farm's `develop.py` now also holds a plate's light still
-against the three plates on either side of it, so a cell is only done for good
-when those are there too; the picture is to be made smaller AFTER it is
-developed, with a bicubic of B 0.2 and C 0.4; the 34 sharp stills are the
-plates themselves, and so are the start screen's 65 pictures; and a question to
-measure on the first real stretches (17.0, 106.4 and 131.5 s, 40 pictures
-each): is a third size of 2560 by 1440 worth its weight (AV1 and HEVC only, for
-canvases wider than about 2100 pixels)?
+The plates of the final film are kept as large as they are drawn, 2880 by 1620
+(`.jxl`, about 2 MB each), and the encoder takes them in (18:10): developed at
+their own size, twelve rows at a time (1.4 s a plate, 0.73 with three threads,
+420 MB in all), made smaller after with the coordinator's kernel (bicubic, B 0.2
+and C 0.4: 0.001 of 255 from his own `comp.smaller`), and a cell is only done
+when the three plates on either side of it are there too, because `read16` of
+the farm's `develop.py` holds a plate's light still against those (tried:
+`player/p2/near.py`; picture and depth in step in 96 of 96: `p2/enc.sh`). The
+34 sharp stills are the plates themselves and come with their cell; the start
+screen's 65 pictures come from `final/door` once all of them are there.
+
+Still open, a question of the coordinator's to measure on the first real
+stretches (17.0, 106.4 and 131.5 s, 40 pictures each): is a third size of 2560
+by 1440 worth its weight, for canvases wider than about 2100 pixels? (HEVC
+alone would do at that size: every card that decodes AV1 decodes HEVC as well.)
 
 The words in other windows: a window near the film's own shape now loses its
 margin evenly as long as it is small, and only goes over to the focus as more
@@ -244,8 +249,8 @@ going by in hard flickers of light (138 to 140 s).
    H.264 about 100 MB for the whole film).
 3. All checks one after another on the newest build, on a quiet machine; then
    that build on 3140 and 3141.
-4. `arrive.sh` after every arrival; the lamp's 65 pictures and the 34 stills
-   when they are drawn (`DOOR=`, `REST=`, with `plates:` in front if they are plates).
+4. `arrive.sh` after every arrival (the lamp's 65 pictures from `final/door`, or
+   wherever `DOOR=` says, with `plates:` in front if they are plates).
 5. The film into `public/story`, `.gitignore`, the commit, the last checks, the
    last report to the coordinator.
 
