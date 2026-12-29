@@ -49,7 +49,7 @@ Night (0 to 88): an old black factory; every tile is a customer's job; one with 
 The words are in the site's `content/story.ts` (unchanged but for one beat: "What it can't answer, it hands to you."). When each stands: `film/cards.py`; the player keeps the same. They stand at the upper left (the 3:12am one at the lower left).
 Where things are and when: `film/timeline.py`, `film/newline.py` (`B`), `film/storm.py`, `film/camera.py`.
 
-## Where it stands (29 Dec, 18:20)
+## Where it stands (29 Dec, 19:05)
 - The film is complete from the way in to the sea, in stills and in motion. Job r2 (105 moments of the whole film at final quality, `farm/r2`, developed in `out/r2`) is back and EVERY picture has been judged at size: excellent; the owner has them as Round 2 in `C:\Nerodyn\Story film pictures`.
 - Mended because of r2 (not in r2's pictures; commits 97a6a78, 600b0c7, 20dc8ff, 4718b2b): lamps 2 and 3 clear of the words; the evening sun timed to the lamp; the line rises as one bow; the table's ring opens from its middle; a new photo on the phone with real hills and a deeper sky; the pale box on the evening floor (the mirror image of the fill light `ev.fill`: `visible_glossy = False`); the picked time "Wed 2pm" shines white (it was 2.8 to 1); **the violet is #5B3DF0 again by day** (`v` in newline.pose: 0.72 of the light by day, all of it by night and in the evening; the day's grade had moved since INDIGO was set).
 - The person's last set: published 16:16:39 (small natural steps to the lamp, 147.9 to 149.6). Their files stay as they are from now on.
@@ -62,6 +62,12 @@ Where things are and when: `film/timeline.py`, `film/newline.py` (`B`), `film/st
 - The samples: 14 at ss=1.5 is enough (true-size crops of the press, the heap, the tree and the evening floor are clean).
 - With the player helper: the encoder that reads the plates, the third stream (HEVC 10-bit beside AV1 10-bit and H.264), no file over 90 MB, all of `public/story` under 400 MB.
 - The final driver has been REHEARSED (6 pictures, 2 machines, everything arrived, developed, copied to the owner's folder, kept small); its pictures were taken out again. The first real run may be named F01 again like the rehearsal: check that the new one is fetched.
+
+- DECIDED (29 Dec): **"Let go of the wheel" also for the reader's own wheel.** By night the film moves only while they scroll; from the rest at P 15.38 on, when they let go, it goes on BY ITSELF (after about 2.4 s, then after each rest's own hold); any input takes over at once, letting go gives it back; an explicit Pause stands; back in the night it stands; not with reduced motion or a hidden tab. The player helper has it as its third job (after the encoder and the lamp).
+- DECIDED (29 Dec): **the sound mirrors it, with real recorded instruments** (VCSL and VSCO 2 CE, both CC0): by night the scroll turns the music like a crank, by day it plays by itself at one beat = one tile = one second. The composer helper works in `C:/Nerodyn/wt/sound` (branch `story/sound`, from 1446a41), brief in `story-film/sound/BRIEF.md`, results in `story-film/sound/out/`; to be merged into `story/film` with its list "To wire up".
+- The evening's lamp has opal glass (bright where one looks past the bulb) and the table's top is real oak (commit 72e60ec; not in p3 or r2).
+- Four pictures at the final size are in the owner's folder as Round 3 (Sam close up, Get a quote, the press, the reply, the evening).
+- THE LAPTOP HELPS with the real render: `python tools/home.py door` (the start screen, 65 pictures, into `final/door`: running since 19:00), then `home.py way` (the way in, 240 pictures, into `final/plates`), then `home.py end [n]` (from the end of the order). Lowest priority, six pictures at a time, stops with a file `final/home/pause`, goes on where it was. (`C:/Nerodyn/wt/final/assets` is a junction to the farm checkout's assets: never delete that checkout with a recursive delete that follows junctions.)
 
 - IDEAS FOR THE END (cheap once the frames are there): a trailer of 30 to 45 s and the whole film as one file for the owner (social media, awards); the share card from a final picture.
 
