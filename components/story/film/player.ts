@@ -459,7 +459,7 @@ export class Player {
   private async fit(now?: Look) {
     const { pic } = this;
     if (!pic || this.o.scale) return;
-    const l: Look = now ? { ...now, lamp: 1, dust: 1, lit: null, truth: 0 } : { ...this.look(0), a: pic.stand[0], b: pic.stand[1], mix: 0.5, moved: pic.moves, px: 0.5, py: 0.5, lamp: 1, dust: 1 };
+    const l: Look = now ? { ...now, mix: 0.5, moved: pic.moves && now.a.goes, lamp: 1, dust: 1, lit: null, truth: 0 } : { ...this.look(0), a: pic.stand[0], b: pic.stand[1], mix: 0.5, moved: pic.moves, px: 0.5, py: 0.5, lamp: 1, dust: 1 };
     if (!now) this.motes?.step(0.016, 0, null, { x: 0.5, y: 0.5, vx: 0, vy: 0, on: 0 }, 0);
     // (The best answer counts: a card is never quicker than it is.)
     const ms = Math.min(this.cost || Infinity, await pic.cost(l, this.motes, 1920, 1080));
