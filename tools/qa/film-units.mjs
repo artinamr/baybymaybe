@@ -30,7 +30,7 @@ const { STRAIGHT, Sway } = await film("film/sway");
 const { COUNTS, SECONDS, at, minuteAt } = await film("film/script");
 const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
 const { CARDS, FACT_DELAY, FILM_LEN, RESTS, SPANS, cardOn, dwellAt, journey, said, travelDuration } = await film("timeline");
-const { CHAPTERS } = await import(new URL("content/story.ts", root).href);
+const { CHAPTERS, DOOR } = await import(new URL("content/story.ts", root).href);
 
 let fails = 0;
 const ok = (c, m) => {
@@ -360,7 +360,8 @@ if (doc) {
   console.log(`  cards with no rest to read them at: ${unread.map((c) => `${c.id} ${c.part}`).join(", ") || "none"}`);
   let ms = 0;
   for (let i = 0; i < RESTS.length; i++) ms += dwellAt(RESTS[i]) * 1000 + (i ? travelDuration(RESTS[i - 1], RESTS[i]) : 0);
-  ok(Math.round(ms / 60000) === 5 && ms <= 300000, `it plays by itself in ${(ms / 60000).toFixed(2)} minutes ("a five-minute film")`);
+  const long = ["one", "two", "three", "four", "five", "six"][Math.round(ms / 60000) - 1];
+  ok(long === "five" && ms <= 300000 && DOOR.kicker.includes(`${long}-minute`), `it plays by itself in ${(ms / 60000).toFixed(2)} minutes, and says so at the start ("${DOOR.kicker}")`);
 }
 
 /* ---- time to read, when it plays by itself ---- */

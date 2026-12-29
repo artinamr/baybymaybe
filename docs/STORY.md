@@ -55,8 +55,23 @@ the film: you are the one who is looking.
 "Start" lets it swing straight (0.35 s). The other lamps come on, one after
 another, the camera goes up over the wheel, and the film's own first picture
 follows without a cut: the way in plays by itself, four seconds, and the
-scroll takes over where it ends. The wheel does nothing until then. With
-reduced motion the lamp hangs still, and the film begins with a straight cut.
+scroll takes over where it ends. The wheel does nothing until then.
+
+**Nobody is left wondering what to do.** Unless the reader takes it over, the
+film opens by itself, at its own pace, as far as its first composed frame:
+the whole hall, with its title on the wall. If it has stood there for a second
+and nobody has touched anything, the word "Scroll" comes up over the bar with
+a light running down a thread under it (`.st-hint`; `run.ts`, `clock.waits`).
+The first turn of the wheel, key, touch, tick or Play takes it away for good.
+With reduced motion the lamp hangs still, and the film begins with a straight
+cut to that same frame. (`film-player.mjs opens`.)
+
+**The click does next to nothing.** What the film needs (the page measured,
+Lenis, the audio context asleep, a hundred small pieces of the score) is made
+behind the start screen in steps of a few milliseconds, between the lamp's
+own frames, the dear ones while the lamp turns at the end of its swing
+(`run.ts` `prepare`, `audio.ts` `Score.make`). What a quick reader leaves
+undone is finished as the film goes.
 
 What comes in which order: the words and one still picture (the page's
 largest, about 60 KB), then the film's first piece, then every eighth
@@ -82,11 +97,11 @@ the counters and the score; a film that brings its own list (`counts` in
 | admin | 7.8 to 10.6 | 44 to 58 s | Three presses, numbered: Spreadsheet, Quote, Invoice. The same name, job and email each time. One more blow: Paid. |
 | followup | 10.6 to 12.8 | 58 to 68 s | The last belt climbs and ends in mid-air. Sam's tile goes over the edge, on to a heap of finished, paid jobs. |
 | you | 12.8 to 15.0 | 68 to 79 s | Back along the line to one white figure at a brass hand wheel, which turns the great one. Out to the whole hall: 11:47pm. |
-| turn | 15.0 to 18.0 | 79 to 98 s | They let go. The wheel runs down, the lamps go out, silence. Every tile lifts and turns round them in one storm; seen from above, the tiles lay themselves down as a floor, and it is day. The clock on the wall runs back from 11:43 to 7:38pm, and what was stamped on Sam's tile comes off again, mark by mark. |
-| new-website | 18.0 to 19.8 | 98 to 108 s | The same phone, open: a photo of a deck and one indigo button, which is the doorway. Straight through. "Sent 7:40pm". |
+| turn | 15.0 to 18.0 | 79 to 98 s | They let go. The wheel runs down, the lamps go out, silence. Every tile lifts and turns round them in one storm; seen from above, the tiles lay themselves down as a floor, and it is day: a white hall under a cedar roof, the sun in long bands, and at its far end a jacaranda in flower. The clock on the wall runs back from 11:43 to 7:38pm, and what was stamped on Sam's tile comes off again, mark by mark. |
+| new-website | 18.0 to 19.8 | 98 to 108 s | The same phone, open: a photo of a deck and one indigo button, "Get a quote", which is the doorway. Straight through. "Sent 7:40pm". |
 | new-ai | 19.8 to 21.8 | 108 to 120 s | The bubble answers at 7:41pm with three times; Sam picks Wednesday. Then 3:12am, in moonlight: Aroha asks about council consent, and her tile goes on the shelf marked For you. |
 | new-platform | 21.8 to 23.8 | 120 to 131 s | Booking, Quote, Invoice: three sheets that fill themselves in as Sam's tile passes. |
-| new-followup | 23.8 to 25.8 | 131 to 143 s | Five stars. One year on, a reminder; Sam books the oil. |
+| new-followup | 23.8 to 25.8 | 131 to 143 s | The line bends round the jacaranda. "How's the new deck?" Five stars, one after another. Then a year goes by in the tree, and no words stand while it does: the flowers come down, it is green, gold, bare, and in flower again, while the bubble says March, June, September, December. The reminder; Sam books again. |
 | new-you | 25.8 to 28.0 | 143 to 156 s | The figure beside a small round desk with a lamp. The lamp off, the great door opens on the evening, 6:00pm, and they walk out under a line that keeps moving. |
 | end | 28.0 to 29.6 | 156 to 160 s | After them, under the line, until the sky fills the frame and turns to the page's paper. "Find your leaks." and the free audit. |
 
@@ -131,6 +146,7 @@ only sources a chapter cites.
 | The storm, and the floor it lays | The lost jobs are what the new business stands on. |
 | Indigo | Work the system does (the button, the reply, the ticks, the light in the rail). |
 | The shelf marked For you | What still needs a person. |
+| The jacaranda | It stands where the old line dropped its finished customers on a heap: something that grows, inside the line's bend. Its year is the year between two jobs. |
 | The loop | The line has no end: a finished job is the start of the next. |
 | The light in your hand | By night it lifts what is near it. You are the one looking for the leaks. |
 
@@ -257,6 +273,12 @@ Rules it keeps:
   instead. If the film runs dry later on, or the decoder can't keep up, the
   lighter one takes over where the reader is; and a window that grows past
   what the lighter one can fill gets the whole film.
+- **Nothing is drawn for the first time while the film runs.** A browser has
+  to learn how to draw each new kind of thing, and everything waits while it
+  does (0.1 to 0.3 s on a first visit). So the words, the bar, the counter and
+  the rest are drawn once behind the start screen, too faint to be seen, when
+  nothing moves there (`run.ts` `rehearse`; `data-st-warm` in `story.css`).
+  Whatever is new over the film belongs in that rehearsal.
 - **Only what is needed is fetched**: round the playhead first, then 45
   seconds of film ahead. Not everyone stays to the end.
 - Without WebCodecs the plain video goes through the same shader; without
@@ -265,20 +287,48 @@ Rules it keeps:
 - Nothing runs while the tab is hidden, under the paper, while reading, or
   once the page is left. No three.js anywhere on this page.
 
+## The sound (`audio.ts`)
+
+All of it is made in the browser while the film runs: no recordings, nothing
+to fetch. It follows the picture, not the scroll: what is struck is struck as
+it is seen (`SECONDS` and `COUNTS`, `script.ts`), machines are heard only as
+fast as the film runs, and played backwards the events are silent. One chord
+to a chapter; a falling tone for every customer lost and a bell for every one
+kept; the flaps of the board, wherever its words change or its clock flies.
+At the turn there is nothing at all, for as long as the hall stands still.
+
+**The year** (131 to 143 s) follows the tree: cicadas over the flowers, wind
+in the green, thin rain and a low wind in June, a gust that takes the gold
+from the left to the right, a riroriro on the bare branches, a tui as it
+flowers again. Four chords, and a bell for every month, one of them on each
+name the bubble says. To move it, change one line: `COUNTS.year`, five
+seconds (it begins, March, June, September, December), or `counts.year` in
+the film's own table.
+
+`node tools/qa/film-sound.mjs` plays the whole score into a file, as fast as
+the machine can, and says which events can be heard over what is there, that
+the silence is one, that it never clips, and how loud it is (about -21 dB on
+average, peaks under -1).
+
 ## Rules the film keeps
 
 - **The words come first.** They stand upper left, title over one line, on a
-  breath of the hall's own dark or pale (`story.css` `.st-cards`; how strong,
-  each card says for itself: `ground`, `timeline.ts`); the shots leave that
-  corner calm. A research finding takes the line's place, so
-  nothing moves when it arrives. The admin's line comes a sentence at a time,
+  breath of the hall's own dark or pale (`.st-ground`; how strong, each card
+  says for itself: `ground`, `timeline.ts`; the tone and strength of every
+  ground, the bar's too, stand in one block at the top of `story.css`:
+  `--st-night` to `--st-top-day`); the shots leave that corner calm. A
+  research finding takes the line's place, so nothing moves when it arrives. The admin's line comes a sentence at a time,
   one to each press, as its stamp comes down (`timeline.ts` `said`): between
   them the camera moves on, and no words stand while it does.
   On a phone held upright the picture has the
   upper two thirds and the words stand under it. The turn's answer stands low
-  instead, one half on each side of the person who has let go. Ink where the
+  instead, one half on each side of the person who has let go, and "What it
+  can't answer" at the lower left, where the names go by above. Ink where the
   picture is light, paper white where it is dark (`timeline.ts` `lightAt`).
-  Every word is checked against what is behind it: `story-words.mjs`.
+  Every word is checked against what is behind it: `story-words.mjs`. A
+  window near the picture's own shape loses its margin evenly on both sides,
+  so that corner stays as wide as it was shot; only a tall or a very wide one
+  goes about with what matters (`picture.ts` `frameUp`).
 - **Nothing appears, vanishes or jumps in view.** `story-jolts.mjs`.
 - **The scroll drives.** Everything in the picture is a function of the
   second of film, so any moment looks the same when you come back to it.
@@ -299,6 +349,15 @@ descriptions are server-rendered in `Transcript.tsx`, in the order they
 appear in the film. Reduced motion and unavailable WebGL still reach the
 text.
 
+**Pause means stop here.** Paused between two composed frames the film stands
+on that very picture, without settling or drifting, until it is moved
+(`clock.ts` `halt`). The space bar pauses it too while it plays; otherwise it
+goes on to the next composed frame, as the arrow keys do.
+
+A few stretches run slower than the rest, the night over the in-tray, the turn
+and the year among them (`timeline.ts` `paceAt`, seconds to a screen); how fast
+one may scroll follows it.
+
 Scrolling sets the film clock `P`, in screens. Play, the arrow keys and
 chapter selection use the same positions. The pointer carries a light by
 night, and hovering a part says what it is in a business.
@@ -315,6 +374,7 @@ pace, and fails if one falls short).
   `frames`, `state`, `player`, `reel`, `Score`. A film encoded after the build
   plays without a new one: `node tools/qa/serve.mjs out 3100 --over public`.
 - `node tools/qa/film-units.mjs` (no browser, a second): the sums.
+- `node tools/qa/film-sound.mjs [--from s] [--to s] [--wav file]`: the score.
 - `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real
   graphics card. It says how busy the machine already was; its numbers are
   only fair on a quiet one. `tools/film/standin.py` makes footage that carries

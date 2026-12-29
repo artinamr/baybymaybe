@@ -103,6 +103,46 @@ if (!only || only === "1") {
     ok(tip.length > 10, `hovering a part says what it is (${spot.part} at P ${spot.P}: "${tip.slice(0, 50)}…")`);
   }
 
+  // At the window's edges the label stays in the window, and clear of the bar; and on the bar there is none.
+  const edges = await page.evaluate(async () => {
+    const S = window.__story;
+    const raf = () => new Promise((r) => requestAnimationFrame(r));
+    const found = {};
+    for (const P of S.state().rests) {
+      if (P < 2.5 || P > 27.5) continue;
+      S.jump(P);
+      for (let i = 0; i < 4; i++) await raf();
+      const try_ = (name, cx, cy) => {
+        const part = S.player.under({ cx, cy, has: true });
+        if (part) found[name] ??= { P, part, at: [cx, cy] };
+      };
+      for (let k = 0.2; k < 0.8; k += 0.05) {
+        try_("right", innerWidth - 8, k * innerHeight);
+        try_("low", (0.45 + 0.4 * k) * innerWidth, innerHeight - 92);
+      }
+    }
+    return found;
+  });
+  for (const [edge, { P, part, at }] of Object.entries(edges)) {
+    await page.evaluate((P) => window.__story.jump(P), P);
+    await sleep(2500);
+    await page.mouse.move(at[0] - 30, at[1] - 30);
+    await page.mouse.move(...at, { steps: 4 });
+    await sleep(900);
+    const [on, box, bar, w] = await page.evaluate(() => {
+      const [e, h] = [".st-tip", ".st-hud"].map((q) => document.querySelector(q));
+      const { left, top, right, bottom } = e.getBoundingClientRect();
+      return [e.hasAttribute("data-on"), [left, top, right, bottom].map(Math.round), Math.round(h.getBoundingClientRect().top), innerWidth];
+    });
+    ok(on && box[0] >= 0 && box[1] >= 0 && box[2] <= w && box[3] <= bar, `at the window's ${edge} edge the label (${part}) stays inside, clear of the bar (${box.join(", ")}; the window is ${w} wide, the bar begins at ${bar})`);
+  }
+  if (Object.keys(edges).length) {
+    const [x, y] = await page.$eval(".st-ticks li:nth-child(8) button", (e) => (({ x, y, width, height }) => [x + width / 2, y + height / 2])(e.getBoundingClientRect()));
+    await page.mouse.move(x, y, { steps: 6 });
+    await sleep(500);
+    ok(!(await page.$eval(".st-tip", (e) => e.hasAttribute("data-on"))), "and on the bar there is only the bar's own");
+  }
+
   const s35 = await st();
   await page.click(".st-play");
   await sleep(9000);

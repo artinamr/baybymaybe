@@ -5,6 +5,7 @@
 // usage: node tools/qa/film-player.mjs <base> [part,...]      (serve a plain build of out/ first)
 //   door    the start screen: what comes in which order, when the lamp first answers, does it swing and does the way in
 //           play without a hitch (also with the processor four times as slow), is the scroll held, is there a seam
+//   opens   nobody touches it: does it open by itself as far as its first composed frame, and say then what moves it
 //   rests   at every rest the frame on the screen is the frame wanted, within one
 //   scroll  the wheel thrown as fast as it goes, on and back: frames on time, gaps, how old the oldest was
 //   jumps   40 leaps anywhere, once the film is here: how long until the right picture
@@ -22,7 +23,7 @@
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
 
-const [, , base = "http://127.0.0.1:3140", want = "door,rests,scroll,jumps,alive,still,black,first,lean,fall"] = process.argv;
+const [, , base = "http://127.0.0.1:3140", want = "door,opens,rests,scroll,jumps,alive,still,black,first,lean,fall"] = process.argv;
 const parts = want.split(",");
 const env = process.env;
 const W = +(env.W || 1920);
@@ -232,9 +233,9 @@ const run = {
         await raf();
         t.push(S.state().t);
       }
-      return [Math.max(...a.map(Math.abs)), Math.min(...t.slice(2))];
+      return [Math.max(...a.map(Math.abs)), Math.min(...t.slice(2)), t[t.length - 1], S.reel.t(S.state().rests[1])];
     });
-    ok(r[0] === 0 && r[1] >= -0.001 && !errs.length, "less motion asked for: the lamp hangs still, and the film begins with a cut to its first picture");
+    ok(r[0] === 0 && r[1] >= -0.001 && Math.abs(r[2] - r[3]) < 0.05 && !errs.length, "less motion asked for: the lamp hangs still, and the film begins with a cut to its first composed picture");
     await browser.close();
   },
 
@@ -284,6 +285,83 @@ const run = {
     ok(s.still.memory <= 3 * 2880 * 1620 * 1.5 + 1, `never more than three: ${(s.still.memory / 1e6).toFixed(0)} MB on the card, ${(s.still.fetched / 1e6).toFixed(1)} MB fetched`);
     ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
     await browser.close();
+  },
+
+  /** After the start, with nobody at the wheel: a second time with somebody. */
+  async opens() {
+    for (const who of ["nobody", "the wheel", "Play"].filter((w) => !process.env.WHO || w === process.env.WHO)) {
+      const { browser, page, errs } = await open(GL, [1440, 810, 1]);
+      await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.documentElement.hasAttribute("data-st-lit") && window.__story, { timeout: 60000, polling: 50 });
+      await sleep(600);
+      const to = await page.evaluate(() => {
+        const log = (window.__log = []);
+        const hint = document.querySelector(".st-hint");
+        const f = (now) => {
+          requestAnimationFrame(f);
+          const s = window.__story.state();
+          log.push([now, s.Ps, +getComputedStyle(hint).opacity, s.playing, s.P]);
+        };
+        [...document.querySelectorAll(".st-btn")].pop()?.click();
+        requestAnimationFrame(f);
+        return window.__story.state().rests[1];
+      });
+      const log = () => page.evaluate(() => window.__log);
+      const until = (fn, s = 20) => page.waitForFunction(fn, { timeout: s * 1000, polling: 50 }, to).then(() => true, () => false);
+      if (who === "nobody") {
+        const there = await until((to) => Math.abs(window.__story.state().Ps - to) < 0.002, 30);
+        const said = there && (await until(() => +getComputedStyle(document.querySelector(".st-hint")).opacity > 0.95, 5));
+        const L = await log();
+        const run = L.filter((l) => l[1] > 0.02 && l[1] < to - 0.01);
+        // (Its speed over a tenth of a second: how much it changes from one to the next, against its most.)
+        const v = [];
+        for (let i = 6; i < run.length; i += 6) v.push((run[i][1] - run[i - 6][1]) / ((run[i][0] - run[i - 6][0]) / 1000));
+        const jerk = Math.max(...v.slice(1).map((x, i) => Math.abs(x - v[i]))) / Math.max(...v);
+        const came = L.find((l) => l[2] > 0.02)?.[0];
+        const stood = L.find((l) => l[1] > to - 0.002)?.[0];
+        ok(there && Math.min(...v) >= 0 && jerk < 0.25, `left alone it opens by itself to ${to} in ${((stood - run[0][0]) / 1000).toFixed(1)} s, never back, its speed ${Math.min(...v).toFixed(2)} to ${Math.max(...v).toFixed(2)} screens a second (at most ${(jerk * 100).toFixed(0)}% of it from one tenth of a second to the next)`);
+        const [a, b] = await page.evaluate(() => [".st-hint", ".st-hud"].map((s) => (({ top, bottom }) => [top, bottom])(document.querySelector(s).getBoundingClientRect())));
+        ok(said && came - stood > 500 && came - stood < 2500 && a[1] < b[0], `it stands, and ${((came - stood) / 1000).toFixed(1)} s later says what moves it, clear of the bar (${Math.round(b[0] - a[1])} px over it)`);
+        await page.mouse.move(720, 400);
+        await page.mouse.wheel({ deltaY: 120 });
+        await sleep(500);
+        const gone = await page.evaluate(() => +getComputedStyle(document.querySelector(".st-hint")).opacity);
+        await sleep(4000);
+        const later = await page.evaluate(() => [+getComputedStyle(document.querySelector(".st-hint")).opacity, window.__story.state().Ps]);
+        ok(gone < 0.02 && later[0] < 0.02 && later[1] > to + 0.2, `one turn of the wheel and it is gone, for good (now at ${later[1].toFixed(2)})`);
+      } else {
+        await until(() => window.__story.state().Ps > 0.3);
+        if (who === "Play") await page.click(".st-play");
+        else for (let i = 0; i < 12; i++) await page.mouse.wheel({ deltaY: 160 }), await sleep(60);
+        const far = await until((to) => window.__story.state().Ps > to + 0.3, 20);
+        const L = await log();
+        const back = Math.min(...L.slice(1).map((l, i) => l[1] - L[i][1]));
+        const seen = Math.max(...L.map((l) => l[2]));
+        ok(far && back > -0.0005 && seen < 0.02, `${who} takes it over as it opens: on it goes, never back, and nothing is said`);
+        if (who === "Play") {
+          // On its way between two composed frames, pause: by the button, and by the space bar.
+          // (The two longest ways there are in the old half: a busy machine clicks late.)
+          const ways = await page.evaluate(() => window.__story.state().rests.map((r, i, a) => [r, a[i + 1]]).filter(([r, to]) => r > 2 && to < 15).sort((a, b) => b[1] - b[0] - a[1] + a[0]).slice(0, 2));
+          for (const how of ["the button", "the space bar"]) {
+            const from = ways[how === "the button" ? 0 : 1];
+            if (await page.evaluate(() => window.__story.state().playing)) await page.keyboard.press("k");
+            await page.evaluate((P) => (document.activeElement?.blur(), window.__story.jump(P)), from[0]);
+            await page.keyboard.press("k");
+            const mid = from[0] + (from[1] - from[0]) * 0.3;
+            await page.waitForFunction((m) => window.__story.state().Ps > m, { timeout: 15000, polling: 30 }, mid);
+            if (how === "the button") await page.click(".st-play");
+            else await page.keyboard.press("Space");
+            await sleep(1300);
+            const a = await page.evaluate(() => window.__story.state());
+            await sleep(3500);
+            const b = await page.evaluate(() => window.__story.state());
+            ok(!b.playing && Math.abs(b.t - a.t) < 0.02 && b.Ps < from[1] - 0.05, `paused with ${how} between two composed frames it stands on that very picture (P ${a.Ps.toFixed(3)}, and ${b.Ps.toFixed(3)} three seconds later; the next frame is at ${from[1]})`);
+          }
+        }
+      }
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
   },
 
   async rests() {

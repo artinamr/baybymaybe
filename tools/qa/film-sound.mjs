@@ -248,17 +248,20 @@ if (FROM <= -W.from) {
   ok(db(during) - db(after) > 6, `and is quiet again before its title comes (${(db(during) - db(after)).toFixed(0)} dB)`);
 }
 if (FROM < 130 && TO > 142) {
-  // The year: each season is heard in the middle of itself, over what the others have there.
+  // The year: each part of it is heard where the picture has it, over what the others have there.
+  // (Counted as the bubble does: 1 is March, 2 June, 3 September, 4 December.)
   const y = C.year;
-  const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
-  const mid = (i) => [y[i] + 0.3 * (y[i + 1] - y[i]), y[i] + 0.65 * (y[i + 1] - y[i])];
-  const [summer, autumn, winter, spring] = [0, 1, 2, 3].map(mid);
+  const at = (n) => y[Math.floor(n)] + (n % 1) * (y[Math.floor(n) + 1] - y[Math.floor(n)]);
+  const mean = (f, q, a, z) => db(Math.sqrt(band(f, q, at(a), at(z)).reduce((s, v, _, e) => s + (v * v) / e.length, 0)));
+  const [flowers, green, winter, gold, bare] = [[0.2, 0.6], [1.35, 1.65], [2.15, 2.5], [2.85, 3.15], [3.25, 3.6]];
   for (const [what, [f, q], here, ...others] of [
-    ["summer's cicadas", [5200, 1.5], summer, winter, spring],
-    ["autumn's leaves", [6200, 2], autumn, winter, spring],
-    ["winter's rain", [2000, 1.5], winter, spring],
-    ["winter's wind", [640, 6], winter, summer, spring],
-    ["a bird in the spring", [4400, 4], spring, winter],
+    ["the cicadas over the flowers", [5200, 1.5], flowers, winter, green],
+    // (Against the year's first breath, before its first bell.)
+    ["the wind in the green", [680, 3], green, [0.03, 0.3]],
+    ["the winter's rain", [2000, 1.5], winter, flowers, green],
+    ["the winter's wind", [640, 6], winter, flowers],
+    ["the gold blown over the floor", [6200, 2], gold, green, winter],
+    ["a bird on the bare branches", [4400, 4], bare, winter, green],
   ]) {
     const by = mean(f, q, ...here) - Math.max(...others.map((o) => mean(f, q, ...o)));
     ok(by > 3, `${what}: ${by.toFixed(0)} dB over the rest of the year (at ${f} Hz)`);
