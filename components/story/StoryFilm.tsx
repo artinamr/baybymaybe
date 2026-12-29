@@ -56,6 +56,21 @@ function Halves({ text }: { text: string }) {
   );
 }
 
+/** The line under a title: a row of it ends where a sentence does, if there is any room for that (`.st-s`). */
+function Sentences({ text }: { text: string }) {
+  const all = text.split(". ").map((s, i, a) => (i < a.length - 1 ? `${s}.` : s));
+  return (
+    <>
+      {all.map((s, i) => (
+        <Fragment key={i}>
+          <span className="st-s">{s}</span>
+          {i < all.length - 1 ? " " : null}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
 /** One card: what it says, and under it what that means. (Where we are is on the bar below it.) */
 function Card({ c, part }: { c: StoryChapter; part: CardAt["part"] }) {
   const key = `${c.id}-${part}`;
@@ -78,7 +93,9 @@ function Card({ c, part }: { c: StoryChapter; part: CardAt["part"] }) {
       </div>
       {line ? (
         <div className="st-card-b">
-          <p className="st-l">{line}</p>
+          <p className="st-l">
+            <Sentences text={line} />
+          </p>
           {c.fact ? (
             <div className="st-fact">
               <p className="st-fact-t">{c.fact.text}</p>

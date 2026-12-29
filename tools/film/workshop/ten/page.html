@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><title>bench</title><script>
+const CODEC = { av1: (b) => `av01.0.09M.${b === 10 ? "10" : "08"}`, hevc: (b) => (b === 10 ? "hvc1.2.4.L123.B0" : "hvc1.1.6.L123.B0"), h264: (b) => (b === 10 ? "avc1.6e002a" : "avc1.64002a") };
+function units(buf, kind) {
+  const d = new Uint8Array(buf), out = [];
+  if (kind === "av1") { const v = new DataView(buf); let o = v.getUint16(6, true); while (o + 12 <= d.length) { const n = v.getUint32(o, true); out.push(d.subarray(o + 12, o + 12 + n)); o += 12 + n; } return out; }
+  const marks = [];
+  for (let i = 0; i + 4 < d.length; i++) if (!d[i] && !d[i + 1] && !d[i + 2] && d[i + 3] === 1) { const t = d[i + 4]; if (kind === "h264" ? (t & 31) === 9 : ((t >> 1) & 63) === 35) marks.push(i); }
+  marks.forEach((o, i) => out.push(d.subarray(o, marks[i + 1] ?? d.length)));
+  return out;
+}
+const streams = {};
+async function load(file) { const [kind] = file.replace(/^(ramp|[a-z0-9]+)-/, "").split("-"); const bits = /-10[-.]/.test(file) ? 10 : 8; const u = units(await (await fetch(file)).arrayBuffer(), kind); return (streams[file] = { u, kind, bits, gop: 0 }); }
+// one run through `rounds` times the clip: frames a second (what a decoder gives back, closed at once)
+async function speed(file, rounds, keys, hw) {
+  const s = streams[file] ?? (await load(file));
+  const cfg = { codec: CODEC[s.kind](s.bits), codedWidth: 1920, codedHeight: 1080, ...(hw ? { hardwareAcceleration: hw } : {}) };
+  let got = 0, first = 0, t0 = 0, fmt = null, wake = null, err = null, gaps = [], last = 0;
+  const total = s.u.length * rounds;
+  const dec = new VideoDecoder({ output: (f) => { fmt = f.format; f.close(); const n = performance.now(); if (!got) first = n - t0; else gaps.push(n - last); last = n; got++; wake?.(); }, error: (e) => { err = String(e); wake?.(); } });
+  dec.configure(cfg);
+  t0 = performance.now();
+  for (let i = 0; i < total && !err; i++) {
+    while (dec.decodeQueueSize > 14 && !err) await new Promise((r) => (wake = r));
+    const k = i % s.u.length;
+    dec.decode(new EncodedVideoChunk({ type: k % keys === 0 ? "key" : "delta", timestamp: i * 1000, data: s.u[k] }));
+  }
+  if (!err) await dec.flush().catch((e) => (err = String(e)));
+  const ms = performance.now() - t0;
+  if (dec.state !== "closed") dec.close();
+  return { file, fmt, err, got, fps: Math.round((got / ms) * 1000), first: Math.round(first) };
+}
+async function levels(file, keys) {
+  const s = streams[file] ?? (await load(file));
+  const frame = await new Promise((res, rej) => { let one; const dec = new VideoDecoder({ output: (f) => { if (!one) { one = f; res(f); } else f.close(); }, error: rej }); dec.configure({ codec: CODEC[s.kind](s.bits), codedWidth: 1920, codedHeight: 1152 }); s.u.slice(0, 8).forEach((d, i) => dec.decode(new EncodedVideoChunk({ type: i % keys ? "delta" : "key", timestamp: i * 1000, data: d }))); dec.flush().catch(rej); });
+  const out = { file, format: frame.format, coded: [frame.codedWidth, frame.codedHeight], space: frame.colorSpace.toJSON() };
+  const gl = document.createElement("canvas").getContext("webgl2"); gl.getExtension("EXT_color_buffer_float"); gl.getExtension("EXT_color_buffer_half_float");
+  const sh = (t, x) => { const o = gl.createShader(t); gl.shaderSource(o, x); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, "#version 300 es\nvoid main(){vec2 q=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(q*2.-1.,0,1);}")); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, "#version 300 es\nprecision highp float;uniform highp sampler2D s;out vec4 o;void main(){o=texelFetch(s,ivec2(gl_FragCoord.x,300),0);}")); gl.linkProgram(p); gl.useProgram(p);
+  const to = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, to); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, 1920, 1); const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, to, 0); gl.viewport(0, 0, 1920, 1);
+  for (const [name, i, f, t] of [["RGBA8", gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE], ["RGB10_A2", gl.RGB10_A2, gl.RGBA, gl.UNSIGNED_INT_2_10_10_10_REV], ["RGBA16F", gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT], ["RGBA16F from FLOAT", gl.RGBA16F, gl.RGBA, gl.FLOAT]]) {
+    const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    const t0 = performance.now(); let e = 0;
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, i, f, t, frame); e = gl.getError(); } catch (q) { out[name] = String(q).slice(0, 90); continue; }
+    const ms = performance.now() - t0;
+    if (e) { out[name] = "error " + e; continue; }
+    gl.drawArrays(gl.TRIANGLES, 0, 3); const a = new Float32Array(1920 * 4); gl.readPixels(0, 0, 1920, 1, gl.RGBA, gl.FLOAT, a);
+    const g = new Set(); for (let k = 0; k < 1754; k++) g.add(a[k * 4 + 1].toFixed(5));
+    out[name] = `${g.size} levels, ${a[1].toFixed(4)} to ${a[1753 * 4 + 1].toFixed(4)}, ${ms.toFixed(1)} ms`;
+  }
+  // by way of a canvas with sixteen bits
+  for (const [name, make] of [["canvas float16", () => { const c = new OffscreenCanvas(1920, 1152); const x = c.getContext("2d", { colorType: "float16", colorSpace: "srgb", alpha: false }); out.made = JSON.stringify(x.getContextAttributes()); x.drawImage(frame, 0, 0); return c; }], ["bitmap", () => createImageBitmap(frame, { colorSpaceConversion: "none" })]]) {
+    try {
+      const t0 = performance.now(); const src = await make();
+      const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, src); const ms = performance.now() - t0; const e = gl.getError();
+      gl.drawArrays(gl.TRIANGLES, 0, 3); const a = new Float32Array(1920 * 4); gl.readPixels(0, 0, 1920, 1, gl.RGBA, gl.FLOAT, a);
+      const g = new Set(); for (let k = 0; k < 1754; k++) g.add(a[k * 4 + 1].toFixed(5)); out[name] = `${g.size} levels, ${a[1].toFixed(4)} to ${a[1753 * 4 + 1].toFixed(4)}, ${ms.toFixed(1)} ms${e ? ", error " + e : ""}`;
+    } catch (q) { out[name] = String(q).slice(0, 120); }
+  }
+  if (frame.format && frame.format.startsWith("I420P1")) { const n = frame.allocationSize(); const b = new Uint8Array(n); const t0 = performance.now(); const at = await frame.copyTo(b); const y = new Uint16Array(b.buffer, at[0].offset + at[0].stride * 300, 1920); out.planes = `${new Set(y.slice(0, 1754)).size} levels in its own planes, ${n} bytes, copied in ${(performance.now() - t0).toFixed(1)} ms`; }
+  frame.close();
+  return out;
+}
+</script>

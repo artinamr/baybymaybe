@@ -15,7 +15,7 @@ import { Tally, follow } from "./tally";
  * screen, and the way in from it, which plays by itself.
  *
  * Look-dev: `?at=<P>` lands there in silence, `&freeze=1` holds everything
- * still, `&hud=0` leaves the picture alone; `?codec=av1|h264|tape` says what
+ * still, `&hud=0` leaves the picture alone; `?codec=av1|hevc|h264|tape` says what
  * to play it from, `?scale=` how many pixels to draw to one of the page's.
  */
 const q = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);

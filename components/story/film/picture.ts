@@ -55,6 +55,9 @@ type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>
 const GIVE = 0.0085;
 /** The distance (metres) that counts as near: nearness is one over the distance, in these. */
 export const ONE = 1.5;
+/** Red, green and blue of a sample without light or colour, if its black and its middle were not taken off: (16, 128, 128) of 255. */
+const OFF = [0.97293, -0.30147, 1.13341] as const;
+
 /** The nearness that stays put under the pointer (about nine metres off). */
 const STILL = 0.16;
 
@@ -70,7 +73,7 @@ export class Picture {
   private parallel: { COMPLETION_STATUS_KHR: number } | null;
   private vao: WebGLVertexArrayObject;
   private src: WebGLTexture;
-  private planeTex: { t: [WebGLTexture, WebGLTexture, WebGLTexture]; w: number; h: number } | null = null;
+  private planeTex: { t: [WebGLTexture, WebGLTexture, WebGLTexture]; w: number; h: number; bytes: 1 | 2 } | null = null;
   private keeps: { t: WebGLTexture; f: WebGLFramebuffer; w: number; h: number }[] = [];
   private kept = 0;
   private near: { t: WebGLTexture; f: WebGLFramebuffer };
@@ -333,32 +336,75 @@ export class Picture {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.src);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, from as unknown as TexImageSource);
+    this.lost = film ? this.mend(film) : 0;
     this.split(to, "", [this.src], film);
   }
 
+  /**
+   * Ten-bit pictures the card has decoded come through the browser with a little taken off (Chrome and Edge 159 on
+   * Windows count them as if they had eight: all three of light and colours by a 256th, so white arrives as 253, 254,
+   * 253 and every grey a touch green). The depth picture is pure grey: its colour tells whether it is so here.
+   */
+  private mend(film: Layout): number {
+    const known = this.lots.get(film);
+    if (known !== undefined) return known;
+    const d = film.depth;
+    if (!d) return this.lost;
+    const gl = this.gl;
+    const w = d.w * 4;
+    const h = d.rows - 16;
+    const a = new Uint8Array(w * h * 4);
+    const f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.src, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.readPixels(0, d.y + 8, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(f);
+    let n = 0;
+    let r = 0;
+    let b = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      if (a[i + 1] < 10 || a[i + 1] > 245) continue;
+      n++;
+      r += a[i + 1] - a[i];
+      b += a[i + 1] - a[i + 2];
+    }
+    // (Nothing grey enough in this one: the next will tell.)
+    if (n < 2000) return this.lost;
+    // How many 256ths, by its red and by its blue.
+    const [x, y] = [r / n / (OFF[0] - OFF[1]), b / n / (OFF[2] - OFF[1])];
+    const lost = Math.abs(x - y) < 0.4 && x + y > 1 && x + y < 3 ? 1 / 256 : 0;
+    this.lots.set(film, lost);
+    return lost;
+  }
+  private lots = new WeakMap<Layout, number>();
+  private lost = 0;
+
   /** The same from its three planes (decoded by the processor). */
-  planes(to: Slot, data: Uint8Array, at: PlaneLayout[], w: number, h: number, full: boolean, film: Layout) {
+  planes(to: Slot, data: Uint8Array, at: PlaneLayout[], w: number, h: number, bytes: 1 | 2, full: boolean, film: Layout) {
     if (this.gone) return;
     const gl = this.gl;
     this.suit(to, film);
     const cw = (w + 1) >> 1;
     const ch = (h + 1) >> 1;
-    if (this.planeTex && (this.planeTex.w !== w || this.planeTex.h !== h)) {
+    if (this.planeTex && (this.planeTex.w !== w || this.planeTex.h !== h || this.planeTex.bytes !== bytes)) {
       for (const t of this.planeTex.t) gl.deleteTexture(t);
       this.planeTex = null;
     }
-    this.planeTex ??= { t: [this.texture(gl.R8, w, h), this.texture(gl.R8, cw, ch), this.texture(gl.R8, cw, ch)], w, h };
+    // (Ten bits: the two bytes of each side by side. A linear mix of them is that of the numbers they make.)
+    const [kind, format] = bytes === 2 ? [gl.RG8, gl.RG] : [gl.R8, gl.RED];
+    this.planeTex ??= { t: [this.texture(kind, w, h), this.texture(kind, cw, ch), this.texture(kind, cw, ch)], w, h, bytes };
     for (let i = 0; i < 3; i++) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.planeTex.t[i]);
-      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, at[i].stride);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, i ? cw : w, i ? ch : h, gl.RED, gl.UNSIGNED_BYTE, data, at[i].offset);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, at[i].stride / bytes);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, i ? cw : w, i ? ch : h, format, gl.UNSIGNED_BYTE, data, at[i].offset);
     }
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
-    this.split(to, "P", this.planeTex.t, film, full);
+    this.split(to, "P", this.planeTex.t, film, bytes, full);
   }
 
-  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: Layout | null, full = false) {
+  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: Layout | null, bytes = 1, full = false) {
     const gl = this.gl;
     const [W, H] = film ? film.size : [to.w, to.h];
     const kx = film ? W / film.coded[0] : 1;
@@ -366,10 +412,14 @@ export class Picture {
     const start = (key: string) => {
       const u = this.use(key + x);
       this.bind(0, from[0], u.uSrc);
+      if (u.uMend) gl.uniform4f(u.uMend, 1 + this.lost, OFF[0] * this.lost, OFF[1] * this.lost, OFF[2] * this.lost);
       if (from.length > 1) {
         this.bind(1, from[1], u.uSrcU);
         this.bind(2, from[2], u.uSrcV);
-        if (u.uRange) gl.uniform4f(u.uRange, full ? 0 : 16 / 255, full ? 1 : 255 / 219, full ? 1 : 255 / 224, 0);
+        const top = bytes === 2 ? 1023 : 255;
+        const k = bytes === 2 ? 4 : 1;
+        if (u.uRange) gl.uniform4f(u.uRange, full ? 0 : (16 * k) / top, full ? 1 : top / (219 * k), full ? 1 : top / (224 * k), (128 * k) / top);
+        if (u.uBits) gl.uniform3f(u.uBits, 255 / top, bytes === 2 ? 65280 / top : 0, bytes === 2 ? 1 / 255 : 0);
       }
       return u;
     };
@@ -461,7 +511,8 @@ export class Picture {
   /**
    * The window onto the picture: it covers the canvas, about the focus, with a little to spare for the pointer. One
    * near the picture's own shape loses little of it, and loses that evenly: so the words keep the room the film was
-   * shot to leave them. Only a tall one, or a very wide one, goes about with what matters.
+   * shot to leave them. The more is lost, the further it goes to where what matters is seen best; a tall one, or a
+   * very wide one, all the way.
    */
   private frameUp(l: Look) {
     const [W, H] = this.doc.size;
@@ -473,11 +524,13 @@ export class Picture {
     const v = this.view;
     v.hx = 0.5 * spare * wide;
     v.hy = 0.5 * spare * tall;
-    const about = (focus: number, seen: number) => 0.5 + (focus - 0.5) * (1 - l.even * (1 - Math.min(1, Math.max(0, (1 - seen - 0.06) / 0.19))));
-    const mx = v.hx + 1.05 * GIVE;
-    const my = v.hy + 1.05 * GIVE;
-    v.cx = Math.min(1 - mx, Math.max(mx, about(l.fx, wide)));
-    v.cy = Math.min(1 - my, Math.max(my, about(l.fy, tall)));
+    const about = (focus: number, seen: number, half: number) => {
+      const m = half + 1.05 * GIVE;
+      const best = Math.min(1 - m, Math.max(m, focus));
+      return 0.5 + (best - 0.5) * (1 - l.even * (1 - Math.min(1, Math.max(0, (1 - seen - 0.06) / 0.19))));
+    };
+    v.cx = about(l.fx, wide, v.hx);
+    v.cy = about(l.fy, tall, v.hy);
   }
 
   /** The whole picture's width as it is drawn, in the canvas's pixels. */

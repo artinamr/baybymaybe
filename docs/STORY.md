@@ -172,6 +172,26 @@ pictures changed are made again. `python tools/film/encode.py --help` has the
 rest. The page needs no rebuild for a new film, only the new files; when they
 are committed, take the lines for `/public/story/` out of `.gitignore`.
 
+**From the plates, stretch by stretch.** The final pictures are kept as plates:
+sixteen bits, logarithmic, the grade not yet on them (`00600.jxl`, a sixtieth
+of a second to a number; `n04000.jxl`, milliseconds before the film; the depth
+beside each, `00600.z.png`). They take days to draw, in no particular order.
+
+    python tools/film/encode.py --frames plates:<folder> --develop <develop.py> \
+        --filler <a preview of the whole film> --meta <film.meta.json> --work <folder>
+
+`--develop` is the studio's own Python file with the grade in it (`read16`,
+`develop`, `when`). The film is cut into cells of 96 pictures, 1.6 seconds:
+one whose plates are all there is developed once and encoded in every form,
+straight from the sixteen bits; everywhere else stands the preview, so the
+whole film can be watched on any day (in H.264 and HEVC; the AV1 and the plain video
+are put together when all of it is there). Run the same command again whenever
+more has come: only what is new is worked on, and the files of everything else
+keep their names. A plate that is drawn again, or a grade that changes there, makes
+its cell again. `film.json` lists under `drafts` the seconds that are still
+the preview; when that list is gone, the film is whole. (`--minutes 30`: no
+new cell after half an hour.)
+
 What goes with the film, each in a folder of its own:
 
 - `--way`: the way in, its pictures named by the milliseconds before the film
@@ -187,6 +207,19 @@ way in's last to the film's first) and warns when they differ in light or in
 place. And it prints **the table of rests**: how fast the picture moves at
 each, whether it may drift there, and a calmer moment close by with the same
 words on it, if there is one.
+
+**Three codecs**, because no one of them plays everywhere, and the first two
+carry ten bits: half of this film is night, whose long soft slopes show their
+steps at eight. AV1 is the best for its bytes, and cards of the last few years
+decode it; HEVC nearly every card since about 2017; H.264 everything there is
+(eight bits, scattered finely from the sixteen).
+
+**Weight.** No file is over 25 MB, so that the film can stand on any free host
+(GitHub takes none over 100, others none over 25): the streams come in pieces of
+about one, and the plain video for browsers that can do no better is made of the
+finished stream in two passes, to 23.5 (`--tape-mb`). All of `public/story/`
+should stay under about 400: if it doesn't, the H.264 is made smaller first. The
+encoder says what it all weighs.
 
 **A coded frame** is 1920 by 1152: the picture on top, and under it the depth
 picture, a quarter of its width, cut into four strips side by side. So a
@@ -223,8 +256,9 @@ of film, positions are parts of the picture from its top left corner:
 | `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
 | `paper` | `[P0, P1]`: where the last picture turns to the page's paper. The page's last words wait for it. |
 | `camera` | Where the camera was, for the dust. |
-| `streams` | The encodes: AV1 and H.264, each in the two sizes (the lighter ones say how they are laid out). Codec, distance between key frames, files. |
+| `streams` | The encodes: AV1, HEVC and H.264, the first and the last in both sizes (the lighter ones say how they are laid out). Codec, distance between key frames, files. |
 | `posters`, `tape` | A small picture for every half second; and the film as a plain video. |
+| `drafts` | While the film is still being drawn: `[from, to]`, the seconds where a preview stands in for it. |
 
 Files are named by their contents, so a browser may keep them for good;
 `film.json` alone is asked for again.
@@ -252,6 +286,12 @@ Rules it keeps:
   new size is drawn again in the same task.
 - **A film that stands shows one picture**, never two mixed; the slower it
   goes, the shorter the change from one to the next (`creep.ts` `share`).
+- **Every encode looks the same.** What the processor decodes reaches the card
+  as its own planes, all ten bits of it. What the card decodes comes through
+  the browser, in eight; and Chrome and Edge take a 256th off a ten-bit picture
+  on that way, which leaves its greys a touch green and its white short of the
+  page's. The depth picture is pure grey, so its colour tells whether that
+  happens here, and then it is put back (`picture.ts` `mend`).
 - **At rest it breathes.** Where the camera is slow the film drifts half a
   second each way, as far as the picture bears (no more than 45 pixels in
   all, nor more than about one from one picture to the next: beyond that it
@@ -267,8 +307,8 @@ Rules it keeps:
   it needs; if one is late or missing, nothing happens.
 - **It is only as sharp as the machine can draw in time**: timed once behind
   the door, and afterwards it only ever gives way downward.
-- **Which encode:** the size that suits the window, then AV1 where the
-  graphics card decodes it, else H.264. The line is timed on the first few
+- **Which encode:** the size that suits the window, then what the graphics
+  card decodes, AV1 before HEVC before H.264; by the processor H.264. The line is timed on the first few
   hundred kilobytes: too slow for the full size, and the lighter one starts
   instead. If the film runs dry later on, or the decoder can't keep up, the
   lighter one takes over where the reader is; and a window that grows past
@@ -333,8 +373,10 @@ average, peaks under -1).
   picture is light, paper white where it is dark (`timeline.ts` `lightAt`).
   Every word is checked against what is behind it: `story-words.mjs`. A
   window near the picture's own shape loses its margin evenly on both sides,
-  so that corner stays as wide as it was shot; only a tall or a very wide one
-  goes about with what matters (`picture.ts` `frameUp`).
+  so that corner stays as wide as it was shot; the more is cut off, the further
+  the picture goes to where what matters is seen best (`picture.ts` `frameUp`).
+  In a window wider than the film the titles go by its height (`--title`,
+  `story.css`): they end where the calm corner does.
 - **Nothing appears, vanishes or jumps in view.** `story-jolts.mjs`.
 - **The scroll drives.** Everything in the picture is a function of the
   second of film, so any moment looks the same when you come back to it.
@@ -375,7 +417,7 @@ pace, and fails if one falls short).
 
 ## Checking it
 
-- Look-dev: `/story/?at=<P>&freeze=1&hud=0`; `codec=av1|h264|tape`;
+- Look-dev: `/story/?at=<P>&freeze=1&hud=0`; `codec=av1|hevc|h264|tape`;
   `set=full|light`; `scale=<pixels drawn to one of the page's>`; `window.__story` has `jump`,
   `frames`, `state`, `player`, `reel`, `Score`. A film encoded after the build
   plays without a new one: `node tools/qa/serve.mjs out 3100 --over public`.

@@ -306,12 +306,13 @@ export class Player {
         return { stream, hard: false };
       }
     };
-    const can = (await Promise.all(doc.streams.filter((s) => !this.o.codec || av1(s) === (this.o.codec === "av1")).map(ask))).filter((c) => c !== null);
-    // AV1 has the same picture in fewer bytes, where the card decodes it (newer machines). Without that it would
-    // keep the whole processor busy (and a first visit waiting, to find out whether it can): then H.264, which
-    // nearly every card takes; AV1 by the processor only where there is no H.264. Before all that: the size that
-    // suits the window (the others stand by, should this one be too much).
-    const worth = (c: Choice) => (av1(c.stream) ? (c.hard ? 3 : this.o.phone ? 0 : 0.5) : c.hard ? 2 : 1) + (c.stream.size[0] < doc.size[0] === this.light ? 10 : 0);
+    const can = (await Promise.all(doc.streams.filter((s) => !this.o.codec || coded(s) === this.o.codec).map(ask))).filter((c) => c !== null);
+    // AV1 and HEVC carry ten bits (the night's soft slopes have no steps in them) and the same picture in fewer
+    // bytes: the first where the card decodes it (the newest machines), the second on most of the others of the last
+    // ten years. By the processor they would keep all of it busy (and a first visit waiting, to find out whether it
+    // can): then H.264, which nearly every card takes, and any processor; the other two only where there is none.
+    // Before all that: the size that suits the window (the others stand by, should this one be too much).
+    const worth = (c: Choice) => WORTH[coded(c.stream)][c.hard ? 0 : this.o.phone ? 2 : 1] + (c.stream.size[0] < doc.size[0] === this.light ? 10 : 0);
     return can.sort((a, b) => worth(b) - worth(a));
   }
 
@@ -323,7 +324,7 @@ export class Player {
   private lighter(): number {
     const now = this.stream!;
     const less = (c: Choice) => c.stream.size[0] < now.stream.size[0] && (c.hard || !now.hard);
-    const i = this.choices.findIndex((c) => less(c) && av1(c.stream) === av1(now.stream));
+    const i = this.choices.findIndex((c) => less(c) && coded(c.stream) === coded(now.stream));
     return i >= 0 ? i : this.choices.findIndex(less);
   }
   /** Another of the streams from here on (the first stretch hasn't played yet: from its start). */
@@ -383,9 +384,9 @@ export class Player {
     if (!this.tried) {
       this.tried = true;
       // Too slow by the processor: one that asks less of it, from the start.
-      if (!stream.hard && av1(stream.stream) && proj.rate < QUICK * fps) {
+      if (!stream.hard && coded(stream.stream) !== "h264" && proj.rate < QUICK * fps) {
         const wide = stream.stream.size[0];
-        const i = this.choices.findIndex((c) => (c.stream.size[0] <= wide && (c.hard || !av1(c.stream))) || c.stream.size[0] < wide);
+        const i = this.choices.findIndex((c) => (c.stream.size[0] <= wide && (c.hard || coded(c.stream) === "h264")) || c.stream.size[0] < wide);
         if (i >= 0) return this.take(i);
       }
     }
@@ -1012,6 +1013,8 @@ export class Player {
       wanted: this.x,
       shown: this.at,
       kind: this.kind,
+      /** This stretch is still a preview: its real pictures are being drawn. */
+      draft: !!this.reel.doc.drafts?.some(([from, to]) => this.reel.time(this.x) >= from && this.reel.time(this.x) < to),
       wait: film.wait,
       drift: this.creep.x,
       fading: this.was,
@@ -1070,7 +1073,10 @@ export class Player {
   }
 }
 
-const av1 = (s: Stream) => s.name.startsWith("av1");
+type Coded = "av1" | "hevc" | "h264";
+const coded = (s: Stream) => s.name.split("-")[0] as Coded;
+/** What each is worth where the card decodes it; by the processor; by a phone's. */
+const WORTH: Record<Coded, [number, number, number]> = { av1: [3, 0.5, 0], hevc: [2.5, 0.4, 0.1], h264: [2, 1, 1] };
 
 /** The film itself and a held frame of it are the same thing to a dissolve. */
 const soft = (k: Kind) => (k === "still" ? "film" : k);

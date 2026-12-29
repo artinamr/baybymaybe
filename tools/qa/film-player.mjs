@@ -18,7 +18,7 @@
 // Without a part all of them run, one after another. PASS or FAIL for each; exits 1 on a FAIL.
 // (The film's small sums, the living rest's curve and the counters: tools/qa/film-units.mjs.)
 // How busy the machine already was is said before each part: its numbers are only fair on a quiet one.
-// env: CODEC=av1|h264|tape, SET=full|light (default: what the player picks) · HUD=1 (words and controls on the picture too)
+// env: CODEC=av1|hevc|h264|tape, SET=full|light (default: what the player picks) · HUD=1 (words and controls on the picture too)
 //      W, H, DPR · SEED · MBIT=20 · CPU=4 (door: only with the processor so many times slower) · WHO= (opens: nobody, the wheel or Play) · CHROME=<path>
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
@@ -165,7 +165,8 @@ const run = {
       const order = asked.filter((u, i) => asked.indexOf(u) === i);
       const at = (k) => order.findIndex((u) => u.includes(k));
       console.log(`  processor at ${cpu === 1 ? "full speed" : `a ${cpu}th`}; asked for in this order: ${order.slice(0, 14).join(", ")}`);
-      ok(at("door/") === 0 && at("-000.bin") > 0 && at("-000.bin") < at("film/door-"), "the still first, then the film's beginning, then the lamp's pictures");
+      const first = order.findIndex((u) => /-0+\.bin$/.test(u));
+      ok(at("door/") === 0 && first > 0 && first < at("film/door-"), "the still first, then the film's beginning, then the lamp's pictures");
       ok(m.lamp < 3500 * cpu ** 0.5 && m.shift < 0.02, `words after ${(m.words / 1000).toFixed(2)} s, the way in open after ${(m.lit / 1000).toFixed(2)}, the lamp answers after ${(m.lamp / 1000).toFixed(2)}, all its pictures after ${(m.all / 1000).toFixed(2)}; nothing on the page moved (${m.shift.toFixed(3)})`);
       await sleep(900);
       await page.evaluate(() => {

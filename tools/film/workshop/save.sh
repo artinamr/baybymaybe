@@ -3,18 +3,23 @@
 # Then: node tools/qa/twcheck.mjs, git add -A tools/film/workshop, commit. (On a new machine it goes the other way: copy the folder back to C:/Nerodyn/story-film/player.)
 P=/c/Nerodyn/story-film/player
 W=/c/Nerodyn/wt/story/tools/film/workshop
-mkdir -p "$W"/{harness,m2,g1,door,avif,bench}
+mkdir -p "$W"/{harness,m2,g1,p2,p3,door,avif,bench,ten,final,trial}
 find "$W" -type f -delete
 cd "$P" || exit 1
 # (Not the numbered edits: each was used once, and what it did is in the commits.)
 for f in *.py *.mjs *.sh *.ps1; do case $f in edit[0-9]*|notes[0-9]*) ;; *) cp "$f" "$W/";; esac; done
 cp clock.json counts.json rests.txt "$W/"
-cp harness/*.mjs harness/*.py "$W/harness/"
+cp harness/*.mjs harness/*.py harness/*.sh "$W/harness/"
 cp m2/*.py m2/*.sh m2/*.mjs "$W/m2/"
 cp g1/*.py g1/*.sh "$W/g1/"
+cp p2/*.py p2/*.sh "$W/p2/"
+cp p3/*.py p3/*.sh "$W/p3/"
 cp door/*.py door/*.sh "$W/door/"
 cp avif/*.py avif/*.json "$W/avif/"
 cp bench/*.html bench/*.mjs "$W/bench/"
+cp ten/*.py ten/*.mjs ten/*.html "$W/ten/"
+cp final/*.sh "$W/final/"
+cp p1/enc.sh p1/pair.py t1/enc.sh t1/times.py t1/tapecheck.py hevc/join.py "$W/trial/"
 [ -f ../save/player.md ] && cp ../save/player.md "$W/player.md"
 # (A script for bash must keep its line ends when it is taken out again on Windows.)
 echo '*.sh text eol=lf' > "$W/.gitattributes"

@@ -20,7 +20,7 @@ export type Layout = { size: [number, number]; coded: [number, number]; depth: D
 
 /** One encode of the film, at one size: the film's own, or a lighter one (these say how they are laid out; film.json leaves it out for the others). */
 export type Stream = Layout & {
-  /** "av1", "h264"; "av1-720", "h264-720". */
+  /** "av1", "hevc", "h264"; the lighter ones "av1-720" and so on. */
   name: string;
   /** For VideoDecoder. */
   codec: string;
@@ -84,6 +84,8 @@ export type FilmDoc = {
   camera?: { file: string; keys: number; up: "y" | "z" } | null;
   posters?: { step: number; w: number; h: number; cols: number; rows: number; count: number; sheets: string[] } | null;
   streams: Stream[];
+  /** While the film is still being drawn: the seconds of it where a preview stands in. */
+  drafts?: [number, number][];
   /** The picture alone, finished, for browsers that can only play a video. */
   tape?: { file: string; bytes: number; size: [number, number] } | null;
 };

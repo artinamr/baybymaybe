@@ -15,7 +15,9 @@ export class Intake {
 
   /** `done("in")`: it is there. `"lost"`: it went astray. `"no"`: this browser won't hand its pictures to the card at all. */
   take(slot: Slot, frame: VideoFrame, film: Layout, done: (how: "in" | "lost" | "no") => void) {
-    if (frame.format !== "I420") {
+    // Decoded by the processor its planes lie in memory, of eight bits or of ten: they go to the card as they are. What the card has decoded it takes over by itself.
+    const bytes = frame.format === "I420" ? 1 : (frame.format as string | null) === "I420P10" ? 2 : 0;
+    if (!bytes) {
       let how: "in" | "no" = "in";
       try {
         this.pic.frame(slot, frame, film);
@@ -38,14 +40,14 @@ export class Intake {
       .then(
         (at) => {
           if (this.closed) return "lost" as const;
-          this.pic.planes(slot, data, at, w, h, full, film);
+          this.pic.planes(slot, data, at, w, h, bytes, full, film);
           return "in" as const;
         },
         () => "lost" as const
       )
       .then((how) => {
         frame.close();
-        if (this.bufs.length < 6 && !this.closed) this.bufs.push(data);
+        if (this.bufs.length < 6 / bytes && !this.closed) this.bufs.push(data);
         done(how);
       });
   }

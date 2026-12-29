@@ -32,10 +32,16 @@ const FRAME = /* glsl */ `
 uniform sampler2D uSrc;
 #ifdef PLANES
 uniform sampler2D uSrcU, uSrcV;
-uniform vec4 uRange;
-float lightAt(ivec2 p) { return clamp((texelFetch(uSrc, p, 0).r - uRange.x) * uRange.y, 0.0, 1.0); }
+uniform vec4 uRange; // the light's black, and one over its span; one over the colours' span, and their middle
+uniform vec3 uBits;  // what a plane's first and second byte count (ten bits have two), and how finely they are scattered on their way into eight
+float value(vec4 t) { return dot(t.rg, uBits.xy); }
+float lightOf(vec4 t) { return clamp((value(t) - uRange.x) * uRange.y, 0.0, 1.0); }
+float lightAt(ivec2 p) { return lightOf(texelFetch(uSrc, p, 0)); }
+float scatter(vec2 p) { return (fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5) * uBits.z; }
 #else
-float lightAt(ivec2 p) { return dot(texelFetch(uSrc, p, 0).rgb, vec3(0.2126, 0.7152, 0.0722)); }
+uniform vec4 uMend; // what the way here has taken off a ten-bit picture, given back (picture.ts, mend)
+vec3 whole(vec4 c) { return c.rgb * uMend.x + uMend.yzw; }
+float lightAt(ivec2 p) { return dot(whole(texelFetch(uSrc, p, 0)), vec3(0.2126, 0.7152, 0.0722)); }
 #endif
 `;
 
@@ -45,15 +51,19 @@ uniform vec4 uTo;
 out vec4 o;
 void main() {
 #ifdef SAME
-  o = vec4(lightAt(ivec2(gl_FragCoord.xy)));
+  float y = lightAt(ivec2(gl_FragCoord.xy));
 #else
   vec2 uv = gl_FragCoord.xy * uTo.zw;
 #ifdef PLANES
-  o = vec4(clamp((texture(uSrc, uv).r - uRange.x) * uRange.y, 0.0, 1.0));
+  float y = lightOf(texture(uSrc, uv));
 #else
-  o = vec4(dot(texture(uSrc, uv).rgb, vec3(0.2126, 0.7152, 0.0722)));
+  float y = dot(whole(texture(uSrc, uv)), vec3(0.2126, 0.7152, 0.0722));
 #endif
 #endif
+#ifdef PLANES
+  y += scatter(gl_FragCoord.xy);
+#endif
+  o = vec4(y);
 }`;
 
 export const TO_COLOUR = (planes: boolean) => /* glsl */ `${HEAD}${planes ? "#define PLANES\n" : ""}${FRAME}
@@ -62,11 +72,12 @@ out vec4 o;
 void main() {
   vec2 uv = gl_FragCoord.xy * uTo.zw;
 #ifdef PLANES
-  vec2 c = vec2(texture(uSrcU, uv).r, texture(uSrcV, uv).r);
-  o = vec4(clamp((c - 0.50196) * uRange.z + 0.50196, 0.0, 1.0), 0.0, 1.0);
+  vec2 c = vec2(value(texture(uSrcU, uv)), value(texture(uSrcV, uv)));
+  c = (c - uRange.w) * uRange.z + 0.50196 + vec2(scatter(gl_FragCoord.xy), scatter(gl_FragCoord.xy + 31.0));
+  o = vec4(c, 0.0, 1.0);
 #else
   // (Between four pixels: their mean.)
-  vec3 a = texture(uSrc, uv).rgb;
+  vec3 a = whole(texture(uSrc, uv));
   float y = dot(a, vec3(0.2126, 0.7152, 0.0722));
   o = vec4((a.b - y) / 1.8556 + 0.50196, (a.r - y) / 1.5748 + 0.50196, 0.0, 1.0);
 #endif
