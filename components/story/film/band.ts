@@ -98,6 +98,8 @@ export const gain = (db: number) => Math.pow(10, db / 20);
 
 /** How many may sound at once. */
 const MANY = 40;
+/** What will be gone in so many seconds takes no room any more. */
+const GOING = 0.25;
 /** So long before and after each turning point of a held note, all of them are made one and the same (seconds). */
 const SEAM = 0.02;
 /** Which way it goes on at the next one is settled at least so long before it (seconds). */
@@ -524,14 +526,18 @@ export class Band {
     return o;
   }
 
-  /** Room for one more? If there are too many already, the least of them makes way (or the new one stays away, if it is the least). */
+  /** Room for one more? If there are too many already, what can be heard least of them makes way (or the new one stays away, if that is it). */
   private room(much: number, at: number) {
-    let n = 0;
-    for (const v of this.voices) if (v.until > at) n++;
+    let [n, least, left] = [0, null as Voice | null, Infinity];
+    for (const v of this.voices) {
+      if (v.until <= at + GOING) continue;
+      n++;
+      // (What was struck is half as strong after two thirds of a second, about.)
+      const now = v.much * (v.held ? 1 : 0.5 ** (Math.max(0, at - v.from) / 0.7));
+      if (now < left) [least, left] = [v, now];
+    }
     if (n < MANY) return true;
-    let least: Voice | null = null;
-    for (const v of this.voices) if (v.until > at + 0.05 && (!least || v.much < least.much || (v.much === least.much && v.from < least.from))) least = v;
-    if (!least || least.much > much) return false;
+    if (!least || left > much) return false;
     this.end(least, 0.14);
     return true;
   }
@@ -550,6 +556,8 @@ export class Band {
     }
     gain.setTargetAtTime(0, t, seconds / 5);
     v.stop(t + seconds * 1.6);
+    // (Should the others need its room, it goes first.)
+    v.much *= 0.3;
   }
 
   /** Lets go of all that is being played, or of all of the day's music. */

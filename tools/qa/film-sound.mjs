@@ -505,8 +505,9 @@ if (HOW === "pace" && !BARE && !ONLY) {
   const soon = Object.entries(told.ahead).sort((a, b) => a[1] - b[1]);
   ok(soon[0][1] >= 8, `every recording is asked for at least ${soon[0][1]} s of film before its first note (${soon.slice(0, 3).map(([k, v]) => `${k} ${v}`).join(", ")})`);
 }
-// (Where day breaks they are more for a moment: tools/sound/live.mjs shows what that costs.)
-ok(told.most <= 60 && told.crowded < 4, `never more than ${told.most} voices at once, and more than 40 for ${told.crowded.toFixed(1)} s in all`);
+// (By itself it never needs more than the forty it is allowed; hurried, some are still on their way out.)
+const MOST = /^(pace|played|stops)$/.test(HOW) ? 42 : 60;
+ok(told.most <= MOST && told.crowded < 4, `never more than ${told.most} voices at once, and more than 40 for ${told.crowded.toFixed(1)} s in all`);
 if (HOW !== "pace" && HOW !== "back" && HOW !== "jumps") {
   const tail = db(rms(heard - 0.5, heard));
   ok(tail < -60, `after the end it goes: ${tail.toFixed(0)} dB, 14 s after it`);
