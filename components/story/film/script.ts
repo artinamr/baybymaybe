@@ -77,11 +77,12 @@ export const SECONDS = {
   nAnswer: 114.85,
   nFill: [120.95, 124.35, 127.75],
   nStamp: [122.55, 126.0, 129.5],
-  nReview: 131.7,
-  nStars: [133.2, 133.72, 134.24, 134.76, 135.28],
-  nThanks: 135.9,
-  nRemind: 138.35,
-  nBooked: 140.25,
+  nReview: 131.6,
+  /** (Each as it has all but turned over to gold.) */
+  nStars: [132.7, 133.08, 133.46, 133.84, 134.22],
+  nThanks: 134.75,
+  nRemind: 139.85,
+  nBooked: 141.1,
   nLamp: 150.0,
   /** The great door rolls back. */
   nDoor: [150.6, 154.4],
@@ -128,10 +129,10 @@ export const COUNTS = {
   ],
   /** The turn, as the hall's clock runs back: what was stamped on Sam's tile comes off again. Paid, the invoice, the quote, the sheet. */
   undo: [89.72, 90.2, 90.68, 91.16],
-  /** The year goes by: from here to the first autumn day, winter, spring, and until it is round. */
-  year: [136.1, 136.7, 137.25, 137.8, 138.35],
+  /** The year goes by in the tree: from here, and as the bubble says March, June, September and December. */
+  year: [135.0, 135.8, 136.9, 138.02, 138.95],
   /** What the board on the wall says changes: its flaps turn over, and are heard. (While it is a clock: `minuteAt`.) */
-  board: [0.35, 9, 24.6, 27.2, 34, 46.6, 50.1, 53.6, 55.3, 59, 64.6, 70, 90.6, 113.7, 118.6, 121, 129.4, 132.4, 137.2, 143.6],
+  board: [0.35, 9, 24.6, 27.2, 34, 46.6, 50.1, 53.6, 55.3, 59, 71, 90.6, 113.7, 118.6, 121, 129.4, 132.4, 143.6],
 };
 
 /** How long a mark takes to come off (seconds of film). */

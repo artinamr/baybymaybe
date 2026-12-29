@@ -36,8 +36,9 @@ export type Hand = {
   /** In the window, pixels. */
   cx: number;
   cy: number;
-  /** A mouse or a pen is over the page. */
+  /** A mouse or a pen is over the page; and over the picture, not on a control. */
   has: boolean;
+  free: boolean;
   /** When it last moved. */
   moved: number;
   /** A finger is on the glass. */
@@ -56,6 +57,8 @@ export type Now = {
   hand: Hand;
   /** Look-dev: nothing moves by itself. */
   freeze: boolean;
+  /** The reader stopped it on this very picture: it doesn't drift away from it. */
+  halted?: boolean;
 };
 
 type Kind = "none" | "film" | "still" | "poster" | "tape" | "door";
@@ -488,7 +491,7 @@ export class Player {
     // (On the start screen the lamp is what lives. Where there is a sharp still of a rest, the film stands on that very picture.)
     const pin = (this.pin = n.t === null ? (this.stills?.at(reel.frame(t0)) ?? -1) : -1);
     const stand = pin >= 0 ? reel.time(this.stills!.frame(pin)) - t0 : null;
-    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, reel.creep(t0), t0, reel.length - t0, stand);
+    const drift = this.mode !== "film" || n.t !== null ? 0 : still ? (moving ? 0 : (stand ?? 0)) : this.creep.step(dt, moving, n.halted ? 0 : reel.creep(t0), t0, reel.length - t0, stand);
     const t = Math.min(reel.length, Math.max(-reel.before, t0 + drift));
     const x = reel.frame(t);
     const from = this.x < 0 ? x : this.x;
@@ -629,6 +632,8 @@ export class Player {
     if (lamp?.hang) l.hang.set(lamp.hang);
     l.fx = reel.focusX(t);
     l.fy = reel.focusY(t);
+    // (Not the hall behind the door: the still that stands in for it knows only the one way. The way in goes over to it.)
+    l.even = reel.before ? smooth(range(t, -reel.before, 0)) : 1;
     this.sharpen(n, l, x, !moving && Math.abs(pull) < 0.0015);
     this.reach(n, l, t, moving);
     const { paper } = reel.doc;
@@ -781,7 +786,7 @@ export class Player {
 
   private look(i: number): Look {
     const s = this.pic!.stand[0];
-    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0 });
+    return (this.looks[i] ??= { a: s, b: s, mix: 0, was: 0, fx: 0.5, fy: 0.5, even: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0 });
   }
 
   /** The part of the picture under the hand. */

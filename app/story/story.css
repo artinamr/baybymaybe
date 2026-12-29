@@ -14,10 +14,28 @@
      frosted glass: behind it the browser would blur the film again for every frame.) */
   --st-pill: rgba(16, 16, 21, 0.78);
   --st-vh: 100lvh;
+
+  /* THE GROUNDS under the words, the bar and the top of the page: their tone by night and by day, and how strong each
+     is (0 to 1). Here, and nowhere else. (How much of the words' own a card takes, the card says for itself:
+     `ground`, components/story/timeline.ts.) */
+  --st-night: 5 5 7;
+  --st-day: 240 239 236;
+  --st-words-night: 1;
+  --st-words-day: 1;
+  --st-bar-night: 0.86;
+  --st-bar-day: 0.86;
+  --st-top-night: 1;
+  --st-top-day: 1;
 }
 
-/* The new half is daylight: ink on porcelain. */
-html[data-st-light] .st {
+/* The new half is daylight: ink on porcelain. (Told to what lies over the picture, not to the whole page: that would
+   be worked out again for all of its words, in the middle of the film.) */
+:is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-hud) {
+  --st-dim: color-mix(in oklab, var(--st-fg) 76%, transparent);
+  --st-faint: color-mix(in oklab, var(--st-fg) 60%, transparent);
+  --st-hair: color-mix(in oklab, var(--st-fg) 16%, transparent);
+}
+html[data-st-light] :is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-hud) {
   --st-fg: #0a0b10;
   --st-pill: rgba(255, 255, 255, 0.82);
 }
@@ -407,8 +425,8 @@ html[data-st="read"] .st-track,
 html[data-st="nofilm"] .st-track,
 html[data-st="read"] .st-hud,
 html[data-st="nofilm"] .st-hud,
-html[data-st="read"] .st-cards,
-html[data-st="nofilm"] .st-cards,
+html[data-st="read"] :is(.st-cards, .st-ground),
+html[data-st="nofilm"] :is(.st-cards, .st-ground),
 html[data-st="read"] .st-count,
 html[data-st="nofilm"] .st-count {
   display: none;
@@ -437,19 +455,21 @@ html[data-st="nofilm"] .st-count {
 }
 .st-veil::before {
   background:
-    radial-gradient(420px 170px at 0 0, rgba(4, 4, 6, 0.64) 0%, rgba(4, 4, 6, 0.48) 58%, transparent 100%),
-    radial-gradient(420px 220px at 100% 0, rgba(4, 4, 6, 0.42) 0%, rgba(4, 4, 6, 0.24) 52%, transparent 100%),
-    linear-gradient(to bottom, rgba(4, 4, 6, 0.46) 0%, rgba(4, 4, 6, 0.22) 30%, transparent 50%);
+    radial-gradient(420px 170px at 0 0, rgb(var(--st-night) / 0.64) 0%, rgb(var(--st-night) / 0.48) 58%, transparent 100%),
+    radial-gradient(420px 220px at 100% 0, rgb(var(--st-night) / 0.42) 0%, rgb(var(--st-night) / 0.24) 52%, transparent 100%),
+    linear-gradient(to bottom, rgb(var(--st-night) / 0.46) 0%, rgb(var(--st-night) / 0.22) 30%, transparent 50%);
 }
 .st-veil::after {
   background:
-    radial-gradient(400px 170px at 0 0, rgba(240, 239, 235, 0.7) 0%, rgba(240, 239, 235, 0.4) 52%, transparent 100%),
-    radial-gradient(400px 220px at 100% 0, rgba(240, 239, 235, 0.6) 0%, rgba(240, 239, 235, 0.4) 50%, transparent 100%),
-    linear-gradient(to bottom, rgba(240, 239, 235, 0.55) 0%, rgba(240, 239, 235, 0.26) 30%, transparent 48%);
+    radial-gradient(400px 170px at 0 0, rgb(var(--st-day) / 0.7) 0%, rgb(var(--st-day) / 0.4) 52%, transparent 100%),
+    radial-gradient(400px 220px at 100% 0, rgb(var(--st-day) / 0.6) 0%, rgb(var(--st-day) / 0.4) 50%, transparent 100%),
+    linear-gradient(to bottom, rgb(var(--st-day) / 0.55) 0%, rgb(var(--st-day) / 0.26) 30%, transparent 48%);
 }
-html:not([data-st-light], [data-st-paper]) .st-veil::before,
+html:not([data-st-light], [data-st-paper]) .st-veil::before {
+  opacity: var(--st-top-night);
+}
 html[data-st-light]:not([data-st-paper]) .st-veil::after {
-  opacity: 1;
+  opacity: var(--st-top-day);
 }
 
 /* ---- the film's words -----------------------------------------------------
@@ -464,31 +484,49 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   transition: color 500ms ease;
 }
 /* A breath of the room's own tone behind the words, dark by night and pale by day: even as far as the words
-   go, and gone before the middle of the picture. How strong it is, each card says for itself (`ground`,
-   components/story/timeline.ts). */
-.st-cards::before,
-.st-cards::after {
+   go, and gone before the middle of the picture. How strong it is, and where it stands if not behind the upper left,
+   each card says for itself (`ground` and `at`, components/story/timeline.ts); it keeps both until it has faded.
+   (An element of its own: what changes on it is not worked out again for every word.) */
+.st-ground {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  /* (A hundredth of the picture's width, which is as wide as the window, or wider.) */
+  --pic: max(1vw, 1.7778vh);
+}
+.st-ground::before,
+.st-ground::after {
   content: "";
   position: absolute;
   inset: 0;
   opacity: 0;
   transition: opacity 700ms ease;
 }
-.st-cards::before {
-  background: radial-gradient(48vw 54vh at 5% var(--gy, 26%), rgb(5, 5, 7) 0%, rgb(5, 5, 7) 42%, rgba(5, 5, 7, 0.97) 52%, rgba(5, 5, 7, 0.87) 60%, rgba(5, 5, 7, 0.71) 68%, rgba(5, 5, 7, 0.51) 76%, rgba(5, 5, 7, 0.3) 84%, rgba(5, 5, 7, 0.11) 92%, rgba(5, 5, 7, 0) 100%);
+.st-ground::before {
+  background: radial-gradient(48vw 54vh at 5% var(--gy, 26%), rgb(var(--st-night)) 0%, rgb(var(--st-night)) 42%, rgb(var(--st-night) / 0.97) 52%, rgb(var(--st-night) / 0.87) 60%, rgb(var(--st-night) / 0.71) 68%, rgb(var(--st-night) / 0.51) 76%, rgb(var(--st-night) / 0.3) 84%, rgb(var(--st-night) / 0.11) 92%, rgb(var(--st-night) / 0) 100%);
 }
-.st-cards::after {
-  background: radial-gradient(48vw 54vh at 5% 26%, rgb(240, 239, 236) 0%, rgb(240, 239, 236) 42%, rgba(240, 239, 236, 0.97) 52%, rgba(240, 239, 236, 0.87) 60%, rgba(240, 239, 236, 0.71) 68%, rgba(240, 239, 236, 0.51) 76%, rgba(240, 239, 236, 0.3) 84%, rgba(240, 239, 236, 0.11) 92%, rgba(240, 239, 236, 0) 100%);
+.st-ground::after {
+  background: radial-gradient(48vw 54vh at 5% var(--gy, 26%), rgb(var(--st-day)) 0%, rgb(var(--st-day)) 42%, rgb(var(--st-day) / 0.97) 52%, rgb(var(--st-day) / 0.87) 60%, rgb(var(--st-day) / 0.71) 68%, rgb(var(--st-day) / 0.51) 76%, rgb(var(--st-day) / 0.3) 84%, rgb(var(--st-day) / 0.11) 92%, rgb(var(--st-day) / 0) 100%);
 }
-/* (The turn's answer stands low, on both sides of the person: so does its ground, and leaves them alone.) */
-.st-cards:has(.st-card-beat[data-ch="turn"][data-on])::after,
-.st-cards:has(.st-card-beat[data-ch="turn"][data-out]):not(:has(.st-card[data-on]))::after {
-  background: linear-gradient(to right, rgb(240, 239, 236) calc(50% - 14 * var(--pic)), rgba(240, 239, 236, 0) calc(50% - 3 * var(--pic)), rgba(240, 239, 236, 0) calc(50% + 7 * var(--pic)), rgb(240, 239, 236) calc(50% + 15 * var(--pic)));
+/* (What the assistant can't answer stands at the lower left.) */
+.st-ground[data-at="low"] {
+  --gy: 78%;
+}
+/* (The turn's answer stands at the foot, on both sides of the person: so does its ground, and leaves them alone.) */
+.st-ground[data-at="foot"]::after {
+  background: linear-gradient(to right, rgb(var(--st-day)) calc(50% - 14 * var(--pic)), rgb(var(--st-day) / 0) calc(50% - 3 * var(--pic)), rgb(var(--st-day) / 0) calc(50% + 7 * var(--pic)), rgb(var(--st-day)) calc(50% + 15 * var(--pic)));
   mask-image: linear-gradient(to top, transparent 60px, #000 112px, #000 148px, transparent 230px);
 }
-html:not([data-st-light]) .st-cards::before,
-html[data-st-light] .st-cards::after {
-  opacity: var(--shade, 0);
+html:not([data-st-light]) .st-ground::before {
+  opacity: calc(var(--shade, 0) * var(--st-words-night));
+}
+html[data-st-light] .st-ground::after {
+  opacity: calc(var(--shade, 0) * var(--st-words-day));
+}
+/* (A card that isn't up isn't there: nothing is worked out for its words.) */
+.st-card:not([data-on], [data-out]) {
+  display: none;
 }
 .st-card {
   position: absolute;
@@ -619,18 +657,32 @@ html[data-st-light] .st-cards::after {
 .st-card-beat .st-t {
   max-width: 19ch;
 }
+/* (The sheets come forward right beside these words, 0.294 of the picture's width in: the words are as large and as
+   wide as the room there is up to them, which is less in a window taller than the picture's own shape.) */
+@media (min-aspect-ratio: 5/4) {
+  .st-card[data-ch="new-platform"]:not(.st-card-beat) {
+    --room: calc(50vw - 20.6 * var(--pic) - var(--g) - 34px);
+  }
+  .st-card[data-ch="new-platform"]:not(.st-card-beat) .st-t {
+    font-size: min(clamp(34px, 3.85vw, 76px), var(--room) / 5.98);
+  }
+  .st-card[data-ch="new-platform"]:not(.st-card-beat) .st-l {
+    max-width: min(16.3em, var(--room));
+  }
+}
 /* (In two lines: the clock on the wall is right beside it.) */
 .st-card-beat[data-ch="you"] .st-t {
   max-width: 10ch;
 }
-/* (What it can't answer: at the lower left, where the floor is free and the tray it goes to is right beside it. Its
-   ground stands there with it until both have faded.) */
+/* (In three lines: the bubble with the reminder is right beside it.) */
+@media (min-aspect-ratio: 5/4) {
+  .st-card-beat[data-ch="new-followup"] .st-t {
+    max-width: 12.4ch;
+  }
+}
+/* (What it can't answer: at the lower left, where the floor is free and the tray it goes to is right beside it.) */
 .st-card-beat[data-ch="new-ai"] {
   top: min(64vh, 100vh - 112px - 2.1 * clamp(34px, 3.85vw, 76px));
-}
-.st-cards:has(.st-card-beat[data-ch="new-ai"][data-on]),
-.st-cards:has(.st-card-beat[data-ch="new-ai"][data-out]):not(:has(.st-card[data-on])) {
-  --gy: 78%;
 }
 /* The turn: said large; and its answer, on the left and the right of the person who has let go. (`--pic`: a
    hundredth of the picture's width, which is as wide as the window, or wider.) */
@@ -776,13 +828,46 @@ html:not([data-st-light]) .st-count[data-mode="kept"] .st-count-n {
   font-variant-numeric: tabular-nums;
 }
 
+/* THE DRESS REHEARSAL (run.ts, `rehearse`): for a moment behind the start screen all that will lie over the picture is
+   drawn, so faintly that nobody can see it. */
+html[data-st-warm] :is(.st-ground, .st-count, .st-hud, .st-hint, .st-tip) {
+  opacity: 0.004;
+  visibility: visible;
+  transition: none;
+  will-change: opacity;
+}
+/* (Each word is laid on the picture by itself: so it is here, and only its ink is next to nothing.) */
+html[data-st-warm] .st-cards {
+  --st-fg: rgb(255 255 255 / 0.004);
+  transition: none;
+}
+/* (What slides up stands between two pixels on its way.) */
+html[data-st-warm="come"] :is(.st-count, .st-hud) {
+  translate: 0 0.4px;
+}
+html[data-st-warm]:not([data-st-warm="come"]) .st-card :is(.w > span, .st-l) {
+  animation: none;
+}
+html[data-st-warm] :is(.st-ground, .st-hud)::before,
+html[data-st-warm] :is(.st-ground, .st-hud)::after {
+  opacity: 1;
+  transition: none;
+}
+/* (At a part of its strength a ground is drawn in another way than at the whole of it.) */
+html[data-st-warm="stand"] :is(.st-ground, .st-hud)::before,
+html[data-st-warm="stand"] :is(.st-ground, .st-hud)::after {
+  opacity: 0.8;
+}
+
 /* Look-dev ?hud=0: the picture alone. */
 html[data-st-clean] .st-cards,
+html[data-st-clean] .st-ground,
 html[data-st-clean] .st-veil,
 html[data-st-clean] .st-hud,
 html[data-st-clean] .st-count,
 html[data-st-clean] .st-bar,
-html[data-st-clean] .st-tip {
+html[data-st-clean] .st-tip,
+html[data-st-clean] .st-hint {
   display: none !important;
 }
 
@@ -796,7 +881,7 @@ html[data-st-clean] .st-tip {
   padding: 12px 15px 13px;
   border-radius: 14px;
   color: var(--st-fg);
-  background: var(--st-pill);
+  background: rgb(14 14 18 / 0.94);
   border: 1px solid var(--st-hair);
   box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.7);
   pointer-events: none;
@@ -810,6 +895,11 @@ html[data-st-clean] .st-tip {
   opacity: 1;
   scale: 1;
 }
+/* (By day it lies over lit paper with print on it.) */
+html[data-st-light] .st-tip {
+  background: rgb(255 255 255 / 0.97);
+  box-shadow: 0 18px 36px -20px rgba(10, 11, 16, 0.45);
+}
 .st-tip-n {
   font-size: 13.5px;
   font-weight: 600;
@@ -820,6 +910,57 @@ html[data-st-clean] .st-tip {
   font-size: 12.5px;
   line-height: 1.45;
   color: var(--st-dim);
+}
+
+/* ---- the film has come to its first rest, and waits: what moves it ---------- */
+.st-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  z-index: 5;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 11px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--st-fg);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 260ms ease,
+    visibility 0s linear 260ms;
+}
+html[data-st="film"][data-st-hint] .st-hint {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 900ms ease;
+}
+/* (A thread, and a light that goes down it.) */
+.st-hint i {
+  position: relative;
+  width: 1px;
+  height: 38px;
+  overflow: hidden;
+  background: color-mix(in oklab, currentColor 28%, transparent);
+}
+.st-hint i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent, currentColor);
+  transform: translateY(-101%);
+}
+html[data-st-hint] .st-hint i::after {
+  animation: st-down 2100ms cubic-bezier(0.62, 0, 0.3, 1) infinite;
+}
+@keyframes st-down {
+  62%,
+  to {
+    transform: translateY(101%);
+  }
 }
 
 /* ---- the controls ---------------------------------------------------------- */
@@ -852,15 +993,18 @@ html[data-st-clean] .st-tip {
   z-index: -1;
   inset: -64px calc(var(--g) * -1) -22px;
   pointer-events: none;
-  background: linear-gradient(to top, rgb(5 5 7 / 0.86) 0%, rgb(5 5 7 / 0.7) 42%, rgb(5 5 7 / 0) 100%);
+  background: linear-gradient(to top, rgb(var(--st-night)) 0%, rgb(var(--st-night) / 0.815) 42%, rgb(var(--st-night) / 0) 100%);
+  opacity: 0;
   transition: opacity 700ms ease;
 }
 .st-hud::after {
-  background: linear-gradient(to top, rgb(240 239 236 / 0.86) 0%, rgb(240 239 236 / 0.7) 42%, rgb(240 239 236 / 0) 100%);
+  background: linear-gradient(to top, rgb(var(--st-day)) 0%, rgb(var(--st-day) / 0.815) 42%, rgb(var(--st-day) / 0) 100%);
 }
-html[data-st-light] .st-hud::before,
-html:not([data-st-light]) .st-hud::after {
-  opacity: 0;
+html:not([data-st-light]) .st-hud::before {
+  opacity: var(--st-bar-night);
+}
+html[data-st-light] .st-hud::after {
+  opacity: var(--st-bar-day);
 }
 html[data-st="film"] .st-hud {
   opacity: 1;
@@ -1060,14 +1204,16 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   justify-content: center;
   gap: 26px;
 }
+/* (Level with the button's own words.) */
 .st-again {
+  align-self: center;
+  padding: 3px 0;
   font-size: 15px;
   font-weight: 500;
 }
 .st-end-sum {
   margin-top: 46px;
-  font-family: var(--font-gmono), ui-monospace, monospace;
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--muted);
 }
 .st-end-sum:empty {
@@ -1367,9 +1513,8 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   html[data-st-light] .st-film::after {
     opacity: 1;
   }
-  .st-cards::before,
-  .st-cards::after {
-    content: none;
+  .st-ground {
+    display: none;
   }
   .st-hud::before,
   .st-hud::after {
@@ -1497,6 +1642,10 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-tip {
     display: none;
   }
+  /* (Under the picture, where the words will stand.) */
+  .st-hint {
+    bottom: 96px;
+  }
   .st-tr-head,
   .st-tr-ch {
     grid-template-columns: 1fr;
@@ -1523,7 +1672,8 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-card:is([data-on], [data-out]) .st-l {
     animation: st-fade 500ms ease both;
   }
-  .st-wave {
+  .st-wave,
+  html[data-st-hint] .st-hint i::after {
     animation: none;
   }
   .st-door {

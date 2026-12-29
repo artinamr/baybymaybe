@@ -25,9 +25,11 @@ import { B, BOARD_WAKES, LAMPS_ON, SECONDS, UNDO } from "./script";
  *   turn      the lamps out one by one; silence; a rise; a sub-bass hit as
  *             day breaks and the new floor goes out from your feet
  *   kept      a bell for every customer who stays, or comes back
- *   year      a chord and three bells to each season, a month apart, down
- *             into the winter and up again; and its weather: cicadas, dry
- *             leaves going over stone, thin rain, a riroriro in the spring
+ *   year      a chord to each season and a bell to each month, down into
+ *             the winter and up again; and its weather, as the tree has it:
+ *             cicadas over the flowers, wind in the green, thin rain, the
+ *             gold blown over the floor, a riroriro on the bare branches,
+ *             and a tui as they flower again
  */
 
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -54,9 +56,9 @@ const MOODS: Record<string, Mood> = {
   winter: { notes: [34, 41, 49, 53, 58, 60], cut: 620, vol: 0.95, sub: 0.8 },
   spring: { notes: [36, 43, 52, 58, 62, 67], cut: 2300, vol: 0.85, sub: 0.5 },
 };
-/** Its seasons, and its twelve bells; and the two that ring as it is round. */
+/** Its seasons, and a bell for each of eleven months, one on the name of each that the picture says; and the two for the twelfth, as it is round. */
 const YEAR = ["gold", "autumn", "winter", "spring"];
-const MONTHS = [84, 81, 79, 77, 74, 72, 70, 65, 72, 76, 79, 82];
+const MONTHS = [81, 79, 77, 74, 72, 70, 65, 72, 76, 79, 82];
 const ROUND = [84, 89];
 /** A message's two notes, in the chord of its room: ours, and theirs. */
 const PINGS: Record<string, [number, number, number, number]> = { teal: [81, 88, 76, 83], platform: [83, 88, 78, 83], gold: [81, 88, 77, 84] };
@@ -964,25 +966,31 @@ export class Score {
     this.wasYear = y;
     const on = (a: number, b: number, c: number, d: number) => smooth(range(y, a, b)) * (1 - smooth(range(y, c, d)));
     const heat = Math.max(on(-1.3, 0.2, 0.8, 1.2), on(3.7, 4.2, 4.6, 6));
-    const leaves = on(0.8, 1.2, 1.75, 2.1);
-    const rain = on(1.8, 2.15, 2.8, 3.1);
+    const green = on(0.95, 1.3, 1.7, 2);
+    const rain = on(1.8, 2.15, 2.6, 2.95);
+    const leaves = on(2.5, 2.85, 3.3, 3.75);
     const live = 0.4 + 0.6 * Math.min(1, 1.8 * moving);
     if (this.seasons) {
       this.seasons.heat.gain.setTargetAtTime(0.32 * heat * live, t, 0.08);
       this.seasons.leaves.gain.setTargetAtTime(0.72 * leaves * live, t, 0.07);
       this.seasons.rain.gain.setTargetAtTime(0.6 * rain * live, t, 0.08);
-      this.blown.pan.setTargetAtTime(-0.8 + 1.6 * range(y, 0.9, 2), t, 0.1);
+      this.blown.pan.setTargetAtTime(-0.8 + 1.6 * range(y, 2.55, 3.7), t, 0.1);
     }
     if (fwd && y > 0 && was < 4.02) {
-      const month = Math.floor(3 * Math.min(4, y) - 0.5);
-      if (month >= 0 && month < 12 && month !== Math.floor(3 * was - 0.5)) this.bell(MONTHS[month], -0.35 + 0.06 * month, 0.055, 1.9);
-      // (The riroriro: when it is heard it is time to plant.)
-      if (was < 3.1 && y >= 3.1) this.bird([[4300, 4650, 70, 25], [4650, 4250, 80, 20], [4200, 4550, 75, 25], [4600, 4150, 85, 30], [4100, 4400, 80, 25], [4450, 3900, 150, 0]], -0.45, 0.045);
-      if (was < 3.55 && y >= 3.55) this.bird([[2350, 2300, 60, 40], [3050, 3000, 70, 30], [2050, 1850, 190, 0]], 0.5, 0.045);
+      const month = Math.floor(3 * Math.min(4, y));
+      if (month > 0 && month < 12 && month !== Math.floor(3 * was)) this.bell(MONTHS[month - 1], -0.36 + 0.06 * month, month % 3 ? 0.045 : 0.068, 1.9);
+      // (The riroriro: when it is heard it is time to plant. And the tui, for the flowers.)
+      if (was < 3.2 && y >= 3.2) this.bird([[4300, 4650, 70, 25], [4650, 4250, 80, 20], [4200, 4550, 75, 25], [4600, 4150, 85, 30], [4100, 4400, 80, 25], [4450, 3900, 150, 0]], -0.45, 0.045);
+      if (was < 3.72 && y >= 3.72) this.bird([[2350, 2300, 60, 40], [3050, 3000, 70, 30], [2050, 1850, 190, 0]], 0.5, 0.045);
       if (was < 4 && y >= 4) ROUND.forEach((n, i) => this.bell(n, i ? 0.25 : -0.25, 0.06 - 0.015 * i, 3.4));
     }
-    // (Its wind: in gusts from the left over the leaves; low and steady in the winter.)
-    return { blow: (0.07 * leaves + 0.11 * rain) * live, f: leaves > rain ? 480 + 520 * Math.sin(Math.PI * range(y, 0.9, 2.05)) : 230, pan: leaves > rain ? -0.7 + 1.4 * range(y, 0.9, 2) : 0 };
+    // (Its wind: a breath in the green; low and steady in the winter; a gust that takes the gold from the left to the right.)
+    const [blow, f, pan] = [
+      [0.09 * green, 640 + 240 * Math.sin(Math.PI * range(y, 0.95, 2)), 0.2],
+      [0.11 * rain, 230, 0],
+      [0.08 * leaves, 480 + 520 * Math.sin(Math.PI * range(y, 2.5, 3.75)), -0.7 + 1.4 * range(y, 2.55, 3.7)],
+    ].reduce((a, b) => (b[0] > a[0] ? b : a));
+    return { blow: blow * live, f, pan };
   }
 
   /** A finger on glass: the pad of it, and the nail. */

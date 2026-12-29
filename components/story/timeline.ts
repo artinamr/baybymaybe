@@ -36,8 +36,11 @@ export function chapterAt(P: number): number {
   return 0;
 }
 
-/** When each card shows: [in, out] in P; and how strong the ground behind its words is at its middle (GROUND, if not said). */
-export type Card = { id: ChapterId; part: "main" | "second" | "third" | "beat"; in: number; out: number; ground?: number };
+/**
+ * When each card shows: [in, out] in P; how strong the ground behind its words is at its middle (GROUND, if not said),
+ * and where that stands, if it isn't the upper left: at the lower left, or along the foot on both sides (story.css).
+ */
+export type Card = { id: ChapterId; part: "main" | "second" | "third" | "beat"; in: number; out: number; ground?: number; at?: "low" | "foot" };
 
 /** Enough where the picture is calm. A card over something busier, or brighter, asks for more. */
 export const GROUND = 0.42;
@@ -67,14 +70,16 @@ export const CARDS: Card[] = [
   { id: "you", part: "beat", in: 14.52, out: 14.97 },
   // (While the hands come off the wheel, close by; and gone before something bright goes by behind it.)
   { id: "turn", part: "main", in: 15.29, out: 15.59 },
-  { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.25 },
+  { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.25, at: "foot" },
   // (Gone before the page's own large words come up behind it.)
   { id: "new-website", part: "main", in: 18.34, out: 18.64 },
   { id: "new-ai", part: "main", in: 19.8, out: 20.67 },
   // (At the lower left: up there the names go by. Gone before the tray it talks about comes past.)
-  { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.5 },
+  { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.5, at: "low" },
   { id: "new-platform", part: "main", in: 21.87, out: 23.65 },
-  { id: "new-followup", part: "main", in: 23.95, out: 25.6 },
+  // (Between the two a year goes by in the tree, and nothing is said.)
+  { id: "new-followup", part: "main", in: 23.97, out: 24.48 },
+  { id: "new-followup", part: "beat", in: 25.28, out: 25.63 },
   // (Gone, its last third of a second too, before the line comes up behind it.)
   { id: "new-you", part: "main", in: 26.28, out: 27.03 },
 ];
@@ -100,9 +105,10 @@ export const lightAt = (P: number) => LIGHT.some(([a, b]) => P >= a && P < b);
  * always has its words fully in.
  */
 const STOPS: [number, number][] = [
-  [0, 1.0], [0.58, 2.6], [1.44, 2.6], [2.06, 4.7],
+  // (It opens as far as the second by itself: the whole hall, its name on the wall.)
+  [0, 1.0], [1.44, 2.6], [2.06, 4.7],
   // (3.75: the finding has taken the line's place, and this is the time to read it.)
-  [2.43, 3.4], [3.2, 4.2], [3.75, 4.3], [4.36, 3.6],
+  [2.43, 3.4], [3.2, 4.0], [3.75, 4.7], [4.36, 3.6],
   [5.34, 3.4], [5.98, 2.4], [6.94, 2.6], [7.49, 3.4],
   [8.48, 3.2], [9.2, 2.2], [9.84, 2.4], [10.25, 3.0],
   [11.6, 3.8], [12.62, 3.8],
@@ -112,10 +118,12 @@ const STOPS: [number, number][] = [
   [18.45, 4.8], [19.01, 1.8],
   // (20.27: the reply in the picture wants reading too.)
   [20.27, 5.6], [21.17, 3.8],
-  [22.15, 3.8], [22.82, 2.4], [23.5, 3.2],
-  [24.65, 3.6], [25.5, 3.6],
+  // (23.58: all three of them ticked, the invoice paid.)
+  [22.15, 3.8], [22.82, 2.4], [23.58, 3.2],
+  // (Five gold stars; and, a year later, booked again. What the bubble says wants reading too.)
+  [24.43, 3.6], [25.55, 5.0],
   // (The person beside the lit lamp, to read; then the door open and the way home, without a word on it.)
-  [26.88, 4.2], [27.76, 3.4],
+  [26.68, 4.2], [27.76, 3.4],
   [FILM_LEN, 0],
 ];
 export const RESTS: number[] = STOPS.map((s) => s[0]);
@@ -154,6 +162,7 @@ export function paceAt(P: number): number {
     : P > 15.0 && P < 17.4 ? 7.4
     : P > 9.0 && P < 9.6 ? 6.4
     : P > 11.0 && P < 12.0 ? 6.4
+    : P > 24.46 && P < 25.3 ? 7.0
     : P > 26.4 && P < 27.6 ? 6.6
     : 5.4;
 }

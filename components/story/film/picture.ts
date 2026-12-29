@@ -25,6 +25,8 @@ export type Look = {
   /** What must stay in view, 0..1 of the picture. */
   fx: number;
   fy: number;
+  /** How far a window near the picture's own shape keeps to its middle instead (0..1). */
+  even: number;
   /** The pointer's push on the picture, -1..1, and how much the film allows. */
   px: number;
   py: number;
@@ -456,19 +458,26 @@ export class Picture {
     this.bind(7, this.curve, u.uCurve);
   }
 
-  /** The window onto the picture: it covers the canvas, about the focus, with a little to spare for the pointer. */
+  /**
+   * The window onto the picture: it covers the canvas, about the focus, with a little to spare for the pointer. One
+   * near the picture's own shape loses little of it, and loses that evenly: so the words keep the room the film was
+   * shot to leave them. Only a tall one, or a very wide one, goes about with what matters.
+   */
   private frameUp(l: Look) {
     const [W, H] = this.doc.size;
     const window = this.w / this.h;
     const film = W / H;
     const spare = 1 - 2.2 * GIVE;
+    const wide = Math.min(1, window / film);
+    const tall = Math.min(1, film / window);
     const v = this.view;
-    v.hx = 0.5 * spare * Math.min(1, window / film);
-    v.hy = 0.5 * spare * Math.min(1, film / window);
+    v.hx = 0.5 * spare * wide;
+    v.hy = 0.5 * spare * tall;
+    const about = (focus: number, seen: number) => 0.5 + (focus - 0.5) * (1 - l.even * (1 - Math.min(1, Math.max(0, (1 - seen - 0.06) / 0.19))));
     const mx = v.hx + 1.05 * GIVE;
     const my = v.hy + 1.05 * GIVE;
-    v.cx = Math.min(1 - mx, Math.max(mx, l.fx));
-    v.cy = Math.min(1 - my, Math.max(my, l.fy));
+    v.cx = Math.min(1 - mx, Math.max(mx, about(l.fx, wide)));
+    v.cy = Math.min(1 - my, Math.max(my, about(l.fy, tall)));
   }
 
   /** The whole picture's width as it is drawn, in the canvas's pixels. */

@@ -10,7 +10,7 @@ import type { Tally } from "./tally";
  */
 export class Dom {
   private cards: { el: HTMLElement; i: number; on: boolean; fact: boolean; has: boolean }[] = [];
-  private shade: HTMLElement | null;
+  private ground: HTMLElement | null;
   private count: HTMLElement | null;
   private countN: HTMLElement | null;
   private countBy: Record<string, HTMLElement> = {};
@@ -28,6 +28,10 @@ export class Dom {
   private tipMove = 0;
   private tipX = 0;
   private tipY = 0;
+  private tipOn = false;
+  /** How large it is, with what it says now. */
+  private tipW = 0;
+  private tipH = 0;
 
   constructor() {
     const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s);
@@ -44,7 +48,7 @@ export class Dom {
         card.fact = false;
       });
     });
-    this.shade = q(".st-cards");
+    this.ground = q(".st-ground");
     this.count = q(".st-count");
     this.countN = q(".st-count-n");
     document.querySelectorAll<HTMLElement>(".st-count-by li").forEach((li) => {
@@ -70,7 +74,7 @@ export class Dom {
   /** Returns true when a title has just landed (the score gives it a thump). */
   update(P: number, tally: Tally, pointer: { cx: number; cy: number; has: boolean; moved: number }): boolean {
     // The words, and the ground they stand on.
-    let ground = 0;
+    let up: (typeof CARDS)[number] | null = null;
     let landed = false;
     for (const c of this.cards) {
       const card = CARDS[c.i];
@@ -86,9 +90,15 @@ export class Dom {
         c.fact = fact;
         c.el.toggleAttribute("data-fact", fact);
       }
-      if (on) ground = card.ground ?? GROUND;
+      if (on) up = card;
     }
-    this.set("shade", ground, () => this.shade?.style.setProperty("--shade", String(ground)));
+    const strong = up ? (up.ground ?? GROUND) : 0;
+    this.set("ground", strong, () => this.ground?.style.setProperty("--shade", String(strong)));
+    // (Where it stands it stays, until the next words come.)
+    if (up) {
+      const at = up.at ?? "";
+      this.set("at", at, () => this.ground?.setAttribute("data-at", at));
+    }
 
     // The counter: the film's own customers.
     const by = tally.lost;
@@ -116,7 +126,7 @@ export class Dom {
     if (P > 27.9) {
       const sum =
         lost > 0
-          ? `In the film, while you watched: ${lost} customers lost the old way${kept > 0 ? `, ${kept} kept the new way` : ""}.`
+          ? `In this film: ${lost} customers lost the old way${kept > 0 ? `, ${kept} kept the new way` : ""}.`
           : "";
       this.set("sum", sum, () => {
         if (this.endSum) this.endSum.textContent = sum;
@@ -161,17 +171,22 @@ export class Dom {
       if (id && PARTS[id]) {
         if (this.tipN) this.tipN.textContent = PARTS[id].name;
         if (this.tipL) this.tipL.textContent = PARTS[id].line;
+        this.tipW = this.tip.offsetWidth;
+        this.tipH = this.tip.offsetHeight;
       }
       this.tip.toggleAttribute("data-on", !!id);
     });
-    if (id) {
-      this.tipX += (pointer.cx + 18 - this.tipX) * 0.35;
-      this.tipY += (pointer.cy + 20 - this.tipY) * 0.35;
-      if (this.tip) this.tip.style.transform = `translate3d(${this.tipX.toFixed(1)}px, ${this.tipY.toFixed(1)}px, 0)`;
-    } else {
-      this.tipX = pointer.cx + 18;
-      this.tipY = pointer.cy + 20;
+    if (id && this.tip) {
+      // (Beside the pointer, on the side that has the room for it: inside the window, and clear of the bar.)
+      const { cx, cy } = pointer;
+      const x = cx + 18 + this.tipW > film.vw - 14 ? cx - 14 - this.tipW : cx + 18;
+      const y = cy + 20 + this.tipH > film.vh - 84 ? cy - 14 - this.tipH : cy + 20;
+      const k = this.tipOn ? 0.35 : 1;
+      this.tipX += (x - this.tipX) * k;
+      this.tipY += (y - this.tipY) * k;
+      this.tip.style.transform = `translate3d(${this.tipX.toFixed(1)}px, ${this.tipY.toFixed(1)}px, 0)`;
     }
+    this.tipOn = !!id;
     return landed;
   }
 }

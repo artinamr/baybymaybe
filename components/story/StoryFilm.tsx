@@ -97,6 +97,7 @@ const byId = Object.fromEntries(CHAPTERS.map((c) => [c.id, c])) as Record<string
 // changes the page's state (the start, the sound, playing) doesn't go through six hundred elements to find them the same.
 const OVERLAY = (
   <>
+    <div className="st-ground" aria-hidden />
     <div className="st-cards" aria-hidden>
       {CARDS.map((k) => (
         <Card key={`${k.id}-${k.part}`} c={byId[k.id]} part={k.part} />
@@ -123,6 +124,12 @@ const OVERLAY = (
       <p className="st-tip-n" />
       <p className="st-tip-l" />
     </div>
+
+    {/* The film stands for the first time, and nobody has moved it yet (film/run.ts). */}
+    <p className="st-hint" aria-hidden>
+      <span>{CONTROLS.hint}</span>
+      <i />
+    </p>
   </>
 );
 const PROGRESS = (

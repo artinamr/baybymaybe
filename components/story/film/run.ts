@@ -22,6 +22,8 @@ const q = typeof window === "undefined" ? new URLSearchParams() : new URLSearchP
 const AT = q.get("at");
 const FREEZE = q.get("freeze") === "1";
 const HUD = q.get("hud") !== "0";
+/** How long the film stands untouched before it says what moves it (seconds). */
+const HINT = 0.9;
 
 /** Runs the film in `stage`; returns what puts everything away again. */
 export function run(stage: HTMLElement): () => void {
@@ -35,7 +37,7 @@ export function run(stage: HTMLElement): () => void {
   const dom = new Dom();
   const score = new Score();
   const tally = new Tally();
-  const hand: Hand = { cx: innerWidth / 2, cy: innerHeight / 2, has: false, moved: 0, touch: false };
+  const hand: Hand = { cx: innerWidth / 2, cy: innerHeight / 2, has: false, free: false, moved: 0, touch: false };
   let player: Player | null = null;
   let raf = 0;
   let last = 0;
@@ -44,8 +46,12 @@ export function run(stage: HTMLElement): () => void {
   let begun = false;
   /** Seconds of film before its first picture, on the way in (none: the scroll has the film). */
   let way: number | null = null;
+  /** Seconds the film has stood, and nobody has touched it yet: does the reader know that it is theirs to move? */
+  let stood = 0;
   /** What holds the page up for a frame or more, and is still to be done behind the door. */
-  const heavy = [() => clock.prepare()];
+  const heavy = [() => clock.prepare(), () => void dom.update(0, tally, hand), () => rehearse()];
+  /** So many frames after the way in is over, the bar comes up (not in the same one: that has enough to do). */
+  let bar = 0;
   const root = document.documentElement;
 
   const size = () => {
@@ -64,9 +70,43 @@ export function run(stage: HTMLElement): () => void {
     events.emit("failed");
   };
 
+  /**
+   * THE DRESS REHEARSAL. The first time a browser draws a thing of a new kind it has to learn how, and everything waits
+   * for it (a tenth of a second, or three). So all that will lie over the film is drawn once behind the start screen,
+   * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In three acts, for a
+   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot.
+   */
+  let rehearsed: (() => void) | null = null;
+  const rehearse = () => {
+    const words = document.querySelectorAll('.st-card:is([data-ch="open"], [data-ch="website"])');
+    const ground = document.querySelector(".st-ground");
+    const acts = ["come", "stand", "foot"];
+    let act = -1, left = 0, id = 0;
+    rehearsed = () => {
+      cancelAnimationFrame(id);
+      root.removeAttribute("data-st-warm");
+      words.forEach((e) => e.removeAttribute("data-on"));
+      ground?.removeAttribute("data-at");
+      rehearsed = null;
+    };
+    // (Counted in frames that were drawn: a browser that is learning draws none.)
+    const step = () => {
+      if (left-- <= 0) {
+        if (++act === acts.length) return rehearsed?.();
+        root.setAttribute("data-st-warm", acts[act]);
+        if (act === 0) words.forEach((e) => e.setAttribute("data-on", ""));
+        if (act === 2) ground?.setAttribute("data-at", "foot");
+        left = 6;
+      }
+      id = requestAnimationFrame(step);
+    };
+    step();
+  };
+
   const start = () => {
     if (begun || !film.ready || !player) return;
     begun = true;
+    rehearsed?.();
     const { before } = player.reel;
     // (No journey for a reader who asked for less motion, nor to a place that was asked for.)
     way = before && !film.reduced && AT === null ? -before : null;
@@ -76,7 +116,8 @@ export function run(stage: HTMLElement): () => void {
     else {
       if (window.scrollY) window.scrollTo(0, 0);
       // It moves off by itself, to its first composed frame.
-      if (way === null) requestAnimationFrame(() => clock.goto(RESTS[1]));
+      // (Or stands there at once, for a reader who asked for less motion.)
+      if (way === null) requestAnimationFrame(() => (film.reduced ? clock.jump(RESTS[1]) : clock.goto(RESTS[1])));
     }
     root.toggleAttribute("data-st-in", way !== null);
     if (!HUD) root.setAttribute("data-st-clean", "");
@@ -113,13 +154,18 @@ export function run(stage: HTMLElement): () => void {
       }
       way = null;
       clock.roll(RESTS[1], (1 - film.wait) / player.reel.pace(0));
-      root.removeAttribute("data-st-in");
+      bar = 4;
     }
+    if (bar && !--bar) root.removeAttribute("data-st-in");
     clock.update(dt, now);
     const P = clock.Ps;
     // Past the film (the offer, the words, the footer cover it) nothing is drawn.
-    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE });
-    tally.hover = player.under(hand);
+    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, halted: clock.halted });
+    if (stood >= 0 && AT === null) {
+      stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
+      root.toggleAttribute("data-st-hint", stood > HINT);
+    }
+    tally.hover = hand.free ? player.under(hand) : null;
     tally.t = player.t;
     tally.paper = player.paper;
     tally.update(P, dt);
@@ -131,6 +177,8 @@ export function run(stage: HTMLElement): () => void {
     hand.cx = e.clientX;
     hand.cy = e.clientY;
     hand.has = e.pointerType !== "touch";
+    // (On a control it isn't on the picture.)
+    hand.free = !(e.target instanceof Element && e.target.closest(".st-bar, .st-hud"));
     hand.moved = performance.now();
   };
   const touch = (e: TouchEvent) => {
@@ -153,11 +201,14 @@ export function run(stage: HTMLElement): () => void {
   document.addEventListener("visibilitychange", hidden, on);
 
   cmd.play = () => clock.play();
-  cmd.pause = () => clock.pause();
+  cmd.pause = () => clock.halt();
   cmd.toggle = () => clock.toggle();
   cmd.next = () => clock.step(1);
   cmd.prev = () => clock.step(-1);
-  cmd.goto = (P) => clock.goto(P);
+  cmd.goto = (P) => {
+    clock.used = true;
+    clock.goto(P);
+  };
   cmd.sound = (yes) => {
     if (yes && audio.ctx) score.attach(audio.ctx);
     score.setOn(yes);
@@ -169,7 +220,9 @@ export function run(stage: HTMLElement): () => void {
       clock.stop();
       begun = false;
       way = null;
+      bar = 0;
       root.removeAttribute("data-st-in");
+      root.removeAttribute("data-st-hint");
     }),
   ];
 
@@ -231,11 +284,13 @@ export function run(stage: HTMLElement): () => void {
     cancelAnimationFrame(raf);
     watch.disconnect();
     offs.forEach((f) => f());
+    rehearsed?.();
     clock.stop();
     score.dispose();
     player?.close();
     canvas.remove();
     root.removeAttribute("data-st-in");
+    root.removeAttribute("data-st-hint");
     delete (window as unknown as { __story?: object }).__story;
   };
 }

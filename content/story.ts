@@ -38,12 +38,12 @@ export const STORY_TITLE = "The quiet leak";
 
 /** The door: what the film is, and how to watch it. */
 export const DOOR = {
-  kicker: "A short film by Nerodyn",
+  kicker: "A five-minute film by Nerodyn",
   title: STORY_TITLE,
-  line: "Every business loses customers in the gaps between its website, inbox and admin. This film shows where, and how to close them.",
+  line: "Good businesses lose customers in the gaps between their website, inbox and admin. This film shows where, and how to close them.",
   sound: "Start with sound",
   silent: "Start in silence",
-  how: "Scroll, drag or use the arrow keys. Or press play.",
+  how: "Scroll to move through it, or press Play and sit back.",
   read: "Rather read it?",
   loading: "Getting the film ready",
   sorry: "This browser can’t play the film. The whole story is below, in words.",
@@ -100,8 +100,8 @@ export const CHAPTERS: StoryChapter[] = [
     name: "Your website",
     kicker: "01 Your website",
     title: "Your website is slow to load.",
-    line: "Sam is on a phone, ready to ask for a quote. The page is still loading.",
-    fact: { text: "Google’s 2016 global data put likely abandonment at 53% when a mobile page took over three seconds.", source: "google" },
+    line: "Sam is on a phone, ready to ask for a quote.",
+    fact: { text: "53% of mobile visits are likely to be abandoned if a page takes longer than three seconds to load.", source: "google" },
     beat: "Sam waited. 53 of these 100 didn’t.",
     scene:
       "The belt opens on to a wide deck in front of a phone the height of a house, with a steel shutter where the button should be. The screen says “Still loading”, and a spinner on it counts the seconds. A hundred tiles queue up in rows. After three seconds they start to tip off the edge of the deck, one after another, until 53 of the hundred are down among the drifts. The shutter lifts and Sam’s tile goes through.",
@@ -157,7 +157,7 @@ export const CHAPTERS: StoryChapter[] = [
     title: "Let go of the wheel.",
     beat: "Same evening. Same customers. No gaps in the line.",
     scene:
-      "The figure lets go. The wheel runs down, the lamps go out, and there is silence. Then every fallen tile in the hall lifts at once and turns around the figure in one storm. Seen from high above, the tiles lie down side by side, outwards from the figure’s feet, and become the new floor. The old machines are gone. The hall is white and full of low evening sun, and where the old line stood there is a new one: a white loop with no gaps. The wall reads 7:38pm again.",
+      "The figure lets go. The wheel runs down, the lamps go out, and there is silence. Then every fallen tile in the hall lifts at once and turns around the figure in one storm. Seen from high above, the tiles lie down side by side, outwards from the figure’s feet, and become the new floor. The old machines are gone. The hall is white, and low evening sun falls through its cedar roof in long bands. Where the old line stood there is a new one: a white loop with no gaps. At its far end stands a big jacaranda, full of violet flowers. The wall reads 7:38pm again.",
     machine: "none",
   },
   {
@@ -167,7 +167,7 @@ export const CHAPTERS: StoryChapter[] = [
     title: "The page opens straight away.",
     line: "One clear button and three questions. Sam’s request is sent by 7:40pm.",
     scene:
-      "A new phone, in daylight. The page is already open, with a photo of a deck and one large indigo button, which is the doorway the line runs through. Sam’s tile passes straight through it with the others and comes out marked Sent 7:40pm.",
+      "A new phone, in daylight. The page is already open, with a photo of a deck and one large indigo button, “Get a quote”, which is the doorway the line runs through. Sam’s tile passes straight through it with the others and comes out marked Sent 7:40pm.",
     machine: "new",
   },
   {
@@ -175,7 +175,7 @@ export const CHAPTERS: StoryChapter[] = [
     name: "AI automation",
     kicker: "AI automation",
     title: "Sam gets a reply in one minute.",
-    line: "The assistant offers three times to come and measure.",
+    line: "An AI assistant offers Sam three visit times to choose from.",
     beat: "What it can’t answer, it hands to you.",
     scene:
       "A large white speech bubble stands over the line. At 7:41pm it answers Sam and offers three times; Sam picks Wednesday at 2pm. Then the hall goes dark: it is 3:12am. Aroha’s tile asks, “Do I need council consent?” That one needs a person, so her tile goes on the lit glass shelf marked For you.",
@@ -196,15 +196,16 @@ export const CHAPTERS: StoryChapter[] = [
     name: "Follow-up",
     kicker: "Follow-up",
     title: "Sam hears from you again.",
-    line: "A thank-you, a review request, and a reminder a year on. Sam books the oil.",
+    line: "A thank-you and a review request.",
+    beat: "A year on, your reminder arrives. Sam books again.",
     scene:
-      "The line does not end this time. It bends round and carries on as a loop. Further along, a second speech bubble asks how the new deck is, and Sam gives it five stars. Sunlight sweeps over the wall as a year goes by. The bubble says the deck is due for an oil, and Sam books again.",
+      "The line does not end this time. It bends round the big jacaranda and carries on as a loop. Beside the tree a second speech bubble says, “Thanks, Sam. How’s the new deck?”, and Sam gives it five stars, which turn from white to gold. Then a year goes by in the tree while the bubble counts it off, March, June, September, December: the flowers fall, the leaves come, turn gold and drop, and it flowers again. The bubble says, “Your deck is due for an oil. Same day as last time?”, and Sam books again.",
     machine: "new",
   },
   {
     id: "new-you",
-    name: "You",
-    kicker: "You",
+    name: "Your evening",
+    kicker: "Your evening",
     title: "You finish at six.",
     line: "New enquiries still get a reply tonight. The ones that need you wait until morning.",
     scene:
@@ -226,7 +227,7 @@ export const CHAPTERS: StoryChapter[] = [
 export const ENDING = {
   title: "Find your leaks.",
   line: "Free audit in two days.",
-  body: "Send us your website. Within two days, we’ll reply with the gaps we found and a clear order for fixing them.",
+  body: "Send us your website. We’ll reply with the gaps we found, and which to fix first.",
   cta: "Get your free audit",
   again: "Watch it again",
   watch: "Watch the film",
@@ -250,25 +251,25 @@ export type PartId = "phone" | "inbox" | "admin" | "ending" | "owner" | "site" |
 
 /** Hover a part of the picture: what it really is in your business. */
 export const PARTS: Record<PartId, { name: string; line: string }> = {
-  phone: { name: "Your website", line: "The first thing a customer sees. This one is still loading." },
+  phone: { name: "Your website", line: "The first thing a customer sees. The shutter is the button that hasn’t loaded." },
   inbox: { name: "Your inbox", line: "Every enquiry waits here until someone gets to the bottom of the pile." },
-  admin: { name: "Your admin", line: "The same details typed into the spreadsheet, the quote and the invoice." },
-  ending: { name: "After the job", line: "Nobody asks how it went, or gets in touch a year on." },
+  admin: { name: "Your admin", line: "Three programs that don’t share details, so you type them into each." },
+  ending: { name: "After the job", line: "Every tile down there is a finished, paid job." },
   owner: { name: "You", line: "The one person who turns all of it, by hand." },
   site: { name: "Your new website", line: "Fast on a phone, with one clear next step." },
   reply: { name: "AI automation", line: "Sends the first reply at any hour, in your words." },
   shelf: { name: "For you", line: "Questions that need a person wait here, with the details attached." },
   booking: { name: "Online booking", line: "The customer picks a time that suits you both." },
-  quote: { name: "Quotes", line: "Filled in from the enquiry. You check the price and send." },
+  quote: { name: "Quotes", line: "Filled in from the enquiry. The customer accepts it online." },
   invoice: { name: "Invoices", line: "Made from the quote and paid online." },
-  followup: { name: "Follow-up", line: "A thank-you, a review and a reminder when it’s time again." },
+  followup: { name: "Follow-up", line: "Each one goes out on the right day, without you having to remember." },
   you: { name: "You", line: "Free to do the work you’re good at." },
 };
 
 /** The transcript's opening, and the controls' words. */
 export const TRANSCRIPT = {
   title: "The story, in words",
-  intro: "A business is shown as one production line, and every tile on it is a job. One belongs to Sam, who wants a deck. We follow it past a slow website, a full inbox and the same details typed three times. Then the owner lets go of the wheel, and the same evening runs again on a line with no gaps.",
+  intro: "A business is shown as one production line, and every tile on it is a job. One belongs to Sam, who wants a deck. We follow it past a slow website, a full inbox and the same details typed three times. Then the owner, who has been turning all of it by hand, lets go of the wheel, and the same evening runs again on a line with no gaps.",
   note: "The business, its customers, timings and outcomes are illustrative. The counters describe this film. The cited finding comes from Google’s global research in 2016; it does not measure your website or predict your results.",
   sources: "Sources",
 };
