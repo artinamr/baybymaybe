@@ -877,6 +877,18 @@ html[data-st-warm="stand"] :is(.st-ground, .st-hud)::before,
 html[data-st-warm="stand"] :is(.st-ground, .st-hud)::after {
   opacity: 0.8;
 }
+/* (And a copy of what the page ends on, for these few frames: it would hold up the film's last moment.) */
+.st-ghost {
+  position: fixed;
+  z-index: 90;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink);
+  text-align: center;
+  opacity: 0.004;
+  pointer-events: none;
+  will-change: opacity;
+}
 
 /* Look-dev ?hud=0: the picture alone. */
 html[data-st-clean] .st-cards,

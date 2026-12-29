@@ -421,20 +421,39 @@ export class Player {
     this.onReady();
   }
 
-  /** How sharp the picture is drawn: what a frame costs here, measured once where nobody sees it. */
-  private async fit() {
+  /** How sharp the picture is drawn: what a frame costs here, measured where nobody sees it (again with what is seen: `now`). */
+  private async fit(now?: Look) {
     const { pic } = this;
     if (!pic || this.o.scale) return;
-    const s = pic.stand[0];
-    const l: Look = { ...this.look(0), a: s, b: pic.stand[1], mix: 0.5, px: 0.5, py: 0.5, lamp: 1, dust: 1 };
-    this.motes?.step(0.016, 0, null, { x: 0.5, y: 0.5, vx: 0, vy: 0, on: 0 }, 0);
-    const ms = (this.cost = await pic.cost(l, this.motes, 1920, 1080));
+    const l: Look = now ? { ...now, lamp: 1, dust: 1, lit: null, truth: 0 } : { ...this.look(0), a: pic.stand[0], b: pic.stand[1], mix: 0.5, px: 0.5, py: 0.5, lamp: 1, dust: 1 };
+    if (!now) this.motes?.step(0.016, 0, null, { x: 0.5, y: 0.5, vx: 0, vy: 0, on: 0 }, 0);
+    // (The best answer counts: a card is never quicker than it is.)
+    const ms = Math.min(this.cost || Infinity, await pic.cost(l, this.motes, 1920, 1080));
     if (this.pic !== pic || !(ms < Infinity)) return;
+    this.cost = ms;
     // A frame leaves about seven milliseconds for the picture (the rest is the decoder's and the browser's).
-    this.most = Math.min(this.o.phone ? 2.2e6 : 4.3e6, Math.max(0.75e6, (1920 * 1080 * 7) / Math.max(0.2, ms)));
+    const most = Math.min(this.o.phone ? 2.2e6 : 4.3e6, Math.max(0.75e6, (1920 * 1080 * 7) / Math.max(0.2, ms)));
+    if (now && most < this.most * 1.08) return;
+    this.most = most;
     this.size(this.cw, this.ch, this.dpr);
   }
   private cost = 0;
+  /**
+   * A machine may be busy with something else in the very moment it is measured, and would be taken for a slow one for the
+   * whole visit. So if the answer left something out (the lamp's true light, or some of the sharpness), it is asked again
+   * where the film stands and the hand is still; a few times at most.
+   */
+  private second(dt: number, l: Look, rest: boolean) {
+    this.stood = rest && Math.abs(this.hx.v) + Math.abs(this.hy.v) < 0.02 ? this.stood + dt : 0;
+    if (!this.asks || this.stood < 2 || this.scale < 1) return;
+    const full = Math.min(this.dpr, this.o.phone ? 1.75 : 2) ** 2 * this.cw * this.ch;
+    if (!(this.cost >= ABLE && this.reel.doc.lamps && !this.dim) && this.most >= Math.min(full, this.o.phone ? 2.2e6 : 4.3e6)) return;
+    this.asks--;
+    this.stood = -4;
+    void this.fit(l);
+  }
+  private asks = 3;
+  private stood = 0;
   private trial = 0;
   private dt = 0;
 
@@ -667,9 +686,10 @@ export class Player {
     l.fy = reel.focusY(t);
     // (Not the hall behind the door: the still that stands in for it knows only the one way. The way in goes over to it.)
     l.even = reel.before ? smooth(range(t, -reel.before, 0)) : 1;
-    this.sharpen(n, l, x, !moving && Math.abs(pull) < 0.0015);
+    const rest = !moving && Math.abs(pull) < 0.0015;
+    this.sharpen(n, l, x, rest);
     this.reach(n, l, t, moving);
-    this.illuminate(n, l, x, !moving && Math.abs(pull) < 0.0015);
+    this.illuminate(n, l, x, rest);
     const { paper } = reel.doc;
     // (All of it before the last picture is drawn: the page's own paper comes up over it.)
     l.paper = this.paper = smooth(range(n.P, paper[0], Math.min(paper[1], FILM_LEN - 0.06)));
@@ -693,7 +713,10 @@ export class Player {
     pic.draw(l, this.motes);
     this.frames++;
     this.probe?.(this);
-    if (film.started && dt > 0 && !n.freeze) this.watch(dt);
+    if (film.started && dt > 0 && !n.freeze) {
+      this.watch(dt);
+      this.second(dt, l, rest && n.t === null);
+    }
   }
 
   /** At rest, on a large screen: the sharp still of the picture that stands there, if there is one and it has come. */

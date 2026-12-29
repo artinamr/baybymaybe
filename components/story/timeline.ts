@@ -42,8 +42,11 @@ export function chapterAt(P: number): number {
  */
 export type Card = { id: ChapterId; part: "main" | "second" | "third" | "beat"; in: number; out: number; ground?: number; at?: "low" | "foot" };
 
-/** Enough where the picture is calm. A card over something busier, or brighter, asks for more. */
-export const GROUND = 0.42;
+/**
+ * Enough where the picture is calm. A card over something busier, or brighter, asks for more; by day less will do.
+ * (Measured on the film: the least that keeps a title at 5 to 1 or more and the small line at 6 at its worst moment.)
+ */
+export const GROUND = 0.25;
 
 /**
  * The cards' windows. The main card arrives once its picture has opened and
@@ -53,37 +56,38 @@ export const GROUND = 0.42;
 export const CARDS: Card[] = [
   { id: "open", part: "main", in: 1.7, out: 2.18 },
   { id: "open", part: "beat", in: 2.23, out: 2.64 },
-  // (One of the hall's lamps goes by behind the words, here and at the inbox.)
-  { id: "website", part: "main", in: 2.78, out: 3.93, ground: 0.67 },
-  { id: "website", part: "beat", in: 4.03, out: 4.65 },
-  { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.67 },
+  { id: "website", part: "main", in: 2.78, out: 3.93, ground: 0.4 },
+  // (In a low window the last rows of the hundred reach up to its second line.)
+  { id: "website", part: "beat", in: 4.03, out: 4.65, ground: 0.42 },
+  // (The next tiles ride by behind its line.)
+  { id: "inbox", part: "main", in: 5.11, out: 6.68, ground: 0.56 },
   // (It goes with its rest: then the pile comes in behind its last word.)
-  { id: "inbox", part: "beat", in: 7.15, out: 7.54, ground: 0.56 },
+  { id: "inbox", part: "beat", in: 7.15, out: 7.54, ground: 0.46 },
   // (A beat for each press, up as its stamp comes down, and gone before the camera moves on to the next.)
-  { id: "admin", part: "main", in: 8.0, out: 8.6, ground: 0.3 },
-  { id: "admin", part: "second", in: 8.88, out: 9.31, ground: 0.3 },
-  { id: "admin", part: "third", in: 9.58, out: 9.92, ground: 0.3 },
+  { id: "admin", part: "main", in: 8.0, out: 8.6, ground: 0.2 },
+  { id: "admin", part: "second", in: 8.88, out: 9.31, ground: 0.2 },
+  { id: "admin", part: "third", in: 9.58, out: 9.92, ground: 0.2 },
   { id: "admin", part: "beat", in: 10.0, out: 10.54 },
   { id: "followup", part: "main", in: 10.73, out: 11.79 },
-  { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.68 },
+  { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.48 },
   // (The clock on the wall comes down through this corner between the two.)
-  { id: "you", part: "main", in: 13.6, out: 14.08, ground: 0.5 },
-  { id: "you", part: "beat", in: 14.52, out: 14.97, ground: 0.62 },
+  { id: "you", part: "main", in: 13.6, out: 14.08, ground: 0.46 },
+  { id: "you", part: "beat", in: 14.52, out: 14.97, ground: 0.4 },
   // (While the hands come off the wheel, close by; and gone before something bright goes by behind it.)
   { id: "turn", part: "main", in: 15.29, out: 15.59 },
   { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.12, at: "foot" },
   // (Gone before the page's own large words come up behind it.)
-  { id: "new-website", part: "main", in: 18.34, out: 18.64, ground: 0.25 },
-  { id: "new-ai", part: "main", in: 19.8, out: 20.67, ground: 0.18 },
+  { id: "new-website", part: "main", in: 18.34, out: 18.64, ground: 0.16 },
+  { id: "new-ai", part: "main", in: 19.8, out: 20.67, ground: 0.12 },
   // (At the lower left: up there the names go by. Gone before the tray it talks about comes past.)
-  { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.2, at: "low" },
+  { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.15, at: "low" },
   // (It goes as soon as it has been read: the booking sheet comes under its last word.)
-  { id: "new-platform", part: "main", in: 21.87, out: 23.61, ground: 0.4 },
+  { id: "new-platform", part: "main", in: 21.87, out: 23.61, ground: 0.34 },
   // (Between the two a year goes by in the tree, and nothing is said.)
-  { id: "new-followup", part: "main", in: 23.97, out: 24.48, ground: 0.2 },
-  { id: "new-followup", part: "beat", in: 25.28, out: 25.63, ground: 0.18 },
+  { id: "new-followup", part: "main", in: 23.97, out: 24.48, ground: 0.12 },
+  { id: "new-followup", part: "beat", in: 25.28, out: 25.63, ground: 0.12 },
   // (Gone, its last third of a second too, before the line comes up behind it.)
-  { id: "new-you", part: "main", in: 26.28, out: 27.03, ground: 0.3 },
+  { id: "new-you", part: "main", in: 26.28, out: 27.03, ground: 0.26 },
 ];
 
 /** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */

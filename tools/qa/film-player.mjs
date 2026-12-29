@@ -922,7 +922,9 @@ const run = {
       await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => window.__story, { timeout: 90000, polling: 50 });
       const [name, size, sizes] = await wide(page);
-      ok(size === Math.min(...sizes), `5 Mbit/s: ${name}, ready after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+      // (A preview may be so light that the whole of it fits.)
+      const needs = await page.evaluate(() => { const d = window.__story.reel.doc, one = d.streams.find((x) => x.name === window.__story.state().codec); return (one.bytes * 8) / (d.frames / d.fps) / 1e6; });
+      ok(size === Math.min(...sizes) || needs < 3.5, `5 Mbit/s: ${name} (${needs.toFixed(1)} Mbit/s), ready after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }

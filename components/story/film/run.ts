@@ -73,9 +73,10 @@ export function run(stage: HTMLElement): () => void {
   /**
    * THE DRESS REHEARSAL. The first time a browser draws a thing of a new kind it has to learn how, and everything waits
    * for it (a tenth of a second, or three). So all that will lie over the film is drawn once behind the start screen,
-   * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In three acts, for a
-   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot. (And two
-   * small things that would each cost a few frames later: a mark on the bar changing its colour, a label with words in it.)
+   * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In four acts, for a
+   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot, and the
+   * large words the page ends on, a copy of them, for the real ones stay where they are. (And two small things that would
+   * each cost a few frames later: a mark on the bar changing its colour, a label with words in it.)
    * (Once the film is ready to start, not before: learning takes the graphics chip, and so does getting ready.)
    */
   let rehearsed: (() => void) | null = null;
@@ -84,7 +85,13 @@ export function run(stage: HTMLElement): () => void {
     const ground = document.querySelector(".st-ground");
     const mark = document.querySelector(".st-ticks li:nth-child(2)");
     const label = document.querySelectorAll<HTMLElement>(".st-tip-n, .st-tip-l");
-    const acts = ["come", "stand", "foot"];
+    const end = document.querySelector(".st-end-in")?.cloneNode(true) as HTMLElement | undefined;
+    if (end) {
+      end.className += " st-ghost";
+      end.inert = true;
+      end.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+    }
+    const acts = ["come", "stand", "foot", "end"];
     let act = -1, left = 0, id = 0;
     if (player) player.busy = true;
     rehearsed = () => {
@@ -95,6 +102,7 @@ export function run(stage: HTMLElement): () => void {
       ground?.removeAttribute("data-at");
       mark?.removeAttribute("data-past");
       label.forEach((e) => (e.textContent = ""));
+      end?.remove();
       rehearsed = null;
     };
     // (Counted in frames that were drawn: a browser that is learning draws none.)
@@ -108,6 +116,7 @@ export function run(stage: HTMLElement): () => void {
           label.forEach((e) => (e.textContent = "Nerodyn"));
         }
         if (act === 2) ground?.setAttribute("data-at", "foot");
+        if (act === 3 && end) document.body.append(end);
         left = 6;
       }
       id = requestAnimationFrame(step);
