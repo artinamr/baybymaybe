@@ -135,8 +135,12 @@ def stamp(p0):
     return np.round(np.array([len(p0), np.abs(p0).sum(), (p0[:, 0] * np.arange(len(p0)) % 7.0).sum()]), 2)
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+KEPT = ("p0", "q0", "id", "tone", "kind", "b", "p1", "q1", "side", "under", "qo", "tc", "w", "wr", "a", "up_t", "h", "sway", "jit", "ph", "dn")
+
+
 def room(p0):
-    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jostle.npz")
+    f = os.path.join(HERE, "data", "jostle.npz")
     if os.path.exists(f):
         z = np.load(f)
         if np.allclose(z["check"], stamp(p0), atol=0.6):
@@ -144,6 +148,24 @@ def room(p0):
         print("STORM: the making way was worked out for other heaps (run sims/jostle.py again)", flush=True)
         if os.environ.get("FILM_STRICT"):
             raise SystemExit("storm: jostle.npz does not fit")
+    return None
+
+
+def kept(p0, q0, id):
+    """
+    Which tile takes which place, and when, as it was worked out once (tools/stormkeep.py): the film is drawn on
+    hundreds of machines, and where two tiles are as good as one another, another make of processor may choose
+    the other one, and a tile would jump from one picture to the next. So nobody chooses again.
+    """
+    f = os.path.join(HERE, "data", "storm.npz")
+    if os.environ.get("STORM_FRESH") or not os.path.exists(f):
+        return None
+    z = np.load(f)
+    if len(z["p0"]) == len(p0) and np.abs(z["p0"] - p0).max() < 0.003 and np.abs(np.abs((z["q0"] * q0).sum(1)) - 1).max() < 1e-3 and np.abs(z["id"] - id).max() < 0.5:
+        return z
+    print("STORM: the heaps are not the ones it was worked out for (run tools/stormkeep.py again)", flush=True)
+    if os.environ.get("FILM_STRICT"):
+        raise SystemExit("storm: storm.npz does not fit")
     return None
 
 
@@ -155,6 +177,14 @@ class Storm:
         self.p0, self.q0 = np.asarray(pos, float), np.asarray(rot, float)
         self.id = rng.integers(0, 32, n) if id is None else np.asarray(id)
         self.tone = rng.random(n) if tone is None else np.asarray(tone, float)
+        z = kept(self.p0, self.q0, self.id)
+        if z is not None:
+            for k in KEPT:
+                v = z[k]
+                setattr(self, k, v.astype(float) if v.dtype.kind == "f" else v)
+            self.floor_n = int(z["floor_n"])
+            self.room = room(self.p0)
+            return
         # --- the places --------------------------------------------------------
         nx, ny = int(114 / PX), int(43.0 / PY)
         X, Y = np.meshgrid((np.arange(nx) - nx / 2 + 0.5) * PX, WALL_Y - 0.03 - (np.arange(ny) + 0.5) * PY)

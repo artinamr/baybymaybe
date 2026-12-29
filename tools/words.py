@@ -67,6 +67,7 @@ if __name__ == "__main__":
     h = w * 9 // 16; ims = []
     for t in ts:
         p = os.path.join(dr, f"{int(round(t * 1000)):06d}.jpg")
+        if not os.path.exists(p): p = os.path.join(dr, f"{int(round(t * 30)):05d}.jpg")      # (a moving preview: 30 a second)
         if not os.path.exists(p): continue
         im = lay(Image.open(p), t).resize((w, h), Image.LANCZOS)
         ImageDraw.Draw(im).text((6, 4), f"{t:g}", font=ImageFont.truetype("arial.ttf", max(12, w // 26)), fill=(255, 150, 40), stroke_width=2, stroke_fill=(0, 0, 0)); ims.append(im)
