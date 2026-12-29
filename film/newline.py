@@ -193,9 +193,19 @@ def speed(t):
     return np.interp(np.asarray(t, float), _tg, _vg)
 
 
+def _down(x):
+    """When the last tile of the floor is down at a place x of the line."""
+    return ST.front(np.hypot(np.asarray(x, float) - ST.CX, LINE_Y - ST.CY)) + 0.47
+
+
+def _late(a, b, k):
+    """The later of the two, without a corner where they change over (or the band, rising, would be bent there)."""
+    return 0.5 * (a + b + np.sqrt((a - b) ** 2 + k * k))
+
+
 def opens(x):
     """When the floor opens for the line at a place x: as soon as the last tile there is down."""
-    return np.maximum(92.52, ST.front(np.hypot(np.asarray(x, float) - ST.CX, LINE_Y - ST.CY)) + 0.47)
+    return _late(_down(x), 92.42, 0.4)
 
 
 def sam_s(t):
@@ -1466,7 +1476,7 @@ class NewLine:
 
     def lift(self, x):
         """How far up (0..1) the band is over a place x, for the rise's own number."""
-        a = (np.maximum(opens(x) + 0.52, 93.12) - B["rise"][0]) / (B["rise"][1] - B["rise"][0])
+        a = (_late(_down(x) + 0.52, 93.02, 0.5) - B["rise"][0]) / (B["rise"][1] - B["rise"][0])
         u = np.clip((self.k - a) / 0.30, 0, 1)
         return u * u * u * (u * (6 * u - 15) + 10)
 

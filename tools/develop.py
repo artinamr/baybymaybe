@@ -64,9 +64,12 @@ if __name__ == "__main__":
 
     def one(f):
         a = develop(read16(os.path.join(src, f)), when(f[:-4]))
-        im = Image.fromarray((a * 255 + 0.5).astype(np.uint8))
-        if h and im.height != h:
-            im = im.resize((h * 16 // 9, h), Image.LANCZOS)
+        if h and a.shape[0] != h:
+            import cv2
+            a = np.clip(cv2.resize(a.astype(np.float32), (h * 16 // 9, h), interpolation=cv2.INTER_AREA if h < a.shape[0] else cv2.INTER_LANCZOS4), 0, 1)
+        # (Down to 8 bits with a grain of noise, less than one step: a dark wall fades without a stair in it.)
+        r = np.random.default_rng(int(re.sub(r"\D", "", f) or 0)).random(a.shape, dtype=np.float32)
+        im = Image.fromarray(np.minimum(a * 255 + r, 255).astype(np.uint8))
         im.save(os.path.join(out, f[:-4] + ".jpg"), quality=95, subsampling=0)
 
     with ThreadPoolExecutor(3) as ex:

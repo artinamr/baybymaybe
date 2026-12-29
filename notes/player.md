@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 29 December 2026, 14:35 (NZ), in the middle of the day's work.
+Kept up to date at every stop. Last written: 29 December 2026, 15:25 (NZ), in the middle of the day's work.
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## What this is
@@ -136,7 +136,7 @@ The checks, one at a time (a minute or less each; one browser at a time):
 - The encoder, its document, the checks.
 - m2 on 3140, with the build of 29 December, 00:31 (commit c0bda63). The newest build is on 3147.
 
-## Exactly where it stands (29 December, 14:35)
+## Exactly where it stands (29 December, 15:25)
 
 All of the day so far is committed. `farm/g2` came home at 13:56: the bright
 half again (90 to 160 s, 30 a second) with the new day grade, louvres that
@@ -156,8 +156,29 @@ Done on it:
   `story.css`). Titles 6.4 to 1 or more, lines 6.9 or more, at 1440 by 810.
 - The wave's run of china falls on the tiles as they stand again.
 
-The coordinator's next pictures have a calmer wall, petals over the floor from
-151 s and the first sun running down over the person at 95.6 to 98 s.
+- The night's cards measured without any ground (`harness/ground.mjs`): what
+  needed most were two lamps going by behind "Sam's message" (30.1 to 31.1 and
+  32.9 to 33.4 s). In the film they now go up out of the picture; that card's
+  ground (0.67 in `timeline.ts`) can then be about 0.4: to be measured on the
+  next preview. "It only runs while you do." got 0.62; "You reply at 9:13am."
+  goes at 42.6 s, before the pile comes in behind it.
+- One edge of evening sun climbs over the person from 148.8 (feet) to 150.4 s
+  (face), as they press the lamp: a chord goes up with it (`LAST_SUN` in
+  `script.ts`, `sunlight` in `audio.ts`, a check in `film-sound.mjs`).
+- The encoder takes the folders as the final render leaves them: the way in's
+  `n04000` beside the film's `00000`, depth in another folder, JPEG XL too.
+
+The coordinator's next pictures (the whole film, 30 a second) have a calmer
+wall, petals over the floor from 151 s, the first sun running down over the
+person at 95.6 to 98 s, the lamps and the evening edge above.
+
+Asked for on 29 December at 15:00, being worked on:
+1. AV1 with 10 bits straight from the 16-bit plates (`develop(read16(path),
+   when(name))` of the farm's `tools/develop.py`, no JPEG between): is it taken
+   by Chrome, Edge and Firefox, how fast is it here, does the dark have fewer
+   steps for the same bytes?
+2. The encoder goes on stretch by stretch as the final frames arrive over five
+   days, so that finished stretches can be seen in the player.
 
 ## Half done
 

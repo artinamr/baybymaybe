@@ -197,7 +197,7 @@ def sun_at(t):
             a, b = math.radians(az), math.radians(el)
             return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), gold, e
     else:
-        k = s5(t, 142.0, 152.0)
+        k = s5(t, 141.85, 151.85)            # (its edge is at the person's feet at 148.8, at their head as they press the lamp)
         az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k - 0.53 * s5(t, 150.4, 155.0))
     a, b = math.radians(az), math.radians(el)
     return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), sun_rgb(t), e
@@ -250,7 +250,7 @@ def roof_at(t, bx, sd, dark=0.0):
         # (The narrow one, a blade of sun on the wall beside the review, goes with the year: on the way back to the
         # person the camera swings past that wall, and there should be one edge of light on it, not four.)
         blade = ((-15.0, -12.6),) if t < (a + b) / 2 else ()
-        for q0, q1 in ((-71.3, -61.3), (-55.5, -46.6), (-34.0, -26.0), (-8.6, 6.0), (12.0, 15.0), (22.0, 40.0)) + blade:
+        for q0, q1 in ((-71.3, -61.3), (-55.5, -50.3), (-34.0, -26.0), (-8.6, 6.0), (12.0, 15.0), (22.0, 40.0)) + blade:
             want = np.maximum(want, gap(q0, q1))
         w = s5(t, a, a + 1.3) * (1 - s5(t, b - 1.3, b))
         far = SWING * (H.ROOF - 8.6)
@@ -272,8 +272,11 @@ def lamps_at(t):
     k = s5(t, 13.0, 15.2)
     up[1] = max(up[1], 3.6 * k)
     v[1] *= 1 + 1.9 * k
-    # (And the one to the left of the tray, behind the words about the night: the same.)
-    k = s5(t, 33.45, 35.4) * (1 - s5(t, 41.6, 44.6))
+    # (And the two that would pass behind the words about the night: up while the camera looks at the phone,
+    # down again while it is at the tray.)
+    k = s5(t, 27.1, 29.7) * (1 - s5(t, 41.6, 44.6))
+    up[2] = max(up[2], 3.0 * k)
+    v[2] *= 1 + 1.1 * k
     up[3] = max(up[3], 7.6 * k)
     v[3] *= 1 + 2.4 * k
     return v, up

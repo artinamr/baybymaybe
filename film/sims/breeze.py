@@ -162,6 +162,63 @@ def round_things(v, P, things):
     return v
 
 
+def past(OP, size):
+    """
+    The large ones, close to us, go by on the left or on the right of the one who walks out, never across
+    them, and never right at the lens: a blossom that would is held, gently, on the side it comes by on.
+    """
+    import camera
+    import person as PE
+
+    n = len(OP)
+    a, b = int((154.5 - T0) * FPS), min(n, int((160.3 - T0) * FPS))
+    look = []
+    for i in range(a, b):
+        t = T0 + i / FPS
+        e, l, f = camera.at(t)
+        e, l = np.array(e, float), np.array(l, float)
+        fw = (l - e) / np.linalg.norm(l - e)
+        r = np.cross(fw, [0, 0, 1.0])
+        r /= np.linalg.norm(r)
+        q = PE.act(float(t))
+        J = np.array([PE.joint(q, j) for j in ("neck1", "head", "leg2_l", "leg2_r", "foot_l", "foot_r", "hand_l", "hand_r")]) - e
+        z = J @ fw
+        look.append((e, fw, r, 0.5 / np.tan(np.radians(f) / 2), (J @ r / z).min(), (J @ r / z).max(), z.mean()))
+    E, F, R, K = (np.array([v[j] for v in look]) for j in range(4))
+    lo, hi, D = (np.array([v[j] for v in look]) for j in range(4, 7))
+    W = int(0.50 * FPS)
+    hann = 0.5 + 0.5 * np.cos(np.linspace(-np.pi, np.pi, 2 * W + 3))[1:-1]
+    hann /= hann.sum()
+    led, room = [], 0.03 + 0.15 * np.random.default_rng(3).random(OP.shape[1])
+    for k in range(OP.shape[1]):
+        own = 0.066 * size[k] * 1.45                            # (half of it, and a little)
+        side, all_ = 0, 0.0
+        for turn in range(4):
+            q = OP[a:b, k] - E
+            z, x = (q * F).sum(1), (q * R).sum(1)
+            front = (z > -0.3) & (z < D * 0.96)
+            if not front.any():
+                break
+            zz = np.maximum(z, 0.0)
+            lens = 0.34 * np.exp(-(zz / 0.8) ** 2)
+            wide = 2 * own * K / np.maximum(z, 0.05)
+            big = front * L.smoothstep(wide, 0.038, 0.062)
+            to = {1: np.clip((hi + room[k]) * zz + lens + own - x, 0, None) * big, -1: np.clip(x + own - (lo - room[k]) * zz + lens, 0, None) * big}
+            side = side or min((1, -1), key=lambda v: to[v].max())     # (whichever way is less far)
+            need = to[side]
+            if need.max() < 0.004:
+                break
+            top = np.array([need[max(0, i - W):i + W + 1].max() for i in range(len(need))])
+            top = np.convolve(np.pad(top, W, mode="edge"), hann, "valid")
+            OP[a:b, k] += (side * top)[:, None] * R
+            OP[b:, k] += side * top[-1] * R[-1]
+            all_ += float(top.max())
+        if all_ > 0.004:
+            led.append((k, side, round(all_, 2)))
+    print("led past the one who walks:", led)
+    return OP
+
+
 def main():
     rng = np.random.default_rng(11)
     air = Air()
@@ -233,6 +290,7 @@ def main():
             w = np.linalg.norm(W, axis=1)
             Q = L.quat_mul(L.quat_axis(np.where(w[:, None] > 1e-5, W, [0, 0, 1.0]), w * dt), Q)
             Q /= np.linalg.norm(Q, axis=1, keepdims=True)
+    OP = past(OP, size)
     np.savez_compressed(os.path.join(HERE, "..", "data", "breeze.npz"), P=OP.astype(np.float32), Q=OQ.astype(np.float32), size=size.astype(np.float32), tone=np.clip(0.5 + rng.normal(size=N) * 0.2, 0, 1).astype(np.float32), t0=T0, fps=FPS)
     v = np.linalg.norm(np.diff(OP, axis=0), axis=2) * FPS
     T = T0 + np.arange(n) / FPS
