@@ -321,7 +321,8 @@ WebGL2, no library. `reel.ts` reads `film.json`; `curve.ts` its tracks;
 `tape.ts` the plain video. `door.ts` is the start screen's picture and
 `sway.ts` the lamp in the hand; `creep.ts` the living rest, `sharp.ts` its
 stills, `lamp.ts` what the lamp lights there. `clock.ts` is the scroll, `script.ts` the beats, `tally.ts` the
-counters, `dom.ts` the words and controls, `audio.ts` the score.
+counters, `dom.ts` the words and controls; `audio.ts`, `band.ts`, `music.ts`,
+`room.ts` and `bank.ts` are the score.
 
 Rules it keeps:
 
@@ -427,33 +428,12 @@ Rules it keeps:
 - Nothing runs while the tab is hidden, under the paper, while reading, or
   once the page is left. No three.js anywhere on this page.
 
-## The sound (`audio.ts`)
+## The sound
 
-All of it is made in the browser while the film runs: no recordings, nothing
-to fetch. It follows the picture, not the scroll: what is struck is struck as
-it is seen (`SECONDS` and `COUNTS`, `script.ts`), machines are heard only as
-fast as the film runs, and played backwards the events are silent. One chord
-to a chapter; a falling tone for every customer lost and a bell for every one
-kept; the flaps of the board, wherever its words change or its clock flies.
-At the turn there is nothing at all, for as long as the hall stands still.
-
-**The year** (131 to 143 s) follows the tree: cicadas over the flowers, wind
-in the green, thin rain and a low wind in June, a gust that takes the gold
-from the left to the right, a riroriro on the bare branches, a tui as it
-flowers again. Four chords, and a bell for every month, one of them on each
-name the bubble says. To move it, change one line: `COUNTS.year`, five
-seconds (it begins, March, June, September, December), or `counts.year` in
-the film's own table. Under it goes a run of china from left to right, as the
-line's other tiles turn round once and come back with other names
-(`COUNTS.names`: the second at which each stands again; `counts.names` in the
-table). At the very end, with the great door open, the air is the sea's, and
-a little of the leaves' rustle returns for the petals on the floor (`BREEZE`:
-how strongly it blows, second by second).
-
-`node tools/qa/film-sound.mjs` plays the whole score into a file, as fast as
-the machine can, and says which events can be heard over what is there, that
-the silence is one, that it never clips, and how loud it is (about -21 dB on
-average, peaks under -1).
+A score for recorded instruments, recorded things, and the hall's own echo.
+By night the reader turns the music, by day it plays by itself. All of it is
+written down in `docs/STORY-SOUND.md`; to move an event, move it in
+`script.ts` or the film's own table, and the sound goes with it.
 
 ## Rules the film keeps
 
@@ -550,7 +530,8 @@ walk and the wheel were made for that speed, and so is the score: by day one
 tile a second goes by, and there is one beat in a second. Between two composed
 frames the film goes along its own seconds, not along the scroll; it sets off
 and comes to rest in 0.6 seconds each (1.2 out of the open hands), and holds as
-long as before (`STOPS`). No two clocks go alike, so it runs up to one per cent
+long as `STOPS` says. (There are 35 of them. The newest is P 21.517, 118.3 s: the
+morning after, the owner's hand on her card, "Answered 8:05am", held for 2.4 seconds.) No two clocks go alike, so it runs up to one per cent
 faster or slower to stay on the screen's own beat (`Beat`): then whole pictures
 come up, never one between two. On a screen of 120 every second refresh is a
 drawn picture. A machine that can't keep up leaves pictures out; only a thin
@@ -579,7 +560,8 @@ pace, and fails if one falls short).
   the wheel, a finger, the keys, the window changing its size, slow machines.
 - `node tools/qa/film-faults.mjs [<base>] [part,...]`: what can go wrong: the line,
   the decoder, the graphics card, a script that doesn't come.
-- `node tools/qa/film-sound.mjs [--from s] [--to s] [--wav file]`: the score.
+- `node tools/qa/film-sound.mjs [--how played|pace|fast|stops|back|jumps]
+  [--from s] [--to s] [--wav file]`: the score.
 - `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real
   graphics card. It says how busy the machine already was; its numbers are
   only fair on a quiet one. `tools/film/standin.py` makes footage that carries

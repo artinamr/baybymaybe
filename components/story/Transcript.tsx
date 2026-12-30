@@ -1,4 +1,5 @@
 import { CHAPTERS, SOURCES, TRANSCRIPT, type SourceId } from "@/content/story";
+import { RECORDINGS } from "./where";
 
 const ORDER: SourceId[] = [...new Set(CHAPTERS.flatMap((chapter) => (chapter.fact ? [chapter.fact.source] : [])))];
 const num = (id: SourceId) => ORDER.indexOf(id) + 1;
@@ -72,6 +73,9 @@ export function Transcript() {
               );
             })}
           </ol>
+          <p className="st-tr-sound">
+            {TRANSCRIPT.sound} <a href={RECORDINGS}>{TRANSCRIPT.recordings}</a>.
+          </p>
         </section>
       </div>
     </section>

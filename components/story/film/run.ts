@@ -249,6 +249,8 @@ export function run(stage: HTMLElement): () => void {
 
   const offs = [
     events.on("start", start),
+    // (The first of its recordings, before the click that wants them.)
+    events.on("near", () => score.early()),
     events.on("reading", () => {
       clock.stop();
       begun = false;

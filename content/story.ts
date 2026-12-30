@@ -272,6 +272,8 @@ export const TRANSCRIPT = {
   intro: "A business is shown as one production line, and every tile on it is a job. One belongs to Sam, who wants a deck. We follow it past a slow website, a full inbox and the same details typed three times. Then the owner, who has been turning all of it by hand, lets go of the wheel, and the same evening runs again on a line with no gaps.",
   note: "The business, its customers, timings and outcomes are illustrative. The counters describe this film. The cited finding comes from Google’s global research in 2016; it does not measure your website or predict your results.",
   sources: "Sources",
+  sound: "What you hear is made of recordings that their makers gave to the public domain.",
+  recordings: "Who made them",
 };
 
 export const CONTROLS = {

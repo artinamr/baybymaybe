@@ -93,7 +93,7 @@ export const CARDS: Card[] = [
   // (At the lower left: up there the names go by. Gone before the tray it talks about comes past.)
   { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.15, at: "low" },
   // (It goes as soon as it has been read: the booking sheet comes under its last word.)
-  { id: "new-platform", part: "main", in: 21.87, out: 23.61, ground: 0.34 },
+  { id: "new-platform", part: "main", in: 21.87, out: 23.61, ground: 0.34, at: "low" },
   // (Between the two a year goes by in the tree, and nothing is said.)
   { id: "new-followup", part: "main", in: 23.97, out: 24.48, ground: 0.12 },
   { id: "new-followup", part: "beat", in: 25.28, out: 25.63, ground: 0.12 },
@@ -139,8 +139,8 @@ const STOPS: [number, number][] = [
   // (The open hands; then the whole hall standing still, just before the tiles begin to tremble.)
   [15.38, 4.0], [16.05, 2.2], [17.21, 2.6], [17.98, 4.0],
   [18.45, 4.8], [19.01, 1.8],
-  // (20.27: the reply in the picture wants reading too.)
-  [20.27, 5.6], [21.17, 3.8],
+  // (20.27: the reply in the picture wants reading too. 21.517: the morning after, her card, "Answered 8:05am".)
+  [20.27, 5.6], [21.17, 3.8], [21.517, 2.4],
   // (23.58: all three of them ticked, the invoice paid.)
   [22.15, 3.8], [22.82, 2.4], [23.58, 3.2],
   // (Five gold stars; and, a year later, booked again. What the bubble says wants reading too.)

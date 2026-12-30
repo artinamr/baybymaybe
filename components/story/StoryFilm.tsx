@@ -332,7 +332,7 @@ export function StoryFilm() {
           {plays ? (
             <>
               <div className="st-door-go">
-                <button type="button" className="st-btn st-btn-pri" onClick={() => begin(true)}>
+                <button type="button" className="st-btn st-btn-pri" onClick={() => begin(true)} onPointerEnter={() => events.emit("near")} onFocus={() => events.emit("near")}>
                   <SoundIcon on />
                   {DOOR.sound}
                 </button>

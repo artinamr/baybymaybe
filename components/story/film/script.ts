@@ -84,7 +84,7 @@ export const SECONDS = {
   nNight: [113.6, 118.0],
   nAsk: 113.95,
   nAnswer: 114.85,
-  nFill: [120.95, 124.35, 127.75],
+  nFill: [120.95, 123.7, 127.75],
   nStamp: [122.55, 126.0, 129.5],
   nReview: 131.6,
   /** (Each as it has all but turned over to gold.) */

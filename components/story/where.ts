@@ -12,3 +12,6 @@ export const ELSEWHERE = /^https?:\/\//.test(FILM) ? new URL(FILM).origin : null
 
 /** The hall behind the door, before any script has run: always the site's own. */
 export const STILL = `${HERE}door/`;
+
+/** Whose recordings the sound is made of: a list to read. */
+export const RECORDINGS = `${HERE}sound/recordings.txt`;
