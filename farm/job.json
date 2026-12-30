@@ -1,9 +1,9 @@
 {
- "id": "pr28",
- "shards": 3,
+ "id": "pr29",
+ "shards": 1,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/c3.txt",
- "most": 3
+ "args": "tool=jolts from=17.4 to=28 px=14",
+ "most": 1
 }
