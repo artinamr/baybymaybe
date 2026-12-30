@@ -635,7 +635,8 @@ export class Player {
 
   /** Before the film can play. */
   wait(dt: number) {
-    if (this.closed || this.ready || this.down) return;
+    if (this.closed || this.ready) return;
+    if (this.down) return this.bereft(dt);
     this.dt = dt;
     this.waited += dt;
     try {
@@ -658,7 +659,8 @@ export class Player {
   }
 
   frame(n: Now) {
-    if (this.closed || this.down) return;
+    if (this.closed) return;
+    if (this.down) return this.bereft(n.dt);
     const { reel } = this;
     const { fps, frames } = reel.doc;
     const { dt } = n;
@@ -1252,7 +1254,9 @@ export class Player {
 
   private lost = (e: Event) => {
     e.preventDefault();
+    if (this.mode === "bare") return;
     this.down = true;
+    this.without = 0;
     this.door?.close();
     this.door = null;
     this.stills?.close();
@@ -1270,9 +1274,17 @@ export class Player {
     this.kind = "none";
     this.was = 0;
   };
+  /** It isn't given back, and somebody has been waiting for so long (seconds): the plain video, without a card. */
+  private bereft(dt: number) {
+    this.without += dt;
+    if (this.without < 5) return;
+    this.down = false;
+    this.openTape(true);
+  }
+  private without = 0;
   /** The card is back: everything on it again, from what is already here. */
   private found = () => {
-    if (this.closed) return;
+    if (this.closed || this.mode === "bare") return;
     this.down = false;
     this.build()
       .then(() => {

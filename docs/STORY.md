@@ -448,7 +448,8 @@ Rules it keeps:
 - **Whatever goes wrong, the film goes on, or the page does without it.** A file
   that doesn't come is asked for again, each time a little later; a decoder that
   dies, or never answers, is started again, then the next kind is tried; a card
-  that is reset gets everything anew. Without WebCodecs the plain video goes
+  that is reset gets everything anew, and if it isn't given back within five
+  seconds the plain video takes its place. Without WebCodecs the plain video goes
   through the same shader; without WebGL it is shown as it is; without any of them
   the page says so and carries on in words, at any moment of the film
   (`film-faults.mjs`).

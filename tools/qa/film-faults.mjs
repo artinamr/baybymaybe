@@ -452,6 +452,22 @@ async function inChrome() {
       s = await seen(page);
       ok(s.kind === "film" && Math.abs(s.shown - s.wanted) < 1 && s.drawn > 20 && !s.flat, `the card is reset under the film: ${s.drawn} pictures drawn (${kinds(s)}), ${s.flat} of them empty`);
       clean(errs);
+      // ...and taken away for good.
+      errs.length = 0;
+      await page.evaluate(() => window.__story.player.context.getExtension("WEBGL_lose_context").loseContext());
+      const gone = Date.now();
+      await page.waitForFunction(() => window.__story.state().kind === "tape", { timeout: 20000, polling: 40 }).catch(() => {});
+      const without = (Date.now() - gone) / 1000;
+      await sleep(2500);
+      await page.evaluate(() => window.__story.jump(9.2));
+      await sleep(2500);
+      const v = await page.evaluate(() => {
+        const s = window.__story.state();
+        const e = [...document.querySelectorAll("video")].find((q) => q.readyState >= 2 && q.checkVisibility({ opacityProperty: true }) && q.getBoundingClientRect().height > innerHeight * 0.9);
+        return { video: !!e, off: Math.abs(s.shown - s.wanted), kind: s.kind };
+      });
+      ok(v.kind === "tape" && v.video && v.off < 8, `the card is taken away for good: the plain video itself is on the page after ${without.toFixed(1)} s, and goes where it is asked to (${v.off.toFixed(1)} pictures off)`);
+      clean(errs);
     },
 
     async read() {
