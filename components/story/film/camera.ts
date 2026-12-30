@@ -14,11 +14,18 @@ export const noStep = (): Step => ({ m: new Float32Array(12), fx: 0.62, tx: 0.62
 
 export class Camera {
   private k: Float32Array;
+  /** Their moments. */
+  private t: Float64Array;
   private n: number;
   private up: "y" | "z";
 
   private constructor(buf: ArrayBuffer, n: number, up: "y" | "z") {
-    this.k = new Float32Array(buf);
+    const k = (this.k = new Float32Array(buf));
+    // (There is one for every picture, at its very moment: that is a whole sixtieth of a second, and not the nearest number the file has for it.)
+    this.t = Float64Array.from({ length: n }, (_, i) => {
+      const whole = Math.round(k[i * 9] * 60) / 60;
+      return Math.abs(whole - k[i * 9]) < 2e-5 ? whole : k[i * 9];
+    });
     this.n = n;
     this.up = up;
   }
@@ -30,7 +37,7 @@ export class Camera {
   }
   /** The first moment it knows of. */
   get from() {
-    return this.k[0];
+    return this.t[0];
   }
   /** Which way is up in the room (the dust falls the other way). */
   get zUp() {
@@ -38,31 +45,32 @@ export class Camera {
   }
 
   /**
-   * Place, turn (x, y, z, w) and half width at a moment: a cubic through the keys, for all of them the same. (With the
-   * turn straight from key to key a thing would be four points of 1920 off by the next picture; so it is a hundredth of one.)
+   * Place, turn (x, y, z, w) and half width at a moment: a cubic through the keys, for all of them the same. (They come
+   * as close as the file has them: with twenty a second a blow that shakes the camera eight times a second was up to
+   * thirteen points of 1920 off by the next picture; with sixty it is a hundredth of one.)
    */
   private pose(t: number, out: Float64Array) {
-    const { k, n } = this;
+    const { k, n, t: T } = this;
     let a = 0;
     let b = n - 1;
-    if (t <= k[0]) b = 0;
-    else if (t >= k[b * 9]) a = b;
+    if (t <= T[0]) b = 0;
+    else if (t >= T[b]) a = b;
     else
       while (b - a > 1) {
         const m = (a + b) >> 1;
-        if (k[m * 9] <= t) a = m;
+        if (T[m] <= t) a = m;
         else b = m;
       }
-    const A = a * 9;
-    const B = Math.max(a, b) * 9;
-    const P = Math.max(0, a - 1) * 9;
-    const Q = Math.min(n - 1, a + 2) * 9;
-    const h = k[B] - k[A];
-    const f = h > 0 ? Math.min(1, Math.max(0, (t - k[A]) / h)) : 0;
+    b = Math.max(a, b);
+    const p = Math.max(0, a - 1);
+    const q = Math.min(n - 1, a + 2);
+    const h = T[b] - T[a];
+    const f = h > 0 ? Math.min(1, Math.max(0, (t - T[a]) / h)) : 0;
     const g = 1 - f;
     const [wa, wb] = [g * g * (1 + 2 * f), f * f * (3 - 2 * f)];
-    const wp = k[B] > k[P] ? (f * g * g * h) / (k[B] - k[P]) : 0;
-    const wq = k[Q] > k[A] ? (-f * f * g * h) / (k[Q] - k[A]) : 0;
+    const wp = T[b] > T[p] ? (f * g * g * h) / (T[b] - T[p]) : 0;
+    const wq = T[q] > T[a] ? (-f * f * g * h) / (T[q] - T[a]) : 0;
+    const [A, B, P, Q] = [a * 9, b * 9, p * 9, q * 9];
     // (A turn and its opposite in all four numbers are the same turn: those of all four keys on one side.)
     const side = (K: number) => (k[A + 4] * k[K + 4] + k[A + 5] * k[K + 5] + k[A + 6] * k[K + 6] + k[A + 7] * k[K + 7] < 0 ? -1 : 1);
     const [sp, sb, sq] = [side(P), side(B), side(Q)];

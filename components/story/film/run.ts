@@ -305,7 +305,15 @@ export function run(stage: HTMLElement): () => void {
       if (film.sound && audio.ctx) cmd.sound(true);
       // For look-dev and the checks (tools/qa/): land anywhere, and see what is on the screen and why.
       (window as unknown as { __story?: object }).__story = {
-        jump: (P: number) => clock.jump(P),
+        jump: (P: number) => {
+          // (Asked for on the way in: that is over then.)
+          if (way !== null) {
+            clock.roll(RESTS[1], 0, last);
+            way = null;
+            bar = 4;
+          }
+          clock.jump(P);
+        },
         frames: () => p.frames,
         way: () => way,
         state: () => ({ P: film.P, Ps: film.Ps, playing: film.playing, scrub: film.scrub, racing: clock.racing, sound: film.sound, rests: RESTS, lost: tally.lost, kept: tally.kept, hover: tally.hover, ...p.state() }),

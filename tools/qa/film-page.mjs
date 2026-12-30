@@ -83,8 +83,11 @@ class Window extends EventTarget {
     moved = true;
   }
 }
-/** How tall one screen of the film's track is, and all that comes after it (points). */
-export const page = { vh: 900, after: 7000, height: () => page.vh * 29.6 + page.after };
+/**
+ * How tall one screen of the film's track is, and all that comes after it (points): paragraphs, which take more lines in a
+ * narrower window (so many points tall in one 1440 wide).
+ */
+export const page = { vh: 900, text: [400, 260, 700, 180, 520, 90, 90, 1200, 340, 620, 150, 800, 260, 400, 990], tall: (i) => Math.round((page.text[i] * 1440) / window.innerWidth), height: () => page.vh * 29.6 + page.text.reduce((n, _, i) => n + page.tall(i), 0) };
 export const window = new Window();
 setMaxListeners(0, window);
 export const thing = (...is) => Object.assign(new HTMLElement(), { is });
@@ -97,6 +100,16 @@ export const stage = thing();
 setMaxListeners(0, stage);
 export const line = Object.assign(thing(".st-prog"), { box: { left: 220, top: 850, width: 1000, height: 24 } });
 const parts = { ".st-track": track, ".st-prog": line, ".st-hud": thing(".st-hud"), ".st-seek": thing("input", ".st-seek"), ".st-head": thing(), ".st-head-l": thing() };
+/** What comes after the film, one paragraph after the other. */
+export const paragraphs = page.text.map((_, i) =>
+  Object.assign(thing(), {
+    getBoundingClientRect() {
+      let top = page.vh * 29.6 - window.scrollY;
+      for (let k = 0; k < i; k++) top += page.tall(k);
+      return { top, bottom: top + page.tall(i), height: page.tall(i) };
+    },
+  })
+);
 const names = new Set();
 const rootEl = Object.assign(thing(), { classList: { add: (c) => names.add(c), remove: (c) => names.delete(c), [Symbol.iterator]: () => names[Symbol.iterator]() } });
 Object.defineProperty(rootEl, "scrollHeight", { get: () => page.height() });
@@ -111,7 +124,12 @@ Object.assign(globalThis, {
     observe() {}
     disconnect() {}
   },
-  document: { documentElement: rootEl, activeElement: null, querySelector: (q) => parts[q] ?? null },
+  document: {
+    documentElement: rootEl,
+    activeElement: null,
+    querySelector: (q) => parts[q] ?? null,
+    elementFromPoint: (_, y) => paragraphs.find((e) => e.getBoundingClientRect().top <= y && e.getBoundingClientRect().bottom > y) ?? null,
+  },
   getComputedStyle: () => ({}),
   location: { search: "" },
 });

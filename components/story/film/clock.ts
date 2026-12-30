@@ -84,6 +84,8 @@ export class Clock {
   private touching = false;
   private offs: (() => void)[] = [];
   private top = 0;
+  /** Past the film: what stands at the top of the window, how far down the page it was, and how tall; looked up now and then. */
+  private mark: { el: Element; y: number; h: number; at: number } | null = null;
   /** The window's size is known; and when the window was last come back to. */
   private measured = false;
   private woken = -1e9;
@@ -319,18 +321,46 @@ export class Clock {
       this.top = track.getBoundingClientRect().top + window.scrollY;
     }
   }
-  /** The window has another size: the film stays where it is; past its end, what the reader has come to does. */
+  /** The window has another size: the film stays where it is; past its end, what stands at the top of the window does. */
   private resized() {
-    const { lenis, P } = this;
+    const { lenis, P, mark } = this;
     const was = film.vh;
+    const from = lenis?.scroll ?? 0;
     this.measure();
-    if (film.vh === was || !lenis || !film.started) return;
+    if (!lenis || !film.started) return;
+    let to = this.y(P);
+    if (mark) {
+      const r = mark.el.getBoundingClientRect();
+      const y = r.top + window.scrollY;
+      // (Its first line stays where it is; or the line that is being read, if the first is out of sight.)
+      const read = Math.max(0, from - mark.y);
+      to = from + y - mark.y + (mark.h > 0 ? read * (r.height / mark.h - 1) : 0);
+      if (Math.abs(to - from) < 1) return;
+      this.mark = null;
+    } else if (film.vh === was) return;
     lenis.resize();
-    lenis.scrollTo(P < FILM_LEN ? this.y(P) : this.y(FILM_LEN) + (P - FILM_LEN) * was, { immediate: true, force: true });
+    lenis.scrollTo(to, { immediate: true, force: true });
     if (!this.gliding || this.itself) return;
     // (On its way: it goes on from here.)
     this.gliding = false;
     if (this.goal !== null) this.goto(this.goal);
+  }
+  /** What stands at the top of the window, under the bar: the first thing there that is not taller than what one sees. (Twice a second.) */
+  private marks(now: number) {
+    if (this.P < FILM_LEN + 0.5) this.mark = null;
+    else if (!this.mark || now - this.mark.at > 500) {
+      let el: Element | null = null;
+      for (let k = 0; k < 4; k++) {
+        const e = document.elementFromPoint(window.innerWidth / 2, 120 + k * 60);
+        el ??= e;
+        if (e && e.getBoundingClientRect().height < window.innerHeight * 0.7) {
+          el = e;
+          break;
+        }
+      }
+      const r = el?.getBoundingClientRect();
+      this.mark = el && r ? { el, y: r.top + window.scrollY, h: r.height, at: now } : null;
+    }
   }
 
   stop() {
@@ -356,9 +386,17 @@ export class Clock {
       this.until += lost;
       if (this.stood) this.stood.until += lost;
     }
+    // (The browser has taken the page somewhere: a link, the focus, a script. Lenis may not know: just after it has moved the
+    // page itself it doesn't listen. And whatever moves the page here gives way.)
+    const taken = !!lenis && film.started && !this.held && !this.touching && !this.gripped && Math.abs(window.scrollY - lenis.scroll) > LEAPS * film.vh;
+    if (taken) {
+      const to = window.scrollY;
+      this.yields();
+      lenis!.scrollTo(to, { immediate: true, force: true });
+    }
     if (lenis) lenis.raf(now);
     if (this.itself) this.runs(dt, now);
-    else this.follows(dt, now);
+    else this.follows(dt, now, taken);
     this.Ps = this.sp.x;
     const most = capAt(this.Ps);
     const speed = Math.abs(this.sp.v);
@@ -380,18 +418,19 @@ export class Clock {
       }
     }
     this.goes(now);
+    this.marks(now);
     film.P = this.P;
     film.Ps = this.Ps;
   }
 
   /** The film goes where the page is scrolled to, with a weight of its own; and once that rests, to the nearest composed frame. */
-  private follows(dt: number, now: number) {
+  private follows(dt: number, now: number, taken: boolean) {
     const { lenis } = this;
     const was = this.P;
     this.P = Math.max(0, ((lenis ? lenis.scroll : window.scrollY) - this.top) / film.vh);
     this.heads();
     // (The browser moves the page as well: under a finger; or all at once.)
-    const leapt = lenis?.isScrolling === "native" && Math.abs(this.P - was) > LEAPS && !this.touching;
+    const leapt = (taken || lenis?.isScrolling === "native") && Math.abs(this.P - was) > LEAPS && !this.touching;
     if (this.settles && !this.halted && lenis && film.started && !this.gliding && this.goal === null && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > SOON && this.P < FILM_LEN - 0.02) {
       // At rest (and nothing holds the picture): settle on the nearest composed frame, biased the way you were going.
       // (Sooner on the open hands: there it is waited for that nobody does anything any more.)

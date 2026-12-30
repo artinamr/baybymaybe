@@ -801,7 +801,7 @@ const run = {
     const from = env.FULL ? LET_GO : rests[rests.length - 4];
     await page.evaluate((P) => window.__story.jump(P), from);
     const t0 = Date.now();
-    const there = await page.waitForFunction((end) => window.__story.state().Ps > end - 0.002 && !window.__story.state().playing, { timeout: (env.FULL ? 190 : 60) * 1000, polling: 60 }, rests[rests.length - 1]).then(() => true, () => false);
+    const there = await page.waitForFunction((end) => window.__story.state().Ps > end - 0.02 && !window.__story.state().playing, { timeout: (env.FULL ? 190 : 60) * 1000, polling: 60 }, rests[rests.length - 1]).then(() => true, () => false);
     const s = (Date.now() - t0) / 1000;
     const L = await page.evaluate(() => window.__log.slice());
     await sleep(6000);

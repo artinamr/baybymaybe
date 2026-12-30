@@ -3,7 +3,7 @@
 //
 // usage: node tools/qa/film-clock.mjs     (STORY=<folder>: another state of the project)
 // PASS or FAIL for each; exits 1 on a FAIL.
-import { film, frame, key, line, load, native, page, place, pointer, run, send, size, stage, start, swipe, thing, time, timeline, touch, wheel, window } from "./film-page.mjs";
+import { film, frame, key, line, load, native, page, paragraphs, place, pointer, run, send, size, stage, start, swipe, thing, time, timeline, touch, wheel, window } from "./film-page.mjs";
 
 const { FILM_LEN, LETS_GO, LET_GO, RESTS, SPANS, capAt, entry } = timeline;
 let fails = 0;
@@ -54,22 +54,31 @@ const all = (rows, m) => {
 {
   const rows = [];
   const link = thing("a[");
-  for (const [name, P, to, first] of [
+  // (With the wheel: for so long, and the link is pressed while the page is still held to the film's own pace, or glides on.)
+  const turn = (c, seconds) => {
+    for (let s = 0; s < seconds; s += 0.06) wheel(100), run(c, 0.06);
+  };
+  for (const [name, P, to, first, waits = [0.25]] of [
     ["the closing button", FILM_LEN, 33.1],
     ["while the wheel still runs out", FILM_LEN, 33.1, () => (wheel(120), wheel(120))],
     ["from the middle of the film", 9.2, 33.1],
     ["while it glides to a rest", 9.2, 33.1, (c) => c.goto(10.25)],
-    ["while it plays", 17.98, 33.1, (c) => c.play()],
+    ["while it plays", 17.98, 33.1, (c) => c.play(), [0.25, 5, 5.6, 6.3, 7]],
+    ["while it plays to its end", 27.76, 33.1, (c) => c.play(), [4.5, 6, 8, 9, 10, 11]],
+    ["in the middle, the wheel turning", 9.2, 33.1, (c) => turn(c, 1.5), [0, 0.05, 0.3, 1.3, 1.6]],
+    ["towards the end, the wheel turning", 28.3, 33.1, (c) => turn(c, 2), [0, 0.1, 0.5, 1.4, 1.9, 2.4]],
     ["from the last rest to the offer", 27.76, 29.9],
-  ]) {
-    const c = start({ P });
-    first?.(c);
-    run(c, 0.25);
-    send("click", { button: 0 }, window, link);
-    native(to * film.vh);
-    run(c, 3);
-    rows.push([name, Math.abs(place() - to) < 0.005, f(place())]);
-  }
+  ])
+    for (const wait of waits) {
+      const c = start({ P });
+      first?.(c);
+      run(c, wait);
+      const from = c.P;
+      send("click", { button: 0 }, window, link);
+      native(to * film.vh);
+      run(c, 3);
+      rows.push([`${name}, at ${f(from)}`, Math.abs(place() - to) < 0.005, f(place())]);
+    }
   all(rows, "a link down the page gets there and stays");
 }
 {
@@ -146,13 +155,27 @@ const all = (rows, m) => {
   all(rows, "...and goes on to where it was going");
 }
 {
-  const c = start({ P: FILM_LEN });
-  native(FILM_LEN * 900 + 1234);
-  run(c, 1);
-  size(1100, 700);
-  run(c, 2);
-  const past = window.scrollY - FILM_LEN * page.vh;
-  ok(page.vh === 700 && Math.abs(past - 1234) < 2, `past the film the words stay where they were (${past.toFixed(0)} points below its end, 1234 before)`);
+  // In a narrower window the words take more lines: what is being read stays where it is, anywhere in the text.
+  const rows = [];
+  for (const [a, b] of [[[1440, 900], [1280, 720]], [[1280, 720], [1440, 900]], [[1440, 900], [1000, 900]], [[390, 844], [844, 390]], [[844, 390], [390, 844]], [[390, 664], [390, 744]]])
+    for (const down of [1700, 2600, 4100, 5200]) {
+      const c = start({ w: a[0], h: a[1], P: FILM_LEN });
+      native(FILM_LEN * page.vh + down);
+      run(c, 1);
+      // (Under the bar, or the next below it: its first line; or, if that is out of sight, the one at the top of the window.)
+      const at = (y) => paragraphs.find((p) => p.getBoundingClientRect().top <= y && p.getBoundingClientRect().bottom > y);
+      const read = [120, 180, 240, 300].map((y) => at(y)).map((e) => ({ e, was: e.getBoundingClientRect(), off: 0 }));
+      size(...b);
+      run(c, 3, () => {
+        for (const x of read) {
+          const r = x.e.getBoundingClientRect();
+          x.off = Math.max(x.off, x.was.top >= 0 ? Math.abs(r.top - x.was.top) : Math.abs(r.top - (x.was.top * r.height) / x.was.height));
+        }
+      });
+      const off = Math.min(...read.map((x) => x.off));
+      rows.push([`${a.join("x")} to ${b.join("x")} at ${down}`, off < 2, `${off.toFixed(1)} points off`]);
+    }
+  all(rows, "past the film what is being read stays where it is, though its lines break anew");
 }
 {
   const rows = [];
