@@ -95,8 +95,9 @@ def cedar(name="deck.cedar"):
     ring = m.math("FRACT", m.add(m.math("DIVIDE", r, L.K("cedar.ring", 0.0042)), m.mul(years, 5.0)))
     late = m.mul(m.ramp(ring, 0.0, 1.0, 0.30, 0.90, smooth=True), m.ramp(ring, 1.0, 0.0, 0.92, 1.0, smooth=True))
 
-    # New: honey, some boards paler, some redder; the late wood of every year a darker line.
-    honey, pale, red = L.K("cedar.honey", (0.520, 0.262, 0.098)), L.K("cedar.pale", (0.640, 0.385, 0.180)), L.K("cedar.red", (0.375, 0.148, 0.056))
+    # New: honey, some boards paler, some redder; the late wood of every year a darker line. (It is the one warm wood on the
+    # floor and the shade in this hall is lavender: kept to three quarters of cedar's own colour and a little to the yellow, or it goes pink.)
+    honey, pale, red = L.K("cedar.honey", (0.465, 0.288, 0.152)), L.K("cedar.pale", (0.585, 0.405, 0.246)), L.K("cedar.red", (0.335, 0.172, 0.095))
     new = m.mix(m.ramp(m.add(m.mul(i3, 0.62), m.mul(years, 0.38)), 0, 1, 0.30, 0.62, smooth=True), pale, honey)
     new = m.mix(m.ramp(m.add(m.mul(i2, 0.55), m.mul(years, 0.55)), 0, 0.85, 0.52, 0.80, smooth=True), new, red)
     new = m.mix(m.mul(late, L.K("cedar.late", 0.62)), new, m.mix(1.0, new, (0.50, 0.38, 0.30), "MULTIPLY"))
