@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 21:28 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 21:50 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -129,6 +129,11 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   GitHub answers 5,000 questions an hour: farm.py now asks every 50 seconds (it was 8), rollout takes no answer for no answer.
   Room on the laptop: everything of the film 24 GB now; the whole film as plates 16, as jpgs 6.4: before the evening of 31 December `final/old` (3.9 GB) goes, then `out`, `dl`, `person` work, tests in `farm/`.
   Seen: the evening reply at full size has a contrast of 9.9; 154.6 is beautiful.
+- **21:50. WHERE THE DRAWING STANDS.** Under way: B03 (n04000 to 03449 without C), B04 (3450 to 5333), B07 (C, 1040:1650, run 52715264671), d3 (start screen). B05 stopped at once ("storm.npz does not fit": the storm's check compared the names too; mended in 2abc121, checked here without drawing) and B06 was pulled back by me before it had begun (the person's sleeve at the card gets the same cure as at the lamp).
+  STILL TO ORDER: **the light half 5334:8520** after the person's next commit on farm/day (card, 117.6 to 118.5; 16051f0, the three folds at the lamp, is merged) and **the evening 8520:9601** after the press helper's commit (the desk's table asks its own lamp oftener, 142 to 150.1). Best in one run: `extra 14 14 5334:9601`.
+  Then the moves: `tool=moves frames=1040:1700,2560:3560,4680:9600` (moves.py takes several stretches now; test mt1 is out), 40 jobs, four at once; home with `farm.py get v2`, `moveshome.py farm/v2 over`, `movescheck.py` (now against the finished pictures); in `wt/story/tools/film/farm.py` a line on top of `MOVES`: run, "v2", of [[1040,1700],[2560,3560],[4680,9600]], parts 40. The camera's keys: `C:/Nerodyn/story-film/film.meta.new.json` is made (18.25 to 27.3, 43.15 to 58.35, 78.65 to 88.75, 112.35 to 160 are other than in film.meta.json); make it once more when the last scene is merged.
+  THE PLAYER IS FINISHED (story/film 554148e; report in save/player.md; server 3140 shows it with the old preview). Third round on the Mac and the iPhone: run 52714305008 (branch test/safari, page and film in the draft release story-test). A fresh reader goes through its code (his findings to be mended before the merge).
+  Freed on the laptop: old trial pictures, 5 GB; everything of the film about 18 GB now. `final/old` (3.9 GB) goes when the new ones are home; `person/work/final` (2.5 GB) is to be thinned when the person is finished.
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
