@@ -107,6 +107,8 @@ def jobs(r):
     """How many of its jobs are under way, waiting, done, failed."""
     q = sh("gh", "api", "--paginate", f"repos/{REPO}/actions/runs/{r['run']}/jobs?per_page=100", "--jq", '.jobs[] | select(.name != "plan") | [.name, .status, .conclusion // "-"] | @tsv')
     n = {}
+    if q.returncode:                 # (no answer, or asked too often: next time)
+        return n
     for line in q.stdout.splitlines():
         a, st, c = line.split("\t")
         k = c if st == "completed" else st

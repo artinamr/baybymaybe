@@ -74,7 +74,7 @@ def get(i, wait=True):
         if not wait:
             print(i, s, len(got))
             return
-        time.sleep(8)
+        time.sleep(50)           # (GitHub answers five thousand questions an hour, and several of these wait at once)
 
 
 if __name__ == "__main__":
