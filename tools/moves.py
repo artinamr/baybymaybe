@@ -4,7 +4,7 @@ seen there goes in one sixtieth of a second, apart from what the camera does. No
 thing is named (one quick drawing in which every thing shows its number instead of its colour), and where it was a
 moment before and will be a moment after is asked of the film itself.
 
-    shot.py -- tool=moves out=DIR frames=0:9600     (sixtieths of a second; -240:0 is the way in)
+    shot.py -- tool=moves out=DIR frames=0:9600     (sixtieths of a second; -240:0 is the way in; several: 1040:1700,4680:9600)
                deal=3/40                            (the fourth of forty equal parts)      every=12 (only those)
     shot.py -- tool=moves out=DIR times=43.8,68.8   (seconds; named in milliseconds)
     shot.py -- tool=moves out=DIR door=0:65         (the start screen: where everything goes while the lamp swings on by one picture)
@@ -253,8 +253,10 @@ def main():
         a, b = map(int, A["door"].split(":"))
         todo = [(f"{i:05d}", i) for i in range(a, b)]
     else:
-        a, b = map(int, A["frames"].split(":")[:2])
-        todo = [(f"{k:05d}" if k >= 0 else f"n{int(round(-k / 60 * 1000)):05d}", k / 60) for k in range(a, b, int(A.get("every", 1)))]
+        todo = []
+        for part in A["frames"].split(","):
+            a, b = map(int, part.split(":")[:2])
+            todo += [(f"{k:05d}" if k >= 0 else f"n{int(round(-k / 60 * 1000)):05d}", k / 60) for k in range(a, b, int(A.get("every", 1)))]
     if "deal" in A:
         i, n = map(int, A["deal"].split("/"))
         todo = todo[i * len(todo) // n:(i + 1) * len(todo) // n]
