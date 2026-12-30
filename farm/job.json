@@ -1,9 +1,9 @@
 {
- "id": "ck2",
- "shards": 3,
+ "id": "ck1",
+ "shards": 4,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=jolts from=88 to=160",
- "most": 2
+ "args": "times=89:160:0.5 w=640 spp=4",
+ "most": 3
 }
