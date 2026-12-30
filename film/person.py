@@ -912,6 +912,8 @@ def _into(f, s):
     b = np.array([-a[1], a[0], 0.0])
     c = carry(blend(D, ci, cw), cv)
     hx, hy, cx, cy = k * (h @ a), h @ b, k * (c @ a), c @ b
+    o = cx.mean()                 # (from the leg itself: they do not always stand in the middle of the hall)
+    hx, cx = hx - o, cx - o
     if hx.min() > cx.max() + 0.10 or h[:, 2].min() > c[:, 2].max() + 0.05:
         return -1.0
     w = np.exp(-((hy[:, None] - cy) ** 2 + (h[:, 2, None] - c[:, 2]) ** 2) / (2 * 0.013 ** 2))
@@ -1638,8 +1640,12 @@ def walked(t):
 
 def act(t):
     """Everything the person does, from the first frame to the last; t is the film's time in seconds."""
+    import byday
     import timeline as TM
 
+    p = byday.act(t)          # (by day, from the night to the lamp: one hand, one touch)
+    if p is not None:
+        return p
     T = t - TM.LET_GO
     a, b = LAMP_AT - PRESS, LAMP_AT - PRESS + LAMP_TIME
     if t < 0 and starts():
