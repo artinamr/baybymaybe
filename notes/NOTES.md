@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 20:22 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 20:48 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -112,6 +112,9 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - **20:22. F04 IS IN LINE** (run 52702403124 on farm/final; starts by itself when F03 ends, about 5:00 on 31 Dec): the way in (196) and 2280 to 3444 (38.0 to 57.4, the new presses), 1,360 pictures, 136 jobs of 10, ten machines, about 16 h. `rollout.py extra ... later` puts an order in line like that (only one can wait there). If ck3 shows that the merged film differs from the finished pictures: `stop F04`, mend, `again`, send once more.
 - STILL TO ORDER: 3444 to 3543 (after pr20; the pictures 3498 to 3540 that B02 brings are the old presses': `again 3444 3543` first), 1116 to 1650 (C, the 53), 5334 to 9601 (the light half, `try=list:1`, after the owner's yes AND the press helper's word about the star in the light half; more than 250 jobs of 10: two orders, 5334:7700 and 7700:9601).
 - After F04 has started: start `rollout.py step 70` again so that it fetches F04 too.
+- **20:48. ls1 whole:** by day list:1 gives the same light; in the EVENING it changes it: 148.2 (a warm strip of lamplight on the thigh that is missing without it; the table's top darker), 154.6 (the clock board's lower rows brighter). The press helper compares with a slow reference which is right: until then no order for 142 to 160.
+- Seen at full size at 148.2: the person helper mends three things for 144.5 to 151.4: a black hollow at the right elbow, the deep hollow in the seat of the trousers, the left hand's fingertips showing between the legs. Its commit comes on farm/day.
+- jolts 88 to 136 (ck2): two things to be settled by ck4 (94.883, 94.9, 95.967, 95.983, 96.0): the lamp's dome and stem come at 94.90 at (1080, 830), 22 px; the island's drum goes at 95.98 (`works.pit` hidden from 96.0). If they show: hide the table's things until the round has opened over them / hide the pit later.
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
