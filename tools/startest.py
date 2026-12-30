@@ -15,6 +15,7 @@ from mathutils import Vector
 
 import camera as CAM
 import comp as C
+import lamplist
 import lib as L
 import look
 import mats as M
@@ -35,6 +36,10 @@ WHOLE = {1: "w=640 spp=14 times=47.4,50.6,51.0,54.2,56.25 tag=_whole", 2: "w=144
 if A.get("set") == "2":        # the seconds of the presses, with and without the other tiles in the list of lamps (which comes first changes about: the first one of a moment also pays for the scene)
     JOBS = [(38.6, "cure", 1440), (43.0, "clean", 1440), (38.6, "clean", 1440), (43.0, "cure", 1440), (47.4, "clean", 1440), (51.0, "cure", 1440),
             (47.4, "cure", 1440), (51.0, "clean", 1440), (59.0, "cure", 1440), (56.25, "clean", 1440), (59.0, "clean", 1440), (56.25, "cure", 1440)]
+    WHOLE = {}
+if A.get("set") == "3":        # the light half where the indigo is strongest: the film's own list (l0) and the short one (l1), as the film is drawn and slowly
+    JOBS = [(111.2, "l0", 1440), (115.4, "l1", 1440), (122.9, "l0", 1440), (111.2, "l1", 1440), (115.4, "l0", 1440), (122.9, "l1", 1440),
+            (111.2, "slow", 960), (115.4, "slow", 960), (122.9, "slow", 960), (134.4, "l0", 1440), (134.4, "l1", 1440), (134.4, "slow", 960)]
     WHOLE = {}
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
@@ -66,7 +71,7 @@ def variant(v, size):
         how = m["was"]
         if v == "as" and m == w.face:
             how = "AUTO"
-        if v == "clean" and m.name.startswith("china"):
+        if (v == "clean" and m.name.startswith("china")) or (v[:2] == "l1" and lamplist.aimless(m)):
             how = "NONE"
         if m.cycles.emission_sampling != how:
             sampling(m, how)
@@ -109,7 +114,8 @@ for t, v, size in JOBS:
     if b[2] - b[0] < 0.02 or b[3] - b[1] < 0.02:
         say(f"NOT IN THE PICTURE {t} {b}")
         continue
-    cy.sample_clamp_direct = 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
+    cy.sample_clamp_direct = 0.0 if v == "slow" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
+    cy.samples, cy.adaptive_threshold = (160, 0.004) if v == "slow" else (14, 0.03)
     name = f"{int(round(t * 1000)):06d}_{v}"
     r.filepath = os.path.join(OUT, name + ".exr")
     bpy.ops.render.render(write_still=True)
