@@ -353,7 +353,7 @@ def _on_button():
 
     B = NL.BTN
     tip = np.asarray(B["c"]) + np.asarray(B["right"]) * (-0.006 + 0.197 * math.sin(math.radians(4.0))) + np.asarray(B["up"]) * (0.197 * math.cos(math.radians(4.0)) - 0.140)
-    return Flat(SEND, tip, (B["right"], B["up"], B["out"]), 4.0, -2.0, 0.197, 0.029, _hand([[-24.3, 12, 5], [-20.9, 14, 6], [-19.1, 14, 6], [-23.4, 12, 5]], (-12, 8, 8, -11), 0, 30.0, 0.75), 0.0045, True)
+    return Flat(SEND, tip, (B["right"], B["up"], B["out"]), 4.0, -5.0, 0.197, 0.0286, _hand([[-16.9, 12, 5], [-14.2, 14, 6], [-12.0, 14, 6], [-15.1, 12, 5]], (-12, 8, 8, -14), 0, 30.0, 0.75), 0.0045, True)
 
 
 def _written(t):

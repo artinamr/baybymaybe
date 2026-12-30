@@ -1,0 +1,16 @@
+# (One slow way down, a little ahead of the tray: her card in the dark; then the tray at the height of a hand, and with
+# the light they are there, in from the left. Then along with the job.)
+key(114.9, (-5.6, -4.6, 4.95), (-7.35, 0.4, 3.45), 45)
+key(116.1, (-5.45, -4.3, 4.6), (-7.32, 0.3, 3.32), 45)
+key(117.1, (-5.40, -3.2, 2.85), (-7.22, 0.1, 2.12), 46)
+key(118.4, (-5.45, -2.25, 2.47), (-7.13, 0.1, 2.05), 47)
+key(119.8, (-0.9, -7.6, 3.9), (-1.4, 1.8, 4.1), 52)
+# --- once --------------------------------------------------------------------------------------
+# The first sheet, whole and large. One breath back: the second beside it, and under it the person whose it is to send,
+# from head to foot. And slowly on back, to all three. (The words stand at the upper left, before nothing but the wall
+# and the pale door.)
+key(121.2, (7.35, -6.0, 4.35), (7.35, 2.35, 4.75), 50)
+key(122.3, (7.55, -6.3, 4.30), (7.55, 2.35, 4.62), 51)
+key(123.8, (8.75, -9.5, 3.60), (8.75, 2.35, 3.38), 58)
+key(126.5, (9.0, -9.8, 3.60), (9.0, 2.35, 3.36), 58)
+key(129.6, (9.5, -11.4, 4.55), (9.6, 2.35, 3.90), 62)
