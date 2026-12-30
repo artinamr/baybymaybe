@@ -2297,7 +2297,7 @@ class Presses:
             # The frame gives.
             blows = [t - ts for ts, *_ in strokes(k) if 0 <= t - ts < 0.8]
             jolt = float(sum(_ring(np.array(b), 15.0, 0.090) for b in blows))
-            o["root"].location = (self.x[k], 0.0006 * jolt, -0.0011 * jolt)
+            o["root"].location = (self.x[k], 0.0006 * jolt, -0.0030 * jolt)
             m("wheel", T(0, WHEEL_Y, ZC) @ Matrix.Rotation(w % (2 * math.pi), 4, "Y"))
             m("crank", T(0, 0.42, ZC) @ Matrix.Rotation(a, 4, "Y"))
             zy = Y_TOP - s

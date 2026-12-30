@@ -1,9 +1,9 @@
 {
- "id": "h6",
- "shards": 13,
+ "id": "pr1",
+ "shards": 4,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/looks5.txt",
- "most": 10
+ "args": "w=640 spp=8 times=43.4:58.3:0.125 try=cam:2",
+ "most": 4
 }
