@@ -497,7 +497,7 @@ class Tree:
     def gust(B, u, rng):
         """The wind that clears the deck comes along the boards, from the left: when it gets to what lies at B, and how it takes it."""
         n = len(B)
-        return dict(go=when(u) + 0.085 * np.clip(B[:, 0] - DK.X0, -4, 9) + 0.30 * rng.random(n) ** 1.5, v=3.6 + 2.2 * rng.random(n), dy=rng.normal(size=n) * 0.07, hop=0.05 + 0.15 * rng.random(n) ** 2, beat=5.0 + 4.0 * rng.random(n))
+        return dict(go=when(u) + 0.065 * np.clip(B[:, 0] - DK.X0, -4, 9) + 0.22 * rng.random(n) ** 1.5, v=5.0 + 2.6 * rng.random(n), dy=rng.normal(size=n) * 0.07, hop=0.05 + 0.15 * rng.random(n) ** 2, beat=5.0 + 4.0 * rng.random(n))
 
     @staticmethod
     def blown(P, q, z, t, f):
@@ -507,7 +507,7 @@ class Tree:
         m = np.flatnonzero((s > 0) & (z > 0))
         if not len(m):
             return P, q, z
-        s, a, p = s[m], 0.24, P[m].copy()
+        s, a, p = s[m], 0.22, P[m].copy()
         far = w["v"][m] * (s - a * (1 - np.exp(-s / a)))
         x0, y0 = p[:, 0].copy(), p[:, 1].copy()
         x, y = x0 + far, y0 + w["dy"][m] * far
@@ -537,7 +537,7 @@ class Tree:
                        off=when(0.30 + 0.16 * rng.random(n)))
         k = dict(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
         if deck:
-            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.55, 0.20, 0.30), off=np.full(n, 1e9), wind=self.gust(B, 0.315, rng))
+            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.60, 0.24, 0.20), D=0.40 + 0.052 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.42, rng))
             self.c1 = L.Copies("tree.fall", bloom(1, self.petal), n, c)
             self.c1.set(**k)
         # 2. The gold.
@@ -549,7 +549,7 @@ class Tree:
                        off=when(0.86 + 0.09 * rng.random(n)))
         k = dict(tone=0.80 + 0.20 * rng.random(n), id=rng.random(n))
         if deck:
-            self.f2.update(s=self.f2["s"] * self.fewer(B, rng, 0.50, 0.28, 0.30), off=np.full(n, 1e9), wind=self.gust(B, 0.845, rng))
+            self.f2.update(s=self.f2["s"] * self.fewer(B, rng, 0.60, 0.38, 0.24), D=0.34 + 0.042 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.82, rng))
             self.c2 = L.Copies("tree.goldfall", sprig(2, self.leaf), n, c)
             self.c2.set(**k)
         # 3. What lies round it while it is in flower: before the year, and again after it.
@@ -563,9 +563,9 @@ class Tree:
             # (What lies on the deck as the job is done; the first wind takes it. When the tree is in flower again some come down
             # beside the deck and by the trunk; the boards themselves stay clear, for the oil.)
             on = (B[:, 2] > FLOOR + 0.16)
-            self.f3 = dict(A=A, B=B, t0=np.full(n, -99.0), D=np.ones(n), q1=q3, s=s3 * self.fewer(B, rng, 0.50, 0.16, 0.42), wind=self.gust(B, 0.300, rng))
+            self.f3 = dict(A=A, B=B, t0=np.full(n, -99.0), D=np.ones(n), q1=q3, s=s3 * self.fewer(B, rng, 0.50, 0.16, 0.34), wind=self.gust(B, 0.41, rng))
             self.f4 = dict(A=A, B=B, t0=when(0.90) + 1.0 * rng.random(n), D=0.55 + 0.070 * (A[:, 2] - B[:, 2]) + 0.30 * rng.random(n), q1=q3, ax=rng.normal(size=(n, 3)), om=rng.normal(size=n) * 7, ph=rng.random(n) * 6.283,
-                           r=0.10 + 0.22 * rng.random(n), s=s3 * ~on * self.fewer(B, rng, 0.45, 0.0, 0.34), off=np.full(n, 1e9))
+                           r=0.10 + 0.22 * rng.random(n), s=s3 * ~on * self.fewer(B, rng, 0.45, 0.0, 0.30), off=np.full(n, 1e9))
         # 4. The one or two that always come down, at the pace they really do.
         n, k = self.EASY, 14
         A, B, i = self.drops(n * k, has, rng, (0.5, -0.35), 0.5, deck)
@@ -575,11 +575,12 @@ class Tree:
         self.lying = {**getattr(self, "lying", {}), deck: (c3, s3, o3, c4, easy)}
 
     # --- the seasons, for a place whose delay is w ------------------------------------
-    u_drop = staticmethod(lambda w: 0.025 + 0.165 * w)
-    u_leaf = staticmethod(lambda w: 0.150 + 0.130 * w)
-    u_turn = staticmethod(lambda w: 0.395 + 0.100 * w)
-    u_gold = staticmethod(lambda w: 0.565 + 0.110 * w)
-    u_back = staticmethod(lambda w: 0.825 + 0.100 * w)
+    # (Down on the deck, where the lens is: flowers until 0.43, clear boards in green shade, gold from 0.60 to 0.82, clear again.)
+    u_drop = staticmethod(lambda w: 0.015 + 0.130 * w)
+    u_leaf = staticmethod(lambda w: 0.130 + 0.130 * w)
+    u_turn = staticmethod(lambda w: 0.340 + 0.090 * w)
+    u_gold = staticmethod(lambda w: 0.500 + 0.100 * w)
+    u_back = staticmethod(lambda w: 0.800 + 0.110 * w)
 
     @staticmethod
     def path(f, t):

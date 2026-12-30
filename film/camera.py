@@ -178,10 +178,6 @@ key(106.8, (-18.27, -3.65, 4.37), (-13.67, 1.55, 4.57), 50)
 # (The bubble starts at 40% of the width: room for the words beside it on a 16:10 screen too.)
 key(108.6, (-11.42, -10.7, 4.35), (-11.42, 2.2, 4.72), 47)
 key(112.4, (-11.36, -10.4, 4.35), (-11.36, 2.2, 4.70), 46)
-# (One slow way down, a little ahead of the tray: her card, then the tray at the height of a hand, and there they are,
-# in from the left with the light. Then along with the job.)
-# (One slow way down, a little ahead of the tray: her card in the dark; then the tray at the height of a hand, and with
-# the light they are there, in from the left. Then along with the job.)
 # (One slow way down, a little ahead of the tray: her card in the dark; then the tray at the height of a hand, and with
 # the light they are there, in from the left. Then along with the job.)
 key(114.9, (-5.6, -4.6, 4.95), (-7.35, 0.4, 3.45), 45)
@@ -199,18 +195,19 @@ key(123.8, (8.75, -9.5, 3.60), (8.75, 2.35, 3.38), 58)
 key(126.5, (9.0, -9.8, 3.60), (9.0, 2.35, 3.36), 58)
 key(129.6, (9.5, -11.4, 4.55), (9.6, 2.35, 3.90), 62)
 # --- a year on ------------------------------------------------------------------------------------
-# To the question, under the tree in flower; back and up until all of the tree and the turn of the
-# line stand in the picture, for the year (no words then: it takes the middle); and in again for
-# what comes at the end of it.
-key(132.2, (22.5, -10.4, 4.35), (23.0, 3.0, 5.05), 50)
-key(134.5, (22.8, -9.9, 4.30), (23.2, 3.0, 5.10), 49)
-key(136.7, (17.5, -21.6, 8.9), (25.5, 3.2, 5.85), 57.5)
-key(138.6, (18.9, -21.2, 9.3), (25.8, 3.2, 5.85), 57.5)
-key(140.6, (22.4, -10.6, 4.5), (23.1, 3.0, 5.15), 49)
-key(142.0, (22.6, -10.4, 4.5), (23.3, 3.0, 5.10), 48.5)
+# To what is asked, with Sam's finished deck lying behind it to the right; then, without turning, forward and down until
+# the deck is the picture, for the year that goes by on it (no words then); and the same way back, to the same place,
+# for what comes at the end of the year.
+key(132.5, (17.02, -3.95, 5.98), (22.80, 3.2, 4.38), 61.5)
+key(134.9, (17.16, -3.75, 5.92), (22.92, 3.2, 4.38), 61.5)
+key(136.8, (22.60, -1.95, 3.05), (28.20, 3.3, 1.62), 56)
+key(138.4, (23.00, -1.70, 2.88), (28.35, 3.3, 1.50), 56)
+key(140.3, (17.16, -3.75, 5.92), (22.92, 3.2, 4.38), 61.5)
+key(142.0, (17.02, -3.95, 5.98), (22.80, 3.2, 4.38), 61.5)
 # --- six o'clock --------------------------------------------------------------------------------------
 # (Along the tray, where nothing is left, to them: from behind, and so far to the side that one sees what their hand does.)
-key(143.4, (12.4, -11.6, 4.3), (5.4, 1.4, 4.0), 50)
+key(143.3, (13.7, -7.0, 4.75), (11.3, 2.2, 4.05), 55)
+key(144.6, (7.4, -8.0, 3.35), (3.7, -0.5, 2.75), 48)
 key(146.0, (2.15, -7.0, 2.42), (0.52, -2.2, 1.86), 45)
 key(149.9, (1.85, -6.5, 2.35), (0.42, -2.2, 1.84), 45)
 # (Back, until the clock, the door, the evening and the one thing that is still answering stand in the picture.)
