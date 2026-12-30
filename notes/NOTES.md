@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 14:05 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 16:25 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -75,6 +75,9 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - **B02** is drawing 72.0 to 88.9 and 58.3 to 72 for real (1,803 pictures, 8 machines, run 52656276408), beside F03 (10 machines). `tools/rollout.py extra` is new. redo.txt says what is still to come: 1116 to 1650, 2316 to 2628, 2628 to 3498, 5334 to 9601. (2316 to 3498 goes out together when the presses are final.)
 - MINE TO DO: the sun's stripes over floor and wall at 128.5 to 130.3 (rest 129.78 "Paid online"): look.roof_at turns all louvres at once (k = s5(t, 127.5, 131.0)), so for a second every gap lets light through. Let them turn one after another, those over the picture only after 130.0 (check with a light-only preview made from look.gate, no drawing).
 - The player's reader's lamp by night was brought down from 84..140 to 12..25 of 255: look at it; by night it should be felt (about 40 to 60), only by day nothing.
+- **16:25.** Allowance refilled at 16:20 (next refill 21:20). Woken with written tasks: presses (sign "1" clear of the words, little wheel not behind "Again", jolts, rests, final commit of A; then C), person (head from the side, walk, jolts, words to the upper left, final commit), line (D, E, evening in li4/li5, slimmer button post, final commit), repair of the live page (last open checks, push the branch only), player (lamp by night 40 to 60 of 255, checks, encoder settings, first real cell). The composer still sleeps (8d89e2a: last balance, new WAV and MP3, docs/STORY-SOUND.md).
+- DONE by me: look.py WANDER (129.85, 132.0): the bands of sun go over to the tree louvre by louvre (farm/film 1d3b8a3, pushed); checked with a light-only preview (scratchpad sunlight.py, sunscan.py: 30 edges a row before, at most 8 now). Not yet drawn; it is in the person helper's next trial.
+- `rollout.py step 70` runs in the background and brings F03 and B02 home; at 16:01: 633 there, 6.5 minutes a picture, nothing failed.
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
