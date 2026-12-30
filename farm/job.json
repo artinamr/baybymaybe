@@ -1,9 +1,9 @@
 {
- "id": "pr20",
- "shards": 1,
+ "id": "pr21",
+ "shards": 2,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=startest set=6",
- "most": 1
+ "args": "w=960 spp=14 try=camc:1 table=film/lip.txt",
+ "most": 2
 }
