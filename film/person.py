@@ -1688,11 +1688,18 @@ def act(t):
         p.cloth = [("off", T, 1 - k), ("stand", (_sway(t) / STAND_CYCLE) % 1.0, k)]
     elif t >= END_AT:
         k = soft(t, END_AT, END_AT + 1.8)
-        p.cloth = [("stand", (_sway(t) / STAND_CYCLE) % 1.0, 1 - k), ("end", t, k)]
+        p.cloth = [("stand", (_sway(t) / STAND_CYCLE) % 1.0, 1 - k), ("end", t, k), *evened(t)]
     return p
 
 
 END_AT = 145.0         # the last piece takes over while they still stand easy
+EVEN_TO = 150.9, 151.6      # so long the seat and the elbow are drawn even; the walk has its own folds before the first foot lifts
+
+
+def evened(t):
+    """At the lamp the seat of the trousers and the fold at the right elbow are drawn even (Folds.seat, Folds._ironed, slim); how far, at film time t."""
+    k = smooth(t, *EVEN_TO[::-1])
+    return [("seat", k, 0.0), ("crook", k, 0.0), ("under", k, 0.0)] if k > 0 else []
 
 
 def _sway(t):
@@ -1746,14 +1753,36 @@ def shapes(P, folds):
             u = np.cross(x[n[:, 0]] - x[n[:, 1]], x[n[:, 2]] - x[n[:, 3]])
             out[name] = x[q["J"]] + u / np.linalg.norm(u, axis=1, keepdims=True) * q["O"][:, None]
         else:
-            v = folds.at(P.cloth, q["V"]) if name == "cloth" else q["V"]
+            v = folds.at(P.cloth, q["V"]) if name == "cloth" else slim(q["V"], P.cloth) if name == "hands" else q["V"]
             out[name] = carry(blend(d, q["I"], q["W"]), v)
-        if name == "cloth" and any(n == "seat" for n, _, _ in P.cloth):
-            out[name] = folds.seat(out[name])
+        if name == "cloth":
+            k = sum(x for n, x, _ in P.cloth if n == "seat")
+            out[name] = folds.seat(out[name], k) if k > 1e-4 else out[name]
         if "V2" in q:
             down = np.repeat(cuffs_down(P.cloth), len(q["V"]) // 2)[:, None]
             out[name] += (carry(blend(d, q["I2"], q["W2"]), q["V2"]) - out[name]) * down
     return out
+
+
+_slim = []
+
+
+def slim(V, cloth):
+    """
+    The skin of the right forearm where sleeve and cuff cover it, drawn in a little: an elbow that is ironed lies nearer to the
+    arm than its folds did, and the skin came through it. (For poses whose folds have ("under", k, 0) in them.)
+    """
+    k = sum(x for n, x, _ in cloth if n == "under")
+    if k <= 1e-4:
+        return V
+    if not _slim:
+        g = rig()
+        a, e = g.H("fore1_r"), g.H("hand_r") - g.H("fore1_r")
+        along = (V - a) @ e / (e @ e)
+        off = V - a - along[:, None] * e
+        u = np.clip((SLIM[2] - along) / (SLIM[2] - SLIM[1]), 0, 1) * (V[:, 0] > 0)
+        _slim.append(off / np.maximum(np.linalg.norm(off, axis=1), 1e-6)[:, None] * (SLIM[0] * u * u * (3 - 2 * u))[:, None])
+    return V - k * _slim[0]
 
 
 def cuffs_down(cloth):
@@ -1822,17 +1851,21 @@ class Folds:
             v = v + hung * (1 - s)
         k = sum(w / whole * smooth(x, *IRON[0]) * smooth(x, IRON[1][1], IRON[1][0]) for n, x, w in cloth if n == "off")
         v = self._ironed(v, hung, k) if k > 1e-4 else v
-        k = sum(x for n, x, _ in cloth if n == "elbow")
-        return self._ironed(v, hung, k, "elbow") if k > 1e-4 else v
+        for place in ELBOW_AT:
+            k = sum(x for n, x, _ in cloth if n == place)
+            v = self._ironed(v, hung, k, place) if k > 1e-4 else v
+        return v
 
     def _ironed(self, v, hung, k, place="arm"):
         """
-        Two places of the right sleeve where the folds are drawn as even as they go (the least uneven ones that still meet the
+        Places of the right sleeve where the folds are drawn as even as they go (the least uneven ones that still meet the
         others all round); k says how far.
         arm      as the arm falls from the wheel the sleeve slides over itself: a step right across the upper arm, 1.5 m from
                  the lens. On its upper and outer side.
         elbow    a fold on its outer side lies closed at the lamp, but on an arm held out to the card, 2.9 m from the lens, it
                  stands up like a lip. (For poses whose folds have ("elbow", 1, 0) in them.)
+        crook    the same fold while they lean to the laptop and to the lamp: a lip with a dark hollow on the outline. Less far
+                 down the forearm than at the card, or a dent is left there. (With ("crook", k, 0) among the folds.)
         """
         if place not in self.iron:
             q, g = figure()["cloth"], rig()
@@ -1848,8 +1881,8 @@ class Folds:
             else:
                 b, e = g.H("fore1_r"), g.H("hand_r") - g.H("fore1_r")
                 down = (V - b) @ e / (e @ e)
-                m = near(along, *ELBOW_AT[0]) * near(down, *ELBOW_AT[1]) * near(side, *ELBOW_AT[2]) * near(V[:, 0], 0.24, 0.28)
-            self.iron[place] = self._even(np.where(m > 1e-3, m, 0) if place == "elbow" else m, IRON_LEFT)
+                m = near(along, *ELBOW_AT[place][0]) * near(down, *ELBOW_AT[place][1]) * near(side, *ELBOW_AT[place][2]) * near(V[:, 0], 0.24, 0.28)
+            self.iron[place] = self._even(m if place == "arm" else np.where(m > 1e-3, m, 0), IRON_LEFT)
         i, u = self.iron[place][0], v - hung
         v[i] += k * (self._drawn(self.iron[place], u) - u[i])
         return v
@@ -1880,24 +1913,27 @@ class Folds:
         np.add.at(r, rim[:, 0], u[rim[:, 1]])
         return A @ r
 
-    def seat(self, x):
+    def seat(self, x, k=1.0):
         """
-        By day the lens stands 2.9 m behind them. Between the thighs the trousers hang as a pouch, with a deep crease on each
-        side: there they are drawn even, in the finished pose. (For poses whose folds have ("seat", 1, 0) in them.)
+        By day the lens stands behind them, 2.9 m away at the card. Between the thighs the trousers hang as a pouch, with a deep
+        crease on each side: there they are drawn even, in the finished pose. (For poses whose folds have ("seat", k, 0) in them;
+        k says how far.)
         """
         if self.sat is None:
             V, near = figure()["cloth"]["V"], lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
             m = near(V[:, 2], 0.66, 0.78) * near(V[:, 2], 0.97, 0.89) * near(np.abs(V[:, 0]), 0.20, 0.10) * near(V[:, 1], 0.10, 0.0)
             self.sat = self._even(np.where(m > 1e-3, m, 0), SEAT_LEFT)
-        x = x.copy()
-        x[self.sat[0]] = self._drawn(self.sat, x)
+        x, i, even = x.copy(), self.sat[0], self._drawn(self.sat, x)
+        x[i] = even if k >= 1 else x[i] + k * (even - x[i])
         return x
 
 
 IRON = ((0.28, 0.50), (1.15, 1.45))      # the step across the right upper arm as they let go: when it is ironed out and when no more, in seconds from LET_GO
 IRON_LEFT = 0.014      # how much the folds there keep of themselves (0.03: more, 0.005: a tube)
-ELBOW_AT = ((0.50, 0.80), (0.32, 0.07), (-0.7, 0.0))      # where the elbow's fold is ironed: from here on down the upper arm, down to here on the forearm (parts of each), how far round it
+# where the elbow's fold is ironed: from here on down the upper arm, down to here on the forearm (parts of each), how far round it
+ELBOW_AT = {"elbow": ((0.50, 0.80), (0.32, 0.07), (-0.7, 0.0)), "crook": ((0.50, 0.80), (0.22, -0.03), (-0.7, 0.0))}
 SEAT_LEFT = 0.10            # how much of its own shape the seat keeps where it is drawn even (Folds.seat)
+SLIM = 0.012, 0.42, 0.54    # metres the covered skin of the right forearm is drawn in (slim); so far down the forearm all of it, and to here nothing (it is in sight from 0.55 on)
 
 # the lamp and the walk on their own (not through act) borrow the folds of the film's own ending
 FOLD = {"lamp": lambda x: ("end", LAMP_AT - PRESS + x * LAMP_TIME), "walk0": lambda x: ("end", _when(x * WALK0)), "walk": lambda x: ("end", _when(WALK0 + 2 * STEP * (1 + x)))}

@@ -329,7 +329,7 @@ def step(n="12"):
                 r["back"] = time.time()
                 save(s)
                 print(i, "has ended:", end, "; not drawn of it:", len(set(r["names"]) - have()), flush=True)
-                ended = True
+                ended |= end != "cancelled"          # (stopped by hand: nothing to be said about it)
             f = jobs(r).get("failure", [])
             if len(f) > r.get("failed", 0):
                 r["failed"] = len(f)

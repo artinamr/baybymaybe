@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 30 December 2026, 20:20 (NZ).
+Kept up to date at every stop. Last written: 30 December 2026, 21:40 (NZ).
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## Where I am
@@ -31,7 +31,13 @@ What is done since the notes of 14:20:
 - **The film at another address** (`NEXT_PUBLIC_FILM_BASE`), from a server that can't send parts of files: right, no request that
   has to be asked for beforehand, no cookie; the plain video too; if that home is gone, the written story after 0.6 s.
 - **Firefox 162**: its pictures are Chrome's within 2 of 255, moved moments too. It makes blue 5% too weak out of H.264: measured
-  with a picture made by hand, given back (`spread.ts` `weak`). HEVC it doesn't take; ten-bit AV1 it does.
+  with a picture made by hand, given back (`spread.ts` `weak`). HEVC it doesn't take; ten-bit AV1 it does. It has no clock of the
+  card's own: what a frame costs is taken over eight of them, less the time of asking (it said 15 ms before, 2 to 3 now, and drew
+  fewer pixels than it could).
+- **A page that is only kept** (left, for a browser keeps it in case one goes back) gives the card back; the film is there again
+  half a second after a return (`park`; check `film-faults` `back`). A card that is taken away for good: the plain video after 5 s.
+- **Every word** at 1024x640, 1440x810, 1920x1080 and 768x1024 on the preview: none hard to read; with the lamp held right on them
+  titles at least 4.5 to 1, lines 6.0 to 1.
 - The words of Booking, Quote, Invoice stand at the UPPER left again (68th).
 
 **When the pictures are final**
@@ -141,7 +147,7 @@ Which sharp stills are wanted, and their names: `python -B C:/Nerodyn/story-film
 The checks, one at a time, one browser at a time (`node C:/Nerodyn/story-film/player/harness/load.mjs`: speeds only count under 30%):
 
     node tools/qa/film-clock.mjs ; node tools/qa/film-units.mjs ; node tools/qa/film-faults.mjs
-    node tools/qa/film-faults.mjs http://127.0.0.1:3146 chunk,door,words,takes,read,end
+    node tools/qa/film-faults.mjs http://127.0.0.1:3152 chunk,door,words,takes,read,end,back   (3152: `serve.mjs demo4 3152 --keep --over p3/site`)
     node tools/qa/film-player.mjs http://127.0.0.1:3147 opens|door|rests|still|scroll|jumps|first|fall|alive|letgo|holds|touch|ends|quiet|shimmer|black|lean
     node tools/qa/film-firefox.mjs http://127.0.0.1:3147
     python tools/film/release-try.py C:/Nerodyn/story-film/player/p3/site/story
@@ -211,7 +217,9 @@ net: its pieces are fetched whole and handed over as `blob:` addresses. Its head
 - `tools/meta.py` in the film's own tools writes to whatever its first argument is: give it a file in `player/` (`python -B`).
 - `release.py pack` writes the list into the repository (`tools/film/files.json`): take it away after a trial (`release-try.py` does).
 - A master (`.mkv`) made from a list of plates has uneven time stamps: always `-r 60` before `-i`, and `-fps_mode passthrough`.
-- Without a window Firefox draws a frame every 31 ms, an empty one too.
+- Without a window Firefox draws a frame every 31 ms, an empty one too; Chrome one every 17.6 instead of 16.7 at times, on an empty
+  page as well (`harness/raf.mjs` says which it is).
+- Two pictures are only alike when drawn at one size (`&scale=1`): left to itself the page draws fewer pixels where the machine is busy.
 - Tailwind makes a rule of every word in the repository that happens to be one of its names, comments included: `twcheck.mjs` before every commit.
 - SVT-AV1 with `pred-struct=1` and `luminance-qp-bias` together makes about fifty times the bytes.
 - ffmpeg's own 8-bit conversions darken by 1.7 of 255: checks go through `zscale` in 16 bits.

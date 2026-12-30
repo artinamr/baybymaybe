@@ -1,7 +1,7 @@
 """
 Are the moves (tools/moves.py) all there and do they fit the film?   python tools/movescheck.py <folder of .m.png> [every]
-Each is held against the depth of the preview's picture of the same moment (farm/p3, thirty a second): if both saw the
-same thing at every point, the moves belong to what the film shows. And: does anything jump from one picture to the next?
+Each is held against the depth of the finished picture of the same moment (final/plates), or as long as there is none, of the
+preview's (farm/p3, thirty a second): if both saw the same thing at every point, the moves belong to what the film shows. And: does anything jump from one picture to the next?
 """
 import glob
 import os
@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 P3 = "C:/Nerodyn/story-film/farm/p3"
+PLATES = "C:/Nerodyn/story-film/final/plates"
 
 
 def second(name):
@@ -28,9 +29,11 @@ def one(p):
     m = np.hypot(v[..., 0], v[..., 1])
     k = second(n) * 30
     bad = where = None
-    if abs(k - round(k)) < 1e-3:
+    q = f"{PLATES}/{n}.z.png"
+    if not os.path.exists(q) and abs(k - round(k)) < 1e-3:
         k = round(k)
         q = f"{P3}/{k:05d}.z.png" if k >= 0 else f"{P3}/-{-k:04d}.z.png"
+    if os.path.exists(q):
         z = cv2.imread(q, -1)
         if z is not None:
             z = (z if z.shape == (270, 480) else cv2.resize(z, (480, 270), interpolation=cv2.INTER_NEAREST)).astype(np.float32)
@@ -51,7 +54,7 @@ def main():
     have = {os.path.basename(p)[:-6] for p in F}
     want = [f"n{int(round(-k / 60 * 1000)):05d}" for k in range(-240, 0)] + [f"{k:05d}" for k in range(9600)]
     print(f"{len(F)} there, {len([w for w in want if w not in have])} missing of {len(want)}")
-    with ProcessPoolExecutor(6) as ex:
+    with ProcessPoolExecutor(3) as ex:
         R = list(ex.map(one, F[::every], chunksize=16))
     print("unreadable:", [r[0] for r in R if r[1] is None][:20])
     R = [r for r in R if r[1] is not None]
