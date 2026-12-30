@@ -109,6 +109,15 @@ class Evening:
         self.knob = add("lknob", L.lathe("lk", [(0.011, 1.064), (0.0135, 1.067), (0.0145, 1.075), (0.0125, 1.083), (0.007, 1.087), (1e-3, 1.0875)], 40, mats=[br]), (x, y, 0))
         self.lampl = L.light("ev.lamp", "POINT", (x, y, 0.925), 26, (1.0, 0.68, 0.36), 0.05, coll=c)
         self.lampl.parent = e
+        # So that the wood asks its own lamp. (Cycles chooses first between all that hangs in the hall and the sun with the sky, by
+        # the hall's whole power: so this small lamp, a hand's breadth over the wood, was asked once in ten times, its answers were
+        # worth ten times as much, and died at the cut-off: the pool of light under it was half as bright as it should be. This one
+        # stands at the same place and shines straight up into the shade, at nothing that it may light: for whatever stands on the
+        # table it weighs on the hall's side of the scales, and is itself never asked.)
+        self.pull = L.light("ev.lamp.pull", "AREA", (x, y, 0.925), 0.0, (1.0, 1.0, 1.0), 0.02, coll=c, spread=1)
+        self.pull.rotation_euler = (math.pi, 0, 0)
+        self.pull.parent = e
+        self.pull.visible_camera = self.pull.visible_glossy = False
         # The laptop: two thin slabs of aluminium, hinged on the far side from them (byday.LAP; byday.lid says how far it
         # stands open). Keys, and a screen whose cool light goes out as it shuts.
         import byday as BD
@@ -151,6 +160,11 @@ class Evening:
         a = np.linspace(-1.35, 1.35, 22)
         add("cuph", L.tube("ch", np.stack([0.040 + 0.021 * np.cos(a), np.zeros(22), 0.791 + 0.020 * np.sin(a)], 1), 0.0040, 12, mats=[white]), (0.24, 0.12, 0), Rz(35))
         add("coffee", L.lathe("cf", [(1e-3, 0.772), (0.0345, 0.772)], 48, mats=[L.flat("ev.coffee", (0.016, 0.007, 0.003), 0.08)]), (0.24, 0.12, 0))
+        self.on_table = bpy.data.collections.new("ev.table")
+        for o in c.objects:
+            if o.type == "MESH" and o.name not in ("ev.ldome", "ev.lknob"):
+                self.on_table.objects.link(o)
+        self.pull.light_linking.receiver_collection = self.on_table
         # Where it came up: a ring let into the floor. (It opens from its middle, just before.)
         o = self.ring = L.obj("ev.ring", L.lathe("er", [(0.270, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
         o.location = (TX, TY, FLOOR)
@@ -262,6 +276,8 @@ class Evening:
         self.opal.outputs[0].default_value = 0.012 + 0.988 * on
         self.lampl.data.energy = 24.0 * on
         self.lampl.hide_render = on < 1e-3
+        self.pull.data.energy = 1000.0 * L.K("pull", 0.0) * on
+        self.pull.hide_render = on < 1e-3 or not L.K("pull", 0.0)
         import byday as BD
 
         # (Until the day has begun it is shut.)
