@@ -1,11 +1,44 @@
 # The person by day (D 113.6 to 131, F 143.2 to 160)
 
-Where it stands (30 Dec, 14:20; da2 is on the machines, list of pictures: `film/day.txt`):
-- The acting is agreed (da1): hand on Aroha's card, the press, the laptop shut, the lamp. `film/byday.py`; the line's own tray and button are in, the stand-ins are gone.
-- The camera is new and calm (`film/camera.py`, keys 114.9 to 129.6 and 143.4 to 160.0; workshop: `C:/Nerodyn/story-film/person/dev/day/keysD.txt`, `keysF.txt`, put in with `cam2.py`): down with the tray; first sheet as in the old still; one breath back 122.3 to 123.8; the wide picture held until 126.5; the lamp near the old still, a little from the right; 154.6 exactly the old key.
-- Words of the three sheets: the wall there is calm again, so they can go back to the upper left (take `("new-platform", "main")` out of `LOW` in `film/cards.py`; the sketch says nothing stands behind them).
+Branch `farm/day`. Pictures: `C:/Nerodyn/story-film/farm/da2` (all of both scenes in strips, 30 Dec 14:11) and `da3` (what changed since, and the rests at 1440).
 
-What comes next:
-1. Look through da2 in motion: does the head come in alone at 116.5 and 122.9 (it should be 0.15 s), is the way in to the card right (path now bends 58 degrees), are the edges of 118.3 clean ("For you" just outside).
-2. Checks: `check.py` 115.5 to 119.8, 121.5 to 131, 142.5 to 150.6; `clear.py` 118.3 to 119; `speed.py`; `tools/words.py`; `tool=jolts` on the machines.
-3. Fingers: all tips on the card's edge, flat on the button, uncurling on the lid. Then the rests again at 1440.
+## What happens now
+
+| seconds | |
+|---|---|
+| 117.0 to 119.0 | With the light the person walks in over the LEFT edge, up beside the tray, turns to it and lays four fingers over the upper edge of Aroha's card (118.0): "Answered 8:05am". The hand comes off as the card goes up (118.4). |
+| 123.3 to 131.0 | They walk in over the RIGHT edge under the second sheet, stand from head to foot in the picture, lay a flat hand on the Send button (125.55) and stay, looking up at the sheets. |
+| 144.5 to 150.4 | They stand at the lamp from the first picture of it, shut the laptop (148.2) and put the lamp out (150.0; the accepted gesture). |
+| 150.4 to 160.0 | The walk out as it was. |
+
+Three times the same quiet gesture; nothing else was added. All of it is `film/byday.py`; it borrows the simulated cloth of the lamp (see `person.md`, "By day"). No new data.
+
+## Seconds that look different from the film before
+
+113.6 to 131.0 (camera and person), 142.0 to 151.4 (camera, person, laptop), 151.4 to 160.0 (the person's place to the sun: camera keys 158.6 and 160.0), 81.8 to 82.4 (one crease at the right sleeve ironed out).
+
+## Times
+
+- A new rest: **118.300** (frame 7098), in `film/rests.txt`.
+- `B["fill"]` of the quote 123.60 (agreed earlier). The answered foot of the card is wiped on in 0.28 s instead of 0.42, so that the tick stands at 118.3.
+- Not moved: card 118.0, send 125.55, stamps, lamp 150.0, the words and their windows.
+- The words of the three sheets stand at the UPPER LEFT again (`film/cards.py`: only `("new-ai", "beat")` is still in `LOW`).
+
+## Camera keys
+
+114.9 to 129.6 and 146.0 to 160.0 as looked at in da2. Two changed after it, both because of the 1.2 widths a second: 119.8 (-0.9, -7.6, 3.9) to (-1.4, 1.8, 4.1), 52 (was 1.64, now 1.02), and
+farm/line's 143.3, look-at x 11.9 and 57 degrees instead of 11.3 and 55 (was 1.24, now 1.12).
+
+## Checks
+
+| | |
+|---|---|
+| hands on things | four fingers within 0.6 mm of the card's edge, all fingers, thumb and palm within 3 mm of the button's glass, the heel on the cup's lip (`touchskin.py`, `cup.py`) |
+| speeds | card: body 1.34 m/s, 7.6 m/s2, hand 2.7 m/s, 14 m/s2; button: hand 0.95 m/s, 4.5 m/s2; lamp: hand 0.8 m/s, 3.7 m/s2 |
+| feet | slide at most 6.4 mm, while they are outside the picture; standing 0.3 mm |
+| clearance | body 175 mm from the tray and its lip, the hand passes the lip at 84 mm, body 350 mm from the button's stalk |
+| camera, sideways | at most 1.12 picture widths a second (142 to 150.6), 1.02 (118.2 to 121.4), else under 0.55 |
+| words at the upper left | contrast at least 4.6 to 1 with the page's own veil at 1440 x 900, 1280 x 720, 1366 x 768, 1920 x 1080; nearest sheet 76 px away at 129.78; the words go at 129.95 |
+| one of them at a time | the changes of place at 120.3 and 134.0 s are outside the picture |
+
+## Not sure of

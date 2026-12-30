@@ -226,11 +226,11 @@ class Flat:
     (to the right, ahead, out of it). The hand points `az` degrees to the right of ahead and slopes down to it by `slope`;
     its wrist is `back` behind that place and `up` off the surface; `row`: the fingers. All worked out from the hand's own
     skin (dev/day/flat_card.py, flat_send.py), so that every finger lies on what it touches. It comes down fingers first,
-    and then the palm; and what gives (`give` metres) goes down under it.
+    and then the palm; and what gives (`give` metres) goes down under it. `elbow`: where the elbow points, in the lamp's scene.
     """
 
-    def __init__(self, touch, tip, axes, az, slope, back, up, row, give=0.0, off=False):
-        self.to, self.tip, self.X, self.give, self.off = touch, np.asarray(tip, float), [np.asarray(v, float) for v in axes], give, off
+    def __init__(self, touch, tip, axes, az, slope, back, up, row, give=0.0, off=False, elbow=ELBOW):
+        self.to, self.tip, self.X, self.give, self.off, self.elbow = touch, np.asarray(tip, float), [np.asarray(v, float) for v in axes], give, off, np.asarray(elbow, float)
         a = math.radians(az)
         self.go = self.X[0] * math.sin(a) + self.X[1] * math.cos(a)
         self.slope, self.back, self.up, self.row = slope, back, up, row
@@ -251,6 +251,7 @@ class Flat:
         return self.to.here(W), self.to.R.T @ R
 
 
+EVEN = ("seat", 1.0, 0.0)      # (the seat of the trousers drawn even: the lens is near, and behind them; person.Folds.seat)
 ARRIVED = 0.508, -2.391, -9.7         # where the pelvis is, and how it is turned, as the hand comes down (in the lamp's scene)
 
 
@@ -262,16 +263,16 @@ def _laid(S, T, by=0.0, k=None, arc=ARC, near=1.0, flat=None):
     """
     if k is None:
         k = smooth(T, PRESS - 1.12, PRESS - 0.05) * smooth(T, PRESS + 1.20, PRESS + 0.28)
-    row, bend = None, lambda end: _landing() + (end - _landing()) * smooth(T, PRESS - 0.43, LANDED)
+    row, elbow, bend = None, ELBOW, lambda end: _landing() + (end - _landing()) * smooth(T, PRESS - 0.43, LANDED)
     if flat is None:
         W, R = _on_lamp(T)
     else:
-        (W, R), row, bend = flat.at(T), flat.row, None
+        (W, R), row, elbow, bend = flat.at(T), flat.row, flat.elbow, None
     if near < 1:
         r = rz(math.radians(0.55 * (S["p"][3] - ARRIVED[2])))          # (the arm does not swing round with the whole of their turn)
         out = np.array([*S["p"][:2], 0.0]) + r @ (W + by - [*ARRIVED[:2], 0.0]) - W - by
         by, R = by + out * (1 - near), mat(slerp(quat(R), quat(r @ R), 1 - near))
-    return _touch(S, k, W + by, R, bend, row, arc=arc)
+    return _touch(S, k, W + by, R, bend, row, elbow, arc)
 
 
 # --------------------------------------------------------------------------
@@ -290,7 +291,8 @@ def _rise(t):
 
 
 # four fingers over its upper edge (it is 56 mm deep), the thumb before it
-ON_CARD = Flat(CARD, (-6.866, 0.0445, H), ((1, 0, 0), (0, 1, 0), (0, 0, 1)), 8.0, 12.0, 0.194, 0.052, _hand([[-25.0, 6, 3], [-24.0, 8, 4], [-19.9, 8, 4], [-18.0, 7, 3]], (-6, 10, 12, 10), 0, 30.0, 0.9), 0.004)              # (the tray gives a little under it: newline.tray)
+ON_CARD = Flat(CARD, (-6.866, 0.0445, H), ((1, 0, 0), (0, 1, 0), (0, 0, 1)), -6.0, 12.0, 0.194, 0.052, _hand([[-25.0, 6, 3], [-24.0, 8, 4], [-19.9, 8, 4], [-18.0, 7, 3]], (-6, 10, 12, 10), 0, 30.0, 0.9), 0.004,              # (the tray gives a little under it: newline.tray)
+               elbow=(0.6, -0.5, -0.4))           # (raised, or the sleeve hangs before the A of her name)
 
 OFF = 118.55            # until then the hand goes up with the card; then it lets it go
 
@@ -332,7 +334,7 @@ def card(t):
     f = _laid(A, q, np.array([0.0, -back, 0.0]) @ CARD.R + [0, 0, up], k, np.array(ARC) + ([0, 0, 0.05] if t > CARD.at + 0.3 else 0), smooth(T, 2.30, PRESS + 0.12), ON_CARD)        # (up and out of the way of the tray)
     card.last = f
     k = soft(T, 1.90, 2.6)
-    return CARD.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(q, LAMP_TIME) / LAMP_TIME, k)]))
+    return CARD.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(q, LAMP_TIME) / LAMP_TIME, k), EVEN]))
 
 
 # --------------------------------------------------------------------------
@@ -346,14 +348,18 @@ def _to_quote():
     return Way(1.12, 1.28, 1.77, (1.25, 2.05), (0.385, -2.330), turn=62.0, a=0.10, b=1.4, to_r=BESIDE)
 
 
+ROUND = 22.0            # how far round to the right the hand lies on it (degrees): the way the forearm comes from
+
+
 @lru_cache(None)
 def _on_button():
     """The flat hand on its cushion, pressing it (newline.BTN: its middle, its own directions; it gives 4.5 mm)."""
     import newline as NL
 
-    B = NL.BTN
-    tip = np.asarray(B["c"]) + np.asarray(B["right"]) * (-0.006 + 0.197 * math.sin(math.radians(4.0))) + np.asarray(B["up"]) * (0.197 * math.cos(math.radians(4.0)) - 0.140)
-    return Flat(SEND, tip, (B["right"], B["up"], B["out"]), 4.0, -5.0, 0.197, 0.0286, _hand([[-16.9, 12, 5], [-14.2, 14, 6], [-12.0, 14, 6], [-15.1, 12, 5]], (-12, 8, 8, -14), 0, 30.0, 0.75), 0.0045, True)
+    B, a = NL.BTN, math.radians(ROUND)
+    X, Y = np.asarray(B["right"]), np.asarray(B["up"])
+    go, side = X * math.sin(a) + Y * math.cos(a), X * math.cos(a) - Y * math.sin(a)
+    return Flat(SEND, np.asarray(B["c"]) + go * (0.197 - 0.140) - side * 0.006, (X, Y, B["out"]), ROUND, -5.0, 0.197, 0.0286, _hand([[-16.9, 12, 5], [-14.2, 14, 6], [-12.0, 14, 6], [-15.1, 12, 5]], (-12, 8, 8, -14), 0, 30.0, 0.75), 0.0045, True, (0.3, -0.5, -0.8))
 
 
 def _written(t):
@@ -389,7 +395,7 @@ def send(t):
     f = _laid(A, q, flat=_on_button())
     send.last = f
     k, s = soft(T, 1.25, 1.95), soft(q, 3.2, 4.6)
-    return SEND.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(max(q, 0.0), LAMP_TIME) / LAMP_TIME, k * (1 - s)), ("stand", ((t - 119.0) / STAND_CYCLE) % 1.0, k * s)]))
+    return SEND.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(max(q, 0.0), LAMP_TIME) / LAMP_TIME, k * (1 - s)), ("stand", ((t - 119.0) / STAND_CYCLE) % 1.0, k * s), EVEN]))
 
 
 # --------------------------------------------------------------------------

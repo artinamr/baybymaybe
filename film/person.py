@@ -1748,6 +1748,8 @@ def shapes(P, folds):
         else:
             v = folds.at(P.cloth, q["V"]) if name == "cloth" else q["V"]
             out[name] = carry(blend(d, q["I"], q["W"]), v)
+        if name == "cloth" and any(n == "seat" for n, _, _ in P.cloth):
+            out[name] = folds.seat(out[name])
         if "V2" in q:
             down = np.repeat(cuffs_down(P.cloth), len(q["V"]) // 2)[:, None]
             out[name] += (carry(blend(d, q["I2"], q["W2"]), q["V2"]) - out[name]) * down
@@ -1767,7 +1769,7 @@ class Folds:
 
     def __init__(self):
         f = os.path.join(DATA, "folds.npz")
-        self.takes, self.span, self.iron = {}, {}, None
+        self.takes, self.span, self.iron, self.sat = {}, {}, None, None
         if not os.path.exists(f):
             return
         z = np.load(f)
@@ -1837,30 +1839,54 @@ class Folds:
             side = off @ out / np.maximum(np.linalg.norm(off, axis=1), 1e-6)
             arm = sum((q["W"] * (q["I"] == g.i[b])).sum(1) for b in ("arm1_r", "arm2_r", "fore1_r"))
             m = near(along, -0.10, 0.12) * near(along, 0.98, 0.78) * near(arm, 0.15, 0.6) * near(side, -0.7, 0.0)
-            i = np.where(m > 0)[0]
-            at = np.full(len(V), -1)
-            at[i] = np.arange(len(i))
-            E = np.unique(np.sort(np.concatenate([F[:, [j, (j + 1) % 4]] for j in range(4)]), 1), axis=0)
-            E = E[E[:, 0] != E[:, 1]]
-            A, hold = np.zeros((len(i), len(i))), IRON_LEFT + 6.0 * (1 - m[i]) ** 3
-            np.fill_diagonal(A, hold)
-            x, y = at[E[:, 0]], at[E[:, 1]]
-            both = (x >= 0) & (y >= 0)
-            for p, q_ in ((x, y), (y, x)):
-                np.add.at(A, (p[p >= 0], p[p >= 0]), 1.0)
-                np.add.at(A, (p[both], q_[both]), -1.0)
-            rim = np.concatenate([np.stack([x, E[:, 1]], 1)[(x >= 0) & (y < 0)], np.stack([y, E[:, 0]], 1)[(y >= 0) & (x < 0)]])
-            self.iron = i, np.linalg.inv(A), hold[:, None], rim
-        i, A, hold, rim = self.iron
-        u = v - hung
+            self.iron = self._even(m, IRON_LEFT)
+        i, u = self.iron[0], v - hung
+        v[i] += k * (self._drawn(self.iron, u) - u[i])
+        return v
+
+    @staticmethod
+    def _even(m, left):
+        """What draws the cloth even where m is one: every point to the middle of its neighbours, held back by `left`, and held fast as m goes down to nought."""
+        F = figure()["cloth"]["F"]
+        i = np.where(m > 0)[0]
+        at = np.full(len(m), -1)
+        at[i] = np.arange(len(i))
+        E = np.unique(np.sort(np.concatenate([F[:, [j, (j + 1) % 4]] for j in range(4)]), 1), axis=0)
+        E = E[E[:, 0] != E[:, 1]]
+        A, hold = np.zeros((len(i), len(i))), left + 6.0 * (1 - m[i]) ** 3
+        np.fill_diagonal(A, hold)
+        x, y = at[E[:, 0]], at[E[:, 1]]
+        both = (x >= 0) & (y >= 0)
+        for p, q in ((x, y), (y, x)):
+            np.add.at(A, (p[p >= 0], p[p >= 0]), 1.0)
+            np.add.at(A, (p[both], q[both]), -1.0)
+        rim = np.concatenate([np.stack([x, E[:, 1]], 1)[(x >= 0) & (y < 0)], np.stack([y, E[:, 0]], 1)[(y >= 0) & (x < 0)]])
+        return i, np.linalg.inv(A), hold[:, None], rim
+
+    @staticmethod
+    def _drawn(way, u):
+        i, A, hold, rim = way
         r = u[i] * hold
         np.add.at(r, rim[:, 0], u[rim[:, 1]])
-        v[i] += k * (A @ r - u[i])
-        return v
+        return A @ r
+
+    def seat(self, x):
+        """
+        By day the lens stands 2.9 m behind them. Between the thighs the trousers hang as a pouch, with a deep crease on each
+        side: there they are drawn even, in the finished pose. (For poses whose folds have ("seat", 1, 0) in them.)
+        """
+        if self.sat is None:
+            V, near = figure()["cloth"]["V"], lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
+            m = near(V[:, 2], 0.66, 0.78) * near(V[:, 2], 0.97, 0.89) * near(np.abs(V[:, 0]), 0.20, 0.10) * near(V[:, 1], 0.10, 0.0)
+            self.sat = self._even(np.where(m > 1e-3, m, 0), SEAT_LEFT)
+        x = x.copy()
+        x[self.sat[0]] = self._drawn(self.sat, x)
+        return x
 
 
 IRON = ((0.28, 0.50), (1.15, 1.45))      # the step across the right upper arm as they let go: when it is ironed out and when no more, in seconds from LET_GO
 IRON_LEFT = 0.014      # how much the folds there keep of themselves (0.03: more, 0.005: a tube)
+SEAT_LEFT = 0.10            # how much of its own shape the seat keeps where it is drawn even (Folds.seat)
 
 # the lamp and the walk on their own (not through act) borrow the folds of the film's own ending
 FOLD = {"lamp": lambda x: ("end", LAMP_AT - PRESS + x * LAMP_TIME), "walk0": lambda x: ("end", _when(x * WALK0)), "walk": lambda x: ("end", _when(WALK0 + 2 * STEP * (1 + x)))}
