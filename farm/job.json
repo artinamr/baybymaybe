@@ -1,9 +1,9 @@
 {
- "id": "ck3",
- "shards": 3,
+ "id": "ck4",
+ "shards": 1,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/ck3.txt",
- "most": 3
+ "args": "times=94.883333,94.9,95.966667,95.983333,96.0 w=1920 ss=1 spp=14 plates=1",
+ "most": 1
 }
