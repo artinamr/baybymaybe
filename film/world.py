@@ -76,7 +76,7 @@ BOARD = [
     (121.0, "ONCE", 1),
     (129.4, "PAID", 1),
     (132.4, "", 1),
-    (143.6, "    6:02 PM   ", 1),            # (seen from 152.9 on, as they walk out: two minutes later, as the reply in the bubble has it)
+    (143.6, "    6:00 PM   ", 1),
 ]
 
 

@@ -284,9 +284,9 @@ def say():
     s.save("say-night.png")
     soften(s, "say-night-soft.png")
 
-    # 6:02pm: the day is done, and this one is answered all the same. Set large: it is read from the far end of the hall.
+    # 6:00pm, as the big clock has it: the day is done, and this one is answered in the very minute they stop. Set large: it is read from the far end of the hall.
     s = Sheet(W, H, SAY["ppm"])
-    s.text(M, 1.875, "6:02pm", 0.190, TMED, -0.006)
+    s.text(M, 1.875, "6:00pm", 0.190, TMED, -0.006)
     for i, t in enumerate(EVENING):
         s.text(M, 1.430 - i * 0.425, t, 0.350, SEMI, -0.022)
     s.save("say-evening.png")
