@@ -1,9 +1,9 @@
 {
- "id": "da5",
+ "id": "da6",
  "shards": 1,
  "os": [
   "windows-11-arm"
  ],
- "args": "times=129.783 w=1440 spp=40",
+ "args": "times=118.3 w=1440 spp=40",
  "most": 1
 }
