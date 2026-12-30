@@ -1881,11 +1881,11 @@ class NewLine:
             m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=1.0, glow=v, white=g * wake * (OWN + (0.01 - OWN) * night))
 
         # The button, and the light that goes from it. (It is only there from the night on until the last sheet is done.)
-        up = _s5(t, 116.4, 117.6) * (1 - _s5(t, 132.0, 133.2))
+        up = float(_s5(t, 116.4, 117.6) * (1 - _s5(t, 132.0, 133.2)))
         self.send_e.location.z = -1.25 * (1 - up)
         for o in self.send_e.children:
             o.hide_render = up <= 0
-        head, tail = pulse(t)
+        head, tail = (float(q) for q in pulse(t))
         u = t - B["send"]
         press = math.exp(-((u / 0.10) ** 2))
         given = ss(B["send"] - 0.04, B["send"] + 0.05) * (1 - ss(B["send"] + 0.12, B["send"] + 0.75))
