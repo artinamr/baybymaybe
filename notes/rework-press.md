@@ -1,6 +1,33 @@
-# The three presses (A), and the 53 who leave (C): where it stands (30 December, 14:15)
+# The three presses (A), and the 53 who leave (C)
 
-Next, in this order:
-1. Look at pr3 (the new route, every 0.25 s) in motion and with the words on it (tools/words.py, tools/wordlight.py): the plate at press 1, the standpoint at press 2 (13.74, -3.08, 2.33), the way out past INVOICE at 57.0 to 57.7; compare its 73.0 with the old film's 04380.
-2. Correct, strip again, then the rests (47.4, 51.0, 54.2, 56.25) and the blows at w=1440 spp=40 plates=1; tell the coordinator the commit.
-3. C: Sam's queue from the lip of the tray (try=camc:1), the names dealt by tools/names.py; nothing after 27.5 s may change.
+## A. The three presses: done
+
+**What one sees now.** Past the owner at the wheel (44.2), to the front of press 1, square and calm: the sign "1", the plate SPREADSHEET, the first blow whole, Sam's card under it (rest 47.4). Along with the card, down to the height of the belt: press 2 near, from its right (rest 51.0). Press 3 from the front, nearest of all: Invoice (rest 54.2), PAID (55.25, rest 56.25). Then straight back and out, INVOICE, the belt that climbs away. No works hang across the picture; Sam's tile is never nearer than 1.36 m; between the machines the picture moves at most one width a second, for a moment 1.2 on the way out (56.9).
+
+**What the machines do.** Each die is lifted slowly and falls by its own weight, like a drop stamp; the lens feels every blow (two knocks, 8 and 4.3 a second, gone after a third of a second); Sam's edge lights up under the die; the hall's lamps tremble on their flexes; dust comes down; the owner's pull ends with every blow. The rims of the little hand wheels are black japan here instead of polished steel, because they pass behind words.
+
+**The seconds that are different from the film of 28 December**
+- the camera: 43.08 to 58.6
+- the presses themselves (the windows' light in the enamel, dies, lamps, dust): 42.4 to 58.5; after 59.0 not one of their numbers is different (compared at twelve moments up to 107)
+- the hand wheels' rims: 43.4 to 58.35 (they turn black and back to steel while none of them is in the picture)
+- the hall's lamps trembling: 46.75 to 58.4
+- the owner's hands on the wheel (`HAUL` in person.py): 22 to 69, but in that time the owner is in the picture only from 43.9 to 44.9
+
+**Event times moved: none.** Strikes 46.75, 50.25, 53.75, 55.25, the line's stops and the words' windows are what they were. For the ear, if anybody wants it: a die starts to fall 0.47 s before its blow and is up again 0.9 s after it (press 3 comes down for PAID from 54.81).
+
+**To be made again for the player**: the camera (`tools/meta.py`) and the moves, 43.0 to 58.6. The camera's list has a key every 0.05 s; that is too coarse for the knocks, so from each strike to 0.7 s after it it wants one for every picture (1/60 s).
+
+**Checked**
+- Words (tools/wordlight.py, on pr4 and on the rests): the white of the words against what is behind it is at least 9.4 to 1 at presses 1 and 2. Two places are lower and stay: 4.9 to 1 at 54.2 (press 3's left rack, grey steel, behind "oice."), and 4.0 to 1 for a third of a second around 57.25, where the plate INVOICE goes past behind "paid." on the way out. To miss it the lens would have to rush (12 m/s2 and more, 30 degrees a second).
+- The sign "1": its left edge is at 0.395 of the width or further right from 46.0 until the words have gone (0.389 in their last picture); the words end at 0.348.
+- Jumps (tools/jolts.py, 43 to 59, in pr6): only the blows and what they shake; the old drum going past at 43.4, softer than it was (21 pixels instead of 27); one shoe of the climbing belt at the picture's edge at 58.35. Nothing comes or goes in the picture.
+- Every joint of the three machines at 3,836 moments: closed to 0.37 mm.
+- 73.0 s drawn again (pr3): the same picture as the old one.
+
+**Pictures**: `C:/Nerodyn/story-film/farm/pr3` (the whole sequence, four a second), `pr4` (45.25 to 53.25 after the last changes), `pr5` (the four rests at final size; developed in `pr5/dev`), `pr6` (the lists of jumps).
+
+**Other people's files changed for A**: film/world.py (`trembling`, the lamps' swing, `PR.edge_light(t)`), film/person.py (`HAUL`, `HAUL_FOR`), film/camera.py (the keys 44.2 to 57.15, `shock`).
+
+## C. The 53 who leave: in the making
+
+The new route is in film/camera.py behind `try=camc:1`; without it the film is what it was. The names are dealt by `tools/names.py` into film/data/seats.json; as long as that file is not there, the queue keeps the old names.
