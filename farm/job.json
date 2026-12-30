@@ -1,9 +1,9 @@
 {
- "id": "pr27",
- "shards": 4,
+ "id": "pr28",
+ "shards": 3,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=startest set=9",
- "most": 4
+ "args": "table=film/c3.txt",
+ "most": 3
 }
