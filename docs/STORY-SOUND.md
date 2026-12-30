@@ -35,6 +35,12 @@ wheel". So does its music:
   What happens in the picture sounds when it is seen, in notes that are at home
   in every chord it may fall on.
 
+**The white half is calm.** The owner's rule for it: something in the middle,
+where not everything is trying to get attention, and mostly subtle. So by day one
+thing leads at a time, and it is the piano, which speaks for the business. Under it
+a line of one note a second, soft strings, and room round all of them. The night is
+as strong as it ever was.
+
 **Sam's four notes** are in all of it. By night D F A E, which does not come
 home; by day D F# A D, which does.
 
@@ -45,12 +51,13 @@ home; by day D F# A D, which does.
 | 68.8 to 75.5 s, the person at the wheel | one low string, alone: tired |
 | Six seconds after day has broken | the piano, alone, in major |
 | 98 s, the page opens | the harp, one to a bar |
-| 118 to 131 s, entered once | the harp's own figure: what was typed is now the line's |
-| 120.95, 124.35, 127.75 s, each sheet fills | plucked, all four in a sixth of a second |
-| 132.7 s, five stars | vibraphone, chimes and china, and one more on top |
+| 118.5 to 131 s, entered once | the harp's own figure: what was typed is now the line's |
+| 120.95, 123.7, 127.75 s, each sheet fills | plucked, all four in a sixth of a second |
+| 132.7 s, five stars | the vibraphone, and one more on top |
 | winter in the tree | the piano far away, one to a month, in minor for the last time |
-| 143 to 150 s, six o'clock | the top of the strings' chorale |
-| 154.5 s, the end | the piano, very softly: and it is home |
+| 143 to 151 s, six o'clock | the piano, on top of the strings |
+| 118.0, 125.55, 147.1 and 150.0 s, a hand | whatever it touches: the card D, the button F#, the laptop's lid A, the lamp D |
+| 153.3 s to the end | the first two answer an evening's enquiry when nobody is there any more; the other two come by themselves: and it is home |
 
 ## The score, by night
 
@@ -83,34 +90,45 @@ a part goes on from the bar named in the last column.
 | From | Part | Low notes, a bar each | Over them | Goes on at |
 | --- | --- | --- | --- | --- |
 | 90.9 | Day breaks | D | One stroke: bass drum, cymbal, a deep bell, piano, harp. It falls away, and a chord comes up out of it: two contrabasses, cellos, a horn, violas, violins, fullest two seconds later, as its raised fourth, G#, goes up to A. When it has all but died away the piano is alone: `D5 F#5`, `A5 D6`. At the eighth bar the line begins. | 8 |
-| 98 | The page opens | D E F# G, B C# D E | The bass climbs as by night it sank. The line's figure (below), cellos in the tenor, and Sam's four on the harp. | 5 |
-| 108 | A reply in one minute | G A B D G | A violin alone: `D5 B4`, `C#5 E5`, `D5 F#5`, `A5`, `F#5 E5`. | 1 |
+| 98 | The page opens | D E F# G, B C# D E | The bass climbs as by night it sank. Over it the line's figure (below), a note a second; under it cellos on one bow, root and tenor. In the first four bars Sam's four, on the harp. | 5 |
+| 108 | A reply in one minute | G A B D G G | The first bar is the message's own: only soft cellos. Then the piano, a line by itself, `C#5 E5`, `D5 F#5`, `A5`, `F#5 E5`, `D5 B4`; one violin goes with it like a shadow. | 2 |
 | 113.6 | 3:12 am | D A G D | The same music, asleep: single low notes of a piano far away, a clock, a bow on the vibraphone, a finger round a glass. | 1 |
-| 118 | Entered once | D D, D C# B A, G F# E A, D | The low notes go down the whole scale and come home. The harp has the four typed notes. Violas, and a violin an octave higher, sing the longest tune of the film: `F# E`, `G F# E`, `A`, `F# D`, `E D`, `F# B`, `A G F#`, `E`, `D`. | 1 |
-| 131 | Five stars | G, E, A | Warm and wide: strings and harp. | 3 |
+| 118.5 | Entered once | D D, D C# B A, G F# E A, D | It begins when the hand has let go of the card. The low notes go down the whole scale and come home. The harp has the four typed notes, softly. The piano has the longest tune of the film, and the violas go with it an octave lower: `F# E`, `G F# E`, `A`, `F# D`, `E D`, `F# B`, `A G F#`, `E`, `D`. | 1 |
+| 131 | Five stars | G, E, A | Soft strings, three notes of the harp: nothing in front but the stars. | 3 |
 | 135 | The year | G, E, D, A | One season each (below). | |
 | 139.2 | A year on | D B G A | The line as it was. | 1 |
-| 143 | Six o'clock | D F# G A D | A chorale for strings: `D5 F#5 A5 A5 D6` on top, whole. Then the harp. | 6 |
-| 150.4 | The lamp is out | D G D | Once more on the piano: `D5 F#5`, `A5`, `D6`. After it, only the sea. | |
+| 143 | Six o'clock | D F# G A D | Strings, four voices and a bass, softly; on top of them the piano has `D5`, `F#5`, `A5`, a rest, `D6`. Then the harp. | 6 |
+| 150.4 | The lamp is out | | Nothing plays. There is the light, the door, and the sea. | |
+| 154.25 | The end | G D | On the piano, after the evening's reply (below): `A5`, `D6`. After it, only the sea. | |
 
-**The line's own figure** is three soft notes of the vibraphone and a gap, and
-in the gap a cup rings, tuned; in every other bar the gap comes sooner. With
-the cellos' tenor, all seven notes of D major go by in a few bars:
+**The line's own figure** is a note of the vibraphone every second, one over the
+bar's low note and one by itself, with nothing between them. The second is one of
+two, turn about. With the cellos' tenor, all seven notes of D major go by in a few
+bars:
 
 | Low note | D | E | F# | G | A | B | C# |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Tenor | A3 | B3 | C#4 | B3 | C#4 | B3 | A3 |
-| Figure | A4 F#5 E5 | B4 F#5 E5 | C#5 F#5 E5 | B4 F#5 D5 | B4 E5 C#5 | B4 F#5 C#5 | A4 E5 C#5 |
-| Cups | A6 D7 | B6 E7 | A6 F#7 | B6 D7 | A6 E7 | B6 F#7 | A6 E7 |
+| Figure | A4, then F#5 or E5 | B4, F#5 or E5 | C#5, F#5 or E5 | B4, F#5 or D5 | B4, E5 or C#5 | B4, F#5 or C#5 | A4, E5 or C#5 |
+
+**One hand, four times.** By night a whole body against a wheel; by day a hand is
+laid on something, and that is all: the same small sound each time, close by, with
+felt over it, and under it the note of what it touches. The card at 118.0 (its china
+rings at D), the round button at 125.55 (it gives at F#, and comes up again a
+quarter of a second later), the laptop's lid at 147.1 (A), the lamp's cord at 150.0
+(D). The first three are softer than the line's own beat; the checks see to that.
+
+**An evening's enquiry is answered** at 153.3 and 154.1, when the person is on the
+way out of the door: two quiet keys, D5 and F#5, as the reply comes up in the bubble.
+The other two of Sam's notes come after them on the day's own clock. So the last
+phrase of the film is begun by the business and ends by itself.
 
 **The year** goes by the months of the tree, not by seconds. Summer: warm
 strings over G, cicadas. Autumn: cellos and violas over E, wind, the first
 rain. Winter: the piano alone, in D minor; rain and a low wind. Spring, over A:
-a flute (E, G, A) and the harp, leaves blowing from the left to the right, a
-riroriro, a tui. Summer again: D. A chime for each month goes down into the
-winter and up again: `D6 B5 A5 G5 E5 D5 F5 A5 E5 G5 A5`, and D6 with F#6.
-Under it runs the china of the line's other tiles, turning round once with
-other names.
+a flute (E, G, A), leaves blowing from the left to the right, a riroriro, a tui.
+Summer again: D, with D6 and F#6 on the chimes. Under it runs the china of the
+line's other tiles, turning round once with other names.
 
 **What happens in the picture** by day is played over all this at its own
 moment:
@@ -119,13 +137,20 @@ moment:
   them a touch of tuned china, an octave or two up: so it is heard, whatever the
   line is playing just then.
 - "Sent": the harp runs up E F# A B, which are at home over every chord of the
-  day. A finger's tap. The stamps on the sheets: china.
-- A bell on the vibraphone for everybody who stays (B, E or F#), on the next
-  half of a beat.
+  day. A finger's tap. The stamps on the sheets: a tap and a touch of china, both with
+  the top taken off them.
+- Five stars: the vibraphone alone, each a little stronger than the one before.
+- A bell on the vibraphone, very softly, for everybody who stays (B, E or F#), on the
+  next half of a beat.
 - The reminder and the booking: the climb of the night's ramp, in major, and
   this time its last note comes: D E F# G A B C# **D**.
 - The last sun: a chord that swells with the light, D A D F# B E A from the horn
-  up to the violins. The lamp's cord, the great door, the sea.
+  up to the violins. The great door, the sea.
+- Whatever turns over by day (the clock's flaps, the sheets') is at least 4 dB softer
+  than the same thing by night (`QUIETER`, audio.ts).
+
+Two things in the picture have no sound, on purpose: the glass tray that comes down in
+the night, and the fresh oil on the timber.
 
 One thing the brief had otherwise: **the new line does not carry a tile a
 second everywhere.** By its own table it carries about 0.8 a second between 98
@@ -189,15 +214,17 @@ notes is a keyboard. So:
 - Nobody is quite together: each begins up to 15 ms before its moment or after
   it, and lies up to 3 cents beside its note, which is little enough that two on
   the same note don't beat.
-- Where somebody sings a tune, all that is bowed or blown has its notes where a
-  singer in D would have them, halfway to a row of pure fifths (`SUNG`: C# 5
-  cents up, F# 4). All of it, or the tune would rub on what lies under it.
+- By day they don't have the tunes, they go with them (`shadow`): they come in after
+  the piano's key, on one bow, at the piano's own pitch, and have nearly gone before
+  the next.
 
 How far that goes is measured below, against a real orchestra.
 
 **The desk** (`DESK`) says for each seat where it is from left to right, how
 much of the hall is in it, and its level. Things stand where the picture has
 them, from left to right; a few far off (nearly all hall), and one close by.
+Two seats are for the day: `soft`, for what is tapped and stamped, has nothing over
+3.2 kHz, and `felt`, for the hand, nothing over 2.4 and next to no hall.
 Everything meets in one fader, then a
 limiter that only the loudest moments reach, then a soft edge: straight up to
 0.62, and never over 0.84.
@@ -265,44 +292,68 @@ By `tools/qa/film-sound.mjs` and `tools/sound/*.py`, on 30 December 2026, on the
 packs as the browser decodes them and on whole renderings of the film.
 
 **In every way of going through it** (`film-sound.mjs --how`): no check fails.
+(With the new resting place at 118.3 s and the quote's sheet that fills from 123.7:
+see "To wire up".)
 
 | | Seconds | Notes and things | Voices at most | Loudness | Highest peak |
 | --- | --- | --- | --- | --- | --- |
-| By itself, holds and all (`played`) | 313 | 1,936 | 37 | -21.0 LUFS | -2.2 dB |
-| At the film's own pace (`pace`) | 164 | 1,696 | 40 | -20.4 | -2.3 |
-| Scrolled 2.6 times as fast (`fast`) | 85 | 1,312 | 57 | -20.1 | -2.3 |
-| Stopped five seconds at every rest (`stops`) | 368 | 1,979 | 37 | -21.2 | -2.3 |
-| There and back (`back`) | 66 | 860 | 45 | -19.3 | -2.3 |
-| Jumped about, off and on again (`jumps`) | 36 | 384 | 47 | -21.3 | -3.9 |
-| Before any recording has come (`--bare`) | 164 | 1,696 | 29 | -22.6 | -2.9 |
+| By itself, holds and all (`played`) | 316 | 1,821 | 37 | -22.6 LUFS | -2.7 dB |
+| At the film's own pace (`pace`) | 164 | 1,596 | 40 | -21.6 | -2.3 |
+| Scrolled 2.6 times as fast (`fast`) | 85 | 1,264 | 51 | -20.9 | -2.3 |
+| Stopped five seconds at every rest (`stops`) | 373 | 1,852 | 37 | -22.8 | -2.8 |
+| There and back (`back`) | 66 | 837 | 44 | -19.4 | -2.4 |
+| Jumped about, off and on again (`jumps`) | 36 | 366 | 38 | -22.7 | -3.9 |
+| Before any recording has come (`--bare`) | 164 | 1,596 | 29 | -23.8 | -2.9 |
 
-(ffmpeg's `ebur128` says of the first: -21.0 LUFS, true peak -2.2 dB, a range of
-16.4 LU.)
+(ffmpeg's `ebur128` says of the first: -22.6 LUFS, true peak -2.6 dB, a range of
+14.6 LU. It was -21.0 before the white half was thinned; the night has not changed.)
 
 - No more than forty voices count at once: when there are more, whatever can be
   heard least goes first, in a seventh of a second. So hurried there are a few
   more for a moment, on their way out.
-- All 89 events of the picture are heard over the music at their moment, the
-  faintest 3.6 dB over what it comes out of (3.8 at the film's pace).
-- The silence is one: -123 dB or less.
+- All 94 events of the picture are heard over the music at their moment, the
+  faintest 3.5 dB over what it comes out of (4.2 at the film's pace).
+- The three touches of the hand that are made of this sound are 7, 2 and 4 dB under
+  the line's own beat.
+- The silence is one: -126 dB or less.
 - By night, wherever the film stands, the music dies away to between -39 and
   -43 dB, the hall's breath. By day it plays on at every rest.
 - The morning outside, over the presses, is there and no more: 4 dB over the
   night's breath round 700 Hz where the film stands, and -48 dB.
 - Backwards through the presses: 38 notes for 38, in the same order from the
   end, 6 dB softer.
-- Fourteen seconds after the end nothing is left (-84 dB).
+- Fourteen seconds after the end nothing is left (-88 dB).
 - With other dice (`--seed`: how the frames fall) it is the same but for a few
-  notes: 1,675 to 1,696 of them, never more than 40 voices, the same loudness.
+  notes, and as loud.
 
 **How loud, scene by scene**, as it plays by itself (LUFS; the second figure is
 its loudest 0.4 s): the way in -26 / -24, one business -26 / -21, the slow page
 -21 / -15, the shutter -20 / -16, the in-tray -22 / -17, the presses -23 / -15,
 the ramp -23 / -19, the wheel -24 / -19, it runs down -24 / -20, the storm
--20 / -14, **day breaks -18 / -12**, the page opens -22 / -17, a reply -21 / -18,
-asleep -27 / -22, entered once -20 / -14, five stars -19 / -15, the year
--18 / -15, booked again -21 / -16, six o'clock -20 / -16, the door -21 / -14, the
-end -27 / -24. In one channel (a phone) no scene loses more than 0.8 dB.
+-20 / -14, **day breaks -18 / -12**, the page opens -25 / -21, a reply -22 / -20,
+asleep -27 / -23, entered once -24 / -21, five stars -23 / -20, the year
+-21 / -17, booked again -24 / -19, six o'clock -22 / -20, the door -23 / -18, the
+end -29 / -26. In one channel (a phone) no scene loses more than 1.1 dB.
+
+**The white half, before and after it was thinned** (the same clock but for the
+new resting place). A layer is one instrument, or one kind of thing; it leads when
+it is 3 dB or more over the next. The last column: moments that rise more than 7 dB
+over the second before them, which is what makes one look up.
+
+| | Loudness, LUFS | Layers heard at once | One thing leads, of the time | Sudden moments |
+| --- | --- | --- | --- | --- |
+| The page opens | -21.9, now -24.9 | 3.9, now 3.0 | 24 %, now 29 | 7, now 1 |
+| A reply | -20.5, -22.3 | 4.1, 2.9 | 33, 74 | 0, 0 |
+| 3:12 am | -27.1, -27.6 | 2.6, 2.5 | 65, 58 | 1, 2 |
+| Entered once | -19.6, -23.7 | 4.2, 3.9 | 26, 41 | 6, 1 |
+| Five stars | -19.5, -22.8 | 4.0, 3.6 | 40, 46 | 1, 0 |
+| The year | -18.1, -20.7 | 2.6, 2.3 | 65, 58 | 0, 0 |
+| A year on | -21.3, -23.7 | 3.4, 3.1 | 65, 47 | 1, 0 |
+| Six o'clock | -19.2, -21.8 | 2.4, 2.3 | 33, 84 | 0, 0 |
+| The door, the end | -18.8 and -25.3, -22.8 and -25.8 | 2.1, 1.9 | 59, 79 | 1, 1 |
+
+(On the platform the stamps, the filling sheets and the messages still take turns with
+the tune: that is what happens there.)
 
 **Day breaks: a swell, not a wall.** (Level in tenths of a second, LUFS.) The
 storm is at -13.4 at its height (90.65); for a fifth of a second only the hall is
@@ -318,23 +369,24 @@ voices and stood within 3 dB for four seconds.)
   cents out on average, none further than 4.1. (But for one plucked B flat of
   the contrabass, 8.2 by one of the two ways: its own first two partials lie 19
   cents apart, so it is set between them.) Where two hold the same note, or an
-  octave, 75 pairs, the fastest beat is 0.56 Hz.
+  octave, 82 pairs, the fastest beat is 0.91 Hz: the piano and the violas on F#.
 - *No loops.* 60 held notes go round over two stretches in an order that is not
   the same for long. How like itself a note is after any time: 0.50 on average,
   0.80 at most (a plain loop: 1.0). At its joins its level is never more than
   1.8 dB off.
-- *No machine.* Of 1,936 touches 720 come from the recording that was played at
-  the same pitch less than two seconds before. All but 23 of those differ in
-  pitch, level or brightness, and the 23 are flaps, a clock's ticks and one
+- *No machine.* Of 1,821 touches 709 come from the recording that was played at
+  the same pitch less than two seconds before. All but 27 of those differ in
+  pitch, level or brightness, and the 27 are flaps, a clock's ticks and one
   tooth of the ratchet: no note is among them.
-- *No clicks.* 53 bursts above 17 kHz, 51 of them where something is struck; the
-  other two come within a fifth of a second of it, 25 and 37 dB under what is
-  heard there. 432 notes are let go, none in less than 60 ms.
+- *No clicks.* 43 bursts above 17 kHz, 42 of them where something is struck; the
+  other is the lamp's cord itself, which clicks a second time as it goes back. 398
+  notes are let go, none in less than 60 ms.
 - *Balance.* From 100 Hz to 8 kHz, by thirds of an octave, the night lies within
-  4.3 dB of a slope of -4.5 dB an octave, and the day within 4.8 (its strongest
-  third is that of F# and A; at the film's own pace 5.6). Between 2 and 5 kHz
-  nothing sticks out (1.3 dB at most by night, 0.8 by day). In one channel
-  nothing loses more than 1.1 dB.
+  4.3 dB of a slope of -4.5 dB an octave. The day lies within 6: strongest between
+  600 and 800 Hz, where the piano has its tune, and 5 dB under the line at 8 kHz,
+  because little in it is bright any more. Between 2 and 5 kHz nothing sticks out
+  (1.3 dB at most by night, 0.4 by day). In one channel nothing loses more than
+  1.1 dB.
 - *On a laptop's own speakers* (nothing below 180 Hz): of 59 low notes of the
   night, 53 can be read from two of their overtones or more (9 on average). The
   other six are under the fifty-three who fall, from 21 to 24 s.
@@ -347,7 +399,9 @@ voices and stood within 3 dB for four seconds.)
 stretches of Elgar's Serenade, played by the US Army Strings; for measuring only),
 in one and the same way: every half-tone through a filter of its own, and whatever
 stands out there followed from its beginning to its end. Middle values; ours are
-the strings alone, in the reply, on the platform and at six o'clock.
+the strings alone, in the reply, on the platform and at six o'clock, as they were
+when they still had the tunes. (They are the same players now, but they stand behind
+the piano.)
 
 | | The orchestra | Ours at first | Ours now |
 | --- | --- | --- | --- |
@@ -368,7 +422,8 @@ is a phrase: one breath over several notes.
 
 **On a page, in real time** (`live.mjs`, Chrome, on a laptop with a Ryzen 7 5700U;
 the share of one core that the sound's thread needs, on average and, in brackets,
-what 99 of 100 of its little buffers stay under). The old score was measured
+what 99 of 100 of its little buffers stay under). Measured before the white half was
+thinned; it has fewer voices now. The old score was measured
 while the laptop was drawing the film; the new one twice, with next to nothing
 else running and with another browser at work.
 
@@ -397,12 +452,12 @@ outside the repository.
 ## What nobody knows yet
 
 - **How it sounds.** Nobody has heard it. What the pictures and numbers can't
-  say: whether the slow page is unbearable in the right way; whether the day is a
-  little sweet; whether the strings, which now measure like players, sound like
-  them.
+  say: whether the slow page is unbearable in the right way; whether the day is calm or
+  only thin; whether the piano's four notes at the end feel like coming home.
 - The strings are single notes, one strength of each by night and another by day.
-  They have no phrase. What would mend that is a real violin and a real viola for
-  the two tunes, about forty notes: no public-domain library has any.
+  They have no phrase, which is one more reason why the piano has the tunes. What would
+  mend it is a real violin and a real viola for the two tunes, about forty notes: no
+  public-domain library has any.
 - Phones, Safari and Firefox were not tried. Nothing in it is Chrome's alone:
   what only some browsers have has a way round, and it was played as in one that
   has none of it (`--other`): no check fails, and nothing clicks.
@@ -410,32 +465,16 @@ outside the repository.
   it. The hall is the smaller part of that; the rest is the browser's own work with
   twenty to forty voices.
 
-## Still to come
-
-Some scenes of the picture are being rebuilt. When their times stand, these are to
-be heard, too:
-
-- The fifty-three who leave fall close to the lens (20.6 to 25): drier, wider from
-  left to right, a breath of air as they pass.
-- The glass tray that comes down in the night and goes up again in the morning.
-- Three touches: a hand on a card, a hand on a button, the lamp's cord. One motif:
-  the same small sound each time, a palm put down and under it one soft tooth of
-  the wheel's own ratchet, which by night clacks without end; and Sam's notes, one
-  more with each touch: D; D F#; D F# A. The fourth, the D that is home, comes by
-  itself at the end, on the piano.
-- Fresh oil on a timber deck; perhaps a laptop that is closed.
-- One more resting place, and the quote's sheet, which begins to fill a little
-  sooner.
-
 ## Checking it
 
 - `node tools/qa/film-sound.mjs`: plays the whole score into a file at the
-  film's own pace, and says whether each of 89 events is heard over the music at
+  film's own pace, and says whether each of 94 events is heard over the music at
   its moment, whether the silence is one, how many voices, how loud. `--how`:
   `played` (by itself, holds and all), `fast`, `stops`, `back`, `jumps`;
   `--seed 11`: other dice; `--bare`: before any recording has come; `--other`: in a browser without
   AudioWorklet and without what else only some have. `--wav f --notes f.json` keep what
-  was played; `--only "what === 'press'"` plays some of it alone.
+  was played; `--only "what === 'press'"` plays some of it alone. `STORY=folder`
+  before it plays another copy of the site's sources (a new clock, before it is in).
 - `node tools/sound/live.mjs`: the score in a real browser, in real time, to a
   real loudspeaker: how busy the sound's thread is, whether it ever goes without,
   what a frame costs. `--slow 4` makes the page four times slower, `--link`
@@ -455,8 +494,10 @@ be heard, too:
   by day at its beat. Then `film-sound.mjs`, and look at it with `roll.py`.
 - **When something happens in the picture:** `script.ts` or the film's own table,
   as before. The score takes its times from there. Its own are the bars of the
-  night's figure, and two moments that `script.ts` doesn't name: the lost tile's
-  tick (`TIPS`) and the morning outside (`MORNING`), at the top of `music.ts`.
+  night's figure, and what `script.ts` doesn't name, at the top of `music.ts`: the lost
+  tile's tick (`TIPS`), the morning outside (`MORNING`), the hand (`TOUCHES`) and the
+  evening's reply (`LATE`).
+- **How loud the white half is, all of it:** `LIFT` (`music.ts`).
 - **A recording:** `tools/sound/recipe.py`, then `python tools/sound/bank.py`
   (three minutes or more; `--only press,year` cooks only those packs), `check.py`
   and `record.py`. The recordings themselves are not
@@ -565,7 +606,16 @@ the other way round it is a fast-forward, or merges without a conflict. Nobody
 else has touched `audio.ts` or `tools/qa/film-sound.mjs` since this branch began
 (`1446a41`), and **it plays without a line changed anywhere else.**
 
-1. **`docs/STORY.md`, "The sound (`audio.ts`)"** still tells of the old score.
+1. **Two times that are agreed and not in the page's clock yet.** Everything above was
+   measured with them; without them it plays, too, and no check fails.
+   - `components/story/timeline.ts`, `STOPS`: a new resting place at 118.3 s, after
+     `[21.17, 3.8],`: `[21.517, 2.4],` (the hand on the card).
+   - `components/story/film/script.ts`, `nFill`: its second time, 124.35, becomes
+     `123.7` (the quote's sheet is printed from 123.6).
+   - The hand (118.0, 125.55, 147.1) and the evening's reply (153.3, 154.1) stand in
+     `music.ts` as `TOUCHES` and `LATE`. If the picture's times move, move them there,
+     or into `SECONDS`.
+2. **`docs/STORY.md`, "The sound (`audio.ts`)"** still tells of the old score.
    Put this in place of all of it, up to "Rules the film keeps":
 
    > ## The sound
@@ -578,7 +628,7 @@ else has touched `audio.ts` or `tools/qa/film-sound.mjs` since this branch began
    In the same file, "The player" names `audio.ts` as the score: it is now
    `audio.ts`, `band.ts`, `music.ts`, `room.ts` and `bank.ts`. And "Checking it"
    may give `film-sound.mjs` its `--how played|pace|fast|stops|back|jumps`.
-2. **A head start for the recordings** (worth having: on a slow line the first
+3. **A head start for the recordings** (worth having: on a slow line the first
    lamps play with the real harp). `Score.early()` fetches the first pack before
    the click. In `run.ts`, among the other `events.on(...)`:
 
@@ -592,14 +642,13 @@ else has touched `audio.ts` or `tools/qa/film-sound.mjs` since this branch began
    onPointerEnter={() => events.emit("near")}
    onFocus={() => events.emit("near")}
    ```
-3. **Credits** (the recordings are all CC0, so nothing is owed; it is a courtesy,
+4. **Credits** (the recordings are all CC0, so nothing is owed; it is a courtesy,
    and proof): a quiet link to `/story/sound/recordings.txt` where the transcript
    ends.
-4. **For whoever changes the film's length or cuts:** the wheel's figure, the
+5. **For whoever changes the film's length or cuts:** the wheel's figure, the
    strings and the parts of the day stand at seconds of the film in `music.ts`;
    everything that is an event comes from `SECONDS`, `COUNTS` and `UNDO`
-   (`script.ts`) and from the beats of `tally.ts`. `TIPS` and `MORNING` (`music.ts`)
-   are the lost tile's tick and the morning over the presses: they may move into
-   `SECONDS`. Run `film-sound.mjs` after it.
-5. **`hall.js`** needs a secure page (https, or localhost) as every AudioWorklet
+   (`script.ts`), from the beats of `tally.ts` and from the four tables at the top of
+   `music.ts`. Run `film-sound.mjs` after it.
+6. **`hall.js`** needs a secure page (https, or localhost) as every AudioWorklet
    does. Elsewhere the browser's own node plays the echo, at six times the cost.
