@@ -30,6 +30,8 @@ export class Clock {
   private touching = false;
   private offs: (() => void)[] = [];
   private top = 0;
+  private measured = false;
+  private mark: { el: Element; y: number; t: number } | null = null;
   onTap: ((x: number, y: number) => void) | null = null;
 
   start(canvas: HTMLElement) {
@@ -58,6 +60,8 @@ export class Clock {
       if (t && (t.closest("input, textarea, select, dialog") || t.isContentEditable)) return;
       const next = ["ArrowDown", "ArrowRight", "PageDown"].includes(e.key) || (e.key === " " && !t?.closest("button, a"));
       const prev = ["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key);
+      // At the film's end the keys that go on are the page's own.
+      if (this.P > FILM_LEN - 0.05 && (next || e.key === "End")) return;
       if (next || prev) {
         e.preventDefault();
         touched();
@@ -97,7 +101,19 @@ export class Clock {
       this.drag = null;
       if (d && !d.moved && performance.now() - d.t < 350) this.onTap?.(e.clientX, e.clientY);
     };
-    const resize = () => this.measure();
+    // A window that changes its size keeps the film where it was; past the film, what stands at its top.
+    const resize = () => {
+      const { P, mark } = this;
+      const { vh } = film;
+      const from = lenis.scroll;
+      this.measure();
+      const moved = mark ? mark.el.getBoundingClientRect().top + window.scrollY - mark.y : P * (film.vh - vh);
+      if (Math.abs(moved) < 1) return;
+      this.mark = null;
+      this.gliding = false;
+      lenis.resize();
+      lenis.scrollTo(from + moved, { immediate: true, force: true });
+    };
     window.addEventListener("wheel", wheel, { passive: true });
     window.addEventListener("touchstart", touch, { passive: true });
     window.addEventListener("touchend", touchEnd, { passive: true });
@@ -125,8 +141,9 @@ export class Clock {
   measure() {
     const vw = window.innerWidth;
     // Keep the height steady while a phone's toolbars come and go.
-    if (vw !== film.vw || Math.abs(window.innerHeight - film.vh) > 120 || !this.top) film.vh = window.innerHeight;
+    if (vw !== film.vw || Math.abs(window.innerHeight - film.vh) > 120 || !this.measured) film.vh = window.innerHeight;
     film.vw = vw;
+    this.measured = true;
     const track = document.querySelector<HTMLElement>(".st-track");
     if (track) {
       track.style.setProperty("--st-vh", `${film.vh}px`);
@@ -147,6 +164,11 @@ export class Clock {
   /** Once per frame. */
   update(dt: number, time: number) {
     const lenis = this.lenis;
+    // (A link pressed while the page was still on its way has taken it elsewhere: it stays there.)
+    if (lenis && Math.abs(window.scrollY - lenis.scroll) > film.vh) {
+      this.gliding = false;
+      lenis.scrollTo(window.scrollY, { immediate: true, force: true });
+    }
     if (lenis) lenis.raf(time);
     const scrollY = lenis ? lenis.scroll : window.scrollY;
     this.P = Math.max(0, (scrollY - this.top) / film.vh);
@@ -190,18 +212,26 @@ export class Clock {
     // The page keeps a short lead on the film: scroll on past it and the page
     // is held there, so the film never has a long way to catch up when you
     // stop (a finger on the screen scrolls natively; the lead is kept after).
-    if (lenis && !this.gliding && !film.playing && !this.touching) {
+    // Past the film's end the page is free: the offer, the words, the form.
+    // (Near it the lead is short on the way down only: the offer waits for the picture.)
+    if (lenis && !this.gliding && !film.playing && !this.touching && this.P < FILM_LEN) {
       const lead = Math.min(1.0, Math.max(0.12, FILM_LEN - 0.7 - this.Ps));
       if (this.P > this.Ps + lead) {
         this.P = this.Ps + lead;
         lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
-      } else if (this.P < this.Ps - lead) {
-        this.P = this.Ps - lead;
+      } else if (this.P < this.Ps - 1.0) {
+        this.P = this.Ps - 1.0;
         lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
       }
     }
     film.P = this.P;
     film.Ps = this.Ps;
+    // Past the film, twice a second: what stands at the top of the window, and where on the page (for a change of size).
+    if (this.P < FILM_LEN + 0.5) this.mark = null;
+    else if (!this.mark || now - this.mark.t > 500) {
+      const el = document.elementFromPoint(window.innerWidth / 2, 120);
+      this.mark = el && { el, y: el.getBoundingClientRect().top + window.scrollY, t: now };
+    }
   }
 
   /**
@@ -299,6 +329,8 @@ export class Clock {
   private play_(now: number) {
     const a = this.auto!;
     const lenis = this.lenis!;
+    // (A link pressed while it plays has taken the page past its end.)
+    if (this.P > FILM_LEN + 0.2) return this.pause();
     if (a.phase === "hold") {
       if (now < a.until) return;
       let to = FILM_LEN;
