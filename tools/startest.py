@@ -32,6 +32,10 @@ JOBS = [(51.0, "cure", "tile"), (54.2, "cure", "tile"), (47.4, "cure", "tile"),
         (23.0, "clean", 1440), (140.3, "as", "tile"), (59.0, "as", "tile"),
         (23.0, "as", 1440), (140.3, "new", "tile")]
 WHOLE = {1: "w=640 spp=14 times=47.4,50.6,51.0,54.2,56.25 tag=_whole", 2: "w=1440 spp=40 times=51.0 tag=_big"}       # (and whole pictures, by shot.py itself)
+if A.get("set") == "2":        # the seconds of the presses, with and without the other tiles in the list of lamps (which comes first changes about: the first one of a moment also pays for the scene)
+    JOBS = [(38.6, "cure", 1440), (43.0, "clean", 1440), (38.6, "clean", 1440), (43.0, "cure", 1440), (47.4, "clean", 1440), (51.0, "cure", 1440),
+            (47.4, "cure", 1440), (51.0, "clean", 1440), (59.0, "cure", 1440), (56.25, "clean", 1440), (59.0, "clean", 1440), (56.25, "cure", 1440)]
+    WHOLE = {}
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
 t0 = time.time()

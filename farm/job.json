@@ -1,9 +1,9 @@
 {
- "id": "pr14",
- "shards": 3,
+ "id": "pr15",
+ "shards": 2,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=startest try=camc:1",
- "most": 3
+ "args": "tool=startest set=2",
+ "most": 2
 }
