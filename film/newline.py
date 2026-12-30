@@ -141,9 +141,10 @@ def s_at(x):
 # tail points at him and at nobody else; brisk through the night, unhurried past the sheets.
 _V = [(95.4, 0.0), (98.3, 1.28), (106.0, 1.28), (107.3, 2.063), (107.8, 2.063), (110.0, 0.11), (113.8, 0.11), (115.0, 1.85), (131.0, 1.85), (132.6, 0.055), (141.7, 0.045), (143.4, 1.10),
       (151.9, 1.10), (153.0, 0.05), (155.6, 0.05), (157.0, 1.10), (400.0, 1.10)]      # (at six it all but stands: Nina's tile is under the bubble's point)
-# In the night he is out of the picture, and there he goes four places on, so that he is at the
-# first sheet in time and the line need not race for it. Someone else has the place he left.
-SKIP, AHEAD = 114.75, 4
+# Through the night he keeps his place, behind Aroha. As the hand lies on her card the whole line is above the picture
+# (from 117.0 to 119.0), and there he goes four places on, so that he is at the first sheet in time and the line need not
+# race for it. Someone else has the place he left. (At 114.75, as it was, he stood at the picture's left edge.)
+SKIP, AHEAD = 117.9, 4
 # Aroha has the place before his. The one kept for her when a person has answered is four behind it.
 HOME = -4
 PAST = (117.0, 132.6)                # between these the sheets set the pace (below)
@@ -1618,10 +1619,13 @@ class NewLine:
         self.ttone = 0.45 + 0.5 * rng.random(n)
         self.line = L.Copies("nl.jobs", TL.mesh("job", [ch]), n, self.c)
         if self.tiles:
-            self.sam = self.add("sam", TL.sam_mesh(self.sam_mat(), "nl.sam", dark(M.amber("nl.amber", 1.3), "FRONT")))
+            rim = dark(M.amber("nl.amber", self.RIM), "FRONT")
+            self.rim = next(n for n in rim.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]
+            self.sam = self.add("sam", TL.sam_mesh(self.sam_mat(), "nl.sam", rim))
             self.aroha = self.add("aroha", TL.mesh("aroha", [self.aroha_mat()]))
 
     CLEARED, REFILLED, HERS = 107.0, 117.25, 126.0
+    RIM = 1.3                                       # the light in Sam's amber edge
 
     def places(self, t):
         """
@@ -1895,7 +1899,7 @@ class NewLine:
         for key, a0, b0 in zip(("booking", "quote", "invoice"), B["fill"], B["stamp"]):
             u = max(0.0, t - a0)
             fall = 2.15 * (u - 0.22 * (1 - math.exp(-u / 0.22)))
-            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=1.0, glow=v, white=g * wake * (own + (0.01 - own) * night))
+            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.32), bright=1.0, glow=v, white=g * wake * (own + (0.01 - own) * night))
 
         # The button. (It is only there from the night on until the last sheet is done.)
         up = float(_s5(t, 116.4, 117.6) * (1 - _s5(t, 132.0, 133.2)))
@@ -1962,7 +1966,7 @@ class NewLine:
         self.line.set(pos=P, rot=Q, size=size, id=who + 0.45 * (1 - np.clip((c - 0.25) / 0.75, 0, 1)), tone=self.ttone, glow=np.zeros(self.n))
         m["jobs"].set(warm=ss(150.9, 154.2))        # as the great door opens
         a, b = B["asked"]
-        m["aroha"].set(day=1 - ss(a - 0.40, a), asked=ss(a, a + 0.35), lamp=ASKED * ss(a, b) * (1 - ss(116.9, 118.2)), wipe=ss(B["card"], B["card"] + 0.42))
+        m["aroha"].set(day=1 - ss(a - 0.40, a), asked=ss(a, a + 0.35), lamp=ASKED * ss(a, b) * (1 - ss(116.9, 118.2)), wipe=ss(B["card"], B["card"] + 0.28))
         self.aroha.hide_render = t >= self.HERS
         self.aroha.location = AP
         self.aroha.rotation_mode = "QUATERNION"
@@ -1970,6 +1974,7 @@ class NewLine:
         p, h = ribbon(np.array([sam_s(t)]))
         P, Q = self.stand(p, h)
         self.sam.location = P[0]
+        self.rim.default_value = self.RIM * (1 - 0.85 * night)      # (at 3:12am it goes down with the light, to an ember: the night is Aroha's)
         self.sam.hide_render = 89 < t < 95.4            # (it is still in the wind)
         self.sam.rotation_mode = "QUATERNION"
         self.sam.rotation_quaternion = Q[0]
