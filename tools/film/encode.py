@@ -719,7 +719,7 @@ def codec_args(codec, crf, gop, preset, level="4.2"):
     an encoder drops first, and in a film that stands still at every rest they are what is looked at: so no more bits for what is
     flat than for what is not (aq-mode 1, not 3), no picture made poorer because the next ones can be made without it (no mbtree,
     no cutree), and a key frame not much better than what follows it (it would beat, twice a second). The shadows are taken care of
-    by the lift. And the colours of the strip carry the moves: a little finer than usual.
+    by the lift. And the colours are finer than usual: the strip's carry the moves, and the warm white of a letter would get stains.
     """
     if codec == "h264" and preset == "quick":
         x = f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:aq-mode=3:aq-strength=1.0"
@@ -729,13 +729,13 @@ def codec_args(codec, crf, gop, preset, level="4.2"):
         # delimiter (aud), so the stream can be entered anywhere and cut apart without a parser.
         x = (
             f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3"
-            ":aq-mode=1:aq-strength=1.0:mbtree=0:ipratio=1.7:chroma-qp-offset=-2:psy-rd=0.9,0.0:deblock=-1,-1:rc-lookahead=48:me=umh:subme=9:trellis=2"
+            ":aq-mode=1:aq-strength=1.0:mbtree=0:ipratio=1.7:chroma-qp-offset=-5:psy-rd=0.9,0.0:deblock=-1,-1:rc-lookahead=48:me=umh:subme=9:trellis=2"
         )
         return ["-c:v", "libx264", "-preset", preset or "slower", "-profile:v", "high", "-level", level, "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
     if codec == "hevc":
         # (Its headers with every key frame, a delimiter before every picture: as with the H.264.)
         x = f"log-level=error:info=0:repeat-headers=1:aud=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3:aq-strength=1.0:frame-threads=2"
-        x += ":aq-mode=3" if preset == "quick" else f":aq-mode=1:cbqpoffs=-2:crqpoffs=-2:limit-sao=1:no-cutree=1:ipratio=2.0:rc-lookahead={gop}:psy-rd=1.0:psy-rdoq=0.6:rdoq-level=2:deblock=-1,-1"
+        x += ":aq-mode=3" if preset == "quick" else f":aq-mode=1:cbqpoffs=-6:crqpoffs=-6:limit-sao=1:no-cutree=1:ipratio=2.0:rc-lookahead={gop}:psy-rd=1.0:psy-rdoq=0.6:rdoq-level=2:deblock=-1,-1"
         return ["-c:v", "libx265", "-preset", "veryfast" if preset == "quick" else preset or "slow", "-crf", str(crf), "-x265-params", x, *BT709, "-f", "hevc"]
     p = (
         "tune=0:irefresh-type=2:scd=0:enable-overlays=0:film-grain=0:tile-columns=1"
@@ -779,7 +779,7 @@ SUFFIX = {"h264": "h264", "hevc": "hevc", "av1": "ivf"}
 # The start screen's still: the names the page knows, and how wide they are.
 STILLS = {"1920.avif": 1920, "1280.avif": 1280, "1600.jpg": 1600}
 # The quality of the film itself, from its plates (settled on real ones, by eye: see --h264 and so on for others).
-SETTLED = {"h264": 26, "hevc": 28, "av1": 36, "h264-720": 25, "hevc-720": 26, "av1-720": 36, "hevc-1440": 29}
+SETTLED = {"h264": 27, "hevc": 29, "av1": 44, "h264-720": 26, "hevc-720": 27, "av1-720": 42, "hevc-1440": 28.5}
 # The quality a cell of the filler is given (it is only looked at until the plates are there).
 ROUGH = {"h264": 24, "hevc": 26, "av1": 40}
 # As long as a filler stands in anywhere, these are put together to be watched. (AV1 takes far longer to make, the filler
@@ -1619,10 +1619,14 @@ class Job:
             sys.exit("the fallback is made of the film's HEVC or H.264: --only must have one of them")
         parts = [self.stretch(name, self.crf[name], leg, a, n, "quick" if self.a.quick else None)[0] for leg, a, n in self.parts]
         chain = picture_chain(f"[0:v]crop={W}:{H}:0:0,", (W, H), False, 0, (1280, 720), self.back()) + "[out]"
-        gop = 48
+        # (Every second picture will do for it: few will ever see it, and it weighs half.)
+        half = 2 if self.fps > 40 else 1
+        if half > 1:
+            chain = "[0:v]select='not(mod(n\\,2))'," + chain[len("[0:v]") :]
+        gop = 48 // half
         x = f"keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3:aq-mode=3:aq-strength=1.0"
-        cargs = ["-c:v", "libx264", "-preset", "veryfast" if self.a.quick else "slow", "-profile:v", "high", "-crf", str(self.a.tape), "-maxrate", "9000k", "-bufsize", "18000k", "-x264-params", x, *BT709]
-        per = max(1, round(16 * self.fps / gop)) * gop
+        cargs = ["-c:v", "libx264", "-preset", "veryfast" if self.a.quick else "slow", "-profile:v", "high", "-crf", str(self.a.tape), "-maxrate", "6000k", "-bufsize", "12000k", "-x264-params", x, *BT709]
+        per = max(1, round(16 * self.fps / 48)) * 48
         firsts = list(range(0, self.all, per))
         if len(firsts) > 1 and self.all - firsts[-1] < per / 4:
             firsts.pop()  # (a short end goes with the piece before it)
@@ -1635,14 +1639,14 @@ class Job:
             room = self.work / "tape.new"
             shutil.rmtree(room, ignore_errors=True)
             room.mkdir()
-            cut = ["-segment_frames", ",".join(map(str, firsts[1:]))] if len(firsts) > 1 else ["-segment_time", "100000"]
-            fine, _, why = ffmpeg(["-y", "-framerate", f"{self.fps:g}", "-f", STREAMS[name][0], "-i", "-", "-filter_complex", chain, "-map", "[out]", "-r", f"{self.fps:g}", *cargs,
+            cut = ["-segment_frames", ",".join(str(k // half) for k in firsts[1:])] if len(firsts) > 1 else ["-segment_time", "100000"]
+            fine, _, why = ffmpeg(["-y", "-framerate", f"{self.fps:g}", "-f", STREAMS[name][0], "-i", "-", "-filter_complex", chain, "-map", "[out]", "-r", f"{self.fps / half:g}", *cargs,
                                    "-f", "segment", "-segment_format", "mp4", "-segment_format_options", "movflags=+faststart:video_track_timescale=60000", *cut, "-reset_timestamps", "1", room / "%02d.mp4"],
                                   (f.read_bytes() for f in parts))
             if not fine:
                 sys.exit(f"ffmpeg failed on the fallback:\n{why[-3000:]}")
             for i, f in enumerate(made):
-                n, want = int(Source.look(room / f"{i:02d}.mp4", count=True)["nb_read_packets"]), (firsts[i + 1] if i + 1 < len(firsts) else self.all) - firsts[i]
+                n, want = int(Source.look(room / f"{i:02d}.mp4", count=True)["nb_read_packets"]), -(-((firsts[i + 1] if i + 1 < len(firsts) else self.all) - firsts[i]) // half)
                 if n != want:
                     sys.exit(f"piece {i} of the fallback has {n} pictures of {want}")
             for f in self.work.glob("tape-*.mp4"):
@@ -2306,6 +2310,12 @@ def default_map(seconds):
     return [[round(i * h, 3), t[i] / t[-1] * seconds] for i in range(0, m + 1, 10)]
 
 
+def crf(s):
+    """A quality, half steps and all. (A whole one stays a whole number: it is part of how a cell is made.)"""
+    x = float(s)
+    return int(x) if x == int(x) else x
+
+
 def main():
     p = argparse.ArgumentParser(description="The story's film: from a folder of frames to what the page plays.", formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     p.add_argument("--frames", required=True, help="numbered pictures 1920x1080 (or any 16:9 size), or a video file")
@@ -2330,19 +2340,19 @@ def main():
     p.add_argument("--minutes", type=float, help="plates: no new cell after so long")
     p.add_argument("--hevc-mb", type=float, default=90, help="aim for this weight (MB for 160 s) unless --hevc is given")
     p.add_argument("--hevc-720-mb", type=float, default=35, help="the same for the lighter film, 1280x720")
-    p.add_argument("--hevc", type=int, help="HEVC quality (CRF), instead of a weight")
+    p.add_argument("--hevc", type=crf, help="HEVC quality (CRF), instead of a weight")
     p.add_argument("--hevc-1440-mb", type=float, default=140, help="the same for the large one, 2560x1440")
-    p.add_argument("--hevc-1440", type=int, help="the large film's quality, instead of a weight")
-    p.add_argument("--hevc-720", type=int, help="the lighter film's, instead of a weight")
+    p.add_argument("--hevc-1440", type=crf, help="the large film's quality, instead of a weight")
+    p.add_argument("--hevc-720", type=crf, help="the lighter film's, instead of a weight")
     p.add_argument("--gop-hevc", type=int, default=24)
     p.add_argument("--av1-mb", type=float, default=70, help="aim for this weight (MB for 160 s) unless --av1 is given")
     p.add_argument("--h264-mb", type=float, default=112, help="aim for this weight (MB for 160 s) unless --h264 is given")
     p.add_argument("--av1-720-mb", type=float, default=30, help="the same for the lighter film, 1280x720")
     p.add_argument("--h264-720-mb", type=float, default=45, help="the same for the lighter film, 1280x720")
-    p.add_argument("--av1", type=int, help="AV1 quality (CRF), instead of a weight")
-    p.add_argument("--h264", type=int, help="H.264 quality (CRF), instead of a weight")
-    p.add_argument("--av1-720", type=int, help="the lighter film's, instead of a weight")
-    p.add_argument("--h264-720", type=int, help="the lighter film's, instead of a weight")
+    p.add_argument("--av1", type=crf, help="AV1 quality (CRF), instead of a weight")
+    p.add_argument("--h264", type=crf, help="H.264 quality (CRF), instead of a weight")
+    p.add_argument("--av1-720", type=crf, help="the lighter film's, instead of a weight")
+    p.add_argument("--h264-720", type=crf, help="the lighter film's, instead of a weight")
     p.add_argument("--gop-av1", type=int, default=32)
     p.add_argument("--gop-h264", type=int, default=24)
     p.add_argument("--lift", type=float, default=1.0, help="how far shadows are drawn apart for the encoder (0: not at all); the page takes it back")
@@ -2350,7 +2360,7 @@ def main():
     p.add_argument("--soften", type=float, default=1.1, help="how much the depth picture is softened")
     p.add_argument("--chunk", type=float, default=1.2, help="size of a chunk, MB (of the lighter film a quarter of that)")
     p.add_argument("--poster-quality", type=int, default=48)
-    p.add_argument("--tape", type=int, default=24, help="quality of the fallback video (CRF, 1280x720)")
+    p.add_argument("--tape", type=int, default=26, help="quality of the fallback video (CRF, 1280x720, every second picture)")
     p.add_argument("--way", help="the way in: the pictures before the film's first")
     p.add_argument("--way-depth", help="their depth pictures")
     p.add_argument("--way-fps", type=float, help="how many of them make a second, if it is not the film's rate and their names don't say")

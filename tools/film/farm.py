@@ -315,12 +315,12 @@ def job(a):
     else:
         cmd += ["--moves", moves, "--develop", Path(a.studio) / "tools" / "develop.py", "--threads", a.threads]
     r = subprocess.run([str(x) for x in cmd])
-    if r.returncode:
-        sys.exit(r.returncode)
-    # Only what has to go home.
-    for f in Path(a.shelf).iterdir():
+    # Only what has to go home (and that is finished, should it have gone wrong on the way: not its masters, a hundred megabytes each).
+    for f in Path(a.shelf).iterdir() if Path(a.shelf).is_dir() else []:
         if f.is_file() and not re.fullmatch(r"tape-\w+-\d+\.mp4", f.name) or f.is_dir() and j["what"] == "tape":
             shutil.rmtree(f) if f.is_dir() else f.unlink()
+    if r.returncode:
+        sys.exit(r.returncode)
     size = sum(f.stat().st_size for f in Path(a.shelf).rglob("*") if f.is_file())
     said(f"finished: {size / 1e6:.1f} MB for the shelf")
 

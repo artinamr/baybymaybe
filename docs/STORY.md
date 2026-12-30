@@ -229,10 +229,15 @@ steps at eight. AV1 is the best for its bytes, and cards of the last few years
 decode it; HEVC nearly every card since about 2017; H.264 everything there is
 (eight bits, scattered finely from the sixteen).
 
-**Weight.** What counts is what one reader fetches: at most about 90 MB for the
-whole film in a window up to 1920 across, 160 on a large screen, 30 to 45
-on a phone or a thin line; and nobody fetches more than 45 seconds ahead of where
-they are. All the files together may come to 900. No file is over 25 MB, so that
+**Weight.** What counts is what one reader fetches: about 90 MB for the
+whole film in a window up to 1920 across (125 in H.264, for the few machines that
+have neither of the other two), 160 on a large screen, 50 to 70 on a phone or a
+thin line; and nobody fetches more than 45 seconds ahead of where they are.
+Worked out from three finished stretches (the hall, the white hall, the tree)
+the settled qualities (`SETTLED` in the encoder) give, in MB: HEVC 87, HEVC at
+2560 across 157, AV1 88, H.264 125, the light sizes 72 (H.264) and 50 (AV1), the
+plain video 38, all else 16: about 630 in all, give or take a tenth. All the
+files together may come to 900. No file is over 25 MB, so that
 the film can stand on any free host (GitHub takes none over 100, others none over
 25): the streams come in pieces of about one, and the plain video, for browsers
 that can do no better, in pieces of 16 seconds. The encoder says what it all
@@ -473,6 +478,16 @@ can be seen, and when you stop it coasts for a moment and settles on a
 composed frame. A full flick-through takes about seventy seconds. Measured
 with a synthetic wheel: a hard flick that used to carry 1.8 screens at 1.5
 screens a second now runs at 0.5 and lands on the next rest.
+
+**A stroke is never taken back.** From a composed frame one swipe of a finger,
+one notch of the wheel or one pull goes on to the next frame that way, up or
+down, however short it was; only a touch that stirs the page by less than a
+twenty-fifth of its height is nothing. Which way is that of the last movement
+that is one, so a finger that trembles as it is lifted turns nothing round. Left
+anywhere else, the film goes on the way it was going once it has a fifth of the
+way behind it. The one exception is the film's very end, where the last words are
+read: there a small stir comes back to them. (`film-clock.mjs`: every frame, both
+ways, 264 strokes; `film-player.mjs touch`: a real finger in Chrome.)
 
 **The film reaches the window's very edge**: this page shows no scrollbar and
 keeps no place for one. **The line on the bar does what a scrollbar does**
