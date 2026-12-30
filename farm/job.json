@@ -1,9 +1,9 @@
 {
- "id": "dj1",
- "shards": 2,
+ "id": "da4",
+ "shards": 3,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=jolts from=113 to=160",
+ "args": "table=film/day.txt",
  "most": 2
 }
