@@ -622,7 +622,8 @@ def slerp(a, b, t):
 # materials, written as expressions
 # --------------------------------------------------------------------------
 # Numbers to try from outside, without touching the film: shot.py -- try=sky:5000/tile.tilt:1.5
-TRY = {}
+# (Read here already, before the film's other files: some of them ask while they are being imported.)
+TRY = dict(q.split(":", 1) for a in sys.argv if a.startswith("try=") for q in a[4:].split("/") if q)
 
 
 def K(name, v):
