@@ -90,8 +90,10 @@ const EIGHTH = Math.PI / (4 * 0.94);
 const TOOTH = EIGHTH / 2;
 const FIRST = 0.28;
 
+/** The white half has few things in it, and each of them softly; all together so many times stronger, it stands beside the night, and not behind it. */
+const LIFT = 1.18;
 /** THE FADERS, scene by scene: from this second of film on, all that stands below is so many times as strong as it is written. */
-const FADERS: [number, number][] = [[-9, 0.76], [0, 0.82], [16.1, 0.8], [25.4, 0.66], [26.6, 0.8], [33.5, 0.64], [44, 0.92], [58, 0.92], [68, 0.96], [81, 0.8], [85.8, 1]];
+const FADERS: [number, number][] = [[-9, 0.76], [0, 0.82], [16.1, 0.8], [25.4, 0.66], [26.6, 0.8], [33.5, 0.64], [44, 0.92], [58, 0.92], [68, 0.96], [81, 0.8], [85.8, 1], [98, LIFT]];
 const fader = (t: number) => FADERS.reduce((a, [from, by]) => (t >= from ? by : a), 1);
 
 const film: Note[] = [];
@@ -360,18 +362,18 @@ const asks = (t: number, v: number) => add(ringing(line("chime", t, 0.13, "D5 F#
 const answers = (t: number, v: number) => add(ringing(line("chime", t, 0.13, "A5- D6", v, { much: 7 })));
 /** What was typed three times by night, plucked: the same four notes, by themselves, in a sixth of a second. */
 const fills = (t: number) => add(line("pizz", t, 0.05, "D4 F#4 A4 E5", 0.27, { much: 7 }));
-const tapped = (t: number, v = 0.26) => add(thing("tap", t, v, { pan: 0.1, much: 7 }));
+const tapped = (t: number, v = 0.26) => add(thing("tap", t, v, { on: "soft", much: 7 }));
 // (The last tile lies down: three bells, down.)
 add(line("chime", S.laid, 0.14, "D6! A5 D5", 0.32, { much: 7 }));
 tapped(S.nTap, 0.32);
 // (Off it goes: E, F#, A and B are at home over every chord of the day.)
-add(line("harp", S.nSent, 0.045, "E4 F#4 A4 B4 E5 F#5 A5 B5 E6", 0.26, { much: 6 }));
+add(line("harp", S.nSent, 0.045, "E4 F#4 A4 B4 E5 F#5 A5 B5 E6", 0.2, { much: 6 }));
 answers(S.nReply, 0.36);
 tapped(S.nPick);
 asks(S.nAsk, 0.3);
 answers(S.nAnswer, 0.28);
 S.nFill.forEach(fills);
-S.nStamp.forEach((t) => (tapped(t), add(thing("china3", t + 0.01, 0.2, { pan: 0.1, much: 6 }))));
+S.nStamp.forEach((t) => (tapped(t), add(thing("china3", t + 0.01, 0.2, { on: "soft", much: 6 }))));
 answers(S.nStamp[2] + 0.02, 0.3);
 asks(S.nReview, 0.32);
 "D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.34 + 0.02 * i, { pan: 0.2, much: 7 })));
@@ -391,10 +393,10 @@ add(ringing(line("chime", S.nThanks, 0.13, "A5! D6", 0.4, { much: 7 })));
   palm(card, 0.2, 0.62);
   add(thing(ring, card + 0.012, 0.12, { near: true, pan: 0, rate: high, much: 7 }));
   // (It gives; and as the finger goes it comes up again.)
-  palm(button, 0.26, 0.8);
-  add(thing("stone6", button + 0.006, 0.18, { on: "felt", rate: 0.985, in: 0.008, much: 7 }), thing("stone2", button + 0.27, 0.07, { on: "felt", in: 0.008, much: 6 }));
-  palm(lid, 0.32, 0.52);
-  add(thing("stone1", lid + 0.004, 0.2, { on: "felt", rate: 0.812, in: 0.008, much: 7 }));
+  palm(button, 0.34, 0.8);
+  add(thing("stone6", button + 0.006, 0.22, { on: "felt", rate: 0.985, in: 0.008, much: 7 }), thing("stone2", button + 0.27, 0.07, { on: "felt", in: 0.008, much: 6 }));
+  palm(lid, 0.25, 0.52);
+  add(thing("stone1", lid + 0.004, 0.12, { on: "felt", rate: 0.812, in: 0.008, much: 7 }));
 }
 
 /* ---- booked again: the ramp's own climb, and now its last note ----------------------------------------------------------------- */
@@ -410,11 +412,11 @@ add(ringing(line("chime", S.nThanks, 0.13, "A5! D6", 0.4, { much: 7 })));
 {
   const sun = (v: number): Held["curve"] => [[148.7, 0], [149.5, 0.4 * v], [150.3, v], [150.8, v], [152, 0.5 * v], [153.2, 0]];
   // (Fourths upon fourths: it rubs against none of the chords it may come over.)
-  for (const [who, note, v] of [["horn", "D3", 0.36], ["cellos", "A3", 0.38], ["violas", "D4", 0.36], ["violas", "F#4", 0.4], ["violins", "B4", 0.34], ["violins", "E5", 0.34], ["violins", "A5", 0.2]] as [Inst, string, number][]) under(bow(who, note, sun(v), { stays: 1, drop: 0.5 }));
-  add(thing("pull", S.nLamp, 0.6, { much: 8 }), line("chime", S.nLamp + 0.16, 1, "D6", 0.36, { much: 7 }));
+  for (const [who, note, v] of [["horn", "D3", 0.27], ["cellos", "A3", 0.28], ["violas", "D4", 0.27], ["violas", "F#4", 0.3], ["violins", "B4", 0.25], ["violins", "E5", 0.25], ["violins", "A5", 0.15]] as [Inst, string, number][]) under(bow(who, note, sun(v), { stays: 1, drop: 0.5 }));
+  add(thing("pull", S.nLamp, 0.5, { much: 8 }), line("chime", S.nLamp + 0.16, 1, "D6", 0.31, { much: 7 }));
   const [a, z] = S.nDoor;
-  add(thing("door", a, 0.5, { much: 7 }), thing("drum", z, 0.3, { on: "drum" }), thing("stuck", z, 0.14, { rate: 0.6 }));
-  under(goes("belt", [[a, 0], [a + 0.5, 0.14], [z - 0.3, 0.11], [z, 0]], { on: "hum", rate: 0.62 }));
+  add(thing("door", a, 0.42, { much: 7 }), thing("drum", z, 0.25, { on: "drum" }), thing("stuck", z, 0.12, { rate: 0.6 }));
+  under(goes("belt", [[a, 0], [a + 0.5, 0.12], [z - 0.3, 0.09], [z, 0]], { on: "hum", rate: 0.62 }));
   // (Nobody is there any more; and it answers. Two keys, and the last two of Sam's notes come after them by themselves: `homeward`.)
   add(line("piano", LATE[0], LATE[1] - LATE[0], "D5 F#5", 0.34, { on: "light", much: 8 }));
   under(goes("sea", [[a, 0], [a + 1, 0.07], [z, 0.4], [156, 0.54], [158, 0.56], [160, 0.46]], { pan: 0, stays: 1, drop: 0.6, waves: [7.3, 0.42] }));
@@ -695,7 +697,7 @@ const homeward: Part = {
 
 const end: Part = { name: "end", from: S.end + 1, again: null, bars: [[]], least: [0, 0] };
 
-export const DAY: Part[] = [day, web, reply, asleep, platform, gold, months, again, home, evening, homeward, end];
+export const DAY: Part[] = [day, ...[web, reply, asleep, platform, gold, months, again, home, evening, homeward, end].map((p) => ({ ...p, bars: loud(LIFT, p.bars) }))];
 
 const sorted = (n: Note[]) => [...n].sort((a, b) => a.t - b.t).map((x, i) => ({ ...x, k: x.k ?? i + 1 }));
 /** Everything that stands at a second of film, and everything that stands at a month of the year, in order. */

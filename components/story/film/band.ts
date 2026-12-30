@@ -46,8 +46,10 @@ const DESK = {
   glass: [0.0, -2, 6500, 0],
   bell: [0.0, 0, 5000, 0],
   drum: [0.02, -8, 0, 0],
+  /** What is tapped and stamped by day: nothing sharp about it. */
+  soft: [0.1, -7, 3200, 0],
   /** Under a hand, close by, with felt between. */
-  felt: [0.05, -13, 1500, 0],
+  felt: [0.05, -13, 2400, 0],
   /** The machine and the weather: all round, not much echo. */
   hum: [0.0, -12, 0, 0],
 } as const satisfies Record<string, readonly [number, number, number, number]>;

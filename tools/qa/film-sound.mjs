@@ -417,6 +417,16 @@ if ((HOW === "pace" || HOW === "played") && !BARE) {
   }
   if (EVENTS.length) ok(worst >= 3, `${EVENTS.length} events are heard as they happen (the faintest ${worst.toFixed(1)} dB over what it comes out of)`);
 
+  {
+    // One hand, by day: never louder than the line's own beat. (What a touch, or a beat, adds by itself: octave by octave, where any loudspeaker has them, the 90 ms from it on less what was there just before.)
+    const there = (f, a, z) => band(f, 1.4, a, z).reduce((s, v, _, e) => s + (v * v) / e.length, 0);
+    const adds = (w) => db(Math.sqrt([250, 500, 1000, 2000, 4000].reduce((s, f) => s + Math.max(0, there(f, w, w + 0.09) - there(f, w - 0.1, w - 0.01)), 0)));
+    const beats = told.notes.filter(([, , , , , on, T]) => on === "pluck" && T > 98).map(([w]) => adds(w)).sort((a, b) => a - b);
+    const hand = Object.values(told.TOUCHES).filter(has).map((t) => adds(when(t)));
+    const beat = beats[beats.length >> 1];
+    if (beats.length > 4 && hand.length) ok(Math.max(...hand) < beat, `a hand by day is softer than the line's own beat: ${hand.map((v) => (beat - v).toFixed(0)).join(", ")} dB under it`);
+  }
+
   if (has(-W.from - 0.2) && has(0.2)) {
     // The wave over the empty board: from the left to the right, and quiet after it.
     const all = (...a) => Math.sqrt(band(...a).reduce((s, v) => s + v * v, 0));

@@ -588,7 +588,7 @@ export class Score {
     const breeze = level(BREEZE, T);
     if (!breeze && !(y > -1.4 && y < 6.1)) return WEATHER.forEach((k) => this.keep(k, 0, 0.1, k, {}));
     const on = (a: number, b: number, c: number, d: number) => smooth(range(y, a, b)) * (1 - smooth(range(y, c, d)));
-    const live = 0.75 * (0.45 + 0.55 * this.moving);
+    const live = 0.6 * (0.45 + 0.55 * this.moving);
     const heat = Math.max(on(-1.3, 0.2, 0.8, 1.2), on(3.7, 4.2, 4.6, 6));
     const leaves = on(2.5, 2.85, 3.3, 3.75);
     this.keep("cicada", 0.5 * heat * live, 0.08, "cicada", {});
