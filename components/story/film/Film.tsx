@@ -195,8 +195,11 @@ function Director() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gl]);
 
+  /** The canvas holds the film's last paper. */
+  const paper = useRef(false);
   useEffect(() => {
     rig.current?.world.setSize(size.width, size.height, dpr);
+    paper.current = false;
   }, [size.width, size.height, dpr]);
 
   useFrame((state, delta) => {
@@ -217,13 +220,16 @@ function Director() {
     r.clock.update(dt, performance.now());
     const P = r.clock.Ps;
     const p = pointer.current;
-    // Past the film (the offer, the words, the footer cover it), nothing is drawn.
-    if (P > FILM_LEN - 0.04) {
+    // Past the film (the offer, the words, the footer cover it), nothing is drawn
+    // but its paper, once: it shows behind the footer's corners.
+    const past = P > FILM_LEN - 0.04;
+    if (past && paper.current) {
       r.dom.update(P, r.world, p);
       r.score.update(P, r.world, dt);
       return;
     }
-    r.world.update({ dt, time, P, pointer: p });
+    paper.current = past;
+    r.world.update({ dt, time, P: Math.min(P, FILM_LEN - 0.04), pointer: p });
     r.world.render(time);
     frames.current++;
     if (!FREEZE && !PERF) pace.current.watch(60, gl.getPixelRatio(), setDpr);
