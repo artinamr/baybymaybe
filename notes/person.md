@@ -217,7 +217,9 @@ All of it is written in **`film/byday.py`** (`act(t)`; `person.act` hands over t
 - **The seat of the trousers** is drawn even at the card and at the button (`Folds.seat`, for poses with `("seat", 1, 0)` among their folds): between the thighs they hang as a pouch with a deep crease on each side,
   and the lens is 2.9 m away. `seat_same.py` proves that nothing else changed.
 - **The elbow** is raised at the card (`ON_CARD`, `elbow=`), or the sleeve hangs before the A of Aroha: `namefree.py t t t` says how much of the name is hidden (none from 117.9 to 118.4).
-- Ironed: the crease at the right sleeve's end between 81.8 and 82.4 s (`Folds.iron` in `person.py`).
+- Ironed (`Folds._ironed` in `person.py`: the folds evened as they lie over the sleeve's own round shape, so that it can never sink into the arm): the crease at the right sleeve's end between 81.8 and 82.4 s, and at the card the
+  fold on the outer side of the right elbow, which stands up like a lip on an arm held out (`("elbow", 1, 0)` among the folds; `elbow_ways.py` draws other extents of the place).
+- `base.py` takes `byday.py` from `farm-day` at once: other working copies have an older one, and `gripper.py` looks there first (half an hour lost to a hand that was right all the time).
 
 The scripts are in `dev/day/` (in git: `film/sims/person/day/`), all without Blender, a few seconds each: `plan.py` (a sketch of any seconds in the film's own camera), `check.py` (speeds, stretch, slipping feet), `clear.py`
 (distance to tray and card), `try_key.py` (the camera's speeds with other keys), `pagewords.py` (the page's words over real pictures: contrast, distance to the sheets). `gather.py` now saves into `farm/day`
