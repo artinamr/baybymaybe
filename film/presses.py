@@ -1241,7 +1241,7 @@ def sam_face_material(name="sam.pressed"):
     which = m.node("ShaderNodeValue", name="which", label="which").outputs[0]
     wet = m.node("ShaderNodeValue", name="wet", label="wet").outputs[0]
     undo = m.node("ShaderNodeValue", name="undo", label="undo").outputs[0]
-    dim = m.node("ShaderNodeValue", name="dim", label="dim").outputs[0]         # (world.sam_pose: 0 but for the last second before 59.05)
+    dim = m.node("ShaderNodeValue", name="dim", label="dim").outputs[0]         # (nought: how much darker his face is made; nothing uses it now)
     dim.default_value = 0.0
     c, r, gl = M._china(m)
     c = m.mix(0.55, c, (0.86, 0.80, 0.69))

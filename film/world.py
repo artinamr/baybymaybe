@@ -81,9 +81,6 @@ BOARD = [
 ]
 
 
-DIM = 0.107        # how much brighter Sam's tile is at 59.0 in its own full light than the film as it is drawn from there on
-
-
 class World:
     def __init__(self, parts=("hall", "board", "lost", "drive", "old", "phone", "inbox", "presses", "person", "new", "tree")):
         self.parts = parts
@@ -136,9 +133,12 @@ class World:
             self.PR = None
         self.face = face
         self.sam = L.obj("sam", TL.sam_mesh(face), c)
+        # It is no lamp for itself, nor are the tiles it goes by (tile.not_itself), and nobody aims at its face: all through the film.
         self.sam_own = TL.not_itself(self.sam)
-        # (The others on the line and in the pile stand in the list of lamps too, and give no light at all.)
         self.sam_near = [self.sam] + [o for m in (self.old, self.inbox) if m for o in (m.tiles.ob, m.tiles.src)]
+        for o in self.sam_near:
+            o.light_linking.receiver_collection = self.sam_own
+        self.face.cycles.emission_sampling = "NONE"
         self.sam.rotation_mode = "QUATERNION"
 
         self.rig_works()
@@ -364,16 +364,6 @@ class World:
                 self.PR.set_sam_print(self.face, 4 - n, 0.0, float(ss(float(u[n]), 0, 1)) if n < 4 else 0.0)
         self.sam.hide_render = not on
         self.sam.location, self.sam.rotation_quaternion = p, q
-        # Between the pile and the way out of the presses it is no lamp for itself, nor are the tiles it goes by (tile.not_itself).
-        # Elsewhere the film was drawn before that was found, and nothing of it is to be seen there: so there it stays as it was.
-        own, how = (self.sam_own, "NONE") if 37.6 < t < 59.05 else (None, "AUTO")
-        for o in self.sam_near:
-            if o.light_linking.receiver_collection != own:
-                o.light_linking.receiver_collection = own
-        if self.face.cycles.emission_sampling != how:
-            self.face.cycles.emission_sampling = how
-        if self.PR is not None:         # (and what it has gained by that it gives back on the way out, so that nothing jumps at 59.05)
-            self.face.node_tree.nodes["dim"].outputs[0].default_value = L.K("dim", DIM) * float(ss(t, 57.4, 59.05)) if t < 59.05 else 0.0
 
     # Sam's, in the storm: when, where on the picture (0..1 across, 0..1 down), how many metres from the lens.
     SKY = np.array([
