@@ -24,6 +24,13 @@
 - Every joint of the three machines at 3,836 moments: closed to 0.37 mm.
 - 73.0 s drawn again (pr3): the same picture as the old one.
 
+**The star of light on Sam's tile: gone** (30 December, after the four rests)
+- What it was: Cycles keeps a list of lamps and gives each point's rays to the nearest and brightest of them by whole bundles. The tile's own amber edge lies right beside its face and can never light it: where a corner of the edge rose above the domed face's shading plane, the rays went there and the light of the real lamp was lost. That made the star with eight points at 51.0. The tiles to the left and right on the line stand in the list too, for a glow that is nought: at press 1 they took half of his light.
+- What was done: from 37.6 to 59.05 neither his edge nor those tiles are aimed at from his tile (`tile.not_itself`, light linking; hung on in `world.sam_pose`). Nothing else in the picture changes. (To let the edge shine from its front only, or to take only the face off the list, changes nothing: tried.)
+- Measured against a slow reference (160 samples, nothing cut off): at 47.4, 54.2 and 56.25 right within 3 %, at 51.0 within 5 %, falling off softly to 0.8 in the upper right corner; across the old star's outline the step is 1.02 (it was 1.83). The brightest colour of his face at press 1 is 228 of 255.
+- At 59.0 his tile would have jumped by 5 to 8 of 255 to the film as it is drawn from there on. So from 57.4 on it gives that back softly (`DIM` in world.py, the face's number "dim"), and at 59.0 it is where the film goes on.
+- Before 41.2 his tile is not in the picture (from 37.4 on), so nothing steps at the beginning. A machine keeps the scene loaded from picture to picture: no machine's list should go over 59.05 (see "Not certain").
+
 **Pictures**: `C:/Nerodyn/story-film/farm/pr3` (the whole sequence, four a second), `pr4` (45.25 to 53.25 after the last changes), `pr5` (the four rests at final size; developed in `pr5/dev`), `pr6` (the lists of jumps).
 
 **Other people's files changed for A**: film/world.py (`trembling`, the lamps' swing, `PR.edge_light(t)`), film/person.py (`HAUL`, `HAUL_FOR`), film/camera.py (the keys 44.2 to 57.15, `shock`).

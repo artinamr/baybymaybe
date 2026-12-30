@@ -107,6 +107,8 @@ def jobs(r):
     """How many of its jobs are under way, waiting, done, failed."""
     q = sh("gh", "api", "--paginate", f"repos/{REPO}/actions/runs/{r['run']}/jobs?per_page=100", "--jq", '.jobs[] | select(.name != "plan") | [.name, .status, .conclusion // "-"] | @tsv')
     n = {}
+    if q.returncode:                 # (no answer, or asked too often: next time)
+        return n
     for line in q.stdout.splitlines():
         a, st, c = line.split("\t")
         k = c if st == "completed" else st
@@ -357,21 +359,18 @@ def state():
             print(" under way:", i, r["first"], "to", r["last"], len(r["names"]), "pictures, sent", time.strftime("%a %H:%M", time.localtime(r["sent"])), "jobs:", {k: len(v) for k, v in jobs(r).items()}, "fetched", len(r["got"]))
 
 
-def again(a, b):
+def again(a, b=None):
+    """What stands of a stretch (again 5334 9601; again way: the way in) is set aside, to be drawn anew. The owner's folder keeps the old picture until the new one takes its place."""
     n = 0
     for f in have():
-        if re.fullmatch(r"\d{5}", f) and int(a) <= int(f) < int(b):
-            import gallery
-            p = os.path.join(gallery.FILM, f + ".jpg")
-            if os.path.exists(p):
-                os.remove(p)       # (it is made again from the new plate)
+        if (a == "way" and f[0] == "n") or (a != "way" and re.fullmatch(r"\d{5}", f) and int(a) <= int(f) < int(b)):
             for d, e in (("plates", ".jxl"), ("plates", ".png"), ("plates", ".z.png"), ("look", ".jpg")):
                 p = os.path.join(ROOT, d, f + e)
                 if os.path.exists(p):
                     os.makedirs(os.path.join(ROOT, "old"), exist_ok=True)
                     os.replace(p, os.path.join(ROOT, "old", f + e))
             n += 1
-    print(n, "set aside, to be drawn once more")
+    print(n, "pictures set aside, to be drawn again")
 
 
 if __name__ == "__main__":

@@ -60,31 +60,24 @@ rel(14.6, (-0.2, -3.7, 0.60), (0.55, 0, 0.32), 44)
 # --- the slow page --------------------------------------------------------------
 # (Back from the one tile until the whole phone it is waiting for stands in the picture, then up over the hundred.)
 key(16.9, (-45.8, -8.7, 3.3), (-24.2, 1.0, 6.8), 56)
-if int(L.K("camc", 0)) == 0:
-    key(19.4, (-43.6, -10.6, 5.4), (-24.6, 1.0, 6.1), 56)
-    key(21.6, (-34.0, -11.4, 5.5), (-25.6, 0.8, 4.4), 56)
-    key(23.6, (-23.0, -5.6, 4.4), (-26.4, 0.6, 2.9), 56)
-    key(25.4, (-21.3, -2.95, 3.70), (-26.6, 0.6, 2.62), 54)
-    key(26.8, (-22.6, -6.4, 3.4), (-21.2, 0.5, 2.7), 50)
-else:
-    # Down behind the hundred to the lip of the platform, as low as they stand, before the first of them goes. They turn round,
-    # come up to us and go down past us, one after another and then two at a time, always the one that leaves in the middle and
-    # near; the page stays to the right of the words. The last two go over beside the ones who stay. Then in, on to the bare
-    # boards: Sam, at the edge of them, waiting. (Pinned at both ends: before 18 s and after 27.5 the film is what it was.)
-    PIN[16.9] = (0, -1.17435, 0.17334, 0, 0, 0, 0)
-    pin(18.4, (-44.90923, -10.03728, 4.67194), (-24.37312, 1.0, 6.49587), 56, (1.08892, -0.66002, 1.14398, -0.20171, 0, -0.35338, 0))
-    way(19.36, (-40.1, -8.9, 4.45), 33, 5.2, 56)
-    way(20.02, (-34.0, -7.2, 3.62), 38.5, 4.2, 57)
-    way(20.80, (-28.9, -5.2, 2.80), 48, 1.4, 56)
-    way(21.70, (-26.9, -4.55, 2.55), 58, 0.2, 56)
-    way(22.47, (-25.1, -4.6, 2.60), 73, -1.2, 58)
-    way(23.32, (-23.1, -4.5, 2.70), 102, -2.8, 58)
-    way(24.40, (-21.7, -4.5, 2.82), 141, -4.2, 54)
-    way(24.96, (-22.0, -3.35, 2.84), 140, -3.6, 44.5)
-    way(25.34, (-22.6, -2.65, 2.82), 138, -3.4, 43)
-    way(26.31, (-23.1, -4.65, 3.25), 104.5, -4.6, 59)
-    pin(27.08, (-22.30209, -6.5638, 3.40449), (-20.61192, 0.526, 2.7244), 49.45067, (2.00483, -0.5425, 0.03166, 1.8623, 0.17143, 0.09433, -1.98095))
-    PIN[28.2] = (2.63583, 0, 0.13184, 1.9392, 0, 0.2462, 0)
+# Down behind the hundred to the lip of the platform, as low as they stand, before the first of them goes. They turn round,
+# come up to us and go down past us, one after another and then two at a time, always the one that leaves in the middle and
+# near; the page stays to the right of the words. The last two go over beside the ones who stay. Then in, on to the bare
+# boards: Sam, at the edge of them, waiting. (Pinned at both ends: before 18 s and after 27.5 the film is what it was.)
+PIN[16.9] = (0, -1.17435, 0.17334, 0, 0, 0, 0)
+pin(18.4, (-44.90923, -10.03728, 4.67194), (-24.37312, 1.0, 6.49587), 56, (1.08892, -0.66002, 1.14398, -0.20171, 0, -0.35338, 0))
+way(19.36, (-40.1, -8.9, 4.45), 33, 5.2, 56)
+way(20.02, (-34.0, -7.2, 3.62), 38.5, 4.2, 57)
+way(20.80, (-28.9, -5.2, 2.80), 48, 1.4, 56)
+way(21.70, (-26.9, -4.55, 2.55), 58, 0.2, 56)
+way(22.47, (-25.1, -4.6, 2.60), 73, -1.2, 58)
+way(23.32, (-23.1, -4.5, 2.70), 102, -2.8, 58)
+way(24.40, (-21.7, -4.5, 2.82), 141, -4.2, 54)
+way(24.96, (-22.0, -3.35, 2.84), 140, -3.6, 44.5)
+way(25.34, (-22.6, -2.65, 2.82), 138, -3.4, 43)
+way(26.31, (-23.1, -4.65, 3.25), 104.5, -4.6, 59)
+pin(27.08, (-22.30209, -6.5638, 3.40449), (-20.61192, 0.526, 2.7244), 49.45067, (2.00483, -0.5425, 0.03166, 1.8623, 0.17143, 0.09433, -1.98095))
+PIN[28.2] = (2.63583, 0, 0.13184, 1.9392, 0, 0.2462, 0)
 key(28.2, (-18.6, -6.9, 3.5), (-18.8, 0.75, 2.9), 48)
 # --- the inbox -------------------------------------------------------------------
 # (Sam's keeps to the right of the words: up the climb, over the top, and all the way down.)

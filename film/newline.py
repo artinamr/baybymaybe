@@ -1608,6 +1608,9 @@ class NewLine:
         # Whose they are: nobody twice in a row, and not Aroha near her own.
         order = np.concatenate([rng.permutation(np.arange(1, 32)) for _ in range(4)])[:n]
         self.tid = order.astype(float)
+        # (The end of the loop comes right before its beginning: who stands there has a name that nobody has over there.)
+        for k, i in ((93, 35), (94, 41), (95, 34), (96, 48), (98, 43), (99, 42)):
+            self.tid[k - 1] = i
         # A year on it is other people's turn (see `year_turn`): nobody who stood there before stands there still.
         k = base_s(137.0) + self.places(137.0)[0] * PITCH
         arc = np.mod(k - s_at(12.0), LOOP)
@@ -1622,6 +1625,7 @@ class NewLine:
             rim = dark(M.amber("nl.amber", self.RIM), "FRONT")
             self.rim = next(n for n in rim.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]
             self.sam = self.add("sam", TL.sam_mesh(self.sam_mat(), "nl.sam", rim))
+            TL.not_itself(self.sam)                 # (its amber edge is no lamp for its own face)
             self.aroha = self.add("aroha", TL.mesh("aroha", [self.aroha_mat()]))
 
     CLEARED, REFILLED, HERS = 107.0, 117.25, 126.0

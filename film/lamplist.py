@@ -7,8 +7,8 @@ through the film. So every china tile stood there, twenty thousand of them, and 
 its share of the rays from the lamps that do. The picture took longer and had more grain, and where the grain is
 cut off (sample_clamp_direct) it came out a shade too dark.
 
-try=list:1 takes off it what gives no light, or none worth aiming at: the tiles, the sheets, the bubbles, the white
-backs of the stars. They look as before, and what they light they still light: a ray that meets them on its own way
+So here it is taken off (since 30 December, for the whole film; try=list:0 is as it was) whatever gives no light, or none
+worth aiming at: the tiles, the sheets, the bubbles, the white backs of the stars. They look as before, and what they light they still light: a ray that meets them on its own way
 brings their light home. Only nobody aims at them any more. Everything that is there to give light stays: the
 lamps and their bulbs, the red sign, the pages of the two phones, the buttons, the doorway's indigo, the lamp on
 the desk. (A new glowing surface stays on the list until its name is put here.)
@@ -29,7 +29,7 @@ def aimless(m):
 def trim():
     """Called for every picture (some of the film is built only when it is first wanted): looks only when there is something new."""
     global _seen
-    if int(L.K("list", 0)) < 1 or len(bpy.data.materials) == _seen:
+    if int(L.K("list", 1)) < 1 or len(bpy.data.materials) == _seen:
         return
     _seen = len(bpy.data.materials)
     off = [m for m in bpy.data.materials if aimless(m) and m.cycles.emission_sampling != "NONE"]

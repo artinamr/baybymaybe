@@ -1,9 +1,9 @@
 {
- "id": "ck4",
- "shards": 1,
+ "id": "d3",
+ "shards": 7,
  "os": [
   "windows-11-arm"
  ],
- "args": "times=94.883333,94.9,95.966667,95.983333,96.0 w=1920 ss=1 spp=14 plates=1",
- "most": 1
+ "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 door=0:65",
+ "most": 3
 }
