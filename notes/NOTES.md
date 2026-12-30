@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 20:25 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 20:45 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -107,6 +107,8 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - On the machines: ls1 (list of lights, seven light pictures), ck1 (89 to 160 every half second, small, of the merged film: look at all of it before the light half is drawn), ck2 (jolts 88 to 160), ck3 (`film/ck3.txt`: eight dark moments of the merged film against the finished pictures; the joint at 88.9 with list 0 and 1).
 - **list:1 for the light half from 88.9 on** (27 to 34 % less time, nearer to the truth); must stay OFF for 38.6 to 59.0; if the joint at 88.9 shows: draw 5334 to 5364 both ways and blend in linear light.
 - The press helper looks whether Sam's tile in the light half (101.1, 110.8, 125.6, 140.3) has the same star: NOTHING of the light half goes out before its word.
+- **20:45. LIST:1 IS PROVED FOR THE LIGHT HALF** (ls1: 101, 125.4, 133.4, 159.93 at full quality): the same four pictures took 34.3 min without and 19.6 min with it (43 % less, 4.9 min a picture); mean difference under 0.2 of 255, worst 36 px patch 3.2 to 4.5, over 3 in 0.05 % of the picture. So the light half is ordered with `try=list:1` (rollout's HOW for that order). Sheet: scratchpad light/ls1.jpg. Joint at 88.9: ck3 tells.
+- farm/press 07706a2 merged (e360569): the cure of the star begins at 37.6. No machine's list may go over 59.05 (jobs of neighbouring pictures: border at 3543).
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
