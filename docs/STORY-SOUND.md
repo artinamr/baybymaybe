@@ -245,6 +245,13 @@ pitch and about the same strength; a held one waits for it. (Until the stronger
 strings are there the soft ones play for them.) The packs' names carry a hash of
 what is in them.
 
+**When a line fails.** A file that is cut short or isn't there is asked for again
+after 4 seconds, then 8, and so on up to 20, twelve times in all, and lets the
+others go before it. One that falls silent is let go of after half a minute and
+asked for again. If the hall's code isn't there after eight seconds, the browser's
+own node plays the echo. The plain voices play meanwhile: no hole, no click.
+(`live.mjs --faults` plays all of that.)
+
 **What it costs the page.** The score's code is 22 KB on its way (it was 9),
 part of the film's own chunk, and `hall.js` 4 KB more, behind the door. The score is
 made there in some twenty steps of a few milliseconds, as before. In a frame it
@@ -432,7 +439,7 @@ be heard, too:
 - `node tools/sound/live.mjs`: the score in a real browser, in real time, to a
   real loudspeaker: how busy the sound's thread is, whether it ever goes without,
   what a frame costs. `--slow 4` makes the page four times slower, `--link`
-  the network.
+  the network; `--faults '{"page":["silent",1]}'` lets files fail.
 - `node tools/sound/hall.mjs`: the hall's own code against the browser's.
 - `python tools/sound/check.py`: the packs: in tune, no seam, no step at an end.
 - `python tools/sound/proof.py tuning | rounds | again | clicks | balance`: what

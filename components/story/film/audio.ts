@@ -151,8 +151,10 @@ export class Score {
   attach(ctx: AudioContext) {
     if (this.ctx) return;
     this.ctx = ctx;
-    this.asked = ctx.audioWorklet ? ctx.audioWorklet.addModule(`${BASE}hall.js`).then(() => void (this.own = true)) : Promise.reject();
-    this.asked = this.asked.catch(() => void (this.own = false));
+    // (If it can't be had, or not soon, the browser's own node does it.)
+    const code = ctx.audioWorklet ? ctx.audioWorklet.addModule(`${BASE}hall.js`) : Promise.reject();
+    const soon = new Promise<never>((_, no) => setTimeout(no, 8000));
+    this.asked = Promise.race([code, soon]).then(() => void (this.own = true)).catch(() => void (this.own = false));
   }
   /** Does our own code do the hall's echo (public/story/sound/hall.js)? Not known at first. */
   private own: boolean | null = null;

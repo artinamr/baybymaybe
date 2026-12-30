@@ -7,6 +7,7 @@
 //
 //   --slow   so many times slower a machine (for the page's own thread; what the sound's thread would need is worked out)
 //   --link   the recordings come at so many bytes a second
+//   --faults '{"page":["silent",1],"day":["gone",99]}'   what goes wrong with which file, how many times (page.mjs)
 //   --legs   where the film goes: from > to at its own pace (with * a speed: 10>40*2.6), = jumps there; off, hush, stand: so many seconds
 //   --fine   which kinds of nodes the sound's thread spends its time on (the telling costs as much again)
 //
@@ -23,7 +24,7 @@ const LEGS = arg("--legs", `${FROM}>${TO}`);
 const REC = !!arg("--wav");
 const FINE = process.argv.includes("--fine");
 
-const { page, errs, close } = await open(["--autoplay-policy=no-user-gesture-required"], +arg("--link", 0));
+const { page, errs, close } = await open(["--autoplay-policy=no-user-gesture-required"], +arg("--link", 0), false, JSON.parse(arg("--faults", "{}")));
 let told;
 let trace;
 try {

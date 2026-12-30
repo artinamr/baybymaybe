@@ -19,18 +19,33 @@ export function countsOf(film = path.join(ROOT, "public/story/film.json")) {
 /**
  * The page, open: `page`, what went wrong in it (`errs`), and `close`. `slow`: the recordings come at so many bytes a second.
  * `other`: as in a browser that hasn't what only some have: no sound code of our own, nothing that holds a gain where it is,
- * and a gain that only says what it was last told, not what it is.
+ * and a gain that only says what it was last told, not what it is. `faults`: what goes wrong with which file, how many times
+ * ({ page: ["silent", 1], day: ["gone", 99], hall: ["short", 1] }: half of it comes, and then nothing any more; it isn't
+ * there; half of it, and the line is closed). (`hall.js`: the hall's code.)
  */
-export async function open(flags = [], slow = 0, other = false) {
+export async function open(flags = [], slow = 0, other = false, faults = {}) {
+  const wrong = (name, r, b, type) => {
+    const f = faults[name];
+    if (!f || f[1]-- <= 0) return false;
+    if (f[0] === "gone") return r.writeHead(404).end(), true;
+    r.writeHead(200, { "content-type": type, "content-length": b.length });
+    r.write(b.subarray(0, b.length >> 1));
+    if (f[0] === "short") setTimeout(() => r.destroy(), 200);
+    return true;
+  };
   const server = http.createServer(async (q, r) => {
     const p = decodeURIComponent(new URL(q.url, "http://x").pathname);
     if (p === "/") return r.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>score</title>");
     if (p === "/favicon.ico") return r.writeHead(204).end();
-    if (p === "/story/sound/hall.js") return r.writeHead(200, { "content-type": "text/javascript" }).end(fs.readFileSync(path.join(ROOT, "public", p)));
+    if (p === "/story/sound/hall.js") {
+      const b = fs.readFileSync(path.join(ROOT, "public", p));
+      return wrong("hall.js", r, b, "text/javascript") || r.writeHead(200, { "content-type": "text/javascript" }).end(b);
+    }
     if (/^\/story\/sound\/[\w.]+\.mp3$/.test(p)) {
       const f = path.join(ROOT, "public", p);
       if (!fs.existsSync(f)) return r.writeHead(404).end();
       const b = fs.readFileSync(f);
+      if (wrong(path.basename(p).split(".")[0], r, b, "audio/mpeg")) return;
       r.writeHead(200, { "content-type": "audio/mpeg", "content-length": b.length });
       for (let a = 0; slow && a < b.length; a += slow / 20) {
         r.write(b.subarray(a, a + slow / 20));

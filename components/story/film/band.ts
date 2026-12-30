@@ -16,6 +16,10 @@ export type Inst = keyof typeof NOTES;
 const NEEDED = [-4, -4, 14, 38, 82, 97, 90, 108];
 export const FETCHED = [-4, -4, -4, 12, 40, 58, 62, 86];
 
+/** A line can fall silent and never say so: after so long without a word (ms) it is let go of, and asked again; so often in all, and no sooner than after so many seconds. */
+const QUIET = 30000;
+const [ASKS, SLOWLY] = [12, 20];
+
 /**
  * THE MIXING DESK. Where each of the band sits (left -1, right 1); how much of the hall is in it (dB: 0, as much echo as
  * sound); what is taken off its top (Hz; 0: nothing, or note by note, see TONE); its level (dB).
@@ -200,8 +204,12 @@ export class Band {
     const now = this.ctx.currentTime;
     if (now < this.again) return;
     let next = -1;
-    // (What is needed right here first: the last that came into use; then what comes.)
-    for (let k = 0; k < PACKS.length; k++) if (!this.packs[k] && this.asked[k] < 4 && T >= FETCHED[k] && (next < 0 || (T >= NEEDED[k] && T > 14))) next = k;
+    // (What is needed right here first: the last that came into use; then what comes. And what couldn't be had lets the others go before it.)
+    for (let k = 0; k < PACKS.length; k++) {
+      if (this.packs[k] || this.asked[k] >= ASKS || T < FETCHED[k]) continue;
+      const by = next < 0 ? -1 : this.asked[k] - this.asked[next];
+      if (by < 0 || (!by && T >= NEEDED[k] && T > 14)) next = k;
+    }
     if (next >= 0) void this.load(next);
   }
 
@@ -213,16 +221,31 @@ export class Band {
   private async load(k: number) {
     this.busy = true;
     this.asked[k]++;
+    const [file, size] = PACKS[k];
+    const line = new AbortController();
+    const listen = () => setTimeout(() => line.abort(), QUIET);
+    let quiet = listen();
     try {
-      const r = await fetch(BASE + PACKS[k][0], { priority: k < 2 ? "auto" : "low" });
+      const r = await fetch(BASE + file, { priority: k < 2 ? "auto" : "low", signal: line.signal });
       if (!r.ok) throw new Error(String(r.status));
-      const data = await r.arrayBuffer();
-      const buffer = await new Promise<AudioBuffer>((done, fail) => void this.ctx.decodeAudioData(data, done, fail)?.catch?.(fail));
+      const data = new Uint8Array(size);
+      const reader = r.body!.getReader();
+      for (let n = 0; n < size; ) {
+        const { done, value } = await reader.read();
+        if (done) throw new Error("cut short");
+        clearTimeout(quiet);
+        quiet = listen();
+        data.set(value, n);
+        n += value.length;
+      }
+      clearTimeout(quiet);
+      const buffer = await new Promise<AudioBuffer>((done, fail) => void this.ctx.decodeAudioData(data.buffer, done, fail)?.catch?.(fail));
       this.packs[k] = this.ready(k, buffer);
     } catch {
       // (Again in a while; and if it can't be had, the plain voices play on.)
-      this.again = this.ctx.currentTime + 4 * this.asked[k];
+      this.again = this.ctx.currentTime + Math.min(SLOWLY, 4 * this.asked[k]);
     }
+    clearTimeout(quiet);
     this.busy = false;
   }
 
