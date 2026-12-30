@@ -46,6 +46,8 @@ const DESK = {
   glass: [0.0, -2, 6500, 0],
   bell: [0.0, 0, 5000, 0],
   drum: [0.02, -8, 0, 0],
+  /** Under a hand, close by, with felt between. */
+  felt: [0.05, -13, 1500, 0],
   /** The machine and the weather: all round, not much echo. */
   hum: [0.0, -12, 0, 0],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
@@ -60,7 +62,7 @@ const SOFTER: Partial<Record<Inst, Inst>> = { violins: "violin", violas: "viola"
  * and how much it opens and closes with it. (It is taken off note by note: a string that swells grows brighter.)
  */
 const TONE: Partial<Record<Seat, readonly [number, number]>> = {
-  piano: [1900, 0.7], far: [2600, 0.6], light: [5200, 0.7], harp: [5200, 0.6], bass: [900, 0.6], cello: [2600, 0.7], viola: [3200, 0.75], violin: [5200, 0.7],
+  piano: [1900, 0.7], far: [2600, 0.6], light: [3800, 0.7], harp: [5200, 0.6], bass: [900, 0.6], cello: [2600, 0.7], viola: [3200, 0.75], violin: [5200, 0.7],
   lone: [2600, 0.7], pizz: [3600, 0.7], pluck: [1700, 0.7], trem: [4200, 0.8], solo: [5200, 0.6], horn: [1700, 0.9], wind: [3600, 0.6], vibes: [5600, 0.6], chime: [8000, 0.4],
 };
 /**

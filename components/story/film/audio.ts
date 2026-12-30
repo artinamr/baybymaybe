@@ -53,6 +53,9 @@ const SLURRED = 0.03;
 /** Left alone, the day's music goes on as long as this, then softer and softer, and then it sleeps (seconds). */
 const [ALONE, SLEEPS] = [50, 110];
 
+/** Whatever turns over by day (the clock's flaps, the sheets') does it so much more softly than by night. */
+const QUIETER = 0.6;
+
 /** The bells of those who stay: B, E and F#, which suit every chord of the day, and leave Sam's own notes to Sam. */
 const KEPT = [83, 88, 83, 90, 88, 83, 88, 83];
 
@@ -401,7 +404,7 @@ export class Score {
   /** A soft thump as a title lands. */
   land() {
     if (!this.ctx || !this.on || !this.built) return;
-    this.band.play("drum", this.ctx.currentTime, (this.T ?? 0) < TURNS ? 0.5 : 0.3, { on: "drum", much: 4 });
+    this.band.play("drum", this.ctx.currentTime, (this.T ?? 0) < TURNS ? 0.5 : 0.22, { on: "drum", much: 4 });
   }
 
   /** On the way in (`left`: the seconds to the film's own nought, below it): its notes stand before the film's first second. */
@@ -512,9 +515,9 @@ export class Score {
     // (The number of what is struck here: by the second it is struck at.)
     const k0 = 9000 + Math.round(T * 30);
     // The board: its flaps, as many as are turning.
-    const act = tally.rustle;
+    const act = tally.rustle * (T > S.day ? QUIETER : 1);
     this.keep("flapping", act > 0.02 ? 0.4 * act : 0, 0.05, "flapping", {});
-    if (act > 0.03 && rnd() < dt * 22 * act) band.play(`flap${this.other("flap", 3)}`, when, 0.1 + 0.16 * act * rnd(), { pan: (rnd() - 0.5) * 1.5, rate: 0.8 + 0.4 * rnd(), much: 1 });
+    if (act > 0.03 && rnd() < dt * 22 * act) band.play(`flap${this.other("flap", 3)}`, when, (0.1 + 0.16 * act * rnd()) * (T > S.day ? QUIETER : 1), { pan: (rnd() - 0.5) * 1.5, rate: 0.8 + 0.4 * rnd(), much: 1 });
 
     // The storm: china on china, here and there in it; and then as they are laid.
     const up = P < BREATH ? range(P, B.tremble, B.storm) : 0;
@@ -551,8 +554,8 @@ export class Score {
         // The slow page counts: dry; from three on, when the first of them turns away, a little lower, and stronger with each.
         if (n) band.play(`tick${1 + (n % 2)}`, when, n < 3 ? 0.75 : 0.8 + 0.035 * n, { pan, rate: n < 3 ? 1.12 : 0.92, much: 7, k: 900 + n });
       } else if (type === "minute") {
-        // One flap of the clock on the wall. (Under the day's first chord it runs back more softly.)
-        const [one, soft] = [this.other("minute", 3), T > S.day && P < B.laid ? 0.6 : 1];
+        // One flap of the clock on the wall.
+        const [one, soft] = [this.other("minute", 3), T > S.day ? QUIETER : 1];
         band.play(`flap${one}`, when, 0.36 * soft, { pan, rate: 0.72, much: 3, k: k0 });
         band.play(`flap${1 + (one % 3)}`, when + 0.03, 0.2 * soft, { pan, rate: 0.6, much: 2, k: k0 + 1 });
       } else if (type === "undo") {
@@ -564,12 +567,12 @@ export class Score {
       } else if (type === "name") {
         // A tile of the line has come round: china, tuned; farther off with every one.
         const [clip, rate] = china(NAMES[n % NAMES.length]);
-        band.play(clip, when, 0.46 - 0.018 * n, { pan, far: n > 7, much: 5, rate });
+        band.play(clip, when, 0.32 - 0.012 * n, { pan, far: n > 7, much: 5, rate });
       } else if (type === "kept" && !(tally.year > -0.2 && tally.year < 4.3)) {
         // A bell for one who stays: on the next half of a beat.
         const wait = this.part ? (((this.beat - when) % 0.5) + 0.5) % 0.5 : 0;
         const soft = T > S.nNight[0] && T < S.nNight[1] ? 0.5 : T > CUTS[11] ? 0.6 : 1;
-        band.note("vibes", KEPT[Math.floor(Math.abs(pan) * 1000) % KEPT.length], when + wait, 0.17 * soft, { pan, much: 2, day: true, k: k0 });
+        band.note("vibes", KEPT[Math.floor(Math.abs(pan) * 1000) % KEPT.length], when + wait, 0.11 * soft, { pan, much: 2, day: true, k: k0 });
       }
     }
   }
@@ -585,7 +588,7 @@ export class Score {
     const breeze = level(BREEZE, T);
     if (!breeze && !(y > -1.4 && y < 6.1)) return WEATHER.forEach((k) => this.keep(k, 0, 0.1, k, {}));
     const on = (a: number, b: number, c: number, d: number) => smooth(range(y, a, b)) * (1 - smooth(range(y, c, d)));
-    const live = 0.45 + 0.55 * this.moving;
+    const live = 0.75 * (0.45 + 0.55 * this.moving);
     const heat = Math.max(on(-1.3, 0.2, 0.8, 1.2), on(3.7, 4.2, 4.6, 6));
     const leaves = on(2.5, 2.85, 3.3, 3.75);
     this.keep("cicada", 0.5 * heat * live, 0.08, "cicada", {});

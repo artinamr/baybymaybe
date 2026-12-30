@@ -46,6 +46,10 @@ export type Held = Way & {
 export const TIPS = [66.2, 66.37] as const;
 /** The light through the roof turns from the moon's to the day's, and goes out again with the evening (seconds of film: from, there; from, gone). */
 export const MORNING = [40.4, 42.4, 57.6, 61.4] as const;
+/** By day a hand is laid on something four times: on Aroha's card, on the button that sends the quote, on the laptop as it shuts, on the lamp (`nLamp`). */
+export const TOUCHES = { card: 118.0, button: 125.55, lid: 147.1 } as const;
+/** An enquiry comes in when everybody has gone, and is answered: its words come up from 153.2 on, and are all there at 154.6. Two keys. */
+export const LATE = [153.3, 154.1] as const;
 
 const STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /** A note's number, from its name: C4 is 60. */
@@ -355,31 +359,50 @@ const ringing = (notes: Note[]) =>
 const asks = (t: number, v: number) => add(ringing(line("chime", t, 0.13, "D5 F#5", v, { hold: 0.55, out: 0.4, much: 7 })));
 const answers = (t: number, v: number) => add(ringing(line("chime", t, 0.13, "A5- D6", v, { much: 7 })));
 /** What was typed three times by night, plucked: the same four notes, by themselves, in a sixth of a second. */
-const fills = (t: number) => add(line("pizz", t, 0.05, "D4! F#4! A4! E5!", 0.62, { much: 7 }), line("chime", t + 0.2, 1, "A5", 0.26, { much: 6 }));
-const tapped = (t: number) => add(thing("tap", t, 0.9, { pan: 0.1, much: 7 }));
+const fills = (t: number) => add(line("pizz", t, 0.05, "D4 F#4 A4 E5", 0.27, { much: 7 }));
+const tapped = (t: number, v = 0.26) => add(thing("tap", t, v, { pan: 0.1, much: 7 }));
 // (The last tile lies down: three bells, down.)
-add(line("chime", S.laid, 0.14, "D6! A5 D5", 0.52, { much: 7 }));
-tapped(S.nTap);
+add(line("chime", S.laid, 0.14, "D6! A5 D5", 0.32, { much: 7 }));
+tapped(S.nTap, 0.32);
 // (Off it goes: E, F#, A and B are at home over every chord of the day.)
-add(line("harp", S.nSent, 0.045, "E4 F#4 A4 B4 E5 F#5 A5 B5 E6", 0.42, { much: 6 }));
-answers(S.nReply, 0.6);
+add(line("harp", S.nSent, 0.045, "E4 F#4 A4 B4 E5 F#5 A5 B5 E6", 0.26, { much: 6 }));
+answers(S.nReply, 0.36);
 tapped(S.nPick);
-asks(S.nAsk, 0.5);
-answers(S.nAnswer, 0.46);
+asks(S.nAsk, 0.3);
+answers(S.nAnswer, 0.28);
 S.nFill.forEach(fills);
-S.nStamp.forEach((t) => (tapped(t), add(thing("china3", t + 0.01, 0.42, { pan: 0.1, much: 6 }))));
-answers(S.nStamp[2] + 0.02, 0.5);
-asks(S.nReview, 0.56);
-"D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.48 + 0.1 * i, { pan: 0.2, much: 7 }), ringing(line("chime", S.nStars[i], 1, n, 0.33 + 0.05 * i, { much: 6 }))));
+S.nStamp.forEach((t) => (tapped(t), add(thing("china3", t + 0.01, 0.2, { pan: 0.1, much: 6 }))));
+answers(S.nStamp[2] + 0.02, 0.3);
+asks(S.nReview, 0.32);
+"D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.34 + 0.02 * i, { pan: 0.2, much: 7 })));
 // (Through all that rings of the stars: so its first note is the stronger.)
-add(ringing(line("chime", S.nThanks, 0.13, "A5! D6", 0.84, { much: 7 })));
+add(ringing(line("chime", S.nThanks, 0.13, "A5! D6", 0.4, { much: 7 })));
+
+/* ---- one hand, four times ---------------------------------------------------------------------------------------------------- */
+/**
+ * By night the whole body against a wheel; by day a hand is laid on something, and that is all. The same small sound each
+ * time, close by: skin, and what lies under it. And what lies under it has a note of its own, which are Sam's four: the
+ * card's china rings at D, the button's felt gives at F#, the lid falls to at A; and the lamp has the D that is home.
+ */
+{
+  const { card, button, lid } = TOUCHES;
+  const [ring, high] = china(number("D7"));
+  const palm = (t: number, v: number, rate: number) => add(thing("tap", t, v, { on: "felt", rate, in: 0.006, much: 7 }));
+  palm(card, 0.2, 0.62);
+  add(thing(ring, card + 0.012, 0.12, { near: true, pan: 0, rate: high, much: 7 }));
+  // (It gives; and as the finger goes it comes up again.)
+  palm(button, 0.26, 0.8);
+  add(thing("stone6", button + 0.006, 0.18, { on: "felt", rate: 0.985, in: 0.008, much: 7 }), thing("stone2", button + 0.27, 0.07, { on: "felt", in: 0.008, much: 6 }));
+  palm(lid, 0.32, 0.52);
+  add(thing("stone1", lid + 0.004, 0.2, { on: "felt", rate: 0.812, in: 0.008, much: 7 }));
+}
 
 /* ---- booked again: the ramp's own climb, and now its last note ----------------------------------------------------------------- */
 {
   const [a, z] = [S.nRemind, S.nBooked];
-  answers(a, 0.76);
-  add(line("pizz", a, (z - a) / 7, "D4- E4- F#4- G4 A4 B4 C#5 D5!", 0.55, { much: 6, gap: ["scale", 0.05] }));
-  add(line("harp", z, 0.04, "D4 A4 D5 F#5", 0.46, { much: 6 }), line("chime", z, 1, "D6", 0.5, { much: 7 }));
+  answers(a, 0.4);
+  add(line("pizz", a, (z - a) / 7, "D4- E4- F#4- G4 A4 B4 C#5 D5!", 0.32, { much: 6, gap: ["scale", 0.05] }));
+  add(line("harp", z, 0.04, "D4 A4 D5 F#5", 0.3, { much: 6 }));
   tapped(z);
 }
 
@@ -387,11 +410,13 @@ add(ringing(line("chime", S.nThanks, 0.13, "A5! D6", 0.84, { much: 7 })));
 {
   const sun = (v: number): Held["curve"] => [[148.7, 0], [149.5, 0.4 * v], [150.3, v], [150.8, v], [152, 0.5 * v], [153.2, 0]];
   // (Fourths upon fourths: it rubs against none of the chords it may come over.)
-  for (const [who, note, v] of [["horn", "D3", 0.54], ["cellos", "A3", 0.56], ["violas", "D4", 0.54], ["violas", "F#4", 0.6], ["violins", "B4", 0.52], ["violins", "E5", 0.54], ["violins", "A5", 0.33]] as [Inst, string, number][]) under(bow(who, note, sun(v), { stays: 1, drop: 0.5 }));
-  add(thing("pull", S.nLamp, 0.9, { much: 8 }), line("chime", S.nLamp + 0.16, 1, "D6", 0.5, { much: 7 }));
+  for (const [who, note, v] of [["horn", "D3", 0.36], ["cellos", "A3", 0.38], ["violas", "D4", 0.36], ["violas", "F#4", 0.4], ["violins", "B4", 0.34], ["violins", "E5", 0.34], ["violins", "A5", 0.2]] as [Inst, string, number][]) under(bow(who, note, sun(v), { stays: 1, drop: 0.5 }));
+  add(thing("pull", S.nLamp, 0.6, { much: 8 }), line("chime", S.nLamp + 0.16, 1, "D6", 0.36, { much: 7 }));
   const [a, z] = S.nDoor;
-  add(thing("door", a, 0.8, { much: 7 }), thing("drum", z, 0.42, { on: "drum" }), thing("stuck", z, 0.24, { rate: 0.6 }));
-  under(goes("belt", [[a, 0], [a + 0.5, 0.2], [z - 0.3, 0.16], [z, 0]], { on: "hum", rate: 0.62 }));
+  add(thing("door", a, 0.5, { much: 7 }), thing("drum", z, 0.3, { on: "drum" }), thing("stuck", z, 0.14, { rate: 0.6 }));
+  under(goes("belt", [[a, 0], [a + 0.5, 0.14], [z - 0.3, 0.11], [z, 0]], { on: "hum", rate: 0.62 }));
+  // (Nobody is there any more; and it answers. Two keys, and the last two of Sam's notes come after them by themselves: `homeward`.)
+  add(line("piano", LATE[0], LATE[1] - LATE[0], "D5 F#5", 0.34, { on: "light", much: 8 }));
   under(goes("sea", [[a, 0], [a + 1, 0.07], [z, 0.4], [156, 0.54], [158, 0.56], [160, 0.46]], { pan: 0, stays: 1, drop: 0.6, waves: [7.3, 0.42] }));
 }
 
@@ -405,17 +430,15 @@ const year: Note[] = [];
   };
   // Summer: warm strings, over G. Autumn: cellos and violas, over E. Winter, in D minor again: the piano, alone; Sam's notes
   // by night, one to a month. Spring, over A: a flute, and the harp. And it is summer again, and home.
-  season(0, [["cellos", "G2", 0.24], ["cellos", "D3", 0.2], ["violas", "D4", 0.18], ["violas", "G4", 0.17], ["violins", "B4", 0.18], ["violins", "F#5", 0.15]]);
-  season(1, [["cellos", "E2", 0.27], ["cellos", "B2", 0.23], ["violas", "D4", 0.2], ["violas", "G4", 0.2]]);
-  season(3, [["cellos", "A2", 0.24], ["violas", "D4", 0.18], ["violas", "G4", 0.18]]);
-  year.push(...line("piano", 2, 1 / 3, "D5 F5 A5! E5", 0.6, { on: "far", hold: 0.42, out: 0.3, much: 7 }), ...line("piano", 2, 1, "D2+A2", 0.42, { much: 6, hold: 1.4, out: 0.8 }));
+  season(0, [["cellos", "G2", 0.18], ["cellos", "D3", 0.15], ["violas", "D4", 0.14], ["violas", "G4", 0.13], ["violins", "B4", 0.13], ["violins", "F#5", 0.1]]);
+  season(1, [["cellos", "E2", 0.2], ["cellos", "B2", 0.17], ["violas", "D4", 0.15], ["violas", "G4", 0.15]]);
+  season(3, [["cellos", "A2", 0.18], ["violas", "D4", 0.14], ["violas", "G4", 0.14]]);
+  year.push(...line("piano", 2, 1 / 3, "D5 F5 A5! E5", 0.6, { on: "far", hold: 0.42, out: 0.3, much: 7 }), ...line("piano", 2, 1, "D2+A2", 0.36, { much: 6, hold: 1.4, out: 0.8 }));
   under(bow("flute", "E5", [[2.98, 0], [3.1, 0.22], [3.3, 0.2], [3.38, 0]], { year: true, stays: 1, drop: 0.08 }), bow("flute", "G5", [[3.32, 0], [3.42, 0.24], [3.6, 0.22], [3.68, 0]], { year: true, stays: 1, drop: 0.08 }), bow("flute", "A5", [[3.62, 0], [3.74, 0.25], [3.98, 0.22], [4.2, 0]], { year: true, stays: 1, drop: 0.3 }));
-  year.push(...line("harp", 3.04, 0.07, "A3 D4 E4 G4 A4 D5 E5", 0.34, { hold: 0.7, out: 0.5, much: 6 }));
   // (The riroriro: when it is heard it is time to plant. And a tui, for the flowers.)
-  year.push(thing("riroriro", 3.2, 0.62, { pan: -0.45, much: 6 }), thing("tui", 3.72, 0.62, { pan: 0.5, much: 6 }));
-  // A bell for each month: down into the winter, and up again.
-  "D6 B5 A5 G5 E5 D5 F5 A5 E5 G5 A5".split(" ").forEach((n, i) => year.push(...line("chime", (i + 1) / 3, 1, n, (i + 1) % 3 ? 0.2 : 0.3, { hold: 0.55, out: 0.4, much: 7 })));
-  year.push(...line("chime", 4, 1, "D6+F#6", 0.4, { much: 7 }), ...line("harp", 4, 0.03, "D3 A3 D4 F#4 A4 D5", 0.4, { much: 7 }), ...line("piano", 4, 1, "D2+A2", 0.4, { much: 6 }));
+  year.push(thing("riroriro", 3.2, 0.5, { pan: -0.45, much: 6 }), thing("tui", 3.72, 0.42, { pan: 0.5, much: 6 }));
+  // (It is round.)
+  year.push(...line("chime", 4, 1, "D6+F#6", 0.26, { much: 7 }), ...line("harp", 4, 0.03, "D3 A3 D4 F#4 A4 D5", 0.28, { much: 7 }), ...line("piano", 4, 1, "D2+A2", 0.32, { much: 6 }));
 }
 /** The line's other tiles come round with other names: a run of china, tuned, from the left to the right. */
 export const NAMES = "D7 A6 E7 G6 D7 A6 B6 E7 A6 F#7 E7 D7 A6".split(" ").map(number);
@@ -452,32 +475,43 @@ const slurred = (notes: Note[]): Note[] => notes.map((n, i) => (i && Math.abs(no
 /** An octave lower. */
 const down = (note: string) => note.replace(/\d/, (d) => String(Number(d) - 1));
 /** The low note of a bar: plucked, the octave under it, and the harp with it. */
-const low = (note: string, v = 0.42): Note[] => [
+const low = (note: string, v = 0.22): Note[] => [
   ...line("pluck", 0, 1, note, v, { much: 5 }),
   ...(number(note) >= 47 ? line("pluck", 0, 1, down(note), v * 0.6, { much: 3 }) : []),
-  ...line("harp", 0, 1, note, v * 0.45, { much: 3 }),
+  ...line("harp", 0, 1, note, v * 0.6, { much: 3 }),
 ];
-/** What a bar over this low note has above it: its tenor (cellos); the line's figure; and two cups that ring in it. (Between them they have all seven notes of D major.) */
-const OVER: Record<string, readonly [tenor: string, figure: string, cups: string]> = {
-  D: ["A3", "A4 F#5 E5", "A6 D7"],
-  E: ["B3", "B4 F#5 E5", "B6 E7"],
-  "F#": ["C#4", "C#5 F#5 E5", "A6 F#7"],
-  G: ["B3", "B4 F#5 D5", "B6 D7"],
-  A: ["C#4", "B4 E5 C#5", "A6 E7"],
-  B: ["B3", "B4 F#5 C#5", "B6 F#7"],
-  "C#": ["A3", "A4 E5 C#5", "A6 E7"],
+/** What a bar over this low note has above it: its tenor (cellos); the line's own two notes (the second is one of two, turn about). Between them they have all seven notes of D major. */
+const OVER: Record<string, readonly [tenor: string, figure: string]> = {
+  D: ["A3", "A4 F#5 E5"],
+  E: ["B3", "B4 F#5 E5"],
+  "F#": ["C#4", "C#5 F#5 E5"],
+  G: ["B3", "B4 F#5 D5"],
+  A: ["C#4", "B4 E5 C#5"],
+  B: ["B3", "B4 F#5 C#5"],
+  "C#": ["A3", "A4 E5 C#5"],
 };
 const over = (low: string) => OVER[low.slice(0, -1)];
 const tenor = (low: string, v = 0.2, beats = 2, who: Inst = "cellos"): Note[] => sings(who, 0, over(low)[0], beats, v, { out: 0.5, much: 4 });
 /** A part as a whole louder, or softer. */
 const loud = (by: number, bars: Note[][]): Note[][] => bars.map((b) => b.map((n) => ({ ...n, v: n.v * by })));
-/** THE LINE'S OWN FIGURE: three notes and a gap (in every other bar it comes sooner), and in the gap a cup rings. */
-const figure = (low: string, bar: number, v = 0.21): Note[] => {
+/** THE LINE'S OWN BEAT: a note a second, one over the bar's low note and one by itself; and between them nothing at all. */
+const figure = (low: string, bar: number, v = 0.28): Note[] => {
   const [a, b, c] = over(low)[1].split(" ");
-  const [clip, rate] = china(number(over(low)[2].split(" ")[bar % 2]));
-  // (Nearly always its middle note is the same F#: so that one steps back.)
-  return [...line("vibes", 0, 0.5, bar % 2 ? `${a}! ${b} . ${c}-` : `${a}! ${b} ${c}- .`, v, { much: 4 }).map((n) => (n.n === 78 ? { ...n, v: 0.82 * n.v } : n)), thing(clip, bar % 2 ? 1 : 1.5, v * 0.55, { rate, pan: bar % 2 ? -0.5 : 0.5, much: 2 })];
+  return line("vibes", 0, 1, `${a} ${bar % 2 ? c : b}-`, v, { much: 4 });
 };
+/** A bar of a tune in half beats (a dot: the note before it goes on), for whoever has it. */
+const bar = (song: string, play: (note: string, beat: number, beats: number) => Note[]): Note[] => {
+  const slots = song ? song.split(" ") : [];
+  return slots.flatMap((n, i) => {
+    let long = 1;
+    while (i + long < slots.length && slots[i + long] === ".") long++;
+    return n === "." ? [] : play(n, i / 2, long / 2);
+  });
+};
+/** BY DAY THE PIANO SPEAKS FOR THE BUSINESS: whatever is sung, it sings. Each key is let go as the next one goes down (the hall still has it). */
+const keys = (song: string, v: number, way: Partial<Note> = {}): Note[] => tune(bar(song, (n, beat, beats) => line("piano", beat, 1, n, v, { on: "light", hold: beats + 0.06, out: 0.5, much: 7, ...way })), 78);
+/** And whoever goes with it, like its shadow: they come in after the key, on one bow, and have nearly gone before the next. */
+const shadow = (who: Inst, song: string, v: number, middle: number): Note[] => slurred(tune(bar(song, (n, beat, beats) => sings(who, beat, n, beats, v, { out: 0.3, arc: [[0, 0.12], [0.5 * beats, 1], [beats, 0.45]] })), middle));
 
 /** How the day's first chord opens. The light is there at a stroke; the bows come up out of it, are fullest as the raised fourth goes up into the fifth, and have nearly gone when the piano comes in. */
 const OPENS = [[0, 0.2], [2, 1], [2.8, 0.88], [5.6, 0.12]] as const;
@@ -511,55 +545,46 @@ const day: Part = {
     [...line("piano", 0, 1, "A5! D6", 0.62, { on: "light", much: 8 }), ...line("piano", 0, 0.5, "G2 D3-", 0.38, { on: "light", much: 6 }), ...line("piano", 1, 1, "D2+A2+F#3", 0.34, { on: "light", much: 6 })],
     [],
     [...sings("violin", 0, "A5", 5, 0.1, { in: 1.2, out: 2 })],
-    [...figure("D3", 0, 0.18), ...low("D3", 0.28), ...tenor("D3", 0.14, 4)],
-    [...figure("G3", 1, 0.18)],
+    [...figure("D3", 0, 0.24), ...low("D3", 0.18), ...tenor("D3", 0.16, 4)],
+    [...figure("G3", 1, 0.24)],
   ],
 };
 
 const web: Part = {
-  // THE PAGE OPENS: the line runs, a note a second; under it the bass climbs, as by night it sank, and climbs again. Sam's four, one to a bar.
+  // THE PAGE OPENS: the line runs, a note a second; under it the bass climbs, as by night it sank, and climbs again. Sam's four are the harp's, one to a bar.
   name: "web",
   from: 98,
   again: 4,
-  bars: loud(1.35, (
+  bars: (
     [
       ["D3", "D5"], ["E3", "F#5"], ["F#3", "A5"], ["G3", "D6"],
       ["B2", ""], ["C#3", ""], ["D3", ""], ["E3", ""],
     ] as const
-  ).map(([root, top], i) => [
-    ...low(root),
-    ...figure(root, i),
-    ...tenor(root),
-    ...(top ? line("harp", 0, 1, top, 0.38, { much: 6 }) : []),
-    // (As high as the violin will have it that comes after them.)
-    ...(i % 4 === 2 ? sings("violin", 0, "B5", 8, 0.1, { in: 1.5, out: 2, cents: SUNG[11] }) : []),
-    // (And round once more the violas have a line of their own in it, on one bow.)
-    ...(i > 3 ? sings("violas", 0, ["D4", "E4", "F#4", "D4"][i - 4], 2, 0.16, { out: 0.24, slur: [0, 2, 2, -4][i - 4] }) : []),
-  ])),
+  ).map(([root, top], i) => [...low(root), ...figure(root, i), ...sings("cellos", 0, root, 2, 0.14, { out: 0.5 }), ...tenor(root, 0.2), ...(top ? line("harp", 0, 1, top, 0.3, { much: 6 }) : [])]),
 };
 
 const reply: Part = {
-  // A REPLY IN ONE MINUTE: over G, A, B and D one violin sings, a bow to a bar, and it needn't be answered.
+  // A REPLY IN ONE MINUTE: the first bar is the message's own. Then the piano, a line by itself over G, A, B and D, and one violin goes with it.
   name: "reply",
   from: 108,
-  again: 0,
-  bars: loud(1.3, sung((
+  again: 1,
+  bars: sung((
     [
-      ["G2", "G2+D3", "D5 B4"], ["A2", "A2+E3", "C#5 E5"], ["B2", "B2+F#3", "D5 F#5"], ["D3", "D3+A3", "A5"], ["G2", "G2+D3", "F#5 E5"],
+      ["G2", "G2+D3", ""], ["A2", "A2+E3", "C#5 . E5 ."], ["B2", "B2+F#3", "D5 . F#5 ."], ["D3", "D3+A3", "A5 . . ."], ["G2", "G2+D3", "F#5 . E5 ."], ["G2", "G2+D3", "D5 . B4 ."],
     ] as const
-  ).map(([root, pad, song], i) => [
-    ...low(root, 0.42),
-    ...figure(root, i, 0.15),
-    ...sings("cello", 0, pad, 2, 0.2, { out: 0.8 }),
-    ...sings("bass", 0, root.replace("D3", "D2"), 2, 0.12, { out: 0.6 }),
-    ...(pad.endsWith(over(root)[0]) ? [] : tenor(root, 0.17, 2, "cello")),
-    ...slurred(tune(sings("solo", 0, song, song.includes(" ") ? 1 : 2, 0.31, { out: 0.18, much: 6, swell: 0.18 }), 76)),
-  ]))),
+  ).map(([root, pad, song]) => [
+    ...low(root),
+    ...sings("cello", 0, pad, 2, 0.24, { out: 0.8 }),
+    ...sings("bass", 0, root.replace("D3", "D2"), 2, 0.14, { out: 0.6 }),
+    ...(pad.endsWith(over(root)[0]) ? [] : tenor(root, 0.2, 2, "cello")),
+    ...keys(song, 0.45),
+    ...shadow("solo", song, 0.2, 76),
+  ])),
 };
 
 const asleep: Part = {
   // 3:12 AM: the same music, asleep. Low notes of the piano far away, and a clock; then (somebody asks, and is answered) a bow
-  // on the vibraphone, a finger round a glass.
+  // on the vibraphone, a finger round a glass. It goes on until a hand has been laid on the card, and taken off again.
   name: "asleep",
   from: S.nNight[0],
   now: 0.6,
@@ -573,54 +598,43 @@ const asleep: Part = {
 };
 
 const platform: Part = {
-  // ENTERED ONCE: the four typed notes have become the line's own, on the harp; over them the longest tune of the film. And
-  // the low notes, which by night sank by four and began again, go down the whole scale, and come home.
+  // ENTERED ONCE: the four typed notes have become the line's own, on the harp; over them the longest tune of the film, on the
+  // piano, and the violas go with it. And the low notes, which by night sank by four and began again, go down the whole scale,
+  // and come home.
   name: "platform",
-  from: 118,
+  from: TOUCHES.card + 0.5,
   again: 0,
-  bars: loud(1.22, sung((
+  bars: sung((
     [
       ["D3", ""], ["D3", ""],
       ["D3", "F#4 . . E4"], ["C#3", "G4 . F#4 E4"], ["B2", "A4 . . ."], ["A2", "F#4 . D4 ."],
       ["G2", "E4 . . D4"], ["F#2", "F#4 . B4 ."], ["E2", "A4 . G4 F#4"], ["A2", "E4 . . ."],
       ["D3", "D4 . . ."],
     ] as const
-  ).map(([root, song], i) => {
+  ).map(([root, song], i) => [
+    ...low(root),
     // (Sam's four, on whatever is under them; but over the C#, and over the last A, they make way for it.)
-    const notes: Note[] = [...low(root, 0.44), ...line("harp", 0, 0.5, i === 3 || i === 9 ? "C#4! E4- A4 E5-" : "D4! F#4- A4 E5-", 0.26, { much: 4 })];
-    // (Each note until the next one.)
-    const slots = song ? song.split(" ") : [];
-    const [violas, solo]: Note[][] = [[], []];
-    slots.forEach((n, k) => {
-      if (n === ".") return;
-      let long = 1;
-      while (k + long < slots.length && slots[k + long] === ".") long++;
-      violas.push(...sings("violas", k / 2, n, long / 2, 0.37, { out: 0.26, much: 7 }));
-      solo.push(...sings("solo", k / 2, n.replace("4", "5"), long / 2, 0.16, { out: 0.18, much: 6 }));
-    });
-    // (A bow to a bar.)
-    notes.push(...slurred(tune(violas, 66)), ...slurred(tune(solo, 78)));
-    if (i > 2) notes.push(...sings("cellos", 0, root, 2, 0.2, { out: 0.45 }), ...sings("bass", 0, root, 2, 0.15, { out: 0.5 }));
+    ...line("harp", 0, 0.5, i === 3 || i === 9 ? "C#4! E4- A4 E5-" : "D4! F#4- A4 E5-", 0.18, { much: 4 }),
+    ...keys(song.replace(/4/g, "5"), 0.42),
+    ...shadow("violas", song, 0.24, 66),
+    ...sings("cellos", 0, root, 2, 0.17, { out: 0.45 }),
+    ...(i > 2 ? sings("bass", 0, root, 2, 0.14, { out: 0.5 }) : []),
     // (Over the A it is a D that hasn't come home yet; over the F#, a B.)
-    if (i > 1) notes.push(...(i === 5 || i === 7 ? sings("cellos", 0, i === 5 ? "A3" : "B3", 2, 0.17, { out: 0.5, much: 4 }) : tenor(root, 0.17)));
-    if (i % 2) notes.push(...line("vibes", 1, 0.5, "B5- E5-", 0.12, { much: 2 }));
-    const [clip, rate] = china(number(over(root)[2].split(" ")[i % 2]));
-    notes.push(thing(clip, 1.5, 0.1, { rate, pan: i % 2 ? -0.5 : 0.5, much: 2 }));
-    return notes;
-  }))),
+    ...(i === 5 || i === 7 ? sings("cellos", 0, i === 5 ? "A3" : "B3", 2, 0.16, { out: 0.5, much: 4 }) : tenor(root, 0.16)),
+  ])),
 };
 
 const gold: Part = {
-  // FIVE STARS: warm, and wide.
+  // FIVE STARS: warm, and wide; and nothing in it but them.
   name: "gold",
   from: 131,
   again: 2,
-  bars: loud(1.2, [
-    [...low("G2", 0.46), ...sings("bass", 0, "G2", 4, 0.2, { out: 1 }), ...sings("cellos", 0, "D3+B3", 4, 0.2, { out: 0.8 }), ...sings("violas", 0, "F#4", 4, 0.18, { out: 0.8 }), ...sings("violins", 0, "B4", 4, 0.15, { arc: [[0, 0.3], [1.6, 1], [4, 0.7]], out: 0.8 })],
-    [...line("harp", 0, 0.5, "G3 D4 F#4 A4", 0.24)],
-    [...low("E3", 0.4), ...sings("cellos", 0, "B2+E3", 2, 0.18, { out: 0.5 }), ...sings("violas", 0, "G4", 2, 0.17, { out: 0.5 }), ...line("harp", 0.5, 0.5, "B3 E4 F#4", 0.22)],
-    [...low("A2", 0.4), ...sings("cellos", 0, "A2+E3", 2, 0.18, { out: 0.5 }), ...sings("violas", 0, "D4+G4", 2, 0.15, { out: 0.5 }), ...line("harp", 0.5, 0.5, "A3 D4 E4", 0.22)],
-  ]),
+  bars: [
+    [...low("G2"), ...sings("bass", 0, "G2", 4, 0.18, { out: 1 }), ...sings("cellos", 0, "D3+B3", 4, 0.18, { out: 0.8 }), ...sings("violas", 0, "F#4", 4, 0.16, { out: 0.8 }), ...sings("violins", 0, "B4", 4, 0.13, { arc: [[0, 0.3], [1.6, 1], [4, 0.7]], out: 0.8 })],
+    [],
+    [...low("E3"), ...sings("cellos", 0, "B2+E3", 2, 0.16, { out: 0.5 }), ...sings("violas", 0, "G4", 2, 0.15, { out: 0.5 }), ...line("harp", 0.5, 0.5, "B3 E4 F#4", 0.17)],
+    [...low("A2"), ...sings("cellos", 0, "A2+E3", 2, 0.16, { out: 0.5 }), ...sings("violas", 0, "D4+G4", 2, 0.13, { out: 0.5 }), ...line("harp", 0.5, 0.5, "A3 D4 E4", 0.17)],
+  ],
 };
 
 /** The year has its own notes. */
@@ -631,59 +645,57 @@ const again: Part = {
   name: "again",
   from: 139.2,
   again: 0,
-  bars: loud(1.15, (["D3", "B2", "G2", "A2"] as const).map((root, i) => [...low(root, 0.4), ...figure(root, i, 0.17), ...sings("cellos", 0, root, 2, 0.19, { out: 0.5 }), ...tenor(root, 0.17)])),
+  bars: (["D3", "B2", "G2", "A2"] as const).map((root, i) => [...low(root), ...figure(root, i, 0.25), ...sings("cellos", 0, root, 2, 0.17, { out: 0.5 }), ...tenor(root, 0.17)]),
 };
 
 const home: Part = {
-  // SIX O'CLOCK: strings, four voices and a bass, and Sam's four notes on top of them, whole.
+  // SIX O'CLOCK: strings, softly, four voices and a bass; and on top of them the piano has Sam's four notes, whole.
   name: "home",
   from: 143,
   again: 5,
-  bars: loud(1.3, [
+  bars: [
     ...(
       [
-        ["D2", "D3+A3", "F#4", "A4", "D5"], ["F#2", "C#3", "E4", "A4", "F#5"], ["G2", "D3+B3", "F#4", "B4", "A5"], ["A2", "E3+B3", "E4", "", "A5"], ["D2", "D3+A3", "F#4", "A4", "D6"],
+        ["D2", "D3+A3", "F#4", "A4", "D5"], ["F#2", "C#3", "E4", "A4", "F#5"], ["G2", "D3+B3", "F#4", "B4", "A5"], ["A2", "E3+B3", "E4", "", ""], ["D2", "D3+A3", "F#4", "A4", "D6"],
       ] as const
     ).map(([b, c, t, a, top], i) => {
       const long = i === 4 ? 5 : 2;
       const way = { out: i === 4 ? 2.4 : 0.4 };
       return [
-        ...sings("bass", 0, b, long, 0.3, way),
-        ...sings("cellos", 0, c, long, 0.25, way),
-        ...sings("violas", 0, t, long, 0.24, way),
-        // (The fourth of the fifth chord, and its third.)
-        ...(a ? sings("violas", 0, a, long, 0.2, way) : slurred(sings("violins", 0, "D5 C#5", 1, 0.2, { out: 0.26 }))),
-        ...tune(sings("violins", 0, top, long, 0.3, { ...way, much: 7 }), 81),
-        ...tune(sings("solo", 0, top, long, 0.17, { ...way, out: i === 4 ? 2 : 0.18, much: 6 }), 81),
+        ...sings("bass", 0, b, long, 0.27, way),
+        ...sings("cellos", 0, c, long, 0.22, way),
+        ...sings("violas", 0, t, long, 0.2, way),
+        // (The fourth of the fifth chord, and its third: there the piano waits for them.)
+        ...(a ? sings("violas", 0, a, long, 0.17, way) : slurred(sings("violins", 0, "D5 C#5", 1, 0.22, { out: 0.26 }))),
+        ...(top ? [...tune(line("piano", 0, 1, top, 0.44, { on: "light", hold: long + 0.06, out: 0.6, much: 8 }), 81), ...tune(sings("violins", 0, top, long, 0.16, { ...way, arc: [[0, 0.12], [0.4 * long, 1], [long, 0.6]] }), 81)] : []),
       ];
     }),
     [],
     [],
-    [...line("harp", 0, 0.5, "D3 A3 F#4 A4", 0.24)],
-    [...line("harp", 0, 0.5, "G2 D3 B3 A4", 0.24)],
-  ]),
+    [...line("harp", 0, 0.5, "D3 A3 F#4 A4", 0.18)],
+    [...line("harp", 0, 0.5, "G2 D3 B3 A4", 0.18)],
+  ],
 };
 
-const evening: Part = {
-  // The lamp is out, the door goes back. Once more, very softly: and it is home.
-  name: "evening",
-  from: 150.4,
-  now: 1.8,
-  // (However quickly somebody goes to the end: its last note is the one the whole film has waited for.)
-  least: [9, 999],
+/** The lamp is out, the door goes back, and nothing plays: there is the light, and the sea, and two keys (`LATE`). */
+const evening: Part = { name: "evening", from: 150.4, now: 1.8, again: null, bars: [[]] };
+
+const homeward: Part = {
+  // The other two of Sam's notes, over the sea. However quickly somebody goes to the end: the last of them is the one the whole film has waited for.
+  name: "homeward",
+  from: LATE[1] + 0.15,
+  now: 0.6,
+  least: [4, 999],
   again: null,
-  bars: loud(1.3, [
-    [],
-    [],
-    [...line("piano", 0, 1, "D5 F#5", 0.44, { on: "light", much: 7 }), ...line("piano", 0, 1, "D3+A3", 0.26, { on: "light" })],
-    [...line("piano", 0, 1, "A5", 0.46, { on: "light", much: 7 }), ...line("piano", 0, 1, "G2+D3", 0.26, { on: "light" })],
-    [...line("piano", 0, 1, "D6", 0.42, { on: "light", much: 7 }), ...line("piano", 0, 1, "D2+A2", 0.28, { on: "light" }), ...sings("glass", 0, "D6", 4, 0.07, { in: 1.5, out: 2.5 })],
-  ]),
+  bars: [
+    [...line("piano", 1, 1, "A5", 0.5, { on: "light", much: 7 }), ...line("piano", 1, 1, "G2+D3", 0.28, { on: "light" })],
+    [...line("piano", 1, 1, "D6", 0.46, { on: "light", much: 7 }), ...line("piano", 1, 1, "D2+A2", 0.3, { on: "light" }), ...sings("glass", 1, "D6", 4, 0.08, { in: 1.5, out: 2.5 })],
+  ],
 };
 
 const end: Part = { name: "end", from: S.end + 1, again: null, bars: [[]], least: [0, 0] };
 
-export const DAY: Part[] = [day, web, reply, asleep, platform, gold, months, again, home, evening, end];
+export const DAY: Part[] = [day, web, reply, asleep, platform, gold, months, again, home, evening, homeward, end];
 
 const sorted = (n: Note[]) => [...n].sort((a, b) => a.t - b.t).map((x, i) => ({ ...x, k: x.k ?? i + 1 }));
 /** Everything that stands at a second of film, and everything that stands at a month of the year, in order. */

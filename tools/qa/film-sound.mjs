@@ -140,7 +140,7 @@ try {
       two.connect(four, 0, 2);
       two.connect(four, 1, 3);
       four.connect(ctx.destination);
-      const { HELD, NAMES, TIPS, MORNING } = await import("/m/components/story/film/music.js");
+      const { HELD, NAMES, TIPS, MORNING, TOUCHES, LATE } = await import("/m/components/story/film/music.js");
       const notes = [];
       /** What is held: how strong it is, ten times a second. */
       const lines = {};
@@ -233,7 +233,7 @@ try {
       for (const h of HELD) if (!h.year) needs(h.n === null ? h.what : Band.pick(h.what, h.n)[0], h.curve[0][0]);
       return {
         length: buf.length, times, offs, notes, drops, taken: taken.map((v) => +v.toFixed(2)), ahead, lines: Object.values(lines), most, mostAt, crowded, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
-        SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second), NAMES, TIPS, MORNING,
+        SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second), NAMES, TIPS, MORNING, TOUCHES, LATE,
       };
     },
     HOW,
@@ -389,10 +389,12 @@ if ((HOW === "pace" || HOW === "played") && !BARE) {
     ["the time is picked", S.nPick, TAP],
     ["the question", S.nAsk, D5],
     ["the answer", S.nAnswer, A5],
+    ["a hand on the card", told.TOUCHES.card, [1175, 2350, 4700]],
     ["the booking fills itself in", S.nFill[0], [294, 1000, 2000]],
     ["the quote fills itself in", S.nFill[1], [294, 1000, 2000]],
     ["the invoice fills itself in", S.nFill[2], [294, 1000, 2000]],
     ["it is booked", S.nStamp[0], TAP],
+    ["a finger on the round button", told.TOUCHES.button, [180, 370, 560]],
     ["it is accepted", S.nStamp[1], TAP],
     ["it is paid", S.nStamp[2], TAP],
     ["the review", S.nReview, D5],
@@ -401,7 +403,10 @@ if ((HOW === "pace" || HOW === "played") && !BARE) {
     ["the year is round", C.year[4], [1175, 1480]],
     ["the reminder", S.nRemind, A5],
     ["booked again", S.nBooked, TAP],
+    ["the laptop is shut", told.TOUCHES.lid, [110, 220, 440, 940]],
     ["the lamp is put out", S.nLamp, CLICK],
+    ["an evening's enquiry is answered", told.LATE[0], [587, 1175]],
+    ["and its second key", told.LATE[1], [740, 1480]],
   ].filter(([, t]) => has(t));
   let worst = Infinity;
   for (const [what, t, f, long, at] of EVENTS) {
