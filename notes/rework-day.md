@@ -11,11 +11,16 @@ Branch `farm/day`. Pictures: `C:/Nerodyn/story-film/farm/da2` (all of both scene
 | 144.5 to 150.4 | They stand at the lamp from the first picture of it, shut the laptop (148.2) and put the lamp out (150.0; the accepted gesture). |
 | 150.4 to 160.0 | The walk out as it was. |
 
+In both the hand lies the way the forearm comes from, the wrist nearly straight at the card and bent back by 36 degrees at the button, as one presses something flat.
+
 Three times the same quiet gesture; nothing else was added. All of it is `film/byday.py`; it borrows the simulated cloth of the lamp (see `person.md`, "By day"). No new data.
 
 ## Seconds that look different from the film before
 
 113.6 to 131.0 (camera and person), 142.0 to 151.4 (camera, person, laptop), 151.4 to 160.0 (the person's place to the sun: camera keys 158.6 and 160.0), 81.8 to 82.4 (one crease at the right sleeve ironed out).
+
+In the figure itself (`person.py`) one thing is new, for the card and the button only: the seat of the trousers is drawn even between the thighs (`Folds.seat`; a deep dark crease on each side of a pouch,
+which nobody saw at the lamp but the lens is 2.9 m away here). Every other moment of the film is the same to the last bit (`seat_same.py`).
 
 ## Times
 
@@ -33,7 +38,8 @@ farm/line's 143.3, look-at x 11.9 and 57 degrees instead of 11.3 and 55 (was 1.2
 
 | | |
 |---|---|
-| hands on things | four fingers within 0.6 mm of the card's edge, all fingers, thumb and palm within 3 mm of the button's glass, the heel on the cup's lip (`touchskin.py`, `cup.py`) |
+| hands on things | all four fingers within 0.6 mm of the card's edge; fingers and thumb within 1 mm of the button's glass, the palm 2 mm over it, the heel on the cup's lip (`touchskin.py`, `cup.py`) |
+| her name | free from 117.9 to 118.4: the elbow is raised, or the sleeve hangs before the A (`namefree.py`) |
 | speeds | card: body 1.34 m/s, 7.6 m/s2, hand 2.7 m/s, 14 m/s2; button: hand 0.95 m/s, 4.5 m/s2; lamp: hand 0.8 m/s, 3.7 m/s2 |
 | feet | slide at most 6.4 mm, while they are outside the picture; standing 0.3 mm |
 | clearance | body 175 mm from the tray and its lip, the hand passes the lip at 84 mm, body 350 mm from the button's stalk |

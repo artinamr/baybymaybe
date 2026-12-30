@@ -214,6 +214,9 @@ All of it is written in **`film/byday.py`** (`act(t)`; `person.act` hands over t
   far each finger is from what it touches (within half a millimetre at both), `cup.py` the heel of the hand against the button's cup.
 - **They come in from the side**, never from below: `enter.py a b step` says which parts of the body are in the picture.
 - **Only one of them at a time**: the changes of place at 120.3 and 134.0 s happen outside the picture.
+- **The seat of the trousers** is drawn even at the card and at the button (`Folds.seat`, for poses with `("seat", 1, 0)` among their folds): between the thighs they hang as a pouch with a deep crease on each side,
+  and the lens is 2.9 m away. `seat_same.py` proves that nothing else changed.
+- **The elbow** is raised at the card (`ON_CARD`, `elbow=`), or the sleeve hangs before the A of Aroha: `namefree.py t t t` says how much of the name is hidden (none from 117.9 to 118.4).
 - Ironed: the crease at the right sleeve's end between 81.8 and 82.4 s (`Folds.iron` in `person.py`).
 
 The scripts are in `dev/day/` (in git: `film/sims/person/day/`), all without Blender, a few seconds each: `plan.py` (a sketch of any seconds in the film's own camera), `check.py` (speeds, stretch, slipping feet), `clear.py`
