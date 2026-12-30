@@ -41,6 +41,10 @@ if A.get("set") == "3":        # the light half where the indigo is strongest: t
     JOBS = [(111.2, "l0", 1440), (115.4, "l1", 1440), (122.9, "l0", 1440), (111.2, "l1", 1440), (115.4, "l0", 1440), (122.9, "l1", 1440),
             (111.2, "slow", 960), (115.4, "slow", 960), (122.9, "slow", 960), (134.4, "l0", 1440), (134.4, "l1", 1440), (134.4, "slow", 960)]
     WHOLE = {}
+if A.get("set") == "4":        # do the tiles beside his take light from him too? cure: the code; itself: only his own edge left out; nob, nsrc: the one or the other of the two objects; nlist: they are off the list for everybody
+    JOBS = [(47.4, "cure", "tile"), (47.4, "nlist", "tile"), (51.0, "cure", "tile"), (51.0, "nlist", "tile"), (47.4, "nsrc", "tile"), (59.0, "cure", "tile"),
+            (47.4, "nob", "tile"), (54.2, "cure", "tile"), (44.0, "itself", "tile"), (56.25, "cure", "tile"), (44.0, "cure", "tile"), (50.6, "cure", "tile")]
+    WHOLE = {0: "w=640 spp=14 times=42.4,43.0,44.0,45.0,47.4,50.6,51.0,54.2,56.25,59.0,100.0 tag=_whole try=camc:1", 1: "w=1440 spp=40 times=51.0,47.4 tag=_big"}
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
 t0 = time.time()
@@ -71,11 +75,13 @@ def variant(v, size):
         how = m["was"]
         if m == w.face:
             how = "AUTO" if v == "as" or not 38.5 < t < 59.05 else "NONE"
-        if (v == "clean" and m.name.startswith("china")) or (v[:2] == "l1" and lamplist.aimless(m)):
+        if ((v == "clean" or v == "nlist") and m.name.startswith("china")) or (v[:2] == "l1" and lamplist.aimless(m)):
             how = "NONE"
         if m.cycles.emission_sampling != how:
             sampling(m, how)
-    w.sam.light_linking.receiver_collection = None if v == "as" else OWN
+    for o in w.sam_near:
+        mine = o == w.sam or v == "cure" or (v == "nsrc" and o.name.endswith(".src")) or (v == "nob" and not o.name.endswith(".src"))
+        o.light_linking.receiver_collection = OWN if mine and v != "as" and 38.5 < t < 59.05 else None
     if v == "new" and w.new.sam.light_linking.receiver_collection is None:
         TL.not_itself(w.new.sam)
     elif v != "new":
