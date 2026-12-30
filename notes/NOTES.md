@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 18:40 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 18:55 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -97,6 +97,8 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - **18:40. farm/line IS FINAL (357f310) and merged into farm/film.** May be drawn from its side: 107.0 to 143.6 and 150 to 160 (and 88.9 to 107.0 since a2106c7 with the button's mend 9265bbd): after the owner's yes to the middle look. Open there: jolts over 130 to 143.6 with the new camera (send `tool=jolts from=130 to=160` with the person's final commit); the evening reply's contrast at full size (wants 7 to 1). The stars go with their words 134.90 to 135.24 and no longer turn white (no sound for that at 135.0 to 135.7: ask the composer whether one is there).
 - The player merges the two repair commits of master into story/film with its own files kept (allowed), then: camera keys sixty a second (tools/meta.py on farm/film is mine: it sends me the lines), the floor of quality, publishing by a release, the remaining checks.
 - Still at work: presses (the star of lamp light, pr9 and pr10; then merge and draw 2316 to 3540), person (dj1, da4, da5; then the final commit: tell the player that the sheets' words go to the upper left).
+- **18:55. THE LIST OF LIGHTS** (press helper's find): Blender keeps every glowing surface in a list it aims rays at; Sam's amber edge stands in it for his own face (which it can't light): the star at 51.0 and a face 25 to 44 % too dark; and all other tiles stand in it with a glow of zero. Off the list: no star, and about 30 % LESS TIME with the same light (single pictures of C). It makes ONE switch with a try number (`list=1` or the like). TO DO when its commit is there: seven pictures of the light half (101, 110, 125.4, 133.4, 148.2, 154.6, 159.93; w=1920 ss=1.5 spp=14 plates=1 z=1 full=1) with and without: time, and the same light (mean under 1 of 255)? Then on for everything still to be drawn. HOLD 38.6 to 59.0 until its commit (pr14, pr15).
+- C (the 53): first strip of the new route is home (farm/pr10, 18.25 to 27.75, eight a second): large, one or two at a time; the light is being worked on.
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
