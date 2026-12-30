@@ -351,7 +351,7 @@ Rules it keeps:
   moving tile would lend its move to the wall beside it.
 - **At rest it breathes, by day.** (By night it stands: a machine that nobody
   turns does not turn.) Where the camera is slow the film drifts half a
-  second each way, as far as the picture bears (no more than 45 pixels in
+  second each way, as far as the picture bears (no more than 32 pixels in
   all, nor more than about one from one picture to the next: beyond that it
   would step). Where the camera is quick it stands. Everywhere it leans a
   little by itself, near against far, as it does under the pointer. All of it
@@ -367,14 +367,25 @@ Rules it keeps:
 - **By night, where the reader stops, the lamp in their hand is a real light.**
   While the film runs it only lifts what is near the pointer. At a rest the
   picture's own surfaces come after it (`lamp.ts`), and over 0.7 s it lights
-  them: brass gleams where it should, the boards and the drifts come up out of
-  the dark, and what stands in front throws a soft shadow (looked for through
+  them: the boards and the drifts come up a little out of the dark, brass has a
+  soft light on it, and what stands in front throws a soft shadow (looked for through
   the depth picture, sixteen steps a frame at half the size, gathered over the
   frames; clear in a quarter of a second once the hand is still). It is held off
-  the words. It goes as the film starts, in a quarter of a second. The studio's
-  model says how it must look (`handlamp.py`); this is within a few 255ths of
-  it. With nobody's hand on the picture it is the picture, to the last bit. A
-  card that is too slow for it, a phone, a thin line: the simple lamp stays.
+  the words. It goes as the film starts, in a quarter of a second. Where the light
+  falls is the studio's own sum (`handlamp.py`), and was held against it; how strong
+  it is, is the page's: under half of that, its shine softened, and never more than a
+  seventh of white on top of the picture ("Quiet", below). With nobody's hand on
+  the picture it is the picture, to the last bit. A card that is too slow for it, a
+  phone, a thin line: the simple lamp stays.
+- **Quiet.** Whatever the page lays over the film stays under what is noticed at
+  first sight: nothing asks to be looked at, nothing glitters by itself, one thing at
+  a time. The four measures of it stand in one place (`picture.ts` `QUIET`): how
+  far near things give under the pointer, the lamp in the hand, the dust, the night's
+  grain. No mote flares up, the sound's sign beats twice and stands, the light on the
+  thread by "Scroll" runs down it five times. A label comes up only for a pointer
+  that rests on something (`dom.ts` `RESTS_ON`): whoever carries the light about
+  meets none. Held to numbers by `film-player.mjs quiet`: by itself the page changes
+  no square of the picture by more than 10 of 255, the lamp none by more than 34.
 - **It is only as sharp as the machine can draw in time**: timed once behind
   the door, and afterwards it only ever gives way downward: first the true
   light of the lamp, then the size.

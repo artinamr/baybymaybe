@@ -4,6 +4,9 @@ import { film } from "../store";
 import { B } from "./script";
 import type { Tally } from "./tally";
 
+/** A label comes up once the pointer has rested on a part for so long (ms): whoever only carries the light about meets none. */
+const RESTS_ON = 380;
+
 /**
  * The page's live words and controls, written straight from the film's
  * frame (attributes and text only when they change: no React per frame).
@@ -23,8 +26,9 @@ export class Dom {
   private tipL: HTMLElement | null;
   private endSum: HTMLElement | null;
   private last: Record<string, string | number | boolean> = {};
-  /** The part the tip is about (chosen when the pointer last moved). */
+  /** The part the tip is about; and the one it will be about, if the pointer stays there (chosen when it last moved). */
   private tipFor: PartId | null = null;
+  private tipNext: PartId | null = null;
   private tipMove = 0;
   private tipX = 0;
   private tipY = 0;
@@ -73,7 +77,7 @@ export class Dom {
 
   /** The label of a part of the picture is open, or one on the bar for somebody at the keys. */
   get reading(): boolean {
-    return !!this.tipFor || !!document.activeElement?.matches(".st-prog :focus-visible");
+    return !!this.tipNext || !!document.activeElement?.matches(".st-prog :focus-visible");
   }
   /** The pointer is on the words themselves: whoever reads them, or lets it rest there, wants no label over them. */
   private onWords(p: { cx: number; cy: number }): boolean {
@@ -182,12 +186,14 @@ export class Dom {
 
     // Hover a part: what it is in your business. Only the part you moved
     // onto, kept while you stay on it: parts the film slides under a resting
-    // pointer (while you read, or scroll) don't pop up over the words.
+    // pointer (while you read, or scroll) don't pop up over the words, nor
+    // does what it only passes on its way.
     const under = pointer.has && P < 27.9 && !(P > B.handsOff && P < B.laid) ? tally.hover : null;
     if (pointer.moved !== this.tipMove) {
       this.tipMove = pointer.moved;
-      this.tipFor = under && !this.onWords(pointer) ? under : null;
-    } else if (under !== this.tipFor) this.tipFor = null;
+      this.tipNext = under && !this.onWords(pointer) ? under : null;
+    } else if (under !== this.tipNext) this.tipNext = null;
+    if (this.tipNext !== this.tipFor) this.tipFor = this.tipNext && performance.now() - pointer.moved > RESTS_ON ? this.tipNext : null;
     const id = this.tipFor;
     this.set("tip", id ?? "", () => {
       if (!this.tip) return;

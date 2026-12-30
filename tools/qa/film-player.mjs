@@ -16,6 +16,7 @@
 //   holds   ...and what keeps it: a pause of the reader's own, a label being read, less motion asked for
 //   ends    ...and that it comes to the end by itself, and stops there (FULL=1: all the way from the open hands, 2.5 minutes)
 //   still   on a large screen: the sharp still of a rest comes, costs nothing, and is gone before the picture moves
+//   quiet   what the page lays over the film (dust, the lean, grain; the lamp in the hand) stays under what is noticed at first sight
 //   black   never an empty picture: the window given other sizes, leaps, the shutter of every frame checked
 //   first   a first visit at 20 Mbit/s: the door, the first picture, the first scroll
 //   lean    which of the film's two sizes: by the window (and one that grows), by the line at the door, by a line that dies midway
@@ -28,7 +29,7 @@
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
 
-const [, , base = "http://127.0.0.1:3140", want = "door,opens,rests,scroll,jumps,alive,letgo,holds,ends,still,black,first,lean,fall"] = process.argv;
+const [, , base = "http://127.0.0.1:3140", want = "door,opens,rests,scroll,jumps,alive,letgo,holds,ends,still,quiet,black,first,lean,fall"] = process.argv;
 const parts = want.split(",");
 const env = process.env;
 const W = +(env.W || 1920);
@@ -865,6 +866,54 @@ const run = {
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }
+  },
+
+  async quiet() {
+    const { browser, page, errs } = await open(GL, [1440, 810, 1]);
+    await film(page, 4.36);
+    await page.evaluate(() => {
+      const { reel, player } = window.__story;
+      const own = Object.fromEntries(["dust", "lamp", "give"].map((k) => [k, reel[k].bind(reel)]));
+      // (The film itself stands for this, by day too: else it were two moments of it that differ.)
+      reel.creep = () => 0;
+      window.__bare = (on) => { for (const k in own) reel[k] = on ? () => 0 : own[k]; };
+      window.__shots = {};
+      window.__shot = (name) => { window.__shots[name] = player.read(0, 0, innerWidth, innerHeight); };
+      // How far two are apart, as the eye weighs colours: in the mean, over the worst square of 24, at the worst point.
+      window.__apart = (one, two) => {
+        const [a, b, w, h, n] = [window.__shots[one], window.__shots[two], innerWidth, innerHeight, 24];
+        const [W, H] = [Math.floor(w / n), Math.floor(h / n)];
+        const box = new Float64Array(W * H);
+        let point = 0;
+        for (let y = 0; y < H * n; y++) for (let x = 0; x < W * n; x++) {
+          const i = (y * w + x) * 4;
+          const d = Math.abs(a[i] - b[i]) * 0.3 + Math.abs(a[i + 1] - b[i + 1]) * 0.59 + Math.abs(a[i + 2] - b[i + 2]) * 0.11;
+          box[Math.floor(y / n) * W + Math.floor(x / n)] += d / (n * n);
+          point = Math.max(point, d);
+        }
+        return [box.reduce((s, v) => s + v, 0) / box.length, Math.max(...box), point];
+      };
+    });
+    const say = (v) => `${v[0].toFixed(1)} in the mean, a square ${v[1].toFixed(0)}, a point ${v[2].toFixed(0)}`;
+    for (const P of [4.36, 8.48, 13.9, 17.98, 26.68]) {
+      await page.evaluate((P) => {
+        document.dispatchEvent(new PointerEvent("pointerleave")); // (the hand leaves the window)
+        window.__bare(true);
+        window.__story.jump(P);
+      }, P);
+      await page.waitForFunction(() => { const s = window.__story.state(); return s.kind === "film" && !s.fading && Math.abs(s.shown - s.wanted) < 0.6; }, { timeout: 15000, polling: 60 });
+      await sleep(2400);
+      await page.evaluate(() => { window.__shot("film"); window.__bare(false); });
+      await sleep(2400);
+      await page.evaluate(() => window.__shot("page"));
+      await page.mouse.move(1000, 300);
+      await page.mouse.move(1036, 292, { steps: 4 });
+      await sleep(2400);
+      const [by, hand, lamp] = await page.evaluate(() => { window.__shot("hand"); return [window.__apart("film", "page"), window.__apart("film", "hand"), window.__story.state().lamp?.truth ?? 0]; });
+      ok(by[1] < 10 && by[2] < 50 && hand[1] < 34, `P ${P}: what the page adds by itself: ${say(by)} (of 255); with a hand on it${lamp > 0.5 ? " and its light" : ""}: ${say(hand)}`);
+    }
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
   },
 
   async lean() {

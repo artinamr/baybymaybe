@@ -28,7 +28,7 @@ const TAKEN = 0.6;
  * far, as it does under the reader's hand (parts of what the hand does), each
  * way in its own time. Where the film stands, this is what lives.
  */
-export const LEAN: [number, number] = [0.5, 0.34];
+export const LEAN: [number, number] = [0.4, 0.28];
 const LEAN_TURN: [number, number] = [11.3, 17.1];
 
 export class Lean {

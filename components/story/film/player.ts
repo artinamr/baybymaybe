@@ -9,7 +9,7 @@ import { clamp01, range, smooth, spring } from "./ease";
 import { Lamps } from "./lamp";
 import { Line } from "./line";
 import { Motes } from "./motes";
-import { ONE, Picture, blueNoise, type Look, type Slot } from "./picture";
+import { ONE, Picture, QUIET, blueNoise, type Look, type Slot } from "./picture";
 import { Posters } from "./posters";
 import type { FilmDoc, Reel, Stream } from "./reel";
 import { Stills } from "./sharp";
@@ -865,7 +865,7 @@ export class Player {
     this.illuminate(n, l, x, rest);
     l.paper = this.pale(n.P);
     // (Where the pictures begin to say how near things are, the dust is out of sight.)
-    l.dust = reel.dust(t) * (t < 0.5 && reel.deep(0) < 1 ? smooth(Math.abs(t) * 2) : 1);
+    l.dust = QUIET.dust * reel.dust(t) * (t < 0.5 && reel.deep(0) < 1 ? smooth(Math.abs(t) * 2) : 1);
     l.time = n.time;
     // (By day none, or next to none: only what keeps a soft slope of light from falling into steps.)
     l.grain = 1 - 0.95 * dayAt(n.P);
@@ -1053,7 +1053,7 @@ export class Player {
     l.lx = this.hx.x;
     l.ly = this.hy.x;
     const deep = this.reel.deep(t);
-    l.lamp = this.reel.lamp(t) * smooth(this.hold) * deep;
+    l.lamp = QUIET.lamp * this.reel.lamp(t) * smooth(this.hold) * deep;
     if (this.o.reduced) {
       l.px = l.py = 0;
       return;

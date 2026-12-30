@@ -576,16 +576,17 @@ vec3 lamplit(vec3 a, vec2 s, float r, float power) {
   // (What is white is held back, so that a name on a tile stays as easy to read under the lamp as without it.)
   vec3 add = m.rgb * m.rgb * (lit + wrap * e * 0.1);
   add /= 1.0 + 1.1 * max(add.r, max(add.g, add.b));
-  float t = max(m.a, 0.2);
+  // (Brass and lacquer answer it softly: a broad sheen, never a spark. The film's own lamps have the sparks.)
+  float t = max(m.a, 0.42);
   t *= t;
   float g = 0.5 * t, w = nh * nh * (t * t - 1.0) + 1.0;
-  float spec = min(t * t / (w * w) / ((nl * (1.0 - g) + g) * (nv * (1.0 - g) + g) * 4.0 + 1e-4), 9.0);
+  float spec = min(t * t / (w * w) / ((nl * (1.0 - g) + g) * (nv * (1.0 - g) + g) * 4.0 + 1e-4), 9.0) * 0.2;
   vec3 shine = k.b * k.b * mix(vec3(1.0), vec3(1.0, 0.65, 0.28), k.a);
   float graze = 1.0 - vh;
   graze *= graze * graze * graze * graze;
   add += spec * lit * (shine + (1.0 - shine) * graze * 0.4 * (1.0 - m.a));
   // (And the air about the lamp.)
-  add += power * (0.02 * exp(-r / 0.055) + 0.05 * exp(-r * r / 0.000144));
+  add += power * 0.012 * exp(-r / 0.055);
   vec3 x = before(a);
   return clamp(a + film(x + add * uTrue.rgb) - film(x), 0.0, 1.0);
 }
@@ -683,9 +684,12 @@ ${lit ? "    vec3 truly = lamplit(a, s, length(r) * 0.18, power);" : ""}
     vec3 l = a * a;
     float bright = dot(l, LUMA);
     float k = power * f * near * lit / (1.0 + 5.0 * bright);
-    l *= 1.0 + k * vec3(2.5, 1.95, 1.3);
-    a = sqrt(l / (1.0 + max(0.0, dot(l, LUMA) - bright) * 0.35));
-${lit ? "    a = mix(a, truly, uTrue.w);" : ""}
+    l *= 1.0 + k * vec3(2.4, 2.0, 1.5);
+    vec3 more = sqrt(l / (1.0 + max(0.0, dot(l, LUMA) - bright) * 0.35));
+${lit ? "    more = mix(more, truly, uTrue.w);" : ""}
+    // (And never more than so much on top of what the film shows there: a light that is felt, not one that is looked at.)
+    more = max(more - a, 0.0);
+    a += more / (1.0 + max(more.r, max(more.g, more.b)) / 0.15);
   }
 
   a = mix(a, uPaper.rgb, uPaper.a);
@@ -729,6 +733,8 @@ void main() {
   float lost = 1.0 - smoothstep(0.1, 0.42, l);
   vec3 tint = (g * smoothstep(0.006, 0.09, l) * 0.62 + vec3(1.0, 0.8, 0.56) * lamp * 0.42) * lost;
   vTint = tint * aLook.y * aLook.z * front * uDust;
+  // (However much light there is, a mote is never a spark.)
+  vTint /= 1.0 + max(vTint.r, max(vTint.g, vTint.b)) / 0.2;
   float px = aLook.x * uTo.y / 1080.0;
   // (Smaller than a pixel: a pixel, and fainter.)
   float size = max(px, 1.1);

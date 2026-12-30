@@ -81,7 +81,7 @@ steady.py, its REACH on either side, a cell waits for these too: so what is made
 A REST (components/story/timeline.ts, STOPS) lives in one of two ways. With a still, the film stands,
 and a big screen shows the still in place of the video's picture. Without one the film drifts a
 little, forward and back; how far is worked out here from the camera and the depth pictures: never
-more than about 45 pixels in all, and not at all where the camera is quick (it would go in steps).
+more than about 32 pixels in all, and not at all where the camera is quick (it would go in steps).
 
 META (JSON, every key optional). Times are in film seconds; add P to a name to give them in screens
 of scroll instead (mapP makes no sense; focusP, lampP, dustP, creepP, parallaxP do).
@@ -934,7 +934,7 @@ class Drift:
         a, b = self.shift(t, t - 0.03), self.shift(t, t + 0.03)
         return (a[0] + b[0]) / 0.06, (a[1] + b[1]) / 0.06
 
-    def room(self, t, fps, reach=0.5, most=45, step=1.2):
+    def room(self, t, fps, reach=0.5, most=32, step=1.2):
         """How much of the drift this moment bears (0..1): `most` pixels in all; nothing where one picture is more than `step` from the next."""
         if self.pace(t)[1] / fps > step:
             return 0.0
@@ -1998,7 +1998,8 @@ class Job:
         # The film's curve on grey, and what the lamp's own colour is before it.
         x, y = tones[0]
         for (_, z), q in zip(tones, items):
-            if np.abs(z - y).max() > 0.004:
+            # (By so little nobody sees it: the lamp never adds more than a seventh of white.)
+            if np.abs(z - y).max() > 0.04:
                 say(f"  WARNING: the film's curve is another one at {q[0]}: the lamp has the first one's everywhere")
         stops = np.linspace(math.log2(x[0]), math.log2(x[-1]), 129)
         grade = by.look.grade_at((items[0][0] - self.lead) / self.fps)

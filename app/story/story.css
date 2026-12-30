@@ -156,7 +156,8 @@ html[data-st-paper] .st-bar {
 }
 .st-wave {
   transform-origin: 12px 12px;
-  animation: st-wave 1.6s ease-in-out infinite;
+  /* (Twice, as the sound comes on. Then it stands: nothing at the edge of the picture moves by itself.) */
+  animation: st-wave 1.6s ease-in-out 2;
 }
 .st-wave-2 {
   animation-delay: 0.2s;
@@ -921,22 +922,18 @@ html[data-st-clean] .st-hint {
   color: var(--st-fg);
   background: rgb(14 14 18 / 0.94);
   border: 1px solid var(--st-hair);
-  box-shadow: 0 20px 40px -20px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 16px 32px -20px rgba(0, 0, 0, 0.6);
   pointer-events: none;
   opacity: 0;
-  scale: 0.94;
-  transition:
-    opacity 220ms ease,
-    scale 320ms var(--ease-expo);
+  transition: opacity 280ms ease;
 }
 .st-tip[data-on] {
   opacity: 1;
-  scale: 1;
 }
 /* (By day it lies over lit paper with print on it.) */
 html[data-st-light] .st-tip {
   background: rgb(255 255 255 / 0.97);
-  box-shadow: 0 18px 36px -20px rgba(10, 11, 16, 0.45);
+  box-shadow: 0 14px 30px -20px rgba(10, 11, 16, 0.36);
 }
 .st-tip-n {
   font-size: 13.5px;
@@ -976,7 +973,7 @@ html[data-st="film"][data-st-hint] .st-hint {
   visibility: visible;
   transition: opacity 900ms ease;
 }
-/* (A thread, and a light that goes down it.) */
+/* (A thread, and a light that goes down it: five times, then it has been said.) */
 .st-hint i {
   position: relative;
   width: 1px;
@@ -992,7 +989,7 @@ html[data-st="film"][data-st-hint] .st-hint {
   transform: translateY(-101%);
 }
 html[data-st-hint] .st-hint i::after {
-  animation: st-down 2100ms cubic-bezier(0.62, 0, 0.3, 1) infinite;
+  animation: st-down 2600ms cubic-bezier(0.62, 0, 0.3, 1) 5 both;
 }
 @keyframes st-down {
   62%,

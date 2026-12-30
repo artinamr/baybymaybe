@@ -101,6 +101,14 @@ if (!only || only === "1") {
     await page.evaluate((P) => window.__story.jump(P), spot.P);
     await sleep(2500);
     const xy = await page.evaluate(([x, y]) => window.__story.player.place(x, y).map((v) => (v * innerWidth) / document.querySelector(".st-film canvas").width), spot.at);
+    // (A pointer that only goes across it, as one carries the light about, meets no label. One that rests there does.)
+    let met = 0;
+    for (let i = 0; i < 24; i++) {
+      await page.mouse.move(xy[0] + 40 * Math.sin(i / 3), xy[1] + 24 * Math.cos(i / 3));
+      await sleep(40);
+      met += await page.$eval(".st-tip", (e) => Number(e.hasAttribute("data-on")));
+    }
+    ok(!met, `no label for a pointer that moves about (${met} of 24)`);
     await page.mouse.move(...xy);
     await sleep(1500);
     const tip = await page.$eval(".st-tip", (e) => (e.hasAttribute("data-on") ? e.textContent.trim() : ""));

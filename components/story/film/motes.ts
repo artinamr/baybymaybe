@@ -121,9 +121,8 @@ export class Motes {
       const near = 1 / z;
       // Fine when it is in focus; wide and soft when it is close to the glass.
       data[k + 4] = 0.8 + 0.8 * own[o + 2] + 1.3 * near * own[o + 3] + 16 * Math.max(0, near - 0.8);
-      // A flake: it turns, and now and then catches the light.
-      const s = 0.5 + 0.5 * Math.sin(time * (0.5 + 1.6 * own[o]) + own[o + 1] * 40);
-      data[k + 5] = 0.42 + 0.58 * s * s + 1.5 * Math.pow(s, 24);
+      // A flake: it turns, slowly, and is a little brighter and darker for it. (None of them ever flashes.)
+      data[k + 5] = 0.75 + 0.25 * Math.sin(time * (0.3 + 0.7 * own[o]) + own[o + 1] * 40);
       const f = Math.min(1, age[i] / 1.6);
       data[k + 6] = f * f * (3 - 2 * f) * (0.55 + 0.45 * own[o + 3]) * Math.min(1, (FAR * 1.2 - z) / 3);
     }

@@ -89,8 +89,20 @@ export type Look = {
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
 type Making = { key: string; p: WebGLProgram; vs: WebGLShader; fs: WebGLShader };
 
-/** The widest the nearest thing slides, in parts of the picture's width. */
-const GIVE = 0.0085;
+/**
+ * WHAT THE PAGE ADDS TO THE FILM stays under what is noticed at first sight: nothing it lays over the picture asks to be
+ * looked at, nothing glitters by itself, one thing at a time. These four are the measure of it (docs/STORY.md, "Quiet").
+ */
+export const QUIET = {
+  /** The widest the nearest thing slides under the pointer, in parts of the picture's width. */
+  give: 0.0055,
+  /** The light in the hand, against that of a real lamp held there. */
+  lamp: 0.45,
+  /** The dust in the air. */
+  dust: 0.5,
+  /** Grain, by night (of white; by day a twentieth of it). */
+  grain: 0.01,
+};
 /** The distance (metres) that counts as near: nearness is one over the distance, in these. */
 export const ONE = 1.5;
 /** The nearness that stays put under the pointer (about nine metres off). */
@@ -481,8 +493,8 @@ export class Picture {
     this.shadowRoom();
     const v = this.view;
     const r = this.shade;
-    const spare = 2 * GIVE;
-    const fresh = r.of !== on.of || Math.abs(r.cx - v.cx) + Math.abs(r.cy - v.cy) > 0.5 * GIVE || Math.abs(r.hx - v.hx - spare) + Math.abs(r.hy - v.hy - spare) > 1e-5;
+    const spare = 2 * QUIET.give;
+    const fresh = r.of !== on.of || Math.abs(r.cx - v.cx) + Math.abs(r.cy - v.cy) > 0.5 * QUIET.give || Math.abs(r.hx - v.hx - spare) + Math.abs(r.hy - v.hy - spare) > 1e-5;
     if (fresh) this.shade = { cx: v.cx, cy: v.cy, hx: v.hx + spare, hy: v.hy + spare, of: on.of };
     const { w, h } = this.casts[0];
     let u = this.use("cast");
@@ -824,14 +836,14 @@ export class Picture {
     const [W, H] = this.doc.size;
     const window = this.w / (this.h * l.tall);
     const film = W / H;
-    const spare = 1 - 2.2 * GIVE;
+    const spare = 1 - 2.2 * QUIET.give;
     const wide = Math.min(1, window / film);
     const tall = Math.min(1, film / (this.w / this.h));
     const v = this.view;
     v.hx = 0.5 * spare * wide;
     v.hy = 0.5 * spare * tall;
     const about = (focus: number, seen: number, half: number) => {
-      const m = half + 1.05 * GIVE;
+      const m = half + 1.05 * QUIET.give;
       const best = Math.min(1 - m, Math.max(m, focus));
       return 0.5 + (best - 0.5) * (1 - l.even * (1 - Math.min(1, Math.max(0, (1 - seen - 0.06) / 0.19))));
     };
@@ -881,8 +893,8 @@ export class Picture {
       }
     }
 
-    const gx = depth ? -l.px * GIVE : 0;
-    const gy = depth ? -l.py * GIVE * 0.62 * (this.doc.size[0] / this.doc.size[1]) : 0;
+    const gx = depth ? -l.px * QUIET.give : 0;
+    const gy = depth ? -l.py * QUIET.give * 0.62 * (this.doc.size[0] / this.doc.size[1]) : 0;
     if (gx || gy) {
       const u = this.use("slide");
       this.bind(5, this.near.t, u.uN);
@@ -924,7 +936,7 @@ export class Picture {
     gl.uniform1f(u.uHush, l.hush);
     gl.uniform4f(u.uPaper, PAPER[0], PAPER[1], PAPER[2], l.paper);
     const f = l.still ? 0 : Math.floor(l.time * 60);
-    gl.uniform4f(u.uNoise, (f * 47) & 127, (f * 101) & 127, 0.011 * l.grain, 1 / 255);
+    gl.uniform4f(u.uNoise, (f * 47) & 127, (f * 101) & 127, QUIET.grain * l.grain, 1 / 255);
     this.pass(to, this.w, this.h, u);
 
     if (dusty && motes) this.drawDust(l, motes, gx, gy, shape);
