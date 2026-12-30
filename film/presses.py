@@ -1274,22 +1274,23 @@ def set_sam_print(mat, which, wet=0.0, undo=0.0):
 # the movement: everything below is a pure function of the film's time
 # --------------------------------------------------------------------------
 OMEGA = 2 * math.pi                 # the flywheel at work: one turn a second
-CLUTCH = 0.10                       # how long the clutch takes to grip, and the brake to hold
-TURN = 1.0 + CLUTCH                 # so one turn of the crank takes this long
 S_HIT = math.pi * RP                # the racks' travel that folds the die right over
 PROUD, PAID_AT = 0.0045, (0.1501, 0.1354)   # the PAID block stands this far forward of the type; where its middle is on the job
 S_PAID = S_HIT - RP * PROUD / (PZ - TM.RIDE - 0.005 - PAID_AT[1])  # so it lands that much sooner, and the type behind it does not touch
 STAMPS = list(TM.STAMPS)
 GEARBOX = 2.5                       # the cross shaft turns this much slower than the flywheel
 
-
-def crank(tau):
-    """The crank's turn (radians) tau seconds after its clutch goes in: once round, and it is held at the top."""
-    tau = np.clip(np.asarray(tau, float), 0, TURN)
-    u = TURN - tau
-    a = OMEGA * (tau - CLUTCH / 2)
-    a = np.where(tau < CLUTCH, OMEGA * tau * tau / (2 * CLUTCH), a)
-    return np.where(u < CLUTCH, 2 * math.pi - OMEGA * u * u / (2 * CLUTCH), a)
+# It is a drop stamp. The shaft lifts the yoke, slowly, by the crank; there is a free wheel in the crank's hub, so once
+# the crank has been carried over the top nothing holds the yoke back any more, and it falls by its own weight, faster
+# and faster, until the die hits the tile with all of its speed. The springs under the yoke take what is left, the crank
+# comes to rest at the bottom of its turn, which locks the die home, and stays until the shaft has caught up and lifts it.
+LEAN = (0.46, 0.46, 0.46, 0.24)     # how long the crank takes over the top before the weight has it, for each blow
+TIP = 0.030                         # how far down the yoke is by then
+WEIGHT = 8.6                        # how fast it falls, m/s2 (the die has to be swung round as well)
+SOFT = 0.005                        # (the iron gives, so the type is home this long after the yoke says so)
+CATCH = 0.030                       # the shaft has caught up this long after the blow
+RISE = (1.15, 1.15, 0.90, 1.15)     # and has the die up again so long after that
+EASE = ((0.05, 0.30), (0.05, 0.30), (0.05, 0.12), (0.05, 0.30))     # taking hold, and coming to rest at the top
 
 
 def yoke_z(a):
@@ -1298,19 +1299,21 @@ def yoke_z(a):
 
 
 Y_TOP = float(yoke_z(0.0))
+_AA = np.linspace(0, math.pi, 4001)
+_SS = Y_TOP - yoke_z(_AA)
+S_ALL = float(_SS[-1])              # the yoke's whole travel
 
 
-def _to_contact(s):
-    lo, hi = 0.0, TURN / 2
-    for _ in range(60):
-        m = (lo + hi) / 2
-        lo, hi = (m, hi) if Y_TOP - yoke_z(crank(m)) < s else (lo, m)
-    return lo
+def _fall(smax, lean):
+    """(how fast the yoke goes when the weight takes it, how long it falls, how fast it is when the die is home)"""
+    a1 = float(np.interp(TIP, _SS, _AA))
+    v1 = float(np.interp(a1, _AA, np.gradient(_SS, _AA))) * 2 * a1 / lean
+    v = math.sqrt(v1 * v1 + 2 * WEIGHT * (smax - TIP))
+    return v1, (v - v1) / WEIGHT, v
 
 
-T_HIT, T_PAID = _to_contact(S_HIT), _to_contact(S_PAID)
-SOFT = 0.010                        # (the iron gives, so the type is home this long after the crank says so)
-STROKES = [(ts, 3 if i < 3 else 1, ts - (T_HIT if i < 3 else T_PAID) - SOFT, S_HIT if i < 3 else S_PAID) for i, ts in enumerate(STAMPS)]  # (blow, how many presses, clutch in, travel)
+# (blow, how many presses, clutch in, travel, which)
+STROKES = [(ts, 3 if i < 3 else 1, ts - SOFT - _fall(S_HIT if i < 3 else S_PAID, LEAN[i])[1] - LEAN[i], S_HIT if i < 3 else S_PAID, i) for i, ts in enumerate(STAMPS)]
 
 
 def strokes(k):
@@ -1320,13 +1323,33 @@ def strokes(k):
 
 def works(t, k):
     """(crank angle, yoke's drop, racks' drop) of press k at t. The spring under the yoke takes up the difference."""
-    for ts, _, t0, smax in strokes(k):
-        if t0 <= t < t0 + TURN:
-            a = float(crank(t - t0))
+    for ts, _, t0, smax, i in strokes(k):
+        if not t0 <= t < ts + CATCH + RISE[i]:
+            continue
+        v1, long, v = _fall(smax, LEAN[i])
+        u = t - t0
+        if u < LEAN[i]:                                 # over the top
+            a = float(np.interp(TIP, _SS, _AA)) * (u / LEAN[i]) ** 2
+            s = float(np.interp(a, _AA, _SS))
+        elif u < LEAN[i] + long:                        # falling
+            u -= LEAN[i]
+            s = TIP + v1 * u + WEIGHT * u * u / 2
+            a = float(np.interp(s, _SS, _AA))
+        elif t < ts + CATCH:                            # home, and the springs give
+            u -= LEAN[i] + long
+            d = S_ALL - smax
+            s = smax + d * math.sin(min(u * v / d, math.pi / 2))
+            a = float(np.interp(s, _SS, _AA))
+        else:                                           # lifted
+            u = t - ts - CATCH
+            p, q = EASE[i]
+            w = math.pi / (RISE[i] - (p + q) / 2)
+            left = RISE[i] - u
+            a = math.pi + (w * u * u / (2 * p) if u < p else w * (u - p / 2) if left > q else math.pi - w * left * left / (2 * q))
             s = Y_TOP - float(yoke_z(a))
-            # The iron gives a millimetre or two: the die stops in a few thousandths of a second, not in none.
-            e = 0.0030
-            return a, s, 0.5 * (s + smax - math.sqrt((s - smax) ** 2 + e * e)) + 0.5 * (math.sqrt(smax ** 2 + e * e) - smax)
+        # The iron gives a millimetre or two: the die stops in a few thousandths of a second, not in none.
+        e = 0.0030
+        return a, s, 0.5 * (s + smax - math.sqrt((s - smax) ** 2 + e * e)) + 0.5 * (math.sqrt(smax ** 2 + e * e) - smax)
     return 0.0, 0.0, 0.0
 
 
@@ -1357,7 +1380,7 @@ ROLL_TOP = DRUM[0] + 0.0            # (kept for reading: the drum's y)
 ROLL_Y = PY - FACE - ROLL_R + 0.001
 ROLL_Z0 = 3.651                     # parked against the drum
 ROLL_Z1 = PZ + 0.026                # the last line of type
-ROLL_T = (-1.62, -0.64)             # from the blow
+ROLL_T = (-1.92, -0.80)             # from the blow (the die stands upright all that while)
 
 
 def roller(t):
@@ -1392,7 +1415,7 @@ def hop(t, x):
     x = np.asarray(x, float)
     dz, rock = np.zeros_like(x), np.zeros_like(x)
     g = 9.81
-    for ts, n, _t0, _s in STROKES:
+    for ts, n, *_ in STROKES:
         if not ts - 0.01 < t < ts + 0.75:
             continue
         for px in (TM.PRESS_X if n == 3 else TM.PRESS_X[2:]):
