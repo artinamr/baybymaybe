@@ -1,0 +1,5 @@
+times=4,8.4,12,16.8,21.8 w=960 ss=1 spp=14 plates=1 z=1 tag=_l1 try=list:1
+times=27,30.8,34.2,62.6,65 w=960 ss=1 spp=14 plates=1 z=1 tag=_l1 try=list:1
+times=68.4,70.4,73.5,76.4,81.4 w=960 ss=1 spp=14 plates=1 z=1 tag=_l1 try=list:1
+times=85.6,87.5 w=960 ss=1 spp=14 plates=1 z=1 tag=_l1 try=list:1
+times=81.4,85.6,87.5 w=960 ss=1 spp=14 plates=1 z=1 tag=_l0 try=list:0

@@ -241,15 +241,15 @@ def prints(seed, pool=EARLY, n=400, apart=7):
 def face_first(n):
     """The print and the tone of the first belt's tile n: as they come, minute by minute. (It keeps them in the queue.)"""
     n = np.asarray(n)
-    a, b = prints(41), prints(43, LATE)
+    a, b = prints(41, apart=18), prints(43, LATE, apart=12)
     i = np.where(n < -28, a[0][np.mod(n, 400)], np.where(n > 3, b[0][np.mod(n, 400)], ROUND + 28 + np.clip(n, -28, 3)))
     return i, a[1][np.mod(n, 400)]
 
 
 def face_second(k):
     """And of slot k's on the second (and in the tray before it, and on the climb): the day's, then the night's."""
-    a, b = prints(47), prints(49, LATE)
-    m = np.mod(k, 400)
+    a, b = prints(47, apart=18), prints(49, (*LATE, *range(ROUND, ROUND + 32)), apart=22)       # (as many apart as ever stand in one picture)
+    m = np.mod(np.asarray(k) + 100, 400)
     return np.where(np.asarray(k) < 41, a[0][m], b[0][m]), a[1][m]
 
 

@@ -1241,8 +1241,6 @@ def sam_face_material(name="sam.pressed"):
     which = m.node("ShaderNodeValue", name="which", label="which").outputs[0]
     wet = m.node("ShaderNodeValue", name="wet", label="wet").outputs[0]
     undo = m.node("ShaderNodeValue", name="undo", label="undo").outputs[0]
-    dim = m.node("ShaderNodeValue", name="dim", label="dim").outputs[0]         # (world.sam_pose: 0 but for the last second before 59.05)
-    dim.default_value = 0.0
     c, r, gl = M._china(m)
     c = m.mix(0.55, c, (0.86, 0.80, 0.69))
     uv = m.coord("UV")
@@ -1279,11 +1277,10 @@ def sam_face_material(name="sam.pressed"):
     shine = m.math("MAXIMUM", m.mul(ink, wet_black), m.mul(red, wet_red))
     tack = m.mul(m.noise(95, 3, 0.6), 0.10)
     hh = m.add(m.mul(film, m.add(1.0, tack)), m.mul(m.math("MAXIMUM", ink, red), 0.12))
-    c = m.mix(dim, c, (0.0, 0.0, 0.0))
     m.bsdf(c, m.mixf(shine, m.mixf(ink, r, 0.42), 0.05), coat=m.mixf(shine, 0.6, 1.0), coat_rough=m.mixf(shine, 0.07, 0.02),
            coat_normal=m.bump(hh, 0.9, 0.0016, normal=gl), normal=m.bump(hh, 0.5, 0.0016), spec=0.5, emit=(1.0, 0.42, 0.06), emit_strength=m.mul(spark, 1.6))
     FACES.append(m.done())
-    # (All that ever glows here is the thin line that takes a print off: where it could take light away it is kept off the list of lamps, world.sam_pose.)
+    # (All that ever glows here is the thin line that takes a print off: nobody aims at it, World.__init__.)
     return FACES[-1]
 
 
