@@ -9,7 +9,7 @@ ROOT = "C:/Nerodyn/story-film/person/"
 FARM = os.environ.get("FARM", "C:/Nerodyn/wt/farm-day")          # (the working copy it goes into: the person's own branch, farm/day)
 OUT = FARM + "/film/sims/person/"
 MAKE = """make common view wheel_start nets measure body hand savegrip gripper grip_fit grip_one boots head garments sim details fuller take figure
-opt_helm way_check way_fit way_fit2 strip start_lab start_fit fall chain first_step splice bake publish in_place gather cam_table""".split()
+opt_helm way_check way_fit way_fit2 strip start_lab start_fit fall chain first_step splice bake publish in_place gather cam_table pack_takes""".split()
 LOOK = """close_strip open_check fall_near reach_lg kinks arm_way feet_slide motion motion_strip motion_num motion_look speed_plot head_px head_still give_all give_num
 joins join_num tremble grip_check reach_check letgo_check cloth_jumps clear_need check_acts check_all sizes seen close crops sheet_of shot_next helm_legs lamp_num legs_num
 hand_way ankle_now foot_look away_num closure keys_of strip_jpg same_npz
