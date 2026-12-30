@@ -217,6 +217,9 @@ All number checks passed (`work/check/*.txt`). Looked at large and in motion in 
 The same person in the white half (113.6 to 131 s and 134 to 160 s): a hand on Aroha's card at 118.0, on the Send button at 125.55, the laptop shut at 148.2, the lamp at 150.0, the walk out.
 All of it is written in **`film/byday.py`** (`act(t)`; `person.act` hands over to it), on the branch `farm/day`, working copy `C:/Nerodyn/wt/farm-day`. No cloth was worked out again.
 
+**Before every push of `farm/day`:** `git diff --stat origin/farm/day HEAD -- farm/job.json` has to be empty, unless a job is meant to start. A merge of `farm/film` brings the coordinator's `farm/job.json` along, and the push then starts that order a second time
+(it happened on 30 December with B08). After a merge: `git checkout origin/farm/day -- farm/job.json`, then commit.
+
 - **The folds are borrowed.** The gesture at the lamp (145 to 150.5 s) has its own simulated cloth. Each touch is that same gesture, worked out in the lamp's own place and time (`T = t - touch + 2.7`) and then
   carried with body and folds to where it happens (`Touch.there`, `Touch.here`, `PE.at`). So the hips and the back may only do what they do at the lamp; arm, hand, fingers, head and the way in are free.
 - **The ways in** are `Way`: a walk along a bent path whose last step ends in the lamp's own stance. `scan_way.py` and `scan3.py` look for one that keeps the arms and legs long enough and clears the things.
