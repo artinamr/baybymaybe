@@ -1,9 +1,9 @@
 {
- "id": "ck7",
- "shards": 3,
+ "id": "B06",
+ "shards": 194,
  "os": [
   "windows-11-arm"
  ],
- "args": "times=86.6,101.1,154.6 w=640 ss=1 spp=8",
- "most": 3
+ "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 per=14 plan=film/now.txt",
+ "most": 14
 }
