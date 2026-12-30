@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 21:20 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 21:28 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -122,6 +122,13 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   **Sent: B03 (run 52710166203: way in, 0:1040, 1650:3450; 10 machines), B04 (run 52710218624: 3450:5334; 7 machines).** Next: 5334:8520 (88.9 to 142) when ck4 is home; 8520:9601 when the desk lamp at 148.2 (pr26) and the person's three folds are settled; C = **1040:1650** (the new route camc:1 leaves the old one from picture 1060 to 1650, not 1116!).
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
+- **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+  STILL TO ORDER: **C 1040:1650** (merged, 7a696a0; on the press helper's word after pr28 and pr29, about 22:00); **5680:5780** (ck4: both moments clean, PASS); **the evening 8520:9601** (after the person's commit for the three folds, about 22:00, and the word on 148.2, pr26). All three in one run: `extra 14 14 1040:1650 5680:5780 8520:9601`.
+  Then the moves anew (`tool=moves`, eighteen seconds a picture, no light in them) for what changed since v1: 1040:1650, 2580:3540, 5334:9600; and `tools/meta.py`.
+  How long: about 9,900 pictures, five minutes each with everything, twenty machines: until about the evening of 1 January.
+  GitHub answers 5,000 questions an hour: farm.py now asks every 50 seconds (it was 8), rollout takes no answer for no answer.
+  Room on the laptop: everything of the film 24 GB now; the whole film as plates 16, as jpgs 6.4: before the evening of 31 December `final/old` (3.9 GB) goes, then `out`, `dl`, `person` work, tests in `farm/`.
+  Seen: the evening reply at full size has a contrast of 9.9; 154.6 is beautiful.
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
