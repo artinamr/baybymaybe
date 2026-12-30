@@ -1,9 +1,9 @@
 {
- "id": "pr5",
- "shards": 2,
+ "id": "pr6",
+ "shards": 4,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 times=47.4,51.0,54.2,56.25",
+ "args": "tool=jolts from=43 to=59 px=14",
  "most": 2
 }
