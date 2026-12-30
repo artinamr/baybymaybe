@@ -22,6 +22,8 @@ type Piece = {
   at: number;
   seeking: boolean;
   asked: number;
+  /** How often it couldn't be played. */
+  bad: number;
 };
 
 /** So many failures in a row, and the tape is given up. */
@@ -66,6 +68,7 @@ export class Tape {
       at: first / fps,
       seeking: false,
       asked: 0,
+      bad: 0,
     }));
     this.fetch();
   }
@@ -84,7 +87,12 @@ export class Tape {
     return Math.abs(this.want - this.shown);
   }
 
-  /** The first picture is there. */
+  /** The file with the picture that is wanted has come. */
+  get here() {
+    return !!this.pieces[this.piece(this.want)].url;
+  }
+
+  /** The first picture that was wanted is there. */
   ready(): Promise<void> {
     return new Promise((ok) => (this.el ? ok() : this.wake.push(ok)));
   }
@@ -148,7 +156,18 @@ export class Tape {
       p.seeking = false;
       came(v.currentTime);
     });
-    v.addEventListener("error", () => !this.closed && p.el === v && this.lost(new Error("the video can't be played")));
+    v.addEventListener("error", () => {
+      if (this.closed || p.el !== v) return;
+      if (++p.bad > 3) return this.lost(new Error("the video can't be played"));
+      // (A card that was reset under it: it is opened again. Not one picture in it: the file itself is asked for again.)
+      const none = !p.up;
+      this.shut(p);
+      if (!none) return;
+      this.line.spoilt(p.file);
+      URL.revokeObjectURL(p.url);
+      p.url = "";
+      this.fetch();
+    });
     const each = (_: number, m?: { mediaTime: number }) => {
       came(m?.mediaTime ?? v.currentTime);
       v.requestVideoFrameCallback?.(each);
@@ -213,7 +232,7 @@ export class Tape {
     if (p.el) this.drive(p, t, speed, now);
     // (The next one waits at its near end.)
     if (near && this.pieces[soon]?.el) this.drive(this.pieces[soon], this.dir > 0 ? this.pieces[soon].from : this.pieces[soon].till - 1 / this.fps, 0, now);
-    if (p.up && (k !== this.on ? !p.seeking && Math.abs(p.at - t) < NEAR : !!this.wake.length)) {
+    if (p.up && !p.seeking && Math.abs(p.at - t) < NEAR && (k !== this.on || this.wake.length)) {
       const was = this.pieces[this.on].el;
       if (k !== this.on && was) {
         was.pause();
@@ -227,10 +246,12 @@ export class Tape {
     if (this.stage && v && this.pieces[this.on].up) v.style.visibility = "visible";
   }
 
-  /** Where its picture is held in the window (as CSS's object-position says it). */
-  place(at: string) {
+  /** Where its picture is held in the window (as CSS's object-position says it), and how much of it is seen (0..1). */
+  place(at: string, seen: string) {
     const v = this.pieces[this.on].el;
-    if (v && v.style.objectPosition !== at) v.style.objectPosition = at;
+    if (!v) return;
+    if (v.style.objectPosition !== at) v.style.objectPosition = at;
+    if (v.style.opacity !== seen) v.style.opacity = seen;
   }
 
   stop() {

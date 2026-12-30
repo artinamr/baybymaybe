@@ -1,5 +1,5 @@
-// A PAGE WITHOUT A BROWSER, for the checks that need no picture (film-units.mjs, film-clock.mjs): the story's own modules
-// straight from their source, and the real Lenis on a pretended window, moved on a frame at a time.
+// A PAGE WITHOUT A BROWSER, for the checks that need no picture (film-units.mjs, film-clock.mjs, film-faults.mjs): the
+// story's own modules straight from their source, and the real Lenis on a pretended window, moved on a frame at a time.
 //
 // STORY=<folder>: the modules of another state of the project (an older commit, unpacked somewhere), to see that a check
 // would have caught what was wrong there.
@@ -35,8 +35,9 @@ let timers = [];
 let waits = [];
 let id = 1;
 Object.defineProperty(performance, "now", { value: () => time.now, configurable: true });
-globalThis.setTimeout = (fn, ms = 0) => (timers.push({ id, at: time.now + ms, fn }), id++);
-globalThis.clearTimeout = (which) => void (timers = timers.filter((t) => t.id !== which));
+globalThis.setTimeout = (fn, ms = 0) => (timers.push({ id, at: time.now + ms, fn, every: 0 }), id++);
+globalThis.setInterval = (fn, ms) => (timers.push({ id, at: time.now + ms, fn, every: ms }), id++);
+globalThis.clearTimeout = globalThis.clearInterval = (which) => void (timers = timers.filter((t) => t.id !== which));
 globalThis.requestAnimationFrame = (fn) => waits.push(fn);
 globalThis.cancelAnimationFrame = () => {};
 
@@ -118,7 +119,7 @@ Object.assign(globalThis, {
 /* ---- the film's clock on it ---- */
 export const timeline = await load("components/story/timeline.ts");
 export const { film } = await load("components/story/store.ts");
-const { Clock } = await load("components/story/film/clock.ts");
+const { Clock, SLOWEST } = await load("components/story/film/clock.ts");
 const { Reel } = await load("components/story/film/reel.ts");
 const { SPANS, CUTS, FILM_LEN } = timeline;
 /** A film of this story's length, so many pictures a second. */
@@ -146,7 +147,8 @@ export function start({ w = 1440, h = 900, P = 0, settles = true, alone = false,
 export function pass(ms) {
   time.now += ms;
   for (const t of timers.filter((t) => t.at <= time.now)) {
-    timers = timers.filter((x) => x !== t);
+    if (t.every) t.at += t.every;
+    else timers = timers.filter((x) => x !== t);
     t.fn();
   }
   if (sized) {
@@ -165,7 +167,7 @@ export function pass(ms) {
 export function frame(c, ms = 1000 / 60) {
   pass(ms);
   c.beat.tick(ms / 1000);
-  c.update(Math.min(0.05, ms / 1000), time.now);
+  c.update(Math.min(SLOWEST ?? 0.05, ms / 1000), time.now);
 }
 export function run(c, seconds, each) {
   for (const end = time.now + seconds * 1000 - 1; time.now < end; ) {

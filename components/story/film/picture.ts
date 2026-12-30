@@ -64,6 +64,8 @@ export type Look = {
   paper: number;
   /** Seconds, for what moves by itself (grain). */
   time: number;
+  /** How much of the night's grain there is on it (0..1). */
+  grain: number;
   still: boolean;
   /** Its shadows were never lifted (the tape). */
   plain: boolean;
@@ -922,7 +924,7 @@ export class Picture {
     gl.uniform1f(u.uHush, l.hush);
     gl.uniform4f(u.uPaper, PAPER[0], PAPER[1], PAPER[2], l.paper);
     const f = l.still ? 0 : Math.floor(l.time * 60);
-    gl.uniform4f(u.uNoise, (f * 47) & 127, (f * 101) & 127, 0.011, 1 / 255);
+    gl.uniform4f(u.uNoise, (f * 47) & 127, (f * 101) & 127, 0.011 * l.grain, 1 / 255);
     this.pass(to, this.w, this.h, u);
 
     if (dusty && motes) this.drawDust(l, motes, gx, gy, shape);

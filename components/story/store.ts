@@ -19,6 +19,8 @@ export const film = {
   failed: false,
   /** The door was passed (the film runs, the page scrolls). */
   started: false,
+  /** The reader would rather read it: the film stays behind its door. */
+  reading: false,
   playing: false,
   /** The line on the bar is in the reader's hand, or the film still on its way to where they let go of it: no ceiling to its speed. */
   scrub: false,

@@ -249,7 +249,10 @@ export class Shelf {
         if (c.at) this.onMore();
       });
       if (!mine()) return;
-      if (c.got !== data.length || !c.at) throw new Error("cut short");
+      if (c.got !== data.length || !c.at) {
+        this.line.spoilt(c.file);
+        throw new Error("cut short");
+      }
       c.state = "here";
       c.stop = null;
       c.fails = 0;

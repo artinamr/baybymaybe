@@ -9,7 +9,10 @@ import type { FilmDoc } from "./reel";
  * itself is there, one of them is (large and soft, two at a time, one turning
  * into the next). Only the sheets round the playhead are kept unpacked.
  */
-type Sheet = { file: string; blob: Blob | null; tex: WebGLTexture | null; busy: boolean; used: number; fails: number };
+type Sheet = { file: string; blob: Blob | null; tex: WebGLTexture | null; busy: boolean; used: number; fails: number; again: number };
+
+/** So often a sheet is asked for; after a while, a longer one each time. */
+const TRIES = 6;
 
 export class Posters {
   private sheets: Sheet[];
@@ -29,7 +32,7 @@ export class Posters {
   ) {
     this.d = doc.posters!;
     this.per = this.d.cols * this.d.rows;
-    this.sheets = this.d.sheets.map((file) => ({ file, blob: null, tex: null, busy: false, used: 0, fails: 0 }));
+    this.sheets = this.d.sheets.map((file) => ({ file, blob: null, tex: null, busy: false, used: 0, fails: 0, again: 0 }));
   }
 
   /**
@@ -49,9 +52,10 @@ export class Posters {
     if (this.sheets.some((q) => q.busy)) return;
     let best: Sheet | null = null;
     let near = Infinity;
+    const now = performance.now();
     this.sheets.forEach((q, i) => {
       const d = Math.abs(i - s);
-      if (!q.blob && q.fails < 3 && d < near && (all || !d)) {
+      if (!q.blob && q.fails < TRIES && now >= q.again && d < near && (all || !d)) {
         near = d;
         best = q;
       }
@@ -68,9 +72,12 @@ export class Posters {
     try {
       q.blob = await this.line.whole(q.file, this.signal, kind(q.file));
     } catch {
-      q.fails++;
+      this.fail(q);
     }
     q.busy = false;
+  }
+  private fail(q: Sheet) {
+    q.again = performance.now() + 500 * 2 ** ++q.fails;
   }
 
   /** Bring a sheet onto the card (beside the page), and let go of the one used longest ago. */
@@ -94,7 +101,8 @@ export class Posters {
       .catch(() => {
         q.busy = false;
         q.blob = null;
-        q.fails++;
+        this.line.spoilt(q.file);
+        this.fail(q);
       });
   }
 

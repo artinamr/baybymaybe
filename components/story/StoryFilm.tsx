@@ -11,8 +11,16 @@ import { FILM, STILL } from "./where";
 
 // The film itself (its player, the sound) is its own chunk, fetched as soon as
 // the page is up; the first of the footage arrives behind the door. No other
-// page loads any of it.
-const Film = dynamic(() => import("./film/Film"), { ssr: false });
+// page loads any of it. (Should it not come, the page has its words and its form all the same.)
+const Film = dynamic(
+  () =>
+    import("./film/Film").catch(() => {
+      film.failed = true;
+      events.emit("failed");
+      return { default: () => null };
+    }),
+  { ssr: false }
+);
 // (Asked for before React has woken the page: a first visit waits for the footage alone.)
 if (typeof window !== "undefined") {
   void import("./film/Film").catch(() => {});
@@ -70,12 +78,12 @@ function Sentences({ text }: { text: string }) {
 }
 
 /** One card: what it says, and under it what that means. (Where we are is on the bar below it.) */
-function Card({ c, part }: { c: StoryChapter; part: CardAt["part"] }) {
+function Card({ c, part, at }: { c: StoryChapter; part: CardAt["part"]; at?: CardAt["at"] }) {
   const key = `${c.id}-${part}`;
   const { title, line } = said(c, part);
   if (part !== "main") {
     return (
-      <div className="st-card st-card-beat" data-card={key} data-ch={c.id}>
+      <div className="st-card st-card-beat" data-card={key} data-ch={c.id} data-at={at}>
         <p className="st-t">
           {c.id === "turn" ? <Halves text={title} /> : <Words text={title} />}
         </p>
@@ -83,7 +91,7 @@ function Card({ c, part }: { c: StoryChapter; part: CardAt["part"] }) {
     );
   }
   return (
-    <div className="st-card" data-card={key} data-ch={c.id}>
+    <div className="st-card" data-card={key} data-ch={c.id} data-at={at}>
       <div className="st-card-a">
         <p className="st-t">
           <Words text={title} />
@@ -115,7 +123,7 @@ const OVERLAY = (
     <div className="st-ground" aria-hidden />
     <div className="st-cards" aria-hidden>
       {CARDS.map((k) => (
-        <Card key={`${k.id}-${k.part}`} c={byId[k.id]} part={k.part} />
+        <Card key={`${k.id}-${k.part}`} c={byId[k.id]} part={k.part} at={k.at} />
       ))}
     </div>
 
@@ -216,6 +224,8 @@ export function StoryFilm() {
       events.on("playing", (v) => setPlaying(!!v)),
       events.on("sound", (v) => setOn(!!v)),
     ];
+    // (It may have failed before anybody listened.)
+    if (film.failed) events.emit("failed");
     // Look-dev: `?at=<P>` skips the door, in silence.
     const q = new URLSearchParams(location.search);
     if (q.get("at") !== null) begin(false);
@@ -273,6 +283,7 @@ export function StoryFilm() {
     if (phase === "read") {
       // Back to the door, at the top: the film was never started.
       window.scrollTo(0, 0);
+      film.reading = false;
       setPhase("door");
       return;
     }
@@ -288,6 +299,7 @@ export function StoryFilm() {
     cmd.pause();
     setSound(false);
     film.started = false;
+    film.reading = true;
     events.emit("reading");
     setPhase("read");
     requestAnimationFrame(() => {

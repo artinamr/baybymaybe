@@ -701,9 +701,14 @@ html[data-st-light] .st-ground::after {
     max-width: 12.4ch;
   }
 }
-/* (What it can't answer: at the lower left, where the floor is free and the tray it goes to is right beside it.) */
-.st-card-beat[data-ch="new-ai"] {
+/* (At the lower left: what it can't answer, for there the floor is free, and the tray it goes to is right beside it.
+   Words with a line under them stand on that corner, however many rows they have.) */
+.st-card-beat[data-at="low"] {
   top: min(64vh, 100vh - 112px - 2.1 * var(--title));
+}
+.st-card[data-at="low"]:not(.st-card-beat) {
+  top: auto;
+  bottom: clamp(112px, 17vh, 170px);
 }
 /* The turn: said large; and its answer, on the left and the right of the person who has let go. (`--pic`: a
    hundredth of the picture's width, which is as wide as the window, or wider.) */
@@ -1694,7 +1699,7 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-card-beat[data-ch="you"] .st-t {
     max-width: 19ch;
   }
-  .st-card-beat[data-ch="new-ai"] {
+  .st-card[data-at="low"] {
     top: auto;
   }
   .st-card[data-ch="turn"]:not(.st-card-beat) {

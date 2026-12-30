@@ -619,12 +619,15 @@ const run = {
       await page.mouse.wheel({ deltaY: 120 });
       await sleep(90);
     }
+    const off = await page.evaluate(() => performance.now());
     const went = await until(() => window.__story.state().playing, 0, 9);
     L = await log();
     const start = L.findIndex((l) => l.playing);
-    const stood = L.findIndex((l) => Math.abs(l.Ps - at) < 0.003);
-    const s = went ? (L[start].now - L[stood].now) / 1000 : NaN;
-    ok(went && Math.abs(L[start].Ps - at) < 0.01 && s > 2.2 && s < 4, `it comes to rest at ${at}, stands ${s.toFixed(2)} s and goes on by itself; the bar says "${await page.evaluate(() => document.querySelector(".st-play")?.textContent?.trim())}"`);
+    // (Counted from when it came to stay there: the last turn of the wheel may have gone a little past it.)
+    const stood = L.slice(0, Math.max(0, start)).findLastIndex((l) => Math.abs(l.Ps - at) >= 0.003) + 1;
+    const s = went ? (L[start].now - off) / 1000 : NaN;
+    const stands = went ? (L[start].now - L[stood].now) / 1000 : NaN;
+    ok(went && Math.abs(L[start].Ps - at) < 0.01 && s > 2.2 && s < 3.7 && stands > 0.5, `it comes to rest at ${at} and goes on by itself ${s.toFixed(2)} s after the hands went off the wheel, having stood ${stands.toFixed(2)}; the bar says "${await page.evaluate(() => document.querySelector(".st-play")?.textContent?.trim())}"`);
     await sleep(2600);
     L = (await log()).slice(start - 40);
     const v = L.slice(1).map((l, i) => ((l.t - L[i].t) / (l.now - L[i].now)) * 1000);
@@ -983,30 +986,33 @@ const run = {
       await film(page, 2.9, "&codec=tape");
       await sleep(1500);
       const out = [];
+      // (It goes on to the next resting place from there, back a little at the last: a video can only be sought that way.)
       for (const P of [4.28, 9.58, 21.36]) {
         await page.evaluate((P) => window.__story.jump(P), P);
-        await sleep(2500);
+        await sleep(4200);
         out.push(await page.evaluate(async () => [await window.__seen(), window.__story.state().wanted]));
       }
       const off = out.map(([n, w]) => (n < 0 ? 0 : Math.abs(n - w)));
-      ok(Math.max(...off) <= 3, `the video alone: within ${Math.max(...off).toFixed(1)} frames after a leap`);
+      ok(Math.max(...off) <= 3, `the video alone: within ${Math.max(...off).toFixed(1)} frames after a leap (${out.map(([n, w]) => `${n} for ${w.toFixed(0)}`).join(", ")})`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }
-    // A browser that decodes, but whose card won't take the pictures: the video through the card.
-    {
+    // A browser that decodes, but whose card won't take the pictures: a stream whose pictures can be copied over; and
+    // where nothing can be copied either, the video through the card.
+    for (const none of [false, true]) {
       const { browser, page, errs } = await open();
-      await page.evaluateOnNewDocument(() => {
+      await page.evaluateOnNewDocument((none) => {
         const was = WebGL2RenderingContext.prototype.texImage2D;
         WebGL2RenderingContext.prototype.texImage2D = function (...a) {
           if (a.some((x) => x instanceof VideoFrame)) throw new TypeError("no VideoFrame here");
           return was.apply(this, a);
         };
-      });
+        if (none) VideoFrame.prototype.copyTo = () => Promise.reject(new TypeError("no copy either"));
+      }, none);
       await film(page, 4.28);
       await sleep(1500);
       const s = await page.evaluate(() => window.__story.state());
-      ok(s.codec === "tape" && s.kind === "tape" && Math.abs(s.shown - s.wanted) <= 3, `decoded pictures the card won't take: ${s.codec}, within ${Math.abs(s.shown - s.wanted).toFixed(1)} frames`);
+      ok((none ? s.kind === "tape" : /film|still|tape/.test(s.kind)) && Math.abs(s.shown - s.wanted) <= 3, `decoded pictures the card won't take${none ? ", nor can they be copied" : ""}: ${s.codec}, within ${Math.abs(s.shown - s.wanted).toFixed(1)} frames`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }
@@ -1047,10 +1053,12 @@ const run = {
       await page.waitForFunction(() => window.__story || document.documentElement.dataset.st === "nofilm", { timeout: 60000, polling: 200 });
       await sleep(3000);
       const r = await page.evaluate(() => {
-        const v = document.querySelector(".st-film video");
-        // (The video begins where the coded film does: with the way in, before the film's own nought.)
+        const v = [...document.querySelectorAll(".st-film video")].find((v) => v.style.visibility !== "hidden");
+        // (The video comes in pieces, and begins where the coded film does: with the way in, before the film's own nought.)
         const doc = window.__story?.reel.doc;
-        return { st: document.documentElement.dataset.st, video: !!v, at: v?.currentTime, wanted: window.__story?.state().t + (doc?.lead ?? 0) / doc?.fps };
+        const wanted = window.__story?.state().t + (doc?.lead ?? 0) / doc?.fps;
+        const from = (doc?.tape.pieces.findLast(([, , first]) => first / doc.fps <= wanted)?.[2] ?? 0) / doc?.fps;
+        return { st: document.documentElement.dataset.st, video: !!v, at: v?.currentTime + from, wanted };
       });
       ok(r.video && Math.abs(r.at - r.wanted) < 0.1, `no WebGL: the video on the page, at ${r.at?.toFixed(2)} s for ${r.wanted?.toFixed(2)}`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
