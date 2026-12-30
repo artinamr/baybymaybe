@@ -252,6 +252,7 @@ class Flat:
 
 
 EVEN = ("seat", 1.0, 0.0)      # (the seat of the trousers drawn even: the lens is near, and behind them; person.Folds.seat)
+ELBOW_EVEN = ("elbow", 1.0, 0.0)      # (at the card, where it is nearest, also the fold on the outer side of the right elbow ironed out: person.Folds._ironed)
 ARRIVED = 0.508, -2.391, -9.7         # where the pelvis is, and how it is turned, as the hand comes down (in the lamp's scene)
 
 
@@ -334,7 +335,7 @@ def card(t):
     f = _laid(A, q, np.array([0.0, -back, 0.0]) @ CARD.R + [0, 0, up], k, np.array(ARC) + ([0, 0, 0.05] if t > CARD.at + 0.3 else 0), smooth(T, 2.30, PRESS + 0.12), ON_CARD)        # (up and out of the way of the tray)
     card.last = f
     k = soft(T, 1.90, 2.6)
-    return CARD.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(q, LAMP_TIME) / LAMP_TIME, k), EVEN]))
+    return CARD.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(q, LAMP_TIME) / LAMP_TIME, k), EVEN, ELBOW_EVEN]))
 
 
 # --------------------------------------------------------------------------

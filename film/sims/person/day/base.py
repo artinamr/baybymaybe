@@ -10,3 +10,5 @@ import timeline as TM
 import newline as NL
 import camera as CAM
 import person as P
+import byday      # (at once, from here: other working copies have a byday.py as well, and gripper.py looks there first)
+assert byday.__file__.replace("\\", "/").startswith(F), byday.__file__

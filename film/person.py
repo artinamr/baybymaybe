@@ -1769,7 +1769,7 @@ class Folds:
 
     def __init__(self):
         f = os.path.join(DATA, "folds.npz")
-        self.takes, self.span, self.iron, self.sat = {}, {}, None, None
+        self.takes, self.span, self.iron, self.sat = {}, {}, {}, None
         if not os.path.exists(f):
             return
         z = np.load(f)
@@ -1821,27 +1821,37 @@ class Folds:
         if s <= 1 - 1e-4:
             v = v + hung * (1 - s)
         k = sum(w / whole * smooth(x, *IRON[0]) * smooth(x, IRON[1][1], IRON[1][0]) for n, x, w in cloth if n == "off")
-        return self._ironed(v, hung, k) if k > 1e-4 else v
+        v = self._ironed(v, hung, k) if k > 1e-4 else v
+        k = sum(x for n, x, _ in cloth if n == "elbow")
+        return self._ironed(v, hung, k, "elbow") if k > 1e-4 else v
 
-    def _ironed(self, v, hung, k):
+    def _ironed(self, v, hung, k, place="arm"):
         """
-        As their right arm falls from the wheel the sleeve slides over itself: a step right across the upper arm, 1.5 m from
-        the lens. On its upper and outer side the folds are drawn as even as they go (the least uneven ones that still meet
-        the others all round), and k says how far.
+        Two places of the right sleeve where the folds are drawn as even as they go (the least uneven ones that still meet the
+        others all round); k says how far.
+        arm      as the arm falls from the wheel the sleeve slides over itself: a step right across the upper arm, 1.5 m from
+                 the lens. On its upper and outer side.
+        elbow    a fold on its outer side lies closed at the lamp, but on an arm held out to the card, 2.9 m from the lens, it
+                 stands up like a lip. (For poses whose folds have ("elbow", 1, 0) in them.)
         """
-        if self.iron is None:
+        if place not in self.iron:
             q, g = figure()["cloth"], rig()
-            V, F, near = q["V"], q["F"], lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
+            V, near = q["V"], lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
             a, d = g.H("arm1_r"), g.H("fore1_r") - g.H("arm1_r")
             along = (V - a) @ d / (d @ d)
             out, off = np.array([1.0, 0.0, 0.8]), V - a - along[:, None] * d
             out = unit(out - out @ d / (d @ d) * d)
             side = off @ out / np.maximum(np.linalg.norm(off, axis=1), 1e-6)
-            arm = sum((q["W"] * (q["I"] == g.i[b])).sum(1) for b in ("arm1_r", "arm2_r", "fore1_r"))
-            m = near(along, -0.10, 0.12) * near(along, 0.98, 0.78) * near(arm, 0.15, 0.6) * near(side, -0.7, 0.0)
-            self.iron = self._even(m, IRON_LEFT)
-        i, u = self.iron[0], v - hung
-        v[i] += k * (self._drawn(self.iron, u) - u[i])
+            if place == "arm":
+                arm = sum((q["W"] * (q["I"] == g.i[b])).sum(1) for b in ("arm1_r", "arm2_r", "fore1_r"))
+                m = near(along, -0.10, 0.12) * near(along, 0.98, 0.78) * near(arm, 0.15, 0.6) * near(side, -0.7, 0.0)
+            else:
+                b, e = g.H("fore1_r"), g.H("hand_r") - g.H("fore1_r")
+                down = (V - b) @ e / (e @ e)
+                m = near(along, *ELBOW_AT[0]) * near(down, *ELBOW_AT[1]) * near(side, *ELBOW_AT[2]) * near(V[:, 0], 0.24, 0.28)
+            self.iron[place] = self._even(np.where(m > 1e-3, m, 0) if place == "elbow" else m, IRON_LEFT)
+        i, u = self.iron[place][0], v - hung
+        v[i] += k * (self._drawn(self.iron[place], u) - u[i])
         return v
 
     @staticmethod
@@ -1886,6 +1896,7 @@ class Folds:
 
 IRON = ((0.28, 0.50), (1.15, 1.45))      # the step across the right upper arm as they let go: when it is ironed out and when no more, in seconds from LET_GO
 IRON_LEFT = 0.014      # how much the folds there keep of themselves (0.03: more, 0.005: a tube)
+ELBOW_AT = ((0.50, 0.80), (0.32, 0.07), (-0.7, 0.0))      # where the elbow's fold is ironed: from here on down the upper arm, down to here on the forearm (parts of each), how far round it
 SEAT_LEFT = 0.10            # how much of its own shape the seat keeps where it is drawn even (Folds.seat)
 
 # the lamp and the walk on their own (not through act) borrow the folds of the film's own ending
