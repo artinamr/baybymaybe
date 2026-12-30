@@ -22,11 +22,12 @@ import world as WD
 A = dict(a.split("=", 1) for a in L.argv() if "=" in a)
 OUT = os.path.abspath(A["out"])
 os.makedirs(OUT, exist_ok=True)
-JOBS = [(51.0, "as"), (51.0, "face"), (51.0, "link"), (51.0, "truth"),
-        (51.0, "both"), (51.0, "all"), (56.25, "link"), (47.4, "truth"),
-        (51.0, "noclamp"), (56.25, "face"), (47.4, "as"), (56.25, "truth"),
-        (54.2, "face"), (54.2, "link"), (47.4, "face"), (50.6, "link"),
-        (47.4, "link"), (50.6, "face"), (54.2, "truth"), (50.6, "as")]
+JOBS = [(51.0, "front"), (51.0, "as"), (51.0, "truth"),
+        (51.0, "link"), (47.4, "truth"), (47.4, "front"),
+        (50.6, "truth"), (50.6, "front"), (54.2, "front"),
+        (54.2, "truth"), (56.25, "front"), (56.25, "truth"),
+        (59.0, "as"), (59.0, "front"), (51.0, "face")]
+WHOLE = {1: "w=640 spp=14 times=47.4,50.6,51.0,54.2,56.25 tag=_whole", 2: "w=1440 spp=40 times=51.0 tag=_big"}       # (and whole pictures, by shot.py itself)
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
 t0 = time.time()
@@ -55,7 +56,7 @@ def variant(v):
     global own
     for m in bpy.data.materials:
         if "was" not in m:
-            m["was"] = m.cycles.emission_sampling
+            m["was"] = "AUTO" if m == M.amber() else m.cycles.emission_sampling         # (what the film had)
         if m.cycles.emission_sampling != m["was"]:
             sampling(m, m["was"])
     if own is None:
@@ -70,6 +71,8 @@ def variant(v):
         sampling(w.face, "NONE")
     if v in ("both", "all"):
         sampling(M.amber(), "NONE")
+    if v in ("front", "truth"):
+        sampling(M.amber(), "FRONT")
     if v == "all":
         for m in bpy.data.materials:
             for q in (m.node_tree.nodes if m.node_tree else ()):
@@ -78,7 +81,7 @@ def variant(v):
     cy = sc.cycles
     cy.sample_clamp_direct = 0.0 if v in ("noclamp", "truth") else 12.0 - 7.0 * w.grade.get("clean", 0.0)
     cy.sample_clamp_indirect = 6.0
-    cy.samples = {"truth": 400, "noclamp": 64}.get(v, 14)
+    cy.samples = {"truth": 256, "noclamp": 64}.get(v, 14)
     cy.adaptive_min_samples = min(16, cy.samples)
     cy.adaptive_threshold = 0.01 if v == "truth" else 0.03
     k = 0.5 if v == "truth" else 1.0
@@ -120,4 +123,9 @@ for t, v in JOBS:
     C.write(os.path.join(OUT, name + ".jpg"), C.film(np.asarray(x, np.float32), **w.grade), quality=95)
     lit = [m.name for m in bpy.data.materials if m.cycles.emission_sampling != "NONE" and m.node_tree and any(q.type == "BSDF_PRINCIPLED" and q.inputs["Emission Strength"].is_linked for q in m.node_tree.nodes)]
     say(f"FRAME {name} {x.shape} {time.time() - a:.1f}s; wired glow in the list of lamps: {len(lit)} {lit[:12]}")
-print(f"DONE in {time.time() - t0:.0f}s", flush=True)
+say(f"DONE in {time.time() - t0:.0f}s")
+if i in WHOLE:
+    import subprocess
+
+    x = subprocess.run([bpy.app.binary_path, "-b", "--factory-startup", "-noaudio", "--python-exit-code", "1", "-P", os.path.join(HERE, "..", "film", "shot.py"), "--", "out=" + OUT, "deal=0/1"] + WHOLE[i].split(), capture_output=True, text=True)
+    say(f"whole pictures: {x.returncode}, {time.time() - t0:.0f}s in all " + ("" if x.returncode == 0 else x.stdout[-1500:] + x.stderr[-1500:]))

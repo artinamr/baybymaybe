@@ -12,9 +12,20 @@ def mesh(name="tile", mats=None, side=0):
     return L.slab(name, W, H, D, r=0.058, bevel=0.015, seg=20, bseg=7, crown=0.005, mats=mats or [M.china()], side_mat=side)
 
 
+def amber_edge():
+    """
+    Sam's amber glass, as a lamp from outside only. Taken from both sides, the edge also stood in the ray tracer's list of
+    lamps for the face it frames, which it can never light: wherever a corner of it rose above that point's shading plane it got
+    nearly all the rays, and a real lamp's light was lost there. What was left of it was an eight-pointed star behind the words.
+    """
+    m = M.amber()
+    m.cycles.emission_sampling = "FRONT"
+    return m
+
+
 def sam_mesh(face, name="sam", edge=None):
     """Sam's tile: its own face, and the amber edge all the way round."""
-    return L.slab(name, W, H, D, r=0.058, bevel=0.015, seg=24, bseg=8, crown=0.005, mats=[face, edge or M.amber()], side_mat=1)
+    return L.slab(name, W, H, D, r=0.058, bevel=0.015, seg=24, bseg=8, crown=0.005, mats=[face, edge or amber_edge()], side_mat=1)
 
 
 def shoe(name="shoe"):
