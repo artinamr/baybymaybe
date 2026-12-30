@@ -135,6 +135,13 @@ class Phone:
         l.visible_camera = False
         l.visible_glossy = False
         self.glow = l.data
+        # ... and what it throws on the edge they go over. Without it the one that leaves stands in a stripe of window light or in the
+        # dark between two, as it happens. A long soft strip, narrow across: it finds the front row only, and they fall out of it.
+        self.lip, self.lip_w, self.lip_out = None, L.K("lip", 0.0), L.K("lip.out", 24.6)
+        if self.lip_w > 0:
+            l = L.light("phone.lip", "AREA", (-24.6, PY_ - 6.35, 6.6), 0.0, (1.0, 0.975, 0.93), 9.0, 0.25, look=(-24.6, PY_ - 3.4, 2.32), coll=c, spread=L.K("lip.wide", 28))
+            l.visible_camera = l.visible_glossy = False
+            self.lip = l
         self.platform(c)
         # The queue.
         self.q = FL.Q
@@ -214,6 +221,10 @@ class Phone:
         nt["sec"].outputs[0].default_value = math.floor(float(np.clip(t - COUNT + 1e-6, 0, 9)))
         nt["light"].outputs[0].default_value = 0.95
         self.glow.energy = 520.0
+        if self.lip:
+            k = float(L.ease(np.clip((t - 19.9) / 1.1, 0, 1), 0, 1, 2) * (1 - L.ease(np.clip((t - self.lip_out) / 1.0, 0, 1), 0, 1, 2)))
+            self.lip.data.energy = self.lip_w * k
+            self.lip.hide_render = k < 1e-4
         up = self.lift(t)
         up += TM.BELT + 0.004 - GATE[2]            # (down on the plate, not through it)
         z = self.gzc - self.gh / 2 + (np.arange(self.k + 1) + 0.5) * self.pitch + up
