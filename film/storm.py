@@ -151,7 +151,7 @@ def room(p0):
     return None
 
 
-def kept(p0, q0, id):
+def kept(p0, q0):
     """
     Which tile takes which place, and when, as it was worked out once (tools/stormkeep.py): the film is drawn on
     hundreds of machines, and where two tiles are as good as one another, another make of processor may choose
@@ -161,7 +161,7 @@ def kept(p0, q0, id):
     if os.environ.get("STORM_FRESH") or not os.path.exists(f):
         return None
     z = np.load(f)
-    if len(z["p0"]) == len(p0) and np.abs(z["p0"] - p0).max() < 0.003 and np.abs(np.abs((z["q0"] * q0).sum(1)) - 1).max() < 1e-3 and np.abs(z["id"] - id).max() < 0.5:
+    if len(z["p0"]) == len(p0) and np.abs(z["p0"] - p0).max() < 0.003 and np.abs(np.abs((z["q0"] * q0).sum(1)) - 1).max() < 1e-3:
         return z
     print("STORM: the heaps are not the ones it was worked out for (run tools/stormkeep.py again)", flush=True)
     if os.environ.get("FILM_STRICT"):
@@ -177,9 +177,11 @@ class Storm:
         self.p0, self.q0 = np.asarray(pos, float), np.asarray(rot, float)
         self.id = rng.integers(0, 32, n) if id is None else np.asarray(id)
         self.tone = rng.random(n) if tone is None else np.asarray(tone, float)
-        z = kept(self.p0, self.q0, self.id)
+        z = kept(self.p0, self.q0)
         if z is not None:
             for k in KEPT:
+                if k in ("id", "tone"):          # (whose they are and how light is asked of the heaps themselves: it changes nothing of the way they take)
+                    continue
                 v = z[k]
                 setattr(self, k, v.astype(float) if v.dtype.kind == "f" else v)
             self.floor_n = int(z["floor_n"])
