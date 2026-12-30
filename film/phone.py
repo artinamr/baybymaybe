@@ -142,7 +142,19 @@ class Phone:
         self.fp, self.fr, self.ft0, self.ft1 = z["pos"].astype(float), z["rot"].astype(float), float(z["t0"]), float(z["t1"])
         n = self.q.n
         self.sam = self.q.sam
-        self.tiles = L.Copies("queue", TL.mesh("queuetile", [M.china("china.new", old=0.10)]), n, c)
+        self.tiles = L.Copies("queue", TL.mesh("queuetile", [self.china_mat()]), n, c)
+
+    def china_mat(self):
+        """The china of all the jobs on the line, printed from the queue's own sheet of names (prints.QUEUE)."""
+        if not os.path.exists(os.path.join(L.HERE, "data", "seats.json")):       # (the names are not dealt yet: flow._seat_names)
+            return M.china("china.new", old=0.10)
+        m = M.china("china.queue", old=0.10)
+        at = [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and os.path.basename(n.image.filepath) == "jobs.png"]
+        assert len(at) == 1
+        im = bpy.data.images.load(os.path.join(M.PRINT, "jobs-queue.png"), check_existing=True)
+        im.colorspace_settings.name = "Non-Color"
+        at[0].image = im
+        return m
 
     def shutter_mat(self):
         m = L.Mat("shutter")

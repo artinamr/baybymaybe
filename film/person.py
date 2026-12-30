@@ -826,16 +826,24 @@ def start(t):
     return f.done([("start", T, 1.0)])
 
 
+HAUL = 135.0                    # degrees: three handles
+HAUL_FOR = (22.0, 43.0, 57.5, 69.0)
+
+
 def stroke(t):
     """
     Where in their pull they are at t (radians, as helm() takes it): the wheel's
     own turn, but at the start as many handles ahead of it as put both hands up
-    at START_AT. That goes away from 22 to 43 s, when nobody can see them.
+    at START_AT, and at the presses three handles ahead: so that every stamp
+    comes down at the bottom of a pull, with all their weight on the wheel. They
+    change from the one to the other, and back to none, while nobody can see them.
     """
     import timeline as TM
 
-    th = float(TM.wheel(t))
-    return th + math.radians(_ahead()) * (1 - soft(t, 22.0, 43.0)) if t < 43.0 else th
+    a, b, c, d = HAUL_FOR
+    k, off = soft(t, a, b), soft(t, c, d)
+    ahead = (_ahead() * (1 - k) + (HAUL if starts() else 0.0) * k) * (1 - off)
+    return float(TM.wheel(t)) + math.radians(ahead)
 
 
 @lru_cache(None)
