@@ -61,8 +61,16 @@ def _turn(m, night, day):
         m.put(h.inputs["Saturation"], L.K("wood.sat", 0.80))
         m.put(h.inputs["Value"], m.mul(L.K("wood.val", 1.0), m.ramp(m.noise(0.9, 3, 0.6, vec=m.scaled(at.outputs[0], (0.22, 3.0, 1.0))), 0.82, 1.16, 0.3, 0.7)))
         m.put(h.inputs["Color"], sc)
-        d = m.bsdf(h.outputs[0], m.ramp(r, 0.34, 0.62), normal=nn, spec=0.45)
+        lime, pale, c = day.get("lime", 0.0), (0.800, 0.770, 0.722), h.outputs[0]
+        if lime:
+            # (Washed with lime: a pale board, and the grain only just there.)
+            g = m.node("ShaderNodeHueSaturation")
+            m.put(g.inputs["Saturation"], 0.62)
+            m.put(g.inputs["Color"], c)
+            c = m.mix(lime, g.outputs[0], pale)
+        d = m.bsdf(c, m.ramp(r, 0.34 + 0.12 * lime, 0.62 + 0.12 * lime), normal=nn, spec=0.45)
         mean = tuple(L.K("wood.val", 1.0) * q for q in (0.418, 0.183, 0.087))      # (the scan's own average, less strong by a fifth)
+        mean = tuple(q * (1 - lime) + p * lime for q, p in zip(mean, pale))
     elif day.get("scan"):
         sc, r, nn = scan(m, day["scan"], day.get("scale", 0.16), 0.5)
         c = m.mix(0.82, sc, c)
@@ -103,6 +111,7 @@ def shed(k):
 
 WHITE = dict(color=(0.79, 0.785, 0.765), rough=0.40)
 TIMBER = dict(timber="japanese_cedar_planks")
+LIMED = dict(TIMBER, upright=True, lime=L.K("door.lime", 0.82))
 
 
 @lru_cache(None)
@@ -110,7 +119,7 @@ def bed():
     """What the new tiles are set in: white, dry."""
     m = L.Mat("bed")
     n = m.noise(1.1, 5)
-    k = L.K("bed.k", 0.68)
+    k = L.K("bed.k", 0.84)
     m.bsdf(m.mix(n, tuple(k * v for v in (0.72, 0.715, 0.70)), tuple(k * v for v in (0.80, 0.795, 0.78))), 0.75, spec=0.2)
     return m.done()
 
@@ -145,7 +154,7 @@ def lacquer(name="lacquer", color=(0.0055, 0.0058, 0.0072), wear=0.22, dust=0.22
     r = m.mixf(e, r, 0.42)
     r = m.mixf(d, r, 0.72)
     b = m.bsdf(c, r, m.mul(e, 0.85), normal=m.bump(fine, 0.035, 0.004), spec=0.5, coat=m.sub(0.7, m.mul(m.math("MAXIMUM", d, e), 0.7)), coat_rough=0.07)
-    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else TIMBER if day == "timber" else dict(TIMBER, upright=True) if day == "upright" else WHITE) if day else None)
+    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else TIMBER if day == "timber" else dict(TIMBER, upright=True) if day == "upright" else LIMED if day == "limed" else WHITE) if day else None)
     return m.done()
 
 
@@ -228,7 +237,7 @@ def plate(name="plate", scale=0.3, dark=0.78, day=None):
     e = edges(m, 0.5)
     c = m.mix(dark, c, (0.012, 0.0125, 0.0145))
     b = m.bsdf(m.mix(e, c, (0.150, 0.143, 0.136)), m.ramp(r, 0.30, 0.66), 0.35, normal=n)
-    _turn(m, b, dict(TIMBER, upright=True) if day == "upright" else WHITE if day else None)
+    _turn(m, b, dict(TIMBER, upright=True) if day == "upright" else LIMED if day == "limed" else WHITE if day else None)
     return m.done()
 
 
@@ -274,7 +283,7 @@ INK = (0.012, 0.011, 0.012)
 
 def _white(m, v):
     """Which white a tile is by day, by its tone."""
-    lo, md, hi = L.K("tile.lo", (0.700, 0.682, 0.650)), L.K("tile.md", (0.772, 0.756, 0.722)), L.K("tile.hi", (0.826, 0.814, 0.784))
+    lo, md, hi = L.K("tile.lo", (0.728, 0.710, 0.676)), L.K("tile.md", (0.776, 0.759, 0.722)), L.K("tile.hi", (0.814, 0.800, 0.768))
     return m.mix(m.ramp(v, 0, 1, 0.36, 0.98), m.mix(m.ramp(v, 0, 1, 0.02, 0.36), lo, md), hi)
 
 
@@ -302,7 +311,7 @@ def _china(m, fresh=0.0):
     m.put(off.inputs[0], wn.outputs["Color"])
     m.put(off.inputs[1], (0.5, 0.5, 0.5))
     m.put(sc.inputs[0], off.outputs[0])
-    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.08)))
+    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.034)))
     m.put(ad.inputs[0], glaze)
     m.put(ad.inputs[1], sc.outputs[0])
     nz = m.node("ShaderNodeVectorMath", operation="NORMALIZE")
@@ -344,7 +353,7 @@ def china(name="china", cols=8, rows=8, old=0.28):
     c = m.mix(m.mul(chip, 0.7), c, (0.62, 0.52, 0.41))
     c = m.mix(m.mul(grime, 0.6), c, (0.30, 0.265, 0.22))
     d = m.shed.outputs[0]
-    b = m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 1.0)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.04)), coat_normal=gl, coat_ior=m.mixf(d, 1.5, L.K("tile.cior", 1.6)),
+    b = m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 0.50)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.12)), coat_normal=gl, coat_ior=m.mixf(d, 1.5, L.K("tile.cior", 1.5)),
            normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=(1.0, 0.86, 0.66), emit_strength=m.attr("glow"))
     GLAZED.append(dict(m=m, night=b, day=m.fast(b, _white(m, m.attr("tone")), (1.0, 0.86, 0.66), m.attr("glow")), now="night"))
     m.surface(b.outputs[0])

@@ -746,7 +746,7 @@ PALE = (0.26, 0.26, 0.27)            # a form not yet filled in
 PAGE = (0.93, 0.925, 0.905)          # a web page's white
 LOW_SUN = (0.0399, 0.9946, 0.0958)   # towards the evening sun, through the door (evening.SUN)
 CLAY = (0.45, 0.395, 0.335)            # the bare body of a tile, where its glaze stops
-OWN = L.K("own", 0.40)                # white glass is never quite unlit: this much light of its own
+OWN = L.K("own", 0.24)                # white glass is never quite unlit: this much light of its own
 ASKED = 0.62                         # how bright Aroha's question is, in the night
 
 
@@ -1239,7 +1239,7 @@ class NewLine:
         e = self.rig("say", (SAY_X, SAY_Y, 0))
         # The words' area sits with even room round it.
         self.say_area = (-PN.SAY["w"] / 2, z0 + 0.17, PN.SAY["w"], PN.SAY["h"])
-        self.glass_slab("say", e, self.speech(W, z0, z1, 0.54, tail=(-1.72, 0.50, 0.34)), 0.34, self.say_mat(), rim=L.K("say.rim", 0.13), skin=0.026, edge=(0.150, 0.150))
+        self.glass_slab("say", e, self.speech(W, z0, z1, 0.54, tail=(-1.72, 0.50, 0.34)), 0.34, self.say_mat(), rim=L.K("say.rim", 0.085), skin=0.026, edge=(0.150, 0.150))
         self.stem("say", e, 0.0, z0, 0.30)
         self.inlay("say", SAY_X, SAY_Y, W + 0.44, 0.80, (W + 0.05, 0.39, 0.02), doors=0.115)
         self.up["say"] = (e, 0.0, z1 - FLOOR + 0.06, 0.26, 0.80)
@@ -1432,10 +1432,10 @@ class NewLine:
         The platform: three tall panes of clear glass, and in each a sheet of
         white that fills itself in. The sheet ends just above the jobs that pass.
         """
-        W, D, z1 = PN.SHEET["w"], L.K("sheet.d", 0.08), 6.76
+        W, D, z1 = PN.SHEET["w"], L.K("sheet.d", 0.062), 6.76
         z0 = FLOOR - 0.06
         self.sheet_box = (W, D, z1)
-        rim, skin = L.K("sheet.rim", 0.06), 0.012
+        rim, skin = L.K("sheet.rim", 0.036), 0.012
         self.foot = zf = z1 - 0.10 - PN.SHEET["h"] - 0.05          # where the white ends
         shape = outline([(-W / 2, z0), (W / 2, z0), (W / 2, z1), (-W / 2, z1)], [0.01, 0.01, 0.13, 0.13], 10)
         w2 = W / 2 - rim
@@ -1444,7 +1444,7 @@ class NewLine:
         self.inlay("sheets", mid, SHEET_Y, SHEET_X[2] - SHEET_X[0] + W + 0.34, 0.42, (W + 0.03, D + 0.03, 0.008), at=[x - mid for x in SHEET_X])
         for i, (key, x) in enumerate(zip(("booking", "quote", "invoice"), SHEET_X)):
             e = self.rig(key, (x, SHEET_Y, 0))
-            self.add(key + ".shell", plate(key + ".shell", [shape], D, (L.K("sheet.roll", 0.045), min(0.022, D * 0.4)), 6, (self.cle,), full=2.4), e)
+            self.add(key + ".shell", plate(key + ".shell", [shape], D, (L.K("sheet.roll", 0.026), min(0.022, D * 0.4)), 6, (self.cle,), full=2.4), e)
             self.add(key + ".core", plate(key + ".core", [white], D - 2 * skin, 0.003, 2, (self.sheet_mat(key, W, z1),)), e)
             self.up[key] = (e, 0.0, z1 - FLOOR + 0.05, 0.16 + 0.07 * i, 0.66 + 0.07 * i)
 
@@ -1508,7 +1508,7 @@ class NewLine:
         self.star_x, self.star_z = [(i - 2) * 0.64 for i in range(5)], z0 + 0.60
         hole = star_loop(0.50, 0.013)
         shape = self.speech(W, z0, z1, 0.48, tail=(-0.92, 0.46, 0.32))
-        self.glass_slab("say2", e, shape, 0.22, self.say2_mat(), rim=L.K("say2.rim", 0.060), skin=0.020, edge=(0.110, 0.100), holes=[hole + (x, self.star_z) for x in self.star_x])
+        self.glass_slab("say2", e, shape, 0.22, self.say2_mat(), rim=L.K("say2.rim", 0.053), skin=0.020, edge=(0.110, 0.100), holes=[hole + (x, self.star_z) for x in self.star_x])
         self.stem("say2", e, 0.0, z0, 0.20)
         self.inlay("say2", SAY2_X, SAY2_Y, W + 0.40, 0.66, (W + 0.05, 0.27, 0.02), doors=0.115)
         self.up["say2"] = (e, 0.0, z1 - FLOOR + 0.06, 0.38, 0.88)

@@ -25,6 +25,8 @@ from mathutils.kdtree import KDTree
 
 import lib as L
 
+L.TRY.setdefault("gulf.sea", "0")       # (the water outside the door is worked out anew for every picture: three seconds that nobody needs here)
+
 COPIES = []
 _init, _set = L.Copies.__init__, L.Copies.set
 
