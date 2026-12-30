@@ -146,7 +146,7 @@ class Phone:
 
     def china_mat(self):
         """The china of all the jobs on the line, printed from the queue's own sheet of names (prints.QUEUE)."""
-        if not os.path.exists(os.path.join(L.HERE, "data", "seats.json")):       # (the names are not dealt yet: flow._seat_names)
+        if not FL.DEALT:       # (the names are not dealt yet: flow._seat_names)
             return M.china("china.new", old=0.10)
         m = M.china("china.queue", old=0.10)
         at = [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and os.path.basename(n.image.filepath) == "jobs.png"]
