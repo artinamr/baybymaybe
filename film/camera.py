@@ -28,6 +28,12 @@ def rel(t, eye, at, fov, follow=sam):
     key(t, p + np.array(eye, float), p + np.array(at, float), fov)
 
 
+def way(t, eye, az, el, fov):
+    """A key by which way it looks: degrees from down the line (+X) towards the wall, degrees up."""
+    a, u = math.radians(az), math.tan(math.radians(el))
+    key(t, eye, (eye[0] + 5 * math.cos(a), eye[1] + 5 * math.sin(a), eye[2] + 5 * u), fov)
+
+
 # --- the open -----------------------------------------------------------------
 # Before it starts: the start screen's picture (door.py). Then up over the wheel, to the board.
 key(-4.0, (5.4, -15.6, 2.1), (-3.6, 1.3, 4.75), 53)
@@ -45,11 +51,28 @@ rel(14.6, (-0.2, -3.7, 0.60), (0.55, 0, 0.32), 44)
 # --- the slow page --------------------------------------------------------------
 # (Back from the one tile until the whole phone it is waiting for stands in the picture, then up over the hundred.)
 key(16.9, (-45.8, -8.7, 3.3), (-24.2, 1.0, 6.8), 56)
-key(19.4, (-43.6, -10.6, 5.4), (-24.6, 1.0, 6.1), 56)
-key(21.6, (-34.0, -11.4, 5.5), (-25.6, 0.8, 4.4), 56)
-key(23.6, (-23.0, -5.6, 4.4), (-26.4, 0.6, 2.9), 56)
-key(25.4, (-21.3, -2.95, 3.70), (-26.6, 0.6, 2.62), 54)
-key(26.8, (-22.6, -6.4, 3.4), (-21.2, 0.5, 2.7), 50)
+if int(L.K("camc", 1)) == 0:
+    key(19.4, (-43.6, -10.6, 5.4), (-24.6, 1.0, 6.1), 56)
+    key(21.6, (-34.0, -11.4, 5.5), (-25.6, 0.8, 4.4), 56)
+    key(23.6, (-23.0, -5.6, 4.4), (-26.4, 0.6, 2.9), 56)
+    key(25.4, (-21.3, -2.95, 3.70), (-26.6, 0.6, 2.62), 54)
+    key(26.8, (-22.6, -6.4, 3.4), (-21.2, 0.5, 2.7), 50)
+else:
+    # Down to the lip of the platform before the first of them goes. They come up to us, turn, and go down past us, one
+    # after another and then many; the page stays to the right of the words. Round the corner to who is left: bare
+    # boards, and Sam at the edge of them. Then we draw back, and Sam crosses them with us.
+    key(18.3, (-44.7, -9.6, 4.25), (-24.4, 1.0, 6.45), 56)
+    way(19.4, (-38.6, -8.2, 4.45), 34, 5.5, 57)
+    way(20.2, (-31.9, -6.3, 3.55), 43.5, 5, 59)
+    way(20.95, (-28.1, -5.25, 2.80), 51, 3.5, 61)
+    way(21.7, (-26.8, -4.95, 2.60), 58, 1.5, 61)
+    way(22.5, (-25.6, -4.9, 2.58), 67, 0, 61)
+    way(23.4, (-22.9, -4.9, 2.66), 103, -1.5, 59)
+    way(24.3, (-21.2, -3.75, 2.80), 134, -3.5, 55)
+    way(25.2, (-21.9, -2.35, 2.80), 141, -4.5, 52)
+    way(26.0, (-21.85, -3.5, 2.98), 125, -4.2, 52)
+    way(26.6, (-21.75, -5.15, 3.2), 105.5, -4.4, 51)
+    way(27.3, (-21.0, -6.45, 3.38), 94, -4.6, 49)
 key(28.2, (-18.6, -6.9, 3.5), (-18.8, 0.75, 2.9), 48)
 # --- the inbox -------------------------------------------------------------------
 # (Sam's keeps to the right of the words: up the climb, over the top, and all the way down.)

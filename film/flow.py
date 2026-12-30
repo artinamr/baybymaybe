@@ -299,7 +299,16 @@ Q.id[Q.arrives], Q.tone[Q.arrives] = (v[Q.arrives] for v in face_first(np.where(
 
 
 def _seat_names():
-    """The ones that stood there already: sent earlier, and never the same name near by."""
+    """
+    Who the others are. Which name each reads is worked out from what the lens can read (tools/names.py), so that no
+    name is in the picture twice; they are the queue's own sheet's (prints.QUEUE).
+    """
+    f = os.path.join(L.HERE, "data", "seats.json")
+    if os.path.exists(f):
+        import json
+
+        Q.id[:] = json.load(open(f))["id"]
+        return
     rng = np.random.default_rng(11)
     use = np.zeros(32)
     for i in range(Q.n):
