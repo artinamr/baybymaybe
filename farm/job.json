@@ -1,9 +1,9 @@
 {
- "id": "jo1",
- "shards": 4,
+ "id": "pf1",
+ "shards": 7,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=jolts from=78.6 to=99.6",
- "most": 2
+ "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 plan=film/proof.txt",
+ "most": 4
 }
