@@ -1894,6 +1894,13 @@ class Person:
         warp, weft = m.noise(1.0, 2, 0.5, vec=m.scaled(uv, (850, 42, 1))), m.noise(1.0, 2, 0.5, vec=m.scaled(uv, (42, 850, 1)))
         weave = m.add(m.mul(warp, 0.5), m.mul(weft, 0.5))
         rough_ = m.noise(34, 3, 0.55, vec=v)
+        # slubs: here and there a thread twice as thick, a hand's length long, both ways. It is they that say "cotton" from six metres off,
+        # where the weave itself is finer than the picture. (And between them the threads that took the bleach a little less.)
+        import lib as LL
+
+        yarn = lambda w, l, at, lo, hi: m.ramp(m.noise(1.0, 2, 0.5, vec=m.scaled(uv, (w, l, 1), at)), 0, 1, lo, hi, smooth=True)
+        slub = m.mul(m.add(yarn(230, 9, (0.3, 1.7, 0), 0.56, 0.80), yarn(9, 230, (2.9, 0.4, 0), 0.56, 0.80)), 0.5)
+        streak = m.mul(m.add(yarn(330, 13, (5.1, 3.3, 0), 0.25, 0.75), yarn(13, 330, (1.2, 7.7, 0), 0.25, 0.75)), 0.5)
         # the lap of a felled seam: one edge on the seam, the other 8 mm away, a row of stitches along each
         lap = m.mul(at_seam, m.mul(m.ramp(s, 0, 1, 0.0, 0.0009, smooth=True), m.ramp(s, 1, 0, 0.0076, 0.0088, smooth=True)))
         sew = m.mul(at_seam, m.add(self._line(m, s, 0.0018, 0.0011), self._line(m, s, 0.0066, 0.0011)))
@@ -1911,10 +1918,13 @@ class Person:
         x, _, z = m.xyz(v)
         taut = m.mul(m.ramp(z, 0, 1, 1.05, 1.20, smooth=True), m.ramp(m.math("ABSOLUTE", x), 1, 0, 0.18, 0.26, smooth=True))
         hgt = m.add(hgt, m.mul(m.mul(m.mul(worn, where), m.mixf(taut, 1.0, CREASE_TAUT)), CREASE))
+        hgt = m.add(hgt, m.add(m.mul(slub, LL.K("cloth.slub", 0.00022)), m.mul(streak, LL.K("cloth.thread", 0.00012))))
         n = m.bump(hgt, 1.0, 1.0)
         deep = m.ramp(m.ao(0.05, 5, only_local=True), 0.0, 1.0, 0.18, 0.80)
         tone = m.mul(deep, m.sub(1.0, m.mul(m.add(sew, hemmed), 0.10)))
         col = m.mix(tone, (0.47, 0.435, 0.385), m.mix(rough_, (0.785, 0.770, 0.738), (0.815, 0.800, 0.772)))
+        col = m.mix(m.mul(m.sub(1.0, streak), LL.K("cloth.streak", 0.55)), col, (0.655, 0.635, 0.595))
+        col = m.mix(m.mul(slub, LL.K("cloth.pale", 0.5)), col, (0.86, 0.85, 0.825))
         m.bsdf(col, m.ramp(weave, 0.70, 0.86, 0.3, 0.7), normal=n, spec=0.30, sheen=0.05, sheen_rough=0.5)
         return m.done()
 
