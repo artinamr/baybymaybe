@@ -35,12 +35,22 @@ the hand on top of the lamp at 150.0 s.
 | folder | what is in it | can it be thrown away? |
 |---|---|---|
 | `lab/` | the version in work: `person.py` + `data/person/` (same shape as the film's folder) | no, until published. A copy of the acting is in git (`film/sims/person/lab`, `kept`) |
-| `next/` | what goes to the film next (a plain copy of `lab`, `publish.py` takes it from here) | yes |
+| `next/` | what goes to the film next (a plain copy of `lab`, `publish.py` takes it from here; the look tools read it by default) | yes, but copy `lab` there again before using them |
 | `dev/` | every script: makers, checks, and old one-off edits (`p1.py` ... `p130.py`, `patch*.py`, `fix*.py`, `dbg*.py`) | the old edits yes; the rest is copied to git by `gather.py` |
 | `dev/c/` | the cloth solver `cloth.c` (-> `cloth2.dll`) and the small rasteriser `rast.c` (-> `rast.dll`); `build.py` compiles them with Visual Studio 2019 build tools (needs no Windows SDK) | no (in git too) |
 | `mpfb/`, `assets/` | MakeHuman's data, unpacked from `story-film/dl/mpfb-2.0.18.zip` | yes: the files that are read are in git (`film/sims/person/source`) |
-| `work/final/` | the large files on the way: body, boots, head, garb (sewn clothes), dressed, cloth_w (weights), `take_*.npy` (the simulated clothes, every 30th of a second) | it can be worked out again (about 30 minutes), but the folds will then be others (see below); keep it if there is room |
-| `work/` the rest | trials: `cut*`, `v1`, `before_*`, `next_before`, `published_*` (the sets before each publishing), `tmp*`, `half_*`, `part_*`, `motion*.npz` (speeds), logs | yes, once the last set is accepted; but keep `set1355` and `set1616` (and `final/set1355`) as long as the walk or the left hand might be changed: `keep_walk.py` and `left_patch.py` need them |
+| `work/final/` | the large files on the way: body, boots, head, garb (sewn clothes), dressed, cloth_w (weights), `take_*.npy.xz` (the simulated clothes, every 30th of a second, packed) | it can be worked out again (about 30 minutes), but the folds will then be others (see below); keep it if there is room |
+| `work/` the rest | small files the tools read (`cam.npz`, `grip*.npz`, `helm_X.npy`, `start_poses.npz`, older copies of body to cloth_w), logs, `set1355` and `set1616` | the logs yes; keep `set1355` and `set1616` (and `final/set1355`) as long as the walk or the left hand might be changed: `keep_walk.py` and `left_patch.py` need them (their data are in git too, `film/data/person` in 741e2a6, 20dc8ff and 1b1aa77) |
+
+**Thinned out on 30 December, 22:20: 4.1 GB became 1.0.** Kept: everything in the table above, so all sources, all tools, the final set and the seven final takes of the clothes. The takes are packed without losing a bit
+(`dev/pack_takes.py`; each was unpacked again and compared byte for byte). **Before any step from B on, and before `bake` or `left`, unpack them** (1 GB, one minute):
+
+    cd C:/Nerodyn/story-film/person/work/final
+    python ../../dev/pack_takes.py unpack take_*.npy.xz set1355/take_end.npy.xz
+
+To build the person anew nothing here is needed at all, git is enough: `bash from_nothing.sh FOLDER` (next section). To change ONE stretch of the clothes and keep the others as they are, unpack, run that step, then `bake`.
+What went is in Windows' Recycle Bin, not wiped (53 files, 3.55 GB, `dev/thin_list.txt`): the unpacked takes, the half ways (`half_*`, `try_*`, `take_*_before`, `take_end_all_new`; the steps write them again), and the first clothes of
+28 December (`work/take_*`, `calm_helm`, `helm_t`, `folds_new`, `folds_before_e`, `folds_1355`), which were replaced long ago; no tool of the list below reads them, and the same folds cannot be made a second time.
 
 Pictures go to `C:/Nerodyn/story-film/out/person/` (`final/` large frames, `motion/` strips and curves).
 
@@ -219,10 +229,12 @@ All of it is written in **`film/byday.py`** (`act(t)`; `person.act` hands over t
 - **The elbow** is raised at the card (`ON_CARD`, `elbow=`), or the sleeve hangs before the A of Aroha: `namefree.py t t t` says how much of the name is hidden (none from 117.9 to 118.4).
 - Ironed (`Folds._ironed` in `person.py`: the folds evened as they lie over the sleeve's own round shape, so that it can never sink into the arm): the crease at the right sleeve's end between 81.8 and 82.4 s, and at the card the
   fold on the outer side of the right elbow, which stands up like a lip on an arm held out (`("elbow", 1, 0)` among the folds; `elbow_ways.py` draws other extents of the place).
-- **At the lamp** (134.0 to 151.6) the same: `person.evened(t)` puts ("seat", k, 0), ("crook", k, 0) and ("under", k, 0) among the folds: the seat drawn even, the elbow's lip ironed with an extent of its own (`ELBOW_AT["crook"]`;
-  `crook_ways.py` draws others), and the forearm's covered skin drawn in by 12 mm (`slim`), or it comes through the ironed sleeve (`lamp_poke.py` counts such points; look at this after ANY ironing). k is 1 until 150.9 and 0 from 151.6 on.
+- **At the lamp** (134.0 to 151.6) the same: `person.evened(t)` puts ("seat", k, 0) and ("crook", k, 0) among the folds: the seat drawn even, the elbow's lip ironed with an extent of its own (`ELBOW_AT["crook"]`; `crook_ways.py` draws others).
+  k is 1 until 150.9 and 0 from 151.6 on.
   The left hand hangs before the left thigh (`byday.LEFT`): its fingertips showed between the legs. `left_ways.py f,o,e` measures other ways of the arm, `left_all.py a b` the film's own at every picture, `xr2.py` draws the arm through the body.
   `lamp_same.py`, `lamp_steps.py` and `lamp_jolt.py` compare with the film before (`person_before2.py`, `byday_before2.py`).
+- **Skin through cloth:** from 88.9 on (the neck from 80.5; `UNDER`) the covered skin of the right forearm and of the neck's foot is drawn in by 12 mm (`slim`, `SLIM`), or it comes through sleeve and jumper. `poke_all.py a b step` counts such points through the film's lens
+  (run it after ANY ironing or new folds), `neck_see.py` draws the place, `slim_seen.py` shows that no drawn-in skin is in sight. The neck's cure begins at 80.5, because it also showed as they let go of the wheel (80.8 to 82.1); before that nothing comes through anywhere (at most 20 points, far away, at 71 to 72).
 - `base.py` takes `byday.py` from `farm-day` at once: other working copies have an older one, and `gripper.py` looks there first (half an hour lost to a hand that was right all the time).
 
 The scripts are in `dev/day/` (in git: `film/sims/person/day/`), all without Blender, a few seconds each: `plan.py` (a sketch of any seconds in the film's own camera), `check.py` (speeds, stretch, slipping feet), `clear.py`
