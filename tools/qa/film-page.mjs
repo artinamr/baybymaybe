@@ -200,8 +200,8 @@ export function size(w, h) {
   window.scrollTo(0, window.scrollY);
   sized = true;
 }
-/** A finger drawn up the screen (down, if less than nothing), and lifted; the browser scrolls, and lets the page run out. */
-export function swipe(c, points, { frames = 12, keeps = 0.95 } = {}) {
+/** A finger drawn up the screen (down, if less than nothing), and lifted; the browser scrolls, and lets the page run out. (`trembles`: points the other way as it is lifted.) */
+export function swipe(c, points, { frames = 12, keeps = 0.95, trembles = 0 } = {}) {
   let v = points / frames;
   const on = { pointerType: "touch", pointerId: 5 };
   touch("touchstart", 500);
@@ -213,6 +213,11 @@ export function swipe(c, points, { frames = 12, keeps = 0.95 } = {}) {
     if (i === 3) pointer("pointercancel", on);
     native(window.scrollY + v);
     frame(c);
+  }
+  if (trembles) {
+    native(window.scrollY - trembles * Math.sign(points));
+    frame(c);
+    v = 0;
   }
   touch("touchend");
   for (; Math.abs(v) > 0.5; v *= keeps) {

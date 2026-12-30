@@ -14,6 +14,8 @@
 //   letgo   "Let go of the wheel.": by night it stands when the reader stops (twenty seconds, one picture); there it goes on by
 //           itself, softly; a turn of the wheel takes it over, and letting go gives it back
 //   holds   ...and what keeps it: a pause of the reader's own, a label being read, less motion asked for
+//   touch   one stroke of a finger, however short, up or down, by night and by day: on to the next composed frame that way,
+//           never back to the one it left (a phone, and a laptop with a touch screen)
 //   ends    ...and that it comes to the end by itself, and stops there (FULL=1: all the way from the open hands, 2.5 minutes)
 //   still   on a large screen: the sharp still of a rest comes, costs nothing, and is gone before the picture moves
 //   quiet   what the page lays over the film (dust, the lean, grain; the lamp in the hand) stays under what is noticed at first sight
@@ -740,6 +742,57 @@ const run = {
     const d = await calm.page.evaluate(() => window.__story.state());
     ok(!d.playing && Math.abs(d.Ps - LET_GO) < 0.001, "less motion asked for: it stands there too");
     await calm.browser.close();
+  },
+
+  async touch() {
+    for (const [name, w, h, dpr, isMobile, from] of [["phone", 390, 844, 2, true, [11.6, 20.27, 22.82]], ["laptop", 1440, 900, 1, false, [5.34, 18.45]]]) {
+      if (env.WHO && env.WHO !== name) continue;
+      const { browser, page, errs } = await open(GL, [w, h, dpr]);
+      await page.setViewport({ width: w, height: h, deviceScaleFactor: dpr, isMobile, hasTouch: true });
+      await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__story?.state().ready, { timeout: 60000, polling: 60 });
+      await sleep(600);
+      await page.evaluate((START) => document.querySelectorAll(".st-door .st-btn")[START]?.click(), START);
+      await page.waitForFunction(() => window.__story.way() === null && window.__story.state().Ps > 0.05, { timeout: 30000, polling: 60 });
+      const cdp = await page.createCDPSession();
+      const { rests } = await page.evaluate(() => window.__story.state());
+      const rows = [];
+      for (const P of from)
+        for (const points of [60, -60, -160, -340]) {
+          await page.evaluate((P) => window.__story.jump(P), P);
+          await sleep(450);
+          await page.evaluate(() => {
+            window.__at = null;
+            let n = 0, was = -1;
+            const f = () => {
+              const { Ps, rests } = window.__story.state();
+              n = Math.abs(Ps - was) < 1e-4 ? n + 1 : 0;
+              was = Ps;
+              const at = rests.find((r) => Math.abs(r - Ps) < 0.012);
+              if (n > 12 && at !== undefined) window.__at = at;
+              else requestAnimationFrame(f);
+            };
+            // (Once the finger is down.)
+            window.addEventListener("touchmove", () => requestAnimationFrame(f), { once: true, passive: true });
+          });
+          // (A finger that goes up the screen takes the page down.)
+          const y0 = h * (points > 0 ? 0.7 : 0.3);
+          const n = Math.max(6, Math.round(Math.abs(points) / 22));
+          const finger = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: w / 2, y, id: 1 }] });
+          await finger("touchStart", y0);
+          for (let i = 1; i <= n; i++) {
+            await sleep(14);
+            await finger("touchMove", y0 - (points * i) / n);
+          }
+          await finger("touchEnd");
+          const at = await page.waitForFunction(() => window.__at !== null && window.__at, { timeout: 9000, polling: 40 }).then((v) => v.jsonValue(), () => null);
+          const d = at === null ? 0 : (rests.indexOf(at) - rests.indexOf(P)) * Math.sign(points);
+          rows.push([`${points > 0 ? "up" : "down"} ${Math.abs(points)}`, P, at, d >= 1 && (d === 1 || Math.abs(points) > 300)]);
+        }
+      ok(rows.every((r) => r[3]), `${name}, a finger that goes so many points: ${rows.map((r) => `${r[0]} from ${r[1]} to ${r[2] ?? "nowhere"}${r[3] ? "" : " (NO)"}`).join(", ")}`);
+      ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+      await browser.close();
+    }
   },
 
   async ends() {

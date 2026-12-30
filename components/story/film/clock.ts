@@ -22,6 +22,12 @@ const AWAY = 1000;
 const LEAPS = 0.6;
 /** Sent somewhere, it is all but there from here on (screens): a key that is still held down sends it on. */
 const NEARLY = 0.3;
+/**
+ * Which way the reader goes is the way of the last movement that is one: a finger trembles as it is lifted. So far it has to
+ * go (screens). And so far off the composed frame it stood on, it is on its way to the next: a thumb's width.
+ */
+const TURNS = 0.025;
+const LEAVES = 0.04;
 
 /**
  * THE FILM'S CLOCK. The page scrolls (Lenis smooths the wheel); P is how many
@@ -31,8 +37,9 @@ const NEARLY = 0.3;
  * hard flick runs it briskly, never past what can be seen, and the page is
  * kept no more than a short lead ahead of the film, so when you stop, the
  * film coasts a moment and stops too (you steer it; it keeps its pace).
- * Rest a moment and it settles on the nearest composed
- * frame (biased the way you were going). Press play and it runs like a film, in
+ * Rest a moment and it settles on a composed frame:
+ * the next one the way you were going, however short your stroke was, never
+ * the one you have just left. Press play and it runs like a film, in
  * its own time (ride.ts: a second of it in a second, on the screen's own beat):
  * it travels from one composed frame to the next and holds on each long
  * enough to read; press pause and it stands on the very picture you stopped it
@@ -57,6 +64,9 @@ export class Clock {
   /** When the reader last had a hand in it. (`lastInput` also counts what the film did by itself.) */
   private hands = -1e9;
   private dir = 1;
+  /** ...how far that has come; and the composed frame it last stood on. */
+  private turn = 0;
+  private left: number | null = null;
   /** What scroll and seconds are to each other (run.ts gives it, once it is there), and the screen's beat. */
   private reel: Reel | null = null;
   beat: Beat | null = null;
@@ -134,10 +144,6 @@ export class Clock {
     this.held = held;
     if (!held) this.lenis!.start();
     const touched = () => this.touched();
-    const wheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) > 0.5) this.dir = Math.sign(e.deltaY);
-      touched();
-    };
     const touch = () => {
       this.touching = true;
       touched();
@@ -195,7 +201,6 @@ export class Clock {
         touched();
         // (It adds up: the page goes as far as the hand does, whatever it has still to go.)
         this.lenis?.scrollTo(this.lenis.targetScroll - dy * 2.2, { programmatic: false, lerp: 0.12 });
-        this.dir = dy < 0 ? 1 : -1;
         d.y = e.clientY;
       }
     };
@@ -213,7 +218,7 @@ export class Clock {
     const woke = () => {
       this.woken = performance.now();
     };
-    window.addEventListener("wheel", wheel, { passive: true });
+    window.addEventListener("wheel", touched, { passive: true });
     window.addEventListener("touchstart", touch, { passive: true });
     window.addEventListener("touchend", touchEnd, { passive: true });
     window.addEventListener("touchcancel", touchEnd, { passive: true });
@@ -226,7 +231,7 @@ export class Clock {
     window.addEventListener("focusin", focus);
     window.addEventListener("focus", woke);
     this.offs.push(() => {
-      window.removeEventListener("wheel", wheel);
+      window.removeEventListener("wheel", touched);
       window.removeEventListener("touchstart", touch);
       window.removeEventListener("touchend", touchEnd);
       window.removeEventListener("touchcancel", touchEnd);
@@ -269,9 +274,9 @@ export class Clock {
     if (!lenis || this.held) return;
     this.touched();
     const to = Math.min(FILM_LEN, Math.max(0, P));
-    if (Math.abs(to - this.P) > 0.001) this.dir = Math.sign(to - this.P);
     lenis.scrollTo(this.y(to), { immediate: true, force: true });
     this.P = to;
+    this.heads();
     if (press && Math.abs(to - this.Ps) > 3) {
       this.sp.x = to;
       this.sp.v = 0;
@@ -370,7 +375,7 @@ export class Clock {
       const ahead = Math.min(1, Math.max(0.12, FILM_LEN - 0.7 - this.Ps));
       const to = Math.min(this.Ps + ahead, Math.max(this.Ps - 1, this.P));
       if (to !== this.P) {
-        this.P = to;
+        this.P = this.turn = to;
         lenis.scrollTo(this.y(to), { immediate: true, force: true });
       }
     }
@@ -384,10 +389,9 @@ export class Clock {
     const { lenis } = this;
     const was = this.P;
     this.P = Math.max(0, ((lenis ? lenis.scroll : window.scrollY) - this.top) / film.vh);
-    // (The browser moves the page as well: under a finger, and that says which way; or all at once.)
-    const went = lenis?.isScrolling === "native" ? this.P - was : 0;
-    if (Math.abs(went) > 0.002) this.dir = Math.sign(went);
-    const leapt = Math.abs(went) > LEAPS && !this.touching;
+    this.heads();
+    // (The browser moves the page as well: under a finger; or all at once.)
+    const leapt = lenis?.isScrolling === "native" && Math.abs(this.P - was) > LEAPS && !this.touching;
     if (this.settles && !this.halted && lenis && film.started && !this.gliding && this.goal === null && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > SOON && this.P < FILM_LEN - 0.02) {
       // At rest (and nothing holds the picture): settle on the nearest composed frame, biased the way you were going.
       // (Sooner on the open hands: there it is waited for that nobody does anything any more.)
@@ -432,12 +436,23 @@ export class Clock {
     }
   }
 
+  /** Which way the page goes (whoever moves it, and with what). */
+  private heads() {
+    const by = (this.P - this.turn) * this.dir;
+    if (by >= 0) this.turn = this.P;
+    else if (by < -TURNS) {
+      this.dir = -this.dir;
+      this.turn = this.P;
+    }
+  }
+
   /**
    * "Let go of the wheel." From there on, once it has stood its time on a composed frame and nobody has touched it since,
    * it goes on by itself. (Never for a reader who asked for less motion, or who paused it.)
    */
   private goes(now: number) {
     const at = RESTS.find((r) => Math.abs(r - this.P) < 0.012) ?? -1;
+    if (at >= 0 && !this.touching && Math.abs(this.P - this.Ps) < 0.003) this.left = at;
     const free = this.alone && film.started && !film.reduced && !film.playing && !this.paused && !this.held && !this.gliding && !this.touching && !this.gripped && !this.drag;
     if (!free || at < LET_GO || at > FILM_LEN - 0.05 || Math.abs(this.P - this.Ps) > 0.003) {
       this.stood = null;
@@ -450,9 +465,9 @@ export class Clock {
   }
 
   /**
-   * The composed frame to settle on: the next one the way you were going once
-   * you are a fifth of the way there (the home film's rule), else the one you
-   * left, so a deliberate scroll is never pulled back.
+   * The composed frame to settle on: the next one the way you were going. (Come past one on your way by less than a fifth
+   * of what lies ahead, and that one is it.) The one you left never pulls you back, once you are off it at all. At the
+   * film's end it does: there the page's last words are read, and a little to and fro is no wish to leave them.
    */
   private nearest(P: number, dir: number) {
     let a = RESTS[0];
@@ -466,9 +481,8 @@ export class Clock {
     }
     if (b - a < 1e-6) return a;
     const k = (P - a) / (b - a);
-    if (dir > 0) return k > 0.2 ? b : a;
-    if (dir < 0) return k < 0.8 ? a : b;
-    return k < 0.5 ? a : b;
+    const off = (r: number) => r === this.left && r < FILM_LEN && Math.abs(P - r) > LEAVES;
+    return dir > 0 ? (k > 0.2 || off(a) ? b : a) : k < 0.8 || off(b) ? a : b;
   }
 
   /** It stands, and not because anybody holds it: nothing will move until somebody does something. */
@@ -506,7 +520,8 @@ export class Clock {
     this.lenis?.scrollTo(this.y(P), { immediate: true, force: true });
     this.sp.x = P;
     this.sp.v = 0;
-    this.P = this.Ps = P;
+    this.P = this.Ps = this.turn = P;
+    this.left = null;
     this.halted = this.gliding = this.opening = this.gripped = film.scrub = false;
     this.ride = this.goal = null;
     this.hands = this.lastInput = performance.now();
@@ -522,6 +537,7 @@ export class Clock {
     this.goal = P;
     const d = Math.abs(P - this.P);
     if (d > 0.01) this.dir = Math.sign(P - this.P);
+    this.turn = this.P;
     // (On its way there already: it doesn't set off anew.)
     const runs = this.sp.v * this.dir > 0.1;
     this.gliding = true;
@@ -647,7 +663,8 @@ export class Clock {
     this.sp.v = v / (reel.pace(this.sp.x) || 1);
     this.cap = Math.max(capAt(this.sp.x), Math.abs(this.sp.v));
     // The page goes a little ahead, as far as the film would still run if it were stopped now.
-    this.P = reel.P(Math.min(to, x + (2 * v) / WEIGHT));
+    this.P = this.turn = reel.P(Math.min(to, x + (2 * v) / WEIGHT));
+    this.dir = 1;
     lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
   }
 }

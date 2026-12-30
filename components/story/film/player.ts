@@ -327,7 +327,7 @@ export class Player {
     const lighter = doc.streams.find((s) => rank(s, doc) < 0)?.size;
     const large = doc.streams.find((s) => rank(s, doc) > 0)?.size;
     // (Whether the large one is worth its while is known only once this card has been tried: `prepare`.)
-    this.rank ??= lighter ? (Math.min(0, this.suits()) as Rank) : 0;
+    this.rank ??= this.o.set ? this.suits() : lighter ? (Math.min(0, this.suits()) as Rank) : 0;
     // (A phone keeps small frames, whichever film they come from.)
     const { phone } = this.o;
     const most: [number, number] = phone ? (lighter ?? [1280, 720]) : (large ?? doc.size);
@@ -512,7 +512,7 @@ export class Player {
     if (!this.tried) {
       this.tried = true;
       // Too slow by the processor: one that asks less of it, from the start.
-      if (!stream.hard && coded(stream.stream) !== "h264" && proj.rate < QUICK * fps) {
+      if (!this.o.set && !stream.hard && coded(stream.stream) !== "h264" && proj.rate < QUICK * fps) {
         const wide = stream.stream.size[0];
         const i = this.choices.findIndex((c) => (c.stream.size[0] <= wide && (c.hard || coded(c.stream) === "h264")) || c.stream.size[0] < wide);
         if (i >= 0) return this.take(i);

@@ -242,6 +242,38 @@ const all = (rows, m) => {
   }
   all(rows, "a finger that goes a third of the way goes all of it, either way");
 }
+{
+  // From every composed frame, by night and by day: one stroke of a finger, however short, and lifted with a tremble. The film goes on to the next one that way; it never goes back to the one it left.
+  const rows = [];
+  const still = [];
+  for (let i = 1; i < RESTS.length - 2; i++)
+    for (const way of [1, -1]) {
+      for (const points of [45, 90, 200, 420]) {
+        const c = start({ P: RESTS[i], w: 390, h: 740 });
+        run(c, 0.2);
+        // (What went before it was the other way.)
+        c.dir = -way;
+        swipe(c, points * way, { keeps: 0.9, trembles: points < 420 ? 8 : 0 });
+        let stood = -1, n = 0, was = 0;
+        run(c, 9, () => {
+          n = Math.abs(c.Ps - was) < 1e-5 ? n + 1 : 0;
+          was = c.Ps;
+          if (stood < 0 && n > 20) stood = rest(c.Ps);
+        });
+        const next = (stood - i) * way;
+        // (Farther than one only if the finger has been there.)
+        const far = RESTS.findIndex((r) => r >= RESTS[i] + (way * points * 2.5) / 740);
+        rows.push([`${points} points ${way > 0 ? "on" : "back"} from ${RESTS[i]}`, stood >= 0 && next >= 1 && (next === 1 || points > 300 || Math.abs(RESTS[stood] - RESTS[i]) < (points * 1.5) / 740 + 0.4), `${stood < 0 ? "nowhere" : RESTS[stood]} (${far})`]);
+      }
+      const c = start({ P: RESTS[i], w: 390, h: 740 });
+      run(c, 0.2);
+      swipe(c, 22 * way, { keeps: 0.3 });
+      run(c, 2.4);
+      still.push([`from ${RESTS[i]}`, rest(c.Ps) === i, f(c.Ps)]);
+    }
+  all(rows, "one stroke of a finger from a composed frame, however short, goes to the next one that way, never back");
+  all(still, "...and a finger that has only stirred leaves the film where it is");
+}
 
 /* ---- sent somewhere ---- */
 {
@@ -297,19 +329,44 @@ const all = (rows, m) => {
 
 /* ---- left anywhere ---- */
 {
+  // Scrolled from one composed frame towards the next, or past it, and left there.
   const rows = [];
-  for (let i = 0; i < RESTS.length - 1; i++)
-    for (const k of [0.03, 0.19, 0.21, 0.5, 0.79, 0.81, 0.97])
-      for (const dir of [1, -1]) {
-        const P = RESTS[i] + (RESTS[i + 1] - RESTS[i]) * k;
-        const c = start({ P: RESTS[i] });
-        wheel(dir);
-        c.jump(P);
-        run(c, 8);
-        const to = dir > 0 ? (k > 0.2 ? i + 1 : i) : k < 0.8 ? i : i + 1;
-        rows.push([`${f(P)}, going ${dir > 0 ? "on" : "back"}`, rest(c.Ps) === to, f(c.Ps)]);
+  const stands = (c) => {
+    let at = -1, n = 0, was = 0;
+    run(c, 9, () => {
+      n = Math.abs(c.Ps - was) < 1e-5 ? n + 1 : 0;
+      was = c.Ps;
+      if (at < 0 && n > 20) at = rest(c.Ps);
+    });
+    return at;
+  };
+  for (let i = 1; i < RESTS.length - 1; i++)
+    for (const way of [1, -1])
+      for (const k of [0.03, 0.12, 0.21, 0.5, 0.81, 0.97, 1.1, 1.3]) {
+        const [a, b, z] = [RESTS[i], RESTS[i + way], RESTS[i + 2 * way]];
+        if (k > 1 && (z === undefined || b === FILM_LEN)) continue;
+        const P = k < 1 ? a + (b - a) * k : b + (z - b) * (k - 1);
+        const c = start({ P: a });
+        run(c, 0.1);
+        // (So slowly that the page never has to wait for the film.)
+        const n = Math.abs(P - a) > 1 ? 260 : 80;
+        for (let j = 1; j <= n; j++) native((a + ((P - a) * j) / n) * film.vh), frame(c);
+        if (Math.abs(Math.abs(P - a) - 0.04) < 0.004) continue;
+        const to = k > 1 ? (k - 1 > 0.2 ? i + 2 * way : i + way) : k > 0.2 || Math.abs(P - a) > 0.04 ? i + way : i;
+        const at = stands(c);
+        rows.push([`from ${a} to ${f(P)}`, at === to, at < 0 ? f(c.Ps) : RESTS[at]]);
       }
-  all(rows, "left anywhere, going either way, it comes to rest on the frame it was going to");
+  all(rows, "scrolled anywhere, either way, it comes to rest on the frame it was going to");
+  // At its end the page's last words are read: a little to and fro is no wish to leave them.
+  const end = [];
+  for (const [by, to] of [[0.15, FILM_LEN], [0.3, FILM_LEN], [0.5, 27.76]]) {
+    const c = start({ P: FILM_LEN });
+    run(c, 0.1);
+    for (let j = 1; j <= 20; j++) native((FILM_LEN - (by * j) / 20) * film.vh), frame(c);
+    run(c, 7);
+    end.push([`${by} back from the end`, Math.abs(place() - to) < 0.012, f(place())]);
+  }
+  all(end, "at the film's end it takes a little more");
 }
 
 /* ---- the line on the bar ---- */
