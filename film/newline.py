@@ -61,6 +61,7 @@ SEND = (11.75, -0.85, HAND)          # and at 125.55: the button that sends the 
 # --------------------------------------------------------------------------
 B = dict(
     rise=(93.0, 98.0),
+    page=99.60,         # the old phone's spinner, for as long as it takes to see it; then the whole page at once
     think=106.6,        # three lights breathe in the glass: it is thinking
     reply=108.9,        # the words come up
     times=109.0,        # the three lights go down and become three times
@@ -316,6 +317,7 @@ def _button():
 CUSHION = lambda r: 0.013 * (1 - (r / 0.0925) ** 2) ** 0.8     # how high its glass stands, r from the middle
 BTN = _button()
 STRIP = 0.036                        # the porcelain strip in the floor, from the stalk to the sheets
+LINE_W = 0.018                       # and how wide the light is in the sheet's glass
 WAY = np.cumsum([0.0, BTN["top"] - FLOOR, SHEET_Y - BTN["y"], RIDE - TL.H / 2 + 0.9 - FLOOR])     # (the last: to the foot of the badge; `sheet_mat` has it exactly)
 
 
@@ -327,7 +329,7 @@ def pulse(t):
     """
     a, b = B["send"] + 0.02, B["stamp"][1] - 0.01
     T = (0.0, 0.085, 0.15, b - a)
-    at = lambda u: float(np.interp(u, T, WAY))
+    at = lambda u: float(np.interp(u, T, (-0.16, *WAY[1:])))         # (from the cup's own lip)
     return at(t - a), at(t - a - 0.16)
 
 
@@ -753,6 +755,7 @@ DEEP = (0.012, 0.003, 0.17)          # the same glass, unlit
 INK = (0.0014, 0.0014, 0.0020)
 WHITE = (0.875, 0.868, 0.852)        # one white: paper, glass, enamel, porcelain
 PALE = (0.26, 0.26, 0.27)            # a form not yet filled in
+PAGE = (0.93, 0.925, 0.905)          # a web page's white
 LOW_SUN = (0.0399, 0.9946, 0.0958)   # towards the evening sun, through the door (evening.SUN)
 CLAY = (0.45, 0.395, 0.335)            # the bare body of a tile, where its glaze stops
 OWN = L.K("own", 0.40)                # white glass is never quite unlit: this much light of its own
@@ -975,6 +978,7 @@ class NewLine:
         self.bubble()
         self.shelf()
         self.sheets()
+        self.send()
         self.bubble2()
         self.jobs()
         self.pose(100.0)
@@ -1203,9 +1207,16 @@ class NewLine:
         # The photo goes darker and bluer towards the top, so the name and the menu stand on it.
         shade = m.ramp(pv, 1.0, 0.44, 0.50, 0.92, smooth=True)
         photo = m.mix(1.0, photo, m.vec(m.math("POWER", shade, 1.18), m.math("POWER", shade, 1.04), m.math("POWER", shade, 0.86)), "MULTIPLY")
-        paper = m.mix(ink, (0.93, 0.925, 0.905), (0.006, 0.006, 0.009))
+        paper = m.mix(ink, PAGE, (0.006, 0.006, 0.009))
         photo = m.mix(ink, photo, (1.0, 1.0, 1.0))
         c = m.mix(top, paper, photo)
+        # Until the page is there: a blank one, and the grey spinner everybody knows from the old phone.
+        r = 1.0
+        rot = m.node("ShaderNodeVectorRotate", rotation_type="Z_AXIS")
+        m.put(rot.inputs["Vector"], m.vec(m.math("DIVIDE", x, 2 * r), m.math("DIVIDE", m.sub(z, zc + 1.35), 2 * r), 0))
+        m.put(rot.inputs["Angle"], m.value("spin", 0.0))
+        spin = m.image(os.path.join(TEX, "spinner.png"), m.scaled(rot.outputs[0], 1.0, (0.5, 0.5, 0)), data=True, ext="CLIP")
+        c = m.mix(m.value("open", 1.0), m.mix(m.mul(spin, 0.93), PAGE, (0.02, 0.02, 0.028)), c)
         # The screen's own corners, the black round it, and the island.
         edge = m.rbox(x, m.sub(z, zc), w / 2, h / 2, 0.60)
         on = m.ramp(edge, 1, 0, -0.003, 0.003)
@@ -1225,6 +1236,7 @@ class NewLine:
         ink = m.mul(m.crisp(m.image(os.path.join(NEW, "button.png"), uv, data=True, ext="CLIP")), _front(m))
         g = m.mul(m.add(0.88, m.mul(near, 0.26)), m.value("glow", 1.0))
         col = m.mix(ink, m.tone(g, INDIGO), m.tone(m.value("label", 2.6), (1.0, 0.99, 0.97)))
+        col = m.mix(m.value("open", 1.0), m.tone(m.value("blank", 1.0), PAGE), col)       # (as white as the page, until that is there)
         m.bsdf(m.mix(ink, DEEP, (0.8, 0.8, 0.8)), 0.35, spec=0.0, coat=1.0, coat_rough=0.035, emit=col, emit_strength=1.0)
         return m.done()
 
@@ -1339,7 +1351,11 @@ class NewLine:
 
     # ------------------------------------------------------------------
     def shelf(self):
-        """Beside it, one small glass shelf for what needs a person."""
+        """
+        Beside it, one small glass tray for what needs a person. It stands on a
+        slim fin that goes down through the floor (`tray`): so it comes down to
+        a hand, and goes up again.
+        """
         w, d, t = 1.12, 0.66, 0.026
         e = self.rig("shelf", (SHELF_X, SHELF_Y, 0))
         z = TOP
@@ -1362,11 +1378,84 @@ class NewLine:
         l.parent = e
         l.visible_camera = l.visible_glossy = False
         self.shelf_light = l
-        fin = blade("shelffin", z - t - FLOOR + 0.02, (self.por,))
+        self.shelf_e = e
+        fin = blade("shelffin", z - t - FLOOR + 0.02, (self.por,), foot=0.0)
         self.add("shelf.fin", fin, e, (0, 0.03, FLOOR - 0.02))
-        foot = plate("shelffoot", [rrect(0.20, 0.52, 0.09)], 0.05, 0.010, 3, (self.por,))
+        foot = plate("shelffoot", [rrect(0.20, 0.42, 0.09)], 0.05, 0.010, 3, (self.por,))
         self.add("shelf.foot", foot, None, (SHELF_X, SHELF_Y + 0.03, FLOOR + 0.022 - 0.025), turn=(math.radians(-90), 0, 0))
+        # (The fine joint it slides through.)
+        ring = plate("shelfgap", [rrect(0.056, 0.248, 0.027)], 0.004, 0.001, 1, (L.flat("nl.joint", (0.26, 0.25, 0.24), 0.6),))
+        self.add("shelf.gap", ring, None, (SHELF_X, SHELF_Y + 0.03, FLOOR + 0.0215), turn=(math.radians(-90), 0, 0))
         self.up["shelf"] = (e, 0.0, z - FLOOR + 0.05, 0.36, 0.78)
+
+    # ------------------------------------------------------------------
+    def send(self):
+        """
+        "You check the price and send": one round button of indigo glass, as high
+        as a hand, in a porcelain cup on a slender stalk that bends towards the
+        person. Pressed, it gives its light away: down the stalk, back along a
+        strip in the floor and up in the Quote's own glass to its badge (`pulse`).
+        """
+        e = self.send_e = self.rig("send", (0, 0, 0))
+        b = BTN
+        frame = Matrix([[*(float(v[i]) for v in (b["right"], b["up"], b["out"]))] for i in range(3)]).to_euler()
+        # The cup, turned like a saucer, with a soft lip; the cushion stands in it with a hair of air all round.
+        cup = [(0.0205, -0.062), (0.0212, -0.052), (0.0245, -0.0435), (0.0350, -0.0355), (0.0560, -0.0270), (0.0800, -0.0175), (0.0970, -0.0085), (0.1046, -0.0010),
+               (0.1050, 0.0022), (0.1032, 0.0040), (0.1002, 0.0038), (0.0978, 0.0020), (0.0966, -0.0020), (0.0962, -0.0130), (0.0900, -0.0150), (1e-4, -0.0150)]
+        post = self.runs("sendpost", lambda m, P: m.sub(b["top"], P[2]))
+        self.add("send.cup", L.lathe("sendcup", cup, 128, mats=(post,)), e, tuple(b["c"]), turn=frame)
+        r = np.concatenate([[1e-4], np.linspace(0.010, 0.0905, 22), 0.0925 - 0.002 * (1 - np.sin(np.linspace(0.3, math.pi / 2, 5)))])
+        glass = [(0.0925, -0.014), (0.0925, -0.003)] + [(q, CUSHION(min(q, 0.0912))) for q in r[::-1]]
+        self.send_btn = self.add("send.button", L.lathe("sendglass", glass, 128, mats=(self.send_mat(),)), e, tuple(b["c"]), turn=frame)
+        # The stalk: a hair fuller at its foot, where it runs out into a round plate.
+        z = b["path"][:, 2] - FLOOR
+        rad = 0.0208 + 0.0052 * np.clip(1 - z / 0.95, 0, 1) ** 1.6 + 0.030 * np.exp(-z / 0.013)
+        self.add("send.stalk", L.tube("sendstalk", b["path"], rad, 64, mats=(post,)), e)
+        self.add("send.foot", L.lathe("sendfoot", [(0.1290, -0.004), (0.1290, 0.0050), (0.1272, 0.0085), (0.1225, 0.0104), (0.1100, 0.0112), (1e-4, 0.0112)], 128, mats=(self.por,)), e, (b["x"], b["y"], FLOOR))
+        # The strip in the floor, and in the sheet's glass a line nobody sees until the light is in it.
+        y0, y1 = b["y"], SHEET_Y - 0.21
+        way = self.runs("sendstrip", lambda m, P: m.add(WAY[1], m.sub(P[1], y0)))
+        o = self.add("send.strip", plate("sendstrip", [rrect(STRIP, y1 - y0, 0.004, seg=3)], 0.02, 0.003, 2, (way,)), e, (b["x"], (y0 + y1) / 2, FLOOR + 0.0085 - 0.010), turn=(math.radians(-90), 0, 0))
+        m = self.lit("sendline")
+        z = m.xyz(m.coord("Position"))[2]
+        m.bsdf(DEEP, 0.4, spec=0.0, alpha=self.on_way(m, m.add(WAY[2], m.sub(z, FLOOR))), emit=INDIGO, emit_strength=m.value("glow", 1.0))
+        self.send_line = self.add("send.line", L.box("sendline", LINE_W, 0.004, self.foot - FLOOR - 0.01, 0.0, 1, (dark(m.done()),)), self.up["quote"][0], (b["x"] - SHEET_X[1], 0, (self.foot + FLOOR) / 2 + 0.01))
+
+    @staticmethod
+    def on_way(m, s):
+        """1 where the light is on its way just now; `s`: how far along it a place is."""
+        return m.mul(m.step(m.value("head", 0.0), s, 0.02), m.step(s, m.value("tail", 0.0), 0.02))
+
+    def runs(self, name, where):
+        """Porcelain that lets the light through while it passes."""
+        m = self.lit(name)
+        P = m.coord("Position")
+        n, g = m.noise(1.7, 5, 0.6, vec=P), m.noise(210, 2, 0.6, vec=P)
+        c = m.mix(m.ramp(n, 0, 1, 0.3, 0.75), tuple(v * 0.965 for v in WHITE), WHITE)
+        k = self.on_way(m, where(m, m.xyz(P)))
+        m.bsdf(m.mix(k, c, DEEP), m.ramp(n, 0.35, 0.46, 0.3, 0.7), spec=0.5, normal=m.bump(g, 0.05, 0.0012), emit=INDIGO, emit_strength=m.mul(k, m.value("glow", 1.0)))
+        return dark(m.done())
+
+    def send_mat(self):
+        """The button's glass: a paper plane on it. Sent, the plane goes, and there is a tick."""
+        m = self.lit("send")
+        x, y, _ = m.xyz(m.coord())
+        q, a = 0.118, math.radians(33)
+        fly, tick = m.value("fly", 0.0), m.value("tick", 0.0)
+        img = os.path.join(NEW, "send.png")
+
+        def sign(u, v, cell):
+            inside = m.mul(m.step(u, 0.0, 0.002), m.step(1.0, u, 0.002))
+            return m.mul(m.crisp(m.image(img, m.vec(m.mul(m.add(u, cell), 0.5), v, 0), data=True, ext="CLIP")), inside)
+
+        u, v = m.add(m.math("DIVIDE", x, q), 0.5), m.add(m.math("DIVIDE", y, q), 0.5)
+        plane = sign(m.sub(u, m.mul(fly, 1.45 * math.cos(a))), m.sub(v, m.mul(fly, 1.45 * math.sin(a))), 0.0)
+        plane = m.mul(plane, m.step(0.999, fly, 0.001))
+        done = m.mul(sign(u, v, 1.0), m.step(m.mul(tick, 1.1), u, 0.02))
+        ink = m.big(plane, done)
+        col = m.mix(ink, m.tone(m.value("glow", 1.0), INDIGO), m.tone(m.value("label", 1.5), (1.0, 0.99, 0.97)))
+        m.bsdf(m.mix(ink, DEEP, (0.8, 0.8, 0.8)), 0.35, spec=0.0, coat=1.0, coat_rough=0.03, emit=col, emit_strength=1.0)
+        return dark(m.done(), "FRONT")
 
     # ------------------------------------------------------------------
     def sheets(self):
@@ -1407,7 +1496,11 @@ class NewLine:
         d = m.capsule(m.sub(x, bx), m.sub(z, bz), bw / 2 - bh / 2, bh / 2)
         k = m.value("badge", 0.0)
         area = m.ramp(d, 1, 0, 0.018, 0.022)
-        body = m.mul(m.ramp(d, 1, 0, -0.0012, 0.0012), m.step(m.add(bx - bw / 2 - 0.02, m.mul(k, bw + 0.04)), x, 0.004))
+        if key == "quote":                          # (this one from where the light comes into it: `pulse`)
+            opened = m.step(x, m.sub(bx + bw / 2 + 0.02, m.mul(k, bw + 0.04)), 0.004)
+        else:
+            opened = m.step(m.add(bx - bw / 2 - 0.02, m.mul(k, bw + 0.04)), x, 0.004)
+        body = m.mul(m.ramp(d, 1, 0, -0.0012, 0.0012), opened)
         word = m.mul(ink, m.mul(area, body))
         ink = m.mul(ink, m.sub(1.0, area))
         if key == "booking":
@@ -1425,6 +1518,10 @@ class NewLine:
         run = m.mul(m.ramp(m.abs(m.sub(z, at)), 1, 0, 0.0055, 0.0085), f)
         near = m.mul(m.exp(m.mul(m.abs(m.sub(z, at)), -16.0)), f)
         ind = m.mul(body, m.sub(1.0, word))
+        if key == "quote":
+            way = self.on_way(m, m.add(WAY[2], m.sub(z, FLOOR)))
+            way = m.mul(m.mul(way, m.step(LINE_W / 2, m.abs(m.sub(x, BTN["x"] - SHEET_X[1])), 0.0008)), m.mul(m.step(bz, z, 0.001), m.step(d, 0.0, 0.0012)))
+            ind = m.big(ind, m.mul(way, f))
         base = m.mix(ink, m.mix(pale, WHITE, PALE), INK)
         base = m.mix(m.big(ind, m.big(run, m.mul(near, 0.10))), base, DEEP)
         g = m.add(m.mul(ind, m.value("bright", 1.0)), m.add(m.mul(fresh, 0.85), m.add(m.mul(run, 1.15), m.mul(near, 0.10))))
@@ -1499,7 +1596,7 @@ class NewLine:
         order = np.concatenate([rng.permutation(np.arange(1, 32)) for _ in range(4)])[:n]
         self.tid = order.astype(float)
         # A year on it is other people's turn (see `year_turn`): nobody who stood there before stands there still.
-        k = sam_s(137.0) + self.j * PITCH
+        k = base_s(137.0) + self.places(137.0)[0] * PITCH
         arc = np.mod(k - s_at(12.0), LOOP)
         self.seen_turn = arc < 23.8                    # from the left of the wide picture to the end of the bend
         self.turn_t = np.where(self.seen_turn, 136.55 + arc / 11.0, 137.0)
@@ -1508,17 +1605,30 @@ class NewLine:
         self.tid2[self.seen_turn] = np.random.default_rng(4).permutation(new)[: self.seen_turn.sum()]
         self.ttone = 0.45 + 0.5 * rng.random(n)
         self.line = L.Copies("nl.jobs", TL.mesh("job", [ch]), n, self.c)
-        # Which slot reaches the shelf in time for the answer.
-        want = B["answer"] + 0.55
-        s = s_at(SHELF_X - 1.18)
-        k = (s - sam_s(want)) / PITCH
-        self.aj = int(round(k)) % COUNT
-        t = np.linspace(want - 2, want + 2, 4001)
-        d = np.mod(sam_s(t) + self.aj * PITCH - s + LOOP / 2, LOOP) - LOOP / 2
-        self.at = float(np.interp(0, d, t))         # when hers leaves the line
         if self.tiles:
             self.sam = self.add("sam", TL.sam_mesh(self.sam_mat(), "nl.sam", dark(M.amber("nl.amber", 1.3), "FRONT")))
             self.aroha = self.add("aroha", TL.mesh("aroha", [self.aroha_mat()]))
+
+    CLEARED, REFILLED, HERS = 107.0, 117.25, 126.0
+
+    def places(self, t):
+        """
+        Which place on the line each tile has, and which of them are not there. Everyone keeps his own, but for
+        three, and these change it only where nobody sees them: one goes to Sam's when Sam goes on ahead; one
+        leaves the place Aroha will come back to, and later has the one she left; and one is there for Aroha,
+        once she is long out of the picture. (Their first places: AHEAD, HOME, and hers, 1.)
+        """
+        J, gone = self.j.astype(float), np.zeros(self.n, bool)
+        if t >= SKIP:
+            J[AHEAD - 1] = 0
+        k = HOME % COUNT - 1
+        gone[k] = self.CLEARED <= t < self.REFILLED
+        if t >= self.REFILLED:
+            J[k] = 1
+        gone[0] = t < self.HERS
+        if t >= self.HERS:
+            J[0] = HOME % COUNT
+        return J, gone
 
     def _face(self, m, cream=None):
         """The clay and glaze every tile has. (Sam's comes out of the old half a little creamier.)"""
@@ -1559,20 +1669,29 @@ class NewLine:
         return dark(m.done())
 
     def aroha_mat(self):
-        """By day it is like everyone's. At twelve past three it says what she asked, and that is what a person finds on the shelf."""
+        """
+        Her name, and under it what is so just now: by day the job, as on everyone's; in the night what she
+        asks, lit from within; and in the morning, at its foot, that a person has answered it.
+        """
         m = self.lit("aroha")
         c, r, gl = self._face(m)
         art = lambda f: m.sub(1.0, m.image(os.path.join(NEW, f + ".png"), m.coord("UV"), data=True, ext="EXTEND"))
         g = m.node("ShaderNodeTexCoord")
         face = m.ramp(m.xyz(g.outputs["Normal"])[1], 1, 0, -0.9, -0.6)
-        u, _, _ = m.xyz(m.coord("UV"))
+        u, v, _ = m.xyz(m.coord("UV"))
+        name, foot = m.step(v, 1 - PN.HER_LINES / 711, 0.001), m.step(1 - PN.HER_FOOT / 711, v, 0.001)
         wipe = m.value("wipe", 0.0)
         edge = m.sub(1.03, m.mul(wipe, 1.06))
-        ink = m.mul(m.mixf(m.step(u, edge, 0.006), art("aroha-day"), art("aroha")), face)
-        spark = m.mul(m.mul(face, m.ramp(m.abs(m.sub(u, edge)), 1, 0, 0.0, 0.012)), m.ramp(m.abs(m.sub(wipe, 0.5)), 1, 0, 0.44, 0.5))
+        new = m.mul(foot, m.step(u, edge, 0.006))
+        day = art("aroha-day")
+        under = m.big(m.mul(day, m.value("day", 1.0)), m.mul(m.mixf(new, art("aroha"), art("aroha-done")), m.value("asked", 0.0)))
+        ink = m.mul(m.mixf(name, under, day), face)
+        tick = m.mul(new, m.step(0.158, u, 0.001))
+        spark = m.mul(m.mul(m.mul(foot, face), m.ramp(m.abs(m.sub(u, edge)), 1, 0, 0.0, 0.012)), m.ramp(m.abs(m.sub(wipe, 0.5)), 1, 0, 0.44, 0.5))
         # (In the dark her question lights up, as a phone does when a message comes in the night.)
         glow = m.mul(m.mul(m.value("lamp", 0.0), face), m.sub(1.0, m.mul(ink, 0.94)))
-        m.bsdf(m.mix(spark, m.mix(m.mul(ink, 0.95), c, (0.012, 0.011, 0.012)), DEEP), r, coat=0.55, coat_rough=0.08, coat_normal=gl,
+        col = m.mix(tick, (0.012, 0.011, 0.012), (0.035, 0.004, 0.62))
+        m.bsdf(m.mix(spark, m.mix(m.mul(ink, 0.95), c, col), DEEP), r, coat=0.55, coat_rough=0.08, coat_normal=gl,
                emit=m.mix(spark, (1.0, 0.90, 0.76), INDIGO), emit_strength=m.add(m.mul(spark, 1.15), glow))
         return dark(rimmed(m.done()).m)
 
@@ -1711,8 +1830,9 @@ class NewLine:
             m[q].set(time=t * 0.17)
         m["thread"].set(glow=v * (1.05 - 0.40 * night))
         pressed = math.exp(-((t - self.t_door) / 0.42) ** 2)
-        m["page"].set(glow=g * wake * (1.38 - 1.26 * night))
-        m["button"].set(glow=v * wake * (0.90 + 0.22 * pressed - 0.70 * night), label=g * wake * (1.55 - 1.30 * night))
+        there_ = 1.0 if t >= B["page"] else 0.0
+        m["page"].set(glow=g * wake * (1.38 - 1.26 * night), open=there_, spin=-(math.floor(t * 10) / 12) * 2 * math.pi)
+        m["button"].set(open=there_, blank=g * wake * 1.38, glow=v * wake * (0.90 + 0.22 * pressed - 0.70 * night), label=g * wake * (1.55 - 1.30 * night))
         m["tunnel"].set(glow=v * wake * (0.95 + 0.25 * pressed - 0.68 * night))
         m["back"].set(glow=v * wake * (0.42 + 0.20 * pressed - 0.28 * night))
         self.btn.location.y = self.btn_y + 0.022 * pressed
@@ -1745,7 +1865,9 @@ class NewLine:
         hum = there[1] * (1 - go)
         m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (OWN + (2.13 - OWN) * night), bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night), edge=0.36 - 0.12 * hum)
         # --- the shelf ----------------------------------------------------------
-        lit = ss(self.at - 0.2, self.at + 0.9) * (1 - ss(B["night"][1] + 0.4, B["night"][1] + 1.6))
+        if self.k >= 1:
+            self.shelf_e.location.z = -tray(t)
+        lit = ss(OFF - 0.2, OFF + 0.9) * (1 - ss(B["night"][1] + 0.4, B["night"][1] + 1.6))
         m["foryou"].set(glow=g * lit * 1.9)
         m["shelfthread"].set(glow=g * lit * 1.6)
         self.shelf_light.data.energy = 5.5 * g * lit
@@ -1757,6 +1879,23 @@ class NewLine:
             u = max(0.0, t - a0)
             fall = 2.15 * (u - 0.22 * (1 - math.exp(-u / 0.22)))
             m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=1.0, glow=v, white=g * wake * (OWN + (0.01 - OWN) * night))
+
+        # The button, and the light that goes from it. (It is only there from the night on until the last sheet is done.)
+        up = _s5(t, 116.4, 117.6) * (1 - _s5(t, 132.0, 133.2))
+        self.send_e.location.z = -1.25 * (1 - up)
+        for o in self.send_e.children:
+            o.hide_render = up <= 0
+        head, tail = pulse(t)
+        u = t - B["send"]
+        press = math.exp(-((u / 0.10) ** 2))
+        given = ss(B["send"] - 0.04, B["send"] + 0.05) * (1 - ss(B["send"] + 0.12, B["send"] + 0.75))
+        self.send_btn.location = BTN["c"] - BTN["out"] * (0.0045 * press)
+        m["send"].set(glow=v * (0.90 + 0.34 * given), label=g * 1.55, fly=ss(B["send"] + 0.10, B["send"] + 0.40), tick=ss(B["stamp"][1] + 0.12, B["stamp"][1] + 0.42))
+        for q in ("sendpost", "sendstrip", "sendline", "quote"):
+            m[q].set(head=head, tail=tail)
+        for q in ("sendpost", "sendstrip", "sendline"):
+            m[q].set(glow=v * 1.15)
+        self.send_line.hide_render = tail >= WAY[3] or head < WAY[2]
 
         # --- the follow-up -------------------------------------------------------
         r = B["review"]
@@ -1783,33 +1922,25 @@ class NewLine:
         # --- the jobs --------------------------------------------------------------
         if not self.tiles:
             return
-        s = sam_s(t) + self.j * PITCH
-        p, h = ribbon(s)
+        J, gone = self.places(t)
+        p, h = ribbon(base_s(t) + J * PITCH)
         P, Q = self.stand(p, h)
-        size = np.ones((self.n, 3))
-        k = self.aj - 1
-        AP, AQ = P[k].copy(), Q[k].copy()
-        size[k] = 0.0
+        size = np.where(gone, 0.0, 1.0)[:, None] * np.ones(3)
         who, w = self.year_turn(t)
         if w is not None:
             Q = L.quat_mul(Q, L.quat_axis(np.tile([0, 0, 1.0], (self.n, 1)), 2 * math.pi * w))
-        u = t - self.at
-        if u > 0:
-            D = 2 * 1.18 / float(speed(self.at))
-            w = min(1.0, u / D)
-            x0 = SHELF_X - 1.18
-            v = float(speed(self.at))
-            AP[0] = x0 + v * D * (w - w * w / 2)
-            e = w * w * w * (w * (6 * w - 15) + 10)
-            AP[1] = LINE_Y + (SHELF_Y - LINE_Y) * e
-            sit = float(L.smoothstep(u, D * 0.92, D + 0.45))
-            AP[2] = RIDE - (GAP - 0.001) * sit
-            AQ = np.array([1.0, 0, 0, 0])
+        # Aroha's: next to Sam's on the line; on the tray; and then in the place that was kept for her.
+        AP, AQ = her_at(t), np.array([1.0, 0, 0, 0])
+        if AP is None:
+            p, h = ribbon(np.array([base_s(t) + (1 if t <= OFF else HOME) * PITCH]))
+            AP, AQ = (q[0] for q in self.stand(p, h))
         c = self.come(P[:, 0], t)
         P[:, 2] -= 0.016 * (1 - np.clip(c / 0.4, 0, 1))           # (a blank tile of the floor, until its name comes up)
         self.line.set(pos=P, rot=Q, size=size, id=who + 0.45 * (1 - np.clip((c - 0.25) / 0.75, 0, 1)), tone=self.ttone, glow=np.zeros(self.n))
         m["jobs"].set(warm=ss(150.9, 154.2))        # as the great door opens
-        m["aroha"].set(wipe=ss(B["ask"], B["ask"] + 0.55), lamp=ASKED * ss(B["ask"] - 0.05, B["ask"] + 0.60) * (1 - ss(116.9, 118.2)))
+        a, b = B["asked"]
+        m["aroha"].set(day=1 - ss(a - 0.40, a), asked=ss(a, a + 0.35), lamp=ASKED * ss(a, b) * (1 - ss(116.9, 118.2)), wipe=ss(B["card"], B["card"] + 0.42))
+        self.aroha.hide_render = t >= self.HERS
         self.aroha.location = AP
         self.aroha.rotation_mode = "QUATERNION"
         self.aroha.rotation_quaternion = AQ
