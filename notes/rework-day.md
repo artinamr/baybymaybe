@@ -43,6 +43,9 @@ Seen at 2880 wide, three small things drew the eye at 148.2. Changed for the who
 - **The left hand.** What shone golden between the legs were its fingertips, from 145.7 to 149.05, lit by the lamp. It now hangs before the left thigh (`byday.LEFT`: the arm 6 degrees further back, 4 further out, the elbow 4 straighter)
   and does not cross the gap any more. In all 435 pictures from 144.5 to 151.7 hand, cuff and sleeve stay 23 points of the 2880 picture (3 cm) or more from the open gap (`left_all.py`), 4 cm from the trousers and 28 cm from the table.
 
+Looked at in the film's own light and size (trial da9: 144.6, 147.1, 148.2, 150.0, 151.0, 151.6, the person's part of the picture): lip, hollow and the golden tips are gone, nothing new draws the eye.
+The sheet, with 148.2 as it was beside it: `C:/Nerodyn/story-film/out/day/lamp-proof.jpg` (`dev/day/lamp_sheet.py da9` lays it again).
+
 `person.evened(t)` says how far: all of it until 150.9, nothing from 151.6 on, before the first foot lifts (151.65); the walk has its own folds. The evening moves the cloth by at most 24 mm at the elbow and 20 mm at the seat, on the way out by 17.
 From one picture to the next no place moves more suddenly than before (`lamp_jolt.py`: change of step at the seat at most 0.91 points against 0.97, at the elbow 2.33 against 2.42; the left hand at most 0.54 m/s against 0.75).
 
