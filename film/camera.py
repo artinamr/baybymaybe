@@ -95,16 +95,17 @@ key(78.85, (0.0, -23.1, 4.05), (0, 6.0, 6.4), 52)
 
 
 # --- the turn --------------------------------------------------------------------------
-# In to the person, low behind their right shoulder, for the two hands that come off the wheel: from
-# there both arms stand free of the head, against the dark (from further round, the left hand grew out
-# of the head); then away backwards, slowly, as it runs down and the lamps go; low behind them as the
-# tiles tremble; then round and up through the eye of the storm until we look straight down on them, and
-# back out and down to where the film began, by daylight. (The climb is worked out in `eye_of`.)
-key(79.9, (1.32, -10.3, 2.9), (-0.32, -0.9, 3.0), 52)
-key(80.75, (1.28, -5.72, 1.98), (-0.38, -2.22, 2.74), 52.5)
-key(82.9, (1.08, -5.20, 1.80), (-0.33, -2.36, 2.62), 52.5)
-key(84.2, (0.74, -7.4, 2.35), (-0.20, -0.8, 3.0), 52.5)
-key(85.7, (0.0, -11.6, 2.55), (0, 0.8, 3.75), 53.5)
+# In to the person's side, to the height of their hands: near enough for the fingers that open. The wheel turns on
+# without them, right before us, and runs down; the lamps go. We stay with them, a head's height away. Then slowly
+# round behind them, low, as the tiles tremble, until they stand small before all of it; and up through the eye of
+# the storm until we look straight down on them, and back out and down to where the film began, by daylight.
+# (The climb is worked out in `eye_of`.)
+key(79.85, (4.2, -11.8, 3.15), (0.02, -1.25, 2.95), 49)
+key(80.85, (1.98, -3.45, 2.76), (0.22, -1.86, 2.74), 42)
+key(81.7, (2.12, -3.06, 2.62), (0.02, -1.84, 2.55), 44.5)
+key(83.0, (2.40, -3.22, 2.42), (-0.24, -1.88, 2.30), 50)
+key(84.6, (2.30, -4.25, 2.16), (-0.20, -1.50, 2.48), 52.5)
+key(86.1, (1.22, -6.55, 1.88), (-0.06, -0.92, 3.08), 55.5)
 key(87.6, (0.0, -7.6, 1.75), (0, -0.6, 3.6), 58)
 TURN = (88.0, 95.0)     # between these the climb takes over, blended in and out
 key(95.6, (0.0, -14.6, 12.4), (0, -0.6, 3.6), 62)

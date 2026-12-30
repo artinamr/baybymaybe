@@ -124,7 +124,7 @@ def send(s, todo=None, per=PER):
     i = f"F{k:02d}"
     open(os.path.join(TREE, "film", "now.txt"), "w", newline="\n").write("".join(f"{a} {t:.6f}\n" for a, t in some))
     os.makedirs(os.path.join(TREE, "farm"), exist_ok=True)
-    json.dump({"id": i, "shards": shards, "os": ["windows-11-arm"], "args": f"{HOW} most={MINUTES} per={per} plan=film/now.txt"}, open(os.path.join(TREE, "farm", "job.json"), "w"), indent=1)
+    json.dump({"id": i, "shards": shards, "os": ["windows-11-arm"], "most": int(os.environ.get("MOST", 10)), "args": f"{HOW} most={MINUTES} per={per} plan=film/now.txt"}, open(os.path.join(TREE, "farm", "job.json"), "w"), indent=1)
     sh("git", "add", "farm/job.json", "film/now.txt")
     r = sh("git", "commit", "-m", f"Film: {i}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
     if r.returncode:
