@@ -371,7 +371,7 @@ class World:
         self.sam.location, self.sam.rotation_quaternion = p, q
         # Between the pile and the way out of the presses it is no lamp for itself, nor are the tiles it goes by (tile.not_itself).
         # Elsewhere the film was drawn before that was found, and nothing of it is to be seen there: so there it stays as it was.
-        own, how = (self.sam_own, "NONE") if 38.5 < t < 59.05 else (None, "AUTO")
+        own, how = (self.sam_own, "NONE") if 37.6 < t < 59.05 else (None, "AUTO")
         for o in self.sam_near:
             if o.light_linking.receiver_collection != own:
                 o.light_linking.receiver_collection = own

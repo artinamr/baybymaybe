@@ -80,14 +80,14 @@ def variant(v, size):
             m["was"] = m.cycles.emission_sampling
         how = m["was"]
         if m == w.face:
-            how = "AUTO" if v == "as" or not 38.5 < t < 59.05 else "NONE"
+            how = "AUTO" if v == "as" or not 37.6 < t < 59.05 else "NONE"
         if ((v == "clean" or v == "nlist") and m.name.startswith("china")) or ((v[:2] == "l1" or v == "slow1") and lamplist.aimless(m)):
             how = "NONE"
         if m.cycles.emission_sampling != how:
             sampling(m, how)
     for o in w.sam_near:
         mine = o == w.sam or v == "cure" or (v == "nsrc" and o.name.endswith(".src")) or (v == "nob" and not o.name.endswith(".src"))
-        o.light_linking.receiver_collection = IDLE if v == "idle" else OWN if mine and v not in ("as", "none") and 38.5 < t < 59.05 else None
+        o.light_linking.receiver_collection = IDLE if v == "idle" else OWN if mine and v not in ("as", "none") and 37.6 < t < 59.05 else None
     if v in ("new", "l1new", "slow1") and w.new.sam.light_linking.receiver_collection is None:
         TL.not_itself(w.new.sam)
     elif v not in ("new", "l1new", "slow1"):

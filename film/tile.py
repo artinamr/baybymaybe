@@ -19,8 +19,9 @@ def not_itself(ob):
     The ray tracer keeps a list of lamps and gives each point's rays to the nearest and brightest, by whole bundles of them. The
     amber edge of Sam's tile can never light the face it frames, but its bundle lies right beside it: wherever a corner of the edge
     rose above the domed face's shading plane, the face's rays went there, found nothing, and the light of the real lamp was lost.
-    At press 1 the tile had half its light, at press 2 there stood a sharp star with eight points behind the words. (Tried on
-    30 December: to let the edge shine from its front only, or to take only the face off the list, changes nothing.)
+    At press 2 there stood a sharp star with eight points behind the words. (Tried on 30 December: to let the edge shine from its
+    front only, or to take only the face off the list, changes nothing.) The tiles to the left and right of it did the same: they
+    stand in the list for a glow that is nought, and at press 1 they took half of its light. The collection can be hung on them too.
     """
     c = bpy.data.collections.new(ob.name + ".itself")
     c.objects.link(ob)
