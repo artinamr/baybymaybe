@@ -8,7 +8,8 @@ jobs of 40 pictures, ten under way and the others waiting: it goes on by itself,
     python tools/rollout.py state                what is there, what is under way, what is left, and how long it takes
     python tools/rollout.py stop [F02]           stops the run, or this one (what is drawn by then still comes back)
     python tools/rollout.py again 8640 8820      pictures (60 a second) to be drawn once more
-    python tools/rollout.py extra 8 30 way 2316:2580 4320:5334 [dry]    one more run beside it, of these stretches, from this checkout as it is
+    python tools/rollout.py extra 8 30 way 2316:2580 4320:5334 [later] [try=list:1] [dry]    one more run beside it (`later`: in line behind
+                                                 the one under way on farm/final), of these stretches, from this checkout as it is
     python tools/rollout.py beside 8 3500        eight machines more, beside the run under way: the way in, then that run's last 3500
                                                  pictures from its end backwards. When the two meet: `stop F02`, then `send` for the few left
 
@@ -175,15 +176,20 @@ def beside(machines="8", most="3500", per="34"):
 
 def extra(machines, per, *stretch):
     """One more run beside those under way, from the other checkout's branch: stretches that stand for good (extra 8 30 way 2316:2580 4320:5334; `way` is the way in, -4 to 0; with
-    `dry` at the end it only counts). What is there already is not drawn again: `again a b` first, where the film has changed."""
+    `dry` it only counts; with `later` it waits in line behind the run under way on farm/final instead of going beside it (only one can wait there: a
+    newer one takes the place of the one that waits); `try=list:1` and the like go to the drawing). What is there already is not drawn again:
+    `again a b` first, where the film has changed."""
     import farm
 
-    dry = stretch[-1] == "dry"
+    dry, stretch = stretch[-1] == "dry", [q for q in stretch if q != "dry"]
+    later, stretch = "later" in stretch, [q for q in stretch if q != "later"]
+    more, stretch = " ".join(q for q in stretch if "=" in q), [q for q in stretch if "=" not in q]
+    how = f"{HOW} {more}".strip()
     s, done = load(), have()
     away = {n for r in s["runs"].values() if not r.get("back") for n in r["names"]}
     plan = sorted(int(x) for x in open(os.path.join(HERE, "..", "film", "plan.txt")).read().split())
     some, when = [], {}
-    for q in stretch[: -1 if dry else None]:
+    for q in stretch:
         if q == "way":
             here = [("n%05d" % round(-i / 60 * 1000), i / 60) for i in range(-240, 0)]
         else:
@@ -199,11 +205,39 @@ def extra(machines, per, *stretch):
         return
     if jobs_ > 250:
         raise SystemExit("too many jobs for one run")
-    i = "B%02d" % (1 + max([int(x[1:]) for x in s["runs"] if x[0] == "B"] or [0]))
-    open(os.path.join(HERE, "..", "film", "now.txt"), "w", newline="\n").write("".join(f"{n} {when[n]:.6f}\n" for n in some))
-    os.environ["MOST"] = machines
-    farm.send(i, jobs_, f"{HOW} most={MINUTES} per={per} plan=film/now.txt")
-    rid = farm.run_of(i)
+    kind = "F" if later else "B"
+    i = kind + "%02d" % (1 + max([int(x[1:]) for x in s["runs"] if x[0] == kind] or [0]))
+    now = "".join(f"{n} {when[n]:.6f}\n" for n in some)
+    if later:                      # (from the other checkout, whose runs wait for one another: brought up to this one's commit first)
+        head = sh("git", "rev-parse", "HEAD", cwd=os.path.join(HERE, "..")).stdout.strip()
+        r = sh("git", "merge", "--no-edit", "-X", "theirs", head)
+        if r.returncode:
+            raise SystemExit("merge: " + (r.stdout + r.stderr)[-400:])
+        d = sh("git", "diff", "--stat", head, "--", "film", "tools", ":!film/now.txt").stdout.strip()
+        if d:
+            raise SystemExit("the two checkouts differ after the merge:\n" + d[-600:])
+        open(os.path.join(TREE, "film", "now.txt"), "w", newline="\n").write(now)
+        json.dump({"id": i, "shards": jobs_, "os": ["windows-11-arm"], "most": int(machines), "args": f"{how} most={MINUTES} per={per} plan=film/now.txt"},
+                  open(os.path.join(TREE, "farm", "job.json"), "w", newline="\n"), indent=1)
+        sh("git", "add", "farm/job.json", "film/now.txt")
+        r = sh("git", "commit", "-m", f"Film: {i}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
+        if r.returncode:
+            raise SystemExit("commit: " + (r.stdout + r.stderr)[-300:])
+        r = sh("git", "push", "origin", "HEAD:farm/final")
+        if r.returncode:
+            raise SystemExit("push: " + r.stderr[-300:])
+        sha, rid = sh("git", "rev-parse", "HEAD").stdout.strip(), None
+        for _ in range(40):
+            g = json.loads(sh("gh", "run", "list", "--repo", REPO, "--commit", sha, "--json", "databaseId").stdout or "[]")
+            if g:
+                rid = g[0]["databaseId"]
+                break
+            time.sleep(4)
+    else:
+        open(os.path.join(HERE, "..", "film", "now.txt"), "w", newline="\n").write(now)
+        os.environ["MOST"] = machines
+        farm.send(i, jobs_, f"{how} most={MINUTES} per={per} plan=film/now.txt")
+        rid = farm.run_of(i)
     os.makedirs(os.path.join(ROOT, "new"), exist_ok=True)
     json.dump(dict(run=rid, sent=time.time(), names=some, first=some[0], last=some[-1], per=int(per), got=[]), open(os.path.join(ROOT, "new", i + ".json"), "w"))
     print("sent", i, "run", rid, flush=True)
