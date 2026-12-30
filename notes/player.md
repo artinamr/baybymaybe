@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 30 December 2026, 13:50 (NZ).
+Kept up to date at every stop. Last written: 30 December 2026, 14:20 (NZ).
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## Where I am
@@ -15,6 +15,12 @@ The same text is in git as `tools/film/workshop/player.md`.
   pretended downloads (`cells/farmtry.py`); the host's own files are byte for byte those at home (`cells/realmarks.py`). NOT yet
   run on a real machine: no cell of 96 has all its plates (9 and 10 lack 28 and 21 pictures). The coordinator sends.
 - Grain by day a twentieth of the night's; a card can say for itself that it stands at the lower left (`at: "low"`).
+
+**Stopped at 14:20 on 30 December** (the account's allowance; from 16:20 on it goes on). What comes next, in three lines:
+- the quiet pass (59th message: what the page lays over the film stays under what is noticed) is made and committed, with a check
+  (`film-player.mjs quiet`) and a section "Quiet" in `docs/STORY.md`; the motes' last cap is NOT yet in a build: rebuild first;
+- then `quiet`, `lean`, `rests`, `alive`, `black`, `lamp/words.mjs` on 3147, and tell the coordinator by how much each was turned down;
+- then the steps below. (p3 is whole now: h264, hevc, h264-720, the plain video in pieces, the real start screen, lamps.)
 
 **The next steps, in this order**
 1. The encoder's settings on the three real stretches 01020, 06384, 07890 (`t3/masters.py`, `study.py`, `kept.py`, `crops.py`):

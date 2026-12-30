@@ -14,7 +14,7 @@ glass; the words are masks drawn once (prints_new.py) and shown by numbers.
     line.rise(k)              0..1: up out of the floor (pose does this from t)
     line.show(on)
     ribbon(s) flow(t) sam_s(t) sam_at(t) night_at(t)   where things are
-    CARD SEND tray(t) her_at(t) pulse(t)               what a hand touches, and what follows
+    CARD SEND tray(t) her_at(t)                        what a hand touches
     AREAS                     corner points of each station, for hovering
 """
 import math
@@ -319,21 +319,6 @@ def _button():
 
 CUSHION = lambda r: 0.013 * (1 - (r / 0.0925) ** 2) ** 0.8     # how high its glass stands, r from the middle
 BTN = _button()
-STRIP = 0.036                        # the porcelain strip in the floor, from the stalk to the sheets
-LINE_W = 0.018                       # and how wide the light is in the sheet's glass
-WAY = np.cumsum([0.0, BTN["top"] - FLOOR, SHEET_Y - BTN["y"], RIDE - TL.H / 2 + 0.9 - FLOOR])     # (the last: to the foot of the badge; `sheet_mat` has it exactly)
-
-
-def pulse(t):
-    """
-    The light that runs from the button to the Quote's badge: where it begins and
-    ends, metres along its way (0 at the button; down the stalk, back along the
-    floor, up in the sheet's own glass: `WAY`). It takes its time where it is seen.
-    """
-    a, b = B["send"] + 0.02, B["stamp"][1] - 0.01
-    T = (0.0, 0.085, 0.15, b - a)
-    at = lambda u: float(np.interp(u, T, (-0.16, *WAY[1:])))         # (from the cup's own lip)
-    return at(t - a), at(t - a - 0.16)
 
 
 # --------------------------------------------------------------------------
@@ -1241,8 +1226,9 @@ class NewLine:
         ink = m.mul(m.crisp(m.image(os.path.join(NEW, "button.png"), uv, data=True, ext="CLIP")), _front(m))
         g = m.mul(m.add(0.88, m.mul(near, 0.26)), m.value("glow", 1.0))
         col = m.mix(ink, m.tone(g, INDIGO), m.tone(m.value("label", 2.6), (1.0, 0.99, 0.97)))
-        col = m.mix(m.value("open", 1.0), m.tone(m.value("blank", 1.0), PAGE), col)       # (as white as the page, until that is there)
-        m.bsdf(m.mix(ink, DEEP, (0.8, 0.8, 0.8)), 0.35, spec=0.0, coat=1.0, coat_rough=0.035, emit=col, emit_strength=1.0)
+        # (Until the page is there it is as white as the page, and nothing is to be read on it yet.)
+        col = m.mix(m.value("open", 1.0), m.tone(m.value("blank", 1.0), PAGE), col)
+        m.bsdf(m.mix(m.value("open", 1.0), (0.004, 0.004, 0.005), m.mix(ink, DEEP, (0.8, 0.8, 0.8))), 0.35, spec=0.0, coat=1.0, coat_rough=0.035, emit=col, emit_strength=1.0)
         return m.done()
 
     # ------------------------------------------------------------------
@@ -1400,8 +1386,8 @@ class NewLine:
         """
         "You check the price and send": one round button of indigo glass, as high
         as a hand, in a porcelain cup on a slender stalk that bends towards the
-        person. Pressed, it gives its light away: down the stalk, back along a
-        strip in the floor and up in the Quote's own glass to its badge (`pulse`).
+        person. Pressed, it gives a little, its paper plane goes, and the quote
+        is accepted.
         """
         e = self.send_e = self.rig("send", (0, 0, 0))
         b = BTN
@@ -1409,39 +1395,15 @@ class NewLine:
         # The cup, turned like a saucer, with a soft lip; the cushion stands in it with a hair of air all round.
         cup = [(0.0205, -0.062), (0.0212, -0.052), (0.0245, -0.0435), (0.0350, -0.0355), (0.0560, -0.0270), (0.0800, -0.0175), (0.0970, -0.0085), (0.1046, -0.0010),
                (0.1050, 0.0022), (0.1032, 0.0040), (0.1002, 0.0038), (0.0978, 0.0020), (0.0966, -0.0020), (0.0962, -0.0130), (0.0900, -0.0150), (1e-4, -0.0150)]
-        post = self.runs("sendpost", lambda m, P: m.sub(b["top"], P[2]))
-        self.add("send.cup", L.lathe("sendcup", cup, 128, mats=(post,)), e, tuple(b["c"]), turn=frame)
+        self.add("send.cup", L.lathe("sendcup", cup, 128, mats=(self.por,)), e, tuple(b["c"]), turn=frame)
         r = np.concatenate([[1e-4], np.linspace(0.010, 0.0905, 22), 0.0925 - 0.002 * (1 - np.sin(np.linspace(0.3, math.pi / 2, 5)))])
         glass = [(0.0925, -0.014), (0.0925, -0.003)] + [(q, CUSHION(min(q, 0.0912))) for q in r[::-1]]
         self.send_btn = self.add("send.button", L.lathe("sendglass", glass, 128, mats=(self.send_mat(),)), e, tuple(b["c"]), turn=frame)
         # The stalk: a hair fuller at its foot, where it runs out into a round plate.
         z = b["path"][:, 2] - FLOOR
         rad = 0.0208 + 0.0052 * np.clip(1 - z / 0.95, 0, 1) ** 1.6 + 0.030 * np.exp(-z / 0.013)
-        self.add("send.stalk", L.tube("sendstalk", b["path"], rad, 64, mats=(post,)), e)
+        self.add("send.stalk", L.tube("sendstalk", b["path"], rad, 64, mats=(self.por,)), e)
         self.add("send.foot", L.lathe("sendfoot", [(0.1290, -0.004), (0.1290, 0.0050), (0.1272, 0.0085), (0.1225, 0.0104), (0.1100, 0.0112), (1e-4, 0.0112)], 128, mats=(self.por,)), e, (b["x"], b["y"], FLOOR))
-        # The strip in the floor, and in the sheet's glass a line nobody sees until the light is in it.
-        y0, y1 = b["y"], SHEET_Y - 0.21
-        way = self.runs("sendstrip", lambda m, P: m.add(WAY[1], m.sub(P[1], y0)))
-        o = self.add("send.strip", plate("sendstrip", [rrect(STRIP, y1 - y0, 0.004, seg=3)], 0.02, 0.003, 2, (way,)), e, (b["x"], (y0 + y1) / 2, FLOOR + 0.0085 - 0.010), turn=(math.radians(-90), 0, 0))
-        m = self.lit("sendline")
-        z = m.xyz(m.coord("Position"))[2]
-        m.bsdf(DEEP, 0.4, spec=0.0, alpha=self.on_way(m, m.add(WAY[2], m.sub(z, FLOOR))), emit=INDIGO, emit_strength=m.value("glow", 1.0))
-        self.send_line = self.add("send.line", L.box("sendline", LINE_W, 0.004, self.foot - FLOOR - 0.01, 0.0, 1, (dark(m.done()),)), self.up["quote"][0], (b["x"] - SHEET_X[1], 0, (self.foot + FLOOR) / 2 + 0.01))
-
-    @staticmethod
-    def on_way(m, s):
-        """1 where the light is on its way just now; `s`: how far along it a place is."""
-        return m.mul(m.step(m.value("head", 0.0), s, 0.02), m.step(s, m.value("tail", 0.0), 0.02))
-
-    def runs(self, name, where):
-        """Porcelain that lets the light through while it passes."""
-        m = self.lit(name)
-        P = m.coord("Position")
-        n, g = m.noise(1.7, 5, 0.6, vec=P), m.noise(210, 2, 0.6, vec=P)
-        c = m.mix(m.ramp(n, 0, 1, 0.3, 0.75), tuple(v * 0.965 for v in WHITE), WHITE)
-        k = self.on_way(m, where(m, m.xyz(P)))
-        m.bsdf(m.mix(k, c, DEEP), m.ramp(n, 0.35, 0.46, 0.3, 0.7), spec=0.5, normal=m.bump(g, 0.05, 0.0012), emit=INDIGO, emit_strength=m.mul(k, m.value("glow", 1.0)))
-        return dark(m.done())
 
     def send_mat(self):
         """The button's glass: a paper plane on it. Sent, the plane goes, and there is a tick."""
@@ -1503,11 +1465,7 @@ class NewLine:
         d = m.capsule(m.sub(x, bx), m.sub(z, bz), bw / 2 - bh / 2, bh / 2)
         k = m.value("badge", 0.0)
         area = m.ramp(d, 1, 0, 0.018, 0.022)
-        if key == "quote":                          # (this one from where the light comes into it: `pulse`)
-            opened = m.step(x, m.sub(bx + bw / 2 + 0.02, m.mul(k, bw + 0.04)), 0.004)
-        else:
-            opened = m.step(m.add(bx - bw / 2 - 0.02, m.mul(k, bw + 0.04)), x, 0.004)
-        body = m.mul(m.ramp(d, 1, 0, -0.0012, 0.0012), opened)
+        body = m.mul(m.ramp(d, 1, 0, -0.0012, 0.0012), m.step(m.add(bx - bw / 2 - 0.02, m.mul(k, bw + 0.04)), x, 0.004))
         word = m.mul(ink, m.mul(area, body))
         ink = m.mul(ink, m.sub(1.0, area))
         if key == "booking":
@@ -1525,10 +1483,6 @@ class NewLine:
         run = m.mul(m.ramp(m.abs(m.sub(z, at)), 1, 0, 0.0055, 0.0085), f)
         near = m.mul(m.exp(m.mul(m.abs(m.sub(z, at)), -16.0)), f)
         ind = m.mul(body, m.sub(1.0, word))
-        if key == "quote":
-            way = self.on_way(m, m.add(WAY[2], m.sub(z, FLOOR)))
-            way = m.mul(m.mul(way, m.step(LINE_W / 2, m.abs(m.sub(x, BTN["x"] - SHEET_X[1])), 0.0008)), m.mul(m.step(bz, z, 0.001), m.step(d, 0.0, 0.0012)))
-            ind = m.big(ind, m.mul(way, f))
         base = m.mix(ink, m.mix(pale, WHITE, PALE), INK)
         base = m.mix(m.big(ind, m.big(run, m.mul(near, 0.10))), base, DEEP)
         g = m.add(m.mul(ind, m.value("bright", 1.0)), m.add(m.mul(fresh, 0.85), m.add(m.mul(run, 1.15), m.mul(near, 0.10))))
@@ -1892,23 +1846,15 @@ class NewLine:
             fall = 2.15 * (u - 0.22 * (1 - math.exp(-u / 0.22)))
             m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=1.0, glow=v, white=g * wake * (own + (0.01 - own) * night))
 
-        # The button, and the light that goes from it. (It is only there from the night on until the last sheet is done.)
+        # The button. (It is only there from the night on until the last sheet is done.)
         up = float(_s5(t, 116.4, 117.6) * (1 - _s5(t, 132.0, 133.2)))
         self.send_e.location.z = -1.25 * (1 - up)
         for o in self.send_e.children:
             o.hide_render = up <= 0
-        head, tail = (float(q) for q in pulse(t))
         u = t - B["send"]
         press = math.exp(-((u / 0.10) ** 2))
-        given = ss(B["send"] - 0.04, B["send"] + 0.05) * (1 - ss(B["send"] + 0.12, B["send"] + 0.75))
         self.send_btn.location = BTN["c"] - BTN["out"] * (0.0045 * press)
-        m["send"].set(glow=v * (0.90 + 0.34 * given), label=g * 1.55, fly=ss(B["send"] + 0.10, B["send"] + 0.40), tick=ss(B["stamp"][1] + 0.12, B["stamp"][1] + 0.42))
-        for q in ("sendpost", "sendstrip", "sendline", "quote"):
-            m[q].set(head=head, tail=tail)
-        for q in ("sendpost", "sendstrip", "sendline"):
-            m[q].set(glow=v * 1.15)
-        self.send_line.hide_render = bool(tail >= WAY[3] or head < WAY[2])
-
+        m["send"].set(glow=v * 0.90, label=g * 1.55, fly=ss(B["send"] + 0.10, B["send"] + 0.40), tick=ss(B["stamp"][1] + 0.12, B["stamp"][1] + 0.42))
         # --- the follow-up -------------------------------------------------------
         r = B["review"]
         y0 = B["year"][0]
