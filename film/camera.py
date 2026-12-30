@@ -28,6 +28,15 @@ def rel(t, eye, at, fov, follow=sam):
     key(t, p + np.array(eye, float), p + np.array(at, float), fov)
 
 
+PIN = {}
+
+
+def pin(t, eye, at, fov, speed):
+    """A key that is passed at a given speed (seven numbers a second), so that the film beyond it is what it was to the last digit."""
+    key(t, eye, at, fov)
+    PIN[t] = speed
+
+
 def way(t, eye, az, el, fov):
     """A key by which way it looks: degrees from down the line (+X) towards the wall, degrees up."""
     a, u = math.radians(az), math.tan(math.radians(el))
@@ -51,7 +60,7 @@ rel(14.6, (-0.2, -3.7, 0.60), (0.55, 0, 0.32), 44)
 # --- the slow page --------------------------------------------------------------
 # (Back from the one tile until the whole phone it is waiting for stands in the picture, then up over the hundred.)
 key(16.9, (-45.8, -8.7, 3.3), (-24.2, 1.0, 6.8), 56)
-if int(L.K("camc", 1)) == 0:
+if int(L.K("camc", 0)) == 0:
     key(19.4, (-43.6, -10.6, 5.4), (-24.6, 1.0, 6.1), 56)
     key(21.6, (-34.0, -11.4, 5.5), (-25.6, 0.8, 4.4), 56)
     key(23.6, (-23.0, -5.6, 4.4), (-26.4, 0.6, 2.9), 56)
@@ -91,62 +100,29 @@ key(40.3, (-9.6, -9.2, 9.4), (-8.5, 0.75, 9.35), 50)
 key(41.6, (-9.58, -6.6, 4.2), (-9.30, 0.6, 3.0), 46)
 key(42.4, (-9.50, -5.5, 2.75), (-9.30, 0.75, 2.45), 45)
 rel(43.4, (0.3, -5.5, 0.6), (0.4, 0, 0.1), 46)
+PIN[43.4] = (3.34506, 0, 0.41171, 3.61964, 0, 0.21188, 1.5546)
 # --- the admin ---------------------------------------------------------------------
-# The same details three times, and each time a little rounder to the front. Past the owner as they take hold, close
-# enough to touch; then ahead of Sam's into the first press, to look back up the line from inside it: the tile large
-# before us, and behind it the one whose arms do this. Then backwards down the line with it, in between the columns,
-# under every raised stamp; half way round at the second, low, with the stamp falling towards us; and square on at
-# the third, the whole of the machine first, and then in, as the stamp lifts, until PAID is all there is.
-# (Nothing comes nearer than 0.30 m: tools/roomy.py.)
-WAY = int(L.K("cam", 2))
+# The same details three times, and each time nearer. Over the owner's shoulder as they take hold; along the line beside
+# Sam's to the front of the first press, square and still: its name, the stamp, the card. Then beside the card again, down
+# to the height of the belt, to the second, close enough to feel the blow. And the third from right in front of it, nearer
+# and nearer as its stamp lifts, until PAID is all there is.
 P1, P2, P3 = TM.PRESS_X
-if WAY in (1, 2):
-    key(44.2, (0.6, -5.6, 2.75), (0.15, 0.0, 2.5), 55)
-    key(44.8, (4.7, -4.3, 2.62), (0.9, 0.0, 2.45), 62)
-    key(45.35, (7.55, -2.0, 2.50), (3.5, 0.0, 2.46), 70)
-    key(45.95, (P1 + 0.90, -0.12, 2.45), (5.2, 0.92, 2.57), 74)
-    key(47.25, (P1 + 0.91, -0.09, 2.45), (5.2, 0.95, 2.57), 72)
-    key(47.75, (P1 + 0.94, 0.27, 2.52), (5.3, 0.76, 2.54), 73)
-    key(48.12, (P1 + 1.22, 0.28, 2.53), (5.6, 0.70, 2.53), 74)
-    rel(48.5, (0.98, -0.47, 0.055), (-2.0, -0.10, 0.04), 74)
-    rel(48.95, (0.98, -0.47, 0.055), (-2.0, -0.06, 0.05), 74)
-if WAY == 1:
-    key(49.45, (P2 + 0.86, -0.02, 2.42), (P2 - 1.7, 0.82, 2.66), 77)
-    key(50.05, (P2 + 0.74, -0.20, 2.34), (P2 - 1.5, 0.95, 2.72), 80)
-    key(50.90, (P2 + 0.76, -0.20, 2.34), (P2 - 1.5, 0.93, 2.68), 78)
-    key(51.25, (P2 + 0.92, 0.16, 2.48), (P2 - 1.8, 0.78, 2.60), 76)
-if WAY == 2:
-    key(49.40, (P2 + 0.80, -0.10, 2.44), (P2 - 1.2, 0.80, 2.60), 74)
-    key(49.90, (P2 + 0.62, -0.80, 2.30), (P2 - 0.42, 0.75, 2.68), 69)
-    key(50.80, (P2 + 0.60, -0.76, 2.30), (P2 - 0.40, 0.75, 2.66), 67)
-    key(51.20, (P2 + 0.84, -0.05, 2.46), (P2 - 1.4, 0.80, 2.58), 72)
-if WAY in (1, 2):
-    key(51.62, (P2 + 1.18, 0.27, 2.53), (P2 - 1.8, 0.70, 2.54), 74)
-    rel(52.0, (0.98, -0.47, 0.055), (-1.6, 0.0, 0.05), 74)
-    rel(52.35, (0.92, -0.48, 0.055), (-0.9, 0.12, 0.06), 72)
-    key(52.85, (P3 + 0.56, -0.62, 2.48), (P3 - 0.62, 0.75, 2.62), 67)
-    key(53.45, (P3 + 0.40, -1.75, 2.42), (P3 - 0.48, 0.75, 2.84), 61)
-    key(54.10, (P3 + 0.36, -1.68, 2.42), (P3 - 0.42, 0.75, 2.82), 60)
-if WAY == 3:
-    key(44.25, (0.9, -5.5, 2.75), (0.25, 0.0, 2.5), 56)
-    key(44.85, (5.2, -4.8, 2.50), (1.3, 0.0, 2.5), 60)
-    key(45.4, (8.6, -3.2, 2.30), (5.0, 0.0, 2.6), 62)
-    key(46.05, (9.42, -1.85, 2.16), (6.2, 0.75, 2.9), 66)
-    key(47.4, (9.36, -1.75, 2.16), (6.2, 0.75, 2.86), 64)
-    key(48.0, (9.60, -1.9, 2.30), (6.9, 0.75, 2.7), 62)
-    key(48.7, (13.0, -3.0, 2.5), (11.0, 0.75, 2.6), 58)
-    key(49.5, (P2 + 1.0, -1.5, 2.25), (P2 - 0.9, 0.75, 2.75), 62)
-    key(51.2, (P2 + 0.8, -1.3, 2.25), (P2 - 0.7, 0.75, 2.72), 62)
-    key(52.1, (17.0, -2.4, 2.4), (15.8, 0.75, 2.6), 58)
-    key(53.0, (P3 + 0.40, -1.75, 2.45), (P3 - 0.35, 0.75, 2.75), 58)
-    key(54.2, (P3 + 0.26, -1.50, 2.55), (P3 - 0.20, 0.75, 2.74), 58)
-if WAY:
-    key(55.10, (P3 + 0.24, -1.22, 2.48), (P3 - 0.32, 0.75, 2.70), 56)
-    key(55.45, (P3 + 0.22, -1.08, 2.50), (P3 - 0.31, 0.75, 2.66), 55)
-    key(56.10, (P3 + 0.14, -0.64, 2.55), (P3 - 0.24, 0.75, 2.555), 51)
-    key(56.75, (P3 + 0.30, -0.92, 2.56), (P3, 0.75, 2.58), 51)
-    key(57.3, (20.0, -3.6, 3.20), (19.85, 0.75, 2.95), 51)
-key(58.2, (21.6, -7.6, 4.3), (22.9, 0.75, 3.9), 50)
+key(44.2, (0.6, -5.6, 2.75), (0.15, 0.0, 2.5), 57)
+key(45.3, (4.45, -6.8, 3.02), (4.75, 0.75, 2.98), 45)
+key(46.2, (P1 - 0.99, -7.55, 3.22), (P1 - 0.99, 0.75, 3.22), 34.5)
+key(47.55, (P1 - 0.96, -7.20, 3.21), (P1 - 0.96, 0.75, 3.21), 34)
+key(48.75, (8.95, -5.5, 2.75), (9.6, 0.75, 2.78), 41)
+key(49.95, (P2 - 0.85, -2.70, 2.32), (P2 - 0.40, 0.75, 2.74), 43)
+key(51.15, (P2 - 0.80, -2.55, 2.31), (P2 - 0.38, 0.75, 2.72), 43)
+key(52.2, (15.3, -3.9, 2.42), (15.5, 0.75, 2.62), 48)
+key(53.3, (P3 + 0.10, -1.85, 2.45), (P3 - 0.36, 0.75, 2.74), 48)
+key(54.5, (P3 + 0.12, -1.66, 2.46), (P3 - 0.35, 0.75, 2.72), 48)
+key(55.10, (P3 + 0.14, -1.42, 2.48), (P3 - 0.32, 0.75, 2.69), 49)
+key(56.10, (P3 + 0.14, -0.64, 2.55), (P3 - 0.24, 0.75, 2.555), 51)
+key(56.40, (P3 + 0.15, -0.70, 2.56), (P3 - 0.20, 0.75, 2.56), 51)
+key(57.3, (P3 + 0.55, -4.6, 3.55), (P3 + 0.75, 0.75, 3.40), 51)
+# --- after the job ------------------------------------------------------------------
+pin(58.2, (21.6, -7.6, 4.3), (22.9, 0.75, 3.9), 50, (2.02707, 0.15972, 0, 2.01654, 0, 0, -0.93444))
 key(60.6, (25.4, -7.4, 5.1), (26.3, 0.75, 4.5), 48)
 key(62.4, (27.6, -4.9, 5.35), (27.7, 0.75, 4.95), 46)
 key(63.5, (27.8, -4.7, 5.2), (27.8, 0.75, 4.8), 46)
@@ -246,7 +222,10 @@ def _tan(T, V):
 
 def build():
     A = np.array(sorted(K))
-    return A[:, 0], A[:, 1:], _tan(A[:, 0], A[:, 1:])
+    M = _tan(A[:, 0], A[:, 1:])
+    for t, v in PIN.items():
+        M[np.flatnonzero(A[:, 0] == t)[0]] = v
+    return A[:, 0], A[:, 1:], M
 
 
 T_, V_, M_ = build()

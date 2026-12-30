@@ -298,6 +298,8 @@ class World:
         self.sam_pose(t)
         self.hall.open_door(self.evening.pose(t))
         self.hall.swing_lamps(self.trembling(t))
+        if self.PR is not None:
+            self.PR.edge_light(t)
         self.hall.flex(3, 1 - ss(t, 29.2, 29.7) * (1 - ss(t, 32.35, 32.75)))     # (it would hang across Sam's name)
         self.hall.flex(6, 0.4 if t < 11 or 74 < t < 90 else 1.0)                 # (and this one across the title, and the time)
         self.light(t)

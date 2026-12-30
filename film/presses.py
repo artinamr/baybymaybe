@@ -1290,7 +1290,7 @@ TIP = 0.030                         # how far down the yoke is by then
 WEIGHT = 8.6                        # how fast it falls, m/s2 (the die has to be swung round as well)
 SOFT = 0.005                        # (the iron gives, so the type is home this long after the yoke says so)
 CATCH = 0.030                       # the shaft has caught up this long after the blow
-RISE = (1.15, 1.15, 0.90, 1.15)     # and has the die up again so long after that
+RISE = (0.95, 1.00, 0.62, 1.05)     # and has the die up again so long after that
 EASE = ((0.05, 0.30), (0.05, 0.30), (0.05, 0.12), (0.05, 0.30))     # taking hold, and coming to rest at the top
 
 
@@ -1366,7 +1366,7 @@ def _wheel_rate(t):
 _WA = np.concatenate([[0], np.cumsum((_wheel_rate(_WT[1:]) + _wheel_rate(_WT[:-1])) / 2 / 240)])
 # The wheel comes to the first clutch with an arm straight up, so the crank always leaves with one.
 _WA += 1.4 * float(TM.phase(_WT[0]))
-_W0 = -float(np.interp(STROKES[0][2], _WT, _WA))
+_W0 = -float(np.interp(46.271855075582245, _WT, _WA))         # (a spoke stands upright there; so the wheels stand as they do in all the rest of the film)
 
 
 def flywheel(t):
@@ -1830,6 +1830,28 @@ def ribbon(lines, w, y, mat, seed=1, hand=0.10):
 
 LAMP_AT = Matrix.Translation((1.020, -0.485, 3.215))
 LAMP_AIM = (0.0, 0.50, 2.690)
+
+
+# Its light comes out of the whole of its mouth, thirty centimetres across. While we stand close it is taken from the
+# lower near side of that: from the middle the right-hand rack throws its shadow over a corner of the job, just where PAID is.
+FROM = (-0.069, -0.072, 0.0)
+AMBER = 1.6                         # (what mats.amber burns with)
+
+
+def close(t):
+    """1 while the film is among the presses, 0 when it is anywhere else: what is set for the near view is put back with this."""
+    return float(L.smoothstep(t, 42.4, 44.0) * (1 - L.smoothstep(t, 57.0, 58.3)))
+
+
+def edge_light(t):
+    """
+    Sam's own light is driven out under the die at every blow: what is left to see of the tile then is its lit edge, and the eye
+    keeps hold of it. (Called for every moment of the film, so that nothing of it is left on the tile anywhere else.)
+    """
+    lit = sum(math.exp(-(t - ts) / 0.34) if t > ts else max(0.0, 1 - (ts - t) / 0.07) ** 2 for ts in STAMPS) * close(t)
+    for n in M.amber().node_tree.nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            n.inputs["Emission Strength"].default_value = AMBER * (1 + L.K("amber.blow", 1.5) * lit)
 
 
 def _lamp_turn():
@@ -2323,8 +2345,9 @@ class Presses:
             jolt = float(sum(_ring(np.array(b), 15.0, 0.090) for b in blows))
             # The minder's lamp trembles on its arm, and its light with it.
             sh = [float(sum(_ring(np.array(b), f, 0.17) for b in blows)) for f in (8.5, 6.8)]
+            near = close(t)
             for l in self.lamps[2 * k:2 * k + 2]:
-                l.matrix_basis = self._lamp0 @ Rx(1.1 * sh[0]) @ Ry(0.7 * sh[1]) @ self._lamp1
+                l.matrix_basis = T(*(q * near for q in FROM)) @ self._lamp0 @ Rx(1.1 * sh[0]) @ Ry(0.7 * sh[1]) @ self._lamp1
             o["root"].location = (self.x[k], 0.0006 * jolt, -0.0030 * jolt)
             m("wheel", T(0, WHEEL_Y, ZC) @ Matrix.Rotation(w % (2 * math.pi), 4, "Y"))
             m("crank", T(0, 0.42, ZC) @ Matrix.Rotation(a, 4, "Y"))
@@ -2383,7 +2406,7 @@ class Presses:
         BULB().node_tree.nodes["on"].outputs[0].default_value = self.k * (1 - min(1.0, max(0.0, (t - 82.95) / 0.9))) ** 2.2
         import look
 
-        self._win.outputs[0].default_value = self.WINDOWS * (1 + 0.8 * look.morning(t)) * (1 - float(L.smoothstep(t, 88.0, 92.0)))
+        self._win.outputs[0].default_value = self.WINDOWS * (1 + 0.8 * look.morning(t) * close(t)) * (1 - float(L.smoothstep(t, 88.0, 92.0)))
 
     def tris(self):
         """(triangles in memory, triangles as drawn with every copy counted)"""
