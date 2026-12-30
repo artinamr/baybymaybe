@@ -1,0 +1,7 @@
+times=101 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_m3
+times=110 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_m3
+times=148.4 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_m3
+times=154.6 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_m3
+times=159.9333 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_m3
+times=133.4 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_m3
+times=125.4 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_m3

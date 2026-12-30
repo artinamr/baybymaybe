@@ -297,9 +297,25 @@ class World:
                     self.breeze.pose(t)
         self.sam_pose(t)
         self.hall.open_door(self.evening.pose(t))
+        self.hall.swing_lamps(self.trembling(t))
+        if self.PR is not None:
+            self.PR.edge_light(t)
         self.hall.flex(3, 1 - ss(t, 29.2, 29.7) * (1 - ss(t, 32.35, 32.75)))     # (it would hang across Sam's name)
         self.hall.flex(6, 0.4 if t < 11 or 74 < t < 90 else 1.0)                 # (and this one across the title, and the time)
         self.light(t)
+
+    @staticmethod
+    def trembling(t):
+        """The presses' blows go up through the posts: the hall's lamps tremble on their flexes (degrees each), the near ones most."""
+        x = np.array([l[0] for l in H.LAMPS])
+        a = np.zeros(len(x))
+        for i, (ts, k) in enumerate(zip(TM.STAMPS, (1.0, 1.0, 1.0, 0.7))):
+            u = t - ts
+            if 0 < u < 6:
+                near = np.exp(-np.abs(x - np.clip(x, 7.5, 18.5)) / 5.0)
+                way = np.where((np.arange(len(x)) + i) % 2, 1.0, -1.0)
+                a += k * near * way * (1.1 * math.exp(-u / 1.1) * np.sin(2 * math.pi * (0.27 + 0.012 * np.arange(len(x))) * u) + 0.10 * math.exp(-u / 0.25) * math.sin(2 * math.pi * 6.0 * u))
+        return a * (1 - ss(t, 57.2, 58.4))
 
     def pose_old(self, t):
         if self.drive:

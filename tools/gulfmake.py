@@ -33,7 +33,7 @@ def read(p):
 if __name__ == "__main__":
     D, sky = sys.argv[1], (sys.argv[2:] or ["flamingo_pan"])[0]
     G.read = read
-    st = G.Still(f"{D}/sky_{sky}.exr", f"{D}/land.exr", f"{D}/land_z.exr", tone=dict(calm=0.75, haze=0.75, thick=1.1))      # (a quiet evening: the clouds only just there)
+    st = G.Still(f"{D}/sky_{sky}.exr", f"{D}/land.exr", f"{D}/land_z.exr", tone=dict(calm=0.80, haze=0.75, thick=1.15), mist=1.6)      # (a quiet evening: the clouds only just there)
     T = os.path.join(HERE, "..", "film", "tex")
     np.save(os.path.join(T, "gulf_band.npy"), st.band.astype(np.float32))
     # Half floats, and an .exr any reader takes: ffmpeg writes it (rows from the top, planes green, blue, red).
