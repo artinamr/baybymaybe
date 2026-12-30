@@ -1688,11 +1688,18 @@ def act(t):
         p.cloth = [("off", T, 1 - k), ("stand", (_sway(t) / STAND_CYCLE) % 1.0, k)]
     elif t >= END_AT:
         k = soft(t, END_AT, END_AT + 1.8)
-        p.cloth = [("stand", (_sway(t) / STAND_CYCLE) % 1.0, 1 - k), ("end", t, k)]
+        p.cloth = [("stand", (_sway(t) / STAND_CYCLE) % 1.0, 1 - k), ("end", t, k), *evened(t)]
     return p
 
 
 END_AT = 145.0         # the last piece takes over while they still stand easy
+EVEN_TO = 150.9, 151.6      # so long the seat and the elbow are drawn even; the walk has its own folds before the first foot lifts
+
+
+def evened(t):
+    """At the lamp the seat of the trousers and the fold at the right elbow are drawn even (Folds.seat, Folds._ironed); how far, at film time t."""
+    k = smooth(t, *EVEN_TO[::-1])
+    return [("seat", k, 0.0), ("elbow", k, 0.0)] if k > 0 else []
 
 
 def _sway(t):
@@ -1748,8 +1755,9 @@ def shapes(P, folds):
         else:
             v = folds.at(P.cloth, q["V"]) if name == "cloth" else q["V"]
             out[name] = carry(blend(d, q["I"], q["W"]), v)
-        if name == "cloth" and any(n == "seat" for n, _, _ in P.cloth):
-            out[name] = folds.seat(out[name])
+        if name == "cloth":
+            k = sum(x for n, x, _ in P.cloth if n == "seat")
+            out[name] = folds.seat(out[name], k) if k > 1e-4 else out[name]
         if "V2" in q:
             down = np.repeat(cuffs_down(P.cloth), len(q["V"]) // 2)[:, None]
             out[name] += (carry(blend(d, q["I2"], q["W2"]), q["V2"]) - out[name]) * down
@@ -1831,8 +1839,8 @@ class Folds:
         others all round); k says how far.
         arm      as the arm falls from the wheel the sleeve slides over itself: a step right across the upper arm, 1.5 m from
                  the lens. On its upper and outer side.
-        elbow    a fold on its outer side lies closed at the lamp, but on an arm held out to the card, 2.9 m from the lens, it
-                 stands up like a lip. (For poses whose folds have ("elbow", 1, 0) in them.)
+        elbow    a fold on its outer side, which on an arm held out stands up from the outline like a lip: at the card, 2.9 m
+                 from the lens, and at the lamp. (For poses whose folds have ("elbow", k, 0) in them.)
         """
         if place not in self.iron:
             q, g = figure()["cloth"], rig()
@@ -1880,17 +1888,18 @@ class Folds:
         np.add.at(r, rim[:, 0], u[rim[:, 1]])
         return A @ r
 
-    def seat(self, x):
+    def seat(self, x, k=1.0):
         """
-        By day the lens stands 2.9 m behind them. Between the thighs the trousers hang as a pouch, with a deep crease on each
-        side: there they are drawn even, in the finished pose. (For poses whose folds have ("seat", 1, 0) in them.)
+        By day the lens stands behind them, 2.9 m away at the card. Between the thighs the trousers hang as a pouch, with a deep
+        crease on each side: there they are drawn even, in the finished pose. (For poses whose folds have ("seat", k, 0) in them;
+        k says how far.)
         """
         if self.sat is None:
             V, near = figure()["cloth"]["V"], lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
             m = near(V[:, 2], 0.66, 0.78) * near(V[:, 2], 0.97, 0.89) * near(np.abs(V[:, 0]), 0.20, 0.10) * near(V[:, 1], 0.10, 0.0)
             self.sat = self._even(np.where(m > 1e-3, m, 0), SEAT_LEFT)
-        x = x.copy()
-        x[self.sat[0]] = self._drawn(self.sat, x)
+        x, i, even = x.copy(), self.sat[0], self._drawn(self.sat, x)
+        x[i] = even if k >= 1 else x[i] + k * (even - x[i])
         return x
 
 

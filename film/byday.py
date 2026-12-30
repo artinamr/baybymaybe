@@ -442,6 +442,9 @@ def _tip(tip, along, palm, row):
     return np.asarray(tip) - R @ (M @ g.tail[g.i["f23_r"]] + t - g.H("hand_r")), R
 
 
+LEFT = np.array([0, 0, -12.0, 7.0, 0, 4.0, 0, 0, 0])      # how the left arm hangs meanwhile (added to person.HANG): the hand before the left thigh, or its fingertips show between the legs, lit by the lamp
+
+
 def six(t):
     """The day's last small thing: they shut the laptop, look up at the line that runs on by itself, and put out the lamp."""
     T = t - PE.LAMP_AT + PRESS
@@ -450,8 +453,8 @@ def six(t):
     b = math.sin(TAU * t / 3.9)
     # bent to it a little, the weight on the right foot; then easy again, a hand still on the lid
     A = dict(p=np.array([0.592, -2.318, STAND_Z - 0.030, -36.0, 10.0, -1.0]), sp=np.array([17.0 - 0.9 * b, 2.0, -34.0]), nk=np.zeros(3),
-             ar=PE.HANG["r"].copy(), al=PE.HANG["l"] + np.array([1.0 * b, 0, -6.0, 3.0, 0, 8.0, 0, 0, 0]), hr=L_["hr"], hl=L_["hl"], **feet)
-    E = dict(A, p=np.array([0.578, -2.320, STAND_Z - 0.022, -34.0, 8.0, -1.4]), sp=np.array([14.0 - 0.9 * b, 2.0, -33.0]), al=PE.HANG["l"] + np.array([1.0 * b, 0, -2.0, 2.0, 0, 4.0, 0, 0, 0]))
+             ar=PE.HANG["r"].copy(), al=PE.HANG["l"] + LEFT + [b, 0, 0, 0, 0, 0, 0, 0, 0], hr=L_["hr"], hl=L_["hl"], **feet)
+    E = dict(A, p=np.array([0.578, -2.320, STAND_Z - 0.022, -34.0, 8.0, -1.4]), sp=np.array([14.0 - 0.9 * b, 2.0, -33.0]))
     S = _to(A, E, smooth(t, 147.0, 148.0))
     w = smooth(T, 1.30, 2.40)
     S = _to(S, L_, {"": w, "fr": 1.0 if T >= 2.31 else 0.0, "fl": 1.0 if T >= 2.31 else 0.0})
@@ -476,7 +479,7 @@ def six(t):
         f.arm("r", way, mat(slerp(quat(R0), quat(R1), smooth(k, 0.05, 0.95))), ELBOW)
     six.last = f
     c = soft(t, 149.1, 149.9)
-    return f.done([("end", 150.10, 1 - c), ("end", t, c)])
+    return f.done([("end", 150.10, 1 - c), ("end", t, c), *PE.evened(t)])
 
 
 # --------------------------------------------------------------------------
