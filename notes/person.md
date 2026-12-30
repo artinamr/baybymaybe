@@ -1,7 +1,7 @@
 # The person of the film: how they are made, how far it is, how to go on
 
 Written so that somebody who has never seen this work can carry on. Kept up to date at every natural stop.
-Last written: 30 December 2026: the person by day is in (see "By day"). The set of cloth is still the one of 29 December, 18:04:08 (NZDT).
+Last written: 30 December 2026, 22:00: the person by day is in, the three folds of the lamp scene are done (see "By day"). The set of cloth is still the one of 29 December, 18:04:08 (NZDT).
 
 ## What this is
 
@@ -219,6 +219,10 @@ All of it is written in **`film/byday.py`** (`act(t)`; `person.act` hands over t
 - **The elbow** is raised at the card (`ON_CARD`, `elbow=`), or the sleeve hangs before the A of Aroha: `namefree.py t t t` says how much of the name is hidden (none from 117.9 to 118.4).
 - Ironed (`Folds._ironed` in `person.py`: the folds evened as they lie over the sleeve's own round shape, so that it can never sink into the arm): the crease at the right sleeve's end between 81.8 and 82.4 s, and at the card the
   fold on the outer side of the right elbow, which stands up like a lip on an arm held out (`("elbow", 1, 0)` among the folds; `elbow_ways.py` draws other extents of the place).
+- **At the lamp** (134.0 to 151.6) the same: `person.evened(t)` puts ("seat", k, 0), ("crook", k, 0) and ("under", k, 0) among the folds: the seat drawn even, the elbow's lip ironed with an extent of its own (`ELBOW_AT["crook"]`;
+  `crook_ways.py` draws others), and the forearm's covered skin drawn in by 12 mm (`slim`), or it comes through the ironed sleeve (`lamp_poke.py` counts such points; look at this after ANY ironing). k is 1 until 150.9 and 0 from 151.6 on.
+  The left hand hangs before the left thigh (`byday.LEFT`): its fingertips showed between the legs. `left_ways.py f,o,e` measures other ways of the arm, `left_all.py a b` the film's own at every picture, `xr2.py` draws the arm through the body.
+  `lamp_same.py`, `lamp_steps.py` and `lamp_jolt.py` compare with the film before (`person_before2.py`, `byday_before2.py`).
 - `base.py` takes `byday.py` from `farm-day` at once: other working copies have an older one, and `gripper.py` looks there first (half an hour lost to a hand that was right all the time).
 
 The scripts are in `dev/day/` (in git: `film/sims/person/day/`), all without Blender, a few seconds each: `plan.py` (a sketch of any seconds in the film's own camera), `check.py` (speeds, stretch, slipping feet), `clear.py`

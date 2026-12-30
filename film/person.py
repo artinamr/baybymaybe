@@ -1646,8 +1646,17 @@ def walked(t):
     return PACE * GATHER * (x ** 3 - x ** 4 / 2 if x < 1 else x - 0.5)
 
 
+UNDER = {"hands": 88.9, "head": 80.5}      # from here on (film time) the skin under the clothes is drawn in a little (slim): forearm, neck (it came through beside the collar as they let go); before, nothing of it is ever seen
+
+
 def act(t):
     """Everything the person does, from the first frame to the last; t is the film's time in seconds."""
+    p = _act(t)
+    p.cloth = [*p.cloth, *(("under " + n, 1.0, 0.0) for n, a in UNDER.items() if t >= a)]
+    return p
+
+
+def _act(t):
     import byday
     import timeline as TM
 
@@ -1697,9 +1706,9 @@ EVEN_TO = 150.9, 151.6      # so long the seat and the elbow are drawn even; the
 
 
 def evened(t):
-    """At the lamp the seat of the trousers and the fold at the right elbow are drawn even (Folds.seat, Folds._ironed, slim); how far, at film time t."""
+    """At the lamp the seat of the trousers and the fold at the right elbow are drawn even (Folds.seat, Folds._ironed); how far, at film time t."""
     k = smooth(t, *EVEN_TO[::-1])
-    return [("seat", k, 0.0), ("crook", k, 0.0), ("under", k, 0.0)] if k > 0 else []
+    return [("seat", k, 0.0), ("crook", k, 0.0)] if k > 0 else []
 
 
 def _sway(t):
@@ -1753,7 +1762,7 @@ def shapes(P, folds):
             u = np.cross(x[n[:, 0]] - x[n[:, 1]], x[n[:, 2]] - x[n[:, 3]])
             out[name] = x[q["J"]] + u / np.linalg.norm(u, axis=1, keepdims=True) * q["O"][:, None]
         else:
-            v = folds.at(P.cloth, q["V"]) if name == "cloth" else slim(q["V"], P.cloth) if name == "hands" else q["V"]
+            v = folds.at(P.cloth, q["V"]) if name == "cloth" else slim(name, q["V"], P.cloth)
             out[name] = carry(blend(d, q["I"], q["W"]), v)
         if name == "cloth":
             k = sum(x for n, x, _ in P.cloth if n == "seat")
@@ -1764,25 +1773,37 @@ def shapes(P, folds):
     return out
 
 
-_slim = []
+_slim = {}
 
 
-def slim(V, cloth):
+def slim(name, V, cloth):
     """
-    The skin of the right forearm where sleeve and cuff cover it, drawn in a little: an elbow that is ironed lies nearer to the
-    arm than its folds did, and the skin came through it. (For poses whose folds have ("under", k, 0) in them.)
+    The skin that is under the clothes, drawn in a little, so that it never comes through them: the right forearm under sleeve and
+    cuff (an elbow that is ironed lies nearer to the arm than its folds did), and the foot of the neck under collar and jumper.
+    (For poses whose folds have ("under hands", k, 0) or ("under head", k, 0) in them; V: that part at rest.)
     """
-    k = sum(x for n, x, _ in cloth if n == "under")
-    if k <= 1e-4:
+    k = sum(x for n, x, _ in cloth if n == "under " + name)
+    if k <= 1e-4 or name not in SLIM:
         return V
-    if not _slim:
-        g = rig()
-        a, e = g.H("fore1_r"), g.H("hand_r") - g.H("fore1_r")
-        along = (V - a) @ e / (e @ e)
-        off = V - a - along[:, None] * e
-        u = np.clip((SLIM[2] - along) / (SLIM[2] - SLIM[1]), 0, 1) * (V[:, 0] > 0)
-        _slim.append(off / np.maximum(np.linalg.norm(off, axis=1), 1e-6)[:, None] * (SLIM[0] * u * u * (3 - 2 * u))[:, None])
-    return V - k * _slim[0]
+    if name not in _slim:
+        by, none, all_ = SLIM[name]
+        if name == "hands":
+            g = rig()
+            a, e = g.H("fore1_r"), g.H("hand_r") - g.H("fore1_r")
+            at = np.where(V[:, 0] > 0, (V - a) @ e / (e @ e), 9.0)          # (how far down the forearm)
+            out = V - a - at[:, None] * e
+        else:
+            c, F = figure()["collar"]["V"], figure()["head"]["F"]
+            turn = lambda v: np.arctan2(v[:, 0] - c[:, 0].mean(), v[:, 1] - c[:, 1].mean())
+            x = np.linspace(-math.pi, math.pi, 49)
+            edge = [c[np.cos(turn(c) - r) > 0.99][:, 2].max() for r in x]
+            at = V[:, 2] - np.interp(turn(V), x, edge)                       # (how far above the collar's upper edge)
+            out = np.zeros_like(V)
+            for j in range(4):
+                np.add.at(out, F[:, j], np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]]))
+        u = np.clip((none - at) / (none - all_), 0, 1)
+        _slim[name] = out / np.maximum(np.linalg.norm(out, axis=1), 1e-9)[:, None] * (by * u * u * (3 - 2 * u))[:, None]
+    return V - k * _slim[name]
 
 
 def cuffs_down(cloth):
@@ -1933,7 +1954,8 @@ IRON_LEFT = 0.014      # how much the folds there keep of themselves (0.03: more
 # where the elbow's fold is ironed: from here on down the upper arm, down to here on the forearm (parts of each), how far round it
 ELBOW_AT = {"elbow": ((0.50, 0.80), (0.32, 0.07), (-0.7, 0.0)), "crook": ((0.50, 0.80), (0.22, -0.03), (-0.7, 0.0))}
 SEAT_LEFT = 0.10            # how much of its own shape the seat keeps where it is drawn even (Folds.seat)
-SLIM = 0.012, 0.42, 0.54    # metres the covered skin of the right forearm is drawn in (slim); so far down the forearm all of it, and to here nothing (it is in sight from 0.55 on)
+# how far the covered skin is drawn in (slim), in metres; where nothing of it, where all: of the forearm's length from the elbow (it is in sight from 0.55 on); metres above the collar's upper edge
+SLIM = {"hands": (0.012, 0.54, 0.42), "head": (0.012, -0.012, -0.022)}
 
 # the lamp and the walk on their own (not through act) borrow the folds of the film's own ending
 FOLD = {"lamp": lambda x: ("end", LAMP_AT - PRESS + x * LAMP_TIME), "walk0": lambda x: ("end", _when(x * WALK0)), "walk": lambda x: ("end", _when(WALK0 + 2 * STEP * (1 + x)))}
