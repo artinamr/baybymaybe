@@ -1,6 +1,6 @@
 # The things of D, all of E, and the reply at six (branch farm/line)
 
-What each part is, which seconds are different, which times moved, what is not certain. Pictures: `C:/Nerodyn/story-film/farm/li3` to `li7`.
+What each part is, which seconds are different, which times moved, what is not certain. Pictures: `C:/Nerodyn/story-film/farm/li3` to `li6`, and `li8` (`li7` was called off before it was drawn).
 
 ## Before 107 s
 - 99.24 to 99.60: the phone's page is blank with the grey spinner, button and all; at 99.60 the whole page is there at once (`B["page"]`).
@@ -16,7 +16,8 @@ What each part is, which seconds are different, which times moved, what is not c
 ## E, 130.6 to 143.2: Sam's deck and the year (`film/deck.py`, `film/tree.py`, camera keys 132.5 to 144.6)
 - Five metres by four of new cedar round the jacaranda, one step high: every board sawn from a log of its own, two screws at each joist, an eight-sided trimmer, a bench behind the trunk. Dry and satin. It is there from 110.0 to 143.6 and is never seen to come or go; before that the tree stands in its round bed as it did.
 - The second bubble (`say2`) has its point on the right now, over Sam's tile, and is turned 10 degrees to the lens (from 110.0, out of the picture).
-- 135.0 to 135.7 the five stars turn back to white, and are gone when the bubble is seen again (138.8).
+- 134.90 to 135.24 the five stars go away with their words, by the same wipe, holes and all; the bubble is empty until 139.85. (They no longer turn back to white: if the sound has a turn there, it goes.) For that third of a second two bubbles stand in the same place, one with stars and one without, each cut off where the wipe is (`half` in newline.py).
+- The thick limb that was sawn off right of the bubble goes on: in its own bark up into the crown, with the branch that grew there before, turned away from the bubble (`film/sims/tree/limb.py` -> `film/data/limb.npz`; tree.npz is as it was). It is there with the deck, 110.0 to 143.6, never seen to come or go; the other small saw cuts are as dark as the bark in that time.
 - The year on the boards: 135.1 to 136.2 flowers fall, a few stay lying; 137.0 to 138.3 a wind along the boards takes them; 137.6 to 138.3 gold leaves fall, from 138.9 the wind takes those; the wood bleaches slowly. 138.7 to 139.6 it flowers again.
 - 139.85 "One year on", 140.3 the one answer under it ("Yes, Wed 2pm"), 141.05 touched, 141.10 to 142.40 the oil runs along the boards: warmer and a little darker, not wet. Sam's tile says "Booked again".
 - Camera: both rests (133.5 and 141.5) from the same place; in between forward and down to the deck, almost without turning, and back.

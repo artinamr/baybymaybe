@@ -27,16 +27,6 @@ ON = 98.6                   # it stands there from here on (first in the picture
 TEXD = os.path.join(HERE, "..", "assets", "models", "jacaranda_tree", "textures")
 FLOOR = NL.FLOOR
 BED_R, BED_H = 1.36, 0.17   # the round bed it stands in, until Sam's deck is built round it (deck.py): outer radius, height over the floor
-REST = (17.05, -3.91)       # where the lens rests before it on Sam's deck (camera.py, 133.5 and 141.5)
-
-
-def beyond(P, deg):
-    """
-    What of its crown reaches out behind the line, further to the left than `deg` from where the lens rests: from the time of
-    the deck on it is gone (cut behind the speech bubble's edge, where nobody sees the cut), and the words beside the bubble
-    stand before the plain wall.
-    """
-    return (P[:, 1] > 6.4) & (np.degrees(np.arctan2(P[:, 0] - REST[0], P[:, 1] - REST[1])) < deg)
 
 
 def step(x, a, b):
@@ -328,11 +318,11 @@ def bark_mat(part):
     return m.done()
 
 
-def cut_mat():
+def cut_mat(name="bark.cut", light=1.0):
     """Where a limb was taken off, years ago: weathered as dark as the bark."""
-    m = L.Mat("bark.cut")
+    m = L.Mat(name)
     n = m.noise(16, 5, 0.6)
-    k = L.K("bark.val", 2.50) / 1.25
+    k = L.K("bark.val", 2.50) / 1.25 * light
     m.bsdf(m.mix(n, (0.055 * k, 0.043 * k, 0.033 * k), (0.125 * k, 0.100 * k, 0.078 * k)), 0.85, spec=0.2)
     return m.done()
 
@@ -372,44 +362,74 @@ class Tree:
             if len(F):
                 o = L.obj("tree." + k, L.mesh_from("tree." + k, V, F, uvs=UV[F.ravel()], mats=(mats[k],), smooth=k != "cut"), c)
                 o.parent = e
-                if k == "branch":
-                    G = F[~beyond(V[F].mean(1) + self.at, 36.2)]
-                    q = L.obj("tree.branch.less", L.mesh_from("tree.branch.less", V, G, uvs=UV[G.ravel()], mats=(mats[k],), smooth=True), c)
-                    q.parent = e
-                    self.limbs = (o, q)
+        # From the time of Sam's deck on (nothing before 107 s may change): the thick limb that was sawn off beside the bubble goes
+        # on, up into the crown, with its own branch on it (sims/tree/limb.py), and the small saw cuts are as dark as the bark.
+        self.sawn, self.later = o, []
+        Y = np.load(os.path.join(HERE, "data", "limb.npz"))
+        for k, m, uv in (("limb", "trunk", Y["limbC"]), ("wood", "branch", Y["woodUV"][Y["woodF"].ravel()])):
+            self.later.append(L.obj("tree." + k, L.mesh_from("tree." + k, Y[k + "V"], Y[k + "F"], uvs=uv * [1, -1] + [0, 1], mats=(mats[m],)), c))
+        V, F = Z["cutV"], Z["cutF"]
+        F = F[np.linalg.norm(V[F].mean(1) - np.array([26.13 - self.at[0], 2.81 - self.at[1], 5.505]), axis=1) > 0.35]
+        self.later.append(L.obj("tree.cut.later", L.mesh_from("tree.cut.later", V, F, mats=(cut_mat("bark.cut.later", 0.42),), smooth=False), c))
+        for o in self.later:
+            o.parent = e
         foot, way, flat = (Z[k].astype(float) for k in ("foot", "way", "flat"))
         self.foot = foot
         n = len(foot)
         self.off = Z["off"] if "off" in Z else np.zeros(n, bool)      # (sims/tree/trim.py: places whose limb is gone; they keep their numbers)
-        self.gone = beyond(foot + self.at, 35.3 + 3.7 * np.random.default_rng(15).random(n))
+        self.petal, self.leaf = petal_mat(), leaf_mat()
+        self.panicles, self.leaves = [panicle(40 + k, self.petal) for k in range(3)], [frond(60 + k, self.leaf) for k in range(2)]
+        self.heads, self.fronds = [], []
         rng = np.random.default_rng(12)
+        self.w, self.has = self.grow(rng, foot, way, flat, self.off)
+        # Twice: what lies round the tree in its bed, as it has been from the start (until 107 s this is drawn already:
+        # not one flower of it may move), and everything that comes down on the deck.
+        self.falls(rng, False)
+        self.bed(rng)
+        self.deck = DK.Deck()
+        self.falls(np.random.default_rng(13), True)
+        foot, way, flat = (Y[k].astype(float) for k in ("foot", "way", "flat"))
+        self.grow(np.random.default_rng(16), foot, way, flat, np.zeros(len(foot), bool), ".later")
+        self.pose(100.0)
+
+    # ------------------------------------------------------------------
+    def grow(self, rng, foot, way, flat, off, tag=""):
+        """
+        The flowers and leaves of these places. Each has its own delay in every season, 0..1 (that is given back, with
+        which of them flower). `tag`: more of them, by the same rules and measures, for the time of the deck only.
+        """
+        c, e, n = self.c, self.e, len(foot)
         # --- a place's own delay in every season: from the outside and the top in, and from the left over to the right
         out = foot - np.array([0, 0, 5.0])
         far = np.linalg.norm(out * [1, 1, 1.15], axis=1)
-        far = np.clip(far / np.percentile(far, 98), 0, 1)
-        side = (foot[:, 0] - foot[:, 0].min()) / np.ptp(foot[:, 0])
+        if not tag:
+            self.span = [np.percentile(far, 98), foot[:, 0].min(), np.ptp(foot[:, 0])]
+        far = np.clip(far / self.span[0], 0, 1)
+        side = (foot[:, 0] - self.span[1]) / self.span[2]
         rnd = rng.random(n)
-        self.w = np.clip(0.42 * (1 - far) + 0.34 * side + 0.24 * rnd, 0, 1)
-        self.w = (self.w - self.w.min()) / np.ptp(self.w)
+        w = np.clip(0.42 * (1 - far) + 0.34 * side + 0.24 * rnd, 0, 1)
+        if not tag:
+            self.span += [w.min(), np.ptp(w)]
+        w = np.clip((w - self.span[3]) / self.span[4], 0, 1)
         o = out / (np.linalg.norm(out, axis=1, keepdims=True) + 1e-9)
         wn = way / (np.linalg.norm(way, axis=1, keepdims=True) + 1e-9)
 
         # --- in flower
-        self.petal, self.leaf = petal_mat(), leaf_mat()
-        patch = np.sin(foot @ (rng.normal(size=(3, 9)) * 1.5) + rng.random(9) * 6.283).sum(1) / 2.1
-        self.has = rng.random(n) < np.clip(L.K("tree.full", 0.74) + 0.10 * patch, 0.3, 1.0)
+        if not tag:
+            self.waves = rng.normal(size=(3, 9)) * 1.5, rng.random(9) * 6.283
+        patch = np.sin(foot @ self.waves[0] + self.waves[1]).sum(1) / 2.1
+        has = rng.random(n) < np.clip(L.K("tree.full", 0.74) + 0.10 * patch, 0.3, 1.0)
         kind = rng.integers(0, 3, n)
         d = 0.28 * wn + 0.42 * o + np.array([0, 0, 0.72]) + rng.normal(size=(n, 3)) * 0.20
         Q = quats(_basis(d, rng.random(n) * 6.283))
         tone = np.clip(0.5 + 0.20 * patch + rng.normal(size=n) * 0.17, 0, 1)
-        size = L.K("tree.head", 1.12) * (0.78 + 0.50 * rng.random(n)) * ~self.off
-        self.heads = []
+        size = L.K("tree.head", 1.12) * (0.78 + 0.50 * rng.random(n)) * ~off
         for k in range(3):
-            i = np.nonzero(self.has & (kind == k))[0]
-            cp = L.Copies(f"tree.heads{k}", panicle(40 + k, self.petal), len(i), c)
+            i = np.nonzero(has & (kind == k))[0]
+            cp = L.Copies(f"tree.heads{k}{tag}", self.panicles[k], len(i), c)
             cp.ob.parent = e
             cp.set(pos=foot[i] + 0.25 * way[i], rot=Q[i], tone=tone[i], id=rng.random(len(i)), size=np.repeat(size[i, None], 3, 1))
-            self.heads.append((cp, i, size[i]))
+            self.heads.append((cp, w[i], size[i], bool(tag)))
 
         # --- in leaf
         up = np.where(flat[:, 2:3] < 0, -flat, flat) + np.array([0, 0, 0.55])
@@ -419,21 +439,14 @@ class Tree:
         Y /= np.linalg.norm(Y, axis=1, keepdims=True) + 1e-9
         Q = quats(np.stack([X, Y, np.cross(X, Y)], -1))
         lk = rng.integers(0, 2, n)
-        self.lsize = np.clip(np.linalg.norm(way, axis=1), 0.17, 0.40) * L.K("tree.leaf", 0.86) * ~self.off
-        self.fronds = []
+        lsize = np.clip(np.linalg.norm(way, axis=1), 0.17, 0.40) * L.K("tree.leaf", 0.86) * ~off
         for k in range(2):
             i = np.nonzero(lk == k)[0]
-            cp = L.Copies(f"tree.fronds{k}", frond(60 + k, self.leaf), len(i), c)
+            cp = L.Copies(f"tree.fronds{k}{tag}", self.leaves[k], len(i), c)
             cp.ob.parent = e
             cp.set(pos=foot[i], rot=Q[i], id=rng.random(len(i)), size=np.zeros((len(i), 3)))
-            self.fronds.append((cp, i, rng.random(len(i))))
-        # Twice: what lies round the tree in its bed, as it has been from the start (until 107 s this is drawn already:
-        # not one flower of it may move), and everything that comes down on the deck.
-        self.falls(rng, False)
-        self.bed(rng)
-        self.deck = DK.Deck()
-        self.falls(np.random.default_rng(13), True)
-        self.pose(100.0)
+            self.fronds.append((cp, w[i], rng.random(len(i)), lsize[i], bool(tag)))
+        return w, has
 
     # ------------------------------------------------------------------
     def bed(self, rng):
@@ -497,8 +510,7 @@ class Tree:
             A.append(a[ok]), B.append(b[ok]), I.append(i[ok])
         A, B, I = np.concatenate(A)[:n], np.concatenate(B)[:n], np.concatenate(I)[:n]
         # (Out of a limb that is gone nothing falls: those take the way of another.)
-        bare = self.off[I] | (self.gone[I] if deck else False)
-        no, yes = np.flatnonzero(bare), np.flatnonzero(~bare)
+        no, yes = np.flatnonzero(self.off[I]), np.flatnonzero(~self.off[I])
         k = yes[np.arange(len(no)) * 7919 % len(yes)]
         A[no], B[no], I[no] = A[k], B[k], I[k]
         return A, B, I
@@ -554,7 +566,7 @@ class Tree:
                        off=when(0.30 + 0.16 * rng.random(n)))
         k = dict(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
         if deck:
-            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.60, 0.24, 0.15), D=0.40 + 0.052 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.42, rng))
+            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.60, 0.24, 0.20), D=0.40 + 0.052 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.42, rng))
             self.c1 = L.Copies("tree.fall", bloom(1, self.petal), n, c)
             self.c1.set(**k)
         # 2. The gold.
@@ -622,36 +634,33 @@ class Tree:
     def pose(self, t):
         self.deck.pose(t)
         deck = bool(DK.ON <= t < DK.OFF)
-        self.kerb.hide_render = deck
-        self.limbs[0].hide_render, self.limbs[1].hide_render = deck, not deck
+        self.kerb.hide_render = self.sawn.hide_render = deck
+        for o in self.later:
+            o.hide_render = not deck
         u = year(t)
         t = float(when(u)) if L.K("tree.y", None) is not None else float(t)
         # In flower.
-        shown = False
-        for cp, i, s in self.heads:
-            w = self.w[i]
+        for cp, w, s, later in self.heads:
             a = self.u_drop(w)
             b = self.u_back(w)
             k = 1 - step(u, a, a + 0.045)
             v = np.clip((u - b) / 0.075, 0, 1)
             k = k + np.where(v > 0, 1 - (1 - v) ** 2.4 * np.cos(v * 1.4), 0)
-            k = np.where((k < 0.02) | (deck & self.gone[i]), 0, k)
-            on = bool((k > 0).any())
+            k = np.where(k < 0.02, 0, k)
+            on = bool((k > 0).any()) and (deck or not later)
             cp.ob.hide_render = not on
             if on:
                 cp.set(size=np.repeat((s * k)[:, None], 3, 1))
-            shown |= on
         # In leaf.
-        for cp, i, r in self.fronds:
-            w = self.w[i]
+        for cp, w, r, size, later in self.fronds:
             a, b, g = self.u_leaf(w), self.u_gold(w), self.u_turn(w)
             v = np.clip((u - a) / 0.115, 0, 1)
             k = (1 - (1 - v) ** 2.2) * (1 - step(u, b, b + 0.03))
-            k = np.where((k < 0.03) | (deck & self.gone[i]), 0, k)
-            on = bool((k > 0).any())
+            k = np.where(k < 0.03, 0, k)
+            on = bool((k > 0).any()) and (deck or not later)
             cp.ob.hide_render = not on
             if on:
-                cp.set(size=np.repeat((self.lsize[i] * k * (0.88 + 0.30 * r))[:, None], 3, 1), tone=np.clip(0.50 * step(u, a + 0.04, a + 0.20) + 0.50 * step(u, g, g + 0.11) + 0.10 * (r - 0.5), 0, 1))
+                cp.set(size=np.repeat((size * k * (0.88 + 0.30 * r))[:, None], 3, 1), tone=np.clip(0.50 * step(u, a + 0.04, a + 0.20) + 0.50 * step(u, g, g + 0.11) + 0.10 * (r - 0.5), 0, 1))
         # Coming down, and lying.
         for f, cp in ((self.f1, self.c1), (self.f2, self.c2)):
             on = deck and f["t0"].min() < t < f["wind"]["go"].max() + 3.0
