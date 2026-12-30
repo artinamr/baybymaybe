@@ -136,10 +136,11 @@ class Phone:
         l.visible_glossy = False
         self.glow = l.data
         # ... and what it throws on the edge they go over. Without it the one that leaves stands in a stripe of window light or in the
-        # dark between two, as it happens. A long soft strip, narrow across: it finds the front row only, and they fall out of it.
+        # dark between two, as it happens. A long soft strip, narrow across: it finds the front row, is strongest just outside the lip,
+        # where they tip, and half as strong a metre and a half below it: they fall out of the light.
         self.lip, self.lip_w, self.lip_out = None, L.K("lip", 0.0), L.K("lip.out", 24.6)
         if self.lip_w > 0:
-            l = L.light("phone.lip", "AREA", (-24.6, PY_ - 6.35, 6.6), 0.0, (1.0, 0.975, 0.93), 9.0, 0.25, look=(-24.6, PY_ - 3.4, 2.32), coll=c, spread=L.K("lip.wide", 28))
+            l = L.light("phone.lip", "AREA", (-24.6, PY_ - 7.15, 5.6), 0.0, (1.0, 0.975, 0.93), 9.0, 0.25, look=(-24.6, PY_ - 3.75, 1.9), coll=c, spread=36)
             l.visible_camera = l.visible_glossy = False
             self.lip = l
         self.platform(c)
