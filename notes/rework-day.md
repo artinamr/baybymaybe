@@ -27,12 +27,12 @@ which nobody saw at the lamp but the lens is 2.9 m away here); and at the card t
 ## Skin through cloth (added on 30 December, evening)
 
 The ironed elbow let the forearm's skin through the sleeve, at the lamp (up to 340 points of the 2880 picture at 149.0; some of it had been there before the iron) and at the card (131 at 118.0, 17 in the rest at 118.300).
-Counted over the whole light half the foot of the neck came through the jumper as well (731 points at 117.15, about 80 from 144.6 to 145.2, about 100 near 90.0). From 88.9 on both are drawn in by 12 mm where the clothes cover them
-(`person.slim`, `UNDER`, `SLIM`). Now, over all 712 moments from 88.9 to 160.0, a tenth of a second apart: never more than 3 single points. None of the drawn-in skin is ever in sight; every other point of the figure is where it was,
-and before 88.9 everything is the same to the last bit (67 moments). Counting: `poke_all.py a b step`; it also finds the old faults, with the numbers above.
+Counted over the whole light half the foot of the neck came through the jumper as well (731 points at 117.15, about 80 from 144.6 to 145.2, about 100 near 90.0). From 88.9 on (the neck from 80.5, see below) both are drawn in by 12 mm where the clothes cover them
+(`person.slim`, `UNDER`, `SLIM`). Now, over all 712 moments from 88.9 to 160.0, a tenth of a second apart: never more than 3 single points. Of the drawn-in skin at most 7 points are ever in sight (89.9 to 94, from high above, down into the collar); every other point of the figure is where it was,
+and before 80.5 everything is the same to the last bit. Counting: `poke_all.py a b step`; it also finds the old faults, with the numbers above.
 
 The dark half, 0 to 88.8, every tenth: over 100 points only as they let go of the wheel, the foot of the neck beside the collar: 201 and 393 at 80.9 and 81.0 (near x 1055, y 1370), 251, 239 and 153 at 81.7, 81.8 and 81.9 (near x 1163, y 1130);
-none in the rest at 81.400. Left as it is, because the dark half is being drawn. The cure would be one number, `UNDER["head"] = 80.5` (tried: 2 points at most are left), and 80.6 to 82.2 drawn again.
+none in the rest at 81.400. The coordinator took the neck's cure from there on as well: `UNDER["head"] = 80.5` (2 points at most are left).
 
 ## The lamp scene at the film's real size (added on 30 December, evening)
 
@@ -42,6 +42,9 @@ Seen at 2880 wide, three small things drew the eye at 148.2. Changed for the who
 - **The seat of the trousers** is drawn even as at the card and the button (`Folds.seat`).
 - **The left hand.** What shone golden between the legs were its fingertips, from 145.7 to 149.05, lit by the lamp. It now hangs before the left thigh (`byday.LEFT`: the arm 6 degrees further back, 4 further out, the elbow 4 straighter)
   and does not cross the gap any more. In all 435 pictures from 144.5 to 151.7 hand, cuff and sleeve stay 23 points of the 2880 picture (3 cm) or more from the open gap (`left_all.py`), 4 cm from the trousers and 28 cm from the table.
+
+Looked at in the film's own light and size (trial da9: 144.6, 147.1, 148.2, 150.0, 151.0, 151.6, the person's part of the picture): lip, hollow and the golden tips are gone, nothing new draws the eye.
+The sheet, with 148.2 as it was beside it: `C:/Nerodyn/story-film/out/day/lamp-proof.jpg` (`dev/day/lamp_sheet.py da9` lays it again).
 
 `person.evened(t)` says how far: all of it until 150.9, nothing from 151.6 on, before the first foot lifts (151.65); the walk has its own folds. The evening moves the cloth by at most 24 mm at the elbow and 20 mm at the seat, on the way out by 17.
 From one picture to the next no place moves more suddenly than before (`lamp_jolt.py`: change of step at the seat at most 0.91 points against 0.97, at the elbow 2.33 against 2.42; the left hand at most 0.54 m/s against 0.75).
