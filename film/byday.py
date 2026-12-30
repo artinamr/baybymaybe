@@ -65,7 +65,7 @@ class Way:
         self.v, self.tl, self.tr, self.t0, self.t1 = pace, left, right, *brake
         d = np.arange(-0.8, 12.0, 0.005)
         u = np.clip((d - a) / (b - a), 0, 1)
-        yaw = turn * u ** 3 * (u * (6 * u - 15) + 10)
+        yaw = turn * u * u * (3 - 2 * u)
         go = np.stack([-np.sin(np.radians(yaw)), np.cos(np.radians(yaw))], 1)
         s = np.concatenate([[[0.0, 0.0]], np.cumsum((go[1:] + go[:-1]) / 2 * 0.005, 0)])
         s -= np.array([np.interp(0.0, d, s[:, i]) for i in (0, 1)])
@@ -218,11 +218,21 @@ def _touch(S, k, W, R, w=None, row=None, elbow=ELBOW, arc=ARC):
     return f
 
 
-def _laid(S, T, by=0.0, k=None, arc=ARC):
-    """The hand on what stands where the lamp's knob is, or `by` so much beside it, at the lamp's own second T."""
+ARRIVED = 0.42, -2.37, -5.0         # where the pelvis is, and how it is turned, as the hand comes down (in the lamp's scene)
+
+
+def _laid(S, T, by=0.0, k=None, arc=ARC, near=1.0):
+    """
+    The hand on what stands where the lamp's knob is, or `by` so much beside it, at the lamp's own second T. `near` (0..1):
+    while they are still walking up to it the hand is held out before them, as far as it will be from them in the end.
+    """
     if k is None:
         k = smooth(T, PRESS - 1.12, PRESS - 0.05) * smooth(T, PRESS + 1.20, PRESS + 0.28)
     W, R = _on_lamp(T)
+    if near < 1:
+        r = rz(math.radians(S["p"][3] - ARRIVED[2]))
+        out = np.array([*S["p"][:2], 0.0]) + r @ (W + by - [*ARRIVED[:2], 0.0]) - W - by
+        by, R = by + out * (1 - near), mat(slerp(quat(R), quat(r @ R), 1 - near))
     return _touch(S, k, W + by, R, lambda end: _landing() + (end - _landing()) * smooth(T, PRESS - 0.43, LANDED), arc=arc)
 
 
@@ -231,7 +241,7 @@ def _laid(S, T, by=0.0, k=None, arc=ARC):
 # --------------------------------------------------------------------------
 @lru_cache(None)
 def _to_card():
-    return Way(1.12, 1.82, 2.32, (1.80, 2.58), (0.390, -2.325), turn=-58.0, a=0.05, b=1.75)
+    return Way(1.25, 2.33, 2.80, (2.23, 3.03), (0.390, -2.325), turn=-80.0, a=-0.15, b=1.6)
 
 
 def _rise(t):
@@ -263,11 +273,11 @@ def card(t):
     rest = smooth(q, 3.05, 4.2)
     if rest > 0:
         B = _to(B, _stand_state(t - 118.0, ASIDE), rest)
-    w, wx = smooth(T, 1.55, 2.50), smooth(T, 1.50, 2.02)
+    w, wx = smooth(T, 2.05, 3.00), smooth(T, 2.45, 3.25)
     p, b = S["p"], B["p"]
     A = _onto(S, B, w)
     A["p"][:2] = p[0] + (b[0] - 0.390) * wx, p[1] + (b[1] + 2.325) * w
-    if T > 2.36:
+    if T > 2.84:
         A["fr"], A["fl"] = B["fr"], B["fl"]
     away = smooth(t, 118.42, 119.0)                   # (their weight goes back as it comes up before them)
     A["p"] = A["p"] + away * np.array([*(np.array([0.0, -0.062, 0.0]) @ CARD.R)[:2], 0.0, 0.0, -2.0, 0.0])
@@ -275,10 +285,10 @@ def card(t):
     A["nk"] = _see(A, (CARD.here((-6.92, 0.02, 1.74 + _rise(t))), 0.86, 1.0), (CARD.here((-5.2, 0.75, 3.7)), 0.86, smooth(t, 119.0, 119.8)))
     A = _down_to(A, 0.996)
     back, up = _lift(t)
-    k = smooth(T, PRESS - 1.12, PRESS - 0.05) * smooth(t, 119.08, 118.35)
-    f = _laid(A, q, CARD.by + np.array([0.0, -back, 0.0]) @ CARD.R + [0, 0, up], k, np.array(ARC) + ([0, 0, 0.05] if t > CARD.at + 0.3 else 0))        # (up and out of the way of the tray)
+    k = smooth(T, PRESS - 1.02, PRESS - 0.06) * smooth(t, 119.08, 118.35)
+    f = _laid(A, q, CARD.by + np.array([0.0, -back, 0.0]) @ CARD.R + [0, 0, up], k, np.array(ARC) + ([0, 0, 0.05] if t > CARD.at + 0.3 else 0), smooth(T, 2.05, PRESS - 0.04))        # (up and out of the way of the tray)
     card.last = f
-    k = soft(T, 1.55, 2.2)
+    k = soft(T, 1.90, 2.6)
     return CARD.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(q, LAMP_TIME) / LAMP_TIME, k)]))
 
 
@@ -290,7 +300,7 @@ BESIDE = (0.455, -2.270, -22.0)       # where the right foot stands until the la
 
 @lru_cache(None)
 def _to_quote():
-    return Way(1.12, 1.28, 1.77, (1.25, 2.05), (0.385, -2.330), turn=-62.0, a=0.10, b=1.75, to_r=BESIDE)
+    return Way(1.12, 1.28, 1.77, (1.25, 2.05), (0.385, -2.330), turn=62.0, a=0.10, b=1.4, to_r=BESIDE)
 
 
 def _written(t):
