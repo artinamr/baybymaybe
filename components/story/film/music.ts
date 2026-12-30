@@ -513,7 +513,8 @@ const web: Part = {
     ...figure(root, i),
     ...tenor(root),
     ...(top ? line("harp", 0, 1, top, 0.38, { much: 6 }) : []),
-    ...(i % 4 === 2 ? sings("violin", 0, "B5", 8, 0.1, { in: 1.5, out: 2 }) : []),
+    // (As high as the violin will have it that comes after them.)
+    ...(i % 4 === 2 ? sings("violin", 0, "B5", 8, 0.1, { in: 1.5, out: 2, cents: SUNG[11] }) : []),
     // (And round once more the violas have a line of their own in it, on one bow.)
     ...(i > 3 ? sings("violas", 0, ["D4", "E4", "F#4", "D4"][i - 4], 2, 0.16, { out: 0.24, slur: [0, 2, 2, -4][i - 4] }) : []),
   ])),

@@ -290,7 +290,7 @@
   "alike": 0.84,
   "sounds": "D2",
   "was": -0.0,
-  "seconds": 4.472,
+  "seconds": 4.469,
   "loud": -21.0,
   "peak": -11.5
  },
@@ -302,7 +302,7 @@
   "alike": 0.94,
   "sounds": "A2",
   "was": 1.2,
-  "seconds": 4.774,
+  "seconds": 4.769,
   "loud": -21.5,
   "peak": -14.7
  },
@@ -314,7 +314,7 @@
   "alike": 0.99,
   "sounds": "D4",
   "was": 4.0,
-  "seconds": 5.179,
+  "seconds": 5.178,
   "loud": -21.6,
   "peak": -16.9
  },
@@ -591,7 +591,7 @@
   "alike": 0.4,
   "sounds": "F4",
   "was": -0.3,
-  "seconds": 5.291,
+  "seconds": 5.289,
   "loud": -22.9,
   "peak": -13.1
  },
@@ -603,7 +603,7 @@
   "alike": 0.85,
   "sounds": "A4",
   "was": -0.3,
-  "seconds": 4.877,
+  "seconds": 4.88,
   "loud": -22.9,
   "peak": -14.0
  },
@@ -946,7 +946,7 @@
   "alike": 0.74,
   "sounds": "B2",
   "was": -0.7,
-  "seconds": 4.379,
+  "seconds": 4.38,
   "loud": -22.8,
   "peak": -13.3
  },
@@ -958,7 +958,7 @@
   "alike": 0.22,
   "sounds": "D3",
   "was": 0.7,
-  "seconds": 4.269,
+  "seconds": 4.272,
   "loud": -22.9,
   "peak": -13.2
  },
@@ -970,7 +970,7 @@
   "alike": 0.53,
   "sounds": "F3",
   "was": -0.1,
-  "seconds": 5.308,
+  "seconds": 5.309,
   "loud": -22.6,
   "peak": -12.4
  },
@@ -982,7 +982,7 @@
   "alike": 0.58,
   "sounds": "A3",
   "was": -1.6,
-  "seconds": 5.348,
+  "seconds": 5.35,
   "loud": -22.8,
   "peak": -13.8
  },
@@ -1008,7 +1008,7 @@
   "was": 1.2,
   "seconds": 4.567,
   "loud": -22.8,
-  "peak": -13.6
+  "peak": -13.7
  },
  "violin79": {
   "from": [
@@ -1018,7 +1018,7 @@
   "alike": 0.3,
   "sounds": "G5",
   "was": -0.3,
-  "seconds": 5.413,
+  "seconds": 5.414,
   "loud": -22.7,
   "peak": -15.2
  },
@@ -1084,7 +1084,7 @@
   "alike": 0.92,
   "sounds": "E3",
   "was": 0.2,
-  "seconds": 5.382,
+  "seconds": 5.383,
   "loud": -22.9,
   "peak": -15.3
  },
@@ -1108,7 +1108,7 @@
   "alike": 0.63,
   "sounds": "C4",
   "was": 1.1,
-  "seconds": 4.627,
+  "seconds": 4.626,
   "loud": -22.8,
   "peak": -14.9
  },
@@ -1122,7 +1122,7 @@
   "was": 0.5,
   "seconds": 4.347,
   "loud": -22.8,
-  "peak": -14.6
+  "peak": -14.5
  },
  "chime86": {
   "from": [
@@ -1187,7 +1187,7 @@
   "alike": 0.28,
   "sounds": "D3",
   "was": -2.0,
-  "seconds": 4.373,
+  "seconds": 4.377,
   "loud": -22.6,
   "peak": -12.3
  },
@@ -1199,7 +1199,7 @@
   "alike": 0.18,
   "sounds": "A3",
   "was": 0.6,
-  "seconds": 5.102,
+  "seconds": 5.109,
   "loud": -22.4,
   "peak": -10.5
  },
@@ -1211,7 +1211,7 @@
   "alike": 0.17,
   "sounds": "F4",
   "was": -1.4,
-  "seconds": 5.091,
+  "seconds": 5.088,
   "loud": -22.8,
   "peak": -11.4
  },
@@ -1235,7 +1235,7 @@
   "alike": 0.24,
   "sounds": "C5",
   "was": 1.5,
-  "seconds": 4.868,
+  "seconds": 4.873,
   "loud": -22.7,
   "peak": -12.1
  },
@@ -1247,7 +1247,7 @@
   "alike": 0.22,
   "sounds": "E5",
   "was": 1.9,
-  "seconds": 4.689,
+  "seconds": 4.687,
   "loud": -22.8,
   "peak": -12.6
  },
@@ -1343,7 +1343,7 @@
   "alike": 0.99,
   "sounds": "D3",
   "was": -0.7,
-  "seconds": 5.613,
+  "seconds": 5.615,
   "loud": -19.3,
   "peak": -9.7
  },
@@ -1355,7 +1355,7 @@
   "alike": 0.96,
   "sounds": "A3",
   "was": -1.5,
-  "seconds": 5.124,
+  "seconds": 5.126,
   "loud": -19.0,
   "peak": -9.6
  },
@@ -1548,9 +1548,9 @@
   "sounds": "E5",
   "was": 1.9,
   "cut": 0.022,
-  "seconds": 4.879,
+  "seconds": 4.873,
   "loud": -22.7,
-  "peak": -13.1
+  "peak": -13.2
  },
  "violins79": {
   "from": [
@@ -1574,7 +1574,7 @@
   "sounds": "C5",
   "was": -0.6,
   "cut": 0.0,
-  "seconds": 5.52,
+  "seconds": 5.522,
   "loud": -20.7,
   "peak": -10.2
  },
@@ -1589,7 +1589,7 @@
   "cut": 0.026,
   "seconds": 4.4,
   "loud": -22.7,
-  "peak": -14.2
+  "peak": -14.3
  },
  "violins86": {
   "from": [
@@ -1600,9 +1600,9 @@
   "sounds": "D6",
   "was": 4.2,
   "cut": 0.196,
-  "seconds": 4.634,
+  "seconds": 4.633,
   "loud": -22.8,
-  "peak": -13.5
+  "peak": -13.6
  },
  "violas62": {
   "from": [
@@ -1613,7 +1613,7 @@
   "sounds": "D4",
   "was": -1.6,
   "cut": 0.007,
-  "seconds": 5.063,
+  "seconds": 5.062,
   "loud": -22.7,
   "peak": -13.1
  },
@@ -1626,7 +1626,7 @@
   "sounds": "F4",
   "was": -0.5,
   "cut": 0.0,
-  "seconds": 4.721,
+  "seconds": 4.722,
   "loud": -22.0,
   "peak": -11.4
  },
@@ -1639,7 +1639,7 @@
   "sounds": "A4",
   "was": 1.3,
   "cut": 0.0,
-  "seconds": 5.012,
+  "seconds": 5.011,
   "loud": -19.6,
   "peak": -9.8
  },
@@ -1652,7 +1652,7 @@
   "sounds": "D3",
   "was": -0.3,
   "cut": 0.0,
-  "seconds": 5.054,
+  "seconds": 5.053,
   "loud": -20.6,
   "peak": -10.5
  },
@@ -1665,7 +1665,7 @@
   "sounds": "A3",
   "was": -3.5,
   "cut": 0.0,
-  "seconds": 5.385,
+  "seconds": 5.388,
   "loud": -22.0,
   "peak": -12.5
  },
@@ -1678,7 +1678,7 @@
   "sounds": "F3",
   "was": -2.1,
   "cut": 0.0,
-  "seconds": 4.422,
+  "seconds": 4.424,
   "loud": -21.8,
   "peak": -11.2
  },
@@ -1691,7 +1691,7 @@
   "sounds": "C4",
   "was": -4.4,
   "cut": 0.0,
-  "seconds": 5.483,
+  "seconds": 5.482,
   "loud": -22.4,
   "peak": -11.2
  },
@@ -1704,7 +1704,7 @@
   "sounds": "B2",
   "was": 1.8,
   "cut": 0.0,
-  "seconds": 5.01,
+  "seconds": 5.009,
   "loud": -21.9,
   "peak": -10.8
  },
@@ -1717,7 +1717,7 @@
   "sounds": "G2",
   "was": 1.3,
   "cut": 0.0,
-  "seconds": 4.962,
+  "seconds": 4.961,
   "loud": -22.3,
   "peak": -12.0
  },
@@ -1815,7 +1815,7 @@
   "alike": 0.9,
   "sounds": "C5",
   "was": 5.0,
-  "seconds": 5.585,
+  "seconds": 5.583,
   "loud": -23.0,
   "peak": -16.0
  },
@@ -1827,7 +1827,7 @@
   "alike": 0.5,
   "sounds": "E5",
   "was": 9.1,
-  "seconds": 4.89,
+  "seconds": 4.893,
   "loud": -22.4,
   "peak": -13.3
  },
@@ -1839,9 +1839,9 @@
   "alike": 0.6,
   "sounds": "A5",
   "was": -1.9,
-  "seconds": 5.235,
+  "seconds": 5.234,
   "loud": -22.6,
-  "peak": -14.6
+  "peak": -14.7
  },
  "solo84": {
   "from": [
@@ -1851,9 +1851,9 @@
   "alike": 0.69,
   "sounds": "C6",
   "was": -6.8,
-  "seconds": 4.703,
+  "seconds": 4.706,
   "loud": -22.7,
-  "peak": -14.9
+  "peak": -14.8
  },
  "flute72": {
   "from": [

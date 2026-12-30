@@ -10,6 +10,7 @@ The recordings themselves are not in the repository (get.mjs and licence.mjs fet
 import glob
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -18,7 +19,7 @@ from ears import FFMPEG, RATE, db, hz, midi, name, onset, pitch, read, rms
 
 import numpy as np
 
-from cook import bend, even, fades, level, loud, one, quicker, round_and_round, sieve, shelf, tame, tuned
+from cook import bend, even, fades, heard, level, loud, one, quicker, round_and_round, sieve, shelf, tame, tuned
 from recipe import CLIPS, LIB, PACKS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -155,6 +156,12 @@ def cook(c, done):
     # (Where its first turning point is, too, may be looked for: one that comes again most exactly.)
     tries = [round_and_round(y, int((c["a"] + s) * RATE), c["n"], cross=c.get("cross", 0.3), spread=c.get("spread", 0.4)) for s in np.arange(0, c.get("seek", 0) + 0.01, 0.1)]
     y, points, like = max(tries, key=lambda t: t[2])
+    if c["inst"] not in ("bowed", "glass"):
+        # (What goes round is what is heard longest: measured once more there, both ways, and put right by what is left.)
+        seg, f0 = y[points[0] : points[-1]], hz(to)
+        r = f0 / math.sqrt(pitch(seg, f0)[0] * heard(seg, f0, window=0.25))
+        if abs(1200 * math.log2(r)) < 12:
+            y, points = bend(y, r), [round(p_ / r) for p_ in points]
     y = fades(y, max(c.get("ins", 0.004), min(0.04, cut)), 0)
     # (Its loudness is that of the stretch that goes round.)
     g = 10 ** ((REF - loud(y[points[0] : points[-1]], 1.0)) / 20)
