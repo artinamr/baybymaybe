@@ -1,6 +1,6 @@
 """
 The desk lamp's light on its table: how strongly must the table be told to ask for it? (evening.py, "pull"; a trial of 30 December, goes again when it has answered)
-    shot.py -- tool=desktest out=... deal=0/2
+    shot.py -- tool=desktest out=... deal=0/3
 """
 import math
 import os
@@ -25,7 +25,8 @@ os.makedirs(OUT, exist_ok=True)
 i, n = map(int, A.get("deal", "0/1").split("/"))
 # own: as the film is; p5: so many kilowatts pull, for what stands on the table; q5: and for the person; ref: slowly, nothing cut off (pown, pref: the person in the picture too)
 JOBS = ([(148.2, v) for v in ("own", "p3", "p10", "p30", "p100", "ref", "pown", "q3", "q10", "q30", "pref")],
-        [(t, v) for t in (149.7, 145.7) for v in ("own", "p10", "p30", "ref", "pown", "q10", "q30", "pref")])[i % 2]
+        [(t, v) for t in (149.7, 145.7) for v in ("own", "p10", "p30", "ref", "pown", "q10", "q30", "pref")],
+        [(t, v) for t in (149.99, 150.02, 150.035, 150.05, 150.065, 150.08, 150.095, 150.12) for v in ("pown", "q10")])[i % 3]
 t0 = time.time()
 L.reset()
 w = WD.World()
@@ -80,7 +81,7 @@ for t, v in JOBS:
     for o in seen:
         if (o.name in EV_.on_table.objects) != (v[0] == "q"):
             (EV_.on_table.objects.link if v[0] == "q" else EV_.on_table.objects.unlink)(o)
-    k = float(v[1:]) if v[0] in "pq" and v[1:].isdigit() else 0.0
+    k = float(v[1:]) * EV_.lampl.data.energy / 24.0 if v[0] in "pq" and v[1:].isdigit() else 0.0       # (it goes out with the lamp)
     EV_.pull.data.energy, EV_.pull.hide_render = 1000.0 * k, not k
     ref = v in ("ref", "pref")
     x = 1440 if ref else 2880
