@@ -1,9 +1,9 @@
 {
- "id": "ls1",
- "shards": 4,
+ "id": "ck2",
+ "shards": 3,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/list1.txt",
+ "args": "tool=jolts from=88 to=160",
  "most": 2
 }
