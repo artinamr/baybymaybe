@@ -5,44 +5,10 @@
 // usage: node tools/qa/film-units.mjs [public/story/film.json]     (Node 22.15 or later)
 // PASS or FAIL for each; exits 1 on a FAIL.
 import { existsSync, readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { film as state, load, pass, reelOf, root, start, time } from "./film-page.mjs";
 
-// (The site's own modules leave the ending off their imports, and call the project's folder "@". And what scrolls the
-// page is a few lines of its own here: there is no page.)
-const root = new URL("../../", import.meta.url);
-const LENIS = `export default class {
-  scroll = 0; targetScroll = 0; velocity = 0; now = 0; go = null;
-  start() {} stop() {} destroy() {}
-  scrollTo(y, { immediate, duration = 1, easing = (t) => t, onComplete } = {}) {
-    this.targetScroll = y;
-    this.go = immediate ? null : { a: this.scroll, b: y, t0: this.now, ms: duration * 1000, easing, done: onComplete };
-    if (immediate) this.scroll = y;
-  }
-  raf(now) {
-    this.now = now;
-    const { go } = this;
-    if (!go) return;
-    const k = Math.min(1, (now - go.t0) / go.ms);
-    this.scroll = go.a + (go.b - go.a) * go.easing(k);
-    if (k >= 1) { this.go = null; go.done?.(); }
-  }
-}`;
-registerHooks({
-  resolve(name, from, next) {
-    if (name === "lenis") return { url: `data:text/javascript,${encodeURIComponent(LENIS)}`, shortCircuit: true };
-    const to = name.startsWith("@/") ? new URL(name.slice(2), root) : /^\.\.?\//.test(name) && from.parentURL ? new URL(name, from.parentURL) : null;
-    if (to && existsSync(fileURLToPath(to.href + ".ts"))) return { url: to.href + ".ts", shortCircuit: true };
-    return next(name, from);
-  },
-  load(url, about, next) {
-    if (!url.startsWith("file:") || !url.endsWith(".ts")) return next(url, about);
-    const { outputText } = ts.transpileModule(readFileSync(fileURLToPath(url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-    return { format: "module", source: outputText, shortCircuit: true };
-  },
-});
-const film = (m) => import(new URL(`components/story/${m}.ts`, root).href);
+const film = (m) => load(`components/story/${m}.ts`);
 const { Creep, CREEP_REACH, CREEP_WAIT, LEAN, Lean, share } = await film("film/creep");
 const { Camera, noStep } = await film("film/camera");
 const { Curve, road } = await film("film/curve");
@@ -52,10 +18,8 @@ const { COUNTS, SECONDS, at, at: putAt, minuteAt } = await film("film/script");
 const { MEAN, spread } = await film("film/spread");
 const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
 const { Beat, Ride } = await film("film/ride");
-const { Clock } = await film("film/clock");
-const { film: state } = await film("store");
-const { CARDS, CUTS: SHOT, ENDS, FACT_DELAY, FILM_LEN, LETS_GO, LET_GO, RESTS, SPANS, byNight, cardOn, dwellAt, played, said, secondsAt, travelDuration } = await film("timeline");
-const { CHAPTERS, DOOR } = await import(new URL("content/story.ts", root).href);
+const { CARDS, ENDS, FACT_DELAY, FILM_LEN, LETS_GO, LET_GO, RESTS, SPANS, byNight, cardOn, dwellAt, played, said, secondsAt, travelDuration } = await film("timeline");
+const { CHAPTERS, DOOR } = await load("content/story.ts");
 
 let fails = 0;
 const ok = (c, m) => {
@@ -385,11 +349,6 @@ if (doc) {
 }
 
 /* ---- the film going by itself ---- */
-/** A film of this story's length, so many pictures a second. */
-const reelOf = (fps, lead = 4) => new Reel({
-  v: 1, id: "", fps, frames: (160 + lead) * fps + 1, lead: lead * fps, size: [1920, 1080], coded: [1920, 1152], map: [...SPANS.map((s, i) => [s.P0, SHOT[i]]), [FILM_LEN, SHOT[SPANS.length]]],
-  focus: [[0, 0.5, 0.5]], lamp: [[0, 1]], dust: [[0, 1]], parallax: [[0, 1]], creep: [[0, 1]], paper: [29.15, FILM_LEN], streams: [],
-});
 {
   // From one second to another: gently off, a second in a second, gently in, and just as long as the timeline says.
   let jerk = 0, off = 0, late = 0;
@@ -434,23 +393,16 @@ const reelOf = (fps, lead = 4) => new Reel({
   ok(rows.every(([, , n, on, most]) => (n ? on > 0.99 && most <= 0.01 : most === 0)), `by itself it shows whole pictures: ${rows.filter((r) => r[2]).map(([fps, hz, , on]) => `${(on * 100).toFixed(0)}% at ${hz} Hz${fps === 60 ? "" : ` of a film of ${fps}`}`).join(", ")}, going at most ${(Math.max(...rows.map((r) => r[4])) * 100).toFixed(1)}% faster or slower for it; at 50, 75, 90 and 144 Hz it is left alone`);
 }
 {
-  // The page's own clock, without a page: the way in, the opening, Play, and on to the end.
-  const stage = { addEventListener() {}, removeEventListener() {} };
-  globalThis.window = { ...stage, innerWidth: 1440, innerHeight: 900, scrollY: 0 };
-  globalThis.document = { querySelector: () => null };
-  const sim = { now: 5000 };
-  Object.defineProperty(performance, "now", { value: () => sim.now, configurable: true });
+  // The page's own clock on the real Lenis, and a pretended page: the way in, the opening, Play, and on to the end.
+  const sim = time;
   const go = (hz, fps = 60, miss = 0) => {
-    Object.assign(state, { P: 0, Ps: 0, playing: false, scrub: false, wait: 0, started: true, ready: true, reduced: false });
     const reel = reelOf(fps);
-    const clock = new Clock();
-    clock.show(reel);
-    clock.start(stage, true);
+    const clock = start({ held: true, alone: true, fps });
     let seed = 1, way = null;
     const next = () => {
       seed = (seed * 16807) % 2147483647;
       const dt = (1 + (seed / 2147483647 < miss ? 1 + (seed % 2) : 0)) / hz;
-      sim.now += dt * 1000;
+      pass(dt * 1000);
       clock.beat.tick(dt);
       if (way === null) clock.update(Math.min(0.05, dt), sim.now);
       else if ((way += dt * (1 + clock.beat.trim(reel.frame(way)))) >= 0) {

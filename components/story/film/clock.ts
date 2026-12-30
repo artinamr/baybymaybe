@@ -11,6 +11,10 @@ const PULL = 6;
 /** Milliseconds from Play to its setting off; and how gently it goes on by itself out of the open hands. */
 const TAKES = 600;
 const GENTLY = 1200;
+/** The browser has moved the page so far in one frame (screens), and no finger is on it: it was sent there, and the film cuts. */
+const LEAPS = 0.6;
+/** Sent somewhere, it is all but there from here on (screens): a key that is still held down sends it on. */
+const NEARLY = 0.3;
 
 /**
  * THE FILM'S CLOCK. The page scrolls (Lenis smooths the wheel); P is how many
@@ -61,6 +65,9 @@ export class Clock {
   private touching = false;
   private offs: (() => void)[] = [];
   private top = 0;
+  /** The window's size is known; and when the window was last come back to. */
+  private measured = false;
+  private woken = -1e9;
   /** The way in is playing: nothing moves the page. */
   private held = false;
   /** The line on the bar is in a hand. (Once that lets go, the film may still be on its way: `film.scrub`.) */
@@ -105,7 +112,7 @@ export class Clock {
     const lenis = (this.lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false }));
     lenis.stop();
     this.measure();
-    const resize = () => this.measure();
+    const resize = () => this.resized();
     window.addEventListener("resize", resize);
     this.offs.push(() => {
       window.removeEventListener("resize", resize);
@@ -126,27 +133,29 @@ export class Clock {
       this.touching = true;
       touched();
     };
-    const touchEnd = () => {
-      this.touching = false;
+    const touchEnd = (e: TouchEvent) => {
+      this.touching = e.touches.length > 0;
       this.lastInput = performance.now();
     };
     const key = (e: KeyboardEvent) => {
       // (With another key held down they are the browser's: back, find, print.)
-      if (!film.started || this.held || this.P > FILM_LEN + 0.2 || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (!film.started || this.held || e.ctrlKey || e.altKey || e.metaKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.closest("input:not(.st-seek), textarea, select, dialog") || t.isContentEditable)) return;
       const space = e.key === " " && !t?.closest("button, a");
+      const next = ["ArrowDown", "ArrowRight", "PageDown"].includes(e.key) || (space && !e.shiftKey);
+      const prev = ["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key) || (space && e.shiftKey);
+      // Where the film ends the page goes on, and is any page: what leads down it is the browser's. (The way to the start is not.)
+      const over = this.P > FILM_LEN + 0.2 || ((next || e.key === "End") && (this.goal ?? this.P) > FILM_LEN - 0.02);
+      if (over && e.key !== "Home") return;
       if (space && film.playing) {
         e.preventDefault();
         this.halt();
         return;
       }
-      const next = ["ArrowDown", "ArrowRight", "PageDown"].includes(e.key) || space;
-      const prev = ["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key);
       if (next || prev) {
         e.preventDefault();
-        touched();
-        this.step(next ? 1 : -1);
+        if (!(e.repeat && this.sent)) this.step(next ? 1 : -1);
       } else if (e.key === "Home") {
         e.preventDefault();
         touched();
@@ -159,26 +168,41 @@ export class Clock {
         this.toggle();
       }
     };
-    // A drag on the picture scrolls the film (a mouse; touch scrolls natively).
+    // A drag on the picture scrolls the film. (A mouse's: under a finger, or a pen, the browser scrolls by itself, and takes the
+    // pointer away for it.)
     const down = (e: PointerEvent) => {
-      if (e.button !== 0 || this.held) return;
+      if (e.button !== 0 || e.pointerType !== "mouse" || this.held) return;
       this.drag = { y: e.clientY, moved: false };
-      if (e.pointerType === "mouse") stage.setPointerCapture?.(e.pointerId);
+      stage.setPointerCapture?.(e.pointerId);
     };
     const move = (e: PointerEvent) => {
       const d = this.drag;
-      if (!d) return;
+      if (!d || e.pointerType !== "mouse") return;
+      // (Let go of where nobody could hear it.)
+      if (!(e.buttons & 1)) return up();
       const dy = e.clientY - d.y;
       if (Math.abs(dy) > 6) d.moved = true;
-      if (d.moved && e.pointerType === "mouse") {
+      if (d.moved && dy) {
         touched();
-        this.lenis?.scrollTo(this.lenis.targetScroll - dy * 2.2, { immediate: false, lerp: 0.12 });
+        // (It adds up: the page goes as far as the hand does, whatever it has still to go.)
+        this.lenis?.scrollTo(this.lenis.targetScroll - dy * 2.2, { programmatic: false, lerp: 0.12 });
         this.dir = dy < 0 ? 1 : -1;
         d.y = e.clientY;
       }
     };
     const up = () => {
       this.drag = null;
+    };
+    // The browser is about to take the page somewhere itself: to where a link in it leads, to what the Tab key has found.
+    // (Whoever comes back to the window finds the focus where they left it: that is not going anywhere.)
+    const link = (e: MouseEvent) => {
+      if (e.target instanceof Element && e.target.closest("a[href^='#']")) this.yields();
+    };
+    const focus = (e: FocusEvent) => {
+      if (performance.now() - this.woken > 100 && e.target instanceof Element && e.target.closest(".st-end, #transcript, .site-foot")) this.yields();
+    };
+    const woke = () => {
+      this.woken = performance.now();
     };
     window.addEventListener("wheel", wheel, { passive: true });
     window.addEventListener("touchstart", touch, { passive: true });
@@ -188,6 +212,10 @@ export class Clock {
     stage.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.addEventListener("click", link, true);
+    window.addEventListener("focusin", focus);
+    window.addEventListener("focus", woke);
     this.offs.push(() => {
       window.removeEventListener("wheel", wheel);
       window.removeEventListener("touchstart", touch);
@@ -197,6 +225,10 @@ export class Clock {
       stage.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("click", link, true);
+      window.removeEventListener("focusin", focus);
+      window.removeEventListener("focus", woke);
     });
   }
 
@@ -209,6 +241,13 @@ export class Clock {
     this.used = true;
     this.stood = this.goal = null;
     if (film.playing) this.pause();
+  }
+  /** The browser moves the page now. (Whatever still moves it here would bring it back.) */
+  private yields() {
+    if (this.held) return;
+    this.touched();
+    this.lenis?.stop();
+    this.lenis?.start();
   }
 
   /**
@@ -253,10 +292,11 @@ export class Clock {
   }
 
   /** The film's track: where it starts on the page, and how tall a screen is. */
-  measure() {
+  private measure() {
     const vw = window.innerWidth;
     // Keep the height steady while a phone's toolbars come and go.
-    if (vw !== film.vw || Math.abs(window.innerHeight - film.vh) > 120 || !this.top) film.vh = window.innerHeight;
+    if (!this.measured || vw !== film.vw || Math.abs(window.innerHeight - film.vh) > 120) film.vh = window.innerHeight;
+    this.measured = true;
     film.vw = vw;
     const track = document.querySelector<HTMLElement>(".st-track");
     if (track) {
@@ -264,6 +304,19 @@ export class Clock {
       if (track.style.getPropertyValue("--st-vh") !== vh) track.style.setProperty("--st-vh", vh);
       this.top = track.getBoundingClientRect().top + window.scrollY;
     }
+  }
+  /** The window has another size: the film stays where it is; past its end, what the reader has come to does. */
+  private resized() {
+    const { lenis, P } = this;
+    const was = film.vh;
+    this.measure();
+    if (film.vh === was || !lenis || !film.started) return;
+    lenis.resize();
+    lenis.scrollTo(P < FILM_LEN ? this.y(P) : this.y(FILM_LEN) + (P - FILM_LEN) * was, { immediate: true, force: true });
+    if (!this.gliding || this.itself) return;
+    // (On its way: it goes on from here.)
+    this.gliding = false;
+    if (this.goal !== null) this.goto(this.goal);
   }
 
   stop() {
@@ -300,14 +353,15 @@ export class Clock {
     // The page keeps a short lead on the film: scroll on past it and the page
     // is held there, so the film never has a long way to catch up when you
     // stop (a finger on the screen scrolls natively; the lead is kept after).
-    if (lenis && !this.gliding && !film.playing && !this.touching && !film.scrub) {
-      const lead = Math.min(1.0, Math.max(0.12, FILM_LEN - 0.7 - this.Ps));
-      if (this.P > this.Ps + lead) {
-        this.P = this.Ps + lead;
-        lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
-      } else if (this.P < this.Ps - lead) {
-        this.P = this.Ps - lead;
-        lenis.scrollTo(this.y(this.P), { immediate: true, force: true });
+    // Sent somewhere the page is there first, and the film comes after. And
+    // once the film is over the page is free: the offer, the words, the form.
+    if (lenis && !this.gliding && this.goal === null && !film.playing && !this.touching && !film.scrub && this.Ps < FILM_LEN - 0.05) {
+      // (A shorter one towards the end, for there the page's last words lie on the film's last picture. On the way back they may go.)
+      const ahead = Math.min(1, Math.max(0.12, FILM_LEN - 0.7 - this.Ps));
+      const to = Math.min(this.Ps + ahead, Math.max(this.Ps - 1, this.P));
+      if (to !== this.P) {
+        this.P = to;
+        lenis.scrollTo(this.y(to), { immediate: true, force: true });
       }
     }
     this.goes(now);
@@ -318,13 +372,18 @@ export class Clock {
   /** The film goes where the page is scrolled to, with a weight of its own; and once that rests, to the nearest composed frame. */
   private follows(dt: number, now: number) {
     const { lenis } = this;
+    const was = this.P;
     this.P = Math.max(0, ((lenis ? lenis.scroll : window.scrollY) - this.top) / film.vh);
-    if (this.settles && !this.halted && lenis && film.started && !this.gliding && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > 1150 && this.P < FILM_LEN - 0.02) {
+    // (The browser moves the page as well: under a finger, and that says which way; or all at once.)
+    const went = lenis?.isScrolling === "native" ? this.P - was : 0;
+    if (Math.abs(went) > 0.002) this.dir = Math.sign(went);
+    const leapt = Math.abs(went) > LEAPS && !this.touching;
+    if (this.settles && !this.halted && lenis && film.started && !this.gliding && this.goal === null && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > 1150 && this.P < FILM_LEN - 0.02) {
       // At rest (and nothing holds the picture): settle on the nearest composed frame, biased the way you were going.
       const v = Math.abs(lenis.velocity ?? 0);
       if (v < 0.4) {
         const r = this.nearest(this.P, this.dir);
-        if (Math.abs(r - this.P) > 0.004 && Math.abs(r - this.P) < 1.25) {
+        if (Math.abs(r - this.P) > 0.004) {
           this.gliding = true;
           lenis.scrollTo(this.y(r), {
             duration: 0.9 + Math.abs(r - this.P) * 1.2,
@@ -338,8 +397,8 @@ export class Clock {
 
     // It follows no faster than its ceiling; a big jump cuts. (Taken along the line on the bar it neither cuts nor
     // has a ceiling, until it is where the hand is; then that comes down again, gently.)
-    const target = Math.min(this.P, FILM_LEN + 0.5);
-    if (film.reduced || (!film.scrub && Math.abs(target - this.sp.x) > 2.5)) {
+    const target = Math.min(this.P, FILM_LEN);
+    if (film.reduced || leapt || (!film.scrub && Math.abs(target - this.sp.x) > 2.5)) {
       this.sp.x = target;
       this.sp.v = 0;
     } else if (film.scrub) {
@@ -403,9 +462,15 @@ export class Clock {
     return !this.held && !this.gliding && !film.playing && Math.abs(this.P - this.Ps) < 0.002;
   }
 
-  /** Step to the next / previous composed frame. */
+  /** It was sent somewhere, and isn't nearly there yet. */
+  get sent() {
+    return this.goal !== null && Math.abs(this.goal - this.Ps) > NEARLY;
+  }
+
+  /** Step to the next / previous composed frame: from where it was sent, if it is still on its way there (three quick taps are three frames). */
   step(dir: 1 | -1) {
-    const P = this.P;
+    const P = this.goal ?? this.P;
+    this.touched();
     let to = dir > 0 ? FILM_LEN : 0;
     if (dir > 0) {
       for (const r of RESTS) if (r > P + 0.05) {
@@ -419,7 +484,6 @@ export class Clock {
           break;
         }
     }
-    this.dir = dir;
     this.goto(to);
   }
 
@@ -436,13 +500,16 @@ export class Clock {
   }
 
   goto(P: number) {
+    const { lenis } = this;
+    if (!lenis || this.held) return;
     this.pause();
     this.halted = this.opening = this.gripped = film.scrub = false;
     this.ride = null;
-    const lenis = this.lenis;
-    if (!lenis) return;
     this.goal = P;
     const d = Math.abs(P - this.P);
+    if (d > 0.01) this.dir = Math.sign(P - this.P);
+    // (On its way there already: it doesn't set off anew.)
+    const runs = this.sp.v * this.dir > 0.1;
     this.gliding = true;
     if (d > 3) {
       // Far: cut there (the film lands on the new frame at once).
@@ -451,7 +518,7 @@ export class Clock {
     } else
       lenis.scrollTo(this.y(P), {
         duration: Math.min(3.2, 0.9 + d * 1.1),
-        easing: (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
+        easing: runs ? (t: number) => 1 - Math.pow(1 - t, 3) : (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
         force: true,
         onComplete: () => (this.gliding = false),
       });

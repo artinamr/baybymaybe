@@ -178,7 +178,7 @@ export function entry(id: ChapterId): number {
   if (id === "end") return FILM_LEN;
   const s = span(id);
   const c = CARDS.find((k) => k.id === id && k.part === "main");
-  return s.P0 && c ? (RESTS.find((r) => r > c.in + 0.1 && r < c.out) ?? s.P0) : s.P0;
+  return s.P0 && c ? (RESTS.find((r) => r > c.in + 0.05 && r < c.out) ?? s.P0) : s.P0;
 }
 
 /**
