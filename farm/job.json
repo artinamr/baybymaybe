@@ -1,9 +1,9 @@
 {
- "id": "pr2",
- "shards": 4,
+ "id": "pf1",
+ "shards": 7,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=640 spp=8 times=43.4:58.3:0.125 try=cam:2",
+ "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 plan=film/proof.txt",
  "most": 4
 }

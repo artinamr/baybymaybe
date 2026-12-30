@@ -28,6 +28,8 @@ import camera as CAM
 import comp as C
 import lib as L
 
+L.TRY.setdefault("gulf.sea", "0")       # (the water outside the door is worked out anew for every picture: three seconds that nobody needs here)
+
 H = 1 / 120
 DW, DH = 480, 270
 FAR_OFF = 0.8           # metres in a sixtieth of a second: nothing goes so fast (it was put somewhere else)

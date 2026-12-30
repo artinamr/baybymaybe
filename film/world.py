@@ -334,7 +334,12 @@ class World:
     def person_pose(self, t):
         import person as PE
 
-        self.person.pose(PE.act(t) if hasattr(PE, "act") else PE.helm(float(TM.wheel(t))))
+        P = PE.act(t) if hasattr(PE, "act") else PE.helm(float(TM.wheel(t)))
+        if L.K("stand", 0.0):       # (somebody at the tray and at the button, for a look at those: try=stand:1)
+            for t0, q, yaw in ((118.0, NL.CARD, 35.0), (125.55, NL.SEND, 0.0)):
+                if -1.2 < t - t0 < 1.1:
+                    P = PE.at(PE.lamp_off((PE.PRESS + t - t0) / PE.LAMP_TIME), q[0] - PE.SWITCH[0], q[1] - PE.SWITCH[1], yaw, PE.SWITCH[:2])
+        self.person.pose(P)
 
     def sam_pose(self, t):
         import storm as ST

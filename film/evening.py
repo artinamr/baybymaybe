@@ -192,7 +192,7 @@ class Evening:
 
     def look_out(self, t):
         """The sky once, the water for every picture."""
-        if self.seen == t:
+        if self.seen == t or (self.seen is not None and not L.K("gulf.sea", 1.0)):      # (gulf.sea 0: tools that look only at what moves need no new water)
             return
         self.seen = t
 
@@ -235,7 +235,7 @@ class Evening:
         w = ss(t, OPEN[0], OPEN[1] - 0.6)
         self.sun.data.energy = SUN_P * w
         self.fill.data.energy = 1000.0 * d
-        self.skyk.outputs[0].default_value = L.K("gulf", 1.0) * (1.0 + 0.55 * ss(t, 156.5, 160.0))
+        self.skyk.outputs[0].default_value = L.K("gulf", 1.0) * (1.0 + 0.85 * ss(t, 156.5, 160.0))
         if d > 0:
             self.look_out(t)
         return d

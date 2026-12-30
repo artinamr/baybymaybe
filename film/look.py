@@ -30,9 +30,9 @@ def lerp(a, b, k):
 
 
 # After that night the day has to feel like a relief: white is white, the shade is the sky's, the sun is gold.
-_DAY = dict(cev=0.16, ccontrast=1.42, csat=1.10, shade=(0.870, 1.000, 1.105), sun=(0.975, 0.998, 1.030), knee=0.43, white=6.0)
+_DAY = dict(cev=0.00, ccontrast=1.36, csat=1.15, shade=(0.880, 0.978, 1.142), sun=(1.012, 1.0, 0.974), knee=0.50, white=5.5)
 # And at the end of it, with the great door open, the hall sinks into its own dusk and the evening is outside.
-_LATE = dict(cev=-0.50, ccontrast=1.50, csat=1.22, shade=(0.820, 0.975, 1.200), sun=(1.015, 1.0, 0.980), knee=0.55, white=5.0)
+_LATE = dict(cev=-0.38, ccontrast=1.42, csat=1.18, shade=(0.804, 0.966, 1.280), sun=(1.020, 1.0, 0.970), knee=0.58, white=5.0)
 GRADES = {
     "night": dict(ev=1.50, contrast=1.68, sat=1.14, tint=(0.95, 1.0, 1.08), clean=0.0, **_DAY),
     "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, **_DAY),
@@ -61,7 +61,7 @@ def grade_at(t):
     g = grade(s5(t, 88.8, 93.6), night_at(t), s5(t, 150.0, 155.0))
     am = morning(t)
     if am > 0:
-        for k, v in dict(tint=(0.94, 1.0, 1.12), sat=1.03, contrast=1.56, ev=1.60).items():
+        for k, v in dict(tint=(0.900, 1.0, 1.185), sat=1.07, contrast=1.67, ev=1.67).items():
             g[k] = tuple(lerp(a, b, am) for a, b in zip(g[k], v)) if isinstance(v, tuple) else lerp(g[k], v, am)
     g["ev"] += 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))      # (in the eye of it there is only the moon: the lens opens a little)
     return g
@@ -88,7 +88,7 @@ class Rig:
             o.visible_camera = False
             o.visible_glossy = False
         self.panes = None
-        if L.K("panes", 5.0) > 0:
+        if L.K("panes", 0.0) > 0:
             self.panes = panes(c)
         self.world()
 
@@ -419,18 +419,18 @@ def at(t, w):
     r.aim(r.sun, sd)
     r.sun.data.energy = e
     r.sun.data.color = warm
-    disc = L.K("sunang", 0.5) + 4.0 * year_at(t)[1]
+    disc = L.K("sunang", 0.75) + 4.0 * year_at(t)[1]
     r.sun.data.angle = math.radians(disc)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
-    r.sky.data.energy = L.K("sky", 3500.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
+    r.sky.data.energy = L.K("sky", 5400.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     r.sky.visible_glossy = bool(L.K("skygl", 0.0))
     if r.panes is not None:
         if r.panes.light_linking.receiver_collection is None:
             glazed(r.panes)
-        k = L.K("panes", 5.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.82 * late)
+        k = L.K("panes", 0.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.82 * late)
         r.panes.hide_render = k < 1e-3
         r.panes.data.materials[0].node_tree.nodes["on"].outputs[0].default_value = k
     q = day * (1 - dark)

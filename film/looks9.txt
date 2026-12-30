@@ -1,0 +1,10 @@
+times=101 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m1
+times=101 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m2 try=panes:0.9/tile.tilt:0.045/tile.coat:0.55/tile.crough:0.09/bed.k:0.78/door.wood:0/tile.lo:0.716,0.698,0.665/tile.hi:0.818,0.805,0.774
+times=110 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m1
+times=110 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m2 try=panes:0.9/tile.tilt:0.045/tile.coat:0.55/tile.crough:0.09/bed.k:0.78/door.wood:0/tile.lo:0.716,0.698,0.665/tile.hi:0.818,0.805,0.774
+times=148.5 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m1
+times=148.5 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m2 try=panes:0.9/tile.tilt:0.045/tile.coat:0.55/tile.crough:0.09/bed.k:0.78/door.wood:0/tile.lo:0.716,0.698,0.665/tile.hi:0.818,0.805,0.774
+times=155 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m1
+times=155 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m2 try=panes:0.9/tile.tilt:0.045/tile.coat:0.55/tile.crough:0.09/bed.k:0.78/door.wood:0/tile.lo:0.716,0.698,0.665/tile.hi:0.818,0.805,0.774
+times=159.95 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m1
+times=133.5 w=1440 ss=1 spp=14 plates=1 z=1 tag=_m1
