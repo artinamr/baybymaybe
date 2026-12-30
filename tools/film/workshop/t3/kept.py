@@ -17,7 +17,7 @@ def luma(f):
     c = 1920 if "-1920" in f else 2560
     up = "" if c == w else f",zscale=w={w}:h={h}:filter=bicubic:param_a=0:param_b=0.5"
     v = f"select='{sel}',crop={c}:{c * 9 // 16}:0:0{up},format=gray10le"
-    raw = subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-i", f, "-vf", v, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], capture_output=True, creationflags=0x4000).stdout
+    raw = subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-r", "60", "-i", f, "-vf", v, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], capture_output=True, creationflags=0x4000).stdout
     return (np.frombuffer(raw, "<u2").reshape(-1, h, w).astype(np.float32) - 64) / 876
 
 x = np.linspace(0, 1, 1025)

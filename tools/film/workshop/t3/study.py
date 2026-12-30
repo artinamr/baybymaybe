@@ -8,6 +8,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, "C:/Nerodyn/wt/story/tools/film")
 import encode as E
+E.CORES = 3
 FF = "C:/Nerodyn/tools/ffmpeg/ffmpeg-n8.1-latest-win64-gpl-8.1/bin/ffmpeg.exe"
 NO = {"creationflags": 0x4000}
 first, w, codec, qs = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4].split(",")
@@ -21,7 +22,7 @@ B = json.loads(book.read_text()) if book.exists() else {}
 def planes(f, n=None):
     """The brightness of every picture, half size (for the beat)."""
     v = f"crop={w}:{h}:0:0,format=gray10le,scale=960:540:flags=area"
-    raw = subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-i", f, "-vf", v, "-f", "rawvideo", "-"], capture_output=True, **NO).stdout
+    raw = subprocess.run([FF, "-hide_banner", "-loglevel", "error", "-r", "60", "-i", f, "-vf", v, "-fps_mode", "passthrough", "-f", "rawvideo", "-"], capture_output=True, **NO).stdout
     return np.frombuffer(raw, "<u2").reshape(-1, 540, 960).astype(np.float32) / 4
 
 S = None
@@ -43,7 +44,7 @@ for v in sys.argv[5:]:
         out = f"s-{first}-{w}-{codec}-{name}-{q}.{E.SUFFIX[codec]}"
         t = time.time()
         pre = "format=yuv420p10le" if codec != "h264" else E.TO_EIGHT
-        r = subprocess.run([FF, "-y", "-hide_banner", "-loglevel", "error", "-i", src, "-vf", pre, *args, out], capture_output=True, text=True, **NO)
+        r = subprocess.run([FF, "-y", "-hide_banner", "-loglevel", "error", "-r", "60", "-i", src, "-vf", pre, "-fps_mode", "passthrough", *E.held(args), out], capture_output=True, text=True, **NO)
         if r.returncode:
             print(name, q, "FAILED", r.stderr[-400:]); continue
         took = time.time() - t

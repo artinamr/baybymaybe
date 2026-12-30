@@ -5,6 +5,7 @@
 //   FIREFOX=<firefox.exe> (Mozilla's own copy, unpacked anywhere), CHROME=<chrome.exe>
 //   The streams named (default: those the film has) are each asked for by name; and once it chooses for itself.
 // First Chrome says how some places look, then Firefox shows them, one browser at a time. About a minute.
+// (Its gaps say little: without a window Firefox draws a frame every 31 ms, an empty one too.)
 import puppeteer from "puppeteer-core";
 import { existsSync, readdirSync } from "node:fs";
 

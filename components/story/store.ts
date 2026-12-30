@@ -12,6 +12,8 @@ export const film = {
   /** Viewport (stable: a phone's toolbars hiding don't change it). */
   vw: 1440,
   vh: 900,
+  /** How tall the window is right now (`vh` stays as it is while a phone's toolbars come and go). */
+  wh: 900,
   /** 0..1 how ready the film is (its script, the first stretch of footage, the decoder). */
   progress: 0,
   ready: false,

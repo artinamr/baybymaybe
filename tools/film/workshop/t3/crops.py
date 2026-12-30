@@ -31,6 +31,7 @@ for tag in sys.argv[6:]:
             else: hi = m
         inv[i] = lo
     im = im.point([round(255 * v) for v in inv] * 3)
+    if __import__("os").environ.get("SAT"): im = __import__("PIL.ImageEnhance").ImageEnhance.Color(im).enhance(float(__import__("os").environ["SAT"]))
     im = im.resize((w * zoom, h * zoom), Image.NEAREST)
     ImageDraw.Draw(im).text((8, 6), tag, fill=(255, 80, 60))
     tiles.append(im)

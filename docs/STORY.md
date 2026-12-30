@@ -606,6 +606,10 @@ pace, and fails if one falls short).
   graphics card. It says how busy the machine already was; its numbers are
   only fair on a quiet one. `tools/film/standin.py` makes footage that carries
   its own frame numbers, which the check reads off the screen.
+- `node tools/qa/film-firefox.mjs <base>`: Firefox shows Chrome's pictures (its
+  colours put right: `spread.ts` `weak`), moves them, and keeps up.
+- `python tools/film/release-try.py <folder with film.json>`: publishing, on this
+  machine, with all that can be missing or damaged.
 - `node tools/qa/story.mjs <base> [1|2|3|4|5]` uses the page: the door, scroll,
   rests, keys, a part's label, play, the end; no film to be had; reading; the
   window's edge and the line on the bar; a phone.

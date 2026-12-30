@@ -314,6 +314,7 @@ export class Clock {
     if (!this.measured || vw !== film.vw || Math.abs(window.innerHeight - film.vh) > 120) film.vh = window.innerHeight;
     this.measured = true;
     film.vw = vw;
+    film.wh = window.innerHeight;
     const track = document.querySelector<HTMLElement>(".st-track");
     if (track) {
       const vh = `${film.vh}px`;

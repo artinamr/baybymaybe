@@ -83,11 +83,11 @@ export class Dom {
   private onWords(p: { cx: number; cy: number }): boolean {
     const el = this.cards.find((c) => c.on)?.el;
     if (!el) return false;
-    if (this.box?.el !== el || this.box.vw !== film.vw || this.box.vh !== film.vh) this.box = { el, vw: film.vw, vh: film.vh, r: el.getBoundingClientRect() };
+    if (this.box?.el !== el || this.box.vw !== film.vw || this.box.wh !== film.wh) this.box = { el, vw: film.vw, wh: film.wh, r: el.getBoundingClientRect() };
     const { r } = this.box;
     return p.cx > r.left - 16 && p.cx < r.right + 16 && p.cy > r.top - 16 && p.cy < r.bottom + 24;
   }
-  private box: { el: HTMLElement; vw: number; vh: number; r: DOMRect } | null = null;
+  private box: { el: HTMLElement; vw: number; wh: number; r: DOMRect } | null = null;
 
   private set(key: string, v: string | number | boolean, fn: () => void) {
     if (this.last[key] === v) return;
@@ -209,7 +209,7 @@ export class Dom {
       // (Beside the pointer, on the side that has the room for it: inside the window, and clear of the bar.)
       const { cx, cy } = pointer;
       const x = cx + 18 + this.tipW > film.vw - 14 ? cx - 14 - this.tipW : cx + 18;
-      const y = cy + 20 + this.tipH > film.vh - 84 ? cy - 14 - this.tipH : cy + 20;
+      const y = cy + 20 + this.tipH > film.wh - 84 ? cy - 14 - this.tipH : cy + 20;
       const k = this.tipOn ? 0.35 : 1;
       this.tipX += (x - this.tipX) * k;
       this.tipY += (y - this.tipY) * k;

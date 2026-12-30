@@ -4,12 +4,13 @@ import fs from "node:fs";
 const require = createRequire("C:/Nerodyn/wt/story/package.json");
 const puppeteer = require("puppeteer-core");
 const [, , base, secs = "10", query = "&hud=0", how = "wheel"] = process.argv;
-const b = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, protocolTimeout: 600000, args: ["--no-sandbox", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--window-size=1920,1080"], defaultViewport: { width: 1920, height: 1080 } });
+const b = await puppeteer.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, protocolTimeout: 600000, args: ["--no-sandbox", "--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu", "--autoplay-policy=no-user-gesture-required", "--window-size=1920,1080"], defaultViewport: { width: 1920, height: 1080 } });
 try {
   const p = await b.newPage();
   await p.goto(`${base}/story/?at=5.6${query}`, { waitUntil: "domcontentloaded" });
   await p.waitForFunction(() => window.__story?.frames() > 5, { timeout: 60000 });
   await p.evaluate(() => (window.__story.player.ahead = 1e9));
+  if (process.env.SOUND) await p.evaluate(() => document.querySelector(".st-sound").click());
   await new Promise((x) => setTimeout(x, 5000));
   const file = "C:/Nerodyn/story-film/player/shots/trace.json";
   await p.tracing.start({ path: file, categories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "gpu", "viz", "cc", "blink", "v8", "disabled-by-default-v8.gc", "toplevel", "media", "gpu.angle", "blink.user_timing"] });

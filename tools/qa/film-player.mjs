@@ -109,7 +109,8 @@ async function film(page, P = 0.32, more = "") {
       new Promise((r) => {
         p.probe = () => {
           p.probe = null;
-          r(window.__number());
+          // (In a film without numbers a picture can look like one by chance.)
+          r(S.numbered === false ? -1 : window.__number());
         };
       });
     // Nothing in the picture? A numbered film says so by its numbers; in any other, somewhere along five lines
@@ -531,7 +532,8 @@ const run = {
         p.probe = null;
         await window.__sleep(300);
         const n = await window.__seen();
-        out.push({ P, land: land || 4000, full, kinds, blank, off: n < 0 ? 0 : Math.abs(n - S.state().wanted) });
+        const { shown, wanted } = S.state();
+        out.push({ P, land: land || 4000, full, kinds, blank, off: Math.abs((n < 0 ? shown : n) - wanted) });
       }
       return [out, S.state()];
     }, +(env.SEED || 7));
@@ -636,8 +638,9 @@ const run = {
     const went = await until(() => window.__story.state().playing, 0, 9);
     L = await log();
     const start = L.findIndex((l) => l.playing);
-    // (Counted from when it came to stay there: the last turn of the wheel may have gone a little past it.)
-    const stood = L.slice(0, Math.max(0, start)).findLastIndex((l) => Math.abs(l.Ps - at) >= 0.003) + 1;
+    // (Counted from when it came to stay where it set off from: the last turn of the wheel may have gone a little past that,
+    // and a hundredth of a screen beside the frame is on it.)
+    const stood = L.slice(0, Math.max(0, start)).findLastIndex((l) => Math.abs(l.Ps - L[start].Ps) >= 0.003) + 1;
     const s = went ? (L[start].now - off) / 1000 : NaN;
     const stands = went ? (L[start].now - L[stood].now) / 1000 : NaN;
     ok(went && Math.abs(L[start].Ps - at) < 0.01 && s > 2.2 && s < 3.7 && stands > 0.5, `it comes to rest at ${at} and goes on by itself ${s.toFixed(2)} s after the hands went off the wheel, having stood ${stands.toFixed(2)}; the bar says "${await page.evaluate(() => document.querySelector(".st-play")?.textContent?.trim())}"`);
