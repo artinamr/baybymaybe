@@ -356,24 +356,35 @@ class Tree:
         e = self.e = bpy.data.objects.new("tree", None)
         e.location = self.at
         L.link(e, c)
-        mats = dict(trunk=bark_mat("trunk"), branch=bark_mat("branches"), cut=cut_mat())
+        mats, wood = dict(trunk=bark_mat("trunk"), branch=bark_mat("branches"), cut=cut_mat()), {}
         for k in ("trunk", "branch", "cut"):
             V, F, UV = Z[k + "V"], Z[k + "F"], Z[k + "UV"] * [1, -1] + [0, 1]      # (their picture's first row is the top one)
             if len(F):
-                o = L.obj("tree." + k, L.mesh_from("tree." + k, V, F, uvs=UV[F.ravel()], mats=(mats[k],), smooth=k != "cut"), c)
+                o = wood[k] = L.obj("tree." + k, L.mesh_from("tree." + k, V, F, uvs=UV[F.ravel()], mats=(mats[k],), smooth=k != "cut"), c)
                 o.parent = e
         # From the time of Sam's deck on (nothing before 107 s may change): the thick limb that was sawn off beside the bubble goes
         # on, up into the crown, with its own branch on it (sims/tree/limb.py), and the small saw cuts are as dark as the bark.
-        self.sawn, self.later = o, []
+        self.until, self.later = [wood["cut"], wood["branch"]], []
         Y = np.load(os.path.join(HERE, "data", "limb.npz"))
         for k, m, uv in (("limb", "trunk", Y["limbC"]), ("wood", "branch", Y["woodUV"][Y["woodF"].ravel()])):
             self.later.append(L.obj("tree." + k, L.mesh_from("tree." + k, Y[k + "V"], Y[k + "F"], uvs=uv * [1, -1] + [0, 1], mats=(mats[m],)), c))
         V, F = Z["cutV"], Z["cutF"]
         F = F[np.linalg.norm(V[F].mean(1) - np.array([26.13 - self.at[0], 2.81 - self.at[1], 5.505]), axis=1) > 0.35]
         self.later.append(L.obj("tree.cut.later", L.mesh_from("tree.cut.later", V, F, mats=(cut_mat("bark.cut.later", 0.42),), smooth=False), c))
+        # And the long low branch on the far side, whose loose end showed left of the bubble, just where the words stand, is not
+        # seen any more (sims/tree/aside.py). It is all still there, wood, flowers and leaves, and so is its shade on the floor.
+        X = np.load(os.path.join(HERE, "data", "aside.npz"))
+        V, F, UV = Z["branchV"], Z["branchF"], Z["branchUV"] * [1, -1] + [0, 1]
+        aside = np.unpackbits(X["faces"], count=len(F)).astype(bool)
+        for k, f in (("later", F[~aside]), ("aside", F[aside])):
+            q, f = np.unique(f, return_inverse=True)
+            self.later.append(L.obj("tree.branch." + k, L.mesh_from("tree.branch." + k, V[q], f.reshape(-1, 3), uvs=UV[q][f.ravel()], mats=(mats["branch"],)), c))
+        self.unseen(self.later[-1])
         for o in self.later:
             o.parent = e
         foot, way, flat = (Z[k].astype(float) for k in ("foot", "way", "flat"))
+        self.aside, self.instead = np.zeros(len(foot), bool), np.arange(len(foot))
+        self.aside[X["places"]], self.instead[X["places"]] = True, X["instead"]
         self.foot = foot
         n = len(foot)
         self.off = Z["off"] if "off" in Z else np.zeros(n, bool)      # (sims/tree/trim.py: places whose limb is gone; they keep their numbers)
@@ -393,12 +404,36 @@ class Tree:
         self.pose(100.0)
 
     # ------------------------------------------------------------------
+    @staticmethod
+    def unseen(o):
+        """The lens does not see it, nor in anything that mirrors; the light does."""
+        o.visible_camera = o.visible_glossy = o.visible_transmission = False
+
+    def cloud(self, name, mesh, tag, aside, **k):
+        """
+        Copies of one shape. While the deck is there those of the branch that is not seen (`aside`) are left out of it and
+        stand in a cloud of their own. For each cloud: the copies, which ones they are, which of them are left out then,
+        and whether it is there with the deck only.
+        """
+        out = []
+        for part, j in ((tag, np.arange(len(aside))), (".aside", np.flatnonzero(aside))):
+            if len(j):
+                cp = L.Copies(name + part, mesh, len(j), self.c)
+                cp.ob.parent = self.e
+                cp.set(**{a: v[j] for a, v in k.items()})
+                if part == ".aside":
+                    self.unseen(cp.ob)
+                    self.unseen(cp.src)
+                out.append((cp, j, aside[j] & (part != ".aside"), bool(part)))
+        return out
+
     def grow(self, rng, foot, way, flat, off, tag=""):
         """
         The flowers and leaves of these places. Each has its own delay in every season, 0..1 (that is given back, with
         which of them flower). `tag`: more of them, by the same rules and measures, for the time of the deck only.
         """
-        c, e, n = self.c, self.e, len(foot)
+        n = len(foot)
+        aside = np.zeros(n, bool) if tag else self.aside
         # --- a place's own delay in every season: from the outside and the top in, and from the left over to the right
         out = foot - np.array([0, 0, 5.0])
         far = np.linalg.norm(out * [1, 1, 1.15], axis=1)
@@ -426,10 +461,8 @@ class Tree:
         size = L.K("tree.head", 1.12) * (0.78 + 0.50 * rng.random(n)) * ~off
         for k in range(3):
             i = np.nonzero(has & (kind == k))[0]
-            cp = L.Copies(f"tree.heads{k}{tag}", self.panicles[k], len(i), c)
-            cp.ob.parent = e
-            cp.set(pos=foot[i] + 0.25 * way[i], rot=Q[i], tone=tone[i], id=rng.random(len(i)), size=np.repeat(size[i, None], 3, 1))
-            self.heads.append((cp, w[i], size[i], bool(tag)))
+            for cp, j, gone, later in self.cloud(f"tree.heads{k}", self.panicles[k], tag, aside[i], pos=foot[i] + 0.25 * way[i], rot=Q[i], tone=tone[i], id=rng.random(len(i)), size=np.repeat(size[i, None], 3, 1)):
+                self.heads.append((cp, w[i[j]], size[i[j]], gone, later))
 
         # --- in leaf
         up = np.where(flat[:, 2:3] < 0, -flat, flat) + np.array([0, 0, 0.55])
@@ -442,10 +475,10 @@ class Tree:
         lsize = np.clip(np.linalg.norm(way, axis=1), 0.17, 0.40) * L.K("tree.leaf", 0.86) * ~off
         for k in range(2):
             i = np.nonzero(lk == k)[0]
-            cp = L.Copies(f"tree.fronds{k}{tag}", self.leaves[k], len(i), c)
-            cp.ob.parent = e
-            cp.set(pos=foot[i], rot=Q[i], id=rng.random(len(i)), size=np.zeros((len(i), 3)))
-            self.fronds.append((cp, w[i], rng.random(len(i)), lsize[i], bool(tag)))
+            both = self.cloud(f"tree.fronds{k}", self.leaves[k], tag, aside[i], pos=foot[i], rot=Q[i], id=rng.random(len(i)), size=np.zeros((len(i), 3)))
+            r = rng.random(len(i))
+            for cp, j, gone, later in both:
+                self.fronds.append((cp, w[i[j]], r[j], lsize[i[j]], gone, later))
         return w, has
 
     # ------------------------------------------------------------------
@@ -513,6 +546,15 @@ class Tree:
         no, yes = np.flatnonzero(self.off[I]), np.flatnonzero(~self.off[I])
         k = yes[np.arange(len(no)) * 7919 % len(yes)]
         A[no], B[no], I[no] = A[k], B[k], I[k]
+        if deck:
+            # (And what would fall out of the branch that is not seen falls from the nearest twig that is, to the same place.)
+            m = np.flatnonzero(self.aside[I])
+            j = self.instead[I[m]]
+            A[m] += self.foot[j] - self.foot[I[m]]
+            I[m] = j
+            m = m[~self.way_free(A[m], B[m])]                        # (the few that would then meet the bubble or the line: as another)
+            k = np.setdiff1d(np.arange(n), m)[:len(m)]
+            A[m], B[m], I[m] = A[k], B[k], I[k]
         return A, B, I
 
     @staticmethod
@@ -634,29 +676,30 @@ class Tree:
     def pose(self, t):
         self.deck.pose(t)
         deck = bool(DK.ON <= t < DK.OFF)
-        self.kerb.hide_render = self.sawn.hide_render = deck
+        for o in (self.kerb, *self.until):
+            o.hide_render = deck
         for o in self.later:
             o.hide_render = not deck
         u = year(t)
         t = float(when(u)) if L.K("tree.y", None) is not None else float(t)
         # In flower.
-        for cp, w, s, later in self.heads:
+        for cp, w, s, gone, later in self.heads:
             a = self.u_drop(w)
             b = self.u_back(w)
             k = 1 - step(u, a, a + 0.045)
             v = np.clip((u - b) / 0.075, 0, 1)
             k = k + np.where(v > 0, 1 - (1 - v) ** 2.4 * np.cos(v * 1.4), 0)
-            k = np.where(k < 0.02, 0, k)
+            k = np.where((k < 0.02) | (gone & deck), 0, k)
             on = bool((k > 0).any()) and (deck or not later)
             cp.ob.hide_render = not on
             if on:
                 cp.set(size=np.repeat((s * k)[:, None], 3, 1))
         # In leaf.
-        for cp, w, r, size, later in self.fronds:
+        for cp, w, r, size, gone, later in self.fronds:
             a, b, g = self.u_leaf(w), self.u_gold(w), self.u_turn(w)
             v = np.clip((u - a) / 0.115, 0, 1)
             k = (1 - (1 - v) ** 2.2) * (1 - step(u, b, b + 0.03))
-            k = np.where(k < 0.03, 0, k)
+            k = np.where((k < 0.03) | (gone & deck), 0, k)
             on = bool((k > 0).any()) and (deck or not later)
             cp.ob.hide_render = not on
             if on:
