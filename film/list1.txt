@@ -1,0 +1,4 @@
+times=101,125.4,133.4,159.93 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_l0 try=list:0
+times=101,125.4,133.4,159.93 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_l1 try=list:1
+times=110,148.2,154.6 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_l0 try=list:0
+times=110,148.2,154.6 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_l1 try=list:1

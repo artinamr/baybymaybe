@@ -1,9 +1,9 @@
 {
- "id": "li9",
- "shards": 1,
+ "id": "ls1",
+ "shards": 4,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/line.txt",
- "most": 1
+ "args": "table=film/list1.txt",
+ "most": 2
 }
