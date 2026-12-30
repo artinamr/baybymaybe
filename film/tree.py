@@ -17,6 +17,7 @@ import os
 import bpy
 import numpy as np
 
+import deck as DK
 import lib as L
 import mats as M
 import newline as NL
@@ -25,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ON = 98.6                   # it stands there from here on (first in the picture at 99.6)
 TEXD = os.path.join(HERE, "..", "assets", "models", "jacaranda_tree", "textures")
 FLOOR = NL.FLOOR
-BED_R, BED_H = 1.36, 0.17   # the round bed it stands in: outer radius, height over the floor
+BED_R, BED_H = 1.36, 0.17   # the round bed it stands in, until Sam's deck is built round it (deck.py): outer radius, height over the floor
 
 
 def step(x, a, b):
@@ -410,8 +411,12 @@ class Tree:
             cp.ob.parent = e
             cp.set(pos=foot[i], rot=Q[i], id=rng.random(len(i)), size=np.zeros((len(i), 3)))
             self.fronds.append((cp, i, rng.random(len(i))))
-        self.falls(rng)
+        # Twice: what lies round the tree in its bed, as it has been from the start (until 107 s this is drawn already:
+        # not one flower of it may move), and everything that comes down on the deck.
+        self.falls(rng, False)
         self.bed(rng)
+        self.deck = DK.Deck()
+        self.falls(np.random.default_rng(13), True)
         self.pose(100.0)
 
     # ------------------------------------------------------------------
@@ -421,7 +426,7 @@ class Tree:
         q = 0.045
         a = np.linspace(0, math.pi / 2, 7)
         prof = [(r, -0.05), (r, h - q)] + [(r - q + q * math.cos(v), h - q + q * math.sin(v)) for v in a[1:]] + [(r - w + q * 0.6 - q * 0.6 * math.sin(v), h - q * 0.6 + q * 0.6 * math.cos(v)) for v in a] + [(r - w, 0.05)]
-        k = L.obj("tree.kerb", L.lathe("tree.kerb", prof, 160, mats=(NL.porcelain("nl.kerb"),)), self.c)
+        k = self.kerb = L.obj("tree.kerb", L.lathe("tree.kerb", prof, 160, mats=(NL.porcelain("nl.kerb"),)), self.c)
         k.location = (self.at[0], self.at[1], FLOOR)
         me = L.lathe("tree.earth", [(1e-3, 0.128), (0.5, 0.124), (r - w + 0.01, 0.110)], 96, mats=(earth_mat(),))
         k = L.obj("tree.earth", me, self.c)
@@ -437,13 +442,18 @@ class Tree:
             cp.set(pos=p, rot=L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), rng.random(n) * 6.283), L.quat_axis(rng.normal(size=(n, 3)), rng.normal(size=n) * 0.35)), id=rng.random(n), size=np.repeat(s[:, None], 3, 1))
 
     # ------------------------------------------------------------------
-    def floor_z(self, P):
-        """How high the ground is at (x, y): the floor, the kerb, the gravel; or -1 where nothing may lie."""
+    def floor_z(self, P, deck):
+        """How high the ground is at (x, y): the floor, the boards of the deck, its bench, the gravel round the trunk; or -1 where nothing may lie. (Without the deck: the floor, the kerb, the gravel.)"""
         x, y = P[:, 0], P[:, 1]
         r = np.hypot(x - self.at[0], y - self.at[1])
         z = np.full(len(P), FLOOR + 0.010)
-        z = np.where(r < BED_R - 0.15, FLOOR + 0.150, z)
-        z = np.where((r >= BED_R - 0.17) & (r < BED_R + 0.02), -1.0, z)          # (not on the kerb's edge)
+        if not deck:
+            z = np.where(r < BED_R - 0.15, FLOOR + 0.150, z)
+            z = np.where((r >= BED_R - 0.17) & (r < BED_R + 0.02), -1.0, z)          # (not on the kerb's edge)
+            return np.where(r < 0.55, -1.0, z)
+        z = np.where(DK.eight(x, y) < DK.RI, FLOOR + 0.150, z)
+        d = DK.ground(x, y)
+        z = np.where(np.isnan(d), z, np.where(d < 0, -1.0, d + 0.008))
         return np.where(r < 0.55, -1.0, z)
 
     def way_free(self, A, B):
@@ -458,7 +468,7 @@ class Tree:
             ok &= ~((np.abs(x - NL.SAY2_X) < 1.95) & (np.abs(y - NL.SAY2_Y) < 0.30) & (z < 7.2))
         return ok
 
-    def drops(self, n, src, rng, wind, spread):
+    def drops(self, n, src, rng, wind, spread, deck):
         """n starting places (in the world) out of `src`, and where each comes to lie."""
         A, B, I = [], [], []
         while sum(len(a) for a in A) < n:
@@ -466,7 +476,7 @@ class Tree:
             a = self.at + self.foot[i] + rng.normal(size=(n, 3)) * 0.06
             f = (a[:, 2:3] - FLOOR) / 8.0
             b = a + np.array([*wind, 0.0]) * f + rng.normal(size=(n, 3)) * [spread, spread, 0] * np.sqrt(f)
-            b[:, 2] = self.floor_z(b)
+            b[:, 2] = self.floor_z(b, deck)
             ok = (b[:, 2] > 0) & self.way_free(a, b)
             A.append(a[ok]), B.append(b[ok]), I.append(i[ok])
         A, B, I = np.concatenate(A)[:n], np.concatenate(B)[:n], np.concatenate(I)[:n]
@@ -476,39 +486,45 @@ class Tree:
         A[no], B[no], I[no] = A[k], B[k], I[k]
         return A, B, I
 
-    def falls(self, rng):
-        c = self.c
+    def falls(self, rng, deck):
+        """What comes down, and what lies. Without the deck only the last two are ever seen; the first two are worked out all the same, or the chance in the others would be another."""
+        c, tag = self.c, ".deck" if deck else ""
         has = np.nonzero(self.has)[0]
         lie = lambda n: L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), rng.random(n) * 6.283), L.quat_axis(np.tile([0, 1.0, 0], (n, 1)), np.radians(rng.normal(size=n) * 14 + 84)))
         # 1. The flowers, as the year begins.
         n = self.FALL
-        A, B, i = self.drops(n, has, rng, (0.7, -0.5), 0.75)
+        A, B, i = self.drops(n, has, rng, (0.7, -0.5), 0.75, deck)
         t0 = when(self.u_drop(self.w[i])) + 0.10 * rng.random(n)
         self.f1 = dict(A=A, B=B, t0=t0, D=0.55 + 0.070 * (A[:, 2] - B[:, 2]) + 0.30 * rng.random(n), q1=lie(n), ax=rng.normal(size=(n, 3)), om=rng.normal(size=n) * 7, ph=rng.random(n) * 6.283, r=0.10 + 0.22 * rng.random(n), s=0.85 + 0.40 * rng.random(n),
                        off=when(0.30 + 0.16 * rng.random(n)))
-        self.c1 = L.Copies("tree.fall", bloom(1, self.petal), n, c)
-        self.c1.set(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
+        k = dict(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
+        if deck:
+            self.c1 = L.Copies("tree.fall", bloom(1, self.petal), n, c)
+            self.c1.set(**k)
         # 2. The gold.
         n = self.GOLD
-        A, B, i = self.drops(n, np.arange(len(self.foot)), rng, (1.1, -0.4), 0.9)
+        A, B, i = self.drops(n, np.arange(len(self.foot)), rng, (1.1, -0.4), 0.9, deck)
         t0 = when(self.u_gold(self.w[i])) + 0.10 * rng.random(n)
         flat = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (n, 1)), rng.random(n) * 6.283), L.quat_axis(rng.normal(size=(n, 3)) * [1, 1, 0.01], np.radians(rng.normal(size=n) * 9)))
         self.f2 = dict(A=A, B=B, t0=t0, D=0.42 + 0.050 * (A[:, 2] - B[:, 2]) + 0.28 * rng.random(n), q1=flat, ax=rng.normal(size=(n, 3)), om=rng.normal(size=n) * 6, ph=rng.random(n) * 6.283, r=0.16 + 0.30 * rng.random(n), s=0.80 + 0.55 * rng.random(n),
                        off=when(0.86 + 0.09 * rng.random(n)))
-        self.c2 = L.Copies("tree.goldfall", sprig(2, self.leaf), n, c)
-        self.c2.set(tone=0.80 + 0.20 * rng.random(n), id=rng.random(n))
+        k = dict(tone=0.80 + 0.20 * rng.random(n), id=rng.random(n))
+        if deck:
+            self.c2 = L.Copies("tree.goldfall", sprig(2, self.leaf), n, c)
+            self.c2.set(**k)
         # 3. What lies round it while it is in flower: before the year, and again after it.
         n = 5200
-        A, B, i = self.drops(n, has, rng, (0.35, -0.25), 0.55)
-        self.c3 = L.Copies("tree.carpet", bloom(3, self.petal), n, c)
-        self.c3.set(pos=B, rot=lie(n), tone=np.clip(0.42 + rng.normal(size=n) * 0.22, 0, 1), id=rng.random(n))
-        self.s3, self.o3 = 0.85 + 0.40 * rng.random(n), rng.random(n)
+        A, B, i = self.drops(n, has, rng, (0.35, -0.25), 0.55, deck)
+        c3 = L.Copies("tree.carpet" + tag, bloom(3, self.petal), n, c)
+        c3.set(pos=B, rot=lie(n), tone=np.clip(0.42 + rng.normal(size=n) * 0.22, 0, 1), id=rng.random(n))
+        s3, o3 = 0.85 + 0.40 * rng.random(n), rng.random(n)
         # 4. The one or two that always come down, at the pace they really do.
         n, k = self.EASY, 14
-        A, B, i = self.drops(n * k, has, rng, (0.5, -0.35), 0.5)
-        self.easy = dict(A=A.reshape(n, k, 3), B=B.reshape(n, k, 3), T=11.0 + 5.0 * rng.random(n), ph=rng.random(n), ax=rng.normal(size=(n, 3)), q1=lie(n), s=0.90 + 0.35 * rng.random(n), r=0.10 + 0.16 * rng.random(n))
-        self.c4 = L.Copies("tree.easy", bloom(4, self.petal), n, c)
-        self.c4.set(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
+        A, B, i = self.drops(n * k, has, rng, (0.5, -0.35), 0.5, deck)
+        easy = dict(A=A.reshape(n, k, 3), B=B.reshape(n, k, 3), T=11.0 + 5.0 * rng.random(n), ph=rng.random(n), ax=rng.normal(size=(n, 3)), q1=lie(n), s=0.90 + 0.35 * rng.random(n), r=0.10 + 0.16 * rng.random(n))
+        c4 = L.Copies("tree.easy" + tag, bloom(4, self.petal), n, c)
+        c4.set(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
+        self.lying = {**getattr(self, "lying", {}), deck: (c3, s3, o3, c4, easy)}
 
     # --- the seasons, for a place whose delay is w ------------------------------------
     u_drop = staticmethod(lambda w: 0.025 + 0.165 * w)
@@ -538,6 +554,9 @@ class Tree:
         return P, q, z
 
     def pose(self, t):
+        self.deck.pose(t)
+        deck = bool(DK.ON <= t < DK.OFF)
+        self.kerb.hide_render = deck
         u = year(t)
         t = float(when(u)) if L.K("tree.y", None) is not None else float(t)
         # In flower.
@@ -573,11 +592,13 @@ class Tree:
             if on:
                 P, q, z = self.path(f, t)
                 cp.set(pos=P, rot=q, size=np.repeat(z[:, None], 3, 1))
-        z = self.s3 * (1 - step(u, 0.30 + 0.14 * self.o3, 0.33 + 0.14 * self.o3) + step(u, 0.93 + 0.05 * self.o3, 0.96 + 0.04 * self.o3) * 0.8)
-        self.c3.ob.hide_render = not (z > 0.01).any()
-        self.c3.set(size=np.repeat(z[:, None], 3, 1))
+        for q in self.lying[not deck][0], self.lying[not deck][3]:
+            q.ob.hide_render = True
+        c3, s3, o3, c4, f = self.lying[deck]
+        z = s3 * (1 - step(u, 0.30 + 0.14 * o3, 0.33 + 0.14 * o3) + step(u, 0.93 + 0.05 * o3, 0.96 + 0.04 * o3) * 0.8)
+        c3.ob.hide_render = not (z > 0.01).any()
+        c3.set(size=np.repeat(z[:, None], 3, 1))
         # The few on a still day (none while the year flies).
-        f = self.easy
         x = t / f["T"] + f["ph"]
         c = np.floor(x).astype(int) % f["A"].shape[1]
         s = (x - np.floor(x)) * f["T"]
@@ -593,8 +614,10 @@ class Tree:
         k = step(h, 0.96, 1.0)
         q = np.where((k > 0)[:, None], L.slerp(q, f["q1"], k), q)
         z = f["s"] * (1 - step(s, f["T"] - 0.5, f["T"])) * (1 - step(u, 0.0, 0.04) + step(u, 0.97, 1.0))
-        self.c4.set(pos=P, rot=q, size=np.repeat(z[:, None], 3, 1))
-        self.c4.ob.hide_render = not (z > 0.01).any()
+        c4.set(pos=P, rot=q, size=np.repeat(z[:, None], 3, 1))
+        c4.ob.hide_render = not (z > 0.01).any()
 
     def show(self, on):
         self.c.hide_render = self.c.hide_viewport = not on
+        if not on:
+            self.deck.show(False)
