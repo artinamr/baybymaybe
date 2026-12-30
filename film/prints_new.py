@@ -433,7 +433,7 @@ def faces():
     strip(3, big("Accepted"))
     strip(4, big("Paid"))
     strip(5, lambda s: [s.star(78 * S + (52 + i * 118) * S, base + 26 * S, 50 * S, soft=8 * S) for i in range(5)])
-    strip(6, big("Booked"))
+    strip(6, big("Booked again"))
     strip(7, lambda s: s.text(78 * S, base, "3:12am", 62 * S, TREG, -0.005, ink=160))
     os.makedirs(OUT, exist_ok=True)
     im.save(os.path.join(OUT, "sam-foot.png"), optimize=True)
