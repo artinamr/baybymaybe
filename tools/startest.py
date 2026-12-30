@@ -55,6 +55,9 @@ if A.get("set") == "7":        # the light half with the short list (l1: without
     near, far = (106.5, 108.0, 115.5, 121.5, 136.0, 139.0), (101.0, 105.0, 110.5, 118.2, 122.0, 125.3, 134.0, 141.5, 154.0)
     JOBS = [(q, v, "tile") for v in ("l1", "l1new", "ref") for q in near] + [(q, v, 720) for v in ("l1new", "ref") for q in far]
     WHOLE = {}
+if A.get("set") == "8":        # the desk lamp and the open door: the film's own list (l0), the short one (l1), the short one with another cut-off for direct light (@) or without the lamp's shade (l1opal), and slowly (ref)
+    JOBS = [(q, v, 960 if v == "ref" else 1440) for v in ("l1", "l0", "ref", "l1@15", "l1@50", "l1@0", "l0@0", "l1opal") for q in (148.2, 154.6)]
+    WHOLE = {}
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
 t0 = time.time()
@@ -85,7 +88,7 @@ def variant(v, size):
         how = m["was"]
         if m == w.face:
             how = "AUTO" if v == "as" or not 37.6 < t < 59.05 else "NONE"
-        if (v in ("clean", "nlist", "ref") and m.name.startswith("china")) or ((v[:2] == "l1" or v == "slow1") and lamplist.aimless(m)):
+        if (v in ("clean", "nlist", "ref") and m.name.startswith("china")) or ((v[:2] == "l1" or v == "slow1") and lamplist.aimless(m)) or (v == "l1opal" and m.name == "ev.opal"):
             how = "NONE"
         if m.cycles.emission_sampling != how:
             sampling(m, how)
@@ -126,6 +129,7 @@ for t, v, size in JOBS:
     w.pose(t)
     e, l, f = CAM.at(t)
     L.camera(tuple(e), tuple(l), f)
+    v, _, cut = v.partition("@")
     variant(v, size)
     r = sc.render
     b = frame(t) if size == "tile" else (0, 0, 1, 1)
@@ -135,8 +139,10 @@ for t, v, size in JOBS:
         say(f"NOT IN THE PICTURE {t} {b}")
         continue
     cy.sample_clamp_direct = 0.0 if v[:4] == "slow" or v == "ref" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
+    if cut:
+        cy.sample_clamp_direct = float(cut)
     cy.samples, cy.adaptive_threshold = (160, 0.004) if v[:4] == "slow" else (120, 0.005) if v == "ref" else (14, 0.03)
-    name = f"{int(round(t * 1000)):06d}_{v}"
+    name = f"{int(round(t * 1000)):06d}_{v}" + ("c" + cut if cut else "")
     r.filepath = os.path.join(OUT, name + ".exr")
     bpy.ops.render.render(write_still=True)
     img = C.read(r.filepath)
