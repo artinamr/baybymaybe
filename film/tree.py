@@ -255,18 +255,27 @@ def _k(m):
 
 
 def petal_mat(name="petal", through=(1.30, 1.05, 1.15)):
-    """Violet near the brand's indigo. Deep in the lobes, a lighter throat; no two heads quite the same."""
+    """Violet near the brand's indigo. Deep in the lobes, a lighter throat; no two heads quite the same, and some that the sun has bleached."""
     m = L.Mat(name)
     along, own, stalk = _k(m)
-    tone = m.attr("tone")
-    deep, mid, warm = L.K("petal.deep", (0.150, 0.070, 0.62)), L.K("petal.mid", (0.310, 0.165, 0.86)), L.K("petal.warm", (0.430, 0.190, 0.84))
+    tone, i = m.attr("tone"), m.attr("id")
+    deep, mid, warm = L.K("petal.deep", (0.205, 0.108, 0.54)), L.K("petal.mid", (0.380, 0.232, 0.79)), L.K("petal.warm", (0.530, 0.270, 0.76))
     q = m.add(m.mul(tone, 0.72), m.mul(own, 0.28))
     c = m.mix(m.ramp(q, 0, 1, 0.15, 0.70), deep, mid)
     c = m.mix(m.ramp(q, 0, 1, 0.62, 1.00), c, warm)
+    c = m.mix(m.ramp(i, 0, L.K("petal.old", 0.8), 0.66, 1.0), c, L.K("petal.pale", (0.56, 0.42, 0.86)))
     c = m.mix(m.ramp(along, 0.42, 0.0, 0.10, 0.80), c, (0.42, 0.33, 0.74))
     c = m.mix(stalk, c, (0.10, 0.075, 0.050))
     t = m.mix(1.0, c, through, "MULTIPLY")
-    m.surface(thin(m, c, t, m.mixf(stalk, L.K("petal.thin", 0.44), 0.0)))
+    sh = thin(m, c, t, m.mixf(stalk, L.K("petal.thin", 0.49), 0.0))
+    g = m.node("ShaderNodeBsdfGlossy")               # (waxy: a soft light on every curve)
+    m.put(g.inputs["Color"], (1, 1, 1))
+    m.put(g.inputs["Roughness"], 0.42)
+    x = m.node("ShaderNodeMixShader")
+    m.put(x.inputs[0], L.K("petal.wax", 0.04))
+    m.nt.links.new(sh, x.inputs[1])
+    m.nt.links.new(g.outputs[0], x.inputs[2])
+    m.surface(x.outputs[0])
     return m.done()
 
 

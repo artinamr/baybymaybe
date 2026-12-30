@@ -1548,7 +1548,7 @@ class NewLine:
         self.star_x, self.star_z = [(i - 2) * 0.64 for i in range(5)], z0 + 0.60
         hole = star_loop(0.50, 0.013)
         shape = self.speech(W, z0, z1, 0.48, tail=(-0.92, 0.46, 0.32))
-        self.glass_slab("say2", e, shape, 0.22, self.say2_mat(), rim=L.K("say2.rim", 0.095), skin=0.020, edge=(0.110, 0.100), holes=[hole + (x, self.star_z) for x in self.star_x])
+        self.glass_slab("say2", e, shape, 0.22, self.say2_mat(), rim=L.K("say2.rim", 0.060), skin=0.020, edge=(0.110, 0.100), holes=[hole + (x, self.star_z) for x in self.star_x])
         self.stem("say2", e, 0.0, z0, 0.20)
         self.inlay("say2", SAY2_X, SAY2_Y, W + 0.40, 0.66, (W + 0.05, 0.27, 0.02), doors=0.115)
         self.up["say2"] = (e, 0.0, z1 - FLOOR + 0.06, 0.38, 0.88)
@@ -1822,6 +1822,8 @@ class NewLine:
         ss = lambda x0, x1: float(L.smoothstep(t, x0, x1))
         m = self.m
 
+        # (As the lamp goes out at six, the boards go out with it.)
+        own = OWN * (1 - 0.95 * ss(149.98, 151.5))
         # Violet light. In full daylight it takes less of it to read as #5B3DF0, the
         # brand's own; by night and in the evening it gives all it has.
         v = g * L.lerp(L.K("violet", 0.72), 1.0, max(night, ss(150.9, 154.2)))
@@ -1864,7 +1866,7 @@ class NewLine:
         else:
             m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=1.0, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, h0=1.0, h1=1.0, h2=1.0, l0=1.0, l1=1.0, l2=1.0, r0=0.125, r1=0.125, r2=0.125)
         hum = there[1] * (1 - go)
-        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (OWN + (2.13 - OWN) * night), bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night), edge=0.36 - 0.12 * hum)
+        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (own + (2.13 - own) * night), bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night), edge=0.36 - 0.12 * hum)
         # --- the shelf ----------------------------------------------------------
         if self.k >= 1:
             self.shelf_e.location.z = -tray(t)
@@ -1879,7 +1881,7 @@ class NewLine:
         for key, a0, b0 in zip(("booking", "quote", "invoice"), B["fill"], B["stamp"]):
             u = max(0.0, t - a0)
             fall = 2.15 * (u - 0.22 * (1 - math.exp(-u / 0.22)))
-            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=1.0, glow=v, white=g * wake * (OWN + (0.01 - OWN) * night))
+            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=1.0, glow=v, white=g * wake * (own + (0.01 - own) * night))
 
         # The button, and the light that goes from it. (It is only there from the night on until the last sheet is done.)
         up = float(_s5(t, 116.4, 117.6) * (1 - _s5(t, 132.0, 133.2)))
@@ -1905,10 +1907,10 @@ class NewLine:
         mo = B["months"]
         # It thinks before it asks. (A year on it does not have to: it knows.)
         dots = [ss(r - 1.75 + 0.11 * i, r - 1.40 + 0.11 * i) * (1 - ss(r - 0.42 + 0.07 * i, r - 0.10 + 0.07 * i)) for i in range(3)]
-        m["say2"].set(review=t - r, review_out=wipe(y0 - 0.10), year=t - B["remind"], year_out=0.0, white=g * wake * (OWN + (0.30 - OWN) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
+        m["say2"].set(review=t - r, review_out=wipe(y0 - 0.10), year=t - B["remind"], year_out=0.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
                       p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2],
                       **{f"m{i}": (t - a) * 1.6 for i, a in enumerate(mo)}, **{f"m{i}_out": wipe(b) for i, b in enumerate((*mo[1:], B["remind"] - 0.16))})
-        m["starback"].set(white=g * wake * (OWN + (0.30 - OWN) * night))
+        m["starback"].set(white=g * wake * (own + (0.30 - own) * night))
         for i, o in enumerate(self.stars):
             u = t - B["stars"][i]
             o.location = (self.star_x[i], self.star_y - 0.15 * math.sin(math.pi * min(1.0, max(0.0, u) / 0.40)), self.star_z)

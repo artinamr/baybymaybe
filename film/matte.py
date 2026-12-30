@@ -3,7 +3,7 @@ WHAT THE GREAT DOOR OPENS ON: the gulf at six in the evening, a low volcanic
 island under a clear sky, the sun over the water. Rendered once, in its own
 scene, as a picture with its real brightness, and hung outside the door.
 
-    matte.py -- out=film/tex/evening.exr w=3072 spp=96
+    (its land is used by gulfsky.py; the sky and the water are gulf.py now)
 """
 import math
 import os

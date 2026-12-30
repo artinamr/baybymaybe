@@ -16,6 +16,12 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if any(a.startswith("run=") for a in sys.argv):
+    # Another of the studio's scripts, on the free machines: run=film/gulfsky.py (deal=i/n is its own business).
+    import runpy
+
+    runpy.run_path(next(a for a in sys.argv if a.startswith("run="))[4:], run_name="__main__")
+    sys.exit(0)
 import bpy
 import numpy as np
 
