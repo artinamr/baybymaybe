@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 20:52 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 21:00 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -116,6 +116,7 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - Seen at full size at 148.2: the person helper mends three things for 144.5 to 151.4: a black hollow at the right elbow, the deep hollow in the seat of the trousers, the left hand's fingertips showing between the legs. Its commit comes on farm/day.
 - jolts 88 to 136 (ck2): two things to be settled by ck4 (94.883, 94.9, 95.967, 95.983, 96.0): the lamp's dome and stem come at 94.90 at (1080, 830), 22 px; the island's drum goes at 95.98 (`works.pit` hidden from 96.0). If they show: hide the table's things until the round has opened over them / hide the pit later.
 - **20:52. THE OWNER HAS ANSWERED about the light half ("Shall I draw the light half of the film like these six pictures?"): "i dont kow up to you". So the decision is mine, and it is made: THE MIDDLE LOOK, as in the six pictures. The light half MAY BE DRAWN** as soon as it is right: the press helper's commit (Sam's tile, button, sheets, bubbles, the cut-off for direct light: pr23, pr25), the person helper's three folds (144.5 to 151.4), ck1 (every half second looked at), ck3 (joint at 88.9), ck4 (lamp at 94.90, drum at 95.98). Order: 5334:8640 first (88.9 to 144), then 8640:9601.
+- **21:00. ck1 LOOKED AT WHOLE (89 to 159.5, two a second, the merged film): PASS**, nothing lost in the merges; the year, the deck (brown, grey, oiled brown again), the evening read well. ck2 (jolts 88 to 160): only petals, leaves, storm and handovers of equal parts; open: the two things of ck4.
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
