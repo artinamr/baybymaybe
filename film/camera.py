@@ -105,18 +105,21 @@ PIN[43.4] = (3.34506, 0, 0.41171, 3.61964, 0, 0.21188, 1.5546)
 # The same details three times, and each time nearer. Over the owner's shoulder as they take hold; along the line beside
 # Sam's to the front of the first press, square and still: its name, the stamp, the card. Then along with the card, past the
 # name of the second, down to the height of the belt and round to look back at it, close enough to feel the blow. And the
-# third from right in front of it, nearer and nearer as its stamp lifts, until PAID is all there is.
+# third from right in front of it, nearer and nearer as its stamp lifts, until PAID is all there is; then straight back, to
+# its name, and away to the right with the belt that climbs.
 P1, P2, P3 = TM.PRESS_X
 key(44.2, (0.6, -5.6, 2.75), (0.15, 0.0, 2.5), 57)
 key(45.2, (4.05, -6.9, 3.02), (4.45, 0.75, 2.98), 46)
 key(46.2, (P1 - 0.93, -7.55, 3.22), (P1 - 0.93, 0.75, 3.22), 35)
-key(47.75, (P1 - 0.90, -7.25, 3.21), (P1 - 0.90, 0.75, 3.21), 34.6)
-key(49.1, (11.75, -6.3, 2.98), (12.0, 0.75, 2.96), 39)
-key(50.1, (13.75, -3.2, 2.34), (12.36, 0.75, 2.68), 36)
-key(51.3, (13.70, -3.05, 2.33), (12.36, 0.75, 2.66), 36)
-key(52.15, (15.35, -5.0, 2.48), (14.75, 0.75, 2.66), 46)
-key(53.4, (P3 + 0.12, -1.88, 2.45), (P3 - 0.36, 0.75, 2.74), 48)
-key(54.5, (P3 + 0.12, -1.66, 2.46), (P3 - 0.35, 0.75, 2.72), 48)
+key(47.68, (P1 - 0.90, -7.25, 3.21), (P1 - 0.90, 0.75, 3.21), 34.6)
+key(47.96, (7.19, -7.40, 3.16), (7.40, 0.75, 3.19), 42.2)
+key(49.09, (12.35, -6.34, 2.56), (11.78, 0.75, 3.01), 46.1)
+key(50.12, (13.75, -3.20, 2.34), (12.36, 0.75, 2.68), 36)
+key(51.00, (13.74, -3.08, 2.33), (12.36, 0.75, 2.67), 36)
+key(51.28, (14.04, -3.96, 2.35), (12.45, 0.75, 2.62), 50.1)
+key(52.27, (16.69, -4.61, 2.49), (15.47, 0.75, 2.76), 48)
+key(53.55, (P3 + 0.10, -2.35, 2.44), (P3 - 0.34, 0.75, 2.73), 47)
+key(54.5, (P3 + 0.12, -1.70, 2.46), (P3 - 0.35, 0.75, 2.72), 48)
 key(55.10, (P3 + 0.14, -1.42, 2.48), (P3 - 0.32, 0.75, 2.69), 49)
 key(56.10, (P3 + 0.14, -0.64, 2.55), (P3 - 0.24, 0.75, 2.555), 51)
 key(56.35, (P3 + 0.10, -0.68, 2.56), (P3 - 0.26, 0.75, 2.56), 51)
