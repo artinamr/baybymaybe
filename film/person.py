@@ -1767,7 +1767,7 @@ class Folds:
 
     def __init__(self):
         f = os.path.join(DATA, "folds.npz")
-        self.takes, self.span = {}, {}
+        self.takes, self.span, self.iron = {}, {}, None
         if not os.path.exists(f):
             return
         z = np.load(f)
@@ -1816,8 +1816,51 @@ class Folds:
                 v = v + (c[i:i + m] * k[j:j + 32]) @ B[j:j + 32].astype(np.float32)
                 i += m
         v = v.reshape(-1, 3).astype(float)
-        return v if s > 1 - 1e-4 else v + hung * (1 - s)
+        if s <= 1 - 1e-4:
+            v = v + hung * (1 - s)
+        k = sum(w / whole * smooth(x, *IRON[0]) * smooth(x, IRON[1][1], IRON[1][0]) for n, x, w in cloth if n == "off")
+        return self._ironed(v, hung, k) if k > 1e-4 else v
 
+    def _ironed(self, v, hung, k):
+        """
+        As their right arm falls from the wheel the sleeve slides over itself: a step right across the upper arm, 1.5 m from
+        the lens. On its upper and outer side the folds are drawn as even as they go (the least uneven ones that still meet
+        the others all round), and k says how far.
+        """
+        if self.iron is None:
+            q, g = figure()["cloth"], rig()
+            V, F, near = q["V"], q["F"], lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
+            a, d = g.H("arm1_r"), g.H("fore1_r") - g.H("arm1_r")
+            along = (V - a) @ d / (d @ d)
+            out, off = np.array([1.0, 0.0, 0.8]), V - a - along[:, None] * d
+            out = unit(out - out @ d / (d @ d) * d)
+            side = off @ out / np.maximum(np.linalg.norm(off, axis=1), 1e-6)
+            arm = sum((q["W"] * (q["I"] == g.i[b])).sum(1) for b in ("arm1_r", "arm2_r", "fore1_r"))
+            m = near(along, -0.10, 0.12) * near(along, 0.98, 0.78) * near(arm, 0.15, 0.6) * near(side, -0.7, 0.0)
+            i = np.where(m > 0)[0]
+            at = np.full(len(V), -1)
+            at[i] = np.arange(len(i))
+            E = np.unique(np.sort(np.concatenate([F[:, [j, (j + 1) % 4]] for j in range(4)]), 1), axis=0)
+            E = E[E[:, 0] != E[:, 1]]
+            A, hold = np.zeros((len(i), len(i))), IRON_LEFT + 6.0 * (1 - m[i]) ** 3
+            np.fill_diagonal(A, hold)
+            x, y = at[E[:, 0]], at[E[:, 1]]
+            both = (x >= 0) & (y >= 0)
+            for p, q_ in ((x, y), (y, x)):
+                np.add.at(A, (p[p >= 0], p[p >= 0]), 1.0)
+                np.add.at(A, (p[both], q_[both]), -1.0)
+            rim = np.concatenate([np.stack([x, E[:, 1]], 1)[(x >= 0) & (y < 0)], np.stack([y, E[:, 0]], 1)[(y >= 0) & (x < 0)]])
+            self.iron = i, np.linalg.inv(A), hold[:, None], rim
+        i, A, hold, rim = self.iron
+        u = v - hung
+        r = u[i] * hold
+        np.add.at(r, rim[:, 0], u[rim[:, 1]])
+        v[i] += k * (A @ r - u[i])
+        return v
+
+
+IRON = ((0.28, 0.50), (1.15, 1.45))      # the step across the right upper arm as they let go: when it is ironed out and when no more, in seconds from LET_GO
+IRON_LEFT = 0.014      # how much the folds there keep of themselves (0.03: more, 0.005: a tube)
 
 # the lamp and the walk on their own (not through act) borrow the folds of the film's own ending
 FOLD = {"lamp": lambda x: ("end", LAMP_AT - PRESS + x * LAMP_TIME), "walk0": lambda x: ("end", _when(x * WALK0)), "walk": lambda x: ("end", _when(WALK0 + 2 * STEP * (1 + x)))}

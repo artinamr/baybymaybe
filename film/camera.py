@@ -178,29 +178,22 @@ key(106.8, (-18.27, -3.65, 4.37), (-13.67, 1.55, 4.57), 50)
 # (The bubble starts at 40% of the width: room for the words beside it on a 16:10 screen too.)
 key(108.6, (-11.42, -10.7, 4.35), (-11.42, 2.2, 4.72), 47)
 key(112.4, (-11.36, -10.4, 4.35), (-11.36, 2.2, 4.70), 46)
-# (To the tray's right-hand side, down with it, and there they are: in from the left, past us, large, over the shoulder.
-# Their hand on her card; up with it as they let it go, and off along the line.)
-key(114.9, (-5.7, -4.3, 4.75), (-7.35, 0.4, 3.42), 46)
-key(116.2, (-5.45, -3.35, 4.45), (-7.35, 0.3, 3.32), 46)
-key(117.45, (-5.52, -2.00, 2.62), (-7.36, 0.1, 2.02), 51)
-key(118.35, (-5.56, -1.88, 2.50), (-7.33, 0.1, 1.98), 51)
-key(119.2, (-3.7, -4.5, 3.25), (-5.5, 0.6, 3.15), 50)
+# (One slow way down, a little ahead of the tray: her card in the dark; then the tray at the height of a hand, and with
+# the light they are there, in from the left. Then along with the job.)
+key(114.9, (-5.6, -4.6, 4.95), (-7.35, 0.4, 3.45), 45)
+key(116.1, (-5.45, -4.3, 4.6), (-7.32, 0.3, 3.32), 45)
+key(117.1, (-5.40, -3.2, 2.85), (-7.22, 0.1, 2.12), 46)
+key(118.4, (-5.45, -2.25, 2.47), (-7.13, 0.1, 2.05), 47)
+key(119.8, (0.9, -6.9, 3.9), (0.9, 1.6, 4.1), 49)
 # --- once --------------------------------------------------------------------------------------
-# With Sam's tile, all the way: the first sheet whole; then down, and there they walk under it, and on in to the hand
-# that sends the second; and back, until all three stand there done. (The words stand at the lower left: the line
-# keeps under them at the first sheet and over them from the second one on.)
-key(119.8, (-0.1, -6.8, 4.0), (-2.1, 1.4, 4.1), 50)
-key(120.4, (3.6, -7.4, 4.4), (2.1, 2.1, 5.0), 50)
-key(121.0, (6.5, -6.9, 4.5), (5.8, 2.35, 5.40), 50)
-key(121.6, (8.0, -6.2, 4.5), (8.1, 2.35, 5.44), 50)
-key(122.4, (8.6, -5.9, 4.4), (8.68, 2.35, 5.36), 50)
-key(123.4, (10.2, -6.6, 3.3), (9.72, 2.35, 3.95), 52)
-key(124.2, (11.5, -5.2, 2.72), (9.95, 2.35, 3.25), 55)
-key(125.2, (12.75, -3.2, 2.34), (9.55, 2.35, 2.95), 58)
-key(126.0, (12.95, -3.1, 2.38), (9.55, 2.35, 2.98), 58)
-key(127.3, (13.7, -6.4, 3.4), (11.0, 2.35, 3.35), 59)
-key(128.4, (13.9, -9.8, 4.4), (11.9, 2.35, 3.2), 60)
-key(129.7, (13.5, -11.2, 4.75), (11.9, 2.35, 3.15), 60)
+# The first sheet, whole and large. One breath back: the second beside it, and under it the person whose it is to send,
+# from head to foot. And slowly on back, to all three. (The words stand at the upper left, before nothing but the wall
+# and the pale door.)
+key(121.2, (7.35, -6.0, 4.35), (7.35, 2.35, 4.75), 50)
+key(122.3, (7.55, -6.3, 4.30), (7.55, 2.35, 4.62), 51)
+key(123.8, (8.75, -9.5, 3.60), (8.75, 2.35, 3.38), 58)
+key(126.5, (9.0, -9.8, 3.60), (9.0, 2.35, 3.36), 58)
+key(129.6, (9.5, -11.4, 4.55), (9.6, 2.35, 3.90), 62)
 # --- a year on ------------------------------------------------------------------------------------
 # To what is asked, with Sam's finished deck lying behind it to the right; then, without turning, forward and down until
 # the deck is the picture, for the year that goes by on it (no words then); and the same way back, to the same place,
@@ -212,22 +205,17 @@ key(138.4, (23.00, -1.70, 2.88), (28.35, 3.3, 1.50), 56)
 key(140.3, (17.16, -3.75, 5.92), (22.92, 3.2, 4.38), 61.5)
 key(142.1, (17.02, -3.95, 5.98), (22.80, 3.2, 4.38), 61.5)
 # --- six o'clock --------------------------------------------------------------------------------------
-# (Along the tray, where nothing is left, to them: from the side, near enough for what their hands do.)
-key(143.1, (14.4, -6.7, 4.95), (13.5, 2.6, 4.30), 54)
-key(144.1, (10.0, -8.1, 3.75), (5.9, 0.0, 3.3), 50)
-key(144.8, (5.6, -6.2, 3.15), (2.3, -1.5, 2.50), 49)
-key(145.6, (3.0, -4.95, 2.68), (0.86, -2.15, 2.12), 48)
-key(146.3, (2.55, -4.60, 2.55), (0.74, -2.2, 2.09), 48)
-key(148.2, (2.42, -4.48, 2.50), (0.69, -2.2, 2.09), 48)
-key(150.0, (2.12, -4.48, 2.46), (0.62, -2.2, 2.08), 48)
-# (Back, until the door, the evening and the one thing that is still answering stand in the picture.)
-key(151.4, (0.9, -7.6, 2.6), (-0.3, -1.6, 2.5), 48)
-key(153.0, (-0.75, -15.2, 3.4), (-1.05, 2.0, 4.4), 51)
-key(154.6, (-1.25, -18.5, 3.8), (-1.6, 6.0, 5.3), 52)
+# (Along the tray, where nothing is left, to them: from behind, and so far to the side that one sees what their hand does.)
+key(143.4, (12.4, -11.6, 4.3), (5.4, 1.4, 4.0), 50)
+key(146.0, (2.15, -7.0, 2.42), (0.52, -2.2, 1.86), 45)
+key(149.9, (1.85, -6.5, 2.35), (0.42, -2.2, 1.84), 45)
+# (Back, until the clock, the door, the evening and the one thing that is still answering stand in the picture.)
+key(151.3, (1.35, -8.2, 2.5), (0.15, -1.6, 2.30), 47)
+key(154.6, (0.0, -23.4, 4.1), (0.0, 6.0, 6.1), 52)
 # Out after them, low, under the line: it slides off the top of the picture, and what is left is
 # the person, the door and the evening.
-key(158.6, (0.40, -2.6, 1.86), (0.30, 12.0, 3.35), 45)
-key(160.0, (0.80, 2.6, 1.80), (0.60, 16.0, 3.35), 43)      # (a step to the right: the sun stands clear of their shoulder)
+key(158.6, (0.20, -2.6, 1.86), (0.16, 12.0, 3.35), 45)
+key(160.0, (0.60, 2.6, 1.80), (0.52, 16.0, 3.35), 43)      # (a step to the right: the sun stands clear of their shoulder)
 
 
 def _tan(T, V):

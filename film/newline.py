@@ -757,6 +757,9 @@ class Lit(L.Mat):
         self.v = {}
 
     def value(self, name, v=0.0):
+        """A number of that name. (Asked for again, it is the same one: two of a name would leave the first where it began.)"""
+        if name in self.v:
+            return self.v[name]
         n = self.node("ShaderNodeValue")
         n.outputs[0].default_value = v
         self.v[name] = n.outputs[0]
