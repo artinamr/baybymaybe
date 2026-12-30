@@ -51,6 +51,16 @@ if A.get("set") == "5":        # Sam's tile in the light half: as it is, with th
 if A.get("set") == "6":        # on one machine, one after another: are the links really off again when they are taken off (none), or when another collection that means nobody is hung there (idle)?
     JOBS = [(47.4, "cure", "tile"), (47.4, "none", "tile"), (47.41, "cure", "tile"), (47.4, "idle", "tile"), (47.42, "cure", "tile"), (51.0, "idle", "tile"), (51.0, "cure", "tile"), (51.01, "none", "tile"), (47.43, "none", "tile"), (58.0, "cure", "tile"), (59.0, "cure", "tile")]
     WHOLE = {}
+if A.get("set") == "7":        # the light half with the short list (l1: without the cure for Sam's tile, l1new: with it) against a slow reference that aims at everything that really glows
+    near, far = (106.5, 108.0, 115.5, 121.5, 136.0, 139.0), (101.0, 105.0, 110.5, 118.2, 122.0, 125.3, 134.0, 141.5, 154.0)
+    JOBS = [(q, v, "tile") for v in ("l1", "l1new", "ref") for q in near] + [(q, v, 720) for v in ("l1new", "ref") for q in far]
+    WHOLE = {}
+if A.get("set") == "8":        # the desk lamp and the open door: the film's own list (l0), the short one (l1), the short one with another cut-off for direct light (@) or with a weight of so many kilowatts (b), and slowly (ref)
+    JOBS = [(q, v, 960 if v == "ref" else 1440) for v in ("l1", "l0", "ref", "l1b20", "l1@15", "l1b8", "l1b60", "l1@50", "l1@0") for q in (148.2, 154.6)]
+    WHOLE = {}
+if A.get("set") == "9":        # the dark half with the short list: as it is to be drawn, slowly without any cut-off, and with the cut-off for direct light at 30
+    JOBS = [(q, v, 960 if v == "ref" else 1440) for v in ("l1", "ref", "l1@30") for q in (4.0, 13.0, 33.0, 43.0, 59.0, 64.5, 74.0, 88.4)]
+    WHOLE = {}
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
 t0 = time.time()
@@ -81,18 +91,22 @@ def variant(v, size):
         how = m["was"]
         if m == w.face:
             how = "AUTO" if v == "as" or not 37.6 < t < 59.05 else "NONE"
-        if ((v == "clean" or v == "nlist") and m.name.startswith("china")) or ((v[:2] == "l1" or v == "slow1") and lamplist.aimless(m)):
+        if (v in ("clean", "nlist", "ref") and m.name.startswith("china")) or ((v[:2] == "l1" or v == "slow1") and lamplist.aimless(m)):
             how = "NONE"
         if m.cycles.emission_sampling != how:
             sampling(m, how)
     for o in w.sam_near:
         mine = o == w.sam or v == "cure" or (v == "nsrc" and o.name.endswith(".src")) or (v == "nob" and not o.name.endswith(".src"))
         o.light_linking.receiver_collection = IDLE if v == "idle" else OWN if mine and v not in ("as", "none") and 37.6 < t < 59.05 else None
-    if v in ("new", "l1new", "slow1") and w.new.sam.light_linking.receiver_collection is None:
-        TL.not_itself(w.new.sam)
-    elif v not in ("new", "l1new", "slow1"):
+    if v in ("as", "l1") and w.new.sam.light_linking.receiver_collection:          # (these come first: whether it can be taken off again later is another question, set=6)
         w.new.sam.light_linking.receiver_collection = None
-    x = 2880 if size == "tile" else size
+    elif v not in ("as", "l1") and w.new.sam.light_linking.receiver_collection is None:
+        TL.not_itself(w.new.sam)
+    # (The ray tracer first chooses between everything in the hall and the sun with the sky, by the hall's whole listed power. A lamp
+    # under the floor that shines down into nothing weighs on the hall's side, and is itself never chosen: no place it could light.)
+    k = float(v[3:]) if v[2:3] == "b" else 0.0
+    WEIGHT.data.energy, WEIGHT.hide_render = 1000.0 * k, not k
+    x = (1440 if v == "ref" else 2880) if size == "tile" else size
     sc.render.resolution_x, sc.render.resolution_y = x, x * 9 // 16
 
 
@@ -112,6 +126,8 @@ def frame(t):
 
 
 OWN = w.sam_own
+WEIGHT = L.light("list.weight", "AREA", (0, 0, -9.0), 1.0, (1.0, 1.0, 1.0), 1.0, 1.0, look=(0, 0, -20.0), spread=90)
+WEIGHT.visible_camera = WEIGHT.visible_glossy = False
 IDLE = bpy.data.collections.new("idle")        # everybody but an empty: that is, everybody
 IDLE.objects.link(w.works)
 IDLE.collection_objects[0].light_linking.link_state = "EXCLUDE"
@@ -122,6 +138,7 @@ for t, v, size in JOBS:
     w.pose(t)
     e, l, f = CAM.at(t)
     L.camera(tuple(e), tuple(l), f)
+    v, _, cut = v.partition("@")
     variant(v, size)
     r = sc.render
     b = frame(t) if size == "tile" else (0, 0, 1, 1)
@@ -130,9 +147,12 @@ for t, v, size in JOBS:
     if b[2] - b[0] < 0.02 or b[3] - b[1] < 0.02:
         say(f"NOT IN THE PICTURE {t} {b}")
         continue
-    cy.sample_clamp_direct = 0.0 if v[:4] == "slow" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
-    cy.samples, cy.adaptive_threshold = (160, 0.004) if v[:4] == "slow" else (14, 0.03)
-    name = f"{int(round(t * 1000)):06d}_{v}"
+    cy.sample_clamp_direct = 0.0 if v[:4] == "slow" or v == "ref" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
+    if cut:
+        cy.sample_clamp_direct = float(cut)
+    cy.sample_clamp_indirect = 0.0 if v == "ref" and A.get("set") in ("8", "9") else 6.0
+    cy.samples, cy.adaptive_threshold = (220, 0.003) if v == "ref" and A.get("set") in ("8", "9") else (160, 0.004) if v[:4] == "slow" else (120, 0.005) if v == "ref" else (14, 0.03)
+    name = f"{int(round(t * 1000)):06d}_{v}" + ("c" + cut if cut else "")
     r.filepath = os.path.join(OUT, name + ".exr")
     bpy.ops.render.render(write_still=True)
     img = C.read(r.filepath)
