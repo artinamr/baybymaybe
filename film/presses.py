@@ -1280,7 +1280,7 @@ def sam_face_material(name="sam.pressed"):
     m.bsdf(c, m.mixf(shine, m.mixf(ink, r, 0.42), 0.05), coat=m.mixf(shine, 0.6, 1.0), coat_rough=m.mixf(shine, 0.07, 0.02),
            coat_normal=m.bump(hh, 0.9, 0.0016, normal=gl), normal=m.bump(hh, 0.5, 0.0016), spec=0.5, emit=(1.0, 0.42, 0.06), emit_strength=m.mul(spark, 1.6))
     FACES.append(m.done())
-    # Not a lamp: all that ever glows here is the thin line that takes a print off (tile.amber_edge tells what it did as one).
+    # Not a lamp: all that ever glows here is the thin line that takes a print off (tile.not_itself tells what such a lamp takes away).
     FACES[-1].cycles.emission_sampling = "NONE"
     return FACES[-1]
 

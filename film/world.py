@@ -131,7 +131,7 @@ class World:
             face = M.sam_face()
             self.PR = None
         self.face = face
-        self.sam = L.obj("sam", TL.sam_mesh(face), c)
+        self.sam = TL.not_itself(L.obj("sam", TL.sam_mesh(face), c))
         self.sam.rotation_mode = "QUATERNION"
 
         self.rig_works()

@@ -11,24 +11,26 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "film"))
 import bpy
 import numpy as np
+from mathutils import Vector
 
 import camera as CAM
 import comp as C
 import lib as L
 import look
 import mats as M
+import tile as TL
 import world as WD
 
 A = dict(a.split("=", 1) for a in L.argv() if "=" in a)
 OUT = os.path.abspath(A["out"])
 os.makedirs(OUT, exist_ok=True)
-# (second, what, how much of the picture: "tile" the tile alone at the film's own size, else the whole picture that many pixels wide)
-JOBS = [(51.0, "cure", "tile"), (56.25, "cure", "tile"), (54.2, "cure", "tile"),
-        (47.4, "cure", "tile"), (59.0, "cure", "tile"), (50.6, "cure", "tile"),
-        (23.0, "as", 1440), (21.5, "as", 1440), (25.3, "as", 1440),
-        (23.0, "clean", 1440), (21.5, "clean", 1440), (25.3, "clean", 1440),
-        (25.3, "truth", 720), (23.0, "truth", 720), (18.0, "as", 1440),
-        (59.0, "as", "tile"), (54.2, "clean", "tile"), (18.0, "clean", 1440)]
+# (second, what, how much of the picture: "tile" Sam's tile alone at the film's own size, else the whole picture that many pixels wide)
+JOBS = [(51.0, "cure", "tile"), (54.2, "cure", "tile"), (47.4, "cure", "tile"),
+        (56.25, "cure", "tile"), (50.6, "cure", "tile"), (59.0, "cure", "tile"),
+        (101.1, "as", "tile"), (110.8, "as", "tile"), (125.6, "as", "tile"),
+        (101.1, "new", "tile"), (110.8, "new", "tile"), (125.6, "new", "tile"),
+        (23.0, "clean", 1440), (140.3, "as", "tile"), (59.0, "as", "tile"),
+        (23.0, "as", 1440), (140.3, "new", "tile")]
 WHOLE = {1: "w=640 spp=14 times=47.4,50.6,51.0,54.2,56.25 tag=_whole", 2: "w=1440 spp=40 times=51.0 tag=_big"}       # (and whole pictures, by shot.py itself)
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
@@ -53,40 +55,43 @@ def sampling(m, how):
 
 
 def variant(v, size):
-    """as: what the film had. cure: what the code has now (Sam's edge a lamp from outside only, his face none). clean: and the glow of the other tiles, which is nought, none either. truth: that, slowly."""
+    """cure: as the code is. as: what the film had. new: the same cure for the new line's Sam. clean: and the other tiles, whose glow is nought, no lamps either."""
     for m in bpy.data.materials:
         if "was" not in m:
             m["was"] = m.cycles.emission_sampling
         how = m["was"]
-        if v == "as" and m in (M.amber(), w.face):
+        if v == "as" and m == w.face:
             how = "AUTO"
-        if v in ("clean", "truth") and m.name.startswith("china"):
+        if v == "clean" and m.name.startswith("china"):
             how = "NONE"
         if m.cycles.emission_sampling != how:
             sampling(m, how)
-    cy = sc.cycles
-    cy.sample_clamp_direct = 0.0 if v == "truth" else 12.0 - 7.0 * w.grade.get("clean", 0.0)
-    cy.samples = 256 if v == "truth" else 14
-    cy.adaptive_min_samples = min(16, cy.samples)
-    cy.adaptive_threshold = 0.01 if v == "truth" else 0.03
+    w.sam.light_linking.receiver_collection = None if v == "as" else OWN
+    if v == "new" and w.new.sam.light_linking.receiver_collection is None:
+        TL.not_itself(w.new.sam)
+    elif v != "new":
+        w.new.sam.light_linking.receiver_collection = None
     x = 2880 if size == "tile" else size
     sc.render.resolution_x, sc.render.resolution_y = x, x * 9 // 16
 
 
 def frame(t):
-    """The part of the picture that the tile stands in: left, top, right, bottom (0..1)."""
+    """The part of the picture that Sam's tile stands in: left, top, right, bottom (0..1)."""
+    bpy.context.view_layer.update()
+    o = w.sam if t < 92 else w.new.sam
     e, l, f = CAM.at(t)
     d = (l - e) / np.linalg.norm(l - e)
     r = np.cross(d, [0, 0, 1.0])
     r /= np.linalg.norm(r)
-    p, q = w.SM.at(t)
-    c = L.quat_rot(np.tile(np.array(q, float), (4, 1)), np.array([(x, -0.03, z) for x in (-.39, .39) for z in (-.28, .28)])) + np.array(p, float) - e
+    c = np.array([tuple(o.matrix_world @ Vector((x, -0.03, z))) for x in (-.39, .39) for z in (-.28, .28)]) - e
     z = c @ d
     k = math.tan(math.radians(f) / 2)
     x, y = 0.5 * (1 + c @ r / z / k), 0.5 - 0.5 * 16 / 9 * (c @ np.cross(r, d)) / z / k
     return max(0, x.min()), max(0, y.min()), min(1, x.max()), min(1, y.max())
 
 
+OWN = w.sam.light_linking.receiver_collection
+cy = sc.cycles
 for t, v, size in JOBS:
     a = time.time()
     w.pose(t)
@@ -97,6 +102,10 @@ for t, v, size in JOBS:
     b = frame(t) if size == "tile" else (0, 0, 1, 1)
     r.use_border = r.use_crop_to_border = size == "tile"
     r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0], b[2], 1 - b[3], 1 - b[1]
+    if b[2] - b[0] < 0.02 or b[3] - b[1] < 0.02:
+        say(f"NOT IN THE PICTURE {t} {b}")
+        continue
+    cy.sample_clamp_direct = 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
     name = f"{int(round(t * 1000)):06d}_{v}"
     r.filepath = os.path.join(OUT, name + ".exr")
     bpy.ops.render.render(write_still=True)
