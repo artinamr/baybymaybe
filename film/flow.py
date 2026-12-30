@@ -8,6 +8,7 @@ on from place to place; every belt is a loop, and its shoes go round the
 drums and back underneath. (No Blender in here beyond lib: tools/flowcheck.py
 runs it on its own.)
 """
+import json
 import os
 from functools import lru_cache
 
@@ -300,7 +301,6 @@ Q.id[Q.arrives], Q.tone[Q.arrives] = (v[Q.arrives] for v in face_first(np.where(
 
 NAMED = (18.0, 27.5)           # (before and after nobody whose name is another then can be read: tools/names.py, `kept`)
 SEATS = os.path.join(L.HERE, "data", "seats.json")
-DEALT = os.path.exists(SEATS) and int(L.K("camc", 0)) == 1       # (only with the new route, until that is the film's)
 
 
 def _seat_names():
@@ -322,10 +322,7 @@ def _seat_names():
         Q.id[i] = k
         use[k] += 1
     Q.old = Q.id.copy()
-    if DEALT:
-        import json
-
-        Q.id[:] = json.load(open(SEATS))["id"]
+    Q.id[:] = json.load(open(SEATS))["id"]
 
 
 _seat_names()
