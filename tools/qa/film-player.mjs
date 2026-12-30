@@ -17,6 +17,7 @@
 //   ends    ...and that it comes to the end by itself, and stops there (FULL=1: all the way from the open hands, 2.5 minutes)
 //   still   on a large screen: the sharp still of a rest comes, costs nothing, and is gone before the picture moves
 //   quiet   what the page lays over the film (dust, the lean, grain; the lamp in the hand) stays under what is noticed at first sight
+//   shimmer the camera goes by, the hand stands still: what the lamp adds does not jump about on lattices, spokes and heaps
 //   black   never an empty picture: the window given other sizes, leaps, the shutter of every frame checked
 //   first   a first visit at 20 Mbit/s: the door, the first picture, the first scroll
 //   lean    which of the film's two sizes: by the window (and one that grows), by the line at the door, by a line that dies midway
@@ -29,7 +30,7 @@
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
 
-const [, , base = "http://127.0.0.1:3140", want = "door,opens,rests,scroll,jumps,alive,letgo,holds,ends,still,quiet,black,first,lean,fall"] = process.argv;
+const [, , base = "http://127.0.0.1:3140", want = "door,opens,rests,scroll,jumps,alive,letgo,holds,ends,still,quiet,shimmer,black,first,lean,fall"] = process.argv;
 const parts = want.split(",");
 const env = process.env;
 const W = +(env.W || 1920);
@@ -912,9 +913,57 @@ const run = {
       await page.mouse.move(1036, 292, { steps: 4 });
       await sleep(2400);
       const [mote, by, hand, lamp] = await page.evaluate(() => { window.__shot("hand"); return [window.__apart("film", "dust")[2], window.__apart("film", "page"), window.__apart("film", "hand"), window.__story.state().lamp?.truth ?? 0]; });
-      // (By night the light in the reader`s hand is their own part in the film: to be felt at once, and without glare. By day there is none: only the room gives a little under the hand.)
+      // (By night the light in the reader's hand is their own part in the film: to be felt at once, and without glare. By day there is none: only the room gives a little under the hand.)
       const night = lamp > 0.5;
       ok(by[1] < 10 && mote < 34 && (night ? hand[1] > 30 && hand[1] < 62 : hand[1] < 24), `P ${P}: what the page adds by itself: ${say(by)} (of 255; the brightest mote ${mote.toFixed(0)}); with a hand on it${night ? " and its light" : ""}: ${say(hand)}`);
+    }
+    ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
+    await browser.close();
+  },
+
+  async shimmer() {
+    const { browser, page, errs } = await open(GL, [1440, 810, 1]);
+    await film(page, 2, "&freeze=1");
+    await page.mouse.move(840, 360);
+    await page.mouse.move(864, 364, { steps: 3 });
+    for (const [t0, t1] of [[20, 20.3], [31.3, 31.6], [66, 66.3], [75, 75.3]]) {
+      const [over, most, edges, worst] = await page.evaluate(async (t0, t1) => {
+        const S = window.__story;
+        const { reel, player } = S;
+        const [w, h] = [innerWidth, innerHeight];
+        const own = (reel.__lamp ??= reel.lamp.bind(reel));
+        reel.dust = reel.give = reel.creep = () => 0;
+        const grab = async (lamp) => {
+          reel.lamp = lamp ? own : () => 0;
+          for (let i = 0; i < 3; i++) await window.__raf();
+          const a = player.read(0, 0, w, h);
+          return Float32Array.from({ length: w * h }, (_, i) => a[i * 4] * 0.3 + a[i * 4 + 1] * 0.59 + a[i * 4 + 2] * 0.11);
+        };
+        let was = null;
+        const jumps = [];
+        let edges = 0;
+        let steps = 0;
+        for (let t = t0; t < t1 + 1e-6; t += 1 / reel.doc.fps, steps++) {
+          S.jump(reel.P(t));
+          for (let i = 0; i < 300; i++) {
+            await window.__raf();
+            const s = S.state();
+            if (i > 2 && s.kind === "film" && !s.fading && Math.abs(s.shown - s.wanted) < 0.05) break;
+          }
+          const film = await grab(false);
+          const add = (await grab(true)).map((v, i) => v - film[i]);
+          if (was) {
+            // (The film's own edges, where it changes by itself there or beside it, are another matter.)
+            const its = new Uint8Array(w * h);
+            for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) if (Math.abs(film[y * w + x] - was.film[y * w + x]) > 5) for (let k = -2; k < 3; k++) its.fill(1, (y + k) * w + x - 2, (y + k) * w + x + 3);
+            for (let i = 0; i < w * h; i++) if (its[i]) edges++; else if (i % 7 === 0 || Math.abs(add[i] - was.add[i]) > 6) jumps.push([Math.abs(add[i] - was.add[i]), i % 7 === 0]);
+          }
+          was = { film, add };
+        }
+        const all = jumps.filter((j) => j[1]).map((j) => j[0]).sort((a, b) => a - b);
+        return [jumps.filter((j) => j[0] > 6).length / (all.length * 7), all[Math.floor(all.length * 0.999)], edges / ((steps - 1) * w * h), jumps.reduce((m, j) => Math.max(m, j[0]), 0)];
+      }, t0, t1);
+      ok(over < 2e-4 && most < 4, `${t0} to ${t1} s, the camera moving and the lamp still: from one picture to the next what it adds changes by at most ${most.toFixed(1)} of 255 (99.9% of the points; the worst ${worst.toFixed(1)}; the film's own moving edges, ${(edges * 100).toFixed(0)}%, left out)`);
     }
     ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
     await browser.close();

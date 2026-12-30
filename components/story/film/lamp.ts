@@ -142,6 +142,7 @@ export class Lamps {
     if (this.row < 4 * h) return;
     img.close();
     this.img = null;
+    this.pic.meet(this.lit);
     this.whole = true;
     this.lit.of = this.on;
   }

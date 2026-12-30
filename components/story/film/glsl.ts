@@ -340,7 +340,9 @@ void main() {
   // (Slopes of the distance's logarithm, over a few pixels: enough to say which way a surface faces.)
   float l = log2(near(d(s - vec2(h.x, 0.0)))), r = log2(near(d(s + vec2(h.x, 0.0))));
   float t = log2(near(d(s - vec2(0.0, h.y)))), b = log2(near(d(s + vec2(0.0, h.y))));
-  o = vec4(n, clamp(vec2(r - l, b - t) / (2.0 * h) * 0.0577 + 0.5, 0.0, 1.0), deep(s).y);
+  // (Where one thing ends and another lies behind it there is no slope, only a step: nothing faces anywhere.)
+  float c = 2.0 * log2(n), one = 1.0 - smoothstep(0.02, 0.1, max(abs(l + r - c), abs(t + b - c)));
+  o = vec4(n, clamp(vec2(r - l, b - t) / (2.0 * h) * 0.0577 * one + 0.5, 0.0, 1.0), deep(s).y);
 }`;
 
 /**
@@ -450,10 +452,8 @@ void main() {
   }
 }`;
 
-const HELD = /* glsl */ `
+const FACING = /* glsl */ `
 uniform sampler2D uMake, uZ;
-uniform vec4 uHeld; // the lamp: where (metres: right, up, towards us), and the square of how far it hangs from what it is held to
-uniform vec4 uLens; // the view: half its width and height, a metre away; how far away what the lamp is held to is; how soon its light is gone
 vec3 facing(vec2 e) {
   e = e * 2.0 - 1.0;
   vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
@@ -461,6 +461,53 @@ vec3 facing(vec2 e) {
   n.xy += vec2(n.x >= 0.0 ? -t : t, n.y >= 0.0 ? -t : t);
   return normalize(n);
 }
+`;
+
+/**
+ * Once all of that lies there: where two things, or two sides of one, meet. There what a thing is made of, which way it
+ * faces and how far it is are two things' at once, and half a pixel beside the picture's own edge: a light worked out
+ * from that is a bright thread along everything. So which way it faces is taken over a few pixels, and where those are
+ * not of one mind it does not shine; and beside how far it is there now stands, at an edge, where to look instead: a step
+ * to that side of it which answers a light less (1, -1: right, left; 2, -2: down, up).
+ */
+export const MEET = /* glsl */ `${HEAD}${FACING}
+uniform sampler2D uMatt;
+uniform int uPart;
+out vec4 o;
+ivec2 inside(ivec2 p) { return clamp(p, ivec2(0), textureSize(uZ, 0) - 1); }
+float w(ivec2 p) { return 1.0 / texelFetch(uZ, inside(p), 0).r; }
+float answers(ivec2 p) {
+  vec3 m = texelFetch(uMatt, inside(p), 0).rgb;
+  float k = w(p);
+  return dot(m * m, vec3(0.3, 0.59, 0.11)) * k * k;
+}
+void main() {
+  if (uPart == 0) {
+    vec3 n = vec3(0.0);
+    vec2 k = vec2(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec4 c = textureLod(uMake, (gl_FragCoord.xy + 1.25 * vec2((i & 1) * 2 - 1, (i & 2) - 1)) / vec2(textureSize(uMake, 0)), 0.0);
+      n += 0.25 * facing(c.rg);
+      k += 0.25 * c.ba;
+    }
+    k.x *= sqrt(smoothstep(0.9, 0.985, dot(n, n)));
+    n /= abs(n.x) + abs(n.y) + abs(n.z) + 1e-5;
+    vec2 e = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+    o = vec4(e * 0.5 + 0.5, k);
+  } else {
+    // (Across a plane one over the distance runs evenly.)
+    ivec2 p = ivec2(gl_FragCoord.xy), x = ivec2(2, 0), y = ivec2(0, 2);
+    float c = w(p);
+    vec2 off = abs(vec2(w(p - x) + w(p + x), w(p - y) + w(p + y)) / c - 2.0);
+    ivec2 to = off.x > off.y ? x : y;
+    float side = (off.x > off.y ? 1.0 : 2.0) * (answers(p + to) < answers(p - to) ? 1.0 : -1.0);
+    o = vec4(1.0 / c, max(off.x, off.y) < 0.015 ? 0.0 : side, 0.0, 1.0);
+  }
+}`;
+
+const HELD = /* glsl */ `${FACING}
+uniform vec4 uHeld; // the lamp: where (metres: right, up, towards us), and the square of how far it hangs from what it is held to
+uniform vec4 uLens; // the view: half its width and height, a metre away; how far away what the lamp is held to is; how soon its light is gone
 float away(vec2 s) {
   ivec2 n = textureSize(uZ, 0);
   return texelFetch(uZ, clamp(ivec2(s * vec2(n)), ivec2(0), n - 1), 0).r;
@@ -470,9 +517,10 @@ vec3 place(vec2 s, float z) { return vec3((s.x * 2.0 - 1.0) * uLens.x, (1.0 - s.
 
 /**
  * Its shadows, at half the canvas's size or less: from every point of the picture towards the lamp, step by step (closer
- * together at first): is anything in the way, and not so far before it that it may as well be passed behind? A few steps
- * a frame, each time to another point of the lamp (it has a size: so a shadow is soft where it is far from what throws
- * it), and most of what was found before stays: they come clear while the hand rests.
+ * together at first): is anything in the way, and no farther before it than a person is thick? A few steps a frame, each
+ * time to another point of the lamp, and most of what was found before stays: they come clear while the hand rests. The
+ * lamp has a size, so the farther behind a thing what its shadow falls on lies, the less there is of it: a tile darkens
+ * the tile under it, and the wall ten metres back not at all. (Only what is that near is looked for.)
  */
 export const CAST = /* glsl */ `${HEAD}${HELD}
 uniform sampler2D uBlue, uWas;
@@ -487,16 +535,19 @@ void main() {
   vec4 grain = fract(vec4(texelFetch(uBlue, i & 127, 0).r, texelFetch(uBlue, (i + ivec2(37, 71)) & 127, 0).r,
     texelFetch(uBlue, (i + ivec2(89, 17)) & 127, 0).r, texelFetch(uBlue, (i + ivec2(13, 101)) & 127, 0).r)
     + uKeep.y * vec4(0.6180, 0.7549, 0.5698, 0.4384));
-  vec3 d = uHeld.xyz + (grain.yzw * 2.0 - 1.0) * 0.05 * sqrt(uHeld.w) - p;
+  vec3 d = uHeld.xyz + (grain.yzw * 2.0 - 1.0) * 0.12 * sqrt(uHeld.w) - p;
   if (dot(n, d) > 0.0) {
-    const float STEPS = 16.0;
+    const float STEPS = 12.0;
     vec3 from = p + n * (0.004 * z + 0.012);
-    vec4 gaps = vec4(1.0, 2.5, 0.0, 0.0) * (0.015 + 0.004 * z) + vec4(0.0, 0.0, 0.085, 0.115) * uLens.z;
+    vec4 gaps = vec4(1.0, 2.5, 0.0, 0.0) * (0.015 + 0.004 * z) + vec4(0.0, 0.0, 0.35, 0.6);
+    float far = length(d), most = 1.33 + 0.057 * z, go = min(0.94 * far, most);
+    d /= far;
     for (float k = 1.0; k <= STEPS && stop < 0.99; k++) {
-      float f = (k - grain.x) / STEPS;
-      vec3 c = from + d * (f * sqrt(f) * 0.94);
+      float f = (k - grain.x) / STEPS, by = go * f * sqrt(f);
+      vec3 c = from + d * by;
       float gap = -c.z - away(vec2(c.x, -c.y) / (-c.z * uLens.xy) * 0.5 + 0.5);
-      stop = max(stop, smoothstep(gaps.x, gaps.y, gap) * (1.0 - smoothstep(gaps.z, gaps.w, gap)));
+      float near = 1.0 - by * by / (most * most);
+      stop = max(stop, smoothstep(gaps.x, gaps.y, gap) * (1.0 - smoothstep(gaps.z, gaps.w, gap)) * near * near);
     }
   }
   float seen = 1.0 - stop;
@@ -560,10 +611,11 @@ vec3 before(vec3 a) {
   return exp2(vec3(textureLod(uTone, vec2(u.r, 0.5), 0.0).r, textureLod(uTone, vec2(u.g, 0.5), 0.0).r, textureLod(uTone, vec2(u.b, 0.5), 0.0).r));
 }
 
-// The finished picture, lit once more. (r: how far from the hand, in heights of the window.)
-vec3 lamplit(vec3 a, vec2 s, float r, float power) {
+// What the lamp adds to the light at one place of the picture.
+vec3 adds(vec2 s, float power) {
   float z = away(s);
-  vec4 m = textureLod(uMatt, s, 0.0), k = textureLod(uMake, s, 0.0);
+  vec4 m = textureLod(uMatt, s, 0.0);
+  vec4 k = textureLod(uMake, s, 0.0);
   vec3 n = facing(k.rg), p = place(s, z), v = -normalize(p), d = uHeld.xyz - p;
   float r2 = dot(d, d);
   vec3 l = d * inversesqrt(r2), h = normalize(l + v);
@@ -585,7 +637,15 @@ vec3 lamplit(vec3 a, vec2 s, float r, float power) {
   vec3 shine = k.b * k.b * mix(vec3(1.0), vec3(1.0, 0.65, 0.28), k.a);
   float graze = 1.0 - vh;
   graze *= graze * graze * graze * graze;
-  add += spec * lit * (shine + (1.0 - shine) * graze * 0.4 * (1.0 - m.a));
+  return add + spec * lit * (shine + (1.0 - shine) * graze * 0.4 * (1.0 - m.a));
+}
+
+// The finished picture, lit once more. (r: how far from the hand, in heights of the window.)
+vec3 lamplit(vec3 a, vec2 s, float r, float power) {
+  // (At an edge, on a lattice, on a spoke: as it is a step beside it. MEET.)
+  ivec2 size = textureSize(uZ, 0);
+  float to = texelFetch(uZ, clamp(ivec2(s * vec2(size)), ivec2(0), size - 1), 0).g;
+  vec3 add = adds(s + 1.6 * (abs(to) > 1.5 ? vec2(0.0, 0.5 * to) : vec2(to, 0.0)) / vec2(size), power);
   // (And the air about the lamp.)
   add += power * 0.012 * exp(-r / 0.055);
   vec3 x = before(a);
@@ -679,9 +739,11 @@ ${lit ? "    vec3 truly = lamplit(a, s, length(r) * 0.18, power);" : ""}
     float f = exp(-0.75 * dot(r, r)) + 0.16 * exp(-0.11 * dot(r, r));
     vec3 g = textureLod(uN, s, 0.0).rgb;
     float near = mix(0.75, 1.0, smoothstep(0.03, 0.4, g.r));
-    vec3 face = normalize(vec3((0.5 - g.gb) * vec2(5.0, 5.0), 1.0));
+    // (Which way things face is only guessed at here, out of the small picture of how near they are: so it says little, or
+    // the heap would shimmer as the camera goes by.)
+    vec3 face = normalize(vec3((0.5 - g.gb) * 2.5, 1.0));
     vec3 to = normalize(vec3(-r * 0.75, 1.0));
-    float lit = mix(1.0, clamp(dot(face, to) * 1.25, 0.0, 1.5), 0.7);
+    float lit = mix(1.0, clamp(dot(face, to) * 1.25, 0.0, 1.5), 0.3);
     vec3 l = a * a;
     float bright = dot(l, LUMA);
     float k = power * f * near * lit / (1.0 + 5.0 * bright);

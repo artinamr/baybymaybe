@@ -362,7 +362,8 @@ class Source:
         lst = Path(tempfile.mkdtemp(prefix="film-")) / "list.txt"
         # (With the film's own rate: a single picture says 25 a second of itself, and all the times are rounded to that. Then the
         # depth goes with the wrong pictures, and an encoder that looks at the time from one to the next gives every other one less.)
-        lst.write_text("".join(f"file '{f.as_posix()}'\noption framerate {self.fps:g}\nduration {1 / self.fps:.9f}\n" for f in files), encoding="utf-8")
+        # (Whole paths: ffmpeg looks for the others beside the list, not where we stand.)
+        lst.write_text("".join(f"file '{f.absolute().as_posix()}'\noption framerate {self.fps:g}\nduration {1 / self.fps:.9f}\n" for f in files), encoding="utf-8")
         return ["-f", "concat", "-safe", "0", "-i", str(lst)]
 
     def feed(self, a, n):

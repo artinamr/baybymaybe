@@ -368,16 +368,22 @@ Rules it keeps:
   While the film runs it only lifts what is near the pointer. At a rest the
   picture's own surfaces come after it (`lamp.ts`), and over 0.7 s it lights
   them: the boards and the drifts come up a little out of the dark, brass has a
-  soft light on it, and what stands in front throws a soft shadow (looked for through
-  the depth picture, sixteen steps a frame at half the size, gathered over the
-  frames; clear in a quarter of a second once the hand is still). It is held off
+  soft light on it, and what stands in front throws a soft shadow on what is close
+  behind it, and none on a wall ten metres back (looked for through
+  the depth picture, twelve steps a frame at half the size, gathered over the
+  frames; clear in a quarter of a second once the hand is still). Where two things or
+  two sides of one meet (a lattice, a spoke, the edge of a tile) it is worked out a step
+  beside the edge, on the side that answers a light less, and nothing shines there
+  (`glsl.ts` `MEET`, once a picture): or a bright thread would run along everything. It is held off
   the words. It goes as the film starts, in a quarter of a second. Where the light
   falls is the studio's own sum (`handlamp.py`), and was held against it; the rest is the
   page's: four fifths as strong, its pool drawn in to half, its shine softened to a
   sheen, something of the simple light under it (so it is felt at the pointer over the
   far wall too), and never more than three tenths of white on top of the picture, come
   to softly. It is the reader's own part in the film: felt at once when the hand moves,
-  and no glare. With nobody's hand on
+  and no glare. While the camera goes by and the hand is still, what it adds changes by
+  less than 6 of 255 from one picture of the film to the next, but on the film's own moving
+  edges (`film-player.mjs shimmer`). With nobody's hand on
   the picture it is the picture, to the last bit. A card that is too slow for it, a
   phone, a thin line: the simple lamp stays.
 - **Quiet.** Whatever the page lays over the film stays under what is noticed at

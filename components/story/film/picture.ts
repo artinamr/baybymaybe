@@ -1,5 +1,5 @@
 import type { FilmDoc, LampDoc, Layout } from "./reel";
-import { CAST, DUST_F, DUST_V, EASE, FROM_SHEET, FROM_STILL, FULL, GLOW, KEEP, MOVE, NEAR, SHOW, SLIDE, SOFTEN, SURFACE, TO_COLOUR, TO_DEPTH, TO_LIGHT, TO_MOVE, TO_NEAR, WIDEN } from "./glsl";
+import { CAST, DUST_F, DUST_V, EASE, FROM_SHEET, FROM_STILL, FULL, GLOW, KEEP, MEET, MOVE, NEAR, SHOW, SLIDE, SOFTEN, SURFACE, TO_COLOUR, TO_DEPTH, TO_LIGHT, TO_MOVE, TO_NEAR, WIDEN } from "./glsl";
 import { MOTE_FLOATS, type Motes } from "./motes";
 import { MEAN, OFF, spread, taken } from "./spread";
 
@@ -377,6 +377,7 @@ export class Picture {
       const was = this.making;
       this.making = [];
       this.make("surface", FULL, SURFACE);
+      this.make("meet", FULL, MEET);
       this.make("cast", FULL, CAST);
       this.make("ease", FULL, EASE);
       this.make("lit", FULL, SHOW(true));
@@ -395,6 +396,7 @@ export class Picture {
     }
     // (A program's first use is not free, however ready it says it is.)
     const some = this.surfaces(16, 9);
+    this.meet(some);
     const at = this.target(this.gl.RGBA8, 64, 36);
     this.aside({ ...l, lit: some, truth: 1, lamp: 1 }, null, 64, 36, at.f);
     this.leave(some);
@@ -431,7 +433,7 @@ export class Picture {
     const gl = this.gl;
     const matt = this.texture(gl.RGBA8, w, h);
     const make = this.texture(gl.RGBA8, w, h);
-    const far = this.texture(gl.R16F, w, h);
+    const far = this.texture(gl.RG16F, w, h);
     return { matt, make, far, fm: this.frameOf(matt), fk: this.frameOf(make), ff: this.frameOf(far), w, h, of: -1 };
   }
   /** Some rows of one of its four pictures (`tile`: 0..3), to where they belong. */
@@ -459,6 +461,31 @@ export class Picture {
     }
     gl.colorMask(true, true, true, true);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  /** Once all of it lies there: where two things, or two sides of one, meet (glsl.ts, MEET). */
+  meet(on: Lit) {
+    if (this.gone) return;
+    const gl = this.gl;
+    const { w, h } = on;
+    const was = [this.target(gl.RGBA8, w, h), this.target(gl.RG16F, w, h)];
+    [on.fk, on.ff].forEach((from, i) => {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, was[i].f);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    });
+    const u = this.use("meet");
+    this.bind(0, was[0].t, u.uMake);
+    this.bind(1, was[1].t, u.uZ);
+    this.bind(2, on.matt, u.uMatt);
+    [on.fk, on.ff].forEach((to, i) => {
+      gl.uniform1i(u.uPart, i);
+      this.pass(to, w, h, u);
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (const t of was) {
+      gl.deleteFramebuffer(t.f);
+      gl.deleteTexture(t.t);
+    }
   }
   leave(l: Lit) {
     if (this.gone) return;

@@ -74,3 +74,6 @@ crystal.glb
 /public/story/film/
 /public/story/film.json
 /public/story/door/
+
+# Python leaves these beside the tools
+__pycache__/
