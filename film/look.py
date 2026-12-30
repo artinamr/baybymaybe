@@ -257,7 +257,7 @@ def sun_at(t):
             return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), gold, e
     else:
         k = s5(t, 141.85, 151.85)            # (its edge is at the person's feet at 148.8, at their head as they press the lamp)
-        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k - 0.53 * s5(t, 150.4, 155.0))
+        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k) * (1 - s5(t, 150.2, 152.9))      # (gone before the low one stands in the door: never two)
     a, b = math.radians(az), math.radians(el)
     return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), sun_rgb(t), e
 

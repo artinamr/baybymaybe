@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 12:15 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 13:10 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -62,7 +62,21 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - A third size of the film, 2560 x 1440 (HEVC only, about 125 MB), is decided: `public/story` then about 550 MB (650 at the very most; GitHub Pages publishes 1 GB).
 - Lamp in the reader's hand at 3:12 am: none (`tools/meta.py`).
 
-## Where it stands (30 Dec, 12:15): the newest first
+## Where it stands (30 Dec, 13:10): the newest first
+- **THE WHITE HALF IS BEING MADE NEW, because the owner found some finished pictures "not nice at all", and they are right.** The plan everybody works from: `wt/farm/notes/rework.md`. The drawing of everything from 18.6 to 27.5, 43.8 to 58.3 and 72 to 160 s starts again when it stands.
+- **More light samples are NOT the cure** (tested: 64 against 14 is nearly the same picture, path guiding gains nothing). The fault was the look: flat light, one even white everywhere, a yellow and blue grade.
+- **THE NEW LOOK (commit ef60d1b, "Film: h6"), the defaults now:** glazed tiles (`tile.coat` 1, `tile.crough` 0.04, `tile.cior` 1.6), each a little askew (`tile.tilt` 0.09) and with its own white (`tile.lo/md/hi`); darker joints (`bed.k` 0.68); soft tall lights in the wall behind the lens that ONLY the tiles see (`panes` 7, light linking: on the boards they lay over the words); half the fill (`sky` 3500), crisp sun (`sunang` 0.5); the great door of cedar (`door.wood`); thick clear glass round bubbles and sheets (`say.rim`, `say2.rim`, `sheet.*`); the boards glow a little (`own` 0.40). Tried and dropped: the sun from over the wall or along it (all dull shade), hard windows for the glaze (ragged patches, and they lay over the words), `skygl`, more shafts.
+- **A MORNING in the old hall** (`look.morning(t)`, 38.6 to 61.4): from "9:13 AM" until the invoice is paid the thin blades are pale day, then it is night again.
+- The roof's sun is gone by 152.9, before the low one stands in the door (never two suns).
+- **The letting go (78.8 to 87.6) has a new camera**: a round swoop to the person's right side, the hands come off in close-up, then slowly round behind. Sam's tile no longer stands on nothing at 65.7 to 68.3: it tips back against one that stands there (`sam.tips`, `lost.PROP`).
+- Three helpers build the weak scenes on their own branches: `farm/press` (the three presses, the 53), `farm/day` (the person in the new way, six o'clock), `farm/line` (the tray that comes down, the Send button, Sam's finished deck round the tree). New resting place at 118.3; the Quote prints from 123.6; words of 120.4 to 130.2 go to the lower left.
+- **Macs are no use**: Cycles hangs for ever on GitHub's Mac chip. Stay with the 18 Windows machines.
+- F02 and B01 were stopped. F03 (order.txt: only 0 to 18.6 and 27.5 to 38 s, which nothing changes any more) draws on some of the machines. The whole order is kept in `final/order.all.txt`: put it back when the rework stands, then `rollout.py again a b` for the stretches above.
+- `final/redo.txt`: stretches whose pictures must not go into the owner's folder (quick.py reads it). The 658 pictures taken out of it are in `checks/`.
+- **THE LIVE STORY PAGE HAS A FAULT (published version):** nobody can scroll past the film's end to the form, and the closing "Get your free audit" does nothing. The repair is prepared on the branch `fix/story-end`; it goes out only on the owner's yes.
+- The owner said: everything in the highest quality on the laptop, under 30 GB in all; nothing on Cloudflare; the laptop draws nothing.
+
+## How it stood at midday (30 Dec, 12:15)
 - **THE OWNER'S RULE (30 Dec, morning): THE LAPTOP DRAWS NOTHING ANY MORE** and is not run hot: no Blender here, no `home.py`, no encoding of the whole film, one browser at a time; whole passes go to the free machines ("stick to that 20").
 - **18 free machines** (the account may have 20 at once; two stay free so that the site can still be published): F02 (52479295916, ten, from the front of its list) and **B01** (52627955342, eight, branch `farm/film`, 3,735 pictures, 34 a job: the way in, then F02's list from its END backwards). `rollout.py step` fetches from both. When F02 reaches what B01 has drawn (about its job 148): `python tools/rollout.py stop F02`, then `send` for the few that are missing (jobs run into their time limit and leave three or four pictures undrawn).
 - A picture takes 7.2 to 8.1 minutes: at 18 machines the last one comes about Friday 1 January, late evening; then about a day of putting together and testing. (The owner was told "around Monday 4 January, then about a day".)
