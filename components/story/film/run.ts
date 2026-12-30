@@ -1,7 +1,7 @@
 import { FILM_LEN, RESTS } from "../timeline";
 import { audio, cmd, events, film, openAudio, sleepingAudio } from "../store";
 import { Score } from "./audio";
-import { Clock } from "./clock";
+import { Clock, SLOWEST } from "./clock";
 import { Dom } from "./dom";
 import { Player, machine, type Hand } from "./player";
 import { loadReel } from "./reel";
@@ -151,7 +151,7 @@ export function run(stage: HTMLElement): () => void {
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const dt = last ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 0;
+    const dt = last ? Math.min(SLOWEST, Math.max(0, (now - last) / 1000)) : 0;
     if (last) clock.beat?.tick((now - last) / 1000);
     last = now;
     if (!begun) prepare(now, !player?.ready || player.still);

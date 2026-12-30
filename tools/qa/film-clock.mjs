@@ -5,7 +5,7 @@
 // PASS or FAIL for each; exits 1 on a FAIL.
 import { film, frame, key, line, load, native, page, place, pointer, run, send, size, stage, start, swipe, thing, time, timeline, touch, wheel, window } from "./film-page.mjs";
 
-const { FILM_LEN, LETS_GO, RESTS, SPANS, capAt, entry } = timeline;
+const { FILM_LEN, LETS_GO, LET_GO, RESTS, SPANS, capAt, entry } = timeline;
 let fails = 0;
 const ok = (c, m) => {
   if (!c) fails++;
@@ -175,6 +175,29 @@ const all = (rows, m) => {
   const t0 = time.now;
   while (!film.playing && time.now - t0 < 30000) frame(c);
   ok(film.playing, `after a finger's swipe by day the film goes on by itself (${film.playing ? `${((time.now - t0) / 1000).toFixed(1)} s later` : "not in 30 s"})`);
+}
+{
+  // "Let go of the wheel.": however they come there, and however slow the machine is, it goes on so long after they did.
+  const rows = [];
+  const took = [];
+  for (const fps of [60, 30, 20, 10]) {
+    for (const to of [15.0, 15.1, 15.25, 15.37, 15.38, 15.41, 15.5]) {
+      const c = start({ P: 14.88, alone: true });
+      // (A turn of the wheel moves the page by 0.85 of what it says.)
+      let t0 = 0;
+      for (let left = ((to - 14.88) * film.vh) / 0.85; left > 0; left -= 40) wheel(Math.min(40, left)), (t0 = time.now), frame(c, 1000 / fps);
+      let there = 0;
+      while (!film.playing && time.now - t0 < 20000) {
+        frame(c, 1000 / fps);
+        if (Math.abs(c.Ps - LET_GO) > 0.004) there = time.now;
+      }
+      const s = (time.now - t0) / 1000;
+      const stood = (time.now - there) / 1000;
+      took.push(s);
+      rows.push([`${to} at ${fps} pictures a second`, film.playing && Math.abs(c.Ps - LET_GO) < 0.02 && s > LETS_GO - 0.05 && s < LETS_GO + 1.25 && stood > 0.5, `${f(s)} s, of which it stood ${f(stood)}`]);
+    }
+  }
+  all(rows, `"Let go of the wheel.": it goes on ${f(Math.min(...took))} to ${f(Math.max(...took))} s after they have, from wherever they stopped, on slow machines too`);
 }
 {
   const c = start({ P: 17.98 });
