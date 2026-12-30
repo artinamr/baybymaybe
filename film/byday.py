@@ -218,12 +218,12 @@ def _touch(S, k, W, R, w=None, row=None, elbow=ELBOW, arc=ARC):
     return f
 
 
-def _laid(S, T, by=0.0, k=None):
+def _laid(S, T, by=0.0, k=None, arc=ARC):
     """The hand on what stands where the lamp's knob is, or `by` so much beside it, at the lamp's own second T."""
     if k is None:
         k = smooth(T, PRESS - 1.12, PRESS - 0.05) * smooth(T, PRESS + 1.20, PRESS + 0.28)
     W, R = _on_lamp(T)
-    return _touch(S, k, W + by, R, lambda end: _landing() + (end - _landing()) * smooth(T, PRESS - 0.43, LANDED))
+    return _touch(S, k, W + by, R, lambda end: _landing() + (end - _landing()) * smooth(T, PRESS - 0.43, LANDED), arc=arc)
 
 
 # --------------------------------------------------------------------------
@@ -249,8 +249,8 @@ def _lift(t):
     if t > OFF:
         v = (_rise(OFF) - _rise(OFF - 1e-3)) / 1e-3
         up += v * 0.15 * (1 - math.exp(-(t - OFF) / 0.15))
-    u = max(t - 118.43, 0.0)
-    return 0.11 * (1 - math.exp(-((u / 0.17) ** 2))), up
+    u = max(t - 118.38, 0.0)
+    return 0.15 * (1 - math.exp(-((u / 0.17) ** 2))), up
 
 
 def card(t):
@@ -268,11 +268,14 @@ def card(t):
     A["p"][:2] = p[0] + (b[0] - 0.390) * wx, p[1] + (b[1] + 2.325) * w
     if T > 2.36:
         A["fr"], A["fl"] = B["fr"], B["fl"]
+    away = smooth(t, 118.42, 119.0)                   # (their weight goes back as it comes up before them)
+    A["p"] = A["p"] + away * np.array([*(np.array([0.0, -0.062, 0.0]) @ CARD.R)[:2], 0.0, 0.0, -2.0, 0.0])
+    A["sp"] = A["sp"] + away * np.array([-5.0, 0.0, 0.0])
     A["nk"] = _see(A, (CARD.here((-6.92, 0.02, 1.74 + _rise(t))), 0.86, 1.0), (CARD.here((-5.2, 0.75, 3.7)), 0.86, smooth(t, 119.0, 119.8)))
     A = _down_to(A, 0.996)
     back, up = _lift(t)
-    k = smooth(T, PRESS - 1.12, PRESS - 0.05) * smooth(t, 119.55, 118.52)
-    f = _laid(A, q, CARD.by + np.array([0.0, -back, 0.0]) @ CARD.R + [0, 0, up], k)
+    k = smooth(T, PRESS - 1.12, PRESS - 0.05) * smooth(t, 119.08, 118.35)
+    f = _laid(A, q, CARD.by + np.array([0.0, -back, 0.0]) @ CARD.R + [0, 0, up], k, np.array(ARC) + ([0, 0, 0.05] if t > CARD.at + 0.3 else 0))        # (up and out of the way of the tray)
     card.last = f
     k = soft(T, 1.55, 2.2)
     return CARD.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(q, LAMP_TIME) / LAMP_TIME, k)]))
