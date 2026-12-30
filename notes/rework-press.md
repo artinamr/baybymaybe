@@ -24,17 +24,39 @@
 - Every joint of the three machines at 3,836 moments: closed to 0.37 mm.
 - 73.0 s drawn again (pr3): the same picture as the old one.
 
-**The star of light on Sam's tile: gone** (30 December, after the four rests)
-- What it was: Cycles keeps a list of lamps and gives each point's rays to the nearest and brightest of them by whole bundles. The tile's own amber edge lies right beside its face and can never light it: where a corner of the edge rose above the domed face's shading plane, the rays went there and the light of the real lamp was lost. That made the star with eight points at 51.0. The tiles to the left and right on the line stand in the list too, for a glow that is nought: at press 1 they took half of his light.
-- What was done: from 37.6 to 59.05 neither his edge nor those tiles are aimed at from his tile (`tile.not_itself`, light linking; hung on in `world.sam_pose`). Nothing else in the picture changes. (To let the edge shine from its front only, or to take only the face off the list, changes nothing: tried.)
-- Measured against a slow reference (160 samples, nothing cut off): at 47.4, 54.2 and 56.25 right within 3 %, at 51.0 within 5 %, falling off softly to 0.8 in the upper right corner; across the old star's outline the step is 1.02 (it was 1.83). The brightest colour of his face at press 1 is 228 of 255.
-- At 59.0 his tile would have jumped by 5 to 8 of 255 to the film as it is drawn from there on. So from 57.4 on it gives that back softly (`DIM` in world.py, the face's number "dim"), and at 59.0 it is where the film goes on.
-- Before 41.2 his tile is not in the picture (from 37.4 on), so nothing steps at the beginning. A machine keeps the scene loaded from picture to picture: no machine's list should go over 59.05 (see "Not certain").
+**The star of light on Sam's tile: gone, and one rule for the lamps all through the film** (30 December)
+- What it was: Cycles keeps a list of everything that glows and aims rays at it. The tile's own amber edge lies right beside its face and can never light it: where a corner of the edge rose above the domed face's shading plane, the rays went there and the light of the real lamp was lost. That made the star with eight points at 51.0. The other tiles stood in the list too, for a glow that is nought: at press 1 they took half of his light.
+- What was done: his edge and the tiles beside him are not aimed at from his face (`tile.not_itself`, light linking; hung on once in `World.__init__`, for the new line's Sam in `newline.jobs`), and whatever gives no light, or none worth aiming at, is off the list everywhere (`film/lamplist.py`; `try=list:0` is as it was). A NEW glowing surface stays on the list until its name stands in `lamplist.OFF`.
+- The whole film is drawn new with it: a quarter to two fifths less time, and nearer to the right light.
+- Measured against slow references without any cut-off: Sam's face at 47.4, 54.2, 56.25 right within 3 %, at 51.0 within 5 %; across the old star's outline the step is 1.02 (it was 1.83); the brightest colour of his face at press 1 is 228 of 255. In the light half his face at six moments from 106.5 to 139.0 within 1 to 2 %, and nine whole pictures from 101.0 to 154.0 within 0.2 of 255 on average.
+- The cut-off for direct light (`sample_clamp_direct`, 12 in the old hall, 5 in the clean one) stays. It takes away what the lamps and the low sun mirror in the polished floor; without it a white stripe runs through table and person at 154.0. That is what makes the floor look satin and not wet.
 
 **Pictures**: `C:/Nerodyn/story-film/farm/pr3` (the whole sequence, four a second), `pr4` (45.25 to 53.25 after the last changes), `pr5` (the four rests at final size; developed in `pr5/dev`), `pr6` (the lists of jumps).
 
 **Other people's files changed for A**: film/world.py (`trembling`, the lamps' swing, `PR.edge_light(t)`), film/person.py (`HAUL`, `HAUL_FOR`), film/camera.py (the keys 44.2 to 57.15, `shock`).
 
-## C. The 53 who leave: in the making
+## C. The 53 who leave: done
 
-The new route is in film/camera.py behind `try=camc:1`; without it the film is what it was. The names are dealt by `tools/names.py` into film/data/seats.json; as long as that file is not there, the queue keeps the old names.
+**What one sees now.** The lens sinks behind the hundred to the lip of the platform, as low as they stand, before the first of them goes (20.62). They turn round, come up to us and go down past us, large, one after another and then two at a time: Sione (21.4), Simon and Oscar (22.0), Isla and Matiu (22.9), Hemi (23.5), Blake and Kiri (24.4). The page of the slow phone stays to the right of the words. The last two go over beside the ones who stay; then in, on to the bare boards: Sam at the edge of them, waiting (rest 25.3).
+
+**What is true still.** 53 of the 100 leave (26 over the near edge, 27 over the far one): who falls when and how is untouched (`film/data/crowd.npz`). No event time moved. The words' windows are what they were.
+
+**The seconds that are different**: pictures 1060 to 1650. The camera 17.67 to 27.5; the names the queue shows 18.0 to 27.5; one soft lamp over the near edge 19.9 to 25.6 (`phone.lip`, 45 W; `try=lip:0` puts it out). Before and after, the camera is the same to 4 thousandths of a millimetre, and whoever can be read there has the same name in the same print.
+
+**The names**: dealt by `tools/names.py` into `film/data/seats.json`, so that none stands in a picture twice (checked every 0.05 s: 58 people can be read at some time, 28 at once at most). If the camera between 17 and 28 s changes, or who falls when: `python tools/names.py`, and commit seats.json; `python tools/names.py check` only looks. The queue prints from its own sheet (`film/tex/jobs-queue.png`, `prints.QUEUE`): the names 19 to 31 there are other ones than on the lines.
+
+**To be made again for the player**: the camera (`tools/meta.py`) and the moves, 17.6 to 27.5.
+
+**Checked**
+- The ones that leave are the brightest and the largest thing: their faces 167 of 255 in the middle (144 without the lamp), 0.2 to 0.4 of the picture wide, each about 0.6 s in it.
+- Speed: hardly ever over one picture width a second. No tile goes through another, none comes nearer to the lens than CLOSEST m.
+- Words: at least WORDS to 1.
+- Jumps: JOLTS
+
+**Pictures**: `C:/Nerodyn/story-film/farm/pr28` (the whole sequence, four a second; three rests at 1440), `pr24` (the two lights that were compared).
+
+**Other people's files changed for C**: film/camera.py (the keys 18.4 to 27.08), film/flow.py (`NAMED`, `SEATS`, the queue's names), film/phone.py (the lamp, the sheet). New: tools/names.py, film/data/seats.json, film/tex/jobs-queue.png.
+
+## Not certain
+- Nothing that I know of in A. The enamel's window light and the mechanism are made for the presses' own seconds; another camera there would want a new look at both.
+- C has been judged from strips and rests, not from the finished film with its sound.
