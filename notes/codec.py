@@ -11,7 +11,7 @@ from concurrent.futures import ProcessPoolExecutor
 FF = r"C:/Nerodyn/tools/ffmpeg/ffmpeg-n8.1-latest-win64-gpl-8.1/bin/ffmpeg.exe"
 W, H, CW, CH = 1920, 1080, 1920, 1152
 D = "C:/Nerodyn/Story film pictures/Final film, every frame/"; Z = "C:/Nerodyn/story-film/final/plates/"
-T = "C:/Users/amrae/AppData/Local/Temp/claude/s/284192978710/scratchpad/p3/"
+T = "C:/Nerodyn/story-film/save/scratch"
 def load(p):
     a = cv2.imread(p); return (a if a.shape[1] == W else cv2.resize(a, (W, H), interpolation=cv2.INTER_AREA)).astype(np.float32)
 def field(a):
