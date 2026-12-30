@@ -81,6 +81,9 @@ BOARD = [
 ]
 
 
+DIM = 0.107        # how much brighter Sam's tile is at 59.0 in its own full light than the film as it is drawn from there on
+
+
 class World:
     def __init__(self, parts=("hall", "board", "lost", "drive", "old", "phone", "inbox", "presses", "person", "new", "tree")):
         self.parts = parts
@@ -374,6 +377,8 @@ class World:
                 o.light_linking.receiver_collection = own
         if self.face.cycles.emission_sampling != how:
             self.face.cycles.emission_sampling = how
+        if self.PR is not None:         # (and what it has gained by that it gives back on the way out, so that nothing jumps at 59.05)
+            self.face.node_tree.nodes["dim"].outputs[0].default_value = L.K("dim", DIM) * float(ss(t, 57.4, 59.05)) if t < 59.05 else 0.0
 
     # Sam's, in the storm: when, where on the picture (0..1 across, 0..1 down), how many metres from the lens.
     SKY = np.array([
