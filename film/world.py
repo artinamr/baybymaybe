@@ -365,8 +365,9 @@ class World:
         self.sam.hide_render = not on
         self.sam.location, self.sam.rotation_quaternion = p, q
         # Between the pile and the way out of the presses it is no lamp for itself, nor are the tiles it goes by (tile.not_itself).
-        # Elsewhere the film was drawn before that was found, and nothing of it is to be seen there: so there it stays as it was.
-        own, how = (self.sam_own, "NONE") if 37.6 < t < 59.05 else (None, "AUTO")
+        # Elsewhere the film was drawn before that was found, and nothing of it is to be seen there: so there it stays as it was;
+        # but in the storm, where he comes near, it is so again, together with the short list of lamps (try=list:1).
+        own, how = (self.sam_own, "NONE") if 37.6 < t < 59.05 or (t > 60 and lamplist.short()) else (None, "AUTO")
         for o in self.sam_near:
             if o.light_linking.receiver_collection != own:
                 o.light_linking.receiver_collection = own

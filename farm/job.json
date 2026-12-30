@@ -1,9 +1,9 @@
 {
- "id": "pr22",
- "shards": 1,
+ "id": "pr23",
+ "shards": 3,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=startest set=5",
- "most": 1
+ "args": "tool=startest set=7",
+ "most": 3
 }

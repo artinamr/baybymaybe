@@ -26,10 +26,15 @@ def aimless(m):
     return (m.name + ".").startswith(tuple(n + "." for n in OFF))
 
 
+def short():
+    """Is this drawn with the short list? (Then Sam's tile in the storm is no lamp for itself either: world.sam_pose.)"""
+    return int(L.K("list", 0)) >= 1
+
+
 def trim():
     """Called for every picture (some of the film is built only when it is first wanted): looks only when there is something new."""
     global _seen
-    if int(L.K("list", 0)) < 1 or len(bpy.data.materials) == _seen:
+    if not short() or len(bpy.data.materials) == _seen:
         return
     _seen = len(bpy.data.materials)
     off = [m for m in bpy.data.materials if aimless(m) and m.cycles.emission_sampling != "NONE"]

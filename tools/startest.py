@@ -51,6 +51,10 @@ if A.get("set") == "5":        # Sam's tile in the light half: as it is, with th
 if A.get("set") == "6":        # on one machine, one after another: are the links really off again when they are taken off (none), or when another collection that means nobody is hung there (idle)?
     JOBS = [(47.4, "cure", "tile"), (47.4, "none", "tile"), (47.41, "cure", "tile"), (47.4, "idle", "tile"), (47.42, "cure", "tile"), (51.0, "idle", "tile"), (51.0, "cure", "tile"), (51.01, "none", "tile"), (47.43, "none", "tile"), (58.0, "cure", "tile"), (59.0, "cure", "tile")]
     WHOLE = {}
+if A.get("set") == "7":        # the light half with the short list (l1: without the cure for Sam's tile, l1new: with it) against a slow reference that aims at everything that really glows
+    near, far = (106.5, 108.0, 115.5, 121.5, 136.0, 139.0), (101.0, 105.0, 110.5, 118.2, 122.0, 125.3, 134.0, 141.5, 154.0)
+    JOBS = [(q, v, "tile") for v in ("l1", "l1new", "ref") for q in near] + [(q, v, 720) for v in ("l1new", "ref") for q in far]
+    WHOLE = {}
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
 t0 = time.time()
@@ -81,18 +85,18 @@ def variant(v, size):
         how = m["was"]
         if m == w.face:
             how = "AUTO" if v == "as" or not 37.6 < t < 59.05 else "NONE"
-        if ((v == "clean" or v == "nlist") and m.name.startswith("china")) or ((v[:2] == "l1" or v == "slow1") and lamplist.aimless(m)):
+        if (v in ("clean", "nlist", "ref") and m.name.startswith("china")) or ((v[:2] == "l1" or v == "slow1") and lamplist.aimless(m)):
             how = "NONE"
         if m.cycles.emission_sampling != how:
             sampling(m, how)
     for o in w.sam_near:
         mine = o == w.sam or v == "cure" or (v == "nsrc" and o.name.endswith(".src")) or (v == "nob" and not o.name.endswith(".src"))
         o.light_linking.receiver_collection = IDLE if v == "idle" else OWN if mine and v not in ("as", "none") and 37.6 < t < 59.05 else None
-    if v in ("new", "l1new", "slow1") and w.new.sam.light_linking.receiver_collection is None:
-        TL.not_itself(w.new.sam)
-    elif v not in ("new", "l1new", "slow1"):
+    if v in ("as", "l1") and w.new.sam.light_linking.receiver_collection:          # (these come first: whether it can be taken off again later is another question, set=6)
         w.new.sam.light_linking.receiver_collection = None
-    x = 2880 if size == "tile" else size
+    elif v not in ("as", "l1") and w.new.sam.light_linking.receiver_collection is None:
+        TL.not_itself(w.new.sam)
+    x = (1440 if v == "ref" else 2880) if size == "tile" else size
     sc.render.resolution_x, sc.render.resolution_y = x, x * 9 // 16
 
 
@@ -130,8 +134,8 @@ for t, v, size in JOBS:
     if b[2] - b[0] < 0.02 or b[3] - b[1] < 0.02:
         say(f"NOT IN THE PICTURE {t} {b}")
         continue
-    cy.sample_clamp_direct = 0.0 if v[:4] == "slow" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
-    cy.samples, cy.adaptive_threshold = (160, 0.004) if v[:4] == "slow" else (14, 0.03)
+    cy.sample_clamp_direct = 0.0 if v[:4] == "slow" or v == "ref" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
+    cy.samples, cy.adaptive_threshold = (160, 0.004) if v[:4] == "slow" else (120, 0.005) if v == "ref" else (14, 0.03)
     name = f"{int(round(t * 1000)):06d}_{v}"
     r.filepath = os.path.join(OUT, name + ".exr")
     bpy.ops.render.render(write_still=True)

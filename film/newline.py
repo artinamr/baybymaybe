@@ -1622,6 +1622,7 @@ class NewLine:
             rim = dark(M.amber("nl.amber", self.RIM), "FRONT")
             self.rim = next(n for n in rim.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Emission Strength"]
             self.sam = self.add("sam", TL.sam_mesh(self.sam_mat(), "nl.sam", rim))
+            TL.not_itself(self.sam)                 # (its amber edge is no lamp for its own face)
             self.aroha = self.add("aroha", TL.mesh("aroha", [self.aroha_mat()]))
 
     CLEARED, REFILLED, HERS = 107.0, 117.25, 126.0
