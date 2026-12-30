@@ -42,9 +42,14 @@ farm/line's 143.3, look-at x 11.9 and 57 degrees instead of 11.3 and 55 (was 1.2
 | her name | free from 117.9 to 118.4: the elbow is raised, or the sleeve hangs before the A (`namefree.py`) |
 | speeds | card: body 1.34 m/s, 7.6 m/s2, hand 2.7 m/s, 14 m/s2; button: hand 0.95 m/s, 4.5 m/s2; lamp: hand 0.8 m/s, 3.7 m/s2 |
 | feet | slide at most 6.4 mm, while they are outside the picture; standing 0.3 mm |
-| clearance | body 175 mm from the tray and its lip, the hand passes the lip at 84 mm, body 350 mm from the button's stalk |
+| clearance | body 175 mm from the tray and its lip, the hand passes the lip at 88 mm, body 350 mm from the button's stalk |
 | camera, sideways | at most 1.12 picture widths a second (142 to 150.6), 1.02 (118.2 to 121.4), else under 0.55 |
-| words at the upper left | contrast at least 4.6 to 1 with the page's own veil at 1440 x 900, 1280 x 720, 1366 x 768, 1920 x 1080; nearest sheet 76 px away at 129.78; the words go at 129.95 |
+| words at the upper left | with the page's own rules and veil (`pagewords.py`): least contrast over the whole window 120.4 to 130.0: 4.8 to 1 at 1440 x 900, 4.9 at 1280 x 720, 4.9 at 1920 x 1080 (at 129.78 and at 121.0; 8 and more from 126 to 128.4); the nearest sheet 73, 74 and 116 px or more from the words until 129.8; the words go at 129.95 |
 | one of them at a time | the changes of place at 120.3 and 134.0 s are outside the picture |
 
 ## Not sure of
+
+- The contrast of the words hangs on the light of the hall at dawn (`look.py`): measured on the pictures of da3. If the wall at the upper left gets darker than it is there, measure again (4.5 to 1 is the limit for the small lines).
+- The folds at the card and at the button are those of the lamp, carried over. From 2.9 m and 7 m they hold; a closer lens than now would show that the shirt does not know the card.
+- While they read the laptop (144.4 to 146.9) the head moves only 7 to 10 mm: breathing, no more.
+- At the card one sees a little of the inside of the right sleeve's end. It reads as a turned-up edge.

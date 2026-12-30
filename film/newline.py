@@ -1895,7 +1895,7 @@ class NewLine:
         for key, a0, b0 in zip(("booking", "quote", "invoice"), B["fill"], B["stamp"]):
             u = max(0.0, t - a0)
             fall = 2.15 * (u - 0.22 * (1 - math.exp(-u / 0.22)))
-            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.40), bright=1.0, glow=v, white=g * wake * (own + (0.01 - own) * night))
+            m[key].set(line=top + 0.03 - fall if u > 0 else 9.0, badge=ss(b0, b0 + 0.32), bright=1.0, glow=v, white=g * wake * (own + (0.01 - own) * night))
 
         # The button. (It is only there from the night on until the last sheet is done.)
         up = float(_s5(t, 116.4, 117.6) * (1 - _s5(t, 132.0, 133.2)))
