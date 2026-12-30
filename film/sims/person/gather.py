@@ -18,7 +18,8 @@ weight step_plan set_over keep_walk folds_diff table_deep pass_try pass_scan3 ro
 arcs heights sheet_rows sheet_some inside_max same_set same_but before_after left_try left_table left_diff left_reach left_patch one_arm who_jumps""".split()
 # the person by day (film/byday.py): the sketch, the ways in, the speeds, the hands on what they touch, the words over the picture
 DAY = """base plan views frame outline speed check clear enter jump hand st lampstate scan_way scan3 try_key cam2 pagewords pt words2 hands two crop tx table3 flat flat_card flat_send
-thumb_try touchskin cup inside_day seat seat_same wrist wristpic spot blocks dark namefree namelift elbow_try elbow_send posture lampview seatpic rests closer table4 two_rests elbowpic elbow_even elbow_ways crook_where skip skip2 where_sam table7 strip elbow_real headmove sheets3 write_save sweep runs iron iron_same iron_jump sleeve reach foot""".split()
+thumb_try touchskin cup inside_day seat seat_same wrist wristpic spot blocks dark namefree namelift elbow_try elbow_send posture lampview seatpic rests closer table4 two_rests elbowpic elbow_even elbow_ways crook_where skip skip2 where_sam table7 strip elbow_real headmove sheets3 write_save sweep runs iron iron_same iron_jump sleeve reach foot
+lampfold lefthand left_ways scipy_free left_all xray xr2 where_left elbow_lamp seat_lamp crook_ways lamp_steps lamp_jolt lamp_same lamp_poke lamp_poke2 card_poke even_size under sleeve_gap table8""".split()
 C = ["cloth.c", "cloth2.dll", "rast.c", "rast.dll", "build.py", "stub/corecrt.h", "stub/malloc.h"]
 files = {f + ".py": ROOT + "dev/" + f + ".py" for f in MAKE + LOOK}
 files.update({"c/" + f: ROOT + "dev/c/" + f for f in C})

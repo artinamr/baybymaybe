@@ -4,7 +4,7 @@ out, wide = av[0], float(av[1]); ts = [float(x) for x in av[2].split(",")]
 cols = []; il = P.IRON_LEFT
 for a in av[3:]:
     v = [float(x) for x in a.split(",")]
-    P.ELBOW_AT = ((v[0], v[1]), (v[2], v[3]), (v[4], v[5])); P.IRON_LEFT = v[6] if len(v) > 6 else il
+    P.ELBOW_AT["elbow"] = ((v[0], v[1]), (v[2], v[3]), (v[4], v[5])); P.IRON_LEFT = v[6] if len(v) > 6 else il
     fo.iron.pop("elbow", None)
     cols.append([pic(t, wide, S=360, tag=a) for t in ts]); print(a, "points", len(fo.iron["elbow"][0]), flush=True)
 o = Image.new("RGB", (360 * len(cols), 360 * len(ts)))
