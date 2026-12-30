@@ -83,6 +83,8 @@ B = dict(
     months=(135.80, 136.90, 138.02, 138.95),
     remind=139.85,
     booked=141.05,
+    late=152.90,                # six o'clock, everyone has gone, and an enquiry comes in: a pulse in the bubble's rim and in the thread
+    evening=153.20,             # and it is answered, by itself (all there at 154.6)
 )
 
 
@@ -137,7 +139,8 @@ def s_at(x):
 # The line's speed, metres a second. It is one band, so everything on it keeps
 # pace with Sam: brisk; all but standing while either bubble speaks to him, so that its
 # tail points at him and at nobody else; brisk through the night, unhurried past the sheets.
-_V = [(95.4, 0.0), (98.3, 1.28), (106.0, 1.28), (107.3, 2.063), (107.8, 2.063), (110.0, 0.11), (113.8, 0.11), (115.0, 1.85), (131.0, 1.85), (132.6, 0.055), (141.7, 0.045), (143.4, 1.10), (400.0, 1.10)]
+_V = [(95.4, 0.0), (98.3, 1.28), (106.0, 1.28), (107.3, 2.063), (107.8, 2.063), (110.0, 0.11), (113.8, 0.11), (115.0, 1.85), (131.0, 1.85), (132.6, 0.055), (141.7, 0.045), (143.4, 1.10),
+      (151.9, 1.10), (153.0, 0.05), (155.6, 0.05), (157.0, 1.10), (400.0, 1.10)]      # (at six it all but stands: Nina's tile is under the bubble's point)
 # In the night he is out of the picture, and there he goes four places on, so that he is at the
 # first sheet in time and the line need not race for it. Someone else has the place he left.
 SKIP, AHEAD = 114.75, 4
@@ -1062,7 +1065,9 @@ class NewLine:
         on = m.value("on", 1.0)
         far = m.attr("far", "GEOMETRY")
         lit = m.ramp(m.sub(on, far), 0, 1, 0.0, 0.03, smooth=True)
-        m.bsdf(DEEP, 0.2, emit=INDIGO, emit_strength=m.mul(lit, m.value("glow", 2.4)))
+        q = m.math("DIVIDE", m.sub(m.xyz(m.coord("Position"))[0], SAY_X - 1.2), 1.7)          # (where an enquiry comes in at six)
+        here = m.mul(m.exp(m.mul(m.mul(q, q), -1.0)), m.value("late", 0.0))
+        m.bsdf(DEEP, 0.2, emit=INDIGO, emit_strength=m.mul(m.mul(lit, m.value("glow", 2.4)), m.add(1.0, here)))
         me.materials.append(dark(m.done()))
         self.threado = self.add("thread", me)
         # The slot it comes up through: two porcelain lips on the floor that close behind it.
@@ -1297,7 +1302,8 @@ class NewLine:
         A = self.say_area
         reply = _words(m, x, z, "say-reply", A, m.value("reply", -9), m.value("reply_out"), lines=(1.80, 1.36))
         night = _words(m, x, z, "say-night", A, m.value("night", -9), m.value("night_out"), delay=0.45, lines=(1.76, 1.24, 0.66))
-        ink = m.big(reply, night)
+        late = _words(m, x, z, "say-evening", A, m.value("evening", -9), 0.0, delay=0.255, lines=(1.78, 1.31, 0.885, 0.46))
+        ink = m.big(m.big(reply, night), late)
         # Three lights that breathe while it thinks, then go down and open out into the three
         # times: each swells from a point, and opens from its middle until only its outline is
         # left. (Nothing indigo ever fades: half of it is lavender.)
@@ -1831,7 +1837,8 @@ class NewLine:
         # --- light in the glass ------------------------------------------------
         for q in ("say", "say2"):
             m[q].set(time=t * 0.17)
-        m["thread"].set(glow=v * (1.05 - 0.40 * night))
+        late = math.exp(-(((t - B["late"] - 0.35) / 0.42) ** 2))       # one slow swell
+        m["thread"].set(glow=v * (1.05 - 0.40 * night), late=1.6 * late)
         pressed = math.exp(-((t - self.t_door) / 0.42) ** 2)
         there_ = 1.0 if t >= B["page"] else 0.0
         m["page"].set(glow=g * wake * (1.38 - 1.26 * night), open=there_, spin=-(math.floor(t * 10) / 12) * 2 * math.pi)
@@ -1866,7 +1873,9 @@ class NewLine:
         else:
             m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=1.0, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, h0=1.0, h1=1.0, h2=1.0, l0=1.0, l1=1.0, l2=1.0, r0=0.125, r1=0.125, r2=0.125)
         hum = there[1] * (1 - go)
-        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), white=g * wake * (own + (2.13 - own) * night), bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night), edge=0.36 - 0.12 * hum)
+        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), evening=t - B["evening"],
+                     white=g * wake * (own + (2.13 - own) * night + L.K("six", 0.55) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
+                     bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night + 0.60 * late), edge=0.36 - 0.12 * hum - 0.10 * late)
         # --- the shelf ----------------------------------------------------------
         if self.k >= 1:
             self.shelf_e.location.z = -tray(t)

@@ -32,7 +32,7 @@ RO = (CUT * STEP - GAP) / 2               # the trimmer: from its outer edge ...
 RI = RO - BOARD                           # ... to its inner one (half its width across the flats)
 X0, Y0 = 26.12, EYE[1] - RO - 7 * STEP
 X1, Y1 = X0 + LONG, Y0 + COUNT * STEP - GAP
-ON, OFF = 107.0, 143.6                    # it stands there from here to here: nobody sees the place before 130.9 or after 142.6
+ON, OFF = 110.0, 143.6                    # it stands there from here to here: the lens is on the speech bubble then, 35 metres off, and nobody sees the place between 106.5 and 130.9 or after 142.6
 BENCH = (30.10, 4.42, 1.62, 0.37, 0.415)  # its middle, how long, how deep, and how high over the boards
 OIL = (141.10, 142.40)                    # a front of fresh oil runs along the boards
 

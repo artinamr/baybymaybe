@@ -32,6 +32,7 @@ LABEL = (3.70, 0.66)              # the strip its label is set in
 SAY = dict(w=5.20, h=2.20, ppm=800)
 SAY2 = dict(w=3.30, h=1.66, ppm=900)
 MONTHS = ("March", "June", "September", "December")
+EVENING = ("Hi Nina, thanks for", "getting in touch.", "When could we come", "and measure up?")      # (Nina's tile stands under its point just then: newline._V)
 PILLS = [(-1.62, 1.46), (0.0, 1.46), (1.62, 1.46)]   # middle, width
 PILL_H = 0.47
 PILL_Z = 0.30                     # their middle, up from the text area's foot
@@ -283,6 +284,13 @@ def say():
     s.text(M, 0.38, "A person will reply by 10am.", sz, SEMI, -0.022)
     s.save("say-night.png")
     soften(s, "say-night-soft.png")
+
+    # 6:02pm: the day is done, and this one is answered all the same. Set large: it is read from the far end of the hall.
+    s = Sheet(W, H, SAY["ppm"])
+    s.text(M, 1.875, "6:02pm", 0.190, TMED, -0.006)
+    for i, t in enumerate(EVENING):
+        s.text(M, 1.430 - i * 0.425, t, 0.350, SEMI, -0.022)
+    s.save("say-evening.png")
 
     # The follow-up, at the bend: over the five stars. When it was sent, small, as in the first bubble.
     W, H = SAY2["w"], SAY2["h"]
