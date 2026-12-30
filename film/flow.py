@@ -298,16 +298,19 @@ Q = CR.Crowd()
 Q.id[Q.arrives], Q.tone[Q.arrives] = (v[Q.arrives] for v in face_first(np.where(Q.arrives, Q.number, 0)))
 
 
+SEATS = os.path.join(L.HERE, "data", "seats.json")
+DEALT = os.path.exists(SEATS) and int(L.K("camc", 0)) == 1       # (only with the new route, until that is the film's)
+
+
 def _seat_names():
     """
     Who the others are. Which name each reads is worked out from what the lens can read (tools/names.py), so that no
     name is in the picture twice; they are the queue's own sheet's (prints.QUEUE).
     """
-    f = os.path.join(L.HERE, "data", "seats.json")
-    if os.path.exists(f):
+    if DEALT:
         import json
 
-        Q.id[:] = json.load(open(f))["id"]
+        Q.id[:] = json.load(open(SEATS))["id"]
         return
     rng = np.random.default_rng(11)
     use = np.zeros(32)

@@ -135,6 +135,14 @@ class Phone:
         l.visible_camera = False
         l.visible_glossy = False
         self.glow = l.data
+        # ... and what it throws on the edge they go over. Without it the one that leaves stands in a stripe of window light or in the
+        # dark between two, as it happens. A long soft strip, narrow across: it finds the front row, is strongest just outside the lip,
+        # where they tip, and half as strong a metre and a half below it: they fall out of the light.
+        self.lip, self.lip_w, self.lip_out = None, L.K("lip", 0.0), L.K("lip.out", 24.6)
+        if self.lip_w > 0:
+            l = L.light("phone.lip", "AREA", (-24.6, PY_ - 7.15, 5.6), 0.0, (1.0, 0.975, 0.93), 9.0, 0.25, look=(-24.6, PY_ - 3.75, 1.9), coll=c, spread=36)
+            l.visible_camera = l.visible_glossy = False
+            self.lip = l
         self.platform(c)
         # The queue.
         self.q = FL.Q
@@ -146,7 +154,7 @@ class Phone:
 
     def china_mat(self):
         """The china of all the jobs on the line, printed from the queue's own sheet of names (prints.QUEUE)."""
-        if not os.path.exists(os.path.join(L.HERE, "data", "seats.json")):       # (the names are not dealt yet: flow._seat_names)
+        if not FL.DEALT:       # (the names are not dealt yet: flow._seat_names)
             return M.china("china.new", old=0.10)
         m = M.china("china.queue", old=0.10)
         at = [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and os.path.basename(n.image.filepath) == "jobs.png"]
@@ -214,6 +222,10 @@ class Phone:
         nt["sec"].outputs[0].default_value = math.floor(float(np.clip(t - COUNT + 1e-6, 0, 9)))
         nt["light"].outputs[0].default_value = 0.95
         self.glow.energy = 520.0
+        if self.lip:
+            k = float(L.ease(np.clip((t - 19.9) / 1.1, 0, 1), 0, 1, 2) * (1 - L.ease(np.clip((t - self.lip_out) / 1.0, 0, 1), 0, 1, 2)))
+            self.lip.data.energy = self.lip_w * k
+            self.lip.hide_render = k < 1e-4
         up = self.lift(t)
         up += TM.BELT + 0.004 - GATE[2]            # (down on the plate, not through it)
         z = self.gzc - self.gh / 2 + (np.arange(self.k + 1) + 0.5) * self.pitch + up

@@ -11,6 +11,7 @@ import bpy
 import numpy as np
 
 import hall as H
+import lamplist
 import lib as L
 import mats as M
 import tile as TL
@@ -131,7 +132,7 @@ class World:
             face = M.sam_face()
             self.PR = None
         self.face = face
-        self.sam = L.obj("sam", TL.sam_mesh(face), c)
+        self.sam = TL.not_itself(L.obj("sam", TL.sam_mesh(face), c))
         self.sam.rotation_mode = "QUATERNION"
 
         self.rig_works()
@@ -303,6 +304,7 @@ class World:
         self.hall.flex(3, 1 - ss(t, 29.2, 29.7) * (1 - ss(t, 32.35, 32.75)))     # (it would hang across Sam's name)
         self.hall.flex(6, 0.4 if t < 11 or 74 < t < 90 else 1.0)                 # (and this one across the title, and the time)
         self.light(t)
+        lamplist.trim()
 
     @staticmethod
     def trembling(t):
