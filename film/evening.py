@@ -109,6 +109,15 @@ class Evening:
         self.knob = add("lknob", L.lathe("lk", [(0.011, 1.064), (0.0135, 1.067), (0.0145, 1.075), (0.0125, 1.083), (0.007, 1.087), (1e-3, 1.0875)], 40, mats=[br]), (x, y, 0))
         self.lampl = L.light("ev.lamp", "POINT", (x, y, 0.925), 26, (1.0, 0.68, 0.36), 0.05, coll=c)
         self.lampl.parent = e
+        # So that the table, and whoever stands at it, asks this lamp. (Cycles chooses first between all that hangs in the hall and the
+        # sun with the sky, by the hall's whole power. This small lamp, a hand's breadth over the wood, was asked once in ten times, so
+        # each answer was worth ten, and died at the cut-off: the pool of light under it was a third too dark. The pull stands at the
+        # same place and shines straight up into the shade, at nothing: it only weighs on the hall's side of the scales, for those
+        # it is meant for (near), and is itself never asked. It costs no time.)
+        self.pull = L.light("ev.lamp.pull", "AREA", (x, y, 0.925), 0.0, (1.0, 1.0, 1.0), 0.02, coll=c, spread=1)
+        self.pull.rotation_euler = (math.pi, 0, 0)
+        self.pull.parent = e
+        self.pull.visible_camera = self.pull.visible_glossy = False
         # The laptop: two thin slabs of aluminium, hinged on the far side from them (byday.LAP; byday.lid says how far it
         # stands open). Keys, and a screen whose cool light goes out as it shuts.
         import byday as BD
@@ -151,9 +160,18 @@ class Evening:
         a = np.linspace(-1.35, 1.35, 22)
         add("cuph", L.tube("ch", np.stack([0.040 + 0.021 * np.cos(a), np.zeros(22), 0.791 + 0.020 * np.sin(a)], 1), 0.0040, 12, mats=[white]), (0.24, 0.12, 0), Rz(35))
         add("coffee", L.lathe("cf", [(1e-3, 0.772), (0.0345, 0.772)], 48, mats=[L.flat("ev.coffee", (0.016, 0.007, 0.003), 0.08)]), (0.24, 0.12, 0))
+        self.near = bpy.data.collections.new("ev.near")
+        self.pull.light_linking.receiver_collection = self.near
+        self.at_table(o for o in c.objects if o.name not in ("ev.ldome", "ev.lknob"))
         # Where it came up: a ring let into the floor. (It opens from its middle, just before.)
         o = self.ring = L.obj("ev.ring", L.lathe("er", [(0.270, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
         o.location = (TX, TY, FLOOR)
+
+    def at_table(self, obs):
+        """These ask the table's lamp first (from 142 s on, when the picture comes near)."""
+        for o in obs:
+            if o.type == "MESH":
+                self.near.objects.link(o)
 
     def leaf(self, name, w, d, h, mat, r=0.013, bevel=0.0022):
         me = L.slab(name, w, d, h, r=r, bevel=bevel, seg=6 if r > 0.004 else 2, bseg=3 if bevel > 0.001 else 1, mats=[mat])
@@ -262,6 +280,11 @@ class Evening:
         self.opal.outputs[0].default_value = 0.012 + 0.988 * on
         self.lampl.data.energy = 24.0 * on
         self.lampl.hide_render = on < 1e-3
+        # (It comes while neither the table nor the person is in the picture, and goes out with the lamp. Before 106.5 s, when the
+        # table was last seen, it stood twenty metres off.)
+        pull = L.K("pull", 30.0) * on * ss(t, 142.0, 143.0)
+        self.pull.data.energy = 1000.0 * pull
+        self.pull.hide_render = pull < 1e-3
         import byday as BD
 
         # (Until the day has begun it is shut.)

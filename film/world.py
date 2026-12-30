@@ -148,6 +148,8 @@ class World:
         import evening as EV
 
         self.evening = EV.Evening()
+        if self.person:
+            self.evening.at_table(self.person.c.all_objects)
         L.shade(("hall", "board", "drive", "oldline", "oldphone", "inbox", "evening"))
 
     # ------------------------------------------------------------------
