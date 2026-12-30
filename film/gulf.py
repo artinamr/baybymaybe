@@ -106,7 +106,7 @@ class View:
 class Still:
     """The sky and the land, put together (once: tools/gulfmake.py)."""
 
-    def __init__(self, sky, land, landz, down=6.5, tone=None):
+    def __init__(self, sky, land, landz, down=6.5, tone=None, mist=1.0):
         s = read(sky)[..., :3].astype(np.float32)
         self.W = W = s.shape[1]
         self.f = f = W / 2 / math.tan(math.radians(HFOV / 2))
@@ -139,7 +139,7 @@ class Still:
         yy = (top - np.arange(h, dtype=np.float32) - 0.5)[:, None, None] / f
         near = np.arccos(np.clip((X2 * SUN[0] + SUN[1] + yy * SUN[2]) / np.sqrt(1 + X2 ** 2 + yy ** 2), -1, 1))
         d = z[..., None] * 1000
-        air = 1 - np.exp(-np.maximum(d - 60, 0) / (21000 - 11500 * np.exp(-np.degrees(near) / 9.0)))
+        air = 1 - np.exp(-np.maximum(d - 60, 0) * mist / (21000 - 11500 * np.exp(-np.degrees(near) / 9.0)))
         fog = self.band[None] * np.array([0.80, 0.80, 0.94], np.float32) * (1 + 0.55 * np.exp(-np.degrees(near) / 5.0))
         # (premultiplied)
         lit = g[..., :3] * 0.55 * (1 - air) + fog * air * a

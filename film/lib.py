@@ -841,7 +841,7 @@ class Mat:
         The same surface, quicker: light that has been scattered once already sees no grain, no glaze and no small print, only one plain colour
         (Cycles gives it nothing else anyway: no caustics). What the lens sees, straight or in a reflection, stays the full finish.
         """
-        if not K("fast", 1.0):
+        if not K("fast", 0.0):          # (tried on 30 December: the same picture, and no time saved)
             return full
         d, x, lp = self.node("ShaderNodeBsdfDiffuse"), self.node("ShaderNodeMixShader"), self.node("ShaderNodeLightPath")
         self.put(d.inputs["Color"], color)

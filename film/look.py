@@ -61,7 +61,7 @@ def grade_at(t):
     g = grade(s5(t, 88.8, 93.6), night_at(t), s5(t, 150.0, 155.0))
     am = morning(t)
     if am > 0:
-        for k, v in dict(tint=(0.94, 1.0, 1.12), sat=1.03, contrast=1.56, ev=1.60).items():
+        for k, v in dict(tint=(0.900, 1.0, 1.185), sat=1.07, contrast=1.67, ev=1.67).items():
             g[k] = tuple(lerp(a, b, am) for a, b in zip(g[k], v)) if isinstance(v, tuple) else lerp(g[k], v, am)
     g["ev"] += 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))      # (in the eye of it there is only the moon: the lens opens a little)
     return g
