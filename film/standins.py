@@ -93,18 +93,17 @@ def pose(world, t):
     new = world.new
     if new is None:
         return
-    if t < 114 or t > 134:
+    # (the line has just put them both where they are without this)
+    d = tray(t) if 114 < t < 134 else 0.0
+    new.up["shelf"][0].location.z -= d
+    new.aroha.location.z -= d
+    if d == 0 and there(t) == 0:
         for q in _things:
             q.c.hide_render = True
         return
     if not _things:
         _things.append(Things())
     _things[0].pose(t)
-    # (the line has just put them where they were: at its own height)
-    d = tray(t)
-    e = new.up["shelf"][0]
-    e.location.z = new.up["shelf"][1] - d
-    new.aroha.location.z -= d
 
 
 # --------------------------------------------------------------------------

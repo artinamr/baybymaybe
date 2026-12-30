@@ -240,10 +240,23 @@ def _rise(t):
     return 1.8645 * u ** 3 * (u * (6 * u - 15) + 10)
 
 
+OFF = 118.55            # until then the hand goes up with the card; then it lets it go
+
+
+def _lift(t):
+    """The hand on the card as that goes up: with it at first, then slower, and back off its edge (metres back, metres up)."""
+    up = _rise(min(t, OFF))
+    if t > OFF:
+        v = (_rise(OFF) - _rise(OFF - 1e-3)) / 1e-3
+        up += v * 0.15 * (1 - math.exp(-(t - OFF) / 0.15))
+    u = max(t - 118.43, 0.0)
+    return 0.11 * (1 - math.exp(-((u / 0.17) ** 2))), up
+
+
 def card(t):
     """They come in with the light, lay a hand on her card, and it is answered; the card goes up, and they look after it."""
     T = t - CARD.at + PRESS
-    q = T - 0.20 * smooth(T, 2.74, 3.16)              # (the hand stays on it a little longer than on the lamp)
+    q = T - 0.45 * smooth(T, 2.74, 3.55)              # (the hand stays on it longer than on the lamp, and goes up with it)
     S, n = _to_card().state(T)
     B = _lamp_state(max(q, 0.0))
     rest = smooth(q, 3.05, 4.2)
@@ -255,10 +268,11 @@ def card(t):
     A["p"][:2] = p[0] + (b[0] - 0.390) * wx, p[1] + (b[1] + 2.325) * w
     if T > 2.36:
         A["fr"], A["fl"] = B["fr"], B["fl"]
-    up = _rise(t)
-    A["nk"] = _see(A, (CARD.here((-6.92, 0.02, 1.74 + up)), 0.86, 1.0), (CARD.here((-5.2, 0.75, 3.7)), 0.86, smooth(t, 118.9, 119.7)))
+    A["nk"] = _see(A, (CARD.here((-6.92, 0.02, 1.74 + _rise(t))), 0.86, 1.0), (CARD.here((-5.2, 0.75, 3.7)), 0.86, smooth(t, 119.0, 119.8)))
     A = _down_to(A, 0.996)
-    f = _laid(A, q, CARD.by + [0, 0, 0.07 * (1 - math.exp(-up / 0.07))])
+    back, up = _lift(t)
+    k = smooth(T, PRESS - 1.12, PRESS - 0.05) * smooth(t, 119.55, 118.52)
+    f = _laid(A, q, CARD.by + np.array([0.0, -back, 0.0]) @ CARD.R + [0, 0, up], k)
     card.last = f
     k = soft(T, 1.55, 2.2)
     return CARD.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(q, LAMP_TIME) / LAMP_TIME, k)]))
@@ -272,7 +286,7 @@ BESIDE = (0.455, -2.270, -22.0)       # where the right foot stands until the la
 
 @lru_cache(None)
 def _to_quote():
-    return Way(1.12, 0.93, 1.42, (0.90, 1.70), (0.385, -2.330), turn=-62.0, a=0.10, b=1.75, to_r=BESIDE)
+    return Way(1.12, 1.28, 1.77, (1.25, 2.05), (0.385, -2.330), turn=-62.0, a=0.10, b=1.75, to_r=BESIDE)
 
 
 def _written(t):
@@ -292,11 +306,11 @@ def send(t):
     rest = smooth(q, 3.05, 4.4)
     if rest > 0:
         B = _to(B, _stand_state(t - 119.0, ASIDE), rest)
-    w = smooth(T, 0.85, 1.72)
+    w = smooth(T, 1.20, 2.05)
     p, b = S["p"], B["p"]
     A = _onto(S, B, w)
     A["p"][:2] = p[0] + (b[0] - 0.385) * w, p[1] + (b[1] + 2.330) * w
-    if T > 1.46:
+    if T > 1.81:
         A["fr"], A["fl"] = B["fr"], np.array([*THERE["l"][:2], 0, THERE["l"][2], 0, 3.0])
     sam = np.array(NL.sam_at(t)[0], float).reshape(-1)[:3]
     read, down, done, on = smooth(t, 123.35, 124.0), smooth(t, 125.02, 125.40), smooth(t, 125.58, 126.05), smooth(t, 126.6, 127.5)
@@ -306,7 +320,7 @@ def send(t):
     A = _down_to(A, 0.996)
     f = _laid(A, q, SEND.by)
     send.last = f
-    k, s = soft(T, 0.9, 1.6), soft(q, 3.2, 4.6)
+    k, s = soft(T, 1.25, 1.95), soft(q, 3.2, 4.6)
     return SEND.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(max(q, 0.0), LAMP_TIME) / LAMP_TIME, k * (1 - s)), ("stand", ((t - 119.0) / STAND_CYCLE) % 1.0, k * s)]))
 
 
@@ -314,7 +328,7 @@ def send(t):
 # six o'clock: the laptop, and the lamp
 # --------------------------------------------------------------------------
 LID = (146.0, 147.15)                       # it is shut, softly
-LAP = dict(x=1.265, y=-2.290, z=FLOOR + 0.7445 + 0.0042, w=0.300, d=0.212, turn=-8.0, open=97.0)      # the laptop's middle on the table, its size, how it is turned (its front is towards them), how far it stands open
+LAP = dict(x=1.160, y=-2.320, z=FLOOR + 0.7445 + 0.0042, w=0.282, d=0.198, turn=15.0, open=96.0)     # the laptop's middle on the table, its size, how it is turned (its front is towards them), how far it stands open
 
 
 def lid(t):
@@ -332,7 +346,7 @@ def _on_lid(a):
     r, d = math.radians(a), LAP["d"]
     # the lid: hinged at the far side, its edge towards them when it is shut; the fingers lie over the edge, on its back
     in_, out = np.array([math.cos(r), 0, -math.sin(r)]), np.array([math.sin(r), 0, math.cos(r)])       # (from the edge to the hinge; and out of its back)
-    tip = np.array([d / 2, 0, 0.004]) - in_ * (d - 0.036) + out * 0.0065 + np.array([0, -0.052, 0])
+    tip = np.array([d / 2, 0, 0.004]) - in_ * (d - 0.024) + out * 0.0065 + np.array([0, -0.028, 0])
     k = min(a / 90.0, 1.0)
     row = _hand(np.array([[13, 12, 8], [15, 14, 9], [17, 15, 9], [17, 15, 10]], float) * (1 - k) + np.array([[52, 34, 16], [56, 38, 18], [58, 38, 20], [56, 36, 20]], float) * k, (4, 8, 10, 8), 0, 18.0, 0.75)
     along, palm = np.array([0.93, 0.10, -0.34 + 0.10 * k]), np.array([-0.30, 0.0, -0.95])
@@ -360,12 +374,14 @@ def six(t):
     feet = {"f" + s: np.array([*THERE[s][:2], 0, THERE[s][2], 0, 3.0]) for s in "rl"}
     b = math.sin(TAU * t / 3.9)
     # bent to it a little, the weight on the right foot; then easy again, a hand still on the lid
-    A = dict(p=np.array([0.525, -2.335, STAND_Z - 0.020, -20.0, 8.0, -2.4]), sp=np.array([17.0 - 0.9 * b, 3.0, -25.0]), nk=np.zeros(3),
+    A = dict(p=np.array([0.592, -2.318, STAND_Z - 0.030, -36.0, 10.0, -1.0]), sp=np.array([17.0 - 0.9 * b, 2.0, -34.0]), nk=np.zeros(3),
              ar=PE.HANG["r"].copy(), al=PE.HANG["l"] + np.array([1.0 * b, 0, -6.0, 3.0, 0, 8.0, 0, 0, 0]), hr=L_["hr"], hl=L_["hl"], **feet)
-    E = dict(A, p=np.array([0.512, -2.330, STAND_Z - 0.008, -17.0, 3.0, -2.8]), sp=np.array([9.5 - 0.9 * b, 2.6, -20.0]), al=PE.HANG["l"] + np.array([1.0 * b, 0, -2.0, 2.0, 0, 4.0, 0, 0, 0]))
+    E = dict(A, p=np.array([0.578, -2.320, STAND_Z - 0.022, -34.0, 8.0, -1.4]), sp=np.array([14.0 - 0.9 * b, 2.0, -33.0]), al=PE.HANG["l"] + np.array([1.0 * b, 0, -2.0, 2.0, 0, 4.0, 0, 0, 0]))
     S = _to(A, E, smooth(t, 147.0, 148.0))
     w = smooth(T, 1.30, 2.40)
     S = _to(S, L_, {"": w, "fr": 1.0 if T >= 2.31 else 0.0, "fl": 1.0 if T >= 2.31 else 0.0})
+    if T < 2.31:
+        S["fr"][2], S["fr"][4] = 0.0007 * smooth(T, 1.75, 2.31), -2.973 * smooth(T, 1.75, 2.31)          # (the heel goes a little as they lean over)
     look = np.array([1.15, -2.27, 1.72])
     line = np.array([2.6 + 0.35 * math.sin(t * 0.8), 0.75, 3.6])
     if w < 1:

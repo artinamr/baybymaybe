@@ -278,6 +278,9 @@ class World:
             self.new.show(on)
             if on:
                 self.new.pose(t)
+                import standins as SI
+
+                SI.pose(self, t)
         if "tree" in self.parts:
             import tree as TR
 

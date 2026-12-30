@@ -1,9 +1,9 @@
 {
- "id": "ev2",
+ "id": "da1",
  "shards": 4,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/looks7.txt",
+ "args": "times=114:131:0.2,142.2:160:0.25 w=640 spp=8",
  "most": 4
 }
