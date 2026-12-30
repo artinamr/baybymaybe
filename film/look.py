@@ -430,7 +430,7 @@ def at(t, w):
     if r.panes is not None:
         if r.panes.light_linking.receiver_collection is None:
             glazed(r.panes)
-        k = L.K("panes", 5.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.6 * late)
+        k = L.K("panes", 5.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.82 * late)
         r.panes.hide_render = k < 1e-3
         r.panes.data.materials[0].node_tree.nodes["on"].outputs[0].default_value = k
     q = day * (1 - dark)
