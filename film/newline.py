@@ -1922,7 +1922,7 @@ class NewLine:
         self.line.set(pos=P, rot=Q, size=size, id=who + 0.45 * (1 - np.clip((c - 0.25) / 0.75, 0, 1)), tone=self.ttone, glow=np.zeros(self.n))
         m["jobs"].set(warm=ss(150.9, 154.2))        # as the great door opens
         a, b = B["asked"]
-        m["aroha"].set(day=1 - ss(a - 0.40, a), asked=ss(a, a + 0.35), lamp=ASKED * ss(a, b) * (1 - ss(116.9, 118.2)), wipe=ss(B["card"], B["card"] + 0.42))
+        m["aroha"].set(day=1 - ss(a - 0.40, a), asked=ss(a, a + 0.35), lamp=ASKED * ss(a, b) * (1 - ss(116.9, 118.2)), wipe=ss(B["card"], B["card"] + 0.28))
         self.aroha.hide_render = t >= self.HERS
         self.aroha.location = AP
         self.aroha.rotation_mode = "QUATERNION"
