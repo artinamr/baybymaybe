@@ -22,11 +22,13 @@ import world as WD
 A = dict(a.split("=", 1) for a in L.argv() if "=" in a)
 OUT = os.path.abspath(A["out"])
 os.makedirs(OUT, exist_ok=True)
-JOBS = [(51.0, "front"), (51.0, "as"), (51.0, "truth"),
-        (51.0, "link"), (47.4, "truth"), (47.4, "front"),
-        (50.6, "truth"), (50.6, "front"), (54.2, "front"),
-        (54.2, "truth"), (56.25, "front"), (56.25, "truth"),
-        (59.0, "as"), (59.0, "front"), (51.0, "face")]
+# (second, what, how much of the picture: "tile" the tile alone at the film's own size, else the whole picture that many pixels wide)
+JOBS = [(51.0, "cure", "tile"), (56.25, "cure", "tile"), (54.2, "cure", "tile"),
+        (47.4, "cure", "tile"), (59.0, "cure", "tile"), (50.6, "cure", "tile"),
+        (23.0, "as", 1440), (21.5, "as", 1440), (25.3, "as", 1440),
+        (23.0, "clean", 1440), (21.5, "clean", 1440), (25.3, "clean", 1440),
+        (25.3, "truth", 720), (23.0, "truth", 720), (18.0, "as", 1440),
+        (59.0, "as", "tile"), (54.2, "clean", "tile"), (18.0, "clean", 1440)]
 WHOLE = {1: "w=640 spp=14 times=47.4,50.6,51.0,54.2,56.25 tag=_whole", 2: "w=1440 spp=40 times=51.0 tag=_big"}       # (and whole pictures, by shot.py itself)
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
@@ -38,7 +40,6 @@ look.passes()
 st = sc.render.image_settings
 st.media_type, st.file_format, st.color_depth, st.exr_codec = "MULTI_LAYER_IMAGE", "OPEN_EXR_MULTILAYER", "16", "DWAA"
 print(f"BUILT {time.time() - t0:.1f}s", flush=True)
-own = None
 
 
 def say(s):
@@ -51,41 +52,25 @@ def sampling(m, how):
     m.update_tag()
 
 
-def variant(v):
-    """Everything back to what the film has, then one thing taken away."""
-    global own
+def variant(v, size):
+    """as: what the film had. cure: what the code has now (Sam's edge a lamp from outside only, his face none). clean: and the glow of the other tiles, which is nought, none either. truth: that, slowly."""
     for m in bpy.data.materials:
         if "was" not in m:
-            m["was"] = "AUTO" if m == M.amber() else m.cycles.emission_sampling         # (what the film had)
-        if m.cycles.emission_sampling != m["was"]:
-            sampling(m, m["was"])
-    if own is None:
-        own = bpy.data.collections.new("not.itself")
-        own.objects.link(w.sam)
-        try:
-            own.collection_objects[0].light_linking.link_state = "EXCLUDE"
-        except Exception as x:
-            say("no exclusion: " + repr(x))
-    w.sam.light_linking.receiver_collection = own if v == "link" else None
-    if v in ("face", "both", "all"):
-        sampling(w.face, "NONE")
-    if v in ("both", "all"):
-        sampling(M.amber(), "NONE")
-    if v in ("front", "truth"):
-        sampling(M.amber(), "FRONT")
-    if v == "all":
-        for m in bpy.data.materials:
-            for q in (m.node_tree.nodes if m.node_tree else ()):
-                if q.type == "BSDF_PRINCIPLED" and q.inputs["Emission Strength"].is_linked:
-                    sampling(m, "NONE")
+            m["was"] = m.cycles.emission_sampling
+        how = m["was"]
+        if v == "as" and m in (M.amber(), w.face):
+            how = "AUTO"
+        if v in ("clean", "truth") and m.name.startswith("china"):
+            how = "NONE"
+        if m.cycles.emission_sampling != how:
+            sampling(m, how)
     cy = sc.cycles
-    cy.sample_clamp_direct = 0.0 if v in ("noclamp", "truth") else 12.0 - 7.0 * w.grade.get("clean", 0.0)
-    cy.sample_clamp_indirect = 6.0
-    cy.samples = {"truth": 256, "noclamp": 64}.get(v, 14)
+    cy.sample_clamp_direct = 0.0 if v == "truth" else 12.0 - 7.0 * w.grade.get("clean", 0.0)
+    cy.samples = 256 if v == "truth" else 14
     cy.adaptive_min_samples = min(16, cy.samples)
     cy.adaptive_threshold = 0.01 if v == "truth" else 0.03
-    k = 0.5 if v == "truth" else 1.0
-    sc.render.resolution_x, sc.render.resolution_y = int(2880 * k), int(1620 * k)
+    x = 2880 if size == "tile" else size
+    sc.render.resolution_x, sc.render.resolution_y = x, x * 9 // 16
 
 
 def frame(t):
@@ -102,15 +87,15 @@ def frame(t):
     return max(0, x.min()), max(0, y.min()), min(1, x.max()), min(1, y.max())
 
 
-for t, v in JOBS:
+for t, v, size in JOBS:
     a = time.time()
     w.pose(t)
     e, l, f = CAM.at(t)
     L.camera(tuple(e), tuple(l), f)
-    variant(v)
+    variant(v, size)
     r = sc.render
-    b = frame(t)
-    r.use_border, r.use_crop_to_border = True, True
+    b = frame(t) if size == "tile" else (0, 0, 1, 1)
+    r.use_border = r.use_crop_to_border = size == "tile"
     r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = b[0], b[2], 1 - b[3], 1 - b[1]
     name = f"{int(round(t * 1000)):06d}_{v}"
     r.filepath = os.path.join(OUT, name + ".exr")
@@ -121,8 +106,8 @@ for t, v in JOBS:
     np.save(os.path.join(OUT, name + ".npy"), np.asarray(x, np.float16))
     np.savetxt(os.path.join(OUT, name + ".txt"), np.array(b))
     C.write(os.path.join(OUT, name + ".jpg"), C.film(np.asarray(x, np.float32), **w.grade), quality=95)
-    lit = [m.name for m in bpy.data.materials if m.cycles.emission_sampling != "NONE" and m.node_tree and any(q.type == "BSDF_PRINCIPLED" and q.inputs["Emission Strength"].is_linked for q in m.node_tree.nodes)]
-    say(f"FRAME {name} {x.shape} {time.time() - a:.1f}s; wired glow in the list of lamps: {len(lit)} {lit[:12]}")
+    lit = sorted(m.name for m in bpy.data.materials if m.cycles.emission_sampling != "NONE" and m.node_tree and any(q.type == "BSDF_PRINCIPLED" and q.inputs["Emission Strength"].is_linked for q in m.node_tree.nodes))
+    say(f"FRAME {name} {x.shape} {time.time() - a:.1f}s; wired glow in the list of lamps: {len(lit)} {lit}")
 say(f"DONE in {time.time() - t0:.0f}s")
 if i in WHOLE:
     import subprocess

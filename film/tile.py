@@ -14,9 +14,12 @@ def mesh(name="tile", mats=None, side=0):
 
 def amber_edge():
     """
-    Sam's amber glass, as a lamp from outside only. Taken from both sides, the edge also stood in the ray tracer's list of
-    lamps for the face it frames, which it can never light: wherever a corner of it rose above that point's shading plane it got
-    nearly all the rays, and a real lamp's light was lost there. What was left of it was an eight-pointed star behind the words.
+    Sam's amber glass: a lamp for what it looks at, and not for the face it frames, which it can never light.
+    WHAT GLOWS, OR ONLY MIGHT, MUST NOT BE A LAMP FOR ITSELF. The ray tracer keeps a list of lamps and gives each point's rays to the
+    nearest and strongest. On the domed face of this tile the edge, and the face too (its material can glow: presses.sam_face_material),
+    stood in that list wherever a corner of theirs rose above the point's shading plane. Such points spent their rays on them and
+    lost the light of the real lamp: half the light of press 1, and at press 2 a sharp star with eight points behind the words.
+    Either of the two is enough to do it (tried one by one on 30 December), so both are off the list.
     """
     m = M.amber()
     m.cycles.emission_sampling = "FRONT"

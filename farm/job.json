@@ -1,9 +1,9 @@
 {
- "id": "pr10",
+ "id": "pr11",
  "shards": 3,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=640 spp=8 times=18.25:27.8:0.125 try=camc:1",
+ "args": "tool=startest try=camc:1",
  "most": 3
 }
