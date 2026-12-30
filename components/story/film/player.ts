@@ -343,7 +343,6 @@ export class Player {
     film.progress = Math.max(film.progress, 0.12);
     if (doc.posters) this.posters = new Posters(this.pic, doc, this.line, this.abort.signal);
     this.motes = new Motes(this.o.phone ? 160 : 380, ONE);
-    if (!this.cam) void Camera.load(doc, this.line, this.abort.signal).then((c) => (this.cam = c), () => {});
     const pic = this.pic;
     const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 60));
     idle(() => !this.closed && pic.noise(blueNoise()));
@@ -525,6 +524,8 @@ export class Player {
     if (!shelf.spans(0, Math.round(enough * fps)) && this.waited < 9) return;
     this.ready = true;
     this.onReady();
+    // (Its camera, for the moments between two pictures: a third of a megabyte that nobody should have to wait for.)
+    if (!this.cam) void Camera.load(this.reel.doc, this.line, this.abort.signal).then((c) => (this.cam = c), () => {});
   }
 
   /** How sharp the picture is drawn: what a frame costs here, measured where nobody sees it (again with what is seen: `now`). */

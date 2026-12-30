@@ -96,6 +96,9 @@ of scroll instead (mapP makes no sense; focusP, lampP, dustP, creepP, parallaxP 
   paper     [P0, P1]               where the picture turns to the page's paper at the end
   depth     {near, far, curve}     what the depth picture means: metres at white and at black, "log", "inverse" or "linear"
   camera    [[t, x, y, z, qx, qy, qz, qw, fov], ...]   the camera, looking down its -Z, fov top to bottom in degrees
+                                   (a key for every picture, at its very moment, 6 decimals, the rest with 7: the page
+                                   works out from them how far things go from one picture to the next, to a hundredth of
+                                   a point; with twenty a second a blow that shakes the camera was thirteen points off)
   up        "z" or "y"             which way is up for that camera (Blender: "z")
   ungrade   [y0 ... yn]            if the frames were given lifted shadows: the curve that takes them back (0..1, evenly spaced)
   door      {reach, focus, lamp}   the start screen: how far the lamp swings each way (degrees, 16); what must stay in
@@ -126,6 +129,7 @@ from threading import Thread
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import faith
 import strip
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -780,6 +784,11 @@ SUFFIX = {"h264": "h264", "hevc": "hevc", "av1": "ivf"}
 STILLS = {"1920.avif": 1920, "1280.avif": 1280, "1600.jpg": 1600}
 # The quality of the film itself, from its plates (settled on real ones, by eye: see --h264 and so on for others).
 SETTLED = {"h264": 27, "hevc": 29, "av1": 44, "h264-720": 26, "hevc-720": 27, "av1-720": 42, "hevc-1440": 28.5}
+# THE FLOOR (faith.py): where less than this is left of a cell's picture, where least is, the cell is made finer. Looked at on
+# real plates: bark and blossom of the great tree in motion hold from here on, and the hall, the night and the board lie above it.
+FLOOR = 0.89
+# How much one step of quality brings there, and how many steps finer a cell is made at once, at most.
+FINER = {"h264": (0.0145, 3), "hevc": (0.016, 3), "av1": (0.006, 6)}
 # The quality a cell of the filler is given (it is only looked at until the plates are there).
 ROUGH = {"h264": 24, "hevc": 26, "av1": 40}
 # As long as a filler stands in anywhere, these are put together to be watched. (AV1 takes far longer to make, the filler
@@ -1218,7 +1227,8 @@ class Job:
             return "1"
         codec, shape = STREAMS[name]
         chain = picture_chain("", (2880, 1620), True, self.lift, shape.size, bits=10) + (TO_EIGHT if BITS[codec] == 8 else "")
-        return digest(chain, UNDER, strip.MADE, bool(self.going), [shape.size, shape.coded, shape.depth, shape.guard, shape.rows], codec_args(codec, self.crf[name], self.gop(codec), None, shape.level["at"]))
+        floor = [self.a.floor, faith.MADE, FINER[codec]] if self.a.floor else 0
+        return digest(chain, UNDER, strip.MADE, bool(self.going), [shape.size, shape.coded, shape.depth, shape.guard, shape.rows], codec_args(codec, self.crf[name], self.gop(codec), None, shape.level["at"]), floor)
 
     @property
     def deep(self):
@@ -1337,6 +1347,48 @@ class Job:
         j = want.index((shape, BITS[codec]))
         self.code(x, ["-r", f"{self.fps:g}", "-i", master[shape.tag]], TO_EIGHT if BITS[codec] == 8 else "setsar=1", (r[j] for r in rows), n, cargs, dst)
 
+    def left(self, x, master, dst, every=3):
+        """How much is left of the picture where least is (faith.py), against its master: of every third of its pictures."""
+        import numpy as np
+
+        w, h = STREAMS[x][1].size
+        one = f"crop={w}:{h}:0:0,select='not(mod(n\\,{every}))',format=gray10le"
+        some = ["-threads", str(CORES or 4), "-r", f"{self.fps:g}"]
+        p = subprocess.Popen([tool("ffmpeg"), "-hide_banner", "-loglevel", "error", "-filter_complex_threads", "2", *some, "-i", str(master), *some, "-i", str(dst),
+                              "-filter_complex", f"[0:v]{one}[a];[1:v]{one}[b];[a][b]vstack=2", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, **QUIET)
+
+        def pairs():
+            while len(b := p.stdout.read(4 * w * h)) == 4 * w * h:
+                v = np.frombuffer(b, "<u2").reshape(2 * h, w)
+                yield v[:h], v[h:]
+
+        least, each = faith.left(pairs())
+        if p.wait() or not each:
+            sys.exit(f"{dst.name} can't be compared with its master")
+        return least
+
+    def fine(self, x, master, rows, want, n, dst):
+        """
+        One of a cell's streams, in the quality that was settled on, or a finer one where that leaves too little of the picture
+        (--floor): as much finer as it seems to need, and once more if that wasn't enough. Returns the quality, and what is left.
+        """
+        codec, shape = STREAMS[x]
+        q, floor, went = self.crf[x], self.a.floor, []
+        for last in (False, False, True):
+            self.from_master(x, master, rows, want, n, codec_args(codec, q, self.gop(codec), None, shape.level["at"]), dst)
+            if not floor:
+                return q, None
+            has = self.left(x, master[shape.tag], dst)
+            went.append(f"{q:g}: {has:.3f}")
+            # (A hair under it is near enough.)
+            if last or has >= floor - 0.004:
+                break
+            gain, most = FINER[codec]
+            q -= min(most, max(1, math.ceil((floor - has) / gain * (1 if codec == "av1" else 2)) / (1 if codec == "av1" else 2)))
+        if len(went) > 1:
+            say(f"    {x}, what is left where least is: " + ", then ".join(went))
+        return q, round(has, 4)
+
     def seams(self):
         """The pictures beside the film's joins."""
         return {0, self.lead - 2, self.lead - 1, self.lead, self.lead + 1} if self.lead else set()
@@ -1402,9 +1454,9 @@ class Job:
             rows = list(strips(leg.dep, leg.mov, a, n, want))
             for x in todo:
                 t = time.time()
-                codec, shape = STREAMS[x]
-                self.from_master(x, master, rows, want, n, codec_args(codec, self.crf[x], self.gop(codec), None, shape.level["at"]), c.path / f"{x}.{SUFFIX[codec]}")
-                c.put(x, f"{x}.{SUFFIX[codec]}", self.how(x), crf=self.crf[x])
+                dst = c.path / f"{x}.{SUFFIX[STREAMS[x][0]]}"
+                q, left = self.fine(x, master, rows, want, n, dst)
+                c.put(x, dst.name, self.how(x), crf=q, left=left)
                 times[x] = time.time() - t
             for f in master.values():
                 f.unlink()
@@ -1541,6 +1593,12 @@ class Job:
                 say(f"  {(leg.at + p0 + n) / self.all * 100:5.1f}%  {total / 1e6:6.1f} MB  ({n / took:.0f} frames a second)")
         if first != self.all:
             sys.exit("frames went missing")
+        # (What the floor did: --floor.)
+        own = [(self.cell(leg.at + p0).files[name], leg.at + p0) for leg, p0, _ in self.parts if self.live and not leg.rough]
+        finer = [at for f, at in own if f.get("crf", crf) < crf]
+        if any(f.get("left") for f, _ in own):
+            low = min((f["left"], at) for f, at in own if f.get("left"))
+            say(f"  {len(finer)} of {len(own)} stretches are finer than {crf:g}" + (f" (cells {ranges(sorted(k // CELL for k in finer))})" if finer else "") + f"; least is left at {(low[1] - self.lead) / self.fps:.1f} s: {low[0]:.3f}")
         out = {"name": name, "codec": shape.level[codec], "gop": gop, "crf": crf, "bytes": sum(c[1] for c in chunks)}
         if shape is not FULL:
             out |= {"size": shape.size, "coded": shape.coded, "depth": shape.where()}
@@ -2353,6 +2411,7 @@ def main():
     p.add_argument("--h264", type=crf, help="H.264 quality (CRF), instead of a weight")
     p.add_argument("--av1-720", type=crf, help="the lighter film's, instead of a weight")
     p.add_argument("--h264-720", type=crf, help="the lighter film's, instead of a weight")
+    p.add_argument("--floor", type=float, default=FLOOR, help="plates: a cell is made finer where less than this is left of the picture (faith.py; 1: all of it, 0: never)")
     p.add_argument("--gop-av1", type=int, default=32)
     p.add_argument("--gop-h264", type=int, default=24)
     p.add_argument("--lift", type=float, default=1.0, help="how far shadows are drawn apart for the encoder (0: not at all); the page takes it back")

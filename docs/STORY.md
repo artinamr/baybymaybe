@@ -169,8 +169,8 @@ what the page plays, in `public/story/`:
 16:9 size and any rate will do: smaller pictures are scaled up. It can be stopped and
 started again (finished parts are kept in `--work`), and only parts whose
 pictures changed are made again. `python tools/film/encode.py --help` has the
-rest. The page needs no rebuild for a new film, only the new files; when they
-are committed, take the lines for `/public/story/` out of `.gitignore`.
+rest. The page needs no rebuild for a new film, only the new files (how they get
+to the live site: "Publishing it", below).
 
 **From the plates, stretch by stretch.** The final pictures are kept as plates:
 sixteen bits, logarithmic, the grade not yet on them (`00600.jxl`, a sixtieth
@@ -243,6 +243,14 @@ the film can stand on any free host (GitHub takes none over 100, others none ove
 that can do no better, in pieces of 16 seconds. The encoder says what it all
 weighs.
 
+**A floor.** A mean says that all is well while the bark of a tree in full motion
+has gone smooth. So every cell is held against its own master where least is left of
+the picture (`faith.py`: fields of 64 points, of a picture the worst tenth of them, of
+a cell the worst quarter of its pictures). Where that is under 0.89 the cell is made
+finer, by as much as it seems to need, and once more if that wasn't enough. On
+finished pictures the great tree falls under it; the board, the white hall and the night
+don't. The encoder says which cells it was, and where least is left (`--floor`).
+
 **A coded frame** is 1920 by 1152: the picture on top, and under it the depth
 picture, a quarter of its width, cut into four strips side by side. Its light is
 how near everything is; its colours are how far everything goes by itself (the
@@ -287,6 +295,23 @@ video's pieces are fetched whole. Only what the page shows before any script run
 stays with the page itself: the still behind the start screen (`door/`) and the
 share card.
 
+**Publishing it.** The files don't go into the repository, where every clone would
+carry them from then on. They lie in a release of it, and the deploy fetches them
+(`tools/film/release.py`, `.github/workflows/deploy.yml`):
+
+1. Put the finished film together in `public/story/` (`encode.py ... --join`) and look at it there.
+2. `python tools/film/release.py pack public/story <an empty folder>` makes the packs, and the list of all files with their sums, `tools/film/files.json` (`--without hevc-1440` leaves a stream out).
+3. Make the release with the line it prints: a pre-release, never a draft (the deploy can't see those).
+4. Commit `tools/film/files.json` together with the three stills in `public/story/door/`, and push to `master`.
+5. The deploy builds the site, fetches the packs, holds every file against the list and only then publishes. If one is missing or damaged it fails, and the site that is up stays up.
+
+To go back to an older film, take that commit back: its release is still there. (So never
+change the files of a release: a new film is a new one.) A build at home needs none of
+this; without the files the page shows the written story. GitHub allows a site 1 GB, and
+the last step of a deploy, which hands it over, ten minutes; fetching and checking
+come before that, in the first job. If the film stands somewhere else (the repository
+variable `FILM_BASE`), nothing is fetched.
+
 **`film.json`** says what there is and what goes with it. Times are seconds
 of film, positions are parts of the picture from its top left corner:
 
@@ -305,7 +330,7 @@ of film, positions are parts of the picture from its top left corner:
 | `counts` | When things are counted in the picture, in seconds, if the film says so itself: the names of `COUNTS` (`script.ts`), and `clock`, `[t, minutes]`, what the wall says. |
 | `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
 | `paper` | `[P0, P1]`: where the last picture turns to the page's paper. The page's last words wait for it. |
-| `camera` | Where the camera was, for the dust. |
+| `camera` | Where the camera was, at every picture: for the moments between two of them, the give under the pointer and the dust. |
 | `streams` | The encodes: AV1, HEVC and H.264; the other sizes (`-720`, `-1440`) say how they are laid out. Codec, distance between key frames, files. |
 | `posters`, `tape` | A small picture for every half second; and the film as a plain video, in pieces (`[file, bytes, first picture]`). |
 | `drafts` | While the film is still being drawn: `[from, to]`, the seconds where a preview stands in for it. |

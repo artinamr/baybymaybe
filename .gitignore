@@ -68,12 +68,12 @@ crystal.glb
 # overnight runs (docs/AUTORUN.md): the lock and notes stay local
 /.autorun/
 
-# The story's film: stand-in footage only, for now (tools/film/standin.py makes it,
-# tools/film/encode.py encodes it). The real footage IS committed: take these three
-# lines out when it arrives.
+# The story's film (tools/film/encode.py puts it here to be looked at): too many
+# megabytes for a repository. It lies in a release and the deploy fetches it
+# (tools/film/release.py, docs/STORY.md). Only the three stills behind the start
+# screen, public/story/door/, are committed, together with tools/film/files.json.
 /public/story/film/
 /public/story/film.json
-/public/story/door/
 
 # Python leaves these beside the tools
 __pycache__/

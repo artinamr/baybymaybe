@@ -37,8 +37,21 @@ jobs:
       - name: Build static export
         env:
           NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+          NEXT_PUBLIC_FILM_BASE: ${{ vars.FILM_BASE }}
           NEXT_PUBLIC_BASE_PATH: ${{ vars.SITE_URL == '' && format('/{0}', github.event.repository.name) || '' }}
         run: npm run build
+
+      # The story film's files, some hundreds of megabytes, lie in a release of
+      # this repository; the list of them with their sums is
+      # tools/film/files.json (how a film is published: docs/STORY.md). If one
+      # is missing or damaged this fails, nothing is deployed and the site that
+      # is up stays up. With the repository variable FILM_BASE (the address of
+      # another home for the film) there is nothing to fetch.
+      - name: The film's files
+        if: vars.FILM_BASE == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/film/release.py fetch out/story
 
       - uses: actions/upload-pages-artifact@v3
         with:
