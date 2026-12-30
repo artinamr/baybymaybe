@@ -14,6 +14,7 @@ glass; the words are masks drawn once (prints_new.py) and shown by numbers.
     line.rise(k)              0..1: up out of the floor (pose does this from t)
     line.show(on)
     ribbon(s) flow(t) sam_s(t) sam_at(t) night_at(t)   where things are
+    CARD SEND tray(t) her_at(t) pulse(t)               what a hand touches, and what follows
     AREAS                     corner points of each station, for hovering
 """
 import math
@@ -51,6 +52,9 @@ SAY_X, SAY_Y = -9.0, 2.42
 SHEET_X, SHEET_Y = tuple(8.6 + i * (PN.SHEET["w"] + 0.42) for i in range(3)), 2.35     # side by side: Booking, Quote, Invoice
 SAY2_X, SAY2_Y = 24.0, 3.35
 SHELF_X, SHELF_Y = -6.92, 0.02
+HAND = FLOOR + 1.0875                # as high as a hand is held down on something (person.SWITCH: the lamp's knob)
+CARD = (SHELF_X, SHELF_Y, HAND)      # what it touches at 118.0: the top edge of Aroha's card, when the tray is down
+SEND = (11.75, -0.85, HAND)          # and at 125.55: the button that sends the quote
 
 # --------------------------------------------------------------------------
 # when things happen (seconds of film)
@@ -63,9 +67,13 @@ B = dict(
     pick=112.2,         # Sam takes Wednesday
     night=(113.6, 117.0),
     ask=113.95,
+    asked=(114.10, 114.75),     # and on her own card, as the light goes
     answer=114.85,
-    hand=1.35,          # seconds Aroha's tile takes to leave the line for the shelf
-    fill=(120.85, 124.25, 127.65),
+    tray=(116.2, 117.4),        # the tray comes down with it to where a hand is
+    card=118.0,                 # a hand on the card: answered
+    lift=(118.35, 119.7),       # and up again, to the line
+    fill=(120.85, 123.60, 127.65),
+    send=125.55,                # one button: the quote goes out
     stamp=(122.45, 125.95, 129.45),   # Booked, Accepted, Paid online
     review=131.6,
     stars=(132.60, 132.98, 133.36, 133.74, 134.12),
@@ -126,8 +134,14 @@ def s_at(x):
 
 
 # The line's speed, metres a second. It is one band, so everything on it keeps
-# pace with Sam: brisk through the night, unhurried past the sheets, slow at the bend.
-_V = [(95.4, 0.0), (98.3, 1.28), (112.6, 1.28), (115.4, 1.875), (119.0, 1.875), (121.0, 1.62), (129.0, 1.62), (132.6, 0.055), (141.7, 0.045), (143.4, 1.10), (400.0, 1.10)]
+# pace with Sam: brisk; all but standing while either bubble speaks to him, so that its
+# tail points at him and at nobody else; brisk through the night, unhurried past the sheets.
+_V = [(95.4, 0.0), (98.3, 1.28), (106.0, 1.28), (107.3, 2.063), (107.8, 2.063), (110.0, 0.11), (113.8, 0.11), (115.0, 1.85), (131.0, 1.85), (132.6, 0.055), (141.7, 0.045), (143.4, 1.10), (400.0, 1.10)]
+# In the night he is out of the picture, and there he goes four places on, so that he is at the
+# first sheet in time and the line need not race for it. Someone else has the place he left.
+SKIP, AHEAD = 114.75, 4
+# Aroha has the place before his. The one kept for her when a person has answered is four behind it.
+HOME = -4
 PAST = (117.0, 132.6)                # between these the sheets set the pace (below)
 _tg = np.arange(90.0, 200.0, 0.005)
 
@@ -176,7 +190,7 @@ _run = lambda v: (lambda f: f - np.interp(98.0, _tg, f))(np.concatenate([[0], np
 # and is still there when it is stamped. (The last time it is on its way out of the
 # picture, and the camera goes after it.) Before and after, the line is where `_V` has it.
 _x = lambda t: X0 + SAM0 + float(np.interp(t, _tg, _run(_vg)))
-_a, _b, _q = _x(PAST[0]), SAY2_X - 1.40, SHEET_X      # (and it all but stands while the second bubble is speaking to it: under the tail)
+_a, _b, _q = _x(PAST[0]) + AHEAD * PITCH, SAY2_X - 1.40, SHEET_X      # (and it all but stands while the second bubble is speaking to it: under the tail)
 _t, _v = _gentlest(PAST[0], float(np.interp(PAST[0], _tg, _vg)), PAST[1], float(np.interp(PAST[1], _tg, _vg)),
                    [(B["fill"][0], _q[0] - 1.20 - _a), (B["stamp"][0], _q[0] + 0.85 - _a), (125.2, _q[1] - 0.10 - _a), (B["stamp"][2], _q[2] + 0.90 - _a), (PAST[1], _b - _a)])
 _vg = np.where((_tg >= PAST[0]) & (_tg <= PAST[1]), np.interp(_tg, _t, _v), _vg)
@@ -208,9 +222,14 @@ def opens(x):
     return _late(_down(x), 92.42, 0.4)
 
 
+def base_s(t):
+    """Where the line's own first place is, metres along the loop (the others are a PITCH apart, up to COUNT)."""
+    return SAM0 + flow(t)
+
+
 def sam_s(t):
     """Where Sam's tile is, metres along the loop."""
-    return SAM0 + flow(t)
+    return base_s(t) + np.where(np.asarray(t, float) >= SKIP, AHEAD, 0) * PITCH
 
 
 def sam_at(t):
@@ -223,6 +242,93 @@ def night_at(t):
     """0..1: how far it is 3:12am (the hall's light goes down with this)."""
     a, b = B["night"]
     return L.smoothstep(t, a, a + 0.75) * (1 - L.smoothstep(t, b - 0.05, b + 0.85))
+
+
+def _s5(t, a, b):
+    u = min(1.0, max(0.0, (t - a) / (b - a)))
+    return u * u * u * (u * (6 * u - 15) + 10)
+
+
+DOWN = RIDE - (GAP - 0.001) + TL.H / 2 - HAND      # how far the tray comes down
+
+
+def tray(t):
+    """How far the glass tray stands under its place at the line, metres (and it gives a little under the finger, as the lamp does)."""
+    return DOWN * _s5(t, *B["tray"]) * (1 - _s5(t, *B["lift"])) + 0.004 * math.exp(-(((t - B["card"]) / 0.10) ** 2))
+
+
+STOP = 0.90                          # Aroha's card runs out over so many metres, from the line on to the tray
+
+
+def _hers():
+    """When Aroha's card leaves the line, how long it takes; and the same for when it goes back to its place."""
+    t = np.linspace(113.0, 117.0, 8001)
+    off = float(np.interp(s_at(SHELF_X - STOP), base_s(t) + PITCH, t))
+    back = B["lift"][1] - 0.06
+    D = np.linspace(0.6, 2.4, 3601)
+    gap = SHELF_X + speed(back + D) * D / 2 - (X0 + base_s(back + D) + HOME * PITCH)
+    return off, 2 * STOP / float(speed(off)), back, float(np.interp(0, gap[::-1], D[::-1]) if gap[0] > gap[-1] else np.interp(0, gap, D))
+
+
+OFF, OFF_D, BACK, BACK_D = _hers()
+
+
+def her_at(t):
+    """Aroha's card while it is not on the line: its middle, or None."""
+    if OFF < t <= BACK:
+        w = min(1.0, (t - OFF) / OFF_D)
+        x = SHELF_X - STOP + 2 * STOP * (w - w * w / 2)
+        e = w * w * w * (w * (6 * w - 15) + 10)
+        sit = float(L.smoothstep(t, OFF + OFF_D * 0.90, OFF + OFF_D + 0.10))
+        return np.array([x, LINE_Y + (SHELF_Y - LINE_Y) * e, RIDE - (GAP - 0.001) * sit - tray(t)])
+    if BACK < t < BACK + BACK_D:
+        w = (t - BACK) / BACK_D
+        e = w * w * w * (w * (6 * w - 15) + 10)
+        up = float(L.smoothstep(w, 0.0, 0.22))
+        return np.array([SHELF_X + float(speed(BACK + BACK_D)) * BACK_D / 2 * w * w, SHELF_Y + (LINE_Y - SHELF_Y) * e, RIDE - (GAP - 0.001) * (1 - up) - tray(t)])
+    return None
+
+
+def _button():
+    """
+    The button that sends the quote, exactly: a cushion in a cup that is tilted
+    towards the person (and a hair to their side), so the finger comes down on its
+    near half and the rest of it is still seen. Returns its own axes (right, up,
+    out), its middle, and the line its stalk follows up from the floor.
+    """
+    yaw, tilt, bend = math.radians(-10), math.radians(38), 0.15
+    d = np.array([math.sin(yaw), -math.cos(yaw), 0.0])
+    z = np.array([0.0, 0.0, 1.0])
+    out = d * math.sin(tilt) + z * math.cos(tilt)
+    up = -d * math.cos(tilt) + z * math.sin(tilt)
+    right = np.array([math.cos(yaw), math.sin(yaw), 0.0])
+    lx, ly = 0.012, -0.034                                     # where on it the finger lands
+    c = np.array(SEND) - right * lx - up * ly - out * CUSHION(math.hypot(lx, ly))
+    neck = c - out * 0.054
+    a = np.linspace(0, tilt, 15)
+    base = neck - d * bend * (1 - math.cos(tilt)) - z * bend * math.sin(tilt)
+    arc = base + d * (bend * (1 - np.cos(a)))[:, None] + z * (bend * np.sin(a))[:, None]
+    lo = np.concatenate([np.linspace(0.0, 0.10, 9), np.linspace(0.10, base[2] - FLOOR, 16)[1:]])[:-1]
+    path = np.concatenate([np.stack([np.full(len(lo), base[0]), np.full(len(lo), base[1]), FLOOR + lo], 1), arc])
+    return dict(right=right, up=up, out=out, c=c, path=path, x=float(base[0]), y=float(base[1]), top=float(neck[2]))
+
+
+CUSHION = lambda r: 0.013 * (1 - (r / 0.0925) ** 2) ** 0.8     # how high its glass stands, r from the middle
+BTN = _button()
+STRIP = 0.036                        # the porcelain strip in the floor, from the stalk to the sheets
+WAY = np.cumsum([0.0, BTN["top"] - FLOOR, SHEET_Y - BTN["y"], RIDE - TL.H / 2 + 0.9 - FLOOR])     # (the last: to the foot of the badge; `sheet_mat` has it exactly)
+
+
+def pulse(t):
+    """
+    The light that runs from the button to the Quote's badge: where it begins and
+    ends, metres along its way (0 at the button; down the stalk, back along the
+    floor, up in the sheet's own glass: `WAY`). It takes its time where it is seen.
+    """
+    a, b = B["send"] + 0.02, B["stamp"][1] - 0.01
+    T = (0.0, 0.085, 0.15, b - a)
+    at = lambda u: float(np.interp(u, T, WAY))
+    return at(t - a), at(t - a - 0.16)
 
 
 # --------------------------------------------------------------------------
@@ -511,15 +617,16 @@ def round_section(w, h, r, seg=6, groove=None):
     return np.array(p), np.array(n)
 
 
-def blade(name, h, mats=()):
+def blade(name, h, mats=(), foot=1.0):
     """
     What holds the band up: a fin, thin as a hand from the front, waisted, its
-    head opening out to meet the band. Its foot is at z = 0.
+    head opening out to meet the band. Its foot is at z = 0. (`foot` 0: it is as
+    slim there as at its waist, so it can slide through the floor.)
     """
     z = np.concatenate([np.linspace(0, h - 0.5, 14, endpoint=False), np.linspace(h - 0.5, h, 14)])
     u = z / h
-    wy = 0.118 + 0.050 * (1 - u) ** 2.2 + 0.072 * np.clip((u - 0.78) / 0.22, 0, 1) ** 2.2   # across the line
-    wx = 0.030 + 0.006 * (1 - u) ** 2 + 0.018 * np.clip((u - 0.86) / 0.14, 0, 1) ** 2.4        # along it
+    wy = 0.118 + 0.050 * foot * (1 - u) ** 2.2 + 0.072 * np.clip((u - 0.78) / 0.22, 0, 1) ** 2.2   # across the line
+    wx = 0.030 + 0.006 * foot * (1 - u) ** 2 + 0.018 * np.clip((u - 0.86) / 0.14, 0, 1) ** 2.4        # along it
     a = np.linspace(0, 2 * math.pi, 40, endpoint=False)
     c, s = np.cos(a), np.sin(a)
     e = 2 / 3.2

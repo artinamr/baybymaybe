@@ -5,7 +5,7 @@ the site's own typeface, as ink masks (white is ink), one file for each state;
 newline.py decides what shows and when. Everything is laid out in metres of the
 finished object, so a size here is a size in the hall.
 
-    python film/prints_new.py [page button say sheets faces shelf]
+    python film/prints_new.py [page button say sheets faces shelf send]
 
 The words follow docs/BLOG-GUIDE.md: first names only, an example address, no
 em dashes. The film's own numbers are kept: $8,950, 20 square metres, 7:41pm.
@@ -42,6 +42,7 @@ BADGE_H = 0.27
 BADGE = {"booking": 0.98, "quote": 1.08, "invoice": 1.18}
 
 SHELF = dict(w=0.92, h=0.17, ppm=1500)
+HER_LINES, HER_FOOT = 256, 528    # Aroha's tile: under the first line stands what changes, under the second only its foot
 
 FACES = ["time", "sent", "wed", "accepted", "paid", "stars", "booked", "aroha"]
 FOOT = (455, 690)                 # the band of a tile's face that changes (of 711)
@@ -429,23 +430,52 @@ def faces():
     os.makedirs(OUT, exist_ok=True)
     im.save(os.path.join(OUT, "sam-foot.png"), optimize=True)
 
-    # Aroha's tile: by day the same drawing as everyone's; at twelve past three, what she asked.
+    # Aroha's tile: by day the same drawing as everyone's; at twelve past three, what she asked; and that a person
+    # has answered it. (Her name stands in the same place on all three: only what is under it changes.)
     y = lambda v: 711 * S - v * S
 
-    def aroha(name, base, lines, rule, foot, when, ink):
+    def aroha(name, base, lines, rule, foot, when, ink, done=False):
         s = Sheet(W, 711 * S, 1)
         s.text(72 * S, y(base), "Aroha", 188 * S, SEMI, -0.028)
         for v, t in lines:
             s.text(78 * S, y(v), t, 82 * S, REG, -0.012, ink=ink)
         s.rule(78 * S, (1024 - 78) * S, y(rule), 3 * S, ink=105)
-        s.text(78 * S, y(foot), when, 62 * S, TREG, -0.005, ink=160)
+        if done:
+            q = s.fit(when, 104 * S, SEMI, -0.018, (1024 - 78 - 78 - 104) * S)
+            s.tick(78 * S + 37 * S, y(foot) + 0.31 * q, 62 * S, 13 * S)
+            s.text(78 * S + 104 * S, y(foot), when, q, SEMI, -0.018)
+        else:
+            s.text(78 * S, y(foot), when, 62 * S, TREG, -0.005, ink=160)
         ImageChops.invert(s.im).save(os.path.join(OUT, name), optimize=True)
 
+    asked = [(336, "Do I need"), (434, "council consent?")]
     aroha("aroha-day.png", 226, [(338, "Fence, 18 m")], 431.5, 560, "7:02pm", 215)
-    aroha("aroha.png", 214, [(324, "Do I need"), (422, "council consent?")], 498, 608, "3:12am", 245)
+    aroha("aroha.png", 226, asked, 510, 618, "3:12am", 245)
+    aroha("aroha-done.png", 226, asked, 510, 644, "Answered 8:05am", 245, True)
 
 
-ALL = dict(page=page, button=button, say=say, sheets=sheets, faces=faces, shelf=shelf)
+def send():
+    """What is on the button that sends a quote: a paper plane, and beside it the tick that takes its place."""
+    n, q = 512, 4
+    im = Image.new("L", (2 * n * q, n * q), 0)
+    d = ImageDraw.Draw(im)
+    # The plane: two wings and the fold that parts them, nose to the right, then turned to climb.
+    a = math.radians(33)
+    k = 0.0325
+    turn = lambda x, z: ((0.5 + k * ((x - 11.2) * math.cos(a) - (12 - z) * math.sin(a))) * n * q, (0.5 - k * ((x - 11.2) * math.sin(a) + (12 - z) * math.cos(a))) * n * q)
+    soft = 0.030 * n * q
+    p = [turn(x, z) for x, z in ((2.7, 20.2), (22.0, 12), (2.7, 3.8), (2.7, 9.9), (15.6, 12), (2.7, 14.1))]
+    d.polygon(p, fill=255)
+    d.line([*p, p[0], p[1]], fill=255, width=round(soft), joint="curve")
+    for x, y in p:
+        d.ellipse((x - soft / 2, y - soft / 2, x + soft / 2, y + soft / 2), fill=255)
+    s = Sheet(1.0, 1.0, n * q)
+    s.tick(0.5, 0.5, 0.50, 0.088)
+    im.paste(s.im, (n * q, 0))
+    im.resize((2 * n, n), Image.LANCZOS).save(os.path.join(OUT, "send.png"), optimize=True)
+
+
+ALL = dict(page=page, button=button, say=say, sheets=sheets, faces=faces, shelf=shelf, send=send)
 
 if __name__ == "__main__":
     want = [a for a in sys.argv[1:] if a in ALL] or list(ALL)
