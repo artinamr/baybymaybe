@@ -26,6 +26,7 @@
 // (The film's small sums, the living rest's curve and the counters: tools/qa/film-units.mjs.)
 // How busy the machine already was is said before each part: its numbers are only fair on a quiet one.
 // env: CODEC=av1|hevc|h264|tape, SET=full|light (default: what the player picks) · HUD=1 (words and controls on the picture too)
+//      SOUND=1 (the score plays along, to nobody: headless Chrome is mute)
 //      W, H, DPR · SEED · MBIT=20 · CPU=4 (door: only with the processor so many times slower) · WHO= (opens: nobody, the wheel or Play) · CHROME=<path>
 import { cpus } from "node:os";
 import puppeteer from "puppeteer-core";
@@ -39,7 +40,10 @@ const DPR = +(env.DPR || 1);
 const win = process.platform === "win32";
 const CHROME = env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium");
 const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+if (env.SOUND) GL.push("--autoplay-policy=no-user-gesture-required");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The door's two buttons, by their place: with sound, in silence. */
+const START = env.SOUND ? 0 : 1;
 let fails = 0;
 const ok = (c, m) => {
   if (!c) fails++;
@@ -123,6 +127,11 @@ async function film(page, P = 0.32, more = "") {
   });
   await page.waitForFunction(() => /^(film|tape)$/.test(window.__story.state().kind) && !window.__story.state().fading, { timeout: 60000, polling: 50 });
   await page.evaluate(async () => (window.__story.numbered = (await window.__seen()) >= 0));
+  if (env.SOUND) {
+    await page.evaluate(() => document.querySelector(".st-sound").click());
+    await page.waitForFunction(() => window.__story.state().sound, { timeout: 5000, polling: 50 });
+    await sleep(2500);
+  }
 }
 /** Where the film says "Let go of the wheel.", and from where on it goes by itself (timeline.ts). */
 const LET_GO = 15.38;
@@ -134,7 +143,7 @@ async function through(calm = false) {
   await page.goto(`${base}/story/${env.CODEC ? `?codec=${env.CODEC}` : ""}`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__story?.state().ready, { timeout: 60000, polling: 60 });
   await sleep(500);
-  await page.evaluate(() => {
+  await page.evaluate((START) => {
     window.__log = [];
     const f = (now) => {
       requestAnimationFrame(f);
@@ -143,8 +152,8 @@ async function through(calm = false) {
       if (window.__log.length > 20000) window.__log.splice(0, 1000);
     };
     requestAnimationFrame(f);
-    [...document.querySelectorAll(".st-btn")].pop()?.click();
-  });
+    document.querySelectorAll(".st-door .st-btn")[START]?.click();
+  }, START);
   await page.waitForFunction(() => window.__story.way() === null && window.__story.state().Ps > 0.05, { timeout: 30000, polling: 60 });
   await sleep(300);
   return o;
@@ -228,7 +237,7 @@ const run = {
       ok(q(hand.map((l) => l[1]), 0.95) < 25 && far > 5 && far <= 16, `a hand to and fro swings it ${swing(hand)}: ${late(hand)}`);
       // In: the lamp hangs straight, the way in plays by itself, and the wheel does nothing until the film has begun.
       const [before, fps] = await page.evaluate(() => [window.__story.reel.before, window.__story.reel.doc.fps]);
-      await page.evaluate(() => [...document.querySelectorAll(".st-btn")].pop()?.click());
+      await page.evaluate((START) => document.querySelectorAll(".st-door .st-btn")[START]?.click(), START);
       const go = Date.now();
       while (Date.now() - go < before * 1000 - 500) {
         await page.mouse.wheel({ deltaY: 240 });
@@ -327,7 +336,7 @@ const run = {
       await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.documentElement.hasAttribute("data-st-lit") && window.__story, { timeout: 60000, polling: 50 });
       await sleep(600);
-      const to = await page.evaluate(() => {
+      const to = await page.evaluate((START) => {
         const log = (window.__log = []);
         const hint = document.querySelector(".st-hint");
         const f = (now) => {
@@ -335,10 +344,10 @@ const run = {
           const s = window.__story.state();
           log.push([now, s.Ps, +getComputedStyle(hint).opacity, s.playing, s.P]);
         };
-        [...document.querySelectorAll(".st-btn")].pop()?.click();
+        document.querySelectorAll(".st-door .st-btn")[START]?.click();
         requestAnimationFrame(f);
         return window.__story.state().rests[1];
-      });
+      }, START);
       const log = () => page.evaluate(() => window.__log);
       const until = (fn, s = 20) => page.waitForFunction(fn, { timeout: s * 1000, polling: 50 }, to).then(() => true, () => false);
       if (who === "nobody") {
@@ -852,7 +861,7 @@ const run = {
       });
       // Straight in, and off down the page as fast as the wheel goes.
       const go = Date.now();
-      await page.evaluate(() => document.querySelector(".st-btn:not(.st-btn-pri)")?.click());
+      await page.evaluate((START) => document.querySelectorAll(".st-door .st-btn")[START]?.click(), START);
       await sleep(400);
       while (Date.now() - go < 9000) {
         await page.mouse.wheel({ deltaY: 200 });

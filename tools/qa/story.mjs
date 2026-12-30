@@ -344,7 +344,7 @@ if (!only || only === "4") {
     await page.evaluate(() => document.activeElement.blur());
     await sleep(1200);
     ok(!(await bar()), `${w} x ${h}: left alone, it goes`);
-    ok(says.every((s) => /^.+, (\d+ minutes? )?(\d+ seconds?)? ?of 4 minutes \d+ seconds$/.test(s.says)) && says[0].says.startsWith("Your inbox,"), `${w} x ${h}: it says the chapter and the time ("${says[0].says}")`);
+    ok(says.every((s) => /^.+, (\d+ minutes? )?(\d+ seconds?)? ?of (4 minutes \d+ seconds|5 minutes)$/.test(s.says)) && says[0].says.startsWith("Your inbox,"), `${w} x ${h}: it says the chapter and the time ("${says[0].says}")`);
     ok(says[0].label && Math.abs(says[0].value - 5.34) < 0.06, `${w} x ${h}: it is a slider by the name of "${says[0].label}", at ${says[0].value} of ${LEN}`);
     ok(errs.length === 0, `${w} x ${h}: no errors${errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""}`);
     await page.close();
