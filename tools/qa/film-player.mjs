@@ -809,7 +809,9 @@ const run = {
     await sleep(1000);
     const f = await page.evaluate(() => [window.__story.state(), document.documentElement.scrollTop]);
     const P = L.filter((l) => l.playing).map((l) => l.Ps);
-    ok(there && P.every((x, i) => !i || x >= P[i - 1] - 1e-6), `let go at ${from} it goes on by itself, never back, and is at the end after ${s.toFixed(0)} s`);
+    // (The page stands on whole points of the screen, the film between them: a hair of that isn't going back.)
+    const back = Math.max(0, ...P.map((x, i) => (i ? P[i - 1] - x : 0)));
+    ok(there && back < 0.0008, `let go at ${from} it goes on by itself, never back (${back ? back.toFixed(5) : "0"} of a screen at most), and is at the end after ${s.toFixed(0)} s`);
     ok(!e[0].playing && !f[0].playing && e[1] === f[1], "it stops there");
     const gaps = L.slice(1).map((l, i) => l.now - L[i].now);
     const long = gaps.map((g, i) => [g, L[i].Ps]).filter((g) => g[0] > 40).sort((a, b) => b[0] - a[0]).slice(0, 6);

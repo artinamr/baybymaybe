@@ -77,25 +77,20 @@ export function run(stage: HTMLElement): () => void {
   /**
    * THE DRESS REHEARSAL. The first time a browser draws a thing of a new kind it has to learn how, and everything waits
    * for it (a tenth of a second, or three). So all that will lie over the film is drawn once behind the start screen,
-   * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In four acts, for a
-   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot, and the
-   * large words the page ends on, a copy of them, for the real ones stay where they are. (And two small things that would
-   * each cost a few frames later: a mark on the bar changing its colour, a label with words in it.)
+   * so faintly that nobody can see it, while nothing moves there (story.css, `data-st-warm`). In three acts, for a
+   * browser draws each of them in another way: words on their way, words that stand, the ground at the foot. (And two
+   * small things that would each cost a few frames later: a mark on the bar changing its colour, a label with words in it.)
    * (Once the film is ready to start, not before: learning takes the graphics chip, and so does getting ready.)
    */
   let rehearsed: (() => void) | null = null;
+  let rehearsals = 0;
   const rehearse = () => {
+    rehearsals++;
     const words = document.querySelectorAll('.st-card:is([data-ch="open"], [data-ch="website"])');
     const ground = document.querySelector(".st-ground");
     const mark = document.querySelector(".st-ticks li:nth-child(2)");
     const label = document.querySelectorAll<HTMLElement>(".st-tip-n, .st-tip-l");
-    const end = document.querySelector(".st-end-in")?.cloneNode(true) as HTMLElement | undefined;
-    if (end) {
-      end.className += " st-ghost";
-      end.inert = true;
-      end.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
-    }
-    const acts = ["come", "stand", "foot", "end"];
+    const acts = ["come", "stand", "foot"];
     let act = -1, left = 0, id = 0;
     if (player) player.busy = true;
     rehearsed = () => {
@@ -106,7 +101,6 @@ export function run(stage: HTMLElement): () => void {
       ground?.removeAttribute("data-at");
       mark?.removeAttribute("data-past");
       label.forEach((e) => (e.textContent = ""));
-      end?.remove();
       rehearsed = null;
     };
     // (Counted in frames that were drawn: a browser that is learning draws none.)
@@ -120,18 +114,46 @@ export function run(stage: HTMLElement): () => void {
           label.forEach((e) => (e.textContent = "Nerodyn"));
         }
         if (act === 2) ground?.setAttribute("data-at", "foot");
-        if (act === 3 && end) document.body.append(end);
         left = 6;
       }
       id = requestAnimationFrame(step);
     };
     step();
   };
+  /**
+   * ...AND ITS EPILOGUE: the large words the page ends on, a copy of them, for the real ones stay where they are; first on
+   * nothing, then on paper (letters are drawn in another way there). Whoever starts the film before it has come to that
+   * gets it when the film first stands still, and nobody's hand is on it. (Once per frame; `may`: is it a good moment?)
+   */
+  let ghost: HTMLElement | null = null;
+  let learnt = 0;
+  const epilogue = (may: boolean) => {
+    if (learnt > 12) return;
+    if (!may) {
+      if (learnt) ghost?.remove();
+      ghost = null;
+      learnt = 0;
+      return;
+    }
+    if (!learnt++) {
+      ghost = document.querySelector(".st-end-in")?.cloneNode(true) as HTMLElement | null;
+      if (!ghost) return;
+      ghost.className += " st-ghost";
+      ghost.inert = true;
+      ghost.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+      document.body.append(ghost);
+    }
+    if (learnt === 7) ghost?.setAttribute("data-paper", "");
+    if (learnt > 12) ghost?.remove();
+  };
+  /** Seconds the film has stood, and the hand with it. */
+  let calm = 0;
 
   const start = () => {
     if (begun || !film.ready || !player) return;
     begun = true;
     rehearsed?.();
+    epilogue(false);
     const { before } = player.reel;
     // (No journey for a reader who asked for less motion, nor to a place that was asked for.)
     way = before && !film.reduced && AT === null ? -before : null;
@@ -166,6 +188,7 @@ export function run(stage: HTMLElement): () => void {
       const st = root.dataset.st;
       const { before } = player.reel;
       if (st === "door" || st === "wait") player.frame({ dt, now, time, P: 0, t: before ? -before : null, going: false, hand, freeze: FREEZE });
+      if (rehearsals && !rehearsed) epilogue(player.still);
       return;
     }
     if (way !== null) {
@@ -189,6 +212,8 @@ export function run(stage: HTMLElement): () => void {
     // Past the film (the offer, the words, the footer cover it) nothing is drawn, once its last picture is all paper:
     // whoever comes back from there finds that, not the place they had left the film from.
     if (P <= FILM_LEN - 0.04 || player.paper < 1) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, itself: clock.itself, halted: clock.halted, words: HUD && dom.words });
+    calm = clock.waits && now - hand.moved > 400 && P < FILM_LEN - 0.05 ? calm + dt : 0;
+    epilogue(calm > 0.7);
     if (stood >= 0 && AT === null) {
       stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
       root.toggleAttribute("data-st-hint", stood > HINT);
@@ -331,6 +356,7 @@ export function run(stage: HTMLElement): () => void {
     watch.disconnect();
     offs.forEach((f) => f());
     rehearsed?.();
+    ghost?.remove();
     clock.stop();
     score.dispose();
     player?.close();
