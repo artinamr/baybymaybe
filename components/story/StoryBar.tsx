@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/chrome/LogoMark";
 import { PAGES } from "@/lib/content";
 import { CONTROLS, STORY_TITLE } from "@/content/story";
-import { cmd, events, film, unlockAudio } from "./store";
+import { audible, cmd, events, film, unlockAudio } from "./store";
 
 /** A speaker; waves when the sound is on, a stroke through it when it is off. */
 export function SoundIcon({ on }: { on: boolean }) {
@@ -29,6 +29,8 @@ export function setSound(on: boolean) {
   film.sound = on;
   cmd.sound(on);
   events.emit("sound", on);
+  // (It fades away first.)
+  if (!on) setTimeout(() => film.sound || audible(false), 1000);
 }
 
 /**
@@ -51,7 +53,6 @@ export function StoryBar() {
         <button
           type="button"
           className="st-chip st-sound"
-          aria-pressed={sound}
           aria-label={sound ? "Sound is on. Turn it off" : "Sound is off. Turn it on"}
           onClick={() => setSound(!film.sound)}
         >

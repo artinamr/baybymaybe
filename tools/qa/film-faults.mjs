@@ -8,12 +8,15 @@
 //   door     behind the door: the plain video, with a card and without one; a decoder that never answers
 //   words    no video in the film, or none that can be had: the page carries on in words
 //   takes    the plain video takes over in the middle of the film; the card is reset: never an empty picture
+//   away     the line goes away under the plain video: it goes on when that is back, and says so if it never is; a browser that
+//            loads nothing of a video before it is told to play it (an iPhone)
+//   phone    what only a phone has, pretended: a ring switch that is off, a screen that goes dark, a call in the middle of it
 //   read     "Rather read it?" pressed before the film's script is there: the page scrolls, and the film can still be had
 //   end      sent to the end from far away, and back up from there: no picture from where the reader was
 //   back     off to another page in the middle of the film, and back with the browser's own button: the card is given up
 //            meanwhile, and the film is there again as it was (serve with --keep, or the browser keeps no page)
 // PASS or FAIL for each; exits 1 on a FAIL. env: STORY=<folder> (without a browser: the modules of another state of the project)
-const [, , base, want = "chunk,door,words,takes,read,end,back"] = process.argv;
+const [, , base, want = "chunk,door,words,takes,away,phone,read,end,back"] = process.argv;
 let fails = 0;
 const ok = (c, m) => {
   if (!c) fails++;
@@ -372,7 +375,7 @@ async function inChrome() {
     async words() {
       for (const [name, f, most] of [
         ["a film without a plain video", async (r) => r.url().includes("film.json") && (await r.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ ...(await (await fetch(r.url())).json()), tape: { file: "film/none.mp4" } }) }), true), 15],
-        ["one whose files aren't there", (r) => r.url().includes(".mp4") && r.respond({ status: 404, body: "" }).then(() => true), 15],
+        ["one whose files aren't there", (r) => r.url().includes(".mp4") && r.respond({ status: 404, body: "" }).then(() => true), 30],
         ["one of which nothing ever comes", (r) => r.url().includes(".mp4"), 45],
       ]) {
         const { page, errs, st } = await visit();
@@ -438,7 +441,7 @@ async function inChrome() {
         await page.waitForFunction(() => window.__story.player.context, { timeout: 20000, polling: 40 }).catch(() => {});
         await sleep(3000);
       };
-      await page.evaluate(() => document.querySelector('.st-play[aria-pressed="true"]')?.click());
+      await page.evaluate(() => document.querySelector('.st-play[aria-label="Pause"]')?.click());
       await sleep(900);
       await watch(page);
       await reset();
@@ -467,6 +470,210 @@ async function inChrome() {
         return { video: !!e, off: Math.abs(s.shown - s.wanted), kind: s.kind };
       });
       ok(v.kind === "tape" && v.video && v.off < 8, `the card is taken away for good: the plain video itself is on the page after ${without.toFixed(1)} s, and goes where it is asked to (${v.off.toFixed(1)} pictures off)`);
+      clean(errs);
+    },
+
+    async away() {
+      const { tape, fps } = await (await fetch(`${base}/story/film.json`)).json();
+      // The piece that is in hand when the line goes: the third, three seconds before its end. But for the first not one other comes.
+      const has = [0, 2].map((i) => tape.pieces[i][0].split("/").at(-1));
+      const till = tape.pieces[3][2] / fps;
+      for (const [name, back] of [["for 15 s", 15], ["for good", Infinity]]) {
+        const { page, errs, st } = await visit();
+        let gone = Infinity;
+        await instead(page, (r) => r.url().includes(".mp4") && !has.some((f) => r.url().endsWith(f)) && Date.now() - gone < back * 1000 && r.abort("internetdisconnected").then(() => true));
+        gone = Date.now() + 1e9;
+        await page.goto(`${base}/story/?codec=tape&at=0`, { waitUntil: "domcontentloaded" });
+        await page.waitForFunction(() => window.__story, { timeout: 60000, polling: 60 });
+        await page.evaluate((n) => {
+          // (Where in the page that picture of the film is.)
+          const { reel, jump } = window.__story;
+          let [a, b] = [0, 29.6];
+          for (let i = 0; i < 40; i++) reel.frame(reel.t((a + b) / 2)) < n ? (a = (a + b) / 2) : (b = (a + b) / 2);
+          jump(a);
+        }, (till - 3) * fps);
+        const stands = await page.waitForFunction(() => { const s = window.__story.state(); return s.kind === "tape" && Math.abs(s.shown - s.wanted) < 3; }, { timeout: 20000, polling: 60 }).then(() => true, () => false);
+        if (!stands) {
+          ok(false, `pieces that can't be had yet, and aren't needed yet: the film is given up all the same (${await st()})`);
+          continue;
+        }
+        // (It has gone when the film gets to the end of what it has.)
+        gone = Date.now();
+        await page.evaluate(() => document.querySelector(".st-play").click());
+        const at = await page.waitForFunction((n) => window.__story.state().wanted > n, { timeout: 20000, polling: 40 }, till * fps + 1).then(() => Date.now(), () => 0);
+        if (back < Infinity) {
+          await sleep(2500);
+          const without = await state(page);
+          const on = await page.waitForFunction((n) => { const s = window.__story?.state(); return s && s.kind === "tape" && s.shown > n && Math.abs(s.shown - s.wanted) < 8; }, { timeout: 40000, polling: 40 }, till * fps).then(() => Date.now(), () => 0);
+          ok(at && without?.kind === "poster" && on && (await st()) === "film", `the line goes away under the plain video, ${name}: past the end of what it has the small pictures carry the film on (${without?.kind}, ${without ? (without.wanted / fps - till).toFixed(1) : "?"} s on), and ${on ? `the video has it again ${((on - gone) / 1000 - back).toFixed(1)} s after the line is back` : `the video never has it again (${await st()})`}`);
+        } else {
+          while ((await st()) !== "nofilm" && Date.now() - at < 60000) await sleep(100);
+          const s = (Date.now() - at) / 1000;
+          await sleep(700);
+          const sorry = await page.evaluate(() => (({ top, bottom }) => [Math.round(top), Math.round(bottom), innerHeight, Math.round(scrollY)])(document.querySelector(".st-door-sorry")?.getBoundingClientRect() ?? { top: -1, bottom: -1 }));
+          ok(at && s > 15 && s < 30, `...${name}: it is given up ${s < 60 ? `${s.toFixed(1)} s after what it has is over` : "never"}`);
+          ok(sorry[0] > 0 && sorry[1] < sorry[2], `...and the page says so where the reader is (${sorry.slice(0, 2).join(" to ")} of ${sorry[2]} points, scrolled to ${sorry[3]})`);
+          ok((await scrolls(page)) > 1500, "...and it is a page to scroll and read");
+        }
+        clean(errs);
+      }
+      // As iOS has it: what a video is to show is only fetched when it is told to play.
+      const { page, errs, st } = await visit();
+      await page.evaluateOnNewDocument(() => {
+        const [all, one] = [HTMLMediaElement.prototype, HTMLVideoElement.prototype];
+        const src = Object.getOwnPropertyDescriptor(all, "src");
+        const kept = new WeakMap();
+        Object.defineProperty(one, "src", { get() { return src.get.call(this); }, set(v) { kept.set(this, v); } });
+        one.load = function () { if (!kept.has(this)) all.load.call(this); };
+        one.play = function () {
+          if (kept.has(this)) src.set.call(this, kept.get(this));
+          kept.delete(this);
+          return all.play.call(this);
+        };
+      });
+      await page.goto(`${base}/story/?codec=tape`, { waitUntil: "domcontentloaded" });
+      const took = await ready(page);
+      ok((await st()) === "door" && !!(await state(page)), `a browser that loads nothing of a video before it is to play: ${(await st()) === "door" ? `ready after ${took.toFixed(1)} s` : `no film after ${took.toFixed(1)} s`}`);
+      if (await state(page)) {
+        await sleep(600);
+        const d = await state(page);
+        const e = (await sleep(700), await state(page));
+        ok(Math.abs(d.shown - d.wanted) <= 3 && Math.abs(e.shown - d.shown) < 0.5, `   ...and it stands at the picture that is wanted (${d.shown.toFixed(1)}, then ${e.shown.toFixed(1)}, for ${d.wanted.toFixed(1)})`);
+        await silently(page);
+        await sleep(9000);
+        const f = await state(page);
+        ok(f.Ps > 0.5 && Math.abs(f.shown - f.wanted) <= 6, `   ...and plays from there (${f.Ps.toFixed(2)} screens on, ${Math.abs(f.shown - f.wanted).toFixed(1)} pictures off)`);
+      }
+      clean(errs);
+    },
+
+    async phone() {
+      const { page, errs } = await visit([...GL, "--autoplay-policy=no-user-gesture-required"]);
+      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+      await page.evaluateOnNewDocument(() => {
+        const the = (window.__phone = { session: "auto", said: [], lights: new Set(), asked: 0, refused: 0, call: false, hidden: false, resumes: 0, ctx: null });
+        // Its ring switch is off: nothing is heard but from a page that says it is meant to be.
+        Object.defineProperty(navigator, "audioSession", { value: { get type() { return the.session; }, set type(v) { the.said.push((the.session = v)); } } });
+        // Its light, as WebKit gives it: the first time only in a click, and never to a page that isn't seen.
+        let once = false;
+        Object.defineProperty(navigator, "wakeLock", {
+          value: {
+            async request() {
+              the.asked++;
+              if (document.hidden || !(once ||= navigator.userActivation.isActive)) throw (the.refused++, new DOMException("not now", "NotAllowedError"));
+              const light = new EventTarget();
+              light.release = async () => void (the.lights.delete(light) && light.dispatchEvent(new Event("release")));
+              the.lights.add(light);
+              return light;
+            },
+          },
+        });
+        Object.defineProperty(document, "hidden", { get: () => the.hidden });
+        // A call, as iOS has it: "interrupted", and no `resume` helps while it lasts.
+        const Was = window.AudioContext;
+        window.AudioContext = class extends Was {
+          constructor(o) {
+            super(o);
+            the.ctx = this;
+          }
+          get state() {
+            return the.call ? "interrupted" : super.state;
+          }
+          resume() {
+            the.resumes++;
+            return the.call ? new Promise(() => {}) : super.resume();
+          }
+        };
+        the.rings = () => ((the.call = true), Was.prototype.suspend.call(the.ctx));
+        // (`says`: it tells the page that it is over. It doesn't always.)
+        the.over = (says) => ((the.call = false), says && the.ctx.dispatchEvent(new Event("statechange")));
+        the.seen = (yes) => ((the.hidden = !yes), document.dispatchEvent(new Event("visibilitychange")));
+      });
+      const now = () => page.evaluate(() => (({ session, lights, asked, refused, ctx }) => ({ session, light: lights.size, asked, refused, sound: ctx?.state, playing: window.__story?.state().playing, Ps: window.__story?.state().Ps }))(window.__phone));
+      const tap = async (sel) => {
+        const at = await page.evaluate((sel) => {
+          const e = [...document.querySelectorAll(sel)].find((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+          return (({ x, y, width, height }) => [x + width / 2, y + height / 2])(e.getBoundingClientRect());
+        }, sel);
+        await page.touchscreen.tap(...at);
+        await sleep(450);
+      };
+      await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await ready(page);
+      await sleep(500);
+      const door = await now();
+      ok(door.session === "auto" && !door.light && !door.asked, `behind the door the page asks a phone for nothing (sound "${door.session}", ${door.asked} times for the light)`);
+      await tap(".st-door .st-btn-pri");
+      await sleep(600);
+      const go = await now();
+      ok(go.session === "playback" && go.sound === "running", `started with sound, it says that it is meant to be heard, whatever the ring switch says ("${go.session}", ${go.sound})`);
+      ok(go.light === 1 && !go.refused, `...and the screen stays on while the film opens (${go.light} light, refused ${go.refused} times)`);
+      const lit = [];
+      await page.waitForFunction(() => window.__story.way() === null, { timeout: 30000, polling: 60 });
+      for (let i = 0; i < 60; i++) {
+        const s = await now();
+        const stands = await page.evaluate(() => { const s = window.__story.state(); return s.rests.some((r) => r > 0.1 && Math.abs(r - s.Ps) < 0.002); });
+        if (stands) break;
+        lit.push(s.light);
+        await sleep(250);
+      }
+      await sleep(700);
+      const rest = await now();
+      ok(lit.length > 3 && lit.every((n) => n === 1) && !rest.light, `...until it stands and waits for the reader: then it may go dark (${rest.light} at P ${rest.Ps.toFixed(2)})`);
+      await tap(".st-play");
+      const on = await now();
+      await tap(".st-play");
+      const off = await now();
+      ok(on.light === 1 && on.playing && !off.light && !off.playing, `Play: ${on.light} light; Pause: ${off.light}`);
+      await tap(".st-play");
+      await page.evaluate(() => window.__phone.seen(false));
+      await sleep(400);
+      const away = await now();
+      await page.evaluate(() => window.__phone.seen(true));
+      await sleep(400);
+      const back = await now();
+      ok(!away.light && back.light === 1 && back.refused === 0, `another page in front: ${away.light}; seen again: ${back.light}`);
+
+      // Somebody rings.
+      const beats = async () => {
+        const a = await page.evaluate(() => window.__phone.ctx.currentTime);
+        await sleep(500);
+        return (await page.evaluate(() => window.__phone.ctx.currentTime)) - a > 0.2;
+      };
+      await page.evaluate(() => window.__phone.rings());
+      await sleep(600);
+      const call = await now();
+      const quiet = !(await beats());
+      await page.evaluate(() => window.__phone.over(true));
+      await sleep(400);
+      ok(quiet && call.sound === "interrupted" && (await now()).sound === "running" && (await beats()), `a call stops the sound (${call.sound}), and it is there again when that is over (${(await now()).sound})`);
+      await page.evaluate(() => window.__phone.rings());
+      await sleep(600);
+      await page.evaluate(() => (window.__phone.over(false), window.__phone.seen(false), window.__phone.seen(true)));
+      await sleep(500);
+      ok(await beats(), "...or, if nobody says that it is, as soon as the page is seen again");
+      await page.evaluate(() => window.__phone.rings());
+      await sleep(600);
+      const n = await page.evaluate(() => window.__phone.resumes);
+      await tap(".st-sound");
+      await tap(".st-sound");
+      const tries = await page.evaluate((n) => window.__phone.resumes - n, n);
+      await page.evaluate(() => window.__phone.over(false));
+      await tap(".st-sound");
+      await sleep(1100);
+      const still = await now();
+      await tap(".st-sound");
+      ok(tries > 0 && (await beats()), `...or by the sound's own button (pressed while the call was on, it asked ${tries} times)`);
+      const loud = await now();
+      ok(still.session === "auto" && loud.session === "playback", `sound off: "${still.session}", so whatever else plays there may; on again: "${loud.session}"`);
+
+      // Off to another page.
+      await page.evaluate(() => window.addEventListener("pagehide", () => sessionStorage.setItem("left", JSON.stringify([window.__phone.session, window.__phone.lights.size]))));
+      if (!(await now()).playing) await tap(".st-play");
+      const last = await now();
+      await page.goto(`${base}/faq/`, { waitUntil: "load" });
+      const left = await page.evaluate(() => JSON.parse(sessionStorage.getItem("left")));
+      ok(last.light === 1 && left[0] === "auto" && left[1] === 0, `left while it plays: the sound's word is "${left[0]}" again, and the light is given back (${last.light}, then ${left[1]})`);
       clean(errs);
     },
 

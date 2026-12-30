@@ -42,7 +42,7 @@ export default function StoryPage() {
       </main>
       <SiteFooter />
       <noscript>
-        <style>{`.st-door-go,.st-door-how,.st-hud,.st-count,.st-track,.st-cards,.st-again{display:none!important}.st-door{position:relative!important;min-height:80vh}html{overflow:auto!important}`}</style>
+        <style>{`.st-door-go,.st-door-how,.st-hud,.st-count,.st-track,.st-cards,.st-again{display:none!important}.st-door{position:relative!important;inset:auto!important;padding-top:90px!important;min-height:80vh}.st-still,.st-door::after{position:absolute!important}html{overflow:auto!important}`}</style>
       </noscript>
     </div>
   );

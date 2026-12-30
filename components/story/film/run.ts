@@ -1,5 +1,6 @@
 import { FILM_LEN, RESTS } from "../timeline";
-import { audio, cmd, events, film, openAudio, sleepingAudio } from "../store";
+import { awake } from "../awake";
+import { audible, audio, cmd, events, film, openAudio, sleepingAudio } from "../store";
 import { Score } from "./audio";
 import { Clock, SLOWEST } from "./clock";
 import { Dom } from "./dom";
@@ -71,6 +72,7 @@ export function run(stage: HTMLElement): () => void {
     if (e) console.warn("The film can't be played here.", e);
     film.failed = true;
     clock.stop();
+    awake(false);
     events.emit("failed");
   };
 
@@ -195,6 +197,7 @@ export function run(stage: HTMLElement): () => void {
       // The way in: once the lamp hangs straight, a second to a second. The film goes on from it in its stride.
       if (player.away) way += dt * (1 - film.wait + clock.beat!.trim(player.reel.frame(way)));
       if (way < 0) {
+        awake(true);
         player.frame({ dt, now, time, P: 0, t: way, going: true, hand, freeze: false });
         tally.t = player.t;
         score.before(way + player.reel.before, way);
@@ -208,6 +211,7 @@ export function run(stage: HTMLElement): () => void {
     if (bar && !--bar) root.removeAttribute("data-st-in");
     clock.reading = dom.reading;
     clock.update(dt, now);
+    awake(clock.itself);
     const P = clock.Ps;
     // Past the film (the offer, the words, the footer cover it) nothing is drawn, once its last picture is all paper:
     // whoever comes back from there finds that, not the place they had left the film from.
@@ -250,6 +254,14 @@ export function run(stage: HTMLElement): () => void {
   const hidden = () => {
     player?.pause(document.hidden);
     score.hush(document.hidden);
+    // (Seen again, the film asks for the screen's light with its next frame.)
+    if (document.hidden) awake(false);
+  };
+  /** The page is left, and perhaps come back to: what it holds of the machine goes with it. */
+  const away = (gone: boolean) => {
+    player?.park(gone);
+    audible(!gone && film.sound);
+    if (gone) awake(false);
   };
   const on = { passive: true, signal: stop.signal };
   window.addEventListener("pointermove", point, on);
@@ -257,8 +269,8 @@ export function run(stage: HTMLElement): () => void {
   for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) window.addEventListener(t, touch, on);
   document.addEventListener("pointerleave", leave, on);
   document.addEventListener("visibilitychange", hidden, on);
-  window.addEventListener("pagehide", () => player?.park(true), on);
-  window.addEventListener("pageshow", () => player?.park(false), on);
+  window.addEventListener("pagehide", () => away(true), on);
+  window.addEventListener("pageshow", () => away(false), on);
 
   cmd.play = () => clock.play();
   cmd.pause = () => clock.halt();
@@ -280,6 +292,7 @@ export function run(stage: HTMLElement): () => void {
     events.on("near", () => score.early()),
     events.on("reading", () => {
       clock.stop();
+      awake(false);
       begun = false;
       way = null;
       bar = 0;
@@ -361,6 +374,8 @@ export function run(stage: HTMLElement): () => void {
     ghost?.remove();
     clock.stop();
     score.dispose();
+    audible(false);
+    awake(false);
     player?.close();
     canvas.remove();
     root.removeAttribute("data-st-in");

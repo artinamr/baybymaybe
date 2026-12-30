@@ -654,7 +654,7 @@ export class Player {
     this.pic?.grow(0);
     if (!tape) return;
     tape.follow(reel.frame(-reel.before) / reel.doc.fps, 0, performance.now());
-    this.silent = tape.here || this.line.quiet > 3 ? this.silent + dt : 0;
+    this.silent = tape.here || this.line.silence > 3 ? this.silent + dt : 0;
     if (this.waited > PATIENCE && this.silent > HOPE) this.fall(new Error("the video doesn't come"));
   }
 

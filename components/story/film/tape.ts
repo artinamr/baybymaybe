@@ -26,8 +26,10 @@ type Piece = {
   bad: number;
 };
 
-/** So many failures in a row, and the tape is given up. */
-const LAME = 4;
+/** What doesn't come is asked for again, after so long at the most (milliseconds)... */
+const AGAIN = 3000;
+/** ...and only when the piece that is wanted has been missing for so long, without a byte, is the tape given up (seconds). */
+const GONE = 20;
 /** The next piece is opened so many seconds before it is needed. */
 const SOON = 3;
 /** A piece comes on show once its picture is so near to the one wanted (seconds). */
@@ -43,7 +45,10 @@ export class Tape {
   /** The system won't let it play (a phone saving its battery): it is only ever sought through. */
   private barred = false;
   private loading: { k: number; stop: AbortController } | null = null;
+  /** How often in a row it didn't come; how long the one that is wanted has been missing, and when that was last counted. */
   private failed = 0;
+  private missing = 0;
+  private last = 0;
   private closed = false;
   private wake: (() => void)[] = [];
   /** A new picture since it was last asked. */
@@ -104,7 +109,7 @@ export class Tape {
 
   /** One after another: the piece that is wanted, then those the film is going to, then the others. */
   private fetch() {
-    if (this.closed || this.failed >= LAME) return;
+    if (this.closed) return;
     const k = this.piece(this.want);
     const order = [k];
     for (let i = 1; i < this.pieces.length; i++) order.push(k + this.dir * i);
@@ -131,8 +136,7 @@ export class Tape {
       },
       () => {
         if (this.closed || mine.stop.signal.aborted) return;
-        if (++this.failed >= LAME) this.lost(new Error("the video can't be fetched"));
-        else setTimeout(over, 700 * this.failed);
+        setTimeout(over, Math.min(AGAIN, 700 * ++this.failed));
       }
     );
   }
@@ -179,6 +183,12 @@ export class Tape {
     }
     v.src = p.url;
     v.load();
+    // (An iPhone loads not one picture of it before it is told to play: WebKit, bug 197608. As soon as there is one, `drive`
+    // says whether it goes on.)
+    this.play(v);
+  }
+  private play(v: HTMLVideoElement) {
+    void v.play().catch((e: DOMException) => (this.barred ||= e.name === "NotAllowedError"));
   }
   private shut(p: Piece) {
     const v = p.el;
@@ -199,7 +209,7 @@ export class Tape {
     if (!this.barred && speed > 0.12 && off > -0.12 && off < 0.6) {
       const rate = Math.min(4, Math.max(0.1, speed + off * 3));
       if (Math.abs(v.playbackRate - rate) > 0.04) v.playbackRate = rate;
-      if (v.paused && !v.ended) void v.play().catch((e: DOMException) => (this.barred ||= e.name === "NotAllowedError"));
+      if (v.paused && !v.ended) this.play(v);
     } else {
       if (!v.paused) v.pause();
       if (Math.abs(off) > 0.6 / this.fps && (!p.seeking || now - p.asked > 600)) {
@@ -221,6 +231,10 @@ export class Tape {
     if (Math.abs(speed) > 0.12) this.dir = Math.sign(speed);
     const k = this.piece(t);
     if (!this.pieces[k].url && this.loading?.k !== k) this.fetch();
+    // (Of the page's own time: while it was hidden nobody waited.)
+    this.missing = this.pieces[k].url ? 0 : Math.min(this.missing + Math.min(0.1, (now - this.last) / 1000), this.line.silence);
+    this.last = now;
+    if (this.missing > GONE) return this.lost(new Error("the video doesn't come any more"));
     const soon = k + this.dir;
     const near = (this.dir > 0 ? this.pieces[k].till - t : t - this.pieces[k].from) < SOON;
     this.pieces.forEach((p, i) => {

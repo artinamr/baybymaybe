@@ -15,7 +15,8 @@
 //           itself, softly; a turn of the wheel takes it over, and letting go gives it back
 //   holds   ...and what keeps it: a pause of the reader's own, a label being read, less motion asked for
 //   touch   one stroke of a finger, however short, up or down, by night and by day: on to the next composed frame that way,
-//           never back to the one it left (a phone, and a laptop with a touch screen)
+//           never back to the one it left (a phone, and a laptop with a touch screen); and a finger on a control is no hand on
+//           the film: Pause pauses, the sound's button leaves it playing, a chapter's point leads there
 //   ends    ...and that it comes to the end by itself, and stops there (FULL=1: all the way from the open hands, 2.5 minutes)
 //   still   on a large screen: the sharp still of a rest comes, costs nothing, and is gone before the picture moves
 //   quiet   what the page lays over the film (dust, the lean, grain; the lamp in the hand) stays under what is noticed at first sight
@@ -793,6 +794,51 @@ const run = {
           rows.push([`${points > 0 ? "up" : "down"} ${Math.abs(points)}`, P, at, d >= 1 && (d === 1 || Math.abs(points) > 300)]);
         }
       ok(rows.every((r) => r[3]), `${name}, a finger that goes so many points: ${rows.map((r) => `${r[0]} from ${r[1]} to ${r[2] ?? "nowhere"}${r[3] ? "" : " (NO)"}`).join(", ")}`);
+
+      // The controls, each pressed by a finger as one does: down, and up again a moment later.
+      const st = () => page.evaluate(() => (({ Ps, playing, sound, hover }) => ({ Ps, playing, sound, hover }))(window.__story.state()));
+      const press = async (sel) => {
+        const [x, y] = await page.evaluate((sel) => {
+          const e = [...document.querySelectorAll(sel)].find((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+          const r = e.getBoundingClientRect();
+          return [r.x + r.width / 2, r.y + r.height / 2];
+        }, sel);
+        await page.touchscreen.touchStart(x, y);
+        await sleep(70);
+        await page.touchscreen.touchEnd();
+        await sleep(350);
+        return st();
+      };
+      await page.evaluate(() => window.__story.jump(5.34));
+      await sleep(900);
+      const says = [];
+      for (let i = 0; i < 6; i++) {
+        const on = await press(".st-play");
+        const off = await press(".st-play");
+        await sleep(700);
+        says.push([on.playing, off.playing, Math.abs((await st()).Ps - off.Ps) < 0.01]);
+      }
+      ok(says.every(([on, off, stands]) => on && !off && stands), `${name}, a finger on Play plays and on Pause pauses, and it stands there (${says.filter(([on, off, stands]) => on && !off && stands).length} of ${says.length})`);
+      await press(".st-play");
+      const heard = [await press(".st-sound"), await press(".st-sound")];
+      ok(heard[0].sound !== heard[1].sound && heard.every((s) => s.playing) && heard[1].Ps > heard[0].Ps, `${name}, a finger on the sound's button turns it ${heard.map((s) => (s.sound ? "on" : "off")).join(" and ")}, and the film plays on (${heard.map((s) => s.playing).join(", ")})`);
+      const led = await press(".st-ticks li:nth-child(7) button");
+      const entry = await page.waitForFunction(() => { const s = window.__story.state(); return !s.scrub && s.rests.some((r) => Math.abs(r - s.Ps) < 0.012) && s.Ps; }, { timeout: 6000, polling: 40 }).then((v) => v.jsonValue(), () => null);
+      ok(entry !== null && entry > 14 && entry < 17, `${name}, a finger on a chapter's point leads there (${led.Ps.toFixed(2)}, and stands at ${entry?.toFixed(2)})`);
+      // On the picture it takes the film over, and nothing pops up under it: labels are for a pointer that rests.
+      await page.evaluate(() => window.__story.jump(5.34));
+      await sleep(700);
+      await press(".st-play");
+      const spot = await page.evaluate(() => {
+        const S = window.__story;
+        for (let y = 0.25; y < 0.8; y += 0.03) for (let x = 0.3; x < 0.95; x += 0.02) if (S.player.under({ cx: x * innerWidth, cy: y * innerHeight, has: true })) return [x * innerWidth, y * innerHeight];
+        return [innerWidth * 0.7, innerHeight * 0.4];
+      });
+      await page.touchscreen.touchStart(...spot);
+      await sleep(900);
+      const held = [await st(), await page.$eval(".st-tip", (e) => e.hasAttribute("data-on"))];
+      await page.touchscreen.touchEnd();
+      ok(!held[0].playing && !held[1], `${name}, a finger on the picture stops it (${!held[0].playing}), and no label opens under it (${!held[1]})`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }

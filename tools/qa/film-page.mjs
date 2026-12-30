@@ -68,6 +68,8 @@ class HTMLElement extends Element {
 }
 let moved = false;
 let sized = false;
+/** Where the browser is gliding to with the page, all by itself. */
+let gone = null;
 class Window extends EventTarget {
   innerWidth = 1440;
   innerHeight = 900;
@@ -75,7 +77,12 @@ class Window extends EventTarget {
   scrollX = 0;
   scrollY = 0;
   scrollTo(a, b) {
-    const y = Math.min(page.height() - this.innerHeight, Math.max(0, typeof a === "object" ? a.top : b));
+    // (Whoever else moves the page ends the browser's own glide.)
+    gone = null;
+    this.put(typeof a === "object" ? a.top : b);
+  }
+  put(where) {
+    const y = Math.min(page.height() - this.innerHeight, Math.max(0, where));
     // (A screen scrolls by whole points of its own.)
     const to = Math.round(y * this.devicePixelRatio) / this.devicePixelRatio;
     if (to === this.scrollY) return;
@@ -87,7 +94,7 @@ class Window extends EventTarget {
  * How tall one screen of the film's track is, and all that comes after it (points): paragraphs, which take more lines in a
  * narrower window (so many points tall in one 1440 wide).
  */
-export const page = { vh: 900, text: [400, 260, 700, 180, 520, 90, 90, 1200, 340, 620, 150, 800, 260, 400, 990], tall: (i) => Math.round((page.text[i] * 1440) / window.innerWidth), height: () => page.vh * 29.6 + page.text.reduce((n, _, i) => n + page.tall(i), 0) };
+export const page = { phone: false, vh: 900, text: [400, 260, 700, 180, 520, 90, 90, 1200, 340, 620, 150, 800, 260, 400, 990], tall: (i) => Math.round((page.text[i] * 1440) / window.innerWidth), height: () => page.vh * 29.6 + page.text.reduce((n, _, i) => n + page.tall(i), 0) };
 export const window = new Window();
 setMaxListeners(0, window);
 export const thing = (...is) => Object.assign(new HTMLElement(), { is });
@@ -131,6 +138,7 @@ Object.assign(globalThis, {
     elementFromPoint: (_, y) => paragraphs.find((e) => e.getBoundingClientRect().top <= y && e.getBoundingClientRect().bottom > y) ?? null,
   },
   getComputedStyle: () => ({}),
+  matchMedia: (q) => ({ matches: page.phone && /hover: none|pointer: coarse/.test(q) }),
   location: { search: "" },
 });
 
@@ -147,9 +155,10 @@ export const reelOf = (fps, lead = 4) =>
     focus: [[0, 0.5, 0.5]], lamp: [[0, 1]], dust: [[0, 1]], parallax: [[0, 1]], creep: [[0, 1]], paper: [29.15, FILM_LEN], streams: [],
   });
 let last = null;
-/** A reader on the page, the film standing at `P`. (`alone`: from the open hands on it may go on by itself. `held`: the way in is playing.) */
-export function start({ w = 1440, h = 900, P = 0, settles = true, alone = false, reduced = false, held = false, fps = 60 } = {}) {
+/** A reader on the page, the film standing at `P`. (`alone`: from the open hands on it may go on by itself. `held`: the way in is playing. `phone`: nothing there but fingers.) */
+export function start({ w = 1440, h = 900, P = 0, settles = true, alone = false, reduced = false, held = false, fps = 60, phone = false } = {}) {
   last?.stop();
+  page.phone = phone;
   Object.assign(window, { innerWidth: w, innerHeight: h, scrollY: 0 });
   Object.assign(film, { P: 0, Ps: 0, vw: 1440, vh: 900, started: true, ready: true, playing: false, scrub: false, wait: 0, reduced });
   page.vh = h;
@@ -169,6 +178,12 @@ export function pass(ms) {
     else timers = timers.filter((x) => x !== t);
     t.fn();
   }
+  if (gone) {
+    const { from, to, at, ms } = gone;
+    const k = Math.min(1, (time.now - at) / ms);
+    window.put(from + (to - from) * ease(k));
+    if (k === 1) gone = null;
+  }
   if (sized) {
     sized = false;
     window.dispatchEvent(new Event("resize"));
@@ -187,9 +202,10 @@ export function frame(c, ms = 1000 / 60) {
   c.beat.tick(ms / 1000);
   c.update(Math.min(SLOWEST ?? 0.05, ms / 1000), time.now);
 }
-export function run(c, seconds, each) {
+/** ...and so many seconds of them, on a screen of so many hertz. */
+export function run(c, seconds, each, rate = 60) {
   for (const end = time.now + seconds * 1000 - 1; time.now < end; ) {
-    frame(c);
+    frame(c, 1000 / rate);
     each?.(c);
   }
 }
@@ -206,23 +222,49 @@ export function send(type, props = {}, on = window, target = null) {
 export const wheel = (deltaY) => send("wheel", { deltaX: 0, deltaY, deltaMode: 0, ctrlKey: false });
 export const key = (k, props = {}) => send("keydown", { key: k, repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, ...props }, window, thing());
 export const pointer = (type, props = {}, on = window) => send(type, { button: type === "pointermove" ? -1 : 0, buttons: /up|cancel/.test(type) ? 0 : 1, pointerId: 1, pointerType: "mouse", clientX: 700, clientY: 400, ...props }, on);
-export function touch(type, y = 0) {
+export function touch(type, y = 0, on = null) {
   const t = /end|cancel/.test(type) ? [] : [{ clientX: 200, clientY: y }];
-  return send(type, { touches: t, targetTouches: t, ctrlKey: false });
+  return send(type, { touches: t, targetTouches: t, ctrlKey: false }, window, on);
+}
+/** A finger's tap on a control of the page (`does`: what that does with the click). */
+export function tap(c, on, does = () => {}) {
+  touch("touchstart", 860, on);
+  for (let i = 0; i < 5; i++) frame(c);
+  touch("touchend", 860, on);
+  does(send("click", { button: 0 }, window, on));
 }
 /** The browser moves the page by itself (a finger, a link, the focus): it is there, and says so with the next frame. */
 export const native = (y) => window.scrollTo(0, y);
+/**
+ * ...or it glides there, as a smooth scroll does: it sets off gently and lands gently, however far it is. (Chrome's takes as
+ * many sixtieths of a second as the root of the points it covers, and 0.72 s at most.)
+ */
+export function glide(to, most = 0.72) {
+  const from = window.scrollY;
+  const end = Math.min(page.height() - window.innerHeight, Math.max(0, to));
+  gone = { from, to: end, at: time.now, ms: Math.max(1, Math.min(most, Math.sqrt(Math.abs(end - from)) / 60) * 1000) };
+}
+/** (CSS's ease-in-out.) */
+function ease(x) {
+  let [a, b] = [0, 1];
+  for (let i = 0; i < 24; i++) {
+    const t = (a + b) / 2;
+    if (3 * (1 - t) ** 2 * t * 0.42 + 3 * (1 - t) * t * t * 0.58 + t ** 3 < x) a = t;
+    else b = t;
+  }
+  return 3 * (1 - a) * a * a + a ** 3;
+}
 /** The window gets another size. (The page stays where it is, as far as there still is any.) */
 export function size(w, h) {
   Object.assign(window, { innerWidth: w, innerHeight: h });
   window.scrollTo(0, window.scrollY);
   sized = true;
 }
-/** A finger drawn up the screen (down, if less than nothing), and lifted; the browser scrolls, and lets the page run out. (`trembles`: points the other way as it is lifted.) */
-export function swipe(c, points, { frames = 12, keeps = 0.95, trembles = 0 } = {}) {
+/** A finger drawn up the screen (down, if less than nothing), and lifted; the browser scrolls, and lets the page run out. (`trembles`: points the other way as it is lifted. `from`: what it came down on.) */
+export function swipe(c, points, { frames = 12, keeps = 0.95, trembles = 0, from = null } = {}) {
   let v = points / frames;
   const on = { pointerType: "touch", pointerId: 5 };
-  touch("touchstart", 500);
+  touch("touchstart", 500, from);
   pointer("pointerdown", { ...on, clientY: 500 }, stage);
   for (let i = 1; i <= frames; i++) {
     touch("touchmove", 500 - v * i);

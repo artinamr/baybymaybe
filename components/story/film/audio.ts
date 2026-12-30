@@ -154,6 +154,7 @@ export class Score {
   attach(ctx: AudioContext) {
     if (this.ctx) return;
     this.ctx = ctx;
+    ctx.addEventListener("statechange", this.calls);
     // (If it can't be had, or not soon, the browser's own node does it.)
     const code = ctx.audioWorklet ? ctx.audioWorklet.addModule(`${BASE}hall.js`) : Promise.reject();
     const soon = new Promise<never>((_, no) => setTimeout(no, 8000));
@@ -300,9 +301,17 @@ export class Score {
     this.nap = 0;
     if (!this.live) return;
     if (!yes) this.nap = window.setTimeout(() => void c.suspend(), 900);
-    else if (c.state === "suspended") void c.resume();
+    else void c.resume().catch(() => {});
   }
   private nap = 0;
+  /**
+   * Something else has stopped it: a phone does, for a call ("interrupted", iOS says), and may well leave it stopped when that is
+   * over. It goes on as soon as it may, if it is to be heard, there is somebody to hear it, and it isn't asleep by our own wish.
+   */
+  private calls = () => {
+    const c = this.ctx!;
+    if (this.live && this.on && !this.away && !this.nap && c.state !== "running" && c.state !== "closed") void c.resume().catch(() => {});
+  };
   /** (A score played into a file, for the checks, has no loudspeaker to rest.) */
   private get live() {
     return !(typeof OfflineAudioContext !== "undefined" && this.ctx instanceof OfflineAudioContext);
@@ -311,6 +320,7 @@ export class Score {
   dispose() {
     if (!this.ctx) return;
     clearTimeout(this.nap);
+    this.ctx.removeEventListener("statechange", this.calls);
     if (this.live) void this.ctx.suspend();
     this.on = false;
     this.going.clear();

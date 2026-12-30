@@ -28,6 +28,22 @@ const NEARLY = 0.3;
  */
 const TURNS = 0.025;
 const LEAVES = 0.04;
+/** So long after its last movement a page thrown by a finger has run out (milliseconds); and one the browser took somewhere by itself has got there. */
+const RUNS_OUT = 300;
+const THERE = 100;
+
+/** The page's controls. What a finger does on one of them is between the two of them. */
+const CONTROL = "a, button, input, .st-prog";
+/** What lies past the film; and the ways back to the top of the page that the foot of it offers (SiteFooter, Signature). */
+const PAST = ".st-end, #transcript, .site-foot";
+const TOP = ".sf-bar-top, .sf-sig-mark";
+
+/** The keys for the very top and the very end of a page: Ctrl with Home or End; on a Mac, Cmd with an arrow. (Elsewhere that key is the system's.) */
+function far(e: KeyboardEvent): string | null {
+  if (e.altKey || e.shiftKey || e.ctrlKey === e.metaKey) return null;
+  if (e.ctrlKey) return e.key === "Home" || e.key === "End" ? e.key : null;
+  return (/^(Mac|iP)/.test(navigator.platform) && { ArrowUp: "Home", ArrowDown: "End" }[e.key]) || null;
+}
 
 /**
  * THE FILM'S CLOCK. The page scrolls (Lenis smooths the wheel); P is how many
@@ -46,7 +62,8 @@ const LEAVES = 0.04;
  * at. The arrow keys, space and page keys step between frames (while it plays,
  * space is pause); a drag on the picture scrolls it, and the line on the bar can
  * be taken anywhere, as a scrollbar can (seek.ts). Any input of yours stops the
- * playing.
+ * playing. (A tap on one of the page's controls is no such input: that control says
+ * itself what is to happen.)
  * By night it stands when you stop. From "Let go of the wheel." on it goes on by
  * itself when you do (`goes`): that is what the film is about, felt in the hand.
  * (The way in from the start screen plays by itself: until it is over the page
@@ -82,6 +99,15 @@ export class Clock {
   private gliding = false;
   private drag: { y: number; moved: boolean } | null = null;
   private touching = false;
+  /** There is nothing here but fingers: no wheel, no mouse. */
+  private bare = false;
+  /** A finger has thrown the page, and it may still be running from that; when the page last moved. */
+  private thrown = false;
+  private stirred = -1e9;
+  /** The browser is gliding somewhere with it, all by itself. */
+  private carried = false;
+  /** Sent back into the film from what lies past it, and the focus is still there. */
+  private comes = false;
   private offs: (() => void)[] = [];
   private top = 0;
   /** Past the film: what stands at the top of the window, how far down the page it was, and how tall; looked up now and then. */
@@ -133,6 +159,7 @@ export class Clock {
     const lenis = (this.lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false }));
     lenis.stop();
     this.measure();
+    this.bare = matchMedia("(hover: none) and (pointer: coarse)").matches;
     const resize = () => this.resized();
     window.addEventListener("resize", resize);
     this.offs.push(() => {
@@ -146,25 +173,39 @@ export class Clock {
     this.held = held;
     if (!held) this.lenis!.start();
     const touched = () => this.touched();
-    const touch = () => {
-      this.touching = true;
+    // A finger on a control is for that. (Taken for a hand on the film it would pause it before the tap on "Pause" has come to
+    // be a click, and the click would play it again.) If it goes on to scroll the page after all, the browser takes it away
+    // from the control (`cancel`).
+    let elsewhere = false;
+    const hand = () => {
+      elsewhere = false;
+      this.touching = this.thrown = true;
       touched();
     };
+    const touch = (e: TouchEvent) => {
+      if (e.target instanceof Element && e.target.closest(CONTROL)) elsewhere = true;
+      else hand();
+    };
     const touchEnd = (e: TouchEvent) => {
+      elsewhere = false;
+      if (!this.touching) return;
       this.touching = e.touches.length > 0;
       this.hands = this.lastInput = performance.now();
     };
     const key = (e: KeyboardEvent) => {
-      // (With another key held down they are the browser's: back, find, print.)
-      if (!film.started || this.held || e.ctrlKey || e.altKey || e.metaKey) return;
+      // (With another key held down they are the browser's: back, find, print. Only its own ways to the very top and the very
+      // end are the film's too: it would glide there, and the film holds a page that runs ahead of it.)
+      const ends = far(e);
+      if (!film.started || this.held || (!ends && (e.ctrlKey || e.altKey || e.metaKey))) return;
+      const k = ends ?? e.key;
       const t = e.target as HTMLElement | null;
       if (t && (t.closest("input:not(.st-seek), textarea, select, dialog") || t.isContentEditable)) return;
-      const space = e.key === " " && !t?.closest("button, a");
-      const next = ["ArrowDown", "ArrowRight", "PageDown"].includes(e.key) || (space && !e.shiftKey);
-      const prev = ["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key) || (space && e.shiftKey);
+      const space = k === " " && !t?.closest("button, a");
+      const next = ["ArrowDown", "ArrowRight", "PageDown"].includes(k) || (space && !e.shiftKey);
+      const prev = ["ArrowUp", "ArrowLeft", "PageUp"].includes(k) || (space && e.shiftKey);
       // Where the film ends the page goes on, and is any page: what leads down it is the browser's. (The way to the start is not.)
-      const over = this.P > FILM_LEN + 0.2 || ((next || e.key === "End") && (this.goal ?? this.P) > FILM_LEN - 0.02);
-      if (over && e.key !== "Home") return;
+      const over = this.P > FILM_LEN + 0.2 || ((next || k === "End") && (this.goal ?? this.P) > FILM_LEN - 0.02);
+      if (over && k !== "Home") return;
       if (space && film.playing) {
         e.preventDefault();
         this.halt();
@@ -173,15 +214,15 @@ export class Clock {
       if (next || prev) {
         e.preventDefault();
         if (!(e.repeat && this.sent)) this.step(next ? 1 : -1);
-      } else if (e.key === "Home") {
+      } else if (k === "Home") {
         e.preventDefault();
         touched();
         this.goto(0);
-      } else if (e.key === "End") {
+      } else if (k === "End") {
         e.preventDefault();
         touched();
         this.goto(FILM_LEN);
-      } else if (e.key === "k" || e.key === "K" || e.key === "p" || e.key === "P") {
+      } else if (k === "k" || k === "K" || k === "p" || k === "P") {
         this.toggle();
       }
     };
@@ -209,13 +250,25 @@ export class Clock {
     const up = () => {
       this.drag = null;
     };
+    const cancel = (e: PointerEvent) => {
+      up();
+      if (elsewhere && e.pointerType !== "mouse") hand();
+    };
     // The browser is about to take the page somewhere itself: to where a link in it leads, to what the Tab key has found.
     // (Whoever comes back to the window finds the focus where they left it: that is not going anywhere.)
     const link = (e: MouseEvent) => {
-      if (e.target instanceof Element && e.target.closest("a[href^='#']")) this.yields();
+      if (!(e.target instanceof Element)) return;
+      if (e.target.closest("a[href^='#']")) return this.yields();
+      if (!e.target.closest(TOP)) return;
+      // (The foot of the page would glide to its top, as it does on every other page. Here all of the film lies on the way,
+      // and holds a page that runs ahead of it: the film cuts to its start instead, as it does to anywhere far.)
+      e.preventDefault();
+      e.stopPropagation();
+      touched();
+      this.goto(0);
     };
     const focus = (e: FocusEvent) => {
-      if (performance.now() - this.woken > 100 && e.target instanceof Element && e.target.closest(".st-end, #transcript, .site-foot")) this.yields();
+      if (performance.now() - this.woken > 100 && e.target instanceof Element && e.target.closest(PAST)) this.yields();
     };
     const woke = () => {
       this.woken = performance.now();
@@ -228,7 +281,7 @@ export class Clock {
     stage.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointercancel", cancel);
     window.addEventListener("click", link, true);
     window.addEventListener("focusin", focus);
     window.addEventListener("focus", woke);
@@ -241,7 +294,7 @@ export class Clock {
       stage.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("click", link, true);
       window.removeEventListener("focusin", focus);
       window.removeEventListener("focus", woke);
@@ -252,7 +305,7 @@ export class Clock {
   touched() {
     if (this.held) return;
     this.hands = this.lastInput = performance.now();
-    this.gliding = this.opening = this.halted = false;
+    this.gliding = this.opening = this.halted = this.carried = false;
     this.ride = null;
     this.used = true;
     this.stood = this.goal = null;
@@ -413,11 +466,15 @@ export class Clock {
       // (A shorter one towards the end, for there the page's last words lie on the film's last picture. On the way back they may go.)
       const ahead = Math.min(1, Math.max(0.12, FILM_LEN - 0.7 - this.Ps));
       const to = Math.min(this.Ps + ahead, Math.max(this.Ps - 1, this.P));
-      if (to !== this.P) {
+      // (A phone has ways of its own to glide through a page, with no finger on it: a tap on the clock above it leads to its
+      // top. Then the page isn't held, and the film is there as soon as it is.)
+      if (to !== this.P && this.bare && !this.thrown && lenis.isScrolling === "native") this.carried = true;
+      if (to !== this.P && !this.carried) {
         this.P = this.turn = to;
         lenis.scrollTo(this.y(to), { immediate: true, force: true });
       }
     }
+    if (this.comes) this.brings();
     this.goes(now);
     this.marks(now);
     film.P = this.P;
@@ -430,8 +487,15 @@ export class Clock {
     const was = this.P;
     this.P = Math.max(0, ((lenis ? lenis.scroll : window.scrollY) - this.top) / film.vh);
     this.heads();
+    if (this.touching || Math.abs(this.P - was) > 1e-4) this.stirred = now;
+    if (now - this.stirred > RUNS_OUT) this.thrown = false;
     // (The browser moves the page as well: under a finger; or all at once.)
-    const leapt = (taken || lenis?.isScrolling === "native") && Math.abs(this.P - was) > LEAPS && !this.touching;
+    let leapt = (taken || lenis?.isScrolling === "native") && Math.abs(this.P - was) > LEAPS && !this.touching;
+    if (this.carried) {
+      if (now - this.stirred < THERE) return;
+      this.carried = false;
+      leapt = true;
+    }
     if (this.settles && !this.halted && lenis && film.started && !this.gliding && this.goal === null && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > SOON && this.P < FILM_LEN - 0.02) {
       // At rest (and nothing holds the picture): settle on the nearest composed frame, biased the way you were going.
       // (Sooner on the open hands: there it is waited for that nobody does anything any more.)
@@ -572,9 +636,10 @@ export class Clock {
     const { lenis } = this;
     if (!lenis || this.held) return;
     this.pause();
-    this.halted = this.opening = this.gripped = film.scrub = false;
+    this.halted = this.opening = this.gripped = this.carried = film.scrub = false;
     this.ride = null;
     this.goal = P;
+    this.comes = P < FILM_LEN && !!document.activeElement?.closest(PAST);
     const d = Math.abs(P - this.P);
     if (d > 0.01) this.dir = Math.sign(P - this.P);
     this.turn = this.P;
@@ -593,6 +658,17 @@ export class Clock {
         onComplete: () => (this.gliding = false),
       });
     this.hands = this.lastInput = performance.now();
+  }
+
+  /**
+   * Sent back into the film from what lies past it (by a button there, by a key), the focus comes along: to the film's
+   * controls, as soon as they can be seen again. Left behind on "Watch it again", it would have Space start the film over, and
+   * the closing sheet come up opaque, as it does for whoever tabs to it. (Not to the picture: no screen reader is told of that.)
+   */
+  private brings() {
+    const root = document.documentElement;
+    if (!document.activeElement?.closest(PAST)) this.comes = false;
+    else if (!root.hasAttribute("data-st-last") && !root.hasAttribute("data-st-paper")) document.querySelector<HTMLElement>(".st-hud")?.focus({ preventScroll: true });
   }
 
   /* ---- playing like a film -------------------------------------------------- */

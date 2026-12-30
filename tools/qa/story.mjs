@@ -1,12 +1,14 @@
 // The story (/story/), used: the door, the film starting, scroll, settling on a
 // composed frame, the keys, a part's label on hover, play and pause, the last words
-// waiting for the paper; then a film that can't be had, "Rather read it?", reduced
-// motion, and the transcript in the HTML; the whole window for the film, and the line on
-// its bar, taken hold of. PASS/FAIL per check; exits 1 on a FAIL.
+// waiting for the paper, the film again by the keys, and back to the top from the foot of
+// the page; then a film that can't be had, "Rather read it?", reduced motion, and the
+// transcript in the HTML; the whole window for the film, and the line on its bar, taken
+// hold of; the start screen in windows of every size. PASS/FAIL per check; exits 1 on a FAIL.
 // (The picture itself, frame by frame, is tools/qa/film-player.mjs.)
 // usage: node tools/qa/story.mjs <base> [part]   (serve a plain build of out/ first)
 //   part: 1 the film, used · 2 no film to be had · 3 reading, reduced motion, the HTML · 4 the window's edge, the
-//   line by mouse and by keys · 5 the line under a finger (default: all; they don't depend on each other)
+//   line by mouse and by keys · 5 the line under a finger · 6 the start screen, in small windows and at 400% zoom
+//   (default: all; they don't depend on each other)
 // The browser: CHROME=<path>; on Windows the real GPU (ANGLE/D3D11), elsewhere
 // SwiftShader (slow: the film draws about a frame a second, so allow minutes).
 import puppeteer from "puppeteer-core";
@@ -160,6 +162,9 @@ if (!only || only === "1") {
   await sleep(9000);
   const s4 = await st();
   ok(s4.playing && s4.P > s35.P + 0.1, `play runs the film (P ${s35.P.toFixed(2)} to ${s4.P.toFixed(2)})`);
+  // (A button that changes its name isn't "pressed" as well: "Pause, pressed" says nothing anybody could make sense of.)
+  const named = await page.evaluate(() => [document.querySelector(".st-play").getAttribute("aria-label"), document.querySelectorAll(".st-bar [aria-pressed], .st-hud [aria-pressed]").length]);
+  ok(named[0] === "Pause" && !named[1], `...and its button says what a press does now ("${named[0]}", and ${named[1]} controls that say "pressed" too)`);
   await page.keyboard.press("k");
   await sleep(600);
   ok((await st()).playing === false, "K pauses it");
@@ -173,6 +178,36 @@ if (!only || only === "1") {
   await sleep(4500);
   ok((await attr("html", "data-st-paper")) !== null && (await said()) === 1, "the end turns to paper, and the offer is on it");
   ok((await page.$eval(".st-end h2", (e) => e.textContent)).includes("Find your leaks"), "it ends on the offer");
+
+  // Watched again, by the keys: it starts over, nothing of the page's end is left on it, and Space is the film's again.
+  const lies = () => page.evaluate(() => (({ opacity }, { backgroundColor }) => Number(opacity) > 0.01 || !/, 0\)$|transparent/.test(backgroundColor))(getComputedStyle(document.querySelector(".st-end-in")), getComputedStyle(document.querySelector(".st-end"))));
+  await page.focus(".st-again");
+  await page.keyboard.press("Enter");
+  await sleep(2600);
+  const s5 = await st();
+  const where = await page.evaluate(() => document.activeElement?.closest(".st-hud, .st-end, .site-foot, .st-tr")?.className ?? document.activeElement?.tagName);
+  ok(s5.playing && s5.Ps > 0.05 && s5.Ps < 2 && where === "st-hud", `"Watch it again" with Enter: it plays from the start (P ${s5.Ps.toFixed(2)}), and the focus is with the film's controls (${where})`);
+  ok(!(await lies()), "...and the page's last words lie nowhere over it");
+  await page.keyboard.press("Space");
+  await sleep(500);
+  const s6 = await st();
+  await sleep(900);
+  const s7 = await st();
+  ok(!s6.playing && s6.Ps >= s5.Ps && Math.abs(s7.Ps - s6.Ps) < 0.01, `...and Space stops it where it is, as ever (P ${s6.Ps.toFixed(2)}, then ${s7.Ps.toFixed(2)})`);
+  // From the foot of the page back to the top, by the words there and by the mark in the signature: there, and at once.
+  for (const [sel, name] of [[".sf-bar-top", '"Back to the top"'], [".sf-sig-mark", "the mark at the foot"]]) {
+    await page.evaluate(() => window.__story.jump(29.6));
+    await sleep(900);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await sleep(900);
+    await page.focus(sel);
+    await page.keyboard.press("Enter");
+    const t1 = Date.now();
+    const top = await page.waitForFunction(() => scrollY < 2 && window.__story.state().Ps < 0.01, { timeout: 5000, polling: 30 }).then(() => Date.now() - t1, () => null);
+    await sleep(1500);
+    const s8 = await st();
+    ok(top !== null && s8.Ps < 0.02 && !(await lies()), `${name} leads to the top (${top === null ? "never" : `${top} ms`}; P ${s8.Ps.toFixed(2)} a while later), and the page's end lies nowhere over it`);
+  }
   ok(errs.length === 0, `no errors${errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""}`);
   await browser.close();
 }
@@ -211,6 +246,9 @@ if (!only || only === "3") {
   await sleep(1500);
   const r = await page.evaluate(() => ({ st: document.documentElement.getAttribute("data-st"), top: Math.round(document.getElementById("transcript").getBoundingClientRect().top) }));
   ok(r.st === "read" && Math.abs(r.top) < 200, `"Rather read it?" goes to the words (${JSON.stringify(r)})`);
+  // (It is a page like any other now, so it has what a page is scrolled by.)
+  const bar = await page.evaluate(() => [getComputedStyle(document.documentElement).scrollbarWidth, getComputedStyle(document.documentElement, "::-webkit-scrollbar").display]);
+  ok(bar[0] === "auto" && bar[1] !== "none", `reading, the page has its scrollbar (${bar.join(", ")})`);
   ok(errs.length === 0, `reading: no errors${errs.length ? ": " + errs[0] : ""}`);
   await browser.close();
 
@@ -405,6 +443,53 @@ if (!only || only === "5") {
   await sleep(1200);
   ok((await st()).tall === 1 && (await page.$eval(".st-film", (e) => e.style.transform)) === "", "elsewhere the picture has all of its place");
   ok(errs.length === 0, `under a finger: no errors${errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""}`);
+  await browser.close();
+}
+
+// 6. The start screen: at its usual sizes all of it is in the window, and nothing scrolls. In a window too small for that (as one
+// is at 400% zoom) it scrolls, and every one of its buttons can be brought into the window, clear of the bar, and pressed.
+if (!only || only === "6") {
+  const browser = await launch(GL, { ignoreDefaultArgs: ["--hide-scrollbars"] });
+  const page = await browser.newPage();
+  const errs = [];
+  watch(page, errs);
+  for (const [w, h, small] of [[1920, 1080], [1440, 900], [1366, 768], [1280, 720], [1024, 768], [820, 1180], [844, 390], [390, 844], [375, 553], [360, 640], [360, 560], [320, 568], [480, 270, 1], [360, 202, 1], [320, 256, 1], [320, 200, 1]]) {
+    await page.setViewport({ width: w, height: h });
+    await page.goto(`${B}/story/`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-st") === "door" && document.fonts.status === "loaded", { timeout: 60000 });
+    await sleep(700);
+    const bar = await page.$eval(".st-bar", (e) => e.getBoundingClientRect().bottom);
+    const room = await page.evaluate(() => (({ scrollHeight, clientHeight, scrollWidth, clientWidth }) => [scrollHeight - clientHeight, scrollWidth - clientWidth])(document.querySelector(".st-door")));
+    // What there is to see and to press: is it in the window, or does the wheel (never a script) bring it there?
+    const all = ["h1", ".st-door .st-btn:nth-child(1)", ".st-door .st-btn:nth-child(2)", ".st-door-read"];
+    const inside = (sel) => page.$eval(sel, (e, bar) => (({ top, bottom, left, right }) => {
+      const at = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      return { top, whole: top >= bar - 8 && bottom <= innerHeight + 0.5 && left >= 0 && right <= innerWidth, free: !!at && (e.contains(at) || at.contains(e)) };
+    })(e.getBoundingClientRect()), bar);
+    const seen = [];
+    await page.mouse.move(w / 2, h * 0.6);
+    for (const sel of all) {
+      let v = await inside(sel);
+      for (let i = 0; i < 40 && !(v.whole && v.free); i++) {
+        await page.mouse.wheel({ deltaY: v.top < bar ? -24 : 24 });
+        await sleep(30);
+        v = await inside(sel);
+      }
+      seen.push([sel, v.whole && v.free]);
+    }
+    const missing = seen.filter(([, yes]) => !yes).map(([sel]) => sel);
+    ok(!missing.length && room[1] <= 0 && (small ? true : room[0] <= 0), `${w} x ${h}: ${small ? `it scrolls (${room[0]} points), and ` : "nothing scrolls, and "}all of the start screen can be seen and pressed${missing.length ? `, but not ${missing.join(", ")}` : ""}${!small && room[0] > 0 ? ` (it scrolls by ${room[0]})` : ""}`);
+    if (!small || h !== 200) continue;
+    // In the smallest, by the keys, and all the way into the film.
+    await page.focus(".st-door .st-btn:nth-child(2)");
+    await sleep(300);
+    const v = await inside(".st-door .st-btn:nth-child(2)");
+    ok(v.whole && v.free, "   ...the focus brings a button into the window too");
+    await page.keyboard.press("Enter");
+    const went = await page.waitForFunction(() => document.documentElement.getAttribute("data-st") === "film", { timeout: 60000 }).then(() => true, () => false);
+    ok(went, "   ...and it starts the film");
+  }
+  ok(errs.length === 0, `the start screen: no errors${errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""}`);
   await browser.close();
 }
 

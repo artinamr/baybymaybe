@@ -83,11 +83,28 @@ function context(): AudioContext | null {
   return AC ? (audio.ctx = new AC({ latencyHint: "interactive" })) : null;
 }
 
-/** In a click: sound. */
+/**
+ * An iPhone whose ring switch is off plays nothing that is made on a page (WebKit, bug 237322), and the button would say that
+ * the sound is on: unless the page says that it is meant to be heard, as a film's is. So it says that, while it is on. (No
+ * longer: it stops whatever else is playing there.)
+ */
+export function audible(yes: boolean) {
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    const type = yes ? "playback" : "auto";
+    if (session && session.type !== type) session.type = type;
+  } catch {
+    /* then it stays as it is */
+  }
+}
+
+/** In a click: sound. (Whatever has stopped it: it was asleep behind the door; a call has "interrupted" it, as iOS says.) */
 export function unlockAudio(): AudioContext | null {
   try {
     const ctx = context();
-    if (ctx?.state === "suspended") void ctx.resume();
+    if (!ctx) return null;
+    audible(true);
+    void ctx.resume().catch(() => {});
     return ctx;
   } catch {
     return null;

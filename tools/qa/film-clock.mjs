@@ -3,7 +3,7 @@
 //
 // usage: node tools/qa/film-clock.mjs     (STORY=<folder>: another state of the project)
 // PASS or FAIL for each; exits 1 on a FAIL.
-import { film, frame, key, line, load, native, page, paragraphs, place, pointer, run, send, size, stage, start, swipe, thing, time, timeline, touch, wheel, window } from "./film-page.mjs";
+import { film, frame, glide, key, line, load, native, page, paragraphs, place, pointer, run, send, size, stage, start, swipe, tap, thing, time, timeline, touch, wheel, window } from "./film-page.mjs";
 
 const { FILM_LEN, LETS_GO, LET_GO, RESTS, SPANS, capAt, entry } = timeline;
 let fails = 0;
@@ -120,6 +120,77 @@ const all = (rows, m) => {
   all(rows, "at the end, and past it, the keys are the browser's again; the way back is the film's");
 }
 
+/* ---- the browser glides there by itself ---- */
+{
+  // Where the browser scrolls smoothly, a far way takes it as many small steps as the screen shows pictures: at 120 or 144 of
+  // them a second none of them is large enough to be told from a reader's own scrolling, and the film keeps a page that runs
+  // ahead of it. Whatever leads far must arrive all the same, on any screen.
+  const rows = [];
+  const foot = () => page.height() / film.vh - 1;
+  const presses = (...is) => () => {
+    const e = send("click", { button: 0 }, window, thing(...is));
+    // (Nobody has caught it: the foot of the page does what it does everywhere.)
+    if (!e.defaultPrevented) glide(0);
+  };
+  const jumps = (to) => () => (send("click", { button: 0 }, window, thing("a[")), native(to() * film.vh));
+  const keys = (k, props, to) => () => key(k, props).defaultPrevented || glide(to * film.vh);
+  for (const hz of [60, 120, 144])
+    for (const [name, P, does, to] of [
+      ["Back to the top, at the foot of the page", 34, presses(".sf-bar-top"), 0],
+      ["...from the words", 31, presses(".sf-bar-top"), 0],
+      ["the mark there", 34, presses(".sf-sig-mark"), 0],
+      ["the way to the content, over the bar", 15.38, jumps(() => 0), 0],
+      ["...from near the start", 0.8, jumps(() => 0), 0],
+      ["a link to the form", 9.2, jumps(() => 33.1), 33.1],
+      ["a link to the form, at the end", FILM_LEN, jumps(() => 33.1), 33.1],
+      ["Ctrl and Home", 20.27, keys("Home", { ctrlKey: true }, 0), 0],
+      ["...from the words", 32, keys("Home", { ctrlKey: true }, 0), 0],
+      ["...near the start", 5.34, keys("Home", { ctrlKey: true }, 0), 0],
+      ["Ctrl and End", 9.2, keys("End", { ctrlKey: true }, 99), FILM_LEN],
+      ["...at the film's end", FILM_LEN, keys("End", { ctrlKey: true }, 99), foot],
+      ["Cmd and the arrow up, on a Mac", 20.27, keys("ArrowUp", { metaKey: true }, 0), 0],
+      ["Cmd and the arrow down, on a Mac", 9.2, keys("ArrowDown", { metaKey: true }, 99), FILM_LEN],
+    ]) {
+      Object.defineProperty(navigator, "platform", { value: name.includes("Mac") ? "MacIntel" : "Win32", configurable: true });
+      const c = start({ P: Math.min(P, FILM_LEN) });
+      if (P > FILM_LEN) native(P * film.vh), run(c, 1, null, hz);
+      does();
+      run(c, 4, null, hz);
+      const at = typeof to === "function" ? to() : to;
+      rows.push([`${name}, at ${hz} pictures a second`, Math.abs(place() - at) < 0.012 && Math.abs(c.Ps - Math.min(FILM_LEN, at)) < 0.012, `${f(place())}, the film at ${f(c.Ps)}`]);
+    }
+  all(rows, "whatever leads far down or up the page gets there, at 60, 120 and 144 pictures a second");
+  // (The same keys mean something else to other systems, and with another one held down.)
+  Object.defineProperty(navigator, "platform", { value: "Win32", configurable: true });
+  const left = [["ArrowUp", { metaKey: true }], ["ArrowDown", { metaKey: true }], ["Home", { ctrlKey: true, shiftKey: true }], ["Home", { altKey: true }], ["p", { ctrlKey: true }], ["End", { ctrlKey: true, metaKey: true }]].map(([k, props]) => {
+    const c = start({ P: 9.2 });
+    const e = key(k, props);
+    run(c, 3);
+    return [`${Object.keys(props).join(" ")} ${k}`, !e.defaultPrevented && Math.abs(c.Ps - 9.2) < 0.001, f(c.Ps)];
+  });
+  all(left, "...and the system's and the browser's own keys are left alone");
+}
+{
+  // A tap on the clock above it takes a phone's page to its top, with no finger on the page. A page a finger has thrown is held as ever.
+  const rows = [];
+  for (const hz of [60, 120])
+    for (const [P, first] of [[1.44], [5.34], [14.88], [27.76], [FILM_LEN], [33], [9.2, (c) => (swipe(c, 200), run(c, 6, null, hz))], [17.98, (c) => tap(c, thing("button"))]]) {
+      const c = start({ P: Math.min(P, FILM_LEN), w: 390, h: 740, phone: true });
+      if (P > FILM_LEN) native(P * film.vh), run(c, 1, null, hz);
+      first?.(c);
+      glide(0, 0.45);
+      run(c, 4, null, hz);
+      rows.push([`from ${P}${first ? ", touched before" : ""}, at ${hz} pictures a second`, place() < 0.012 && c.Ps < 0.012, `${f(place())}, the film at ${f(c.Ps)}`]);
+    }
+  all(rows, "on a phone a tap on its clock leads to the top of the page");
+  let lead = 0;
+  const c = start({ P: 1.44, w: 390, h: 740, phone: true });
+  const was = c.update.bind(c);
+  c.update = (dt, now) => (was(dt, now), !c.touching && !c.gliding && (lead = Math.max(lead, Math.abs(c.P - c.Ps))));
+  for (let i = 0; i < 4; i++) swipe(c, 620, { frames: 6, keeps: 0.98 });
+  ok(lead < 1.02 && c.Ps > 3, `...and a page thrown by a finger is held to the film as ever (at most ${f(lead)} screens ahead of it, at ${f(c.Ps)})`);
+}
+
 /* ---- another size ---- */
 {
   const rows = [];
@@ -198,6 +269,51 @@ const all = (rows, m) => {
   const t0 = time.now;
   while (!film.playing && time.now - t0 < 30000) frame(c);
   ok(film.playing, `after a finger's swipe by day the film goes on by itself (${film.playing ? `${((time.now - t0) / 1000).toFixed(1)} s later` : "not in 30 s"})`);
+}
+{
+  // A finger on one of the page's controls is for that. "Pause" pauses; the sound button leaves the film going, or standing.
+  const button = thing("button");
+  const rows = [];
+  for (const [P, wait] of [[17.98, 0.4], [17.98, 1.7], [17.98, 3.3], [17.98, 5.2], [20.27, 6.4], [2.06, 8.1]]) {
+    const c = start({ P, w: 390, h: 740, phone: true });
+    tap(c, button, () => c.toggle());
+    const plays = film.playing;
+    run(c, wait);
+    tap(c, button, () => c.toggle());
+    const at = c.P;
+    run(c, 6);
+    rows.push([`Play, and Pause ${wait} s later, at ${f(at)}`, plays && !film.playing && Math.abs(c.Ps - at) < 0.05, `${plays ? "" : "never played, "}${film.playing ? "goes on" : "stands"} at ${f(c.Ps)}`]);
+  }
+  for (const [name, on] of [["the sound", button], ["a link", thing("a, ")]]) {
+    const c = start({ P: 17.98, w: 390, h: 740, phone: true });
+    c.play();
+    run(c, 2);
+    const at = c.Ps;
+    tap(c, on);
+    run(c, 3);
+    rows.push([`${name}, while it plays`, film.playing && c.Ps > at + 0.1, `${film.playing ? "goes on" : "stopped"} at ${f(c.Ps)}`]);
+    // (Paused between two composed frames it stands right there: a tap on the sound is no wish to move on.)
+    run(c, 0.4);
+    c.toggle();
+    run(c, 1);
+    const stood = c.Ps;
+    tap(c, on);
+    run(c, 6);
+    rows.push([`${name}, while it is paused at ${f(stood)}`, !film.playing && Math.abs(c.Ps - stood) < 0.002, f(c.Ps)]);
+  }
+  all(rows, "a finger's tap on a control does what that says, and nothing to the film");
+  // ...unless it goes on to scroll the page.
+  const c = start({ P: 17.98, w: 390, h: 740, phone: true });
+  c.play();
+  run(c, 6);
+  const from = place();
+  let back = 0, was = from;
+  const each = c.update.bind(c);
+  c.update = (dt, now) => (each(dt, now), (back = Math.max(back, was - place())), (was = place()));
+  swipe(c, 330, { keeps: 0.8, from: button });
+  const stopped = !film.playing;
+  run(c, 5);
+  ok(stopped && back < 0.002 && c.Ps > from + 0.3 && rest(c.Ps) >= 0, `...but a finger that comes down on one and scrolls the page has the film (from ${f(from)} to ${f(c.Ps)}, ${back.toFixed(3)} of a screen back)`);
 }
 {
   // "Let go of the wheel.": however they come there, and however slow the machine is, it goes on so long after they did.

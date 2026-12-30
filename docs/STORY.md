@@ -297,21 +297,26 @@ share card.
 
 **Publishing it.** The files don't go into the repository, where every clone would
 carry them from then on. They lie in a release of it, and the deploy fetches them
-(`tools/film/release.py`, `.github/workflows/deploy.yml`):
+(`tools/film/release.py`, `.github/workflows/deploy.yml`). **The release and the list
+first, then the merge, never the other way round:** from the moment this page is on
+`master` a deploy without them fails, and with it every other change to the site.
 
 1. Put the finished film together in `public/story/` (`encode.py ... --join`) and look at it there.
 2. `python tools/film/release.py pack public/story <an empty folder>` makes the packs, and the list of all files with their sums, `tools/film/files.json` (`--without hevc-1440` leaves a stream out).
 3. Make the release with the line it prints: a pre-release, never a draft (the deploy can't see those).
-4. Commit `tools/film/files.json` together with the three stills in `public/story/door/`, and push to `master`.
-5. The deploy builds the site, fetches the packs, holds every file against the list and only then publishes. If one is missing or damaged it fails, and the site that is up stays up.
+4. Commit `tools/film/files.json` together with the three stills in `public/story/door/`, on the branch the page is on.
+5. Only when both are there, the release on GitHub and the list in the branch, merge it into `master` and push. Start nothing else on GitHub's machines while it deploys (no rendering or encoding on the farm): the deploy would stand in the same queue.
+6. The deploy builds the site, fetches the packs, holds every file against the list and only then publishes. If one is missing or damaged it fails, and the site that is up stays up. A deploy that is publishing is never cut off by the next push (`cancel-in-progress: false`): that one waits its turn.
 
 To go back to an older film, take that commit back: its release is still there. (So never
 change the files of a release: a new film is a new one.) A build at home needs none of
 this; without the files the page shows the written story. GitHub allows a site 1 GB, and
 the last step of a deploy, which hands it over, ten minutes; fetching and checking
 come before that, in the first job. (Should it ever not get through in that time:
-`--without hevc-1440` is a quarter of the weight less.) If the film stands somewhere else (the repository
-variable `FILM_BASE`), nothing is fetched.
+`--without hevc-1440` is a quarter of the weight less.) And it allows about 100 GB of traffic a month:
+a soft limit, some 600 full viewings in the largest size or 1,600 in the smaller ones. Should
+more people come than that, the way out is another host for the film (the repository variable
+`FILM_BASE`, above); then nothing is fetched.
 
 **`film.json`** says what there is and what goes with it. Times are seconds
 of film, positions are parts of the picture from its top left corner:
@@ -452,8 +457,18 @@ Rules it keeps:
   that is reset gets everything anew, and if it isn't given back within five
   seconds the plain video takes its place. Without WebCodecs the plain video goes
   through the same shader; without WebGL it is shown as it is; without any of them
-  the page says so and carries on in words, at any moment of the film
-  (`film-faults.mjs`).
+  the page says so and carries on in words, at any moment of the film, and
+  brings that to where the reader is. The plain video is asked for as long as it takes:
+  past the end of what is there the small pictures carry the film on, and only when the
+  piece that is wanted has been missing for twenty seconds, without a byte, is it given
+  up. (`film-faults.mjs`.)
+- **On a phone.** With the sound on, the page says that it is meant to be heard
+  (`store.ts` `audible`): or an iPhone whose ring switch is off plays none of it, and the
+  button says it is on. Sound off, or the page left, it takes that back. While the film goes
+  by itself the screen stays on (`awake.ts`), and only then. A call stops the sound; it is
+  there again when that is over (`audio.ts` `calls`). An iPhone too old for the film itself
+  loads nothing of a plain video before that is told to play, so every piece is (`tape.ts`).
+  (`film-faults.mjs phone`, `away`: a phone pretended in Chrome.)
 - **Grain only by night.** The paper-fine grain hides the steps in the dark; by day
   a twentieth of it is left, which is enough against steps in a white slope
   (`timeline.ts` `dayAt`).
@@ -519,8 +534,23 @@ way behind it. The one exception is the film's very end, where the last words ar
 read: there a small stir comes back to them. (`film-clock.mjs`: every frame, both
 ways, 264 strokes; `film-player.mjs touch`: a real finger in Chrome.)
 
-**The film reaches the window's very edge**: this page shows no scrollbar and
-keeps no place for one. **The line on the bar does what a scrollbar does**
+**A finger on a control is for that control**, not a hand on the film: or the film would
+be paused as the finger comes down on Pause, and the press that follows would play it
+again. If it goes on to scroll the page after all, it is a stroke like any other from there.
+
+**Whoever is sent somewhere arrives.** The page is held a screen ahead of the film, and a
+browser that glides to the top of a page by itself is, on a fast display, no different from
+a reader who scrolls. So on this page "Back to the top", the mark at the foot, Home and End
+with every key a system has for them, and links all cut there, as the points on the bar do;
+and a phone that glides to the top by its own doing (a tap on its clock) is let. Whoever
+comes back into the film from below has the focus on the film's controls again, not on
+something that lies under it, so Space is the film's. (`film-clock.mjs`, at 60, 120 and 144
+pictures a second; `story.mjs` 1.)
+
+**The film reaches the window's very edge**: while it is on, this page shows no scrollbar and
+keeps no place for one. (Whoever reads instead has one, as on any page.) The start screen
+fits every usual window; in one too small for it, as one is at 400% zoom, it scrolls
+(`story.mjs` 6). **The line on the bar does what a scrollbar does**
 (`seek.ts`): take hold of it anywhere, or of its head, and pull; the page goes
 where the hand goes (`clock.ts` `hold`), the film follows on a tighter spring
 and without its ceiling, and let go of, it settles as after any scroll. A press

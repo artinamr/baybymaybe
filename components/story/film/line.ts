@@ -18,6 +18,7 @@ export class Line {
   private busy = 0;
   private last = 0;
   private all = 0;
+  private heard = performance.now();
   /** Files that came to nothing. What the browser may have kept of them isn't asked again: it would say the same for ever. */
   private bad = new Set<string>();
   /** Seconds from asking for a file to its first byte. */
@@ -36,9 +37,9 @@ export class Line {
   get least() {
     return Math.min(this.rate, this.speed(this.short));
   }
-  /** Seconds since anything came in (or was asked for, when nothing else was on its way). */
-  get quiet() {
-    return (performance.now() - this.last) / 1000;
+  /** Seconds since a byte came, however often one was asked for. */
+  get silence() {
+    return (performance.now() - this.heard) / 1000;
   }
   /** Enough has come to trust those numbers. */
   get sure() {
@@ -48,7 +49,7 @@ export class Line {
   private came(bytes: number, asked: number) {
     const now = performance.now();
     const dt = (now - this.last) / 1000;
-    this.last = now;
+    this.last = this.heard = now;
     this.all += bytes;
     if (asked) {
       this.lag += (Math.min(1, (now - asked) / 1000) - this.lag) * 0.4;

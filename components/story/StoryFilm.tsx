@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react
 import { Pill } from "@/components/chrome/Pills";
 import { CHAPTERS, CONTROLS, COUNTER, DOOR, ENDING, SOURCES, type StoryChapter } from "@/content/story";
 import { CARDS, FILM_LEN, SPANS, entry, said, type Card as CardAt } from "./timeline";
+import { awake } from "./awake";
 import { cmd, early, events, film } from "./store";
 import { setSound, SoundIcon } from "./StoryBar";
 import { FILM, STILL } from "./where";
@@ -232,6 +233,12 @@ export function StoryFilm() {
     return () => offs.forEach((f) => f());
   }, []);
 
+  // It broke off after it had begun: the page is a good deal shorter all at once, and the reader somewhere among its words.
+  // What has happened is said at the top of it. (Whoever was past the film already, at the form perhaps, stays there.)
+  useEffect(() => {
+    if (phase === "nofilm" && film.started && film.P < FILM_LEN) window.scrollTo(0, 0);
+  }, [phase]);
+
   // Without the film (reading, or it can't be played), the bar turns to ink over the paper sections.
   useEffect(() => {
     if (phase !== "read" && phase !== "nofilm") return;
@@ -272,6 +279,7 @@ export function StoryFilm() {
   function begin(withSound: boolean) {
     wantRef.current = withSound;
     setSound(withSound);
+    awake(true);
     film.started = true;
     if (film.ready) {
       setPhase("film");
@@ -311,8 +319,8 @@ export function StoryFilm() {
 
   return (
     <>
-      {/* THE DOOR */}
-      <section className="st-door" aria-labelledby="st-title" data-phase={phase}>
+      {/* THE DOOR (what scrolls the film, held still meanwhile, leaves the wheel to it: it scrolls itself where the window is too small) */}
+      <section className="st-door" aria-labelledby="st-title" data-phase={phase} data-lenis-prevent>
         <div className="st-still" aria-hidden>
           <picture>
             <source
@@ -365,7 +373,8 @@ export function StoryFilm() {
 
       {OVERLAY}
 
-      <div className="st-hud" role="group" aria-label="Film controls">
+      {/* (The focus can be brought here, back into the film: film/clock.ts, `brings`.) */}
+      <div className="st-hud" role="group" aria-label="Film controls" tabIndex={-1}>
         <p className="st-now" aria-hidden>
           <span className="st-now-n">01</span>
           <span className="st-now-t">{CHAPTERS[0].name}</span>
@@ -376,7 +385,6 @@ export function StoryFilm() {
           <button
             type="button"
             className="st-chip st-play"
-            aria-pressed={playing}
             aria-label={playing ? CONTROLS.pause : CONTROLS.play}
             onClick={() => cmd.toggle()}
           >
@@ -386,7 +394,6 @@ export function StoryFilm() {
           <button
             type="button"
             className="st-chip st-sound st-sound-m"
-            aria-pressed={sound}
             aria-label={sound ? "Sound is on. Turn it off" : "Sound is off. Turn it on"}
             onClick={() => setSound(!film.sound)}
           >

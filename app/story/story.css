@@ -48,12 +48,15 @@ html[data-st-light] :is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-hu
 }
 
 /* (Said without the script's word, so the first paint has it too. The film has the whole window, to its very edge: the
-   bar a page scrolls by is out of sight here, and the line on the film's own bar does what that does: film/seek.ts.) */
+   bar a page scrolls by is out of sight here, and the line on the film's own bar does what that does: film/seek.ts. Whoever
+   reads instead, or has no scripts, has a page like any other.) */
 html:has(.st) {
   background: #050507;
+}
+html:has(.st):not([data-st="read"], [data-st="nofilm"], :has(.st noscript style)) {
   scrollbar-width: none;
 }
-html:has(.st)::-webkit-scrollbar {
+html:has(.st):not([data-st="read"], [data-st="nofilm"], :has(.st noscript style))::-webkit-scrollbar {
   display: none;
 }
 /* (Behind the picture, should any of it be late: the tone of the half it is in.) */
@@ -193,16 +196,24 @@ html[data-st-paper] .st-bar {
 
 /* ---- THE DOOR ----------------------------------------------------------- */
 .st-door {
+  /* Where it begins: under the top bar. And how much is left free there, and under its words: that gives way first. In a
+     window too small even so, as one is at 400% zoom, it scrolls. (Its words don't run into the bar's then, and what is
+     behind them stays where it is.) */
+  --top: 68px;
+  --above: 22px;
+  --below: 70px;
   position: fixed;
-  inset: 0;
+  inset: var(--top) 0 0;
   z-index: 40;
   display: grid;
   /* (No wider for a word that is: see the title.) */
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: 1fr minmax(22px, var(--below)) / minmax(0, 1fr);
   align-items: center;
-  padding: 90px var(--g) 70px;
+  padding: var(--above) var(--g) 0;
   color: var(--st-fg);
-  overflow: hidden;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--st-fg) 35%, transparent) transparent;
   /* (Its layers are made while it is up. Made at the click, they cost the lamp's last swing a stumble.) */
   will-change: opacity;
 }
@@ -224,7 +235,10 @@ html[data-st-paper] .st-bar {
 }
 .st-door[data-phase="nofilm"] {
   position: relative;
+  inset: auto;
   min-height: 86vh;
+  padding-top: calc(var(--top) + var(--above));
+  overflow: hidden;
 }
 .st-door-in {
   position: relative;
@@ -369,7 +383,7 @@ html[data-st-paper] .st-bar {
    can be swung (film/door.ts). So it is cut just as the canvas cuts it (film/picture.ts, frameUp): over all of the
    window with a little to spare, and what must stay in view (0.6 across, 0.42 down) kept in it. */
 .st-still {
-  position: absolute;
+  position: fixed;
   inset: 0;
   overflow: hidden;
   container-type: size;
@@ -401,10 +415,15 @@ html[data-st-lit]:not([data-st="nofilm"]) .st-still {
 /* The words' own ground: the wall is dark there, and this keeps it so wherever the lamp swings. */
 .st-door::after {
   content: "";
-  position: absolute;
+  position: fixed;
   inset: 0;
   pointer-events: none;
   background: linear-gradient(90deg, rgba(5, 5, 7, 0.8) 0%, rgba(5, 5, 7, 0.6) 30%, rgba(5, 5, 7, 0.24) 50%, rgba(5, 5, 7, 0) 66%);
+}
+/* (Where the start screen is a part of the page, they scroll away with it.) */
+.st-door[data-phase="nofilm"] .st-still,
+.st-door[data-phase="nofilm"]::after {
+  position: absolute;
 }
 .st-door-in {
   z-index: 1;
@@ -1071,6 +1090,10 @@ html[data-st-paper] .st-hud:not([data-held]) {
     opacity 700ms ease,
     visibility 0s linear 700ms;
 }
+/* (All of them have the focus, none in particular: whoever has come back into the film from what lies past it.) */
+.st-hud:focus {
+  outline: none;
+}
 /* (But not under the hand, or the keys, that have just brought the film there.) */
 .st-hud[data-held] {
   z-index: 6;
@@ -1529,7 +1552,9 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
 /* ---- a phone held sideways, or any window as low as that ------------------- */
 @media (max-height: 620px) and (min-aspect-ratio: 5/4) {
   .st-door {
-    padding: 66px var(--g) 22px;
+    --top: 66px;
+    --above: 0px;
+    --below: 22px;
   }
   .st-door-k {
     margin-bottom: 14px;
@@ -1556,7 +1581,7 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     margin-top: 10px;
   }
   .st-door-load {
-    bottom: -24px;
+    bottom: -22px;
   }
 }
 @media (max-height: 440px) and (min-aspect-ratio: 5/4) {
@@ -1615,8 +1640,10 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     justify-content: center;
   }
   .st-door {
+    --top: 58px;
+    --above: 32px;
+    --below: 88px;
     align-items: end;
-    padding-bottom: 88px;
   }
   /* (All of the line, between the page's margins.) */
   .st-door-t {
@@ -1826,6 +1853,15 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   }
 }
 
+/* (The smallest, with the browser's own bars on them: all of the start screen is there, and nothing of it has to scroll.) */
+@media (max-height: 620px) and (max-width: 760px) and (max-aspect-ratio: 5/4), (max-height: 620px) and (max-aspect-ratio: 4/5) {
+  .st-door {
+    --above: 6px;
+  }
+  .st-door-load {
+    bottom: -22px;
+  }
+}
 /* (Too low for it, or too narrow.) */
 @media (max-height: 759px) and (max-width: 760px) and (max-aspect-ratio: 5/4), (max-width: 339px) {
   .st-count-by {
