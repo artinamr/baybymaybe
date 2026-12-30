@@ -3,7 +3,7 @@
 # Then: node tools/qa/twcheck.mjs, git add -A tools/film/workshop, commit. (On a new machine it goes the other way: copy the folder back to C:/Nerodyn/story-film/player.)
 P=/c/Nerodyn/story-film/player
 W=/c/Nerodyn/wt/story/tools/film/workshop
-mkdir -p "$W"/{harness,m2,g1,p2,p3,door,avif,bench,ten,final,trial,lamp,t3,between}
+mkdir -p "$W"/{harness,m2,g1,p2,p3,door,avif,bench,ten,final,trial,lamp,t3,between,cells,critic}
 find "$W" -type f -delete
 cd "$P" || exit 1
 # (Not the numbered edits: each was used once, and what it did is in the commits.)
@@ -22,6 +22,8 @@ cp final/*.sh "$W/final/"
 cp lamp/*.mjs lamp/*.py "$W/lamp/"
 cp t3/*.py "$W/t3/"
 cp between/*.py between/*.mjs between/*.txt "$W/between/"
+for f in cells/*.py cells/*.mjs cells/*.sh cells/*.ps1; do cp "$f" "$W/cells/"; done
+for f in critic/*.mjs; do cp "$f" "$W/critic/"; done
 cp p1/enc.sh "$W/trial/p1-enc.sh"; cp t1/enc.sh "$W/trial/t1-enc.sh"
 cp p1/pair.py t1/times.py t1/tapecheck.py hevc/join.py "$W/trial/"
 [ -f ../save/player.md ] && cp ../save/player.md "$W/player.md"

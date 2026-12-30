@@ -59,7 +59,7 @@ window.cost = async () => {
 window.READY = true;
 </script>`;
 const meta = JSON.parse(fs.readFileSync("C:/Nerodyn/story-film/film.meta.json", "utf8"));
-const keys = Buffer.from(new Float32Array((meta.camera.keys ?? meta.camera).flat()).buffer);
+const keys = Buffer.from(new Float32Array((Array.isArray(meta.camera) ? meta.camera : meta.camera.keys).flat()).buffer);
 const srv = http.createServer((q, r) => {
   const p = decodeURIComponent(new URL(q.url, "http://x").pathname);
   const send = (type, body) => (r.writeHead(200, { "content-type": type, "cache-control": "no-store" }), r.end(body));

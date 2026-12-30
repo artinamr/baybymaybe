@@ -11,6 +11,5 @@ case $1 in
   3146) exec node tools/qa/serve.mjs $P/demo4 3146 --over $P/standin ;;           # the newest build, with the numbered stand-in film, sixty a second, AV1 and H.264
   3147) exec node tools/qa/serve.mjs $P/demo4 3147 --over $P/p3/site ;;           # the newest build, with the whole preview p3 (thirty a second, with the lamp's light)
   3148) exec node $P/harness/server.mjs 3148 $P/standin ;;                        # the player alone, with the numbered stand-in film
-  3149) exec node tools/qa/serve.mjs $P/demo4 3149 --over $P/g1/site ;;           # the newest build, with the newest stretches at 30 a second (g1/link30.py, g1/enc.sh)
-  *) echo "serve.sh 3140 | 3141 | 3144 | 3145 | 3146 | 3147 | 3148 | 3149"; exit 1 ;;
+  *) echo "serve.sh 3140 | 3141 | 3144 | 3145 | 3146 | 3147 | 3148"; exit 1 ;;
 esac

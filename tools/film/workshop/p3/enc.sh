@@ -8,4 +8,5 @@ time python -B tools/film/encode.py --quick --fps 30 --gop-h264 24 \
   --lamp C:/Nerodyn/story-film/surfaces/rests --lamp-model C:/Nerodyn/wt/farm/tools/handlamp.py \
   --meta C:/Nerodyn/story-film/film.meta.json \
   --out C:/Nerodyn/story-film/player/p3/site/story --work C:/Nerodyn/story-film/player/p3/work \
-  --only h264,hevc,h264-720,posters,tape "$@"
+  --moves C:/Nerodyn/story-film/final/moves --h264 23 --hevc 30 --h264-720 23 --cores 4 \
+  --only ${ONLY:-h264,hevc,h264-720,posters,tape} "$@"

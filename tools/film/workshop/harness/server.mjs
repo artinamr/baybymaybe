@@ -29,7 +29,7 @@ function mod(file) {
   const c = cache.get(file);
   if (c && c.st === st) return c.js;
   let js = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOptions: { target: "ES2022", module: "ESNext", jsx: "react-jsx" }, fileName: file }).outputText;
-  js = js.replace(/process\.env\.NEXT_PUBLIC_BASE_PATH/g, '""')
+  js = js.replace(/process\.env\.NEXT_PUBLIC_FILM_BASE/g, JSON.stringify(process.env.FILM_BASE || "")).replace(/process\.env\.NEXT_PUBLIC_BASE_PATH/g, '""')
     .replace(/from "(\.[^"]*)"/g, 'from "$1.js"')
     .replace(/from "@\/([^"]*)"/g, 'from "/m/$1.js"')
     .replace(/from "lenis"/g, 'from "/lenis.mjs"');
