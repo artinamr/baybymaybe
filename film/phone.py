@@ -247,7 +247,7 @@ class Phone:
             m = g[off]
             p[m] = (a + (b - a) * u)[off]
             r[m] = L.slerp(self.fr[i], self.fr[i + 1], u)[off]
-        self.tiles.set(pos=p, rot=r, size=np.repeat(see.astype(float)[:, None], 3, 1), id=q.id, tone=q.tone, glow=np.zeros(q.n))
+        self.tiles.set(pos=p, rot=r, size=np.repeat(see.astype(float)[:, None], 3, 1), id=q.id if FL.NAMED[0] <= t < FL.NAMED[1] else q.old, tone=q.tone, glow=np.zeros(q.n))
 
     def show(self, on):
         self.c.hide_render = not on

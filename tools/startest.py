@@ -41,6 +41,16 @@ if A.get("set") == "3":        # the light half where the indigo is strongest: t
     JOBS = [(111.2, "l0", 1440), (115.4, "l1", 1440), (122.9, "l0", 1440), (111.2, "l1", 1440), (115.4, "l0", 1440), (122.9, "l1", 1440),
             (111.2, "slow", 960), (115.4, "slow", 960), (122.9, "slow", 960), (134.4, "l0", 1440), (134.4, "l1", 1440), (134.4, "slow", 960)]
     WHOLE = {}
+if A.get("set") == "4":        # do the tiles beside his take light from him too? cure: the code; itself: only his own edge left out; nob, nsrc: the one or the other of the two objects; nlist: they are off the list for everybody
+    JOBS = [(47.4, "cure", "tile"), (47.4, "nlist", "tile"), (51.0, "cure", "tile"), (51.0, "nlist", "tile"), (47.4, "nsrc", "tile"), (59.0, "cure", "tile"),
+            (47.4, "nob", "tile"), (54.2, "cure", "tile"), (44.0, "itself", "tile"), (56.25, "cure", "tile"), (44.0, "cure", "tile"), (50.6, "cure", "tile")]
+    WHOLE = {0: "w=640 spp=14 times=42.4,43.0,44.0,45.0,47.4,50.6,51.0,54.2,56.25,59.0,100.0 tag=_whole try=camc:1", 1: "w=1440 spp=40 times=51.0,47.4 tag=_big"}
+if A.get("set") == "5":        # Sam's tile in the light half: as it is, with the short list, with that and his own edge left out, and slowly
+    JOBS = [(q, v, "tile") for q in (101.1, 110.8, 125.6, 140.3) for v in ("as", "l1", "l1new", "slow1")]
+    WHOLE = {}
+if A.get("set") == "6":        # on one machine, one after another: are the links really off again when they are taken off (none), or when another collection that means nobody is hung there (idle)?
+    JOBS = [(47.4, "cure", "tile"), (47.4, "none", "tile"), (47.41, "cure", "tile"), (47.4, "idle", "tile"), (47.42, "cure", "tile"), (51.0, "idle", "tile"), (51.0, "cure", "tile"), (51.01, "none", "tile"), (47.43, "none", "tile"), (58.0, "cure", "tile"), (59.0, "cure", "tile")]
+    WHOLE = {}
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
 t0 = time.time()
@@ -69,16 +79,18 @@ def variant(v, size):
         if "was" not in m:
             m["was"] = m.cycles.emission_sampling
         how = m["was"]
-        if v == "as" and m == w.face:
-            how = "AUTO"
-        if (v == "clean" and m.name.startswith("china")) or (v[:2] == "l1" and lamplist.aimless(m)):
+        if m == w.face:
+            how = "AUTO" if v == "as" or not 38.5 < t < 59.05 else "NONE"
+        if ((v == "clean" or v == "nlist") and m.name.startswith("china")) or ((v[:2] == "l1" or v == "slow1") and lamplist.aimless(m)):
             how = "NONE"
         if m.cycles.emission_sampling != how:
             sampling(m, how)
-    w.sam.light_linking.receiver_collection = None if v == "as" else OWN
-    if v == "new" and w.new.sam.light_linking.receiver_collection is None:
+    for o in w.sam_near:
+        mine = o == w.sam or v == "cure" or (v == "nsrc" and o.name.endswith(".src")) or (v == "nob" and not o.name.endswith(".src"))
+        o.light_linking.receiver_collection = IDLE if v == "idle" else OWN if mine and v not in ("as", "none") and 38.5 < t < 59.05 else None
+    if v in ("new", "l1new", "slow1") and w.new.sam.light_linking.receiver_collection is None:
         TL.not_itself(w.new.sam)
-    elif v != "new":
+    elif v not in ("new", "l1new", "slow1"):
         w.new.sam.light_linking.receiver_collection = None
     x = 2880 if size == "tile" else size
     sc.render.resolution_x, sc.render.resolution_y = x, x * 9 // 16
@@ -99,7 +111,11 @@ def frame(t):
     return max(0, x.min()), max(0, y.min()), min(1, x.max()), min(1, y.max())
 
 
-OWN = w.sam.light_linking.receiver_collection
+OWN = w.sam_own
+IDLE = bpy.data.collections.new("idle")        # everybody but an empty: that is, everybody
+IDLE.objects.link(w.works)
+IDLE.collection_objects[0].light_linking.link_state = "EXCLUDE"
+IDLE.use_fake_user = True
 cy = sc.cycles
 for t, v, size in JOBS:
     a = time.time()
@@ -114,8 +130,8 @@ for t, v, size in JOBS:
     if b[2] - b[0] < 0.02 or b[3] - b[1] < 0.02:
         say(f"NOT IN THE PICTURE {t} {b}")
         continue
-    cy.sample_clamp_direct = 0.0 if v == "slow" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
-    cy.samples, cy.adaptive_threshold = (160, 0.004) if v == "slow" else (14, 0.03)
+    cy.sample_clamp_direct = 0.0 if v[:4] == "slow" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
+    cy.samples, cy.adaptive_threshold = (160, 0.004) if v[:4] == "slow" else (14, 0.03)
     name = f"{int(round(t * 1000)):06d}_{v}"
     r.filepath = os.path.join(OUT, name + ".exr")
     bpy.ops.render.render(write_still=True)
