@@ -309,7 +309,8 @@ To go back to an older film, take that commit back: its release is still there. 
 change the files of a release: a new film is a new one.) A build at home needs none of
 this; without the files the page shows the written story. GitHub allows a site 1 GB, and
 the last step of a deploy, which hands it over, ten minutes; fetching and checking
-come before that, in the first job. If the film stands somewhere else (the repository
+come before that, in the first job. (Should it ever not get through in that time:
+`--without hevc-1440` is a quarter of the weight less.) If the film stands somewhere else (the repository
 variable `FILM_BASE`), nothing is fetched.
 
 **`film.json`** says what there is and what goes with it. Times are seconds
