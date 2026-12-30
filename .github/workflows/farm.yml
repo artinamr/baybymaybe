@@ -16,6 +16,7 @@ jobs:
       matrix: ${{ steps.p.outputs.matrix }}
       id: ${{ steps.p.outputs.id }}
       args: ${{ steps.p.outputs.args }}
+      most: ${{ steps.p.outputs.most }}
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -30,12 +31,13 @@ jobs:
           print("matrix=" + json.dumps({"include": inc}))
           print("id=" + j["id"])
           print("args=" + j["args"])
+          print("most=" + str(j.get("most", 10)))
           PY
   render:
     needs: plan
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: ${{ fromJson(needs.plan.outputs.most) }}
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 350

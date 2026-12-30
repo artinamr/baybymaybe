@@ -7,6 +7,7 @@ import math
 
 import numpy as np
 
+import lib as L
 import sam as SM
 import timeline as TM
 
@@ -27,6 +28,21 @@ def rel(t, eye, at, fov, follow=sam):
     key(t, p + np.array(eye, float), p + np.array(at, float), fov)
 
 
+PIN = {}
+
+
+def pin(t, eye, at, fov, speed):
+    """A key that is passed at a given speed (seven numbers a second), so that the film beyond it is what it was to the last digit."""
+    key(t, eye, at, fov)
+    PIN[t] = speed
+
+
+def way(t, eye, az, el, fov):
+    """A key by which way it looks: degrees from down the line (+X) towards the wall, degrees up."""
+    a, u = math.radians(az), math.tan(math.radians(el))
+    key(t, eye, (eye[0] + 5 * math.cos(a), eye[1] + 5 * math.sin(a), eye[2] + 5 * u), fov)
+
+
 # --- the open -----------------------------------------------------------------
 # Before it starts: the start screen's picture (door.py). Then up over the wheel, to the board.
 key(-4.0, (5.4, -15.6, 2.1), (-3.6, 1.3, 4.75), 53)
@@ -44,11 +60,31 @@ rel(14.6, (-0.2, -3.7, 0.60), (0.55, 0, 0.32), 44)
 # --- the slow page --------------------------------------------------------------
 # (Back from the one tile until the whole phone it is waiting for stands in the picture, then up over the hundred.)
 key(16.9, (-45.8, -8.7, 3.3), (-24.2, 1.0, 6.8), 56)
-key(19.4, (-43.6, -10.6, 5.4), (-24.6, 1.0, 6.1), 56)
-key(21.6, (-34.0, -11.4, 5.5), (-25.6, 0.8, 4.4), 56)
-key(23.6, (-23.0, -5.6, 4.4), (-26.4, 0.6, 2.9), 56)
-key(25.4, (-21.3, -2.95, 3.70), (-26.6, 0.6, 2.62), 54)
-key(26.8, (-22.6, -6.4, 3.4), (-21.2, 0.5, 2.7), 50)
+if int(L.K("camc", 0)) == 0:
+    key(19.4, (-43.6, -10.6, 5.4), (-24.6, 1.0, 6.1), 56)
+    key(21.6, (-34.0, -11.4, 5.5), (-25.6, 0.8, 4.4), 56)
+    key(23.6, (-23.0, -5.6, 4.4), (-26.4, 0.6, 2.9), 56)
+    key(25.4, (-21.3, -2.95, 3.70), (-26.6, 0.6, 2.62), 54)
+    key(26.8, (-22.6, -6.4, 3.4), (-21.2, 0.5, 2.7), 50)
+else:
+    # Down behind the hundred to the lip of the platform, as low as they stand, before the first of them goes. They turn round,
+    # come up to us and go down past us, one after another and then two at a time, always the one that leaves in the middle and
+    # near; the page stays to the right of the words. The last two go over beside the ones who stay. Then in, on to the bare
+    # boards: Sam, at the edge of them, waiting. (Pinned at both ends: before 18 s and after 27.5 the film is what it was.)
+    PIN[16.9] = (0, -1.17435, 0.17334, 0, 0, 0, 0)
+    pin(18.4, (-44.90923, -10.03728, 4.67194), (-24.37312, 1.0, 6.49587), 56, (1.08892, -0.66002, 1.14398, -0.20171, 0, -0.35338, 0))
+    way(19.36, (-40.1, -8.9, 4.45), 33, 5.2, 56)
+    way(20.02, (-34.0, -7.2, 3.62), 38.5, 4.2, 57)
+    way(20.80, (-28.9, -5.2, 2.80), 48, 1.4, 56)
+    way(21.70, (-26.9, -4.55, 2.55), 58, 0.2, 56)
+    way(22.47, (-25.1, -4.6, 2.60), 73, -1.2, 58)
+    way(23.32, (-23.1, -4.5, 2.70), 102, -2.8, 58)
+    way(24.40, (-21.7, -4.5, 2.82), 141, -4.2, 54)
+    way(24.96, (-22.0, -3.35, 2.84), 140, -3.6, 44.5)
+    way(25.34, (-22.6, -2.65, 2.82), 138, -3.4, 43)
+    way(26.31, (-23.1, -4.65, 3.25), 104.5, -4.6, 59)
+    pin(27.08, (-22.30209, -6.5638, 3.40449), (-20.61192, 0.526, 2.7244), 49.45067, (2.00483, -0.5425, 0.03166, 1.8623, 0.17143, 0.09433, -1.98095))
+    PIN[28.2] = (2.63583, 0, 0.13184, 1.9392, 0, 0.2462, 0)
 key(28.2, (-18.6, -6.9, 3.5), (-18.8, 0.75, 2.9), 48)
 # --- the inbox -------------------------------------------------------------------
 # (Sam's keeps to the right of the words: up the climb, over the top, and all the way down.)
@@ -67,17 +103,32 @@ key(40.3, (-9.6, -9.2, 9.4), (-8.5, 0.75, 9.35), 50)
 key(41.6, (-9.58, -6.6, 4.2), (-9.30, 0.6, 3.0), 46)
 key(42.4, (-9.50, -5.5, 2.75), (-9.30, 0.75, 2.45), 45)
 rel(43.4, (0.3, -5.5, 0.6), (0.4, 0, 0.1), 46)
+PIN[43.4] = (3.34506, 0, 0.41171, 3.61964, 0, 0.21188, 1.5546)
 # --- the admin ---------------------------------------------------------------------
-# Along the line with Sam's, past the wheel, to three presses in a row; each stands in the
-# right of the picture while it does its work.
-key(44.5, (-1.6, -9.0, 3.7), (0.8, 0.75, 3.4), 50)
-key(45.4, (4.6, -10.2, 4.1), (7.6, 0.75, 3.85), 53)
-for a, b, x in ((46.0, 47.9, 7.5), (49.5, 51.4, 13.0), (53.0, 55.0, 18.5)):
-    key(a + 0.35, (x - 1.15, -7.5, 3.45), (x - 1.15, 0.75, 3.40), 47)
-    key(b + 0.10, (x - 1.08, -7.0, 3.38), (x - 1.08, 0.75, 3.33), 47)
-key(56.3, (16.4, -9.6, 4.3), (16.6, 0.75, 4.1), 52)
+# The same details three times, and each time nearer. Over the owner's shoulder as they take hold; along the line beside
+# Sam's to the front of the first press, square and still: its number clear of the words, its name whole, the stamp, the card.
+# Then along with the card, past the name of the second, down to the height of the belt and round to look back at it, close
+# enough to feel the blow. And the third from right in front of it, nearer and nearer as its stamp lifts, until PAID is all
+# there is; then straight back, to its name, and away to the right with the belt that climbs.
+P1, P2, P3 = TM.PRESS_X
+key(44.2, (0.6, -5.6, 2.75), (0.15, 0.0, 2.5), 57)
+key(45.2, (4.05, -6.9, 3.02), (4.45, 0.75, 2.98), 46)
+key(46.2, (P1 - 1.11, -7.70, 3.22), (P1 - 1.11, 0.75, 3.22), 37.2)
+key(47.66, (P1 - 1.10, -7.46, 3.21), (P1 - 1.10, 0.75, 3.21), 37.1)
+key(47.90, (6.83, -7.65, 3.09), (6.31, 0.75, 3.15), 48.2)
+key(49.13, (12.37, -6.30, 2.50), (11.43, 0.75, 2.97), 48.2)
+key(50.18, (P2 + 0.75, -3.20, 2.34), (P2 - 0.545, 0.75, 2.68), 35)
+key(50.98, (P2 + 0.74, -3.08, 2.33), (P2 - 0.545, 0.75, 2.67), 35)
+key(51.34, (14.06, -4.04, 2.17), (12.42, 0.75, 2.61), 53.4)
+key(52.27, (16.81, -5.19, 2.47), (15.42, 0.75, 2.79), 46.5)
+key(53.61, (P3 + 0.10, -2.35, 2.44), (P3 - 0.34, 0.75, 2.73), 47)
+key(54.5, (P3 + 0.12, -1.70, 2.46), (P3 - 0.35, 0.75, 2.72), 48)
+key(55.10, (P3 + 0.14, -1.42, 2.48), (P3 - 0.32, 0.75, 2.69), 49)
+key(56.10, (P3 + 0.14, -0.64, 2.55), (P3 - 0.24, 0.75, 2.555), 51)
+key(56.35, (P3 + 0.10, -0.68, 2.56), (P3 - 0.26, 0.75, 2.56), 51)
+key(57.15, (P3 - 0.92, -4.4, 3.36), (P3 - 0.90, 0.75, 3.34), 54)
 # --- after the job ------------------------------------------------------------------
-key(58.2, (21.6, -7.6, 4.3), (22.9, 0.75, 3.9), 50)
+pin(58.2, (21.6, -7.6, 4.3), (22.9, 0.75, 3.9), 50, (2.02707, 0.15972, 0, 2.01654, 0, 0, -0.93444))
 key(60.6, (25.4, -7.4, 5.1), (26.3, 0.75, 4.5), 48)
 key(62.4, (27.6, -4.9, 5.35), (27.7, 0.75, 4.95), 46)
 key(63.5, (27.8, -4.7, 5.2), (27.8, 0.75, 4.8), 46)
@@ -95,16 +146,17 @@ key(78.85, (0.0, -23.1, 4.05), (0, 6.0, 6.4), 52)
 
 
 # --- the turn --------------------------------------------------------------------------
-# In to the person, low behind their right shoulder, for the two hands that come off the wheel: from
-# there both arms stand free of the head, against the dark (from further round, the left hand grew out
-# of the head); then away backwards, slowly, as it runs down and the lamps go; low behind them as the
-# tiles tremble; then round and up through the eye of the storm until we look straight down on them, and
-# back out and down to where the film began, by daylight. (The climb is worked out in `eye_of`.)
-key(79.9, (1.32, -10.3, 2.9), (-0.32, -0.9, 3.0), 52)
-key(80.75, (1.28, -5.72, 1.98), (-0.38, -2.22, 2.74), 52.5)
-key(82.9, (1.08, -5.20, 1.80), (-0.33, -2.36, 2.62), 52.5)
-key(84.2, (0.74, -7.4, 2.35), (-0.20, -0.8, 3.0), 52.5)
-key(85.7, (0.0, -11.6, 2.55), (0, 0.8, 3.75), 53.5)
+# In to the person's side, to the height of their hands: near enough for the fingers that open. The wheel turns on
+# without them, right before us, and runs down; the lamps go. We stay with them, a head's height away. Then slowly
+# round behind them, low, as the tiles tremble, until they stand small before all of it; and up through the eye of
+# the storm until we look straight down on them, and back out and down to where the film began, by daylight.
+# (The climb is worked out in `eye_of`.)
+key(79.85, (4.2, -11.8, 3.15), (0.02, -1.25, 2.95), 49)
+key(80.85, (1.98, -3.45, 2.76), (0.22, -1.86, 2.74), 42)
+key(81.7, (2.12, -3.06, 2.62), (0.02, -1.84, 2.55), 44.5)
+key(83.0, (2.40, -3.22, 2.42), (-0.24, -1.88, 2.30), 50)
+key(84.6, (2.30, -4.25, 2.16), (-0.20, -1.50, 2.48), 52.5)
+key(86.1, (1.22, -6.55, 1.88), (-0.06, -0.92, 3.08), 55.5)
 key(87.6, (0.0, -7.6, 1.75), (0, -0.6, 3.6), 58)
 TURN = (88.0, 95.0)     # between these the climb takes over, blended in and out
 key(95.6, (0.0, -14.6, 12.4), (0, -0.6, 3.6), 62)
@@ -127,38 +179,50 @@ key(102.3, (-39.2, -10.0, 4.2), (-22.8, 0.9, 5.9), 56)
 rel(103.6, (-8.4, -3.9, 1.15), (2.4, 0.1, 1.5), 55, nsam)
 rel(104.6, (-3.0, -0.72, 0.38), (4.4, 0.05, 0.28), 54, nsam)
 rel(105.8, (-2.45, -0.68, 0.34), (4.2, 0.3, 0.34), 53, nsam)
-rel(106.8, (-2.4, -4.4, 0.75), (2.2, 0.8, 0.95), 50, nsam)
+key(106.8, (-18.27, -3.65, 4.37), (-13.67, 1.55, 4.57), 50)
 # --- the reply ------------------------------------------------------------------------------
 # (The bubble starts at 40% of the width: room for the words beside it on a 16:10 screen too.)
 key(108.6, (-11.42, -10.7, 4.35), (-11.42, 2.2, 4.72), 47)
 key(112.4, (-11.36, -10.4, 4.35), (-11.36, 2.2, 4.70), 46)
-key(114.9, (-8.35, -3.9, 5.15), (-7.55, 0.5, 3.42), 45)
-key(116.7, (-8.15, -3.5, 5.05), (-7.4, 0.3, 3.40), 44)
+# (One slow way down, a little ahead of the tray: her card in the dark; then the tray at the height of a hand, and with
+# the light they are there, in from the left. Then along with the job.)
+key(114.9, (-5.6, -4.6, 4.95), (-7.35, 0.4, 3.45), 45)
+key(116.1, (-5.45, -4.3, 4.6), (-7.32, 0.3, 3.32), 45)
+key(117.1, (-5.40, -3.2, 2.85), (-7.22, 0.1, 2.12), 46)
+key(118.4, (-5.45, -2.25, 2.47), (-7.13, 0.1, 2.05), 47)
+key(119.8, (-0.9, -7.6, 3.9), (-1.4, 1.8, 4.1), 52)
 # --- once --------------------------------------------------------------------------------------
-key(119.3, (4.6, -7.4, 4.55), (5.4, 2.3, 4.75), 48)
-key(121.2, (7.3, -5.4, 4.75), (7.3, 2.35, 4.95), 50)
-key(125.4, (8.7, -8.4, 4.70), (8.7, 2.35, 4.45), 54)
-key(129.6, (9.5, -11.4, 4.75), (9.6, 2.35, 3.98), 62)
+# The first sheet, whole and large. One breath back: the second beside it, and under it the person whose it is to send,
+# from head to foot. And slowly on back, to all three. (The words stand at the upper left, before nothing but the wall
+# and the pale door.)
+key(121.2, (7.35, -6.0, 4.35), (7.35, 2.35, 4.75), 50)
+key(122.3, (7.55, -6.3, 4.30), (7.55, 2.35, 4.62), 51)
+key(123.8, (8.75, -9.5, 3.60), (8.75, 2.35, 3.38), 58)
+key(126.5, (9.0, -9.8, 3.60), (9.0, 2.35, 3.36), 58)
+key(129.6, (9.5, -11.4, 4.55), (9.6, 2.35, 3.90), 62)
 # --- a year on ------------------------------------------------------------------------------------
-# To the question, under the tree in flower; back and up until all of the tree and the turn of the
-# line stand in the picture, for the year (no words then: it takes the middle); and in again for
-# what comes at the end of it.
-key(132.2, (22.5, -10.4, 4.35), (23.0, 3.0, 5.05), 50)
-key(134.5, (22.8, -9.9, 4.30), (23.2, 3.0, 5.10), 49)
-key(136.7, (17.5, -21.6, 8.9), (25.5, 3.2, 5.85), 57.5)
-key(138.6, (18.9, -21.2, 9.3), (25.8, 3.2, 5.85), 57.5)
-key(140.6, (22.4, -10.6, 4.5), (23.1, 3.0, 5.15), 49)
-key(142.0, (22.6, -10.4, 4.5), (23.3, 3.0, 5.10), 48.5)
+# To what is asked, with Sam's finished deck lying behind it to the right; then, without turning, forward and down until
+# the deck is the picture, for the year that goes by on it (no words then); and the same way back, to the same place,
+# for what comes at the end of the year.
+key(132.5, (17.02, -3.95, 5.98), (22.80, 3.2, 4.38), 61.5)
+key(134.9, (17.16, -3.75, 5.92), (22.92, 3.2, 4.38), 61.5)
+key(136.8, (22.60, -1.95, 3.05), (28.20, 3.3, 1.62), 56)
+key(138.4, (23.00, -1.70, 2.88), (28.35, 3.3, 1.50), 56)
+key(140.3, (17.16, -3.75, 5.92), (22.92, 3.2, 4.38), 61.5)
+key(142.0, (17.02, -3.95, 5.98), (22.80, 3.2, 4.38), 61.5)
 # --- six o'clock --------------------------------------------------------------------------------------
-key(143.4, (12.0, -12.6, 4.4), (4.0, 1.6, 4.2), 50)
-key(146.0, (1.1, -8.6, 2.45), (0.02, -2.3, 1.86), 46)
-key(149.9, (0.62, -7.35, 2.35), (-0.10, -2.3, 1.80), 45)
-key(151.2, (0.55, -8.6, 2.5), (-0.05, -1.6, 2.35), 47)
+# (Along the tray, where nothing is left, to them: from behind, and so far to the side that one sees what their hand does.)
+key(143.3, (13.7, -7.0, 4.75), (11.9, 2.2, 4.05), 57)
+key(144.6, (7.4, -8.0, 3.35), (3.7, -0.5, 2.75), 48)
+key(146.0, (2.15, -7.0, 2.42), (0.52, -2.2, 1.86), 45)
+key(149.9, (1.85, -6.5, 2.35), (0.42, -2.2, 1.84), 45)
+# (Back, until the clock, the door, the evening and the one thing that is still answering stand in the picture.)
+key(151.3, (1.35, -8.2, 2.5), (0.15, -1.6, 2.30), 47)
 key(154.6, (0.0, -23.4, 4.1), (0.0, 6.0, 6.1), 52)
 # Out after them, low, under the line: it slides off the top of the picture, and what is left is
 # the person, the door and the evening.
-key(158.6, (0.12, -2.6, 1.86), (0.10, 12.0, 3.35), 45)
-key(160.0, (0.46, 2.6, 1.80), (0.46, 16.0, 3.35), 43)      # (a step to the right: the sun stands clear of their shoulder)
+key(158.6, (0.20, -2.6, 1.86), (0.16, 12.0, 3.35), 45)
+key(160.0, (0.60, 2.6, 1.80), (0.52, 16.0, 3.35), 43)      # (a step to the right: the sun stands clear of their shoulder)
 
 
 def _tan(T, V):
@@ -176,7 +240,10 @@ def _tan(T, V):
 
 def build():
     A = np.array(sorted(K))
-    return A[:, 0], A[:, 1:], _tan(A[:, 0], A[:, 1:])
+    M = _tan(A[:, 0], A[:, 1:])
+    for t, v in PIN.items():
+        M[np.flatnonzero(A[:, 0] == t)[0]] = v
+    return A[:, 0], A[:, 1:], M
 
 
 T_, V_, M_ = build()
@@ -232,9 +299,24 @@ def eye_of(t):
     return np.array([*eye, *look, fov])
 
 
+HIT = (1.0, 1.15, 1.1, 1.35)        # how hard each blow is felt
+
+
+def shock(t):
+    """What the blows of the presses do to whoever stands beside them: a thump up through the deck, gone in a third of a second."""
+    v = np.zeros(7)
+    for ts, k in zip(TM.STAMPS, HIT):
+        u = t - ts
+        if 0 < u < 0.7:
+            a = k * math.exp(-u / 0.105) * math.sin(2 * math.pi * 8.0 * u)
+            b = k * math.exp(-u / 0.17) * math.sin(2 * math.pi * 4.3 * u)
+            v += np.array([0.0010 * b, 0, -0.0065 * a, 0.004 * b, 0, 0.0125 * a + 0.004 * b, 0])
+    return v
+
+
 def at(t):
     """eye, look-at, field of view."""
-    v = sum(g * raw(t + w) for w, g in zip(_W, _G))
+    v = sum(g * raw(t + w) for w, g in zip(_W, _G)) + shock(t)
     if TURN[0] - 0.6 < t < TURN[1] + 1.4:
         k = _s5((t - (TURN[0] - 0.6)) / 1.5) * (1 - _s5((t - (TURN[1] - 0.6)) / 2.0))
         if k > 0:

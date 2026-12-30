@@ -11,6 +11,7 @@ import mats as M
 import tile as TL
 
 HEAP_X = 27.75
+PROP = ((28.1931, 0.615, 2.1507), (0.97364, 0.18533, 0.09811, -0.08972))
 HEAP_Y = 1.50           # (a little behind the line: what falls off it lands on the side we see)
 DECK = (-16.75, -0.8, 0.45, 82.5, 6.8, 0.9)      # the old deck: its middle and its size
 CORE = 0.70            # (how high the mound beneath it stands, of 1.95 m)
@@ -140,6 +141,9 @@ class Lost:
         self.heap = L.Copies("heap.tiles", TL.mesh("heap", [M.china()]), k, self.c)
         self.hid, self.htone = rng.integers(0, 32, k), rng.random(k)
         self.heap.set(pos=self.hpos, rot=self.hrot, id=self.hid, tone=self.htone, glow=np.zeros(k))
+        # One stands among them: Sam's comes to lean on it.
+        self.prop = L.Copies("heap.prop", TL.mesh("prop", [M.china()]), 1, self.c)
+        self.prop.set(pos=np.array([PROP[0]]), rot=np.array([PROP[1]]), id=np.array([21]), tone=np.array([0.4]), glow=np.zeros(1))
         z = np.load(os.path.join(DATA, "end.npz"))
         self.knock = (float(z["t0"]), z["loose"].astype(int), z["loose_pos"].astype(float), z["loose_rot"].astype(float)) if "loose" in z.files else None
         self.at = -1.0
@@ -156,6 +160,7 @@ class Lost:
 
     def pose(self, t):
         """The last jobs come down on the heap, and it gives (sims/fall.py)."""
+        self.prop.ob.hide_render = t > 74
         if self.knock is None:
             return
         import sam

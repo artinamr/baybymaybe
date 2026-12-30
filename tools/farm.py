@@ -1,6 +1,6 @@
 """
 Send a job to the farm, or bring one back.
-    python tools/farm.py send <id> <shards> "<shot.py args>" [os,os]
+    python tools/farm.py send <id> <shards> "<shot.py args>" [os,os]       (MOST=4 before it: no more than four machines at once)
     python tools/farm.py get <id>            waits for the run, then unpacks into C:/Nerodyn/story-film/farm/<id>
 """
 import json
@@ -22,11 +22,11 @@ def sh(*a, **k):
 
 def send(i, n, args, os_="windows-11-arm"):
     os.makedirs(os.path.join(HERE, "farm"), exist_ok=True)
-    json.dump({"id": i, "shards": int(n), "os": os_.split(","), "args": args}, open(os.path.join(HERE, "farm", "job.json"), "w"), indent=1)
+    json.dump({"id": i, "shards": int(n), "os": os_.split(","), "args": args, "most": int(os.environ.get("MOST", 10))}, open(os.path.join(HERE, "farm", "job.json"), "w"), indent=1)
     sh("git", "add", "-A")
     r = sh("git", "commit", "-m", f"Film: {i}\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>")
     print(r.stdout.strip().splitlines()[0] if r.stdout else r.stderr[-400:])
-    r = sh("git", "push", "origin", "HEAD:farm/film")
+    r = sh("git", "push", "origin", "HEAD:" + (sh("git", "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "farm/film"))      # (every working copy sends from its own branch)
     print((r.stderr or r.stdout).strip().splitlines()[-1])
 
 

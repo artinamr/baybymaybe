@@ -16,6 +16,12 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+if any(a.startswith("run=") for a in sys.argv):
+    # Another of the studio's scripts, on the free machines: run=film/gulfsky.py (deal=i/n is its own business).
+    import runpy
+
+    runpy.run_path(next(a for a in sys.argv if a.startswith("run="))[4:], run_name="__main__")
+    sys.exit(0)
 import bpy
 import numpy as np
 
@@ -33,6 +39,8 @@ if "tool" in A:          # (the farm runs only this file: tool=jolts hands over 
 
     runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", A["tool"] + ".py"), run_name="__main__")
     sys.exit(0)
+if "table" in A:         # table=film/light.txt: every machine reads its own line of settings (key=value ...), one picture or a few
+    A.update(q.split("=", 1) for q in open(A["table"]).read().splitlines()[int(A.pop("deal").split("/")[0])].split())
 L.TRY.update(q.split(":", 1) for q in A.get("try", "").split("/") if q)
 OUT = os.path.abspath(A["out"])
 W = int(A.get("w", 960))
@@ -82,10 +90,14 @@ if "deal" in A:  # deal=3/20: every 20th, from the 3rd (with per=40: the 40 from
     i, n = map(int, A["deal"].split("/"))
     todo = todo[i * int(A["per"]):(i + 1) * int(A["per"])] if "per" in A else todo[i::n]
 
+todo = [(n + A.get("tag", ""), t) for n, t in todo]
 s0 = time.time()
 L.reset()
 w = WD.World(tuple(A["parts"].split(","))) if "parts" in A else WD.World()
-sc = L.cycles((WR, HR), SPP, threshold=THR, device=A.get("device", "CPU"))
+sc = L.cycles((WR, HR), SPP, denoise=A.get("den", "1") == "1", threshold=THR, device=A.get("device", "CPU"))
+if "guide" in A:         # guide=1: the light's paths are learnt while drawing
+    sc.cycles.use_guiding = sc.cycles.use_surface_guiding = True
+    sc.cycles.guiding_training_samples = int(A.get("train", 32))
 if "least" in A:
     sc.cycles.adaptive_min_samples = int(A["least"])
 if A.get("device", "CPU") != "CPU":

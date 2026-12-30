@@ -36,6 +36,14 @@ EVENING = [
     ("Olivia", "Handrail", "7:39pm"), ("Tui", "Deck stain", "7:39pm"), ("Amelia", "Garden gate", "7:40pm"), ("Manaia", "New deck, 36 m²", "7:40pm"),
     ("Jonah", "Courtyard deck", "7:40pm"), ("Harriet", "Planter boxes", "7:41pm"), ("Arlo", "Fence, 40 m", "7:41pm"), ("Maeve", "Privacy screen", "7:41pm"),
 ]
+# The ones who have stood before the slow page the longest. In the queue nobody sent theirs in the night, so its own sheet
+# has these in the places of the night's (JOBS 19 to 31): enough names for no two of the same in one picture.
+WAITED = [
+    ("Holly", "Deck, 22 m²", "6:36pm"), ("Ngaire", "Gate repair", "6:38pm"), ("Oscar", "Deck sanding", "6:41pm"), ("Kiri", "Fence, 26 m", "6:43pm"),
+    ("Simon", "Stair treads", "6:44pm"), ("Lani", "Rooftop deck", "6:47pm"), ("Hugo", "Screen wall", "6:49pm"), ("Anika", "Deck lighting", "6:50pm"),
+    ("Matiu", "Pergola, 4 m", "6:52pm"), ("Clara", "Fence paint", "6:54pm"), ("Tama", "Raised deck", "6:55pm"), ("Julia", "Timber edging", "6:58pm"),
+    ("Blake", "Deck, 34 m²", "7:00pm"),
+]
 COLS, ROWS = 8, 8
 CW, CH = 1024, 711  # one tile's face, 0.72 x 0.50 m
 
@@ -73,12 +81,15 @@ def tile_face(d, x, y, name, job, foot, k=1.0):
     text(d, (x + 78 * k, y + 560 * k), foot, font("Regular", 62 * k, False), 95, -0.005)
 
 
-def atlas():
+def atlas(name="jobs", jobs=JOBS + EVENING):
     im = Image.new("L", (COLS * CW, ROWS * CH), 255)
     d = ImageDraw.Draw(im)
-    for i, (n, j, t) in enumerate(JOBS + EVENING):
+    for i, (n, j, t) in enumerate(jobs):
         tile_face(d, (i % COLS) * CW, (i // COLS) * CH, n, j, t)
-    im.save(os.path.join(OUT, "jobs.png"), optimize=True)
+    im.save(os.path.join(OUT, name + ".png"), optimize=True)
+
+
+QUEUE = JOBS[:19] + WAITED + EVENING
 
 
 def sam():

@@ -31,6 +31,7 @@ from mathutils import Matrix
 
 import lib as L
 import mats as M
+import tile as TL
 import timeline as TM
 from lib import Rx, Ry, Rz, S, T
 
@@ -1031,6 +1032,24 @@ def STEEL(name="press.steel", along="Z", rough=0.20, tone=1.0):
 
 
 @lru_cache(None)
+def HANDRIM(name="press.handrim"):
+    """
+    The hand wheels' rims: polished steel, as STEEL has it. The Value node "dark" turns them to black japan (see rims): a bright
+    ring this near the lens would lie behind the words.
+    """
+    m, v, wear, cave = _start(name)
+    dark = m.node("ShaderNodeValue", name="dark", label="dark").outputs[0]
+    n = m.noise(2.6, 6, 0.55, vec=v)
+    cut = m.noise(1.0, 3, 0.6, vec=m.scaled(v, (3, 170, 3)))
+    k = 0.58 * 1.05
+    c = m.mix(m.ramp(n, 0, 1, 0.25, 0.75), (k * 0.80, k * 0.775, k * 0.74), (k, k * 0.985, k * 0.96))
+    c = m.mix(m.mul(cave, 0.6), c, (0.05, 0.043, 0.036))
+    r = m.add(m.ramp(n, 0.14 * 0.85, 0.14 * 1.25, 0.3, 0.75), m.mul(m.sub(cut, 0.5), 0.16))
+    m.bsdf(m.mix(dark, c, (0.021, 0.020, 0.020)), m.mixf(dark, r, 0.36), m.mixf(dark, 1.0, 0.0), normal=m.bump(cut, 0.045, 0.0012))
+    return m.done()
+
+
+@lru_cache(None)
 def BRASS(name="press.brass", polish=0.65, along=None):
     """Brass: bright where the cloth goes every morning, brown in the corners."""
     m, v, wear, cave = _start(name)
@@ -1222,6 +1241,8 @@ def sam_face_material(name="sam.pressed"):
     which = m.node("ShaderNodeValue", name="which", label="which").outputs[0]
     wet = m.node("ShaderNodeValue", name="wet", label="wet").outputs[0]
     undo = m.node("ShaderNodeValue", name="undo", label="undo").outputs[0]
+    dim = m.node("ShaderNodeValue", name="dim", label="dim").outputs[0]         # (world.sam_pose: 0 but for the last second before 59.05)
+    dim.default_value = 0.0
     c, r, gl = M._china(m)
     c = m.mix(0.55, c, (0.86, 0.80, 0.69))
     uv = m.coord("UV")
@@ -1258,9 +1279,11 @@ def sam_face_material(name="sam.pressed"):
     shine = m.math("MAXIMUM", m.mul(ink, wet_black), m.mul(red, wet_red))
     tack = m.mul(m.noise(95, 3, 0.6), 0.10)
     hh = m.add(m.mul(film, m.add(1.0, tack)), m.mul(m.math("MAXIMUM", ink, red), 0.12))
+    c = m.mix(dim, c, (0.0, 0.0, 0.0))
     m.bsdf(c, m.mixf(shine, m.mixf(ink, r, 0.42), 0.05), coat=m.mixf(shine, 0.6, 1.0), coat_rough=m.mixf(shine, 0.07, 0.02),
            coat_normal=m.bump(hh, 0.9, 0.0016, normal=gl), normal=m.bump(hh, 0.5, 0.0016), spec=0.5, emit=(1.0, 0.42, 0.06), emit_strength=m.mul(spark, 1.6))
     FACES.append(m.done())
+    # (All that ever glows here is the thin line that takes a print off: where it could take light away it is kept off the list of lamps, world.sam_pose.)
     return FACES[-1]
 
 
@@ -1274,22 +1297,23 @@ def set_sam_print(mat, which, wet=0.0, undo=0.0):
 # the movement: everything below is a pure function of the film's time
 # --------------------------------------------------------------------------
 OMEGA = 2 * math.pi                 # the flywheel at work: one turn a second
-CLUTCH = 0.10                       # how long the clutch takes to grip, and the brake to hold
-TURN = 1.0 + CLUTCH                 # so one turn of the crank takes this long
 S_HIT = math.pi * RP                # the racks' travel that folds the die right over
 PROUD, PAID_AT = 0.0045, (0.1501, 0.1354)   # the PAID block stands this far forward of the type; where its middle is on the job
 S_PAID = S_HIT - RP * PROUD / (PZ - TM.RIDE - 0.005 - PAID_AT[1])  # so it lands that much sooner, and the type behind it does not touch
 STAMPS = list(TM.STAMPS)
 GEARBOX = 2.5                       # the cross shaft turns this much slower than the flywheel
 
-
-def crank(tau):
-    """The crank's turn (radians) tau seconds after its clutch goes in: once round, and it is held at the top."""
-    tau = np.clip(np.asarray(tau, float), 0, TURN)
-    u = TURN - tau
-    a = OMEGA * (tau - CLUTCH / 2)
-    a = np.where(tau < CLUTCH, OMEGA * tau * tau / (2 * CLUTCH), a)
-    return np.where(u < CLUTCH, 2 * math.pi - OMEGA * u * u / (2 * CLUTCH), a)
+# It is a drop stamp. The shaft lifts the yoke, slowly, by the crank; there is a free wheel in the crank's hub, so once
+# the crank has been carried over the top nothing holds the yoke back any more, and it falls by its own weight, faster
+# and faster, until the die hits the tile with all of its speed. The springs under the yoke take what is left, the crank
+# comes to rest at the bottom of its turn, which locks the die home, and stays until the shaft has caught up and lifts it.
+OVER = (0.46, 0.46, 0.46, 0.24)     # how long the crank takes over the top before the weight has it, for each blow
+TIP = 0.030                         # how far down the yoke is by then
+WEIGHT = 8.6                        # how fast it falls, m/s2 (the die has to be swung round as well)
+SOFT = 0.005                        # (the iron gives, so the type is home this long after the yoke says so)
+CATCH = 0.030                       # the shaft has caught up this long after the blow
+RISE = (0.95, 1.00, 0.62, 1.05)     # and has the die up again so long after that
+EASE = ((0.05, 0.30), (0.05, 0.30), (0.05, 0.12), (0.05, 0.30))     # taking hold, and coming to rest at the top
 
 
 def yoke_z(a):
@@ -1298,19 +1322,21 @@ def yoke_z(a):
 
 
 Y_TOP = float(yoke_z(0.0))
+_AA = np.linspace(0, math.pi, 4001)
+_SS = Y_TOP - yoke_z(_AA)
+S_ALL = float(_SS[-1])              # the yoke's whole travel
 
 
-def _to_contact(s):
-    lo, hi = 0.0, TURN / 2
-    for _ in range(60):
-        m = (lo + hi) / 2
-        lo, hi = (m, hi) if Y_TOP - yoke_z(crank(m)) < s else (lo, m)
-    return lo
+def _fall(smax, lean):
+    """(how fast the yoke goes when the weight takes it, how long it falls, how fast it is when the die is home)"""
+    a1 = float(np.interp(TIP, _SS, _AA))
+    v1 = float(np.interp(a1, _AA, np.gradient(_SS, _AA))) * 2 * a1 / lean
+    v = math.sqrt(v1 * v1 + 2 * WEIGHT * (smax - TIP))
+    return v1, (v - v1) / WEIGHT, v
 
 
-T_HIT, T_PAID = _to_contact(S_HIT), _to_contact(S_PAID)
-SOFT = 0.010                        # (the iron gives, so the type is home this long after the crank says so)
-STROKES = [(ts, 3 if i < 3 else 1, ts - (T_HIT if i < 3 else T_PAID) - SOFT, S_HIT if i < 3 else S_PAID) for i, ts in enumerate(STAMPS)]  # (blow, how many presses, clutch in, travel)
+# (blow, how many presses, clutch in, travel, which)
+STROKES = [(ts, 3 if i < 3 else 1, ts - SOFT - _fall(S_HIT if i < 3 else S_PAID, OVER[i])[1] - OVER[i], S_HIT if i < 3 else S_PAID, i) for i, ts in enumerate(STAMPS)]
 
 
 def strokes(k):
@@ -1320,13 +1346,33 @@ def strokes(k):
 
 def works(t, k):
     """(crank angle, yoke's drop, racks' drop) of press k at t. The spring under the yoke takes up the difference."""
-    for ts, _, t0, smax in strokes(k):
-        if t0 <= t < t0 + TURN:
-            a = float(crank(t - t0))
+    for ts, _, t0, smax, i in strokes(k):
+        if not t0 <= t < ts + CATCH + RISE[i]:
+            continue
+        v1, long, v = _fall(smax, OVER[i])
+        u = t - t0
+        if u < OVER[i]:                                 # over the top
+            a = float(np.interp(TIP, _SS, _AA)) * (u / OVER[i]) ** 2
+            s = float(np.interp(a, _AA, _SS))
+        elif u < OVER[i] + long:                        # falling
+            u -= OVER[i]
+            s = TIP + v1 * u + WEIGHT * u * u / 2
+            a = float(np.interp(s, _SS, _AA))
+        elif t < ts + CATCH:                            # home, and the springs give
+            u -= OVER[i] + long
+            d = S_ALL - smax
+            s = smax + d * math.sin(min(u * v / d, math.pi / 2))
+            a = float(np.interp(s, _SS, _AA))
+        else:                                           # lifted
+            u = t - ts - CATCH
+            p, q = EASE[i]
+            w = math.pi / (RISE[i] - (p + q) / 2)
+            left = RISE[i] - u
+            a = math.pi + (w * u * u / (2 * p) if u < p else w * (u - p / 2) if left > q else math.pi - w * left * left / (2 * q))
             s = Y_TOP - float(yoke_z(a))
-            # The iron gives a millimetre or two: the die stops in a few thousandths of a second, not in none.
-            e = 0.0030
-            return a, s, 0.5 * (s + smax - math.sqrt((s - smax) ** 2 + e * e)) + 0.5 * (math.sqrt(smax ** 2 + e * e) - smax)
+        # The iron gives a millimetre or two: the die stops in a few thousandths of a second, not in none.
+        e = 0.0030
+        return a, s, 0.5 * (s + smax - math.sqrt((s - smax) ** 2 + e * e)) + 0.5 * (math.sqrt(smax ** 2 + e * e) - smax)
     return 0.0, 0.0, 0.0
 
 
@@ -1342,7 +1388,7 @@ def _wheel_rate(t):
 _WA = np.concatenate([[0], np.cumsum((_wheel_rate(_WT[1:]) + _wheel_rate(_WT[:-1])) / 2 / 240)])
 # The wheel comes to the first clutch with an arm straight up, so the crank always leaves with one.
 _WA += 1.4 * float(TM.phase(_WT[0]))
-_W0 = -float(np.interp(STROKES[0][2], _WT, _WA))
+_W0 = -float(np.interp(46.271855075582245, _WT, _WA))         # (a spoke stands upright there; so the wheels stand as they do in all the rest of the film)
 
 
 def flywheel(t):
@@ -1357,7 +1403,7 @@ ROLL_TOP = DRUM[0] + 0.0            # (kept for reading: the drum's y)
 ROLL_Y = PY - FACE - ROLL_R + 0.001
 ROLL_Z0 = 3.651                     # parked against the drum
 ROLL_Z1 = PZ + 0.026                # the last line of type
-ROLL_T = (-1.62, -0.64)             # from the blow
+ROLL_T = (-1.92, -0.80)             # from the blow (the die stands upright all that while)
 
 
 def roller(t):
@@ -1392,7 +1438,7 @@ def hop(t, x):
     x = np.asarray(x, float)
     dz, rock = np.zeros_like(x), np.zeros_like(x)
     g = 9.81
-    for ts, n, _t0, _s in STROKES:
+    for ts, n, *_ in STROKES:
         if not ts - 0.01 < t < ts + 0.75:
             continue
         for px in (TM.PRESS_X if n == 3 else TM.PRESS_X[2:]):
@@ -1808,6 +1854,33 @@ LAMP_AT = Matrix.Translation((1.020, -0.485, 3.215))
 LAMP_AIM = (0.0, 0.50, 2.690)
 
 
+# Its light comes out of the whole of its mouth, thirty centimetres across. While we stand close it is taken from the
+# lower near side of that: from the middle the right-hand rack throws its shadow over a corner of the job, just where PAID is.
+FROM = (-0.069, -0.072, 0.0)
+AMBER = 1.6                         # (what mats.amber burns with)
+
+
+def close(t):
+    """1 while the film is among the presses, 0 when it is anywhere else: what is set for the near view is put back with this."""
+    return float(L.smoothstep(t, 42.4, 44.0) * (1 - L.smoothstep(t, 57.0, 58.3)))
+
+
+def rims(t):
+    """How dark the hand wheels' rims are: black before the first of them comes into the picture (44.8), steel again when the last has left it (57.75)."""
+    return float(L.smoothstep(t, 43.4, 44.5) * (1 - L.smoothstep(t, 57.95, 58.35)))
+
+
+def edge_light(t):
+    """
+    Sam's own light is driven out under the die at every blow: what is left to see of the tile then is its lit edge, and the eye
+    keeps hold of it. (Called for every moment of the film, so that nothing of it is left on the tile anywhere else.)
+    """
+    lit = sum(math.exp(-(t - ts) / 0.34) if t > ts else max(0.0, 1 - (ts - t) / 0.07) ** 2 for ts in STAMPS) * close(t)
+    for n in M.amber().node_tree.nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            n.inputs["Emission Strength"].default_value = AMBER * (1 + L.K("amber.blow", 1.5) * lit)
+
+
 def _lamp_turn():
     from mathutils import Vector
 
@@ -2089,7 +2162,7 @@ def belt_geo():
 
 def hand_geo():
     """The hand wheel that sets the impression. Origin on its boss, turning on Y."""
-    br, st = BRASS(), STEEL("press.handrim", "Y", 0.14, 1.05)
+    br, st = BRASS(), HANDRIM()
     P = [(turn([(0, 0), (0.044, 0), (0.044, 0.018), (0.026, 0.030), (0.026, 0.078), (0.040, 0.088), (0.040, 0.118), (0.030, 0.126), (0.018, 0.130), (0, 0.131)], 0.004, 40, mat=br), Rx(90))]
     R = 0.185
     ri = [(R * math.sin(a), -0.128, R * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 72, endpoint=False)]
@@ -2181,11 +2254,12 @@ class Presses:
                 add(f"oil{s}", "oil")
             if k == 2:
                 add("paid")
-            # The light the work is seen by.
+            # The light the work is seen by (in the shade's mouth, clear of its own bulb).
+            self._lamp0, self._lamp1 = _lamp_turn(), T(0, 0, 0.064) @ Rx(180)
             for on in (c, rest):
                 l = L.light(f"press{k + 1}.lamp", "SPOT", (0, 0, 0), 1.0, L.kelvin(2850), 0.032, spot=128, blend=0.45, coll=c)
                 l.parent = root
-                l.matrix_basis = _lamp_turn() @ T(0, 0, 0.064) @ Rx(180)   # (in the shade's mouth, clear of its own bulb)
+                l.matrix_basis = self._lamp0 @ self._lamp1
                 l.light_linking.receiver_collection = on
                 self.lamps.append(l)
             self.set.append(o)
@@ -2224,19 +2298,38 @@ class Presses:
         return ob
 
     # ------------------------------------------------------------------
-    N_DUST = 170
+    N_FALL, N_PUFF = 300, 180          # a press: what comes down from the crosshead; what is driven out from under the die
+    N_DUST = N_FALL + N_PUFF
 
     def _dust_make(self, c):
-        """What a blow shakes down from the crosshead."""
+        """What a blow shakes down, and what it drives out before the die."""
         a = [(0.9, 0.1, -0.2), (-0.7, 0.6, 0.1), (-0.5, -0.8, 0.2), (0.1, 0.05, 0.8), (0.0, -0.1, -0.7)]
         f = [(0, 1, 3), (1, 2, 3), (2, 0, 3), (1, 0, 4), (2, 1, 4), (0, 2, 4)]
-        me = L.mesh_from("press.dust", np.array(a) * 0.5, f, None, True, [L.flat("press.dust", (0.42, 0.36, 0.29), 0.95)])
+        me = L.mesh_from("press.dust", np.array(a) * 0.5, f, None, True, [L.flat("press.dust", (0.60, 0.53, 0.44), 0.95)])
         n = self.N_DUST * 3
         d = L.Copies("press.motes", me, n, c)
         r = np.random.default_rng(77)
-        self._d = dict(x=r.uniform(-1.15, 1.15, n), y=r.uniform(-0.36, 0.34, n), z=np.where(r.random(n) < 0.55, 3.735 + 0 * r.random(n), r.uniform(3.60, 4.20, n)),
-                       s=0.0011 + 0.0042 * r.random(n) ** 3.2, d=r.random(n) ** 1.6 * 0.30, vx=r.normal(0, 0.10, n), vy=r.normal(-0.05, 0.12, n), v=0.55 + 0.75 * r.random(n), w=r.uniform(-9, 9, n), p=r.uniform(0, 6.28, n))
-        self._d["ax"] = r.normal(size=(n, 3))
+        puff = np.arange(n) % self.N_DUST >= self.N_FALL
+        q = dict(puff=puff, x=r.uniform(-1.15, 1.15, n), y=r.uniform(-0.36, 0.34, n), z=np.where(r.random(n) < 0.55, 3.735, r.uniform(3.60, 4.20, n)),
+                 s=0.0005 + 0.0023 * r.random(n) ** 3.0, d=r.random(n) ** 1.8 * 0.45, vx=r.normal(0, 0.08, n), vy=r.normal(-0.04, 0.10, n), vz=np.zeros(n), drag=np.full(n, 0.30),
+                 v=0.75 + 0.5 * r.random(n), w=r.uniform(-9, 9, n), p=r.uniform(0, 6.28, n))
+        # The air between die and tile has nowhere to go but out, along the tile's edges.
+        e = r.uniform(0, 2 * (TL.W + TL.H), n)
+        w, h = TL.W, TL.H
+        side = np.digitize(e, [w, w + h, 2 * w + h])
+        ex = np.choose(side, [e - w / 2, np.full(n, w / 2), w / 2 - (e - w - h), np.full(n, -w / 2)])
+        ez = np.choose(side, [np.full(n, h / 2), h / 2 - (e - w), np.full(n, -h / 2), (e - 2 * w - h) - h / 2])
+        ox, oz = np.choose(side, [0.0, 1.0, 0.0, -1.0]), np.choose(side, [1.0, 0.0, -1.0, 0.0])
+        sp = r.lognormal(0.25, 0.55, n)
+        q["x"][puff], q["y"][puff], q["z"][puff] = ex[puff], r.uniform(0.665, 0.705, n)[puff], (2.4725 + ez)[puff]
+        q["vx"][puff] = (sp * (ox + r.normal(0, 0.28, n)))[puff]
+        q["vz"][puff] = (sp * (0.8 * oz + r.normal(0.10, 0.25, n)))[puff]
+        q["vy"][puff] = (-sp * r.uniform(0.05, 0.75, n))[puff]
+        q["drag"][puff] = r.uniform(0.07, 0.17, n)[puff]
+        q["s"][puff] = (0.0004 + 0.0011 * r.random(n) ** 2.6)[puff]
+        q["d"][puff] = (r.random(n) ** 2 * 0.05)[puff]
+        q["ax"] = r.normal(size=(n, 3))
+        self._d = q
         d.set(rot=np.tile([1.0, 0, 0, 0], (n, 1)), size=np.zeros((n, 3)))
         return d
 
@@ -2245,17 +2338,20 @@ class Presses:
         P, Z = np.zeros((3 * n, 3)), np.zeros(3 * n)
         for k in range(3):
             last = max([ts for ts, *_ in strokes(k) if ts <= t], default=None)
-            if last is None or t - last > 3.2:
+            if last is None or t - last > 2.9:
                 continue
             i = slice(k * n, (k + 1) * n)
-            w = np.maximum(t - last - D_["d"][i], 0)
-            # Heavier specks drop; the finest hang about in the lamplight.
-            vt = D_["v"][i] * (0.35 + 190 * D_["s"][i])
-            fall = vt * (w - 0.10 * (1 - np.exp(-w / 0.10)))
-            P[i, 0] = self.x[k] + D_["x"][i] + D_["vx"][i] * w + 0.018 * np.sin(2.1 * w + D_["p"][i])
-            P[i, 1] = D_["y"][i] + D_["vy"][i] * w + 0.016 * np.sin(1.7 * w + 1.3 * D_["p"][i])
-            P[i, 2] = D_["z"][i] - fall
-            Z[i] = np.where((w > 0) & (P[i, 2] > DECK), D_["s"][i] * L.smoothstep(3.2 - (t - last), 0, 1.1), 0)
+            g = {q: v[i] for q, v in D_.items()}
+            w = np.maximum(t - last - g["d"], 0)
+            # Grit drops; the finest hangs about in the lamplight. Whatever was thrown is soon stopped by the air.
+            vt = g["v"] * np.where(g["puff"], 0.03 + 60 * g["s"], 0.16 + 620 * g["s"])
+            fall = vt * (w - vt / 9.81 * (1 - np.exp(-w * 9.81 / vt)))
+            go = g["drag"] * (1 - np.exp(-w / g["drag"]))
+            sway = np.minimum(w, 1.0)
+            P[i, 0] = self.x[k] + g["x"] + g["vx"] * go + 0.022 * sway * np.sin(2.1 * w + g["p"])
+            P[i, 1] = g["y"] + g["vy"] * go + 0.018 * sway * np.sin(1.7 * w + 1.3 * g["p"])
+            P[i, 2] = g["z"] + g["vz"] * go - fall
+            Z[i] = np.where((w > 0) & (P[i, 2] > DECK), g["s"] * L.smoothstep(2.9 - (t - last), 0, np.where(g["puff"], 1.9, 1.0)), 0)
         self.dust.set(pos=P, rot=L.quat_axis(D_["ax"], D_["p"] + D_["w"] * (t % 60)), size=np.repeat(Z[:, None], 3, 1))
 
     # ------------------------------------------------------------------
@@ -2267,6 +2363,7 @@ class Presses:
         jw = w / GEARBOX
         run = jw * PULLEY_R
         BELT().node_tree.nodes["run"].outputs[0].default_value = run % 5.6
+        HANDRIM().node_tree.nodes["dark"].outputs[0].default_value = rims(t)
         down = roller(t)
         for k, o in enumerate(self.set):
             a, s, q = works(t, k)
@@ -2274,7 +2371,12 @@ class Presses:
             # The frame gives.
             blows = [t - ts for ts, *_ in strokes(k) if 0 <= t - ts < 0.8]
             jolt = float(sum(_ring(np.array(b), 15.0, 0.090) for b in blows))
-            o["root"].location = (self.x[k], 0.0006 * jolt, -0.0011 * jolt)
+            # The minder's lamp trembles on its arm, and its light with it.
+            sh = [float(sum(_ring(np.array(b), f, 0.17) for b in blows)) for f in (8.5, 6.8)]
+            near = close(t)
+            for l in self.lamps[2 * k:2 * k + 2]:
+                l.matrix_basis = T(*(q * near for q in FROM)) @ self._lamp0 @ Rx(1.1 * sh[0]) @ Ry(0.7 * sh[1]) @ self._lamp1
+            o["root"].location = (self.x[k], 0.0006 * jolt, -0.0030 * jolt)
             m("wheel", T(0, WHEEL_Y, ZC) @ Matrix.Rotation(w % (2 * math.pi), 4, "Y"))
             m("crank", T(0, 0.42, ZC) @ Matrix.Rotation(a, 4, "Y"))
             zy = Y_TOP - s
@@ -2330,7 +2432,9 @@ class Presses:
             l.data.energy = self.POWER[i % 2] * v
             l.hide_render = v <= 1e-4
         BULB().node_tree.nodes["on"].outputs[0].default_value = self.k * (1 - min(1.0, max(0.0, (t - 82.95) / 0.9))) ** 2.2
-        self._win.outputs[0].default_value = self.WINDOWS * (1 - float(L.smoothstep(t, 88.0, 92.0)))
+        import look
+
+        self._win.outputs[0].default_value = self.WINDOWS * (1 + 0.8 * look.morning(t) * close(t)) * (1 - float(L.smoothstep(t, 88.0, 92.0)))
 
     def tris(self):
         """(triangles in memory, triangles as drawn with every copy counted)"""

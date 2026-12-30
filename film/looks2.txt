@@ -1,0 +1,10 @@
+times=97.6,110,125.4 w=1200 spp=24 tag=_a0 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:3500
+times=133.5,148.5 w=1200 spp=24 tag=_a0 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:3500
+times=97.6,110,125.4 w=1200 spp=24 tag=_b1 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:3500/sunp:0.5
+times=133.5,148.5 w=1200 spp=24 tag=_b1 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:3500/sunp:0.5
+times=97.6,110,125.4 w=1200 spp=24 tag=_b2 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:3500/sunp:-0.15
+times=133.5,148.5 w=1200 spp=24 tag=_b2 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:3500/sunp:-0.15
+times=97.6,110,125.4 w=1200 spp=24 tag=_b3 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:1800/sunp:0.5/dshaft:0.25
+times=133.5,148.5 w=1200 spp=24 tag=_b3 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:1800/sunp:0.5/dshaft:0.25
+times=97.6,110,125.4 w=1200 spp=24 tag=_b4 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:1800/sunp:0.9/sunq:0.8/door.wood:1
+times=133.5,148.5 w=1200 spp=24 tag=_b4 try=tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/sunang:0.5/sky:1800/sunp:0.9/sunq:0.8/door.wood:1

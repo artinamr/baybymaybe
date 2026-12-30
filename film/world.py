@@ -11,6 +11,7 @@ import bpy
 import numpy as np
 
 import hall as H
+import lamplist
 import lib as L
 import mats as M
 import tile as TL
@@ -80,6 +81,9 @@ BOARD = [
 ]
 
 
+DIM = 0.107        # how much brighter Sam's tile is at 59.0 in its own full light than the film as it is drawn from there on
+
+
 class World:
     def __init__(self, parts=("hall", "board", "lost", "drive", "old", "phone", "inbox", "presses", "person", "new", "tree")):
         self.parts = parts
@@ -132,6 +136,9 @@ class World:
             self.PR = None
         self.face = face
         self.sam = L.obj("sam", TL.sam_mesh(face), c)
+        self.sam_own = TL.not_itself(self.sam)
+        # (The others on the line and in the pile stand in the list of lamps too, and give no light at all.)
+        self.sam_near = [self.sam] + [o for m in (self.old, self.inbox) if m for o in (m.tiles.ob, m.tiles.src)]
         self.sam.rotation_mode = "QUATERNION"
 
         self.rig_works()
@@ -297,9 +304,26 @@ class World:
                     self.breeze.pose(t)
         self.sam_pose(t)
         self.hall.open_door(self.evening.pose(t))
+        self.hall.swing_lamps(self.trembling(t))
+        if self.PR is not None:
+            self.PR.edge_light(t)
         self.hall.flex(3, 1 - ss(t, 29.2, 29.7) * (1 - ss(t, 32.35, 32.75)))     # (it would hang across Sam's name)
         self.hall.flex(6, 0.4 if t < 11 or 74 < t < 90 else 1.0)                 # (and this one across the title, and the time)
         self.light(t)
+        lamplist.trim()
+
+    @staticmethod
+    def trembling(t):
+        """The presses' blows go up through the posts: the hall's lamps tremble on their flexes (degrees each), the near ones most."""
+        x = np.array([l[0] for l in H.LAMPS])
+        a = np.zeros(len(x))
+        for i, (ts, k) in enumerate(zip(TM.STAMPS, (1.0, 1.0, 1.0, 0.7))):
+            u = t - ts
+            if 0 < u < 6:
+                near = np.exp(-np.abs(x - np.clip(x, 7.5, 18.5)) / 5.0)
+                way = np.where((np.arange(len(x)) + i) % 2, 1.0, -1.0)
+                a += k * near * way * (1.1 * math.exp(-u / 1.1) * np.sin(2 * math.pi * (0.27 + 0.012 * np.arange(len(x))) * u) + 0.10 * math.exp(-u / 0.25) * math.sin(2 * math.pi * 6.0 * u))
+        return a * (1 - ss(t, 57.2, 58.4))
 
     def pose_old(self, t):
         if self.drive:
@@ -340,6 +364,16 @@ class World:
                 self.PR.set_sam_print(self.face, 4 - n, 0.0, float(ss(float(u[n]), 0, 1)) if n < 4 else 0.0)
         self.sam.hide_render = not on
         self.sam.location, self.sam.rotation_quaternion = p, q
+        # Between the pile and the way out of the presses it is no lamp for itself, nor are the tiles it goes by (tile.not_itself).
+        # Elsewhere the film was drawn before that was found, and nothing of it is to be seen there: so there it stays as it was.
+        own, how = (self.sam_own, "NONE") if 37.6 < t < 59.05 else (None, "AUTO")
+        for o in self.sam_near:
+            if o.light_linking.receiver_collection != own:
+                o.light_linking.receiver_collection = own
+        if self.face.cycles.emission_sampling != how:
+            self.face.cycles.emission_sampling = how
+        if self.PR is not None:         # (and what it has gained by that it gives back on the way out, so that nothing jumps at 59.05)
+            self.face.node_tree.nodes["dim"].outputs[0].default_value = L.K("dim", DIM) * float(ss(t, 57.4, 59.05)) if t < 59.05 else 0.0
 
     # Sam's, in the storm: when, where on the picture (0..1 across, 0..1 down), how many metres from the lens.
     SKY = np.array([

@@ -38,7 +38,7 @@ def s5(t, a, b):
 SUN = (0.0399, 0.9946, 0.0958)        # towards the evening sun, through the door (matte.SUN_AZ, SUN_EL)
 VIEW = (0.0, 4.0, 4.3)                # where the picture outside was taken from (film/matte.py)
 FAR = 230.0                           # how far off it hangs
-EDGE = 30.0                           # the terrace ends here; under it, the water
+EDGE = 19.5                           # the terrace ends here; under it, the water
 
 
 class Evening:
@@ -109,10 +109,42 @@ class Evening:
         self.knob = add("lknob", L.lathe("lk", [(0.011, 1.064), (0.0135, 1.067), (0.0145, 1.075), (0.0125, 1.083), (0.007, 1.087), (1e-3, 1.0875)], 40, mats=[br]), (x, y, 0))
         self.lampl = L.light("ev.lamp", "POINT", (x, y, 0.925), 26, (1.0, 0.68, 0.36), 0.05, coll=c)
         self.lampl.parent = e
-        # The laptop, shut: two thin slabs of aluminium with the hairline between them.
+        # The laptop: two thin slabs of aluminium, hinged on the far side from them (byday.LAP; byday.lid says how far it
+        # stands open). Keys, and a screen whose cool light goes out as it shuts.
+        import byday as BD
+
+        q = self.lap = BD.LAP
+        w, d = q["w"], q["d"]
         al = M.steel("ev.alu", (0.72, 0.715, 0.71), 0.32)
-        for k, z in enumerate((0.7445, 0.7535)):
-            add("lap", self.leaf("lap", 0.300, 0.212, 0.0072 if k == 0 else 0.0052, al), (0.03, -0.225, z + (0.0008 if k else 0)), Rz(-12))
+        black = L.flat("ev.black", (0.012, 0.012, 0.014), 0.28)
+        lx, ly, rz = q["x"] - TX, q["y"] - TY, Rz(q["turn"] + 90)
+        add("lap", self.leaf("lap", w, d, 0.0072, al), (lx, ly, 0.7445), rz)
+        far = self.far = bpy.data.objects.new("ev.hinge", None)
+        L.link(far, c)
+        far.parent = e
+        a = math.radians(q["turn"])
+        far.location = (lx + d / 2 * math.cos(a), ly + d / 2 * math.sin(a), 0.7445 + 0.0036 + 0.0005)
+        far.rotation_mode = "XYZ"
+        o = add("lid", self.leaf("lid", w, d, 0.0052, al), (-d / 2, 0, 0.0029), Rz(90))
+        o.parent = far
+        scr = L.Mat("ev.screen")
+        self.screen = scr.node("ShaderNodeValue")
+        self.screen.outputs[0].default_value = 0.0
+        scr.bsdf((0.012, 0.012, 0.014), 0.10, emit=(0.80, 0.89, 1.0), emit_strength=self.screen.outputs[0])
+        o = add("glass", self.leaf("glass", w - 0.012, d - 0.018, 0.0008, scr.done(), 0.008, 0.0002), (-d / 2, 0, 0.0002), Rz(90))
+        o.parent = far
+        o = add("well", self.leaf("well", w - 0.040, 0.104, 0.0006, black, 0.005, 0.0002), (lx + 0.030 * math.cos(a), ly + 0.030 * math.sin(a), 0.7445 + 0.0034), rz)
+        # (four rows of keys and the one with the long bar; the pad under them)
+        keys = L.flat("ev.key", (0.030, 0.030, 0.033), 0.45)
+        K = []
+        for i in range(4):
+            for j in range(13):
+                K.append((0.030 + 0.040 - 0.0195 * i, (j - 6) * 0.0196, 0.0162, 0.0166))
+        for j, wide in ((-5, 1), (-4, 1), (-3, 1), (0, 5), (3, 1), (4, 1), (5, 1)):
+            K.append((0.030 + 0.040 - 0.0195 * 4, j * 0.0196, 0.0162, 0.0166 * wide + 0.003 * (wide - 1)))
+        for x0, y0, dx, dy in K:
+            o = add("key", self.leaf("key", dy, dx, 0.0016, keys, 0.0022, 0.0004), (lx + x0 * math.cos(a) - y0 * math.sin(a), ly + x0 * math.sin(a) + y0 * math.cos(a), 0.7445 + 0.0043), rz)
+        o = add("pad", self.leaf("pad", 0.105, 0.066, 0.0004, L.flat("ev.pad", (0.60, 0.595, 0.59), 0.42), 0.005, 0.0001), (lx - 0.063 * math.cos(a), ly - 0.063 * math.sin(a), 0.7445 + 0.0035), rz)
         # The cup: porcelain, a little coffee left.
         cup = [(1e-3, 0.7435), (0.026, 0.7415), (0.028, 0.744), (0.027, 0.747), (0.036, 0.762), (0.0405, 0.790), (0.0415, 0.822), (0.0405, 0.8235), (0.0392, 0.822), (0.038, 0.790), (0.033, 0.764), (0.022, 0.752), (1e-3, 0.751)]
         add("cup", L.lathe("cup", cup, 72, mats=[white]), (0.24, 0.12, 0))
@@ -123,8 +155,8 @@ class Evening:
         o = self.ring = L.obj("ev.ring", L.lathe("er", [(0.270, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
         o.location = (TX, TY, FLOOR)
 
-    def leaf(self, name, w, d, h, mat):
-        me = L.slab(name, w, d, h, r=0.013, bevel=0.0022, seg=6, bseg=3, mats=[mat])
+    def leaf(self, name, w, d, h, mat, r=0.013, bevel=0.0022):
+        me = L.slab(name, w, d, h, r=r, bevel=bevel, seg=6 if r > 0.004 else 2, bseg=3 if bevel > 0.001 else 1, mats=[mat])
         me.transform(Rx(-90))
         return me
 
@@ -139,36 +171,48 @@ class Evening:
 
     # ------------------------------------------------------------------
     def outside(self):
-        """Past the door: the same white floor going on, low hills, the sun nearly on them."""
-        c = self.oc = L.collection("outside")
-        # A terrace of the same white tiles, to its edge.
-        m = L.Mat("ev.ground")
-        P = m.coord("Position")
-        x, y, _ = m.xyz(P)
-        n = m.noise(0.5, 6, 0.6, vec=P)
-        cell = lambda v, w: m.math("ABSOLUTE", m.sub(m.math("FRACT", m.math("DIVIDE", v, w)), 0.5))
-        joint = m.math("MAXIMUM", m.ramp(cell(x, 1.6), 0.4965, 0.4985), m.ramp(cell(y, 1.6), 0.4965, 0.4985))
-        m.bsdf(m.mix(joint, m.mix(n, (0.72, 0.70, 0.66), (0.80, 0.78, 0.74)), (0.42, 0.40, 0.37)), m.ramp(n, 0.20, 0.34), coat=0.3, coat_rough=0.10)
-        g = L.obj("ev.ground", L.box("eg", 60, EDGE - 15.3, 0.16, 0.02, 2, mats=[m.done()]), c)
-        g.location = (0, (15.3 + EDGE) / 2, FLOOR - 0.085)
-        # The gulf and the evening sky: a picture with its real brightness.
-        import matte as MT
+        """Past the door: the same floor going on for a few steps, then the gulf, and the sun low over it."""
+        import storm as ST
+        import tile as TL
 
+        c = self.oc = L.collection("outside")
+        # A terrace of the floor's own tiles, in the floor's own rows, to its edge.
+        nx, ny = int(26 / ST.PX) // 2 * 2 + int(114 / ST.PX) % 2, int((EDGE - H.WALL_Y) / ST.PY)
+        X, Y = np.meshgrid((np.arange(nx) - nx / 2 + 0.5) * ST.PX, H.WALL_Y - 0.03 + (np.arange(ny) + 0.5) * ST.PY)
+        n = nx * ny
+        r = np.random.default_rng(41)
+        askew = np.radians(0.50 * np.tanh(np.abs(r.normal(0, 0.42, n)) / 0.50))
+        tilt = L.quat_axis(np.concatenate([r.normal(size=(n, 2)), np.zeros((n, 1))], 1), askew)
+        g = L.Copies("terrace", TL.mesh("terrace", [M.china()]), n, c)
+        g.set(pos=np.stack([X.ravel(), Y.ravel(), np.full(n, FLOOR - TL.D / 2) + r.normal(0, 0.0008, n)], 1),
+              rot=L.quat_mul(tilt, np.tile(TL.FLAT_DOWN, (n, 1))), id=r.integers(0, 64, n), tone=r.random(n), glow=np.zeros(n))
+        end = H.WALL_Y - 0.03 + ny * ST.PY
+        b = L.obj("terrace.bed", L.box("tb", 27, end - H.WALL_Y + 0.30, 0.10, 0.004, 1, mats=[M.bed()]), c)
+        b.location = (0, (end + H.WALL_Y - 0.30) / 2 + 0.006, FLOOR - 0.0045 - 0.05)
+        # The gulf and the evening sky, with their real brightness: a photographed sky, and a sea that moves (gulf.py).
+        import gulf as G
+
+        self.G, self.view, self.seen = G, None, None
         f = FAR - VIEW[1]
-        hw = f * math.tan(math.radians(MT.HFOV / 2))
-        z1, z0 = VIEW[2] + f * math.tan(math.radians(MT.UP)), VIEW[2] - f * math.tan(math.radians(MT.DOWN))
+        hw = f * math.tan(math.radians(G.HFOV / 2))
+        up, down = 1589 / 3328 * 2 * hw, 407 / 3328 * 2 * hw          # (the sizes gulfmake.py keeps)
         s = L.Mat("ev.sky")
         x, _, z = s.xyz(s.coord("Position"))
-        uv = s.vec(s.math("DIVIDE", s.add(x, hw), 2 * hw), s.math("DIVIDE", s.sub(z, z0), z1 - z0), 0)
+        u = s.math("DIVIDE", s.add(x, hw), 2 * hw)
+        h = s.sub(z, VIEW[2])
+        blank = bpy.data.images.new("gulf.none", 4, 4, alpha=False, float_buffer=True)
+        blank.colorspace_settings.name = "Non-Color"
+        self.skyi, self.seai = (s.node("ShaderNodeTexImage", image=blank, interpolation="Cubic", extension="EXTEND") for _ in range(2))
+        s.put(self.skyi.inputs[0], s.vec(u, s.math("DIVIDE", h, up), 0))
+        s.put(self.seai.inputs[0], s.vec(u, s.math("DIVIDE", s.add(h, down), down), 0))
         em = s.node("ShaderNodeEmission")
-        # (Toned by tools/eveningtone.py: the sun on the water runs up to white and no further, so whoever stands before it keeps a clean outline.)
-        s.put(em.inputs[0], s.image(os.path.join(L.HERE, "tex", "evening.exr"), uv, data=True, interp="Cubic", ext="EXTEND"))
+        s.put(em.inputs[0], s.mix(s.math("GREATER_THAN", h, 0.0), self.seai.outputs[0], self.skyi.outputs[0]))
         self.skyk = s.node("ShaderNodeValue")
         self.skyk.outputs[0].default_value = 1.0
         s.put(em.inputs[1], self.skyk.outputs[0])
         s.surface(em.outputs[0])
-        o = L.obj("ev.sky", L.box("es", 2 * hw, 0.5, z1 - z0, mats=[s.done()]), c)
-        o.location = (0, FAR + 0.25, (z0 + z1) / 2)
+        o = L.obj("ev.sky", L.box("es", 2 * hw, 0.5, up + down, mats=[s.done()]), c)
+        o.location = (0, FAR + 0.25, VIEW[2] + (up - down) / 2)
         o.visible_shadow = False         # (it is a picture of the evening: the sun's light comes through it)
         # Its light, coming in at the door: low, warm, straight down the hall.
         self.sun = L.light("ev.sun", "SUN", (0, 60, 20), 1.0, L.kelvin(3300), 0.9, coll=c)
@@ -177,6 +221,29 @@ class Evening:
         self.fill = L.light("ev.fill", "AREA", (0, 17.2, FLOOR + H.DOOR_H / 2), 1.0, L.kelvin(4100), H.DOOR_W, H.DOOR_H, look=(0, 0, 3.0), coll=c, spread=150)
         self.fill.visible_camera = False
         self.fill.visible_glossy = False     # (else the polished floor shows a pale box; it is to mirror the sky)
+
+    def look_out(self, t):
+        """The sky once, the water for every picture."""
+        if self.seen == t or (self.seen is not None and not L.K("gulf.sea", 1.0)):      # (gulf.sea 0: tools that look only at what moves need no new water)
+            return
+        self.seen = t
+
+        def give(node, name, a):
+            """(A picture of its own each time: Cycles keeps the ones it knows.)"""
+            h, w = a.shape[:2]
+            im = bpy.data.images.new(name, w, h, alpha=False, float_buffer=True)
+            im.colorspace_settings.name = "Non-Color"
+            im.pixels.foreach_set(np.concatenate([a[::-1], np.ones((h, w, 1), np.float32)], -1).astype(np.float32).ravel())
+            im.update()
+            old, node.image = node.image, im
+            if old and not old.users:
+                bpy.data.images.remove(old)
+
+        if self.view is None:
+            self.view = self.G.View()
+            assert self.view.pic.shape[:2] == (1589, 3328) and self.view.down == 407, (self.view.pic.shape, self.view.down)
+            give(self.skyi, "gulf.sky", self.G.tone(self.view.pic))
+        give(self.seai, f"gulf.sea.{t:.4f}", self.G.tone(self.G.sea(self.view, t)))
 
     # ------------------------------------------------------------------
     def door(self, t):
@@ -195,12 +262,20 @@ class Evening:
         self.opal.outputs[0].default_value = 0.012 + 0.988 * on
         self.lampl.data.energy = 24.0 * on
         self.lampl.hide_render = on < 1e-3
+        import byday as BD
+
+        # (Until the day has begun it is shut.)
+        a = BD.lid(t) if t > 110 else 0.0
+        self.far.rotation_euler = (0, math.radians(a), math.radians(self.lap["turn"]))
+        self.screen.outputs[0].default_value = L.K("screen", 3.0) * ss(a, 6.0, 40.0)
         d = self.k = self.door(t)
         self.oc.hide_render = d <= 0
         w = ss(t, OPEN[0], OPEN[1] - 0.6)
         self.sun.data.energy = SUN_P * w
         self.fill.data.energy = 1000.0 * d
-        self.skyk.outputs[0].default_value = 1.0 + 1.4 * ss(t, 155.5, 160.0)
+        self.skyk.outputs[0].default_value = L.K("gulf", 1.0) * (1.0 + 0.85 * ss(t, 156.5, 160.0))
+        if d > 0:
+            self.look_out(t)
         return d
 
     def gate(self):

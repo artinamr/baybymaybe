@@ -51,15 +51,20 @@ def quat(R):
     return np.array(q)
 
 
-def camera(step=0.1):
+def camera(per=60):
+    """
+    (A key for every picture, also of the way in, and one before it: the presses' blows shake the camera eight times a second,
+    and with twenty keys a second read as cubics the page was up to 13 points of 1920 off in them. Six decimals of time.)
+    """
     out, last = [], None
-    for t in np.arange(0, END + 1e-6, step):
+    for k in range(-4 * per - 1, round(END * per) + 1):
+        t = k / per
         e, r, u, d, f = basis(t)
         q = quat(np.stack([r, u, -d], 1))
         if last is not None and q @ last < 0: q = -q
         last = q
         v = 2 * math.degrees(math.atan(math.tan(math.radians(f) / 2) * 9 / 16))
-        out.append([round(float(t), 2), *r4(e), *r4(q), round(v, 3)])
+        out.append([round(t, 6), *[round(float(x), 7) for x in (*e, *q)], round(v, 4)])
     return out
 
 
@@ -84,7 +89,7 @@ def focus():
 
 
 PARTS = [
-    ("site", "site", 99.6, 102.2), ("reply", "reply", 107.4, 113.4), ("shelf", "shelf", 114.4, 117.0), ("booking", "booking", 119.4, 130.4), ("quote", "quote", 121.4, 130.8),
+    ("site", "site", 99.6, 102.2), ("reply", "reply", 107.4, 113.4), ("shelf", lambda t: np.array(NL.AREAS["shelf"]) - [0, 0, NL.tray(t)], 114.4, 117.0), ("booking", "booking", 119.4, 130.4), ("quote", "quote", 121.4, 130.8),
     ("invoice", "invoice", 124.6, 131.0), ("followup", "followup", 131.6, 141.2),
 ]
 
@@ -132,7 +137,7 @@ def main():
     m = dict(
         map=[[K.SPANS[c][0], TM.CH[c][0]] for c in TM.CH] + [[29.6, END]],
         focus=focus(),
-        lamp=[[0, 1], [82, 1], [86, 0.7], [90, 0.2], [93, 0], [113.6, 0], [114.8, 0.5], [116.9, 0.5], [118.2, 0], [160, 0]],
+        lamp=[[0, 1], [82, 1], [86, 0.7], [90, 0.2], [93, 0], [160, 0]],            # (none by day, nor at twelve past three)
         dust=[[0, 1], [88, 1], [92, 0.5], [98, 0.35], [150, 0.35], [153, 0.8], [160, 0.6]],
         parallax=[[0, 1], [160, 1]],
         creep=[[0, 1], [160, 1]],

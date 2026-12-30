@@ -1,9 +1,9 @@
 {
- "id": "F03",
- "shards": 57,
+ "id": "ck3",
+ "shards": 3,
  "os": [
   "windows-11-arm"
  ],
- "most": 8,
- "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 per=24 plan=film/now.txt"
+ "args": "table=film/ck3.txt",
+ "most": 3
 }

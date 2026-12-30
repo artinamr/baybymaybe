@@ -1,0 +1,12 @@
+times=97,110 w=1440 spp=40 tag=_00 try=sky:7000
+times=97,110 w=1440 spp=40 tag=_01 try=sky:3500/sunang:0.5
+times=97,110 w=1440 spp=40 tag=_02 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05
+times=97,110 w=1440 spp=40 tag=_03 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45
+times=97,110 w=1440 spp=40 tag=_04 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/door.wood:1
+times=97,110 w=1440 spp=40 tag=_05 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/door.wood:1/dshaft:0.3
+times=97,110 w=1440 spp=40 tag=_06 try=sky:1800/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/door.wood:1
+times=97,110 w=1440 spp=40 tag=_07 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/door.wood:1/skygl:1
+times=97,110 w=1440 spp=40 tag=_08 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/door.wood:1/tile.lo:0.60,0.585,0.56/tile.md:0.74,0.725,0.69/tile.hi:0.82,0.81,0.785
+times=97,110 w=1440 spp=40 tag=_09 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/door.wood:1/dair:0.0012
+times=97,110 w=1440 spp=40 tag=_10 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.05/bed.k:0.45/door.wood:1/bg:2.8
+times=97,110 w=1440 spp=40 tag=_11 try=sky:3500/sunang:0.5/tile.coat:1/tile.crough:0.04/tile.tilt:0.09/bed.k:0.45/door.wood:1

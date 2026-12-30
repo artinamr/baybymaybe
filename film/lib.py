@@ -622,7 +622,8 @@ def slerp(a, b, t):
 # materials, written as expressions
 # --------------------------------------------------------------------------
 # Numbers to try from outside, without touching the film: shot.py -- try=sky:5000/tile.tilt:1.5
-TRY = {}
+# (Read here already, before the film's other files: some of them ask while they are being imported.)
+TRY = dict(q.split(":", 1) for a in sys.argv if a.startswith("try=") for q in a[4:].split("/") if q)
 
 
 def K(name, v):
@@ -819,12 +820,12 @@ class Mat:
         n = self.noise(scale, 8, 0.65)
         return self.ramp(self.add(self.mul(e, 6.0), self.mul(self.sub(n, 0.5), 1.4)), 0, 1, 1.0 - amount * 0.8, 1.25 - amount * 0.8)
 
-    def bsdf(self, color=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, normal=None, spec=None, ior=None, coat=None, coat_rough=None, coat_normal=None, coat_tint=None,
+    def bsdf(self, color=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, normal=None, spec=None, ior=None, coat=None, coat_rough=None, coat_normal=None, coat_tint=None, coat_ior=None,
              sss=None, sss_radius=None, sss_scale=None, trans=None, emit=None, emit_strength=None, sheen=None, sheen_rough=None, aniso=None, alpha=None, thin=None, tangent=None):
         n = self.node("ShaderNodeBsdfPrincipled")
         I = n.inputs
         pairs = (("Base Color", color), ("Roughness", rough), ("Metallic", metal), ("Normal", normal), ("Specular IOR Level", spec), ("IOR", ior), ("Coat Weight", coat),
-                 ("Coat Roughness", coat_rough), ("Coat Normal", coat_normal), ("Coat Tint", coat_tint), ("Subsurface Weight", sss), ("Subsurface Radius", sss_radius), ("Subsurface Scale", sss_scale),
+                 ("Coat Roughness", coat_rough), ("Coat Normal", coat_normal), ("Coat Tint", coat_tint), ("Coat IOR", coat_ior), ("Subsurface Weight", sss), ("Subsurface Radius", sss_radius), ("Subsurface Scale", sss_scale),
                  ("Transmission Weight", trans), ("Emission Color", emit), ("Emission Strength", emit_strength), ("Sheen Weight", sheen), ("Sheen Roughness", sheen_rough),
                  ("Anisotropic", aniso), ("Alpha", alpha), ("Tangent", tangent))
         for k, v in pairs:
@@ -835,6 +836,27 @@ class Mat:
 
     def surface(self, sh):
         self.nt.links.new(sh, self.out.inputs["Surface"])
+
+    def fast(self, full, color, emit=None, emit_strength=None):
+        """
+        The same surface, quicker: light that has been scattered once already sees no grain, no glaze and no small print, only one plain colour
+        (Cycles gives it nothing else anyway: no caustics). What the lens sees, straight or in a reflection, stays the full finish.
+        """
+        if not K("fast", 0.0):          # (tried on 30 December: the same picture, and no time saved)
+            return full
+        d, x, lp = self.node("ShaderNodeBsdfDiffuse"), self.node("ShaderNodeMixShader"), self.node("ShaderNodeLightPath")
+        self.put(d.inputs["Color"], color)
+        plain = d
+        if emit is not None:
+            e, plain = self.node("ShaderNodeEmission"), self.node("ShaderNodeAddShader")
+            self.put(e.inputs["Color"], emit)
+            self.put(e.inputs["Strength"], emit_strength)
+            self.nt.links.new(d.outputs[0], plain.inputs[0])
+            self.nt.links.new(e.outputs[0], plain.inputs[1])
+        self.nt.links.new(lp.outputs["Is Diffuse Ray"], x.inputs[0])
+        self.nt.links.new(full.outputs[0], x.inputs[1])
+        self.nt.links.new(plain.outputs[0], x.inputs[2])
+        return x
 
     def done(self):
         return self.m

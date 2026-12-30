@@ -25,6 +25,8 @@ from mathutils.kdtree import KDTree
 
 import lib as L
 
+L.TRY.setdefault("gulf.sea", "0")       # (the water outside the door is worked out anew for every picture: three seconds that nobody needs here)
+
 COPIES = []
 _init, _set = L.Copies.__init__, L.Copies.set
 
@@ -136,6 +138,10 @@ SPENT = {"pose": 0.0, "read": 0.0, "match": 0.0}
 def state(t):
     s0 = time.time()
     L.Copies.real = t > 85.5 and w.storm is None        # (the storm reads where they all lie)
+    if L.Copies.real:
+        for g in COPIES:                                # (and what lay still since then was never written down)
+            if "pos" in g.now:
+                _set(g, **g.now)
     w.pose(t)
     s1 = time.time()
     s = State()

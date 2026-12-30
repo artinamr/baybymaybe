@@ -30,9 +30,9 @@ def lerp(a, b, k):
 
 
 # After that night the day has to feel like a relief: white is white, the shade is the sky's, the sun is gold.
-_DAY = dict(cev=-0.18, ccontrast=1.34, csat=1.18, shade=(0.880, 0.972, 1.150), sun=(1.022, 1.0, 0.966), knee=0.55, white=5.0)
+_DAY = dict(cev=0.00, ccontrast=1.36, csat=1.15, shade=(0.880, 0.978, 1.142), sun=(1.012, 1.0, 0.974), knee=0.50, white=5.5)
 # And at the end of it, with the great door open, the hall sinks into its own dusk and the evening is outside.
-_LATE = dict(cev=-0.68, ccontrast=1.42, csat=1.18, shade=(0.800, 0.962, 1.300), sun=(1.022, 1.0, 0.966), knee=0.62, white=5.0)
+_LATE = dict(cev=-0.38, ccontrast=1.42, csat=1.18, shade=(0.804, 0.966, 1.280), sun=(1.020, 1.0, 0.970), knee=0.58, white=5.0)
 GRADES = {
     "night": dict(ev=1.50, contrast=1.68, sat=1.14, tint=(0.95, 1.0, 1.08), clean=0.0, **_DAY),
     "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, **_DAY),
@@ -51,9 +51,18 @@ def grade(k, dark=0.0, late=0.0):
     return mix(g, GRADES["small"], dark) if dark > 0 else g
 
 
+def morning(t):
+    """The one working day in the old hall: from 9:13 on the board until the invoice is paid (0..1)."""
+    return s5(t, 38.6, 40.4) * (1 - s5(t, 57.6, 61.4))
+
+
 def grade_at(t):
     """The colours of the picture at t: the same for the laptop, the farm and the pictures developed later."""
     g = grade(s5(t, 88.8, 93.6), night_at(t), s5(t, 150.0, 155.0))
+    am = morning(t)
+    if am > 0:
+        for k, v in dict(tint=(0.900, 1.0, 1.185), sat=1.07, contrast=1.67, ev=1.67).items():
+            g[k] = tuple(lerp(a, b, am) for a, b in zip(g[k], v)) if isinstance(v, tuple) else lerp(g[k], v, am)
     g["ev"] += 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))      # (in the eye of it there is only the moon: the lens opens a little)
     return g
 
@@ -78,6 +87,9 @@ class Rig:
         for o in (self.mwall, self.mback, self.sky):
             o.visible_camera = False
             o.visible_glossy = False
+        self.panes = None
+        if L.K("panes", 0.0) > 0:
+            self.panes = panes(c)
         self.world()
 
     def world(self):
@@ -101,6 +113,44 @@ class Rig:
 
         o.rotation_mode = "QUATERNION"
         o.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
+
+
+def panes(c):
+    """
+    What the glaze of the white tiles shines with: a shaded white tile has nothing to shine with if everything
+    it looks at is as white as itself. So the wall behind the lens has soft tall lights in it, broad ones, one to a
+    bay, and only the tiles see them (light linking: on the boards they would lie over the words). Each tile, set by
+    hand and so a little askew, shows another piece of them: every one of them has its own tone, and no edge.
+    """
+    m = L.Mat("panes")
+    x, _y, z = m.xyz(m.node("ShaderNodeNewGeometry").outputs["Position"])
+    bay = m.math("COSINE", m.mul(x, 2 * math.pi / L.K("panes.bay", 17.0)))
+    bay = m.ramp(bay, 0.04, 1.0, -0.75, 0.95, smooth=True)
+    high = m.mul(m.ramp(z, 0, 1, 0.5, 4.5, smooth=True), m.ramp(z, 1, 0.25, 8.0, 16.5, smooth=True))
+    wob = m.ramp(m.noise(0.11, 3, 0.55, vec=m.vec(x, 3.0, z)), 0.45, 1.25, 0.3, 0.7)
+    on = m.node("ShaderNodeValue", name="on", label="on")
+    on.outputs[0].default_value = 0.0
+    e = m.node("ShaderNodeEmission")
+    m.put(e.inputs[0], (0.84, 0.93, 1.0))
+    m.put(e.inputs[1], m.mul(m.mul(m.mul(bay, high), wob), on.outputs[0]))
+    m.surface(e.outputs[0])
+    mat = m.done()
+    mat.cycles.emission_sampling = "NONE"
+    me = L.mesh_from("panes", [(-52, 0, 0.4), (-52, 0, 17.0), (52, 0, 17.0), (52, 0, 0.4)], [(0, 1, 2, 3)], None, False, [mat])
+    o = L.obj("panes", me, c)
+    o.location = (0, H.SOUTH_Y + 0.06, 0)
+    o.visible_camera = o.visible_diffuse = o.visible_shadow = o.visible_transmission = o.visible_volume_scatter = False
+    return o
+
+
+def glazed(o):
+    """Only the tiles of the white hall see it."""
+    g = bpy.data.collections.new("glazed")
+    for n in ("storm", "storm.src"):
+        q = bpy.data.objects.get(n)
+        if q is not None:
+            g.objects.link(q)
+    o.light_linking.receiver_collection = g
 
 
 _rig = None
@@ -175,6 +225,16 @@ def year_at(t):
     return 0.5 - 0.5 * math.cos(2 * math.pi * (t - a) / (b - a)), s5(t, a, a + 1.0) * (1 - s5(t, b - 1.15, b))
 
 
+def _from(d):
+    """The same light, seen from the side across the hall, but come over the wall (sunp > 0) or along it (about 0) instead of over the lens."""
+    p = L.K("sunp", -9.0)
+    if p <= -9:
+        return d
+    q = d[0] / d[2] * L.K("sunq", 1.0)
+    n = math.sqrt(q * q + p * p + 1)
+    return (q / n, p / n, 1 / n)
+
+
 def sun_at(t):
     """(towards the sun, its colour, strength)"""
     if t < 98:
@@ -195,12 +255,12 @@ def sun_at(t):
             e = SUN_E * (1 - 0.05 * u)
             gold = tuple(lerp(np.array(sun_rgb(t)), np.array((1.0, 0.80, 0.55)), u))
             a, b = math.radians(az), math.radians(el)
-            return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), gold, e
+            return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), gold, e
     else:
         k = s5(t, 141.85, 151.85)            # (its edge is at the person's feet at 148.8, at their head as they press the lamp)
-        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k - 0.53 * s5(t, 150.4, 155.0))
+        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k) * (1 - s5(t, 150.2, 152.9))      # (gone before the low one stands in the door: never two)
     a, b = math.radians(az), math.radians(el)
-    return (-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)), sun_rgb(t), e
+    return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), sun_rgb(t), e
 
 
 # By night a few louvres hang open and the rest are shut: the moon comes in as a dozen
@@ -219,6 +279,9 @@ def night_blades(x):
 
 LAMP_K = np.ones(len(H.LAMPS))
 LAMP_K[-1] = 0.42        # (the one over the heap hangs close)
+
+
+WANDER = (129.85, 132.0)        # when the bands of sun go over from the sheets to the tree
 
 
 def roof_at(t, bx, sd, dark=0.0):
@@ -243,8 +306,15 @@ def roof_at(t, bx, sd, dark=0.0):
     if k > 0:
         a, b = L.K("first", (-25.9, -21.0))
         pat = np.maximum(pat, k * np.clip((np.minimum(bx - a, b - bx) + 0.76) / 1.3, 0, 1))
-    k = s5(t, 127.5, 131.0)
-    if k > 0:
+    # (Between the sheets and the tree the bands of sun go over to the right with the lens: every edge of light wanders, louvre
+    # after louvre, once "Paid online" has been read. All of them turned at once before, and for a second light came through every gap.)
+    k = s5(t, *WANDER)
+    if 0 < k < 1:
+        c = 28.5 + q * (H.ROOF - 8.6)
+        pat = np.zeros(n)
+        for a0, b0, a1, b1 in ((-53.2, -45.6, -71.3, -61.3), (-38.0, -30.4, -55.5, -50.3), (-22.8, -15.2, -34.0, -26.0), (-7.6, 0.0, -15.0, -12.6), (7.6, 30.4, -8.6, 6.0), (38.0, 45.6, 22.0, 40.0), (14.26 + c, 12.74 + c, 12.0, 15.0)):
+            pat = np.maximum(pat, gap(lerp(a0 - c, a1, k), lerp(b0 - c, b1, k)))
+    elif k >= 1:
         want = np.zeros(n)
         a, b = (year_span()[i] for i in (0, 1))
         # (The narrow one, a blade of sun on the wall beside the review, goes with the year: on the way back to the
@@ -255,7 +325,7 @@ def roof_at(t, bx, sd, dark=0.0):
         w = s5(t, a, a + 1.3) * (1 - s5(t, b - 1.3, b))
         far = SWING * (H.ROOF - 8.6)
         want = lerp(want, np.maximum(np.where((np.abs(x - 6 - far / 2) < 9) | (np.abs(x + 13.8) < 3), 0, want), np.maximum(gap(-8.6, 6.0 + far), gap(22.0, 40.0))), w)
-        pat = lerp(pat, want, k)
+        pat = want
     go = np.clip((t - (87.7 + 0.030 * np.abs(bx))) / 1.5, 0, 1)
     go = go * go * (3 - 2 * go)
     if dark > 0:
@@ -328,10 +398,15 @@ def at(t, w):
     # (With the lamps out the eye opens up: the moonlight is all there is.)
     wide = ss(t, 82.4, 85.4) * (1 - ss(t, 90.6, 92.4))
     storm = ss(t, 87.4, 88.6) * (1 - ss(t, 91.0, 92.6))
-    r.moon.data.color = tuple(np.array(L.kelvin(7800)) * (1 - dark) + np.array((0.40, 0.58, 1.0)) * dark)
-    r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide + 1.6 * storm)
-    r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide + 2.0 * storm)
-    r.mback.data.energy = 900 * moon * (1 + 1.2 * wide + 2.0 * storm)
+    # (From nine in the morning until the deck is paid for it is a pale, dusty day outside: the same thin blades, white.)
+    am = morning(t)
+    mc = np.array(L.kelvin(7800)) * (1 - am) + np.array(L.kelvin(L.K("am.k", 6200.0))) * am
+    r.moon.data.color = tuple(mc * (1 - dark) + np.array((0.40, 0.58, 1.0)) * dark)
+    r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide + 1.6 * storm) * (1 + L.K("am.sun", 1.1) * am)
+    r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide + 2.0 * storm) * (1 + L.K("am.fill", 0.9) * am)
+    r.mback.data.energy = 900 * moon * (1 + 1.2 * wide + 2.0 * storm) * (1 + L.K("am.fill", 0.9) * am)
+    for o, kel in ((r.mwall, 8600), (r.mback, 8200)):
+        o.data.color = tuple(np.array(L.kelvin(kel)) * (1 - am) + np.array(L.kelvin(6400)) * am)
     for o in (r.moon, r.mwall, r.mback):
         o.hide_render = moon < 1e-3
     k = ss(t, 29.7, 30.4) * (1 - ss(t, 31.7, 32.5))
@@ -354,17 +429,24 @@ def at(t, w):
     r.aim(r.sun, sd)
     r.sun.data.energy = e
     r.sun.data.color = warm
-    disc = 1.0 + 4.0 * year_at(t)[1]
+    disc = L.K("sunang", 0.75) + 4.0 * year_at(t)[1]
     r.sun.data.angle = math.radians(disc)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
-    r.sky.data.energy = L.K("sky", 7000.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
+    r.sky.data.energy = L.K("sky", 5400.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
+    r.sky.visible_glossy = bool(L.K("skygl", 0.0))
+    if r.panes is not None:
+        if r.panes.light_linking.receiver_collection is None:
+            glazed(r.panes)
+        k = L.K("panes", 0.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.82 * late)
+        r.panes.hide_render = k < 1e-3
+        r.panes.data.materials[0].node_tree.nodes["on"].outputs[0].default_value = k
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
-    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, L.K("bg", 1.4) * (1 - 0.45 * late), q))
+    r.sky_is(tuple(lo * (1 - am) + np.array((0.075, 0.080, 0.088)) * am), tuple(hi * (1 - am) + np.array((0.075, 0.082, 0.094)) * am), lerp(0.10, L.K("bg", 1.4) * (1 - 0.45 * late), q))
     if 88 < t < 97:
         h.fog(s5(t, 90.7, 91.9), (0.62, 0.78, 1.0), 0.012 + 0.20 * q)
     # --- the finishes ------------------------------------------------------------------------
@@ -378,7 +460,7 @@ def at(t, w):
     if e > 0.02:
         shaft.append(dict(dir=tuple(sd), rgb=warm, power=e / SUN_E * lerp(0.50, L.K("dshaft", 0.11), ss(t, 93.0, 98.0)), gate=gate(h, sd, disc)))
     if r.moon.data.energy > 0.02:
-        shaft.append(dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55)))
+        shaft.append(dict(dir=tuple(m), rgb=tuple(mc), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55)))
     ev = w.evening
     if ev.k > 0.001:
         beam = dict(dir=tuple(ev.sun_d), rgb=(1.0, 0.72, 0.42), power=0.40 * ev.sun.data.energy / 19.0, gate=ev.gate())

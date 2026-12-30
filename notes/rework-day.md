@@ -1,0 +1,61 @@
+# The person by day (D 113.6 to 131, F 143.2 to 160)
+
+Branch `farm/day`. **The seven rests at 1440, plain and with the page's words, and all on one sheet: `C:/Nerodyn/story-film/out/day/rests/`** (`dev/day/rests.py` lays them: 116.217 from trial da7, 118.300 from da6, 125.617 and 154.583
+from da4, 129.783 from da5, 121.933 and 148.200 from da3). Strips: `C:/Nerodyn/story-film/farm/da2` (all of both scenes), `da3` (what changed after it), `da4` (the arm at card and button), `da7` (the night); as sheets `out/day/da3-a.jpg`,
+`da4-b.jpg`, `da7-b.jpg`.
+
+## What happens now
+
+| seconds | |
+|---|---|
+| 117.0 to 119.0 | With the light the person walks in over the LEFT edge, up beside the tray, turns to it and lays four fingers over the upper edge of Aroha's card (118.0): "Answered 8:05am". The hand comes off as the card goes up (118.4). |
+| 123.3 to 131.0 | They walk in over the RIGHT edge under the second sheet, stand from head to foot in the picture, lay a flat hand on the Send button (125.55) and stay, looking up at the sheets. |
+| 144.5 to 150.4 | They stand at the lamp from the first picture of it, shut the laptop (148.2) and put the lamp out (150.0; the accepted gesture). |
+| 150.4 to 160.0 | The walk out as it was. |
+
+In both the hand lies the way the forearm comes from, the wrist nearly straight at the card and bent back by 36 degrees at the button, as one presses something flat.
+
+Three times the same quiet gesture; nothing else was added. All of it is `film/byday.py`; it borrows the simulated cloth of the lamp (see `person.md`, "By day"). No new data.
+
+## Seconds that look different from the film before
+
+113.6 to 131.0 (camera and person; until 117.0 Sam's tile and its rim), 142.0 to 151.4 (camera, person, laptop), 151.4 to 160.0 (the person's place to the sun: camera keys 158.6 and 160.0), 81.8 to 82.4 (one crease at the right sleeve ironed out).
+
+In the figure itself (`person.py`) two small things are new, for the card and the button only: the seat of the trousers is drawn even between the thighs (`Folds.seat`; a deep dark crease on each side of a pouch,
+which nobody saw at the lamp but the lens is 2.9 m away here); and at the card the fold on the outer side of the right elbow is ironed out, where it stood up like a lip (`Folds._ironed`, "elbow"). Every other moment of the film is the same to the last bit (`seat_same.py`).
+
+## Times
+
+- A new rest: **118.300** (frame 7098), in `film/rests.txt`.
+- `B["fill"]` of the quote 123.60 (agreed earlier). The answered foot of the card is wiped on in 0.28 s instead of 0.42, so that the tick stands at 118.3; the three pills of the sheets are filled in 0.32 s instead of 0.40, so that "Paid online" stands full at the rest 129.783.
+- **Sam goes four places on ahead at 117.9** (`SKIP` in `newline.py`; it was 114.75). With the calm camera he stood at the left edge of the picture then and turned into Liam in one frame. From 117.0 to 119.0 the whole line is above
+  the picture. So it is Sam's tile, not Liam's, that passes behind Aroha's card (rest 116.217), and at 3:12am his amber rim goes down with the hall's light to an ember (`RIM`), up again out of sight.
+- Not moved: card 118.0, send 125.55, stamps, lamp 150.0, the words and their windows.
+- The words of the three sheets stand at the UPPER LEFT again (`film/cards.py`: only `("new-ai", "beat")` is still in `LOW`). **In the player the same has to be done with these pictures: `components/story/timeline.ts`, the card
+  `new-platform` / `main`, take out `at: "low"`** (its window and its ground of 0.34 stay; that is what was measured).
+
+## Camera keys
+
+114.9 to 129.6 and 146.0 to 160.0 as looked at in da2. Two changed after it, both because of the 1.2 widths a second: 119.8 (-0.9, -7.6, 3.9) to (-1.4, 1.8, 4.1), 52 (was 1.64, now 1.02), and
+farm/line's 143.3, look-at x 11.9 and 57 degrees instead of 11.3 and 55 (was 1.24, now 1.12).
+
+## Checks
+
+| | |
+|---|---|
+| hands on things | all four fingers within 0.6 mm of the card's edge; fingers and thumb within 1 mm of the button's glass, the palm 2 mm over it, the heel on the cup's lip (`touchskin.py`, `cup.py`) |
+| her name | free from 117.9 to 118.4: the elbow is raised, or the sleeve hangs before the A (`namefree.py`) |
+| speeds | card: body 1.34 m/s, 7.6 m/s2, hand 2.7 m/s, 14 m/s2; button: hand 0.95 m/s, 4.5 m/s2; lamp: hand 0.8 m/s, 3.7 m/s2 |
+| feet | slide at most 6.4 mm, while they are outside the picture; standing 0.3 mm |
+| clearance | body 175 mm from the tray and its lip, the hand passes the lip at 88 mm, body 350 mm from the button's stalk |
+| camera, sideways | at most 1.12 picture widths a second (142 to 150.6), 1.02 (118.2 to 121.4), else under 0.55 |
+| words at the upper left | with the page's own rules and veil (`pagewords.py`): least contrast over the whole window 120.4 to 130.0: 4.8 to 1 at 1440 x 900, 4.9 at 1280 x 720, 4.9 at 1920 x 1080 (at 129.78 and at 121.0; 8 and more from 126 to 128.4); the nearest sheet 73, 74 and 116 px or more from the words until 129.8; the words go at 129.95 |
+| jolts (`tools/jolts.py`, 113 to 160) | in these seconds only Sam's change of place was in sight, and is not any more; what else it lists lies in the falling leaves (130 to 141) |
+| one of them at a time | the changes of place at 120.3 and 134.0 s are outside the picture |
+
+## Not sure of
+
+- The contrast of the words hangs on the light of the hall at dawn (`look.py`): measured on the pictures of da3. If the wall at the upper left gets darker than it is there, measure again (4.5 to 1 is the limit for the small lines).
+- The folds at the card and at the button are those of the lamp, carried over. From 2.9 m and 7 m they hold; a closer lens than now would show that the shirt does not know the card.
+- While they read the laptop (144.4 to 146.9) the head moves only 7 to 10 mm: breathing, no more.
+- At the card one sees a little of the inside of the right sleeve's end. It reads as a turned-up edge.
