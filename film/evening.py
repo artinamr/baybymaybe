@@ -276,8 +276,10 @@ class Evening:
         self.opal.outputs[0].default_value = 0.012 + 0.988 * on
         self.lampl.data.energy = 24.0 * on
         self.lampl.hide_render = on < 1e-3
-        self.pull.data.energy = 1000.0 * L.K("pull", 0.0) * on
-        self.pull.hide_render = on < 1e-3 or not L.K("pull", 0.0)
+        # (From 142 on, while the table is out of sight: before, it stands twenty metres off or more.)
+        near = L.K("pull", 0.0) * on * ss(t, 142.0, 143.0)
+        self.pull.data.energy = 1000.0 * near
+        self.pull.hide_render = near < 1e-3
         import byday as BD
 
         # (Until the day has begun it is shut.)

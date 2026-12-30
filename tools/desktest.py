@@ -23,9 +23,9 @@ A = dict(a.split("=", 1) for a in L.argv() if "=" in a)
 OUT = os.path.abspath(A["out"])
 os.makedirs(OUT, exist_ok=True)
 i, n = map(int, A.get("deal", "0/1").split("/"))
-TIMES = ((148.2, 143.4, 118.3), (146.2, 149.6, 125.6, 104.0))[i % 2]
-# own: as the film is; p5: so many kilowatts pull, for what stands on the table; q5: and for the person; ref: slowly, nothing cut off
-JOBS = [(t, v) for t in TIMES for v in ("own", "p3", "p10", "p30", "p100", "ref")] + [(t, v) for t in TIMES[:2] for v in ("pown", "q10", "q30", "pref")]
+# own: as the film is; p5: so many kilowatts pull, for what stands on the table; q5: and for the person; ref: slowly, nothing cut off (pown, pref: the person in the picture too)
+JOBS = ([(148.2, v) for v in ("own", "p3", "p10", "p30", "p100", "ref", "pown", "q3", "q10", "q30", "pref")],
+        [(t, v) for t in (149.7, 145.7) for v in ("own", "p10", "p30", "ref", "pown", "q10", "q30", "pref")])[i % 2]
 t0 = time.time()
 L.reset()
 w = WD.World()
@@ -50,7 +50,6 @@ def frame(t, person):
     P = np.stack([EV.TX + 0.47 * np.cos(a), EV.TY + 0.47 * np.sin(a), np.full(48, EV.FLOOR + 0.74)], 1)
     P = np.r_[P, [(EV.LX, EV.LY, EV.FLOOR + 1.10)]]
     if person:
-        b = w.person.act(t) if hasattr(w.person, "act") else None
         dg = bpy.context.evaluated_depsgraph_get()
         for o in w.person.c.all_objects:
             if o.type == "MESH" and not o.hide_render:
