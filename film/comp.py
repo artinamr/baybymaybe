@@ -83,69 +83,134 @@ class Cam:
         return d @ self.R.T
 
 
-def air(rgb, z, cam, lamps=(), sun=None, sigma=0.012, ambient=(0.0, 0.0, 0.0), low=8, slices=72, far=95.0, seed=0.0, wisps=0.35):
+CLOSE = 0.018 * 1.34 ** np.arange(17)       # how far from a lamp the air near it is cut: 1.8 cm, 2.4, 3.2 ... 2 m
+NEARBY = 0.9, 2.05                          # the light nearer to a lamp than this is worked out by itself, in its own window
+
+
+def _rho(P, sigma, seed, wisps):
+    """How thick the air is: thinner higher up, and never quite even."""
+    rho = sigma * (0.55 + 0.45 * np.exp(-np.maximum(P[..., 2], 0) / 9.0))
+    if wisps:
+        a = np.sin(P[..., 0] * 0.31 + 1.7 * np.sin(P[..., 2] * 0.42 + seed * 0.11) + seed * 0.17) * np.sin(P[..., 1] * 0.37 + 1.3 * np.sin(P[..., 0] * 0.23 - seed * 0.07))
+        b = np.sin(P[..., 0] * 0.83 + P[..., 2] * 0.71 - seed * 0.23 + 2.1) * np.sin(P[..., 1] * 0.77 + P[..., 2] * 0.35 + 0.6)
+        rho = rho * (1 + wisps * (0.65 * a + 0.35 * b))
+    return rho
+
+
+def _lamp(P, D, L, l, part):
+    """What one lamp sends to P and on into the lens. part: "all", "far" or "by" (close to it), which together make all."""
+    v = P - np.asarray(l["pos"], np.float32)
+    d2 = np.sum(v * v, -1) + 0.02
+    d = np.sqrt(d2)
+    c = np.sum(v * np.asarray(l.get("axis", (0, 0, -1)), np.float32), -1) / d  # straight out of the shade is 1
+    c0 = math.cos(math.radians(l.get("half", 56)))
+    g = np.clip((c - c0) / (1 - c0) * l.get("soft", 3.0), 0, 1)
+    g = g * g * (3 - 2 * g)
+    # (Light heading for the lens scatters more.)
+    cosv = np.sum(v * -D, -1) / (d * L)
+    q = l["power"] * g * (0.75 + 0.55 * np.clip(cosv, 0, 1) ** 3) / d2
+    if part != "all":
+        a = np.clip((d - NEARBY[0]) / (NEARBY[1] - NEARBY[0]), 0, 1)
+        a = a * a * (3 - 2 * a)
+        q = q * (a if part == "far" else 1 - a)
+    return q[..., None] * np.asarray(l["rgb"], np.float32)
+
+
+def _read(acc, e, zz, X, Y):
+    """The light up to every pixel's own depth: acc (cuts, ny, nx, 3) at the depths e, X and Y where the pixels stand on its grid."""
+    n, ny, nx = acc.shape[:3]
+    k0 = np.clip(np.searchsorted(e, zz.ravel(), side="right").reshape(zz.shape).astype(np.int32) - 1, 0, n - 2)
+    fk = np.clip((zz - e[k0]) / (e[k0 + 1] - e[k0]), 0, 1)[..., None].astype(np.float32)
+    x0 = np.clip(np.floor(X).astype(np.int32), 0, nx - 2)
+    y0 = np.clip(np.floor(Y).astype(np.int32), 0, ny - 2)
+    fx = np.clip(X - x0, 0, 1).astype(np.float32)[None, :, None]
+    fy = np.clip(Y - y0, 0, 1).astype(np.float32)[:, None, None]
+    x0 = np.broadcast_to(x0[None, :], zz.shape)
+    y0 = np.broadcast_to(y0[:, None], zz.shape)
+    out = 0
+    for dk, wk in ((0, 1 - fk), (1, fk)):
+        a = acc[k0 + dk, y0, x0] * (1 - fx) + acc[k0 + dk, y0, x0 + 1] * fx
+        b = acc[k0 + dk, y0 + 1, x0] * (1 - fx) + acc[k0 + dk, y0 + 1, x0 + 1] * fx
+        out = out + wk * (a * (1 - fy) + b * fy)
+    return out
+
+
+def _by(l, zz, cam, low, far, sigma, seed, wisps):
+    """
+    The light close to one lamp, on a fine grid of its own and in cuts that go with the lamp: (window, light), or None.
+    (On the hall's wide grid, in cuts that stand still, the thin top of a cone fell now into a cut, now between two, as the
+    camera came nearer: up to a third of full bright, another in every picture. tools/aircheck.py)
+    """
+    h, w = zz.shape
+    r = NEARBY[1]
+    p = (np.asarray(l["pos"], np.float32) - cam.o) @ cam.R           # in the camera's own axes: right, up, back
+    at = -float(p[2])
+    if at + r <= 0.02 or at - r >= far:
+        return None
+    x0, x1, y0, y1 = 0, w, 0, h
+    if at - r > 0.05:
+        a, b = at - r, at + r
+        X = [(p[0] + s * r) / d / cam.tx * 0.5 + 0.5 for s in (-1, 1) for d in (a, b)]
+        Y = [0.5 - (p[1] + s * r) / d / cam.ty * 0.5 for s in (-1, 1) for d in (a, b)]
+        x0, x1 = (int(np.clip(v, 0, 1) * w) // low * low for v in (min(X), max(X) + (low + 1) / w))
+        y0, y1 = (int(np.clip(v, 0, 1) * h) // low * low for v in (min(Y), max(Y) + (low + 1) / h))
+        if x1 - x0 < 2 * low or y1 - y0 < 2 * low:
+            return None
+    e = np.unique(np.clip(np.concatenate([[at - r], at - CLOSE, [at], at + CLOSE, [at + r]]), 0, far)).astype(np.float32)
+    e = e[np.concatenate([[True], np.diff(e) > 1e-3])]
+    if len(e) < 2:
+        return None
+    nx, ny = (x1 - x0) // low, (y1 - y0) // low
+    x = ((x0 + (np.arange(nx) + 0.5) * low) / w * 2 - 1) * cam.tx
+    y = -((y0 + (np.arange(ny) + 0.5) * low) / h * 2 - 1) * cam.ty
+    X, Y = np.meshgrid(x, y)
+    D = np.stack([X, Y, -np.ones_like(X)], -1).astype(np.float32) @ cam.R.T
+    L = np.linalg.norm(D, axis=-1)
+    acc = np.zeros((len(e), ny, nx, 3), np.float32)
+    for k in range(len(e) - 1):
+        P = cam.o + D * ((e[k] + e[k + 1]) / 2)
+        acc[k + 1] = acc[k] + _lamp(P, D, L, l, "by") * (_rho(P, sigma, seed, wisps) * (e[k + 1] - e[k]) * L)[..., None]
+    ys, xs = slice(y0, y0 + ny * low), slice(x0, x0 + nx * low)
+    X, Y = ((np.arange(n * low) + 0.5) / low - 0.5 for n in (nx, ny))
+    return (ys, xs), _read(acc, e, zz[ys, xs], X, Y)
+
+
+def air(rgb, z, cam, lamps=(), sun=None, sigma=0.012, ambient=(0.0, 0.0, 0.0), low=8, slices=216, far=95.0, seed=0.0, wisps=0.35, near=True):
     """
     rgb (h,w,3) linear, z (h,w) camera depth in metres.
     lamps: dicts(pos, rgb, power, half (deg, the shade's opening), soft)
     sun: dict(dir (towards the sun), rgb, power, gate(P)->0..1)
+    near: the light close to a lamp is worked out by itself (_by), and only the wide, soft rest on this grid
     """
     suns = [u for u in (sun if isinstance(sun, (list, tuple)) else [sun]) if u is not None and u["power"] > 0]
+    lamps = [l for l in lamps if l["power"] > 0]
     h, w = z.shape
     ny, nx = h // low, w // low
     D = cam.rays(nx, ny)  # (ny,nx,3)
     L = np.linalg.norm(D, axis=-1)
     # Slices packed near the lens, where parallax and lamps need them.
     e = np.linspace(0, 1, slices + 1, dtype=np.float32) ** 1.7 * far
-    m = (e[1:] + e[:-1]) / 2
-    dz = np.diff(e)
     acc = np.zeros((slices + 1, ny, nx, 3), np.float32)
     amb = np.asarray(ambient, np.float32)
     for k in range(slices):
-        P = cam.o + D * m[k]
-        rho = sigma * (0.55 + 0.45 * np.exp(-np.maximum(P[..., 2], 0) / 9.0))
-        if wisps:
-            a = np.sin(P[..., 0] * 0.31 + 1.7 * np.sin(P[..., 2] * 0.42 + seed * 0.11) + seed * 0.17) * np.sin(P[..., 1] * 0.37 + 1.3 * np.sin(P[..., 0] * 0.23 - seed * 0.07))
-            b = np.sin(P[..., 0] * 0.83 + P[..., 2] * 0.71 - seed * 0.23 + 2.1) * np.sin(P[..., 1] * 0.77 + P[..., 2] * 0.35 + 0.6)
-            rho = rho * (1 + wisps * (0.65 * a + 0.35 * b))
+        P = cam.o + D * ((e[k] + e[k + 1]) / 2)
         S = np.broadcast_to(amb, P.shape).copy()
         for l in lamps:
-            if l["power"] <= 0:
-                continue
-            v = P - np.asarray(l["pos"], np.float32)
-            d2 = np.sum(v * v, -1) + 0.02
-            d = np.sqrt(d2)
-            c = np.sum(v * np.asarray(l.get("axis", (0, 0, -1)), np.float32), -1) / d  # straight out of the shade is 1
-            c0 = math.cos(math.radians(l.get("half", 56)))
-            g = np.clip((c - c0) / (1 - c0) * l.get("soft", 3.0), 0, 1)
-            g = g * g * (3 - 2 * g)
-            # (Light heading for the lens scatters more.)
-            cosv = np.sum(v * -D, -1) / (d * L)
-            ph = 0.75 + 0.55 * np.clip(cosv, 0, 1) ** 3
-            S += (l["power"] * g * ph / d2)[..., None] * np.asarray(l["rgb"], np.float32)
+            S += _lamp(P, D, L, l, "far" if near else "all")
         for u in suns:
             g = u["gate"](P)
             cosv = np.sum(np.asarray(u["dir"], np.float32) * D, -1) / L
             ph = 0.55 + 0.9 * np.clip(cosv * 0.5 + 0.5, 0, 1) ** 4
             S += (u["power"] * g * ph)[..., None] * np.asarray(u["rgb"], np.float32)
-        acc[k + 1] = acc[k] + S * (rho * dz[k] * L)[..., None]
+        acc[k + 1] = acc[k] + S * (_rho(P, sigma, seed, wisps) * (e[k + 1] - e[k]) * L)[..., None]
     # Read it back at every pixel's own depth.
     zz = np.clip(z, 0, far * 0.999)
-    kf = (zz / far) ** (1 / 1.7) * slices
-    k0 = np.clip(kf.astype(np.int32), 0, slices - 1)
-    fk = (kf - k0)[..., None]
-    X = (np.arange(w) + 0.5) / low - 0.5
-    Y = (np.arange(h) + 0.5) / low - 0.5
-    x0 = np.clip(np.floor(X).astype(np.int32), 0, nx - 2)
-    y0 = np.clip(np.floor(Y).astype(np.int32), 0, ny - 2)
-    fx = np.clip(X - x0, 0, 1).astype(np.float32)[None, :, None]
-    fy = np.clip(Y - y0, 0, 1).astype(np.float32)[:, None, None]
-    x0 = np.broadcast_to(x0[None, :], (h, w))
-    y0 = np.broadcast_to(y0[:, None], (h, w))
-    out = 0
-    for dk, wk in ((0, 1 - fk), (1, fk)):
-        a = acc[k0 + dk, y0, x0] * (1 - fx) + acc[k0 + dk, y0, x0 + 1] * fx
-        b = acc[k0 + dk, y0 + 1, x0] * (1 - fx) + acc[k0 + dk, y0 + 1, x0 + 1] * fx
-        out = out + wk * (a * (1 - fy) + b * fy)
+    out = _read(acc, e, zz, (np.arange(w) + 0.5) / low - 0.5, (np.arange(h) + 0.5) / low - 0.5)
+    if near:
+        for l in lamps:
+            q = _by(l, zz, cam, max(1, low // 3), far, sigma, seed, wisps)
+            if q:
+                out[q[0]] += q[1]
     trans = np.exp(-sigma * 0.8 * zz)[..., None]
     return rgb * trans + out
 
