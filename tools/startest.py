@@ -69,8 +69,8 @@ def variant(v, size):
         if "was" not in m:
             m["was"] = m.cycles.emission_sampling
         how = m["was"]
-        if v == "as" and m == w.face:
-            how = "AUTO"
+        if m == w.face:
+            how = "AUTO" if v == "as" or not 38.5 < t < 59.05 else "NONE"
         if (v == "clean" and m.name.startswith("china")) or (v[:2] == "l1" and lamplist.aimless(m)):
             how = "NONE"
         if m.cycles.emission_sampling != how:
@@ -99,7 +99,7 @@ def frame(t):
     return max(0, x.min()), max(0, y.min()), min(1, x.max()), min(1, y.max())
 
 
-OWN = w.sam.light_linking.receiver_collection
+OWN = w.sam_own
 cy = sc.cycles
 for t, v, size in JOBS:
     a = time.time()

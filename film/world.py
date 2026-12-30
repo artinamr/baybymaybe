@@ -132,7 +132,8 @@ class World:
             face = M.sam_face()
             self.PR = None
         self.face = face
-        self.sam = TL.not_itself(L.obj("sam", TL.sam_mesh(face), c))
+        self.sam = L.obj("sam", TL.sam_mesh(face), c)
+        self.sam_own = TL.not_itself(self.sam)
         self.sam.rotation_mode = "QUATERNION"
 
         self.rig_works()
@@ -363,6 +364,13 @@ class World:
                 self.PR.set_sam_print(self.face, 4 - n, 0.0, float(ss(float(u[n]), 0, 1)) if n < 4 else 0.0)
         self.sam.hide_render = not on
         self.sam.location, self.sam.rotation_quaternion = p, q
+        # Between the pile and the way out of the presses it is no lamp for itself (tile.not_itself). Elsewhere the film
+        # was drawn before that was found, and nothing of it is to be seen there: so there it stays as it was.
+        own, how = (self.sam_own, "NONE") if 38.5 < t < 59.05 else (None, "AUTO")
+        if self.sam.light_linking.receiver_collection != own:
+            self.sam.light_linking.receiver_collection = own
+        if self.face.cycles.emission_sampling != how:
+            self.face.cycles.emission_sampling = how
 
     # Sam's, in the storm: when, where on the picture (0..1 across, 0..1 down), how many metres from the lens.
     SKY = np.array([

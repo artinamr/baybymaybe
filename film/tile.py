@@ -25,8 +25,9 @@ def not_itself(ob):
     c = bpy.data.collections.new(ob.name + ".itself")
     c.objects.link(ob)
     c.collection_objects[0].light_linking.link_state = "EXCLUDE"
+    c.use_fake_user = True          # (it is hung on and taken off: world.sam_pose)
     ob.light_linking.receiver_collection = c
-    return ob
+    return c
 
 
 def sam_mesh(face, name="sam", edge=None):
