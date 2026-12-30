@@ -143,7 +143,7 @@ class Lost:
         self.heap.set(pos=self.hpos, rot=self.hrot, id=self.hid, tone=self.htone, glow=np.zeros(k))
         # One stands among them: Sam's comes to lean on it.
         self.prop = L.Copies("heap.prop", TL.mesh("prop", [M.china()]), 1, self.c)
-        self.prop.set(pos=np.array([PROP[0]]), rot=np.array([PROP[1]]), id=np.array([21]), tone=np.array([0.4]), glow=np.zeros(1))
+        self.prop.set(pos=np.array([PROP[0]]), rot=np.array([PROP[1]]), id=np.array([32]), tone=np.array([0.4]), glow=np.zeros(1))
         z = np.load(os.path.join(DATA, "end.npz"))
         self.knock = (float(z["t0"]), z["loose"].astype(int), z["loose_pos"].astype(float), z["loose_rot"].astype(float)) if "loose" in z.files else None
         self.at = -1.0

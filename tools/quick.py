@@ -77,7 +77,11 @@ def new(src, out, small, at_once=2):
     os.makedirs(out, exist_ok=True)
     os.makedirs(small, exist_ok=True)
     a, b = set(os.listdir(out)), set(os.listdir(small))
-    ns = [n for n in keep.names(src) if (n + ".jpg" not in a or n + ".jpg" not in b) and os.path.exists(os.path.join(src, n + ".jxl"))]
+    def due(n):                  # there is none of it yet, or the plate has been drawn anew since
+        w, *l = (os.path.join(d, n + e) for d, e in ((src, ".jxl"), (out, ".jpg"), (small, ".jpg")))
+        return os.path.exists(w) and (n + ".jpg" not in a or n + ".jpg" not in b or min(map(os.path.getmtime, l)) < os.path.getmtime(w))
+
+    ns = [n for n in keep.names(src) if due(n)]
     # (What is being made better, and will be drawn again, does not go into the owner's folder: final/redo.txt, "from to" in pictures of 60 a second.)
     f = os.path.join(os.path.dirname(src.rstrip("/\\")), "redo.txt")
     redo = [tuple(map(int, l.split()[:2])) for l in open(f) if l[:1].isdigit()] if os.path.exists(f) else []
