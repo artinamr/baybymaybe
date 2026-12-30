@@ -372,9 +372,12 @@ Rules it keeps:
   the depth picture, sixteen steps a frame at half the size, gathered over the
   frames; clear in a quarter of a second once the hand is still). It is held off
   the words. It goes as the film starts, in a quarter of a second. Where the light
-  falls is the studio's own sum (`handlamp.py`), and was held against it; how strong
-  it is, is the page's: under half of that, its shine softened, and never more than a
-  seventh of white on top of the picture ("Quiet", below). With nobody's hand on
+  falls is the studio's own sum (`handlamp.py`), and was held against it; the rest is the
+  page's: four fifths as strong, its pool drawn in to half, its shine softened to a
+  sheen, something of the simple light under it (so it is felt at the pointer over the
+  far wall too), and never more than three tenths of white on top of the picture, come
+  to softly. It is the reader's own part in the film: felt at once when the hand moves,
+  and no glare. With nobody's hand on
   the picture it is the picture, to the last bit. A card that is too slow for it, a
   phone, a thin line: the simple lamp stays.
 - **Quiet.** Whatever the page lays over the film stays under what is noticed at
@@ -385,7 +388,8 @@ Rules it keeps:
   thread by "Scroll" runs down it five times. A label comes up only for a pointer
   that rests on something (`dom.ts` `RESTS_ON`): whoever carries the light about
   meets none. Held to numbers by `film-player.mjs quiet`: by itself the page changes
-  no square of the picture by more than 10 of 255, the lamp none by more than 34.
+  no square of the picture by more than 10 of 255; the lamp in the hand, by night, the one
+  it lights most by 40 to 60; by day and at 3:12 am there is none.
 - **It is only as sharp as the machine can draw in time**: timed once behind
   the door, and afterwards it only ever gives way downward: first the true
   light of the lamp, then the size.

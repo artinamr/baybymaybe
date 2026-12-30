@@ -876,7 +876,7 @@ const run = {
       const own = Object.fromEntries(["dust", "lamp", "give"].map((k) => [k, reel[k].bind(reel)]));
       // (The film itself stands for this, by day too: else it were two moments of it that differ.)
       reel.creep = () => 0;
-      window.__bare = (on) => { for (const k in own) reel[k] = on ? () => 0 : own[k]; };
+      window.__only = (...those) => { for (const k in own) reel[k] = those.includes(k) ? own[k] : () => 0; };
       window.__shots = {};
       window.__shot = (name) => { window.__shots[name] = player.read(0, 0, innerWidth, innerHeight); };
       // How far two are apart, as the eye weighs colours: in the mean, over the worst square of 24, at the worst point.
@@ -898,19 +898,23 @@ const run = {
     for (const P of [4.36, 8.48, 13.9, 17.98, 26.68]) {
       await page.evaluate((P) => {
         document.dispatchEvent(new PointerEvent("pointerleave")); // (the hand leaves the window)
-        window.__bare(true);
+        window.__only();
         window.__story.jump(P);
       }, P);
       await page.waitForFunction(() => { const s = window.__story.state(); return s.kind === "film" && !s.fading && Math.abs(s.shown - s.wanted) < 0.6; }, { timeout: 15000, polling: 60 });
       await sleep(2400);
-      await page.evaluate(() => { window.__shot("film"); window.__bare(false); });
+      await page.evaluate(() => { window.__shot("film"); window.__only("dust"); });
+      await sleep(1200);
+      await page.evaluate(() => { window.__shot("dust"); window.__only("dust", "lamp", "give"); });
       await sleep(2400);
       await page.evaluate(() => window.__shot("page"));
       await page.mouse.move(1000, 300);
       await page.mouse.move(1036, 292, { steps: 4 });
       await sleep(2400);
-      const [by, hand, lamp] = await page.evaluate(() => { window.__shot("hand"); return [window.__apart("film", "page"), window.__apart("film", "hand"), window.__story.state().lamp?.truth ?? 0]; });
-      ok(by[1] < 10 && by[2] < 50 && hand[1] < 34, `P ${P}: what the page adds by itself: ${say(by)} (of 255); with a hand on it${lamp > 0.5 ? " and its light" : ""}: ${say(hand)}`);
+      const [mote, by, hand, lamp] = await page.evaluate(() => { window.__shot("hand"); return [window.__apart("film", "dust")[2], window.__apart("film", "page"), window.__apart("film", "hand"), window.__story.state().lamp?.truth ?? 0]; });
+      // (By night the light in the reader`s hand is their own part in the film: to be felt at once, and without glare. By day there is none: only the room gives a little under the hand.)
+      const night = lamp > 0.5;
+      ok(by[1] < 10 && mote < 34 && (night ? hand[1] > 30 && hand[1] < 62 : hand[1] < 24), `P ${P}: what the page adds by itself: ${say(by)} (of 255; the brightest mote ${mote.toFixed(0)}); with a hand on it${night ? " and its light" : ""}: ${say(hand)}`);
     }
     ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
     await browser.close();

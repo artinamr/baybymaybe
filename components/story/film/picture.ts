@@ -96,8 +96,8 @@ type Making = { key: string; p: WebGLProgram; vs: WebGLShader; fs: WebGLShader }
 export const QUIET = {
   /** The widest the nearest thing slides under the pointer, in parts of the picture's width. */
   give: 0.0055,
-  /** The light in the hand, against that of a real lamp held there. */
-  lamp: 0.45,
+  /** The light in the hand, against that of a real lamp held there. (By night it is the reader's own part in the film: it is to be felt at once.) */
+  lamp: 0.8,
   /** The dust in the air. */
   dust: 0.5,
   /** Grain, by night (of white; by day a twentieth of it). */

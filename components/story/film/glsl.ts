@@ -570,7 +570,8 @@ vec3 lamplit(vec3 a, vec2 s, float r, float power) {
   float nl = dot(n, l), wrap = clamp(nl * 0.5 + 0.5, 0.0, 1.0);
   nl = max(nl, 0.0);
   float nh = clamp(dot(n, h), 0.0, 1.0), nv = clamp(dot(n, v), 0.08, 1.0), vh = clamp(dot(v, h), 0.0, 1.0);
-  float e = power * 1.7 * uHeld.w / (r2 + 0.35 * uHeld.w) * exp(-r2 / (uHeld.w * uLens.w));
+  // (Its pool is drawn in to half of what the studio's lamp has: one sees where the light is, and that it goes with the hand.)
+  float e = power * 1.7 * uHeld.w / (r2 + 0.35 * uHeld.w) * exp(-r2 / (uHeld.w * uLens.w * 0.5));
   float lit = nl * e;
   if (lit > 0.0005) lit *= shaded(s, z);
   // (What is white is held back, so that a name on a tile stays as easy to read under the lamp as without it.)
@@ -677,7 +678,7 @@ void main() {
 ${lit ? "    vec3 truly = lamplit(a, s, length(r) * 0.18, power);" : ""}
     float f = exp(-0.75 * dot(r, r)) + 0.16 * exp(-0.11 * dot(r, r));
     vec3 g = textureLod(uN, s, 0.0).rgb;
-    float near = mix(0.34, 1.0, smoothstep(0.03, 0.4, g.r));
+    float near = mix(0.75, 1.0, smoothstep(0.03, 0.4, g.r));
     vec3 face = normalize(vec3((0.5 - g.gb) * vec2(5.0, 5.0), 1.0));
     vec3 to = normalize(vec3(-r * 0.75, 1.0));
     float lit = mix(1.0, clamp(dot(face, to) * 1.25, 0.0, 1.5), 0.7);
@@ -686,10 +687,11 @@ ${lit ? "    vec3 truly = lamplit(a, s, length(r) * 0.18, power);" : ""}
     float k = power * f * near * lit / (1.0 + 5.0 * bright);
     l *= 1.0 + k * vec3(2.4, 2.0, 1.5);
     vec3 more = sqrt(l / (1.0 + max(0.0, dot(l, LUMA) - bright) * 0.35));
-${lit ? "    more = mix(more, truly, uTrue.w);" : ""}
-    // (And never more than so much on top of what the film shows there: a light that is felt, not one that is looked at.)
+${lit ? "    // (Something of the simple light stays under the true one: so it is felt at the pointer wherever that is, over the far wall too.)\n    more = a + (more - a) * (1.0 - 0.15 * uTrue.w) + (truly - a) * uTrue.w;" : ""}
+    // (And never more than so much on top of what the film shows there, come to softly: a light that is felt at once, and never glares.)
     more = max(more - a, 0.0);
-    a += more / (1.0 + max(more.r, max(more.g, more.b)) / 0.15);
+    float much = max(more.r, max(more.g, more.b)) / 0.3 + 1e-4;
+    a += more * (1.0 - exp(-much)) / much;
   }
 
   a = mix(a, uPaper.rgb, uPaper.a);

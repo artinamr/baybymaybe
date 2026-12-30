@@ -5,7 +5,7 @@ import fs from "node:fs";
 const [, , base, list, tag, spots = "0.62,0.52"] = process.argv;
 const Ps = list.split(",").map(Number);
 const hands = spots.split(";").map((s) => s.split(",").map(Number));
-const [w, h] = [1440, 810];
+const [w, h] = (process.env.SIZE ?? "1440,810").split(",").map(Number);
 const { b, p } = await open({ w, h, dpr: 1 });
 const errs = [];
 p.on("pageerror", (e) => errs.push(String(e)));
