@@ -1,9 +1,9 @@
 {
- "id": "d3",
- "shards": 7,
+ "id": "da8",
+ "shards": 6,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 door=0:65",
+ "args": "table=film/day.txt",
  "most": 3
 }
