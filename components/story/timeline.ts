@@ -93,7 +93,7 @@ export const CARDS: Card[] = [
   // (At the lower left: up there the names go by. Gone before the tray it talks about comes past.)
   { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.15, at: "low" },
   // (It goes as soon as it has been read: the booking sheet comes under its last word.)
-  { id: "new-platform", part: "main", in: 21.87, out: 23.61, ground: 0.34, at: "low" },
+  { id: "new-platform", part: "main", in: 21.87, out: 23.61, ground: 0.34 },
   // (Between the two a year goes by in the tree, and nothing is said.)
   { id: "new-followup", part: "main", in: 23.97, out: 24.48, ground: 0.12 },
   { id: "new-followup", part: "beat", in: 25.28, out: 25.63, ground: 0.12 },

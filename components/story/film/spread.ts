@@ -57,6 +57,24 @@ export function taken(a: Uint8Array): number | null {
 }
 
 /**
+ * A browser that makes red, green and blue of a picture by itself, before it hands it over (Firefox 162 on Windows), counts
+ * with small whole numbers, and the one for blue doesn't fit: it takes 2 where 2.11 would be right. So the film's violet
+ * comes a little grey, lamplight a little cold, and things seem to go less far across than they do. How much it is, a
+ * picture made by hand tells (`TRY`: its two halves, light and blueness as the film has them); what `blue` they came out
+ * with gives what puts it right: that much of how blue a pixel is comes on top.
+ */
+export const TRY = [
+  [92, 202],
+  [180, 60],
+] as const;
+export function weak(blue: readonly [number, number]): number {
+  const [a, b] = TRY.map(([y, u], i) => [blue[i] - ((y - 16) * 255) / 219, ((u - 128) * 255) / 224]);
+  const has = (a[0] - b[0]) / (a[1] - b[1]);
+  // (Anything else than a little too weak is something else.)
+  return has > 1.6 && has < 1.83 ? (1.8556 - has) / (0.9278 * has + 0.13396) : 0;
+}
+
+/**
  * `a`: RGBA, `w` pixels across, rows from an even one on. Across and down, what makes the film's own colours out of the
  * pixels (none: there isn't enough colour in these rows to tell).
  */

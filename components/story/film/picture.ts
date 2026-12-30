@@ -1,7 +1,7 @@
 import type { FilmDoc, LampDoc, Layout } from "./reel";
 import { CAST, DUST_F, DUST_V, EASE, FROM_SHEET, FROM_STILL, FULL, GLOW, KEEP, MEET, MOVE, NEAR, SHOW, SLIDE, SOFTEN, SURFACE, TO_COLOUR, TO_DEPTH, TO_LIGHT, TO_MOVE, TO_NEAR, WIDEN } from "./glsl";
 import { MOTE_FLOATS, type Motes } from "./motes";
-import { MEAN, OFF, spread, taken } from "./spread";
+import { MEAN, OFF, spread, taken, TRY, weak } from "./spread";
 
 /**
  * THE PICTURE, on the graphics card: decoded frames go into its textures
@@ -632,11 +632,36 @@ export class Picture {
     if (this.gone) return;
     const gl = this.gl;
     if (film) this.suit(to, film);
+    // Its colours were made by the browser already: does it make them as it should?
+    const made = film && !(from instanceof HTMLVideoElement) && /^(RGB|BGR)/.test(from.format ?? "");
+    if (made) this.weak ??= this.tried();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.src);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, from as unknown as TexImageSource);
     if (film) this.learn(film);
-    this.split(to, "", [this.src], film);
+    this.split(to, "", [this.src], film, 1, false, made ? this.weak! : 0);
+  }
+  private weak: number | null = null;
+  /** A picture made by hand goes the same way (spread.ts `weak`). */
+  private tried() {
+    const gl = this.gl;
+    const n = 64;
+    const data = new Uint8Array(n * n * 1.5).fill(128);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) data[y * n + x] = TRY[x < n / 2 ? 0 : 1][0];
+    for (let y = 0; y < n / 2; y++) for (let x = 0; x < n / 2; x++) data[n * n + (y * n) / 2 + x] = TRY[x < n / 4 ? 0 : 1][1];
+    let f: VideoFrame | null = null;
+    try {
+      f = new VideoFrame(data, { format: "I420", codedWidth: n, codedHeight: n, timestamp: 0, colorSpace: { primaries: "bt709", transfer: "bt709", matrix: "bt709", fullRange: false } });
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.src);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, f);
+      const px = this.peek(0, n / 2, n, 1);
+      return weak([px[4 * 12 + 2], px[4 * 52 + 2]]);
+    } catch {
+      return 0;
+    } finally {
+      f?.close();
+    }
   }
 
   /**
@@ -698,7 +723,7 @@ export class Picture {
     this.split(to, "P", this.planeTex.t, film, bytes, full);
   }
 
-  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: Layout | null, bytes = 1, full = false) {
+  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: Layout | null, bytes = 1, full = false, weak = 0) {
     const gl = this.gl;
     const [W, H] = film ? film.size : [to.w, to.h];
     const kx = film ? W / film.coded[0] : 1;
@@ -711,6 +736,7 @@ export class Picture {
       const u = this.use(key + x);
       this.bind(0, from[0], u.uSrc);
       if (u.uMend) gl.uniform4f(u.uMend, 1 + lost, OFF[0] * lost, OFF[1] * lost, OFF[2] * lost);
+      if (u.uWeak) gl.uniform1f(u.uWeak, weak);
       if (u.uAcross) gl.uniform4f(u.uAcross, ...across);
       if (u.uDown) gl.uniform4f(u.uDown, ...down);
       if (from.length > 1) {

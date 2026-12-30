@@ -41,7 +41,12 @@ float scatter(vec2 p) { return (fract(52.9829189 * fract(dot(p, vec2(0.06711056,
 #else
 // What the way here has taken off a ten-bit picture, given back; and how it has spread each of the film's colours over the pixels round it, undone (spread.ts).
 uniform vec4 uMend, uAcross, uDown;
-vec3 whole(vec4 c) { return c.rgb * uMend.x + uMend.yzw; }
+uniform float uWeak;
+vec3 whole(vec4 c) {
+  vec3 a = c.rgb * uMend.x + uMend.yzw;
+  a.b += uWeak * (a.b - dot(a, vec3(0.2126, 0.7152, 0.0722)));
+  return a;
+}
 float lightAt(ivec2 p) { return dot(whole(texelFetch(uSrc, p, 0)), vec3(0.2126, 0.7152, 0.0722)); }
 vec2 colourOf(vec3 a) {
   float y = dot(a, vec3(0.2126, 0.7152, 0.0722));

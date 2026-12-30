@@ -442,7 +442,9 @@ html[data-st="nofilm"] .st-hud,
 html[data-st="read"] :is(.st-cards, .st-ground),
 html[data-st="nofilm"] :is(.st-cards, .st-ground),
 html[data-st="read"] .st-count,
-html[data-st="nofilm"] .st-count {
+html[data-st="nofilm"] .st-count,
+html[data-st="read"] .st-sound,
+html[data-st="nofilm"] .st-sound {
   display: none;
 }
 .st-track {

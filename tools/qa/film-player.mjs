@@ -1156,9 +1156,14 @@ const run = {
       for (const P of [4.28, 9.58, 21.36]) {
         await page.evaluate((P) => window.__story.jump(P), P);
         await sleep(4200);
-        out.push(await page.evaluate(async () => [await window.__seen(), window.__story.state().wanted]));
+        // (The stand-in has its number written on it. The real film hasn't: there it is what the player says.)
+        out.push(await page.evaluate(async () => {
+          const n = await window.__seen();
+          const { shown, wanted } = window.__story.state();
+          return [n < 0 ? +shown.toFixed(1) : n, wanted];
+        }));
       }
-      const off = out.map(([n, w]) => (n < 0 ? 0 : Math.abs(n - w)));
+      const off = out.map(([n, w]) => Math.abs(n - w));
       ok(Math.max(...off) <= 3, `the video alone: within ${Math.max(...off).toFixed(1)} frames after a leap (${out.map(([n, w]) => `${n} for ${w.toFixed(0)}`).join(", ")})`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
@@ -1200,15 +1205,19 @@ const run = {
       for (let i = 0; i < 12; i++) {
         await page.evaluate(() => {
           const [d, o] = window.__decs.at(-1);
+          // (The player may have put it away itself.)
+          if (d.state === "closed") return;
+          window.__taken = (window.__taken ?? 0) + 1;
           d.close();
           o.error(new DOMException("Codec reclaimed due to inactivity.", "QuotaExceededError"));
         });
         await sleep(120);
       }
+      const taken = await page.evaluate(() => window.__taken);
       await page.evaluate(() => window.__story.jump(9.58));
       await sleep(1500);
       const s = await page.evaluate(() => window.__story.state());
-      ok(s.codec === was && s.kind === "film" && Math.abs(s.shown - s.wanted) < 1, `the decoder taken back twelve times: ${was}, then ${s.codec}, ${Math.abs(s.shown - s.wanted).toFixed(2)} of a frame off`);
+      ok(taken > 0 && s.codec === was && s.kind === "film" && Math.abs(s.shown - s.wanted) < 1, `the decoder taken back ${taken} times: ${was}, then ${s.codec}, ${Math.abs(s.shown - s.wanted).toFixed(2)} of a frame off`);
       ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
       await browser.close();
     }

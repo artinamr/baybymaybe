@@ -15,7 +15,7 @@ const { Curve, road } = await film("film/curve");
 const { Reel } = await film("film/reel");
 const { STRAIGHT, Sway } = await film("film/sway");
 const { COUNTS, SECONDS, at, at: putAt, minuteAt } = await film("film/script");
-const { MEAN, spread } = await film("film/spread");
+const { MEAN, spread, TRY, weak } = await film("film/spread");
 const { Tally, follow, keptAt, lostAt, unreadAt } = await film("film/tally");
 const { Beat, Ride } = await film("film/ride");
 const { CARDS, ENDS, FACT_DELAY, FILM_LEN, LETS_GO, LET_GO, RESTS, SPANS, byNight, cardOn, dwellAt, played, said, secondsAt, travelDuration } = await film("timeline");
@@ -597,6 +597,17 @@ if (doc) {
   }
   ok(said.every((s) => s[1]), `colours the browser has spread over their neighbours are found out and put back: ${said.map((s) => s[2]).join("; ")}`);
   ok(spread(new Uint8Array(W * H * 4).fill(90), W, H) === null, "...and where there is no colour it says so");
+
+  // A browser whose blue is too weak, as Firefox's is (2 for 2.112, cut off to whole numbers): found out and put right.
+  const through = (y, u, v, k) => [1.164 * (y - 16) + 1.793 * (v - 128), 1.164 * (y - 16) - 0.213 * (u - 128) - 0.533 * (v - 128), 1.164 * (y - 16) + k * (u - 128)];
+  const blue = (k) => TRY.map(([y, u]) => Math.floor(through(y, u, 128, k)[2]));
+  const by = weak(blue(2));
+  let most = 0;
+  for (const [y, u, v] of [[92, 202, 131], [128, 90, 150], [200, 118, 134], [60, 150, 120]]) {
+    const [r, g, b] = through(y, u, v, 2);
+    most = Math.max(most, Math.abs(b + by * (b - (0.2126 * r + 0.7152 * g + 0.0722 * b)) - through(y, u, v, 2.112)[2]));
+  }
+  ok(by > 0 && most < 0.6 && weak(blue(2.112)) === 0 && weak([0, 255]) === 0, `a blue made too weakly is put right to ${most.toFixed(2)} of 255; one that is right, or quite another, is left alone`);
 }
 
 /* ---- "Let go of the wheel." ---- */
