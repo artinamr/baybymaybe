@@ -281,6 +281,9 @@ LAMP_K = np.ones(len(H.LAMPS))
 LAMP_K[-1] = 0.42        # (the one over the heap hangs close)
 
 
+WANDER = (129.85, 132.0)        # when the bands of sun go over from the sheets to the tree
+
+
 def roof_at(t, bx, sd, dark=0.0):
     """How far each louvre is turned, in degrees: 0 shut; `edge` is on edge to the sun, wide open."""
     n = len(bx)
@@ -303,8 +306,15 @@ def roof_at(t, bx, sd, dark=0.0):
     if k > 0:
         a, b = L.K("first", (-25.9, -21.0))
         pat = np.maximum(pat, k * np.clip((np.minimum(bx - a, b - bx) + 0.76) / 1.3, 0, 1))
-    k = s5(t, 127.5, 131.0)
-    if k > 0:
+    # (Between the sheets and the tree the bands of sun go over to the right with the lens: every edge of light wanders, louvre
+    # after louvre, once "Paid online" has been read. All of them turned at once before, and for a second light came through every gap.)
+    k = s5(t, *WANDER)
+    if 0 < k < 1:
+        c = 28.5 + q * (H.ROOF - 8.6)
+        pat = np.zeros(n)
+        for a0, b0, a1, b1 in ((-53.2, -45.6, -71.3, -61.3), (-38.0, -30.4, -55.5, -50.3), (-22.8, -15.2, -34.0, -26.0), (-7.6, 0.0, -15.0, -12.6), (7.6, 30.4, -8.6, 6.0), (38.0, 45.6, 22.0, 40.0), (14.26 + c, 12.74 + c, 12.0, 15.0)):
+            pat = np.maximum(pat, gap(lerp(a0 - c, a1, k), lerp(b0 - c, b1, k)))
+    elif k >= 1:
         want = np.zeros(n)
         a, b = (year_span()[i] for i in (0, 1))
         # (The narrow one, a blade of sun on the wall beside the review, goes with the year: on the way back to the
@@ -315,7 +325,7 @@ def roof_at(t, bx, sd, dark=0.0):
         w = s5(t, a, a + 1.3) * (1 - s5(t, b - 1.3, b))
         far = SWING * (H.ROOF - 8.6)
         want = lerp(want, np.maximum(np.where((np.abs(x - 6 - far / 2) < 9) | (np.abs(x + 13.8) < 3), 0, want), np.maximum(gap(-8.6, 6.0 + far), gap(22.0, 40.0))), w)
-        pat = lerp(pat, want, k)
+        pat = want
     go = np.clip((t - (87.7 + 0.030 * np.abs(bx))) / 1.5, 0, 1)
     go = go * go * (3 - 2 * go)
     if dark > 0:

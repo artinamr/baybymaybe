@@ -2,6 +2,8 @@
 
 The owner looked at finished pictures one by one: "some of the images I preview aren't nice at all". They are right about the white half. A fresh juror who saw only the film gave idea 8.5, picture 8, movement 6.5, storytelling 7: "the night dramatises, the day demonstrates. The white half has no person in it. Put him in it, close, with something to do." Only a tenth of the film is drawn, so now is the time. The final drawing is stopped until this is in.
 
+**THE OWNER'S RULE OF 30 DEC, 13:47, STANDS OVER EVERYTHING BELOW:** they compared old and new and said "the old one is much much better in some" and "something in the middle is best. so we have a bit more detail like the new one but not everything is trying to get attention and not everything is oiled up and it mostly subtle like last one. that would be perfection". It is meant for the LIGHT half (from 88 s on); the dark half is ours to judge. So in the light half: calm, simple, warm, crisp; satin, never wet; ONE thing in every picture draws the eye; the camera is quiet at every rest (things square and whole, words readable); no effect that does not say something. Where a wish below asks for more than that, the rule wins.
+
 What stays: the story, the words, the direction (black hall, storm, white hall), the storm 87.5 to 98, through the button 103 to 105, the night in the tray 33.7 to 39.5, the walk out.
 
 ## Rules for everybody
