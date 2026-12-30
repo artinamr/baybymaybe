@@ -88,7 +88,7 @@ class Rig:
             o.visible_camera = False
             o.visible_glossy = False
         self.panes = None
-        if L.K("panes", 5.0) > 0:
+        if L.K("panes", 0.0) > 0:
             self.panes = panes(c)
         self.world()
 
@@ -419,18 +419,18 @@ def at(t, w):
     r.aim(r.sun, sd)
     r.sun.data.energy = e
     r.sun.data.color = warm
-    disc = L.K("sunang", 0.5) + 4.0 * year_at(t)[1]
+    disc = L.K("sunang", 0.75) + 4.0 * year_at(t)[1]
     r.sun.data.angle = math.radians(disc)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
-    r.sky.data.energy = L.K("sky", 3500.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
+    r.sky.data.energy = L.K("sky", 5400.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     r.sky.visible_glossy = bool(L.K("skygl", 0.0))
     if r.panes is not None:
         if r.panes.light_linking.receiver_collection is None:
             glazed(r.panes)
-        k = L.K("panes", 5.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.82 * late)
+        k = L.K("panes", 0.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.82 * late)
         r.panes.hide_render = k < 1e-3
         r.panes.data.materials[0].node_tree.nodes["on"].outputs[0].default_value = k
     q = day * (1 - dark)

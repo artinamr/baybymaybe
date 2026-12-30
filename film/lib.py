@@ -836,6 +836,27 @@ class Mat:
     def surface(self, sh):
         self.nt.links.new(sh, self.out.inputs["Surface"])
 
+    def fast(self, full, color, emit=None, emit_strength=None):
+        """
+        The same surface, quicker: light that has been scattered once already sees no grain, no glaze and no small print, only one plain colour
+        (Cycles gives it nothing else anyway: no caustics). What the lens sees, straight or in a reflection, stays the full finish.
+        """
+        if not K("fast", 1.0):
+            return full
+        d, x, lp = self.node("ShaderNodeBsdfDiffuse"), self.node("ShaderNodeMixShader"), self.node("ShaderNodeLightPath")
+        self.put(d.inputs["Color"], color)
+        plain = d
+        if emit is not None:
+            e, plain = self.node("ShaderNodeEmission"), self.node("ShaderNodeAddShader")
+            self.put(e.inputs["Color"], emit)
+            self.put(e.inputs["Strength"], emit_strength)
+            self.nt.links.new(d.outputs[0], plain.inputs[0])
+            self.nt.links.new(e.outputs[0], plain.inputs[1])
+        self.nt.links.new(lp.outputs["Is Diffuse Ray"], x.inputs[0])
+        self.nt.links.new(full.outputs[0], x.inputs[1])
+        self.nt.links.new(plain.outputs[0], x.inputs[2])
+        return x
+
     def done(self):
         return self.m
 

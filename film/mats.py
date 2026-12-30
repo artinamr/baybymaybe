@@ -29,6 +29,7 @@ def scan(m, name, scale, normal=1.0, vec=None, box=True, hue=None):
 # --------------------------------------------------------------------------
 TURN = []          # materials with a night and a day in them
 SHED = []          # the tiles' dust: a value in each china
+GLAZED = []        # the tiles with their quicker finish for the day
 
 
 def _turn(m, night, day):
@@ -60,20 +61,31 @@ def _turn(m, night, day):
         m.put(h.inputs["Saturation"], L.K("wood.sat", 0.80))
         m.put(h.inputs["Value"], m.mul(L.K("wood.val", 1.0), m.ramp(m.noise(0.9, 3, 0.6, vec=m.scaled(at.outputs[0], (0.22, 3.0, 1.0))), 0.82, 1.16, 0.3, 0.7)))
         m.put(h.inputs["Color"], sc)
-        d = m.bsdf(h.outputs[0], m.ramp(r, 0.34, 0.62), normal=nn, spec=0.45)
+        lime, pale, c = day.get("lime", 0.0), (0.800, 0.770, 0.722), h.outputs[0]
+        if lime:
+            # (Washed with lime: a pale board, and the grain only just there.)
+            g = m.node("ShaderNodeHueSaturation")
+            m.put(g.inputs["Saturation"], 0.62)
+            m.put(g.inputs["Color"], c)
+            c = m.mix(lime, g.outputs[0], pale)
+        d = m.bsdf(c, m.ramp(r, 0.34 + 0.12 * lime, 0.62 + 0.12 * lime), normal=nn, spec=0.45)
+        mean = tuple(L.K("wood.val", 1.0) * q for q in (0.418, 0.183, 0.087))      # (the scan's own average, less strong by a fifth)
+        mean = tuple(q * (1 - lime) + p * lime for q, p in zip(mean, pale))
     elif day.get("scan"):
         sc, r, nn = scan(m, day["scan"], day.get("scale", 0.16), 0.5)
         c = m.mix(0.82, sc, c)
         d = m.bsdf(c, m.ramp(r, 0.55, 0.9), normal=nn, spec=0.35)
+        mean = tuple(0.18 * q + 0.82 * 0.965 * k_ for q, k_ in zip((0.267, 0.256, 0.245), col))
     else:
         r = day.get("rough", 0.42)
         d = m.bsdf(c, m.ramp(m.noise(1.3, 6, 0.6), r - 0.05, r + 0.10), normal=m.bump(m.noise(70, 3), 0.05, 0.001), spec=0.45)
+        mean = tuple(0.965 * q for q in col)
     mx = m.node("ShaderNodeMixShader")
     m.put(mx.inputs[0], k)
     m.nt.links.new(night.outputs[0], mx.inputs[1])
     m.nt.links.new(d.outputs[0], mx.inputs[2])
     m.surface(night.outputs[0])
-    TURN.append(dict(m=m, v=v, night=night, day=d, mix=mx, now="night"))
+    TURN.append(dict(m=m, v=v, night=night, day=m.fast(d, mean), mix=mx, now="night"))
 
 
 def turn(k):
@@ -90,10 +102,16 @@ def shed(k):
     """0..1: the dust comes off the tiles, and the clay under it is white."""
     for v in SHED:
         v.outputs[0].default_value = float(k)
+    for e in GLAZED:
+        want = "day" if k >= 1 else "night"
+        if want != e["now"]:
+            e["m"].surface(e[want].outputs[0])
+            e["now"] = want
 
 
 WHITE = dict(color=(0.79, 0.785, 0.765), rough=0.40)
 TIMBER = dict(timber="japanese_cedar_planks")
+LIMED = dict(TIMBER, upright=True, lime=L.K("door.lime", 0.82))
 
 
 @lru_cache(None)
@@ -101,7 +119,7 @@ def bed():
     """What the new tiles are set in: white, dry."""
     m = L.Mat("bed")
     n = m.noise(1.1, 5)
-    k = L.K("bed.k", 0.68)
+    k = L.K("bed.k", 0.84)
     m.bsdf(m.mix(n, tuple(k * v for v in (0.72, 0.715, 0.70)), tuple(k * v for v in (0.80, 0.795, 0.78))), 0.75, spec=0.2)
     return m.done()
 
@@ -136,7 +154,7 @@ def lacquer(name="lacquer", color=(0.0055, 0.0058, 0.0072), wear=0.22, dust=0.22
     r = m.mixf(e, r, 0.42)
     r = m.mixf(d, r, 0.72)
     b = m.bsdf(c, r, m.mul(e, 0.85), normal=m.bump(fine, 0.035, 0.004), spec=0.5, coat=m.sub(0.7, m.mul(m.math("MAXIMUM", d, e), 0.7)), coat_rough=0.07)
-    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else TIMBER if day == "timber" else dict(TIMBER, upright=True) if day == "upright" else WHITE) if day else None)
+    _turn(m, b, (dict(color=day, rough=0.36) if isinstance(day, tuple) else TIMBER if day == "timber" else dict(TIMBER, upright=True) if day == "upright" else LIMED if day == "limed" else WHITE) if day else None)
     return m.done()
 
 
@@ -219,7 +237,7 @@ def plate(name="plate", scale=0.3, dark=0.78, day=None):
     e = edges(m, 0.5)
     c = m.mix(dark, c, (0.012, 0.0125, 0.0145))
     b = m.bsdf(m.mix(e, c, (0.150, 0.143, 0.136)), m.ramp(r, 0.30, 0.66), 0.35, normal=n)
-    _turn(m, b, dict(TIMBER, upright=True) if day == "upright" else WHITE if day else None)
+    _turn(m, b, dict(TIMBER, upright=True) if day == "upright" else LIMED if day == "limed" else WHITE if day else None)
     return m.done()
 
 
@@ -263,6 +281,12 @@ def floor(name="floor"):
 INK = (0.012, 0.011, 0.012)
 
 
+def _white(m, v):
+    """Which white a tile is by day, by its tone."""
+    lo, md, hi = L.K("tile.lo", (0.728, 0.710, 0.676)), L.K("tile.md", (0.776, 0.759, 0.722)), L.K("tile.hi", (0.814, 0.800, 0.768))
+    return m.mix(m.ramp(v, 0, 1, 0.36, 0.98), m.mix(m.ramp(v, 0, 1, 0.02, 0.36), lo, md), hi)
+
+
 def _china(m, fresh=0.0):
     """
     Ivory porcelain: a soft body under a clear glaze that ripples a little.
@@ -277,10 +301,7 @@ def _china(m, fresh=0.0):
     SHED.append(m.shed)
     # By day each is its own white, by a little: what a wall of handmade tiles has, and a painted one has not. (More than a little, and it is a chequerboard.)
     v = m.add(tone, m.mul(m.sub(n, 0.5), 0.35))
-    lo, md, hi = L.K("tile.lo", (0.700, 0.682, 0.650)), L.K("tile.md", (0.772, 0.756, 0.722)), L.K("tile.hi", (0.826, 0.814, 0.784))
-    day = m.mix(m.ramp(v, 0, 1, 0.02, 0.36), lo, md)
-    day = m.mix(m.ramp(v, 0, 1, 0.36, 0.98), day, hi)
-    warm = m.mix(m.shed.outputs[0], warm, day)
+    warm = m.mix(m.shed.outputs[0], warm, _white(m, v))
     ripple = m.add(m.noise(5.5, 2, 0.5), m.mul(m.noise(60, 3, 0.6), 0.05))
     glaze = m.bump(ripple, L.K("tile.ripple", 0.10), 0.012)
     # No two of them lie quite the same: the light runs over them in pieces.
@@ -290,7 +311,7 @@ def _china(m, fresh=0.0):
     m.put(off.inputs[0], wn.outputs["Color"])
     m.put(off.inputs[1], (0.5, 0.5, 0.5))
     m.put(sc.inputs[0], off.outputs[0])
-    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.08)))
+    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.034)))
     m.put(ad.inputs[0], glaze)
     m.put(ad.inputs[1], sc.outputs[0])
     nz = m.node("ShaderNodeVectorMath", operation="NORMALIZE")
@@ -332,8 +353,10 @@ def china(name="china", cols=8, rows=8, old=0.28):
     c = m.mix(m.mul(chip, 0.7), c, (0.62, 0.52, 0.41))
     c = m.mix(m.mul(grime, 0.6), c, (0.30, 0.265, 0.22))
     d = m.shed.outputs[0]
-    m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 1.0)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.04)), coat_normal=gl, coat_ior=m.mixf(d, 1.5, L.K("tile.cior", 1.6)),
+    b = m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 0.50)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.12)), coat_normal=gl, coat_ior=m.mixf(d, 1.5, L.K("tile.cior", 1.5)),
            normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=(1.0, 0.86, 0.66), emit_strength=m.attr("glow"))
+    GLAZED.append(dict(m=m, night=b, day=m.fast(b, _white(m, m.attr("tone")), (1.0, 0.86, 0.66), m.attr("glow")), now="night"))
+    m.surface(b.outputs[0])
     return m.done()
 
 
