@@ -58,6 +58,9 @@ if A.get("set") == "7":        # the light half with the short list (l1: without
 if A.get("set") == "8":        # the desk lamp and the open door: the film's own list (l0), the short one (l1), the short one with another cut-off for direct light (@) or with a weight of so many kilowatts (b), and slowly (ref)
     JOBS = [(q, v, 960 if v == "ref" else 1440) for v in ("l1", "l0", "ref", "l1b20", "l1@15", "l1b8", "l1b60", "l1@50", "l1@0") for q in (148.2, 154.6)]
     WHOLE = {}
+if A.get("set") == "9":        # the dark half with the short list: as it is to be drawn, slowly without any cut-off, and with the cut-off for direct light at 30
+    JOBS = [(q, v, 960 if v == "ref" else 1440) for v in ("l1", "ref", "l1@30") for q in (4.0, 13.0, 33.0, 43.0, 59.0, 64.5, 74.0, 88.4)]
+    WHOLE = {}
 i, n = map(int, A.get("deal", "0/1").split("/"))
 JOBS = JOBS[i::n]
 t0 = time.time()
@@ -147,8 +150,8 @@ for t, v, size in JOBS:
     cy.sample_clamp_direct = 0.0 if v[:4] == "slow" or v == "ref" else 12.0 - 7.0 * w.grade.get("clean", 0.0)       # (as shot.py has it)
     if cut:
         cy.sample_clamp_direct = float(cut)
-    cy.sample_clamp_indirect = 0.0 if v == "ref" and A.get("set") == "8" else 6.0
-    cy.samples, cy.adaptive_threshold = (220, 0.003) if v == "ref" and A.get("set") == "8" else (160, 0.004) if v[:4] == "slow" else (120, 0.005) if v == "ref" else (14, 0.03)
+    cy.sample_clamp_indirect = 0.0 if v == "ref" and A.get("set") in ("8", "9") else 6.0
+    cy.samples, cy.adaptive_threshold = (220, 0.003) if v == "ref" and A.get("set") in ("8", "9") else (160, 0.004) if v[:4] == "slow" else (120, 0.005) if v == "ref" else (14, 0.03)
     name = f"{int(round(t * 1000)):06d}_{v}" + ("c" + cut if cut else "")
     r.filepath = os.path.join(OUT, name + ".exr")
     bpy.ops.render.render(write_still=True)
