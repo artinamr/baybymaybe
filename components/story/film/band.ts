@@ -85,7 +85,7 @@ const odd = (k: number, i: number) => {
  * begins a little before its moment or after it (in so many seconds), and lies up to three cents beside its note; but never
  * more than a quarter of a hertz, so that two on the same note, or an octave apart, don't beat quicker than once a second.
  */
-export const PEOPLE = new Set<Inst>(["violin", "viola", "cello", "violins", "violas", "cellos", "bass", "solo", "horn", "flute"]);
+const PEOPLE = new Set<Inst>(["violin", "viola", "cello", "violins", "violas", "cellos", "bass", "solo", "horn", "flute"]);
 const TOGETHER = 0.03;
 const beside = (n: number, k: number) => (2 * odd(k, 5) - 1) * Math.min(3, 420 / hz(n));
 /**
@@ -166,8 +166,6 @@ export type Way = {
   arc?: readonly (readonly [number, number])[];
   /** It comes out of the note before it, on the same bow: so many half-tones up, or down. */
   slur?: number;
-  /** So many cents over its note (or under it): where a singer would have it. */
-  cents?: number;
   /** Played so many times as fast. */
   rate?: number;
   /** How much it matters: the least is left out first when there is too much at once. */
@@ -367,7 +365,7 @@ export class Band {
     const was = this.had.get(key);
     const [clip, rate] = Band.pick(inst, n, was && Math.abs(when - was[1]) < SAME ? was[0] : "");
     if (TURNS[inst]) this.had.set(key, [clip, when]);
-    const cents = (way.cents ?? 0) + (way.day && way.k && PEOPLE.has(inst) ? beside(n, way.k) : 0);
+    const cents = way.day && way.k && PEOPLE.has(inst) ? beside(n, way.k) : 0;
     return this.play(clip, when, v, { ...way, rate: rate * (way.rate ?? 1) * Math.pow(2, cents / 1200) }, n, inst);
   }
   /** Who plays it: whoever is asked, or, as long as their recordings aren't there, somebody else. */

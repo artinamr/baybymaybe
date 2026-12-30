@@ -1,4 +1,4 @@
-import { PEOPLE, type Inst, type Way } from "./band";
+import type { Inst, Way } from "./band";
 import { HOURS, LAMPS_ON, BOARD_WAKES, SECONDS as S } from "./script";
 
 /**
@@ -465,13 +465,6 @@ export type Part = {
 const sings = (what: Inst, beat: number, notes: string, beats: number, v: number, way: Partial<Note> = {}): Note[] => line(what, beat, beats, notes, v, { hold: beats, out: 0.5, much: 5, swell: beats > 0.8 ? 0.14 : 0, ...way });
 /** A tune goes up with more voice, and comes down with less (its middle: B4). */
 const tune = (notes: Note[], middle = 71): Note[] => notes.map((n) => ({ ...n, v: n.v * Math.pow(2, (n.n! - middle) / 30) }));
-/**
- * Where somebody sings a tune, all that is bowed or blown has its notes where a singer in D would have them, not where a
- * piano has (cents, by their place over C): halfway to a row of pure fifths, so what leads upward lies a little higher. All
- * of it: one alone would rub on the others.
- */
-const SUNG: Partial<Record<number, number>> = { 1: 5, 4: 2, 6: 4, 7: -1, 9: 1, 11: 3 };
-const sung = (bars: Note[][]): Note[][] => bars.map((b) => b.map((n) => (PEOPLE.has(n.what as Inst) ? { ...n, cents: SUNG[n.n! % 12] ?? 0 } : n)));
 /** On one bow: whatever goes straight on from the note before it comes out of that. */
 const slurred = (notes: Note[]): Note[] => notes.map((n, i) => (i && Math.abs(notes[i - 1].t + notes[i - 1].hold! - n.t) < 0.01 ? { ...n, slur: n.n! - notes[i - 1].n! } : n));
 /** An octave lower. */
@@ -512,7 +505,7 @@ const bar = (song: string, play: (note: string, beat: number, beats: number) => 
 };
 /** BY DAY THE PIANO SPEAKS FOR THE BUSINESS: whatever is sung, it sings. Each key is let go as the next one goes down (the hall still has it). */
 const keys = (song: string, v: number, way: Partial<Note> = {}): Note[] => tune(bar(song, (n, beat, beats) => line("piano", beat, 1, n, v, { on: "light", hold: beats + 0.06, out: 0.5, much: 7, ...way })), 78);
-/** And whoever goes with it, like its shadow: they come in after the key, on one bow, and have nearly gone before the next. */
+/** And whoever goes with it, like its shadow: they come in after the key, on one bow, and have nearly gone before the next. (At the piano's own pitch: whoever goes with a piano tunes to it.) */
 const shadow = (who: Inst, song: string, v: number, middle: number): Note[] => slurred(tune(bar(song, (n, beat, beats) => sings(who, beat, n, beats, v, { out: 0.3, arc: [[0, 0.12], [0.5 * beats, 1], [beats, 0.45]] })), middle));
 
 /** How the day's first chord opens. The light is there at a stroke; the bows come up out of it, are fullest as the raised fourth goes up into the fifth, and have nearly gone when the piano comes in. */
@@ -570,7 +563,7 @@ const reply: Part = {
   name: "reply",
   from: 108,
   again: 1,
-  bars: sung((
+  bars: (
     [
       ["G2", "G2+D3", ""], ["A2", "A2+E3", "C#5 . E5 ."], ["B2", "B2+F#3", "D5 . F#5 ."], ["D3", "D3+A3", "A5 . . ."], ["G2", "G2+D3", "F#5 . E5 ."], ["G2", "G2+D3", "D5 . B4 ."],
     ] as const
@@ -581,7 +574,7 @@ const reply: Part = {
     ...(pad.endsWith(over(root)[0]) ? [] : tenor(root, 0.2, 2, "cello")),
     ...keys(song, 0.45),
     ...shadow("solo", song, 0.2, 76),
-  ])),
+  ]),
 };
 
 const asleep: Part = {
@@ -606,7 +599,7 @@ const platform: Part = {
   name: "platform",
   from: TOUCHES.card + 0.5,
   again: 0,
-  bars: sung((
+  bars: (
     [
       ["D3", ""], ["D3", ""],
       ["D3", "F#4 . . E4"], ["C#3", "G4 . F#4 E4"], ["B2", "A4 . . ."], ["A2", "F#4 . D4 ."],
@@ -623,7 +616,7 @@ const platform: Part = {
     ...(i > 2 ? sings("bass", 0, root, 2, 0.14, { out: 0.5 }) : []),
     // (Over the A it is a D that hasn't come home yet; over the F#, a B.)
     ...(i === 5 || i === 7 ? sings("cellos", 0, i === 5 ? "A3" : "B3", 2, 0.16, { out: 0.5, much: 4 }) : tenor(root, 0.16)),
-  ])),
+  ]),
 };
 
 const gold: Part = {
