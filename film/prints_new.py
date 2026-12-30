@@ -31,7 +31,6 @@ LABEL = (3.70, 0.66)              # the strip its label is set in
 # The big bubble's text area (metres), and the small one's.
 SAY = dict(w=5.20, h=2.20, ppm=800)
 SAY2 = dict(w=3.30, h=1.66, ppm=900)
-MONTHS = ("March", "June", "September", "December")
 EVENING = ("Hi Nina, thanks for", "getting in touch.", "When could we come", "and measure up?")      # (Nina's tile stands under its point just then: newline._V)
 PILLS = [(-1.62, 1.46), (0.0, 1.46), (1.62, 1.46)]   # middle, width
 PILL_H = 0.47
@@ -311,12 +310,6 @@ def say():
     for i, t in enumerate((a, b, c)):
         s.text(M, 0.95 - i * q * 1.20, t, q, SEMI, -0.026)
     s.save("say-year.png")
-
-    # And the months, as the year goes by in the tree.
-    for i, t in enumerate(MONTHS):
-        s = Sheet(W, H, SAY2["ppm"])
-        s.text(M - 0.02, 0.62, t, 0.61, SEMI, -0.030)
-        s.save(f"say-month{i}.png")
 
 
 # --------------------------------------------------------------------------

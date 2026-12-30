@@ -157,19 +157,18 @@ key(127.3, (13.7, -6.4, 3.4), (11.0, 2.35, 3.35), 59)
 key(128.4, (13.9, -9.8, 4.4), (11.9, 2.35, 3.2), 60)
 key(129.7, (13.5, -11.2, 4.75), (11.9, 2.35, 3.15), 60)
 # --- a year on ------------------------------------------------------------------------------------
-# To the question, under the tree in flower; back and up until all of the tree and the turn of the
-# line stand in the picture, for the year (no words then: it takes the middle); and in again for
-# what comes at the end of it.
-key(132.2, (22.5, -10.4, 4.35), (23.0, 3.0, 5.05), 50)
-key(134.5, (22.8, -9.9, 4.30), (23.2, 3.0, 5.10), 49)
-key(136.7, (17.5, -21.6, 8.9), (25.5, 3.2, 5.85), 57.5)
-key(138.6, (18.9, -21.2, 9.3), (25.8, 3.2, 5.85), 57.5)
-key(140.6, (22.4, -10.6, 4.5), (23.1, 3.0, 5.15), 49)
-key(142.0, (22.6, -10.4, 4.5), (23.3, 3.0, 5.10), 48.5)
+# To what is asked, with Sam's finished deck lying behind it to the right; then, without turning, forward and down until
+# the deck is the picture, for the year that goes by on it (no words then); and the same way back, to the same place,
+# for what comes at the end of the year.
+key(132.5, (17.02, -3.95, 5.98), (22.80, 3.2, 4.38), 61.5)
+key(134.9, (17.16, -3.75, 5.92), (22.92, 3.2, 4.38), 61.5)
+key(136.8, (22.60, -1.95, 3.05), (28.20, 3.3, 1.62), 56)
+key(138.4, (23.00, -1.70, 2.88), (28.35, 3.3, 1.50), 56)
+key(140.3, (17.16, -3.75, 5.92), (22.92, 3.2, 4.38), 61.5)
+key(142.1, (17.02, -3.95, 5.98), (22.80, 3.2, 4.38), 61.5)
 # --- six o'clock --------------------------------------------------------------------------------------
 # (Along the tray, where nothing is left, to them: from the side, near enough for what their hands do.)
-key(142.7, (20.3, -10.3, 4.5), (19.6, 2.8, 4.95), 49)
-key(143.4, (15.4, -9.7, 4.25), (12.4, 1.7, 4.3), 50)
+key(143.1, (14.4, -6.7, 4.95), (13.5, 2.6, 4.30), 54)
 key(144.1, (10.0, -8.1, 3.75), (5.9, 0.0, 3.3), 50)
 key(144.8, (5.6, -6.2, 3.15), (2.3, -1.5, 2.50), 49)
 key(145.6, (3.0, -4.95, 2.68), (0.86, -2.15, 2.12), 48)

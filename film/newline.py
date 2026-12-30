@@ -80,7 +80,6 @@ B = dict(
     stars=(132.60, 132.98, 133.36, 133.74, 134.12),
     thanks=134.6,
     year=(135.0, 139.6),        # the tree's: flowers, green, gold, bare, flowers (tree.py)
-    months=(135.80, 136.90, 138.02, 138.95),
     remind=139.85,
     booked=141.05,
     late=152.90,                # six o'clock, everyone has gone, and an enquiry comes in: a pulse in the bubble's rim and in the thread
@@ -1533,8 +1532,6 @@ class NewLine:
         rev = _words(m, x, z, "say-review", A, m.value("review", -9), m.value("review_out"), lines=(1.26, 0.66))
         yr = _words(m, x, z, "say-year", A, m.value("year", -9), m.value("year_out"), lines=(1.26, 0.86, 0.45))
         ink = m.big(rev, yr)
-        for i in range(len(PN.MONTHS)):
-            ink = m.big(ink, _words(m, x, z, f"say-month{i}", A, m.value(f"m{i}", -9), m.value(f"m{i}_out")))
         cz = m.value("cz", 6.02)
         fill = lum = None
         for i in (-1, 0, 1):
@@ -1828,7 +1825,7 @@ class NewLine:
             m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=1.0, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, h0=1.0, h1=1.0, h2=1.0, l0=1.0, l1=1.0, l2=1.0, r0=0.125, r1=0.125, r2=0.125)
         hum = there[1] * (1 - go)
         m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), evening=t - B["evening"],
-                     white=g * wake * (own + (2.13 - own) * night + L.K("six", 0.55) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
+                     white=g * wake * (own + (2.13 - own) * night + L.K("six", 0.42) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
                      bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night + 0.60 * late), edge=0.36 - 0.12 * hum - 0.10 * late)
         # --- the shelf ----------------------------------------------------------
         if self.k >= 1:
@@ -1859,17 +1856,16 @@ class NewLine:
         r = B["review"]
         y0 = B["year"][0]
         wipe = lambda t0: float(np.clip((t - t0) / 0.34, 0, 1))
-        mo = B["months"]
-        # It thinks before it asks. (A year on it does not have to: it knows.)
+        # It thinks before it asks. (A year on it does not have to: it knows. Through the year it says nothing: that goes by on the deck.)
         dots = [ss(r - 1.75 + 0.11 * i, r - 1.40 + 0.11 * i) * (1 - ss(r - 0.42 + 0.07 * i, r - 0.10 + 0.07 * i)) for i in range(3)]
         m["say2"].set(review=t - r, review_out=wipe(y0 - 0.10), year=t - B["remind"], year_out=0.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
-                      p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2],
-                      **{f"m{i}": (t - a) * 1.6 for i, a in enumerate(mo)}, **{f"m{i}_out": wipe(b) for i, b in enumerate((*mo[1:], B["remind"] - 0.16))})
+                      p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2])
         m["starback"].set(white=g * wake * (own + (0.30 - own) * night))
         for i, o in enumerate(self.stars):
-            u = t - B["stars"][i]
-            o.location = (self.star_x[i], self.star_y - 0.15 * math.sin(math.pi * min(1.0, max(0.0, u) / 0.40)), self.star_z)
-            o.rotation_euler = (0, 0, math.pi * (1 + self.turned(u)))
+            u, v = t - B["stars"][i], t - (y0 + 0.08 * i)             # (given one by one; and as the year begins they turn back)
+            out = sum(math.sin(math.pi * min(1.0, max(0.0, q) / 0.40)) for q in (u, v))
+            o.location = (self.star_x[i], self.star_y - 0.15 * out, self.star_z)
+            o.rotation_euler = (0, 0, math.pi * (1 + self.turned(u) + self.turned(v)))
         # The three sheets are done: back down where they came from, while we are at the bend.
         if self.k >= 1:
             w = float(np.clip((t - 133.0) / 2.2, 0, 1))

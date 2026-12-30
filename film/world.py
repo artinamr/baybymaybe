@@ -76,7 +76,7 @@ BOARD = [
     (121.0, "ONCE", 1),
     (129.4, "PAID", 1),
     (132.4, "", 1),
-    (143.6, "    6:00 PM   ", 1),
+    (143.6, "    6:02 PM   ", 1),            # (seen from 152.9 on, as they walk out: two minutes later, as the reply in the bubble has it)
 ]
 
 
@@ -318,8 +318,7 @@ class World:
     def person_pose(self, t):
         import person as PE
 
-        P = PE.act(t) if hasattr(PE, "act") else PE.helm(float(TM.wheel(t)))
-        self.person.pose(P)
+        self.person.pose(PE.act(t) if hasattr(PE, "act") else PE.helm(float(TM.wheel(t))))
 
     def sam_pose(self, t):
         import storm as ST
