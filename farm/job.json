@@ -1,9 +1,9 @@
 {
- "id": "pr31",
- "shards": 3,
+ "id": "pr32",
+ "shards": 2,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=desktest",
+ "args": "table=film/desk.txt",
  "most": 4
 }
