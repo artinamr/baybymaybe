@@ -30,9 +30,9 @@ def lerp(a, b, k):
 
 
 # After that night the day has to feel like a relief: white is white, the shade is the sky's, the sun is gold.
-_DAY = dict(cev=0.16, ccontrast=1.42, csat=1.10, shade=(0.870, 1.000, 1.105), sun=(0.975, 0.998, 1.030), knee=0.43, white=6.0)
+_DAY = dict(cev=0.00, ccontrast=1.36, csat=1.15, shade=(0.880, 0.978, 1.142), sun=(1.012, 1.0, 0.974), knee=0.50, white=5.5)
 # And at the end of it, with the great door open, the hall sinks into its own dusk and the evening is outside.
-_LATE = dict(cev=-0.50, ccontrast=1.50, csat=1.22, shade=(0.820, 0.975, 1.200), sun=(1.015, 1.0, 0.980), knee=0.55, white=5.0)
+_LATE = dict(cev=-0.38, ccontrast=1.42, csat=1.18, shade=(0.804, 0.966, 1.280), sun=(1.020, 1.0, 0.970), knee=0.58, white=5.0)
 GRADES = {
     "night": dict(ev=1.50, contrast=1.68, sat=1.14, tint=(0.95, 1.0, 1.08), clean=0.0, **_DAY),
     "day": dict(ev=0.40, contrast=1.60, sat=1.14, tint=(1.0, 1.0, 1.0), clean=1.0, **_DAY),

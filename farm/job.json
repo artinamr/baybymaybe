@@ -1,9 +1,9 @@
 {
- "id": "mid1",
- "shards": 10,
+ "id": "mid2",
+ "shards": 7,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/looks9.txt",
- "most": 10
+ "args": "table=film/looks10.txt",
+ "most": 7
 }
