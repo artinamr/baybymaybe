@@ -1343,7 +1343,7 @@ class NewLine:
         self.star_x, self.star_z = [(i - 2) * 0.64 for i in range(5)], z0 + 0.60
         hole = star_loop(0.50, 0.013)
         shape = self.speech(W, z0, z1, 0.48, tail=(-0.92, 0.46, 0.32))
-        self.glass_slab("say2", e, shape, 0.22, self.say2_mat(), rim=L.K("say2.rim", 0.095), skin=0.020, edge=(0.110, 0.100), holes=[hole + (x, self.star_z) for x in self.star_x])
+        self.glass_slab("say2", e, shape, 0.22, self.say2_mat(), rim=L.K("say2.rim", 0.060), skin=0.020, edge=(0.110, 0.100), holes=[hole + (x, self.star_z) for x in self.star_x])
         self.stem("say2", e, 0.0, z0, 0.20)
         self.inlay("say2", SAY2_X, SAY2_Y, W + 0.40, 0.66, (W + 0.05, 0.27, 0.02), doors=0.115)
         self.up["say2"] = (e, 0.0, z1 - FLOOR + 0.06, 0.38, 0.88)

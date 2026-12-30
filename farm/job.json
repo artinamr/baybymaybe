@@ -1,9 +1,9 @@
 {
- "id": "h7",
- "shards": 7,
+ "id": "ev1",
+ "shards": 3,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/looks6.txt",
- "most": 7
+ "args": "run=film/gulfsky.py out=out sky=flamingo_pan,minedump_flats w=3328",
+ "most": 3
 }

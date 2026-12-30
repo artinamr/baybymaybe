@@ -290,7 +290,7 @@ def _china(m, fresh=0.0):
     m.put(off.inputs[0], wn.outputs["Color"])
     m.put(off.inputs[1], (0.5, 0.5, 0.5))
     m.put(sc.inputs[0], off.outputs[0])
-    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.09)))
+    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.08)))
     m.put(ad.inputs[0], glaze)
     m.put(ad.inputs[1], sc.outputs[0])
     nz = m.node("ShaderNodeVectorMath", operation="NORMALIZE")
