@@ -537,7 +537,7 @@ class Tree:
                        off=when(0.30 + 0.16 * rng.random(n)))
         k = dict(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
         if deck:
-            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.60, 0.24, 0.30), D=0.40 + 0.052 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.42, rng))
+            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.60, 0.24, 0.20), D=0.40 + 0.052 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.42, rng))
             self.c1 = L.Copies("tree.fall", bloom(1, self.petal), n, c)
             self.c1.set(**k)
         # 2. The gold.
@@ -549,7 +549,7 @@ class Tree:
                        off=when(0.86 + 0.09 * rng.random(n)))
         k = dict(tone=0.80 + 0.20 * rng.random(n), id=rng.random(n))
         if deck:
-            self.f2.update(s=self.f2["s"] * self.fewer(B, rng, 0.60, 0.38, 0.30), D=0.34 + 0.042 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.82, rng))
+            self.f2.update(s=self.f2["s"] * self.fewer(B, rng, 0.60, 0.38, 0.24), D=0.34 + 0.042 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.82, rng))
             self.c2 = L.Copies("tree.goldfall", sprig(2, self.leaf), n, c)
             self.c2.set(**k)
         # 3. What lies round it while it is in flower: before the year, and again after it.
@@ -563,9 +563,9 @@ class Tree:
             # (What lies on the deck as the job is done; the first wind takes it. When the tree is in flower again some come down
             # beside the deck and by the trunk; the boards themselves stay clear, for the oil.)
             on = (B[:, 2] > FLOOR + 0.16)
-            self.f3 = dict(A=A, B=B, t0=np.full(n, -99.0), D=np.ones(n), q1=q3, s=s3 * self.fewer(B, rng, 0.50, 0.16, 0.42), wind=self.gust(B, 0.41, rng))
+            self.f3 = dict(A=A, B=B, t0=np.full(n, -99.0), D=np.ones(n), q1=q3, s=s3 * self.fewer(B, rng, 0.50, 0.16, 0.34), wind=self.gust(B, 0.41, rng))
             self.f4 = dict(A=A, B=B, t0=when(0.90) + 1.0 * rng.random(n), D=0.55 + 0.070 * (A[:, 2] - B[:, 2]) + 0.30 * rng.random(n), q1=q3, ax=rng.normal(size=(n, 3)), om=rng.normal(size=n) * 7, ph=rng.random(n) * 6.283,
-                           r=0.10 + 0.22 * rng.random(n), s=s3 * ~on * self.fewer(B, rng, 0.45, 0.0, 0.34), off=np.full(n, 1e9))
+                           r=0.10 + 0.22 * rng.random(n), s=s3 * ~on * self.fewer(B, rng, 0.45, 0.0, 0.30), off=np.full(n, 1e9))
         # 4. The one or two that always come down, at the pace they really do.
         n, k = self.EASY, 14
         A, B, i = self.drops(n * k, has, rng, (0.5, -0.35), 0.5, deck)

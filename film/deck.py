@@ -108,10 +108,10 @@ def cedar(name="deck.cedar"):
     patch = m.noise(1.0, 4, 0.6, vec=m.vec(m.mul(a, 0.9), m.add(m.mul(c, 2.2), own(1.0, 5.0)), 0.0))
     pace = m.add(m.mul(i3, 0.30), m.add(m.mul(patch, 0.55), m.mul(f1, 0.15)))
     g = m.ramp(m.sub(m.mul(m.value("age", 0.0), 1.55), m.mul(pace, 0.62)), 0, 1, 0.02, 0.86, smooth=True)
-    grey = m.mix(m.mul(late, 0.70), L.K("cedar.silver", (0.470, 0.430, 0.375)), (0.255, 0.225, 0.190))
+    grey = m.mix(m.mul(late, 0.70), L.K("cedar.silver", (0.455, 0.430, 0.392)), (0.255, 0.225, 0.190))
     grey = m.mix(1.0, grey, m.mix(m.ramp(f1, 0, 1, 0.25, 0.75), (0.76, 0.76, 0.77), (1.14, 1.14, 1.13)), "MULTIPLY")
     grey = m.mix(1.0, grey, m.mix(i2, (0.86, 0.86, 0.87), (1.08, 1.07, 1.05)), "MULTIPLY")
-    dry = m.mix(m.mul(g, L.K("cedar.bleach", 0.62)), new, grey)
+    dry = m.mix(m.mul(g, L.K("cedar.bleach", 0.68)), new, grey)
 
     # The oil: a front that runs along the boards, on each a little ahead or behind, in fingers along the grain. It soaks in:
     # the wood is deeper and warmer behind it, and just behind the front a shade darker still.
@@ -239,7 +239,7 @@ class Deck:
             o = np.array([*EYE, 0]) - ac * (RO + RI) / 2
             pile.board(Q, HIGH - THICK, HIGH, rng.random(3) * [0.4, 1, 0.8] + [0.3, 0, 0], frame=(R, o), place=(rng.random() * 3, 0.0), ends=False)
         # Under its inner edge, and round the outside under the overhang: boards on edge, down to the floor.
-        def skirt(p0, p1, z0, z1, th=0.020):
+        def skirt(p0, p1, z0, z1, th=0.020, ends=False):
             """A board on edge from p0 to p1 (x, y), its face to the right of that way."""
             p0, p1 = np.array(p0, float), np.array(p1, float)
             al = np.array([*(p1 - p0), 0]) / np.linalg.norm(p1 - p0)
@@ -247,15 +247,16 @@ class Deck:
             ac = np.cross(up, al)
             ln, w = np.linalg.norm(p1 - p0), z1 - z0
             Q = [(-ln / 2, -w / 2), (ln / 2, -w / 2), (ln / 2, w / 2), (-ln / 2, w / 2)]
-            pile.board(Q, -th, 0.0, rng.random(3), frame=(np.stack([al, ac, up], 1), np.array([*((p0 + p1) / 2), (z0 + z1) / 2])), r=0.002, place=(rng.random() * 2, 0.0), ends=False)
+            pile.board(Q, -th, 0.0, rng.random(3), frame=(np.stack([al, ac, up], 1), np.array([*((p0 + p1) / 2), (z0 + z1) / 2])), r=0.002, place=(rng.random() * 2, 0.0), ends=ends)
 
         v = 0.024                                            # the overhang
         z0, z1 = 0.010, HIGH - THICK - 0.001
         x0, x1, y0, y1 = X0 + v, X1 - v, Y0 + v, Y1 - v
-        skirt((x0, y0), (x1, y0), z0, z1)
-        skirt((x1, y0), (x1, y1), z0, z1)
-        skirt((x1, y1), (x0, y1), z0, z1)
-        skirt((x0, y1), (x0, y0), z0, z1)
+        s = 0.0208                                           # (at the corners the short ones stand between the long ones, as a carpenter leaves them; never two faces in one plane)
+        skirt((x0, y0), (x1, y0), z0, z1, ends=True)
+        skirt((x1, y0 + s), (x1, y1 - s), z0, z1)
+        skirt((x1, y1), (x0, y1), z0, z1, ends=True)
+        skirt((x0, y1 - s), (x0, y0 + s), z0, z1)
         B = RI + 0.012
         for i in range(8):
             a = i * math.pi / 4

@@ -31,6 +31,7 @@ LABEL = (3.70, 0.66)              # the strip its label is set in
 # The big bubble's text area (metres), and the small one's.
 SAY = dict(w=5.20, h=2.20, ppm=800)
 SAY2 = dict(w=3.30, h=1.66, ppm=900)
+YES = dict(x=-0.42, up=0.60, w=2.22, h=0.54)      # the one answer in it a year on: its middle (over the bubble's foot), how long and how high
 EVENING = ("Hi Nina, thanks for", "getting in touch.", "When could we come", "and measure up?")      # (Nina's tile stands under its point just then: newline._V)
 PILLS = [(-1.62, 1.46), (0.0, 1.46), (1.62, 1.46)]   # middle, width
 PILL_H = 0.47
@@ -310,6 +311,10 @@ def say():
     for i, t in enumerate((a, b, c)):
         s.text(M, 0.95 - i * q * 1.20, t, q, SEMI, -0.026)
     s.save("say-year.png")
+    s = Sheet(YES["w"], YES["h"], SAY2["ppm"])
+    q = 0.285
+    s.text(YES["w"] / 2, YES["h"] / 2 - Face(SEMI).cap * q / 2, "Yes, Wed 2pm", q, SEMI, -0.016, "m")
+    s.save("say-yes.png")
 
 
 # --------------------------------------------------------------------------
