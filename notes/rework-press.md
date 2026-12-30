@@ -35,6 +35,13 @@
 
 **Other people's files changed for A**: film/world.py (`trembling`, the lamps' swing, `PR.edge_light(t)`), film/person.py (`HAUL`, `HAUL_FOR`), film/camera.py (the keys 44.2 to 57.15, `shock`).
 
+**The desk lamp, 142 to 150.1** (30 December; film/evening.py, film/world.py)
+- The lamp on the table stands a hand's breadth over the wood, and the wood seldom asked it: Cycles chooses first between all that hangs in the hall and the sun with the sky, by the hall's whole power. An answer that is seldom asked for counts for many, and died at the cut-off for direct light: more than a third of the light on the table was missing; and so it was on the edge of the hand and the strip on the thigh.
+- Now a second lamp stands at the same place (`ev.lamp.pull`, 30 kW, `try=pull:0` puts it out) and shines straight up into the shade, at nothing. It lights nothing and is never asked itself; it only weighs on the hall's side of the scales, for the table, what stands on it, and the person (`Evening.at_table`, light linking).
+- Measured on the machines against slow references without any cut-off, at 145.7, 148.2 and 149.7: worst patch of the table's top 57 of 255 too dark without it, 41 with 3 kW, 27 with 10, 24 with 30, 23 with 100. What is left is the middle of the pool, which burns out in the reference and stays warm wood in the film. The person: nothing changes but what the lamp lights. No time lost.
+- It comes in from 142.0 to 143.0, when neither the table nor the person is in the picture (table 144.4, person 144.3), and goes out with the lamp, 150.0 to 150.1. Before 142 no picture is different.
+- If another small lamp ever stands near something that is seen large: this is the cure, not a higher cut-off.
+
 ## C. The 53 who leave: done
 
 **What one sees now.** The lens sinks behind the hundred to the lip of the platform, as low as they stand, before the first of them goes (20.62). They turn round, come up to us and go down past us, large, one after another and then two at a time: Sione (21.4), Simon and Oscar (22.0), Isla and Matiu (22.9), Hemi (23.5), Blake and Kiri (24.4). The page of the slow phone stays to the right of the words. The last two go over beside the ones who stay; then in, on to the bare boards: Sam at the edge of them, waiting (rest 25.3).
@@ -54,7 +61,7 @@
 - Jumps (tools/jolts.py, 17.4 to 28.0): none that C brings.
 - At 26.9 to 27.15 Sam's tile touches the left edge of the picture, on the lens's way to the gate. Before, he was quite out of it from 26.5 to 27.2; what stands from 27.5 on fixes that swing.
 
-**Pictures**: `C:/Nerodyn/story-film/farm/pr28` (the whole sequence, four a second; three rests at 1440), `pr24` (the two lights that were compared).
+**Pictures**: `C:/Nerodyn/story-film/farm/pr28` (the whole sequence, four a second; four rests at 1440), `pr24` (the two lights that were compared).
 
 **Other people's files changed for C**: film/camera.py (the keys 18.4 to 27.08), film/flow.py (`NAMED`, `SEATS`, the queue's names), film/phone.py (the lamp, the sheet). New: tools/names.py, film/data/seats.json, film/tex/jobs-queue.png.
 

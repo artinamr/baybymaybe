@@ -110,10 +110,10 @@ class Evening:
         self.lampl = L.light("ev.lamp", "POINT", (x, y, 0.925), 26, (1.0, 0.68, 0.36), 0.05, coll=c)
         self.lampl.parent = e
         # So that the table, and whoever stands at it, asks this lamp. (Cycles chooses first between all that hangs in the hall and the
-        # sun with the sky, by the hall's whole power. This small lamp, a hand's breadth over the wood, was asked once in ten times, so
-        # each answer was worth ten, and died at the cut-off: the pool of light under it was a third too dark. The pull stands at the
-        # same place and shines straight up into the shade, at nothing: it only weighs on the hall's side of the scales, for those
-        # it is meant for (near), and is itself never asked. It costs no time.)
+        # sun with the sky, by the hall's whole power. This small lamp, a hand's breadth over the wood, was seldom asked; so each answer
+        # counted for many, and died at the cut-off: more than a third of the light under it was missing. The pull stands at the same
+        # place and shines straight up into the shade, at nothing: it only weighs on the hall's side of the scales, for those it is
+        # meant for (near), and is itself never asked. It costs no time.)
         self.pull = L.light("ev.lamp.pull", "AREA", (x, y, 0.925), 0.0, (1.0, 1.0, 1.0), 0.02, coll=c, spread=1)
         self.pull.rotation_euler = (math.pi, 0, 0)
         self.pull.parent = e
