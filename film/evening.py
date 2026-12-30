@@ -109,10 +109,42 @@ class Evening:
         self.knob = add("lknob", L.lathe("lk", [(0.011, 1.064), (0.0135, 1.067), (0.0145, 1.075), (0.0125, 1.083), (0.007, 1.087), (1e-3, 1.0875)], 40, mats=[br]), (x, y, 0))
         self.lampl = L.light("ev.lamp", "POINT", (x, y, 0.925), 26, (1.0, 0.68, 0.36), 0.05, coll=c)
         self.lampl.parent = e
-        # The laptop, shut: two thin slabs of aluminium with the hairline between them.
+        # The laptop: two thin slabs of aluminium, hinged on the far side from them (byday.LAP; byday.lid says how far it
+        # stands open). Keys, and a screen whose cool light goes out as it shuts.
+        import byday as BD
+
+        q = self.lap = BD.LAP
+        w, d = q["w"], q["d"]
         al = M.steel("ev.alu", (0.72, 0.715, 0.71), 0.32)
-        for k, z in enumerate((0.7445, 0.7535)):
-            add("lap", self.leaf("lap", 0.300, 0.212, 0.0072 if k == 0 else 0.0052, al), (0.03, -0.225, z + (0.0008 if k else 0)), Rz(-12))
+        black = L.flat("ev.black", (0.012, 0.012, 0.014), 0.28)
+        lx, ly, rz = q["x"] - TX, q["y"] - TY, Rz(q["turn"] + 90)
+        add("lap", self.leaf("lap", w, d, 0.0072, al), (lx, ly, 0.7445), rz)
+        far = self.far = bpy.data.objects.new("ev.hinge", None)
+        L.link(far, c)
+        far.parent = e
+        a = math.radians(q["turn"])
+        far.location = (lx + d / 2 * math.cos(a), ly + d / 2 * math.sin(a), 0.7445 + 0.0036 + 0.0005)
+        far.rotation_mode = "XYZ"
+        o = add("lid", self.leaf("lid", w, d, 0.0052, al), (-d / 2, 0, 0.0029), Rz(90))
+        o.parent = far
+        scr = L.Mat("ev.screen")
+        self.screen = scr.node("ShaderNodeValue")
+        self.screen.outputs[0].default_value = 0.0
+        scr.bsdf((0.012, 0.012, 0.014), 0.10, emit=(0.80, 0.89, 1.0), emit_strength=self.screen.outputs[0])
+        o = add("glass", self.leaf("glass", w - 0.012, d - 0.018, 0.0008, scr.done(), 0.008, 0.0002), (-d / 2, 0, 0.0002), Rz(90))
+        o.parent = far
+        o = add("well", self.leaf("well", w - 0.040, 0.104, 0.0006, black, 0.005, 0.0002), (lx + 0.030 * math.cos(a), ly + 0.030 * math.sin(a), 0.7445 + 0.0034), rz)
+        # (four rows of keys and the one with the long bar; the pad under them)
+        keys = L.flat("ev.key", (0.030, 0.030, 0.033), 0.45)
+        K = []
+        for i in range(4):
+            for j in range(13):
+                K.append((0.030 + 0.040 - 0.0195 * i, (j - 6) * 0.0196, 0.0162, 0.0166))
+        for j, wide in ((-5, 1), (-4, 1), (-3, 1), (0, 5), (3, 1), (4, 1), (5, 1)):
+            K.append((0.030 + 0.040 - 0.0195 * 4, j * 0.0196, 0.0162, 0.0166 * wide + 0.003 * (wide - 1)))
+        for x0, y0, dx, dy in K:
+            o = add("key", self.leaf("key", dy, dx, 0.0016, keys, 0.0022, 0.0004), (lx + x0 * math.cos(a) - y0 * math.sin(a), ly + x0 * math.sin(a) + y0 * math.cos(a), 0.7445 + 0.0043), rz)
+        o = add("pad", self.leaf("pad", 0.105, 0.066, 0.0004, L.flat("ev.pad", (0.60, 0.595, 0.59), 0.42), 0.005, 0.0001), (lx - 0.063 * math.cos(a), ly - 0.063 * math.sin(a), 0.7445 + 0.0035), rz)
         # The cup: porcelain, a little coffee left.
         cup = [(1e-3, 0.7435), (0.026, 0.7415), (0.028, 0.744), (0.027, 0.747), (0.036, 0.762), (0.0405, 0.790), (0.0415, 0.822), (0.0405, 0.8235), (0.0392, 0.822), (0.038, 0.790), (0.033, 0.764), (0.022, 0.752), (1e-3, 0.751)]
         add("cup", L.lathe("cup", cup, 72, mats=[white]), (0.24, 0.12, 0))
@@ -123,8 +155,8 @@ class Evening:
         o = self.ring = L.obj("ev.ring", L.lathe("er", [(0.270, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
         o.location = (TX, TY, FLOOR)
 
-    def leaf(self, name, w, d, h, mat):
-        me = L.slab(name, w, d, h, r=0.013, bevel=0.0022, seg=6, bseg=3, mats=[mat])
+    def leaf(self, name, w, d, h, mat, r=0.013, bevel=0.0022):
+        me = L.slab(name, w, d, h, r=r, bevel=bevel, seg=6 if r > 0.004 else 2, bseg=3 if bevel > 0.001 else 1, mats=[mat])
         me.transform(Rx(-90))
         return me
 
@@ -230,6 +262,12 @@ class Evening:
         self.opal.outputs[0].default_value = 0.012 + 0.988 * on
         self.lampl.data.energy = 24.0 * on
         self.lampl.hide_render = on < 1e-3
+        import byday as BD
+
+        # (Until the day has begun it is shut.)
+        a = BD.lid(t) if t > 110 else 0.0
+        self.far.rotation_euler = (0, math.radians(a), math.radians(self.lap["turn"]))
+        self.screen.outputs[0].default_value = L.K("screen", 3.0) * ss(a, 6.0, 40.0)
         d = self.k = self.door(t)
         self.oc.hide_render = d <= 0
         w = ss(t, OPEN[0], OPEN[1] - 0.6)
