@@ -192,7 +192,7 @@ class Evening:
 
     def look_out(self, t):
         """The sky once, the water for every picture."""
-        if self.seen == t:
+        if self.seen == t or (self.seen is not None and not L.K("gulf.sea", 1.0)):      # (gulf.sea 0: tools that look only at what moves need no new water)
             return
         self.seen = t
 

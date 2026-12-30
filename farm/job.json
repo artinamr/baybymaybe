@@ -1,9 +1,9 @@
 {
- "id": "ab1",
- "shards": 5,
+ "id": "mid1",
+ "shards": 10,
  "os": [
   "windows-11-arm"
  ],
- "args": "run=film/ab.py out=out ways=fast:0,fast:1 rounds=2 times=101/110/125.4/133.5/148.5 w=960 spp=20 plates=1",
- "most": 5
+ "args": "table=film/looks9.txt",
+ "most": 10
 }

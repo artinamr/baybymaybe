@@ -149,10 +149,12 @@ class Still:
         v = View(s, self.band, down)
         self.mir, self.q = v.mir, v.q
 
-    def sky(self, s, ang, Y, warm=1.0, lift=1.0, base=0.66, own=0.5):
+    def sky(self, s, ang, Y, warm=1.0, lift=1.0, base=0.66, own=0.5, calm=0.0, haze=0.35, thick=1.0):
         """
         The photograph's own light, brought to the film's: as bright as the hall expects the evening to be, its own sun (which
         stood on the horizon) taken down, ours put up, and the cloud round it lit by it.
+        calm 0..1: how much of the clouds is let go, so that the sky is a quiet place behind whoever stands before it.
+        haze 0..1: how golden and thick the air is low over the water.
         """
         f = self.f
         s = clean(s)
@@ -165,6 +167,11 @@ class Still:
         knee = 1.15
         over = np.maximum(m - knee, 0)
         s = s * (np.where(m > knee, knee + 0.55 * np.log1p(over / 0.55), m) / m)[..., None]
+        if calm > 0:
+            a = np.log(np.maximum(s, 1e-4))
+            b = soft(a, self.W // 30)
+            b = 0.45 * b + 0.55 * b.mean(1, keepdims=True)
+            s = np.exp(a + (b - a) * calm)
         g = glow(ang)[..., None]
         # (White at the sun, gold round it: nobody sees a disc with an edge in that light.)
         d = np.degrees(ang)[..., None]
@@ -173,14 +180,19 @@ class Still:
         s = s * (1 + own * np.minimum(g, 2.2)) + tint * g * 0.36
         # Low over the water the air is thick and golden.
         e = np.exp(-np.maximum(Y, 0) / math.tan(math.radians(4.0)))[:, None, None]
-        s = s * (1 - 0.35 * e) + 0.35 * e * (s @ LUM)[..., None] * np.array([1.28, 0.93, 0.60], np.float32)
+        lum = (s @ LUM)[..., None]
+        if calm > 0:
+            # (On a still evening it is light down there, not murky: as light as the sky a little higher up.)
+            y6 = max(0, self.up - int(self.f * math.tan(math.radians(8.0))))
+            lum = lum * (1 - calm) + calm * float(np.mean((s[y6:y6 + max(4, self.W // 60)] @ LUM))) * thick
+        s = s * (1 - haze * e) + haze * e * lum * np.array([1.28, 0.93, 0.60], np.float32)
         return s * np.array([1 + 0.055 * warm, 1 - 0.018 * warm, 1 - 0.06 * warm], np.float32) * lift
 
 
 class Sea:
     """The waves: their directions, lengths and heights are drawn once."""
 
-    def __init__(self, n=110, wind=5.2, seed=5):
+    def __init__(self, n=110, wind=2.2, seed=5):
         r = np.random.default_rng(seed)
         lam = np.geomspace(17.0, 0.20, n) * np.exp(r.normal(size=n) * 0.03)
         # Across the view from the left, a little towards us, spread the wider the shorter they are.
