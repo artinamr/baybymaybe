@@ -1,9 +1,9 @@
 {
- "id": "d3",
- "shards": 7,
+ "id": "pr29",
+ "shards": 1,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 door=0:65",
- "most": 3
+ "args": "tool=jolts from=17.4 to=28 px=14",
+ "most": 1
 }
