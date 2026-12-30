@@ -39,8 +39,13 @@ PLAN = TREE / "farm" / "encode.json"
 FINAL = Path("C:/Nerodyn/story-film/final")
 META = Path("C:/Nerodyn/story-film/film.meta.json")
 SHELVES = Path("C:/Nerodyn/story-film/player/shelves")
-# The run that drew the moves: so many equal parts, from the first picture of the way in to the last but one of the film.
-MOVES = {"run": 52499938889, "name": "v1", "parts": 40, "of": [-240, 9600]}
+# The runs that worked out how far everything goes by itself, THE NEWEST FIRST: a picture takes its moves from the first that has
+# it. `of`: the film's pictures in it, from .. up to (sixtieths of a second; before 0: the way in), as many stretches as there are,
+# in the order they were given out; all of them together were cut into `parts` equal parts, called <name>-0, <name>-1 ... (or
+# from `first` on). The last picture of the film has none of its own (nothing comes after it).
+MOVES = [
+    {"run": 52499938889, "name": "v1", "of": [[-240, 9600]], "parts": 40},
+]
 # The stream: 240 pictures of the way in, brought up to whole cells, then the film.
 WAY, LEAD, CELL, REACH = 240, 288, 96, 3
 
@@ -75,7 +80,7 @@ def numbers(text):
 
 
 def runs():
-    """Where every picture lies: {name: [(run, part)]}, those that were brought home from there first."""
+    """Where every picture lies: {name: [(run, part)]}. Drawn twice: from the newest run first (of those that were brought home from there)."""
     s = json.loads((FINAL / "state.json").read_text())
     for f in sorted((FINAL / "new").glob("*.json")) if (FINAL / "new").is_dir() else []:
         s["runs"].setdefault(f.stem, json.loads(f.read_text()))
@@ -83,8 +88,22 @@ def runs():
     for i, r in s["runs"].items():
         for j, n in enumerate(r["names"]):
             part = f"{i}-{j // r['per']}"
-            out.setdefault(n, []).append((part not in r.get("got", []), r["run"], part))
-    return {n: [(run, part) for _, run, part in sorted(q, key=lambda q: q[0])] for n, q in out.items()}
+            out.setdefault(n, []).append((part not in r.get("got", []), -r.get("sent", 0), r["run"], part))
+    return {n: [q[2:] for q in sorted(qs)] for n, qs in out.items()}
+
+
+def moved(p, last):
+    """Where the moves of the film's picture `p` lie: (run, part), in the newest run that has it."""
+    p = min(p, last - 1)
+    for m in MOVES:
+        n, before = sum(b - a for a, b in m["of"]), 0
+        for a, b in m["of"]:
+            if a <= p < b:
+                q = before + p - a
+                j = next(j for j in range(m["parts"]) if q < (j + 1) * n // m["parts"])
+                return m["run"], f"{m['name']}-{m.get('first', 0) + j}"
+            before += b - a
+    sys.exit(f"{name(p)}: none of the runs in MOVES has its moves. Nothing planned.")
 
 
 def finished():
@@ -119,6 +138,9 @@ def plan(a):
         if not a.cells and k in done:
             continue
         need = [name(p) for p in pictures(k, last)]
+        still = [name(min(p, last - 1)) for p in pictures(k, last) if not (moves / f"{name(min(p, last - 1))}.m.png").exists()]
+        if still:
+            sys.exit(f"cell {k}: the moves of {len(still)} of its pictures are not at home ({still[0]} ...): tools/moveshome.py. Nothing planned.")
         (ready if all((plates / f"{n}.jxl").exists() and (plates / f"{n}.z.png").exists() for n in need) else wait).append(k)
     if a.cells and wait:
         sys.exit(f"their plates are not all at home yet: cells {encode.ranges(wait)}")
@@ -133,23 +155,26 @@ def plan(a):
     jobs = []
     for i, ks in enumerate(groups):
         ps = sorted({p for k in ks for p in pictures(k, last)})
-        get, marks = [], {}
+        get, also, marks, going = [], [], {}, {}
         for p in ps:
             n = name(p)
             if n not in where:
                 sys.exit(f"{n}: no run has drawn it")
+            # (The one that is at home is the one that counts. Drawn twice, it is the newest run's; should it not be, the others are looked through.)
             marks[n] = encode.mark(plates / f"{n}.jxl")
-            # (Drawn twice, by two runs: both are fetched, and the one that is at home is taken.)
-            for run, part in where[n]:
+            for run, part in where[n][:1]:
                 if [run, part, "plates"] not in get:
                     get.append([run, part, "plates"])
-        lo, hi = MOVES["of"]
-        for p in ps:
-            q = min(p, hi - 1) - lo
-            part = next(j for j in range(MOVES["parts"]) if j * (hi - lo) // MOVES["parts"] <= q < (j + 1) * (hi - lo) // MOVES["parts"])
-            if [MOVES["run"], f"{MOVES['name']}-{part}", "moves"] not in get:
-                get.append([MOVES["run"], f"{MOVES['name']}-{part}", "moves"])
-        jobs.append({"i": i, "what": encode.ranges(ks).replace(" ", ""), "first": ps[0], "last": ps[-1], "get": get, "marks": marks})
+            for run, part in where[n][1:]:
+                if [run, part, "plates"] not in also:
+                    also.append([run, part, "plates"])
+        for n, p in {name(min(p, last - 1)): p for p in ps}.items():
+            run, part = moved(p, last)
+            going[n] = [part, encode.mark(moves / f"{n}.m.png")]
+            if [run, part, "moves"] not in get:
+                get.append([run, part, "moves"])
+        also = [q for q in also if q not in get]
+        jobs.append({"i": i, "what": encode.ranges(ks).replace(" ", ""), "first": ps[0], "last": ps[-1], "get": get, "also": also, "marks": marks, "moves": going})
     write({**base, "jobs": jobs})
     if wait:
         print(f"not drawn yet: cells {encode.ranges(wait)}")
@@ -254,19 +279,29 @@ def job(a):
         return None
 
     need = {name(p) for p in range(j["first"], j["last"] + 1)} if "first" in j else set()
+    drawn = lambda n: [f for f in got.rglob(f"{n}.jxl") if encode.mark(f) == j["marks"].get(n)]
     with ThreadPoolExecutor(3) as pool:
         lost = [x for x in pool.map(fetch, j["get"]) if x]
+        if any(not drawn(n) for n in need) and j.get("also"):
+            said("not every picture is the one at home: the other runs that drew them")
+            lost += [x for x in pool.map(fetch, j["also"]) if x]
     old = time.time() - 3600
     for n in sorted(need):
-        there = list(got.rglob(f"{n}.jxl"))
-        mine = [f for f in there if encode.mark(f) == j["marks"].get(n)]
+        there, mine = list(got.rglob(f"{n}.jxl")), drawn(n)
         if not mine:
             lost.append(f"{n}: " + ("another drawing of it than the one at home" if there else "not in any of the parts"))
             continue
         for f, to in ((mine[0], plates / f"{n}.jxl"), (mine[0].with_name(f"{n}.z.png"), plates / f"{n}.z.png")):
             f.replace(to)
             os.utime(to, (old, old))
-        for f in list(got.rglob(f"{n}.m.png"))[:1]:
+    # Its moves from the newest run that has them, and from no other.
+    for n, (part, mark) in j.get("moves", {}).items():
+        f = next((f for d in got.glob(f"*-{part}") for f in d.rglob(f"{n}.m.png")), None)
+        if not f:
+            lost.append(f"{n}: no moves of it in {part}")
+        elif encode.mark(f) != mark:
+            lost.append(f"{n}: the moves in {part} are not those at home (is MOVES newest first, and were they brought home?)")
+        else:
             f.replace(moves / f.name)
     shutil.rmtree(got, ignore_errors=True)
     if lost:
