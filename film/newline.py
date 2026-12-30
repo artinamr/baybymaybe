@@ -51,6 +51,7 @@ PHONE_X = -20.0
 SAY_X, SAY_Y = -9.0, 2.42
 SHEET_X, SHEET_Y = tuple(8.6 + i * (PN.SHEET["w"] + 0.42) for i in range(3)), 2.35     # side by side: Booking, Quote, Invoice
 SAY2_X, SAY2_Y = 24.0, 3.35
+SAY2_TURN, SAY2_ON = math.radians(10), 110.0      # how far it is turned to the lens, and from when on (out of the picture until 130.9)
 SHELF_X, SHELF_Y = -6.92, 0.02
 HAND = FLOOR + 1.0875                # as high as a hand is held down on something (person.SWITCH: the lamp's knob)
 CARD = (SHELF_X, SHELF_Y, HAND)      # what it touches at 118.0: the top edge of Aroha's card, when the tray is down
@@ -80,7 +81,6 @@ B = dict(
     stars=(132.60, 132.98, 133.36, 133.74, 134.12),
     thanks=134.6,
     year=(135.0, 139.6),        # the tree's: flowers, green, gold, bare, flowers (tree.py)
-    months=(135.80, 136.90, 138.02, 138.95),
     remind=139.85,
     booked=141.05,
     late=152.90,                # six o'clock, everyone has gone, and an enquiry comes in: a pulse in the bubble's rim and in the thread
@@ -295,18 +295,19 @@ def her_at(t):
 
 def _button():
     """
-    The button that sends the quote, exactly: a cushion in a cup that is tilted
-    towards the person (and a hair to their side), so the finger comes down on its
-    near half and the rest of it is still seen. Returns its own axes (right, up,
-    out), its middle, and the line its stalk follows up from the floor.
+    The button that sends the quote, exactly: a cushion in a cup that lies almost
+    level, at a slight tilt towards the person (and a hair to their side), so the
+    finger comes down on its near half and the rest of it is still seen. Returns
+    its own axes (right, up, out), its middle, and the line its stalk follows up
+    from the floor.
     """
-    yaw, tilt, bend = math.radians(-10), math.radians(38), 0.15
+    yaw, tilt, bend = math.radians(-10), math.radians(20), 0.22
     d = np.array([math.sin(yaw), -math.cos(yaw), 0.0])
     z = np.array([0.0, 0.0, 1.0])
     out = d * math.sin(tilt) + z * math.cos(tilt)
     up = -d * math.cos(tilt) + z * math.sin(tilt)
     right = np.array([math.cos(yaw), math.sin(yaw), 0.0])
-    lx, ly = 0.012, -0.034                                     # where on it the finger lands
+    lx, ly = 0.012, -0.040                                     # where on it the finger lands
     c = np.array(SEND) - right * lx - up * ly - out * CUSHION(math.hypot(lx, ly))
     neck = c - out * 0.054
     a = np.linspace(0, tilt, 15)
@@ -317,7 +318,7 @@ def _button():
     return dict(right=right, up=up, out=out, c=c, path=path, x=float(base[0]), y=float(base[1]), top=float(neck[2]))
 
 
-CUSHION = lambda r: 0.013 * (1 - (r / 0.0925) ** 2) ** 0.8     # how high its glass stands, r from the middle
+CUSHION = lambda r: 0.015 * (1 - (r / 0.1060) ** 2) ** 0.8     # how high its glass stands, r from the middle
 BTN = _button()
 
 
@@ -837,12 +838,27 @@ def porcelain(name="nl.porcelain", color=WHITE, rough=0.40):
 EDGE = (0.80, 0.87, 0.85)
 
 
-def clear(name="nl.clear", rough=0.0, tint=(0.962, 0.985, 0.978)):
+def half(m, keep, of=None):
+    """
+    What `m` (a Lit) is, only on one side of an upright line: to the right of it (keep 1) or to the left (-1); on the
+    other side there is clear air. The line's place is its number "line", metres along x, as the thing itself has it or `of`.
+    """
+    was = m.out.inputs["Surface"].links[0].from_socket
+    x = m.xyz(m.coord() if of is None else m.node("ShaderNodeTexCoord", object=of).outputs["Object"])[0]
+    q = m.node("ShaderNodeMixShader")
+    m.put(q.inputs[0], m.step(m.mul(m.sub(x, m.value("line", 0.0)), float(keep)), 0.0, 0.0015))
+    m.nt.links.new(m.node("ShaderNodeBsdfTransparent").outputs[0], q.inputs[1])
+    m.nt.links.new(was, q.inputs[2])
+    m.surface(q.outputs[0])
+    return m.done()
+
+
+def clear(name="nl.clear", rough=0.0, tint=(0.962, 0.985, 0.978), m=None):
     """
     Polished clear glass. Light passes straight through it to what is inside
     (no caustics to wait for); the eye sees it bend and shine.
     """
-    m = L.Mat(name)
+    m = m or L.Mat(name)
     g = m.bsdf(tint, rough, trans=1.0, ior=1.47)
     lp = m.node("ShaderNodeLightPath")
     t = m.node("ShaderNodeBsdfTransparent")
@@ -872,9 +888,9 @@ def metal(name="nl.metal", color=(0.80, 0.775, 0.735), rough=0.24, grain=(1, 1, 
     return m.done()
 
 
-def gold(name="nl.gold", rough=0.30):
+def gold(name="nl.gold", rough=0.30, m=None):
     """Gold: solid and warm; blasted so fine that its face only glows, or polished."""
-    m = L.Mat(name)
+    m = m or L.Mat(name)
     n = m.noise(3.0, 2, 0.5)
     m.bsdf((1.0, 0.70, 0.275), m.ramp(n, rough * 0.93, rough * 1.07, 0.3, 0.7), 1.0, emit=(1.0, 0.56, 0.13), emit_strength=0.16)
     return m.done()
@@ -1388,31 +1404,31 @@ class NewLine:
     def send(self):
         """
         "You check the price and send": one round button of indigo glass, as high
-        as a hand, in a porcelain cup on a slender stalk that bends towards the
-        person. Pressed, it gives a little, its paper plane goes, and the quote
-        is accepted.
+        as a hand, in a porcelain cup on a stalk as slim as a finger, white like
+        everything here. Pressed, it gives a little, its paper plane goes, and the
+        quote is accepted.
         """
         e = self.send_e = self.rig("send", (0, 0, 0))
         b = BTN
         frame = Matrix([[*(float(v[i]) for v in (b["right"], b["up"], b["out"]))] for i in range(3)]).to_euler()
         # The cup, turned like a saucer, with a soft lip; the cushion stands in it with a hair of air all round.
-        cup = [(0.0205, -0.062), (0.0212, -0.052), (0.0245, -0.0435), (0.0350, -0.0355), (0.0560, -0.0270), (0.0800, -0.0175), (0.0970, -0.0085), (0.1046, -0.0010),
-               (0.1050, 0.0022), (0.1032, 0.0040), (0.1002, 0.0038), (0.0978, 0.0020), (0.0966, -0.0020), (0.0962, -0.0130), (0.0900, -0.0150), (1e-4, -0.0150)]
+        cup = [(0.0135, -0.062), (0.0142, -0.053), (0.0178, -0.0445), (0.0300, -0.0360), (0.0560, -0.0272), (0.0860, -0.0178), (0.1080, -0.0086), (0.1184, -0.0010),
+               (0.1190, 0.0022), (0.1172, 0.0040), (0.1140, 0.0038), (0.1116, 0.0020), (0.1104, -0.0020), (0.1100, -0.0130), (0.1030, -0.0150), (1e-4, -0.0150)]
         self.add("send.cup", L.lathe("sendcup", cup, 128, mats=(self.por,)), e, tuple(b["c"]), turn=frame)
-        r = np.concatenate([[1e-4], np.linspace(0.010, 0.0905, 22), 0.0925 - 0.002 * (1 - np.sin(np.linspace(0.3, math.pi / 2, 5)))])
-        glass = [(0.0925, -0.014), (0.0925, -0.003)] + [(q, CUSHION(min(q, 0.0912))) for q in r[::-1]]
+        r = np.concatenate([[1e-4], np.linspace(0.010, 0.1040, 24), 0.1060 - 0.002 * (1 - np.sin(np.linspace(0.3, math.pi / 2, 5)))])
+        glass = [(0.1060, -0.014), (0.1060, -0.003)] + [(q, CUSHION(min(q, 0.1047))) for q in r[::-1]]
         self.send_btn = self.add("send.button", L.lathe("sendglass", glass, 128, mats=(self.send_mat(),)), e, tuple(b["c"]), turn=frame)
         # The stalk: a hair fuller at its foot, where it runs out into a round plate.
         z = b["path"][:, 2] - FLOOR
-        rad = 0.0208 + 0.0052 * np.clip(1 - z / 0.95, 0, 1) ** 1.6 + 0.030 * np.exp(-z / 0.013)
+        rad = 0.0136 + 0.0030 * np.clip(1 - z / 0.95, 0, 1) ** 1.6 + 0.024 * np.exp(-z / 0.013)
         self.add("send.stalk", L.tube("sendstalk", b["path"], rad, 64, mats=(self.por,)), e)
-        self.add("send.foot", L.lathe("sendfoot", [(0.1290, -0.004), (0.1290, 0.0050), (0.1272, 0.0085), (0.1225, 0.0104), (0.1100, 0.0112), (1e-4, 0.0112)], 128, mats=(self.por,)), e, (b["x"], b["y"], FLOOR))
+        self.add("send.foot", L.lathe("sendfoot", [(0.1190, -0.004), (0.1190, 0.0050), (0.1172, 0.0085), (0.1125, 0.0104), (0.1000, 0.0112), (1e-4, 0.0112)], 128, mats=(self.por,)), e, (b["x"], b["y"], FLOOR))
 
     def send_mat(self):
         """The button's glass: a paper plane on it. Sent, the plane goes, and there is a tick."""
         m = self.lit("send")
         x, y, _ = m.xyz(m.coord())
-        q, a = 0.118, math.radians(33)
+        q, a = 0.134, math.radians(33)
         fly, tick = m.value("fly", 0.0), m.value("tick", 0.0)
         img = os.path.join(NEW, "send.png")
 
@@ -1500,7 +1516,13 @@ class NewLine:
         The follow-up, inside the bend: a bubble like the first. Five stars are
         set in it, cut right through; each hangs on its own upright and shows
         the bubble's white until it is given: then it turns over, and the other
-        side is gold.
+        side is gold. Three of it stand here one after the other: as it is from
+        the start; turned a little to the lens, with its point to the right, over
+        Sam's tile (that change is made out of the picture); and without any
+        stars, for what it has to say a year later. This change is seen: as the
+        year begins the stars go with their words, by the same wipe, holes and
+        all. For that third of a second the last two both stand there, each cut
+        off where the wipe is (`half`), one a hair inside the other.
         """
         W, z0, z1 = 3.62, 4.20, 7.02
         self.say2_box = (W, z0, z1)
@@ -1510,8 +1532,14 @@ class NewLine:
         self.say2_area = (-A["w"] / 2, 5.215, A["w"], A["h"])          # over the stars
         self.star_x, self.star_z = [(i - 2) * 0.64 for i in range(5)], z0 + 0.60
         hole = star_loop(0.50, 0.013)
-        shape = self.speech(W, z0, z1, 0.48, tail=(-0.92, 0.46, 0.32))
-        self.glass_slab("say2", e, shape, 0.22, self.say2_mat(), rim=L.K("say2.rim", 0.053), skin=0.020, edge=(0.110, 0.100), holes=[hole + (x, self.star_z) for x in self.star_x])
+        shape = np.asarray(self.speech(W, z0, z1, 0.48, tail=(-0.92, 0.46, 0.32)), float)
+        other, holes, core = (shape * [-1, 1])[::-1], [hole + (x, self.star_z) for x in self.star_x], self.say2_mat()
+        how = dict(rim=L.K("say2.rim", 0.053), skin=0.020, edge=(0.110, 0.100))
+        self.say2_is = [self.glass_slab("say2" + q, e, s, 0.22, core, holes=h, **how) for q, s, h in (("", shape, holes), (".b", other, holes), (".c", other, ()))]
+        self.say2_wipe = []
+        for q, s, d, h, keep in ((".going", other, 0.22, holes, 1), (".coming", other - _normals(other) * 3e-4, 0.22 - 6e-4, (), -1)):
+            self.say2_mat("say2" + q)
+            self.say2_wipe += self.glass_slab("say2" + q, e, s, d, half(self.m["say2" + q], keep), holes=h, shell=half(self.lit_as("clear" + q, clear), keep), **how)
         self.stem("say2", e, 0.0, z0, 0.20)
         self.inlay("say2", SAY2_X, SAY2_Y, W + 0.40, 0.66, (W + 0.05, 0.27, 0.02), doors=0.115)
         self.up["say2"] = (e, 0.0, z1 - FLOOR + 0.06, 0.38, 0.88)
@@ -1520,6 +1548,9 @@ class NewLine:
         me = star_mesh("star", 0.50, 0.090, 0.024, mats=(gold(), gold("nl.gold.edge", 0.14), m.done()))
         self.star_y = -0.052                          # (the white side stands a finger back in its hole)
         self.stars = [self.add(f"star{i}", me, e) for i in range(5)]
+        a, b = half(self.lit_as("gold.going", gold), 1, e), half(self.lit_as("goldedge.going", gold, 0.14), 1, e)
+        me = star_mesh("star.going", 0.50, 0.090, 0.024, mats=(a, b, a))
+        self.stars_wipe = [self.add(f"star{i}.going", me, e) for i in range(5)]
 
     @staticmethod
     def turned(u):
@@ -1529,15 +1560,19 @@ class NewLine:
         a, w = 9.1, 8.0
         return 1.0 - math.exp(-a * u) * (math.cos(w * u) + a / w * math.sin(w * u))
 
-    def say2_mat(self):
-        m = self.lit("say2")
+    def lit_as(self, name, make, rough=None):
+        """One of the plain materials, `clear` or `gold`, with numbers in it (see `half`)."""
+        m = self.lit(name)
+        make(m=m) if rough is None else make(rough=rough, m=m)
+        return m
+
+    def say2_mat(self, name="say2"):
+        m = self.lit(name)
         x, _, z = m.xyz(m.coord())
         A = self.say2_area
         rev = _words(m, x, z, "say-review", A, m.value("review", -9), m.value("review_out"), lines=(1.26, 0.66))
         yr = _words(m, x, z, "say-year", A, m.value("year", -9), m.value("year_out"), lines=(1.26, 0.86, 0.45))
         ink = m.big(rev, yr)
-        for i in range(len(PN.MONTHS)):
-            ink = m.big(ink, _words(m, x, z, f"say-month{i}", A, m.value(f"m{i}", -9), m.value(f"m{i}_out")))
         cz = m.value("cz", 6.02)
         fill = lum = None
         for i in (-1, 0, 1):
@@ -1546,7 +1581,20 @@ class NewLine:
             h = m.mul(f, m.value(f"l{i + 1}", 1.0))
             fill = f if fill is None else m.big(fill, f)
             lum = h if lum is None else m.big(lum, h)
-        return self.lit_glass(m, m.mul(ink, m.sub(1.0, fill)), fill, lum, 0.11 - 0.020)
+        # The one answer, a year on: a pill in line with the words. Its outline comes; then it is touched, and fills from there.
+        q = PN.YES
+        dx, dz = m.sub(x, q["x"]), m.sub(z, self.say2_box[1] + q["up"])
+        d = m.capsule(dx, dz, (q["w"] - q["h"]) / 2, q["h"] / 2)
+        ring = m.value("ring", 0.0)
+        full = m.mul(m.ramp(d, 1, 0, -0.0014, 0.0014), m.step(m.value("tap", -1.0), m.hyp(dx, dz), 0.004))
+        line = m.mul(m.step(m.mul(ring, 0.0062), m.abs(m.add(d, 0.0065)), 0.001), m.math("MULTIPLY", ring, 30.0, clamp=True))
+        uv = m.vec(m.add(m.math("DIVIDE", dx, q["w"]), 0.5), m.add(m.math("DIVIDE", dz, q["h"]), 0.5), 0)
+        lab = m.mul(m.crisp(m.image(os.path.join(NEW, "say-yes.png"), uv, data=True, ext="CLIP")), m.value("labels", 0.0))
+        word = m.mul(lab, full)
+        rest = m.sub(1.0, word)
+        ink = m.big(m.mul(ink, m.sub(1.0, fill)), m.mul(lab, m.sub(1.0, full)))
+        ind, lum = m.mul(m.big(m.big(fill, full), line), rest), m.mul(m.big(m.big(lum, full), line), rest)
+        return self.lit_glass(m, ink, ind, lum, 0.11 - 0.020, word=word)
 
     # ------------------------------------------------------------------
     def jobs(self):
@@ -1792,7 +1840,7 @@ class NewLine:
         v = g * L.lerp(L.K("violet", 0.72), 1.0, max(night, ss(150.9, 154.2)))
 
         # --- light in the glass ------------------------------------------------
-        for q in ("say", "say2"):
+        for q in ("say", "say2", "say2.going", "say2.coming"):
             m[q].set(time=t * 0.17)
         late = math.exp(-(((t - B["late"] - 0.35) / 0.42) ** 2))       # one slow swell
         m["thread"].set(glow=v * (1.05 - 0.40 * night), late=1.6 * late)
@@ -1831,7 +1879,7 @@ class NewLine:
             m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=1.0, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, h0=1.0, h1=1.0, h2=1.0, l0=1.0, l1=1.0, l2=1.0, r0=0.125, r1=0.125, r2=0.125)
         hum = there[1] * (1 - go)
         m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), evening=t - B["evening"],
-                     white=g * wake * (own + (2.13 - own) * night + L.K("six", 0.55) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
+                     white=g * wake * (own + (2.13 - own) * night + L.K("six", 0.42) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
                      bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night + 0.60 * late), edge=0.36 - 0.12 * hum - 0.10 * late)
         # --- the shelf ----------------------------------------------------------
         if self.k >= 1:
@@ -1862,17 +1910,31 @@ class NewLine:
         r = B["review"]
         y0 = B["year"][0]
         wipe = lambda t0: float(np.clip((t - t0) / 0.34, 0, 1))
-        mo = B["months"]
-        # It thinks before it asks. (A year on it does not have to: it knows.)
+        # It thinks before it asks. (A year on it does not have to: it knows. Through the year it says nothing: that goes by on the deck.)
         dots = [ss(r - 1.75 + 0.11 * i, r - 1.40 + 0.11 * i) * (1 - ss(r - 0.42 + 0.07 * i, r - 0.10 + 0.07 * i)) for i in range(3)]
-        m["say2"].set(review=t - r, review_out=wipe(y0 - 0.10), year=t - B["remind"], year_out=0.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
-                      p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2],
-                      **{f"m{i}": (t - a) * 1.6 for i, a in enumerate(mo)}, **{f"m{i}_out": wipe(b) for i, b in enumerate((*mo[1:], B["remind"] - 0.16))})
+        a, b = B["remind"], B["booked"]
+        gone = wipe(y0 - 0.10)
+        now = dict(review=t - r, review_out=gone, year=t - a, year_out=0.0, ring=ss(a + 0.42, a + 0.66), labels=ss(a + 0.50, a + 0.74), tap=1.30 * ss(b, b + 0.36) if t >= b else -1.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
+                      p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2])
+        x0, _, w, _ = self.say2_area
+        for q in ("say2", "say2.going", "say2.coming"):
+            m[q].set(**now)
+        for q in ("say2.going", "say2.coming", "clear.going", "clear.coming", "gold.going", "goldedge.going"):
+            m[q].set(line=x0 + w * (1.08 * gone - 0.035))         # (where `_words` has a letter half gone)
         m["starback"].set(white=g * wake * (own + (0.30 - own) * night))
-        for i, o in enumerate(self.stars):
-            u = t - B["stars"][i]
-            o.location = (self.star_x[i], self.star_y - 0.15 * math.sin(math.pi * min(1.0, max(0.0, u) / 0.40)), self.star_z)
-            o.rotation_euler = (0, 0, math.pi * (1 + self.turned(u)))
+        going = 0 < gone < 1
+        k = 0 if t < SAY2_ON else 1 if gone < 1 else 2               # (see `bubble2`)
+        self.say2_e.rotation_euler = (0, 0, -SAY2_TURN if k else 0.0)
+        for i, q in enumerate(self.say2_is):
+            for o in q:
+                o.hide_render = i != k or going
+        for o in self.say2_wipe:
+            o.hide_render = not going
+        for i, (o, q) in enumerate(zip(self.stars, self.stars_wipe)):
+            o.hide_render, q.hide_render = k == 2 or going, not going
+            u = t - B["stars"][i]                                     # (given one by one)
+            o.location = q.location = (self.star_x[i], self.star_y - 0.15 * math.sin(math.pi * min(1.0, max(0.0, u) / 0.40)), self.star_z)
+            o.rotation_euler = q.rotation_euler = (0, 0, math.pi * (1 + self.turned(u)))
         # The three sheets are done: back down where they came from, while we are at the bend.
         if self.k >= 1:
             w = float(np.clip((t - 133.0) / 2.2, 0, 1))
@@ -1972,7 +2034,9 @@ def _areas():
     box("shelf", SHELF_X - 0.58, SHELF_X + 0.58, SHELF_Y - 0.35, SHELF_Y + 0.33, 3.12, 3.90)
     for k, x in zip(("booking", "quote", "invoice"), SHEET_X):
         box(k, x - 1.45, x + 1.45, SHEET_Y - 0.03, SHEET_Y + 0.03, 3.4, 6.76)
-    box("followup", SAY2_X - 1.81, SAY2_X + 1.81, SAY2_Y - 0.30, SAY2_Y + 0.10, 3.88, 7.02)
+    box("followup", -1.81, 1.81, -0.30, 0.10, 3.88, 7.02)
+    c, s = math.cos(SAY2_TURN), math.sin(SAY2_TURN)
+    out["followup"] = [(SAY2_X + c * x + s * y, SAY2_Y - s * x + c * y, z) for x, y, z in out["followup"]]
     return out
 
 

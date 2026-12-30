@@ -31,7 +31,7 @@ LABEL = (3.70, 0.66)              # the strip its label is set in
 # The big bubble's text area (metres), and the small one's.
 SAY = dict(w=5.20, h=2.20, ppm=800)
 SAY2 = dict(w=3.30, h=1.66, ppm=900)
-MONTHS = ("March", "June", "September", "December")
+YES = dict(x=-0.42, up=0.60, w=2.22, h=0.54)      # the one answer in it a year on: its middle (over the bubble's foot), how long and how high
 EVENING = ("Hi Nina, thanks for", "getting in touch.", "When could we come", "and measure up?")      # (Nina's tile stands under its point just then: newline._V)
 PILLS = [(-1.62, 1.46), (0.0, 1.46), (1.62, 1.46)]   # middle, width
 PILL_H = 0.47
@@ -285,9 +285,9 @@ def say():
     s.save("say-night.png")
     soften(s, "say-night-soft.png")
 
-    # 6:02pm: the day is done, and this one is answered all the same. Set large: it is read from the far end of the hall.
+    # 6:00pm, as the big clock has it: the day is done, and this one is answered in the very minute they stop. Set large: it is read from the far end of the hall.
     s = Sheet(W, H, SAY["ppm"])
-    s.text(M, 1.875, "6:02pm", 0.190, TMED, -0.006)
+    s.text(M, 1.875, "6:00pm", 0.190, TMED, -0.006)
     for i, t in enumerate(EVENING):
         s.text(M, 1.430 - i * 0.425, t, 0.350, SEMI, -0.022)
     s.save("say-evening.png")
@@ -311,12 +311,10 @@ def say():
     for i, t in enumerate((a, b, c)):
         s.text(M, 0.95 - i * q * 1.20, t, q, SEMI, -0.026)
     s.save("say-year.png")
-
-    # And the months, as the year goes by in the tree.
-    for i, t in enumerate(MONTHS):
-        s = Sheet(W, H, SAY2["ppm"])
-        s.text(M - 0.02, 0.62, t, 0.61, SEMI, -0.030)
-        s.save(f"say-month{i}.png")
+    s = Sheet(YES["w"], YES["h"], SAY2["ppm"])
+    q = 0.285
+    s.text(YES["w"] / 2, YES["h"] / 2 - Face(SEMI).cap * q / 2, "Yes, Wed 2pm", q, SEMI, -0.016, "m")
+    s.save("say-yes.png")
 
 
 # --------------------------------------------------------------------------

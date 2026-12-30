@@ -48,8 +48,8 @@ CARDS = [
     ("new-followup", "beat", 139.9, 142.0, "A year on, your reminder arrives. Sam books again.", ""),
     ("new-you", "main", 145.8, 150.5, "You finish at six.", "New enquiries still get a reply tonight. The ones that need you wait until morning."),
 ]
-# These stand at the lower left (the upper left is where the names go by).
-LOW = {("new-ai", "beat")}
+# These stand at the lower left (the upper left is where the names go by, and the sheets).
+LOW = {("new-ai", "beat"), ("new-platform", "main")}
 # When the hall is light, the words are ink.
 LIGHT = [(93.0, 114.2), (117.4, 160.0)]
 

@@ -54,7 +54,7 @@ def lay(im, t, shade=True):
         lh = (0.96 * 95 if big else 1.02 * 55); h = len(T) * lh + (18 + 28 * len(L) if L else 0)
         mid = c[0] == "turn" and c[1] == "beat"
         if mid: T = [c[4]]; h = lh
-        y = H - 104 - h if mid else 0.64 * H if (c[0], c[1]) in K.LOW else 122
+        y = H - 104 - h if mid else (0.83 * H - h if c[5] else 0.64 * H) if (c[0], c[1]) in K.LOW else 122
         for s in T: d.text(((W - d.textlength(s, font=ft)) / 2 if mid else 40, y), s, font=ft, fill=fg); y += lh
         y += 18
         for s in L: d.text((40, y), s, font=fl, fill=fg); y += 28
