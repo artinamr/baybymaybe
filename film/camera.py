@@ -103,24 +103,24 @@ rel(43.4, (0.3, -5.5, 0.6), (0.4, 0, 0.1), 46)
 PIN[43.4] = (3.34506, 0, 0.41171, 3.61964, 0, 0.21188, 1.5546)
 # --- the admin ---------------------------------------------------------------------
 # The same details three times, and each time nearer. Over the owner's shoulder as they take hold; along the line beside
-# Sam's to the front of the first press, square and still: its name, the stamp, the card. Then beside the card again, down
-# to the height of the belt, to the second, close enough to feel the blow. And the third from right in front of it, nearer
-# and nearer as its stamp lifts, until PAID is all there is.
+# Sam's to the front of the first press, square and still: its name, the stamp, the card. Then along with the card, past the
+# name of the second, down to the height of the belt and round to look back at it, close enough to feel the blow. And the
+# third from right in front of it, nearer and nearer as its stamp lifts, until PAID is all there is.
 P1, P2, P3 = TM.PRESS_X
 key(44.2, (0.6, -5.6, 2.75), (0.15, 0.0, 2.5), 57)
-key(45.3, (4.45, -6.8, 3.02), (4.75, 0.75, 2.98), 45)
-key(46.2, (P1 - 0.99, -7.55, 3.22), (P1 - 0.99, 0.75, 3.22), 34.5)
-key(47.55, (P1 - 0.96, -7.20, 3.21), (P1 - 0.96, 0.75, 3.21), 34)
-key(48.75, (8.95, -5.5, 2.75), (9.6, 0.75, 2.78), 41)
-key(49.95, (P2 - 0.85, -2.70, 2.32), (P2 - 0.40, 0.75, 2.74), 43)
-key(51.15, (P2 - 0.80, -2.55, 2.31), (P2 - 0.38, 0.75, 2.72), 43)
-key(52.2, (15.3, -3.9, 2.42), (15.5, 0.75, 2.62), 48)
-key(53.3, (P3 + 0.10, -1.85, 2.45), (P3 - 0.36, 0.75, 2.74), 48)
+key(45.2, (4.05, -6.9, 3.02), (4.45, 0.75, 2.98), 46)
+key(46.2, (P1 - 0.93, -7.55, 3.22), (P1 - 0.93, 0.75, 3.22), 35)
+key(47.75, (P1 - 0.90, -7.25, 3.21), (P1 - 0.90, 0.75, 3.21), 34.6)
+key(49.1, (11.75, -6.3, 2.98), (12.0, 0.75, 2.96), 39)
+key(50.1, (13.75, -3.2, 2.34), (12.36, 0.75, 2.68), 36)
+key(51.3, (13.70, -3.05, 2.33), (12.36, 0.75, 2.66), 36)
+key(52.15, (15.35, -5.0, 2.48), (14.75, 0.75, 2.66), 46)
+key(53.4, (P3 + 0.12, -1.88, 2.45), (P3 - 0.36, 0.75, 2.74), 48)
 key(54.5, (P3 + 0.12, -1.66, 2.46), (P3 - 0.35, 0.75, 2.72), 48)
 key(55.10, (P3 + 0.14, -1.42, 2.48), (P3 - 0.32, 0.75, 2.69), 49)
 key(56.10, (P3 + 0.14, -0.64, 2.55), (P3 - 0.24, 0.75, 2.555), 51)
-key(56.40, (P3 + 0.15, -0.70, 2.56), (P3 - 0.20, 0.75, 2.56), 51)
-key(57.3, (P3 + 0.55, -4.6, 3.55), (P3 + 0.75, 0.75, 3.40), 51)
+key(56.35, (P3 + 0.10, -0.68, 2.56), (P3 - 0.26, 0.75, 2.56), 51)
+key(57.15, (P3 - 0.92, -4.4, 3.36), (P3 - 0.90, 0.75, 3.34), 54)
 # --- after the job ------------------------------------------------------------------
 pin(58.2, (21.6, -7.6, 4.3), (22.9, 0.75, 3.9), 50, (2.02707, 0.15972, 0, 2.01654, 0, 0, -0.93444))
 key(60.6, (25.4, -7.4, 5.1), (26.3, 0.75, 4.5), 48)
