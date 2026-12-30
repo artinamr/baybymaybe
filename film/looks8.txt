@@ -1,0 +1,3 @@
+times=82.3,148.5 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_c0 try=cloth.slub:0/cloth.thread:0/cloth.streak:0/cloth.pale:0
+times=82.3,148.5 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_c1
+times=82.3,148.5 w=1920 ss=1.5 spp=14 plates=1 z=1 full=1 tag=_c2 try=cloth.slub:0.0004/cloth.thread:0.00022/cloth.streak:0.9/cloth.pale:0.8
