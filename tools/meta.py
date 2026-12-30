@@ -51,16 +51,20 @@ def quat(R):
     return np.array(q)
 
 
-def camera(step=0.05):
-    """(Also the way in, and a key before it: read as cubics, place, turn and lens, it is then right to a hundredth of a point from one picture to the next.)"""
+def camera(per=60):
+    """
+    (A key for every picture, also of the way in, and one before it: the presses' blows shake the camera eight times a second,
+    and with twenty keys a second read as cubics the page was up to 13 points of 1920 off in them. Six decimals of time.)
+    """
     out, last = [], None
-    for t in np.arange(-4.0 - step, END + 1e-6, step):
+    for k in range(-4 * per - 1, round(END * per) + 1):
+        t = k / per
         e, r, u, d, f = basis(t)
         q = quat(np.stack([r, u, -d], 1))
         if last is not None and q @ last < 0: q = -q
         last = q
         v = 2 * math.degrees(math.atan(math.tan(math.radians(f) / 2) * 9 / 16))
-        out.append([round(float(t), 2), *r4(e), *r4(q), round(v, 3)])
+        out.append([round(t, 6), *[round(float(x), 7) for x in (*e, *q)], round(v, 4)])
     return out
 
 
