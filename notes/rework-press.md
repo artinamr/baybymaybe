@@ -49,9 +49,10 @@
 
 **Checked**
 - The ones that leave are the brightest and the largest thing: their faces 167 of 255 in the middle (144 without the lamp), 0.2 to 0.4 of the picture wide, each about 0.6 s in it.
-- Speed: hardly ever over one picture width a second. No tile goes through another, none comes nearer to the lens than CLOSEST m.
-- Words: at least WORDS to 1.
-- Jumps: JOLTS
+- Speed: hardly ever over one picture width a second. No tile goes through another, none comes nearer to the lens than 1.16 m (Simon, 22.27).
+- Words: at least 11 to 1 against what is behind them (tools/wordlight.py, 34 pictures).
+- Jumps (tools/jolts.py, 17.4 to 28.0): none that C brings.
+- At 26.9 to 27.15 Sam's tile touches the left edge of the picture, on the lens's way to the gate. Before, he was quite out of it from 26.5 to 27.2; what stands from 27.5 on fixes that swing.
 
 **Pictures**: `C:/Nerodyn/story-film/farm/pr28` (the whole sequence, four a second; three rests at 1440), `pr24` (the two lights that were compared).
 
