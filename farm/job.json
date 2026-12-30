@@ -1,9 +1,9 @@
 {
- "id": "da1",
- "shards": 4,
+ "id": "da2",
+ "shards": 6,
  "os": [
   "windows-11-arm"
  ],
- "args": "times=114:131:0.2,142.2:160:0.25 w=640 spp=8",
+ "args": "table=film/day.txt",
  "most": 4
 }
