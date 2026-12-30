@@ -1,6 +1,8 @@
 # The person by day (D 113.6 to 131, F 143.2 to 160)
 
-Branch `farm/day`. Pictures: `C:/Nerodyn/story-film/farm/da2` (all of both scenes in strips, 30 Dec 14:11) and `da3` (what changed since, and the rests at 1440).
+Branch `farm/day`. **The seven rests at 1440, plain and with the page's words, and all on one sheet: `C:/Nerodyn/story-film/out/day/rests/`** (`dev/day/rests.py` lays them: 116.217 from trial da7, 118.300 from da6, 125.617 and 154.583
+from da4, 129.783 from da5, 121.933 and 148.200 from da3). Strips: `C:/Nerodyn/story-film/farm/da2` (all of both scenes), `da3` (what changed after it), `da4` (the arm at card and button), `da7` (the night); as sheets `out/day/da3-a.jpg`,
+`da4-b.jpg`, `da7-b.jpg`.
 
 ## What happens now
 
@@ -29,7 +31,8 @@ which nobody saw at the lamp but the lens is 2.9 m away here); and at the card t
 - **Sam goes four places on ahead at 117.9** (`SKIP` in `newline.py`; it was 114.75). With the calm camera he stood at the left edge of the picture then and turned into Liam in one frame. From 117.0 to 119.0 the whole line is above
   the picture. So it is Sam's tile, not Liam's, that passes behind Aroha's card (rest 116.217), and at 3:12am his amber rim goes down with the hall's light to an ember (`RIM`), up again out of sight.
 - Not moved: card 118.0, send 125.55, stamps, lamp 150.0, the words and their windows.
-- The words of the three sheets stand at the UPPER LEFT again (`film/cards.py`: only `("new-ai", "beat")` is still in `LOW`).
+- The words of the three sheets stand at the UPPER LEFT again (`film/cards.py`: only `("new-ai", "beat")` is still in `LOW`). **In the player the same has to be done with these pictures: `components/story/timeline.ts`, the card
+  `new-platform` / `main`, take out `at: "low"`** (its window and its ground of 0.34 stay; that is what was measured).
 
 ## Camera keys
 
