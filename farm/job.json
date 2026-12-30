@@ -1,9 +1,9 @@
 {
- "id": "B02",
- "shards": 181,
+ "id": "pr4",
+ "shards": 2,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 per=10 plan=film/now.txt",
- "most": 8
+ "args": "w=640 spp=8 times=45.25:48.5:0.25,49:52.5:0.25,53:53.5:0.25",
+ "most": 2
 }

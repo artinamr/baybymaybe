@@ -1032,6 +1032,24 @@ def STEEL(name="press.steel", along="Z", rough=0.20, tone=1.0):
 
 
 @lru_cache(None)
+def HANDRIM(name="press.handrim"):
+    """
+    The hand wheels' rims: polished steel, as STEEL has it. The Value node "dark" turns them to black japan (see rims): a bright
+    ring this near the lens would lie behind the words.
+    """
+    m, v, wear, cave = _start(name)
+    dark = m.node("ShaderNodeValue", name="dark", label="dark").outputs[0]
+    n = m.noise(2.6, 6, 0.55, vec=v)
+    cut = m.noise(1.0, 3, 0.6, vec=m.scaled(v, (3, 170, 3)))
+    k = 0.58 * 1.05
+    c = m.mix(m.ramp(n, 0, 1, 0.25, 0.75), (k * 0.80, k * 0.775, k * 0.74), (k, k * 0.985, k * 0.96))
+    c = m.mix(m.mul(cave, 0.6), c, (0.05, 0.043, 0.036))
+    r = m.add(m.ramp(n, 0.14 * 0.85, 0.14 * 1.25, 0.3, 0.75), m.mul(m.sub(cut, 0.5), 0.16))
+    m.bsdf(m.mix(dark, c, (0.021, 0.020, 0.020)), m.mixf(dark, r, 0.36), m.mixf(dark, 1.0, 0.0), normal=m.bump(cut, 0.045, 0.0012))
+    return m.done()
+
+
+@lru_cache(None)
 def BRASS(name="press.brass", polish=0.65, along=None):
     """Brass: bright where the cloth goes every morning, brown in the corners."""
     m, v, wear, cave = _start(name)
@@ -1843,6 +1861,11 @@ def close(t):
     return float(L.smoothstep(t, 42.4, 44.0) * (1 - L.smoothstep(t, 57.0, 58.3)))
 
 
+def rims(t):
+    """How dark the hand wheels' rims are: black before the first of them comes into the picture (44.8), steel again when the last has left it (57.75)."""
+    return float(L.smoothstep(t, 43.4, 44.5) * (1 - L.smoothstep(t, 57.95, 58.35)))
+
+
 def edge_light(t):
     """
     Sam's own light is driven out under the die at every blow: what is left to see of the tile then is its lit edge, and the eye
@@ -2135,7 +2158,7 @@ def belt_geo():
 
 def hand_geo():
     """The hand wheel that sets the impression. Origin on its boss, turning on Y."""
-    br, st = BRASS(), STEEL("press.handrim", "Y", 0.14, 1.05)
+    br, st = BRASS(), HANDRIM()
     P = [(turn([(0, 0), (0.044, 0), (0.044, 0.018), (0.026, 0.030), (0.026, 0.078), (0.040, 0.088), (0.040, 0.118), (0.030, 0.126), (0.018, 0.130), (0, 0.131)], 0.004, 40, mat=br), Rx(90))]
     R = 0.185
     ri = [(R * math.sin(a), -0.128, R * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 72, endpoint=False)]
@@ -2336,6 +2359,7 @@ class Presses:
         jw = w / GEARBOX
         run = jw * PULLEY_R
         BELT().node_tree.nodes["run"].outputs[0].default_value = run % 5.6
+        HANDRIM().node_tree.nodes["dark"].outputs[0].default_value = rims(t)
         down = roller(t)
         for k, o in enumerate(self.set):
             a, s, q = works(t, k)
