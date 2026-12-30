@@ -85,7 +85,7 @@ def focus():
 
 
 PARTS = [
-    ("site", "site", 99.6, 102.2), ("reply", "reply", 107.4, 113.4), ("shelf", "shelf", 114.4, 117.0), ("booking", "booking", 119.4, 130.4), ("quote", "quote", 121.4, 130.8),
+    ("site", "site", 99.6, 102.2), ("reply", "reply", 107.4, 113.4), ("shelf", lambda t: np.array(NL.AREAS["shelf"]) - [0, 0, NL.tray(t)], 114.4, 117.0), ("booking", "booking", 119.4, 130.4), ("quote", "quote", 121.4, 130.8),
     ("invoice", "invoice", 124.6, 131.0), ("followup", "followup", 131.6, 141.2),
 ]
 

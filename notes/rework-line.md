@@ -1,0 +1,29 @@
+# The things of D, all of E, and the reply at six (branch farm/line)
+
+What each part is, which seconds are different, which times moved, what is not certain. Pictures: `C:/Nerodyn/story-film/farm/li3` to `li6`, and `li8` (`li7` was called off before it was drawn).
+
+## Before 107 s
+- 99.24 to 99.60: the phone's page is blank with the grey spinner, button and all; at 99.60 the whole page is there at once (`B["page"]`).
+- The glass tray is 9 cm shallower in front, with a slimmer foot and a fine joint round it; Aroha's tile stands in the place right before Sam's.
+- Nothing else that is seen before 107.0 is different (compared part by part, every half second).
+
+## D, 113.6 to 131: the things
+- 114.10 to 114.75 Aroha's question comes up on her card while the light goes (it no longer rewrites itself in view).
+- 116.2 to 117.4 the tray comes down with her card to the height of a hand; 118.0 a hand on it: tick, "Answered 8:05am"; 118.35 to 119.7 up again, 119.64 off the tray, 121.05 back in the line.
+- 116.4 to 117.6 the Send button comes up out of the floor (out of the picture), 125.55 it is pressed and gives 4.5 mm, its plane goes, 125.95 the Quote's badge opens, then a tick on the button; 132.0 to 133.2 it goes down again (out of the picture). No light runs anywhere.
+- Where a hand touches: `NL.CARD` (-6.92, 0.02, 1.9875) and `NL.SEND` (11.75, -0.85, 1.9875). `NL.tray(t)` says how far the tray is down, `NL.her_at(t)` where her card is while it is not in the line.
+
+## E, 130.6 to 143.2: Sam's deck and the year (`film/deck.py`, `film/tree.py`, camera keys 132.5 to 144.6)
+- Five metres by four of new cedar round the jacaranda, one step high: every board sawn from a log of its own, two screws at each joist, an eight-sided trimmer, a bench behind the trunk. Dry and satin. It is there from 110.0 to 143.6 and is never seen to come or go; before that the tree stands in its round bed as it did.
+- The second bubble (`say2`) has its point on the right now, over Sam's tile, and is turned 10 degrees to the lens (from 110.0, out of the picture).
+- 134.90 to 135.24 the five stars go away with their words, by the same wipe, holes and all; the bubble is empty until 139.85. (They no longer turn back to white: if the sound has a turn there, it goes.) For that third of a second two bubbles stand in the same place, one with stars and one without, each cut off where the wipe is (`half` in newline.py).
+- The thick limb that was sawn off right of the bubble goes on: in its own bark up into the crown, with the branch that grew there before, turned away from the bubble (`film/sims/tree/limb.py` -> `film/data/limb.npz`; tree.npz is as it was). It is there with the deck, 110.0 to 143.6, never seen to come or go; the other small saw cuts are as dark as the bark in that time.
+- The year on the boards: 135.1 to 136.2 flowers fall, a few stay lying; 137.0 to 138.3 a wind along the boards takes them; 137.6 to 138.3 gold leaves fall, from 138.9 the wind takes those; the wood bleaches slowly. 138.7 to 139.6 it flowers again.
+- 139.85 "One year on", 140.3 the one answer under it ("Yes, Wed 2pm"), 141.05 touched, 141.10 to 142.40 the oil runs along the boards: warmer and a little darker, not wet. Sam's tile says "Booked again".
+- Camera: both rests (133.5 and 141.5) from the same place; in between forward and down to the deck, almost without turning, and back.
+
+## Six o'clock, 152.9 to 157
+- The first bubble answers a late enquiry by itself: 152.90 one slow swell of light in its rim and in the thread under it, 153.20 it begins to write, 154.6 all there: "6:00pm / Hi Nina, thanks for getting in touch. When could we come and measure up?" Nina's tile stands under its point. Its white is a soft pane (`six`, 0.42).
+
+## Times in `B` (newline.py) that are new or moved
+page 99.60 (new) · asked (114.10, 114.75) (new) · tray (116.2, 117.4) (new) · card 118.0 (new) · lift (118.35, 119.7) (was the tile's own way back) · fill, the second: 123.60 (was 124.25) · send 125.55 (new) · late 152.90 and evening 153.20 (new) · months: gone. Everything else, all stamps among them, is where it was.

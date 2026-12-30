@@ -838,12 +838,27 @@ def porcelain(name="nl.porcelain", color=WHITE, rough=0.40):
 EDGE = (0.80, 0.87, 0.85)
 
 
-def clear(name="nl.clear", rough=0.0, tint=(0.962, 0.985, 0.978)):
+def half(m, keep, of=None):
+    """
+    What `m` (a Lit) is, only on one side of an upright line: to the right of it (keep 1) or to the left (-1); on the
+    other side there is clear air. The line's place is its number "line", metres along x, as the thing itself has it or `of`.
+    """
+    was = m.out.inputs["Surface"].links[0].from_socket
+    x = m.xyz(m.coord() if of is None else m.node("ShaderNodeTexCoord", object=of).outputs["Object"])[0]
+    q = m.node("ShaderNodeMixShader")
+    m.put(q.inputs[0], m.step(m.mul(m.sub(x, m.value("line", 0.0)), float(keep)), 0.0, 0.0015))
+    m.nt.links.new(m.node("ShaderNodeBsdfTransparent").outputs[0], q.inputs[1])
+    m.nt.links.new(was, q.inputs[2])
+    m.surface(q.outputs[0])
+    return m.done()
+
+
+def clear(name="nl.clear", rough=0.0, tint=(0.962, 0.985, 0.978), m=None):
     """
     Polished clear glass. Light passes straight through it to what is inside
     (no caustics to wait for); the eye sees it bend and shine.
     """
-    m = L.Mat(name)
+    m = m or L.Mat(name)
     g = m.bsdf(tint, rough, trans=1.0, ior=1.47)
     lp = m.node("ShaderNodeLightPath")
     t = m.node("ShaderNodeBsdfTransparent")
@@ -873,9 +888,9 @@ def metal(name="nl.metal", color=(0.80, 0.775, 0.735), rough=0.24, grain=(1, 1, 
     return m.done()
 
 
-def gold(name="nl.gold", rough=0.30):
+def gold(name="nl.gold", rough=0.30, m=None):
     """Gold: solid and warm; blasted so fine that its face only glows, or polished."""
-    m = L.Mat(name)
+    m = m or L.Mat(name)
     n = m.noise(3.0, 2, 0.5)
     m.bsdf((1.0, 0.70, 0.275), m.ramp(n, rough * 0.93, rough * 1.07, 0.3, 0.7), 1.0, emit=(1.0, 0.56, 0.13), emit_strength=0.16)
     return m.done()
@@ -1501,10 +1516,13 @@ class NewLine:
         The follow-up, inside the bend: a bubble like the first. Five stars are
         set in it, cut right through; each hangs on its own upright and shows
         the bubble's white until it is given: then it turns over, and the other
-        side is gold. Three of it stand here one after the other, and each change
-        is made while it is out of the picture: as it is from the start; turned a
-        little to the lens, with its point to the right, over Sam's tile; and
-        without any stars, for what it has to say a year later.
+        side is gold. Three of it stand here one after the other: as it is from
+        the start; turned a little to the lens, with its point to the right, over
+        Sam's tile (that change is made out of the picture); and without any
+        stars, for what it has to say a year later. This change is seen: as the
+        year begins the stars go with their words, by the same wipe, holes and
+        all. For that third of a second the last two both stand there, each cut
+        off where the wipe is (`half`), one a hair inside the other.
         """
         W, z0, z1 = 3.62, 4.20, 7.02
         self.say2_box = (W, z0, z1)
@@ -1516,7 +1534,12 @@ class NewLine:
         hole = star_loop(0.50, 0.013)
         shape = np.asarray(self.speech(W, z0, z1, 0.48, tail=(-0.92, 0.46, 0.32)), float)
         other, holes, core = (shape * [-1, 1])[::-1], [hole + (x, self.star_z) for x in self.star_x], self.say2_mat()
-        self.say2_is = [self.glass_slab("say2" + q, e, s, 0.22, core, rim=L.K("say2.rim", 0.053), skin=0.020, edge=(0.110, 0.100), holes=h) for q, s, h in (("", shape, holes), (".b", other, holes), (".c", other, ()))]
+        how = dict(rim=L.K("say2.rim", 0.053), skin=0.020, edge=(0.110, 0.100))
+        self.say2_is = [self.glass_slab("say2" + q, e, s, 0.22, core, holes=h, **how) for q, s, h in (("", shape, holes), (".b", other, holes), (".c", other, ()))]
+        self.say2_wipe = []
+        for q, s, d, h, keep in ((".going", other, 0.22, holes, 1), (".coming", other - _normals(other) * 3e-4, 0.22 - 6e-4, (), -1)):
+            self.say2_mat("say2" + q)
+            self.say2_wipe += self.glass_slab("say2" + q, e, s, d, half(self.m["say2" + q], keep), holes=h, shell=half(self.lit_as("clear" + q, clear), keep), **how)
         self.stem("say2", e, 0.0, z0, 0.20)
         self.inlay("say2", SAY2_X, SAY2_Y, W + 0.40, 0.66, (W + 0.05, 0.27, 0.02), doors=0.115)
         self.up["say2"] = (e, 0.0, z1 - FLOOR + 0.06, 0.38, 0.88)
@@ -1525,6 +1548,9 @@ class NewLine:
         me = star_mesh("star", 0.50, 0.090, 0.024, mats=(gold(), gold("nl.gold.edge", 0.14), m.done()))
         self.star_y = -0.052                          # (the white side stands a finger back in its hole)
         self.stars = [self.add(f"star{i}", me, e) for i in range(5)]
+        a, b = half(self.lit_as("gold.going", gold), 1, e), half(self.lit_as("goldedge.going", gold, 0.14), 1, e)
+        me = star_mesh("star.going", 0.50, 0.090, 0.024, mats=(a, b, a))
+        self.stars_wipe = [self.add(f"star{i}.going", me, e) for i in range(5)]
 
     @staticmethod
     def turned(u):
@@ -1534,8 +1560,14 @@ class NewLine:
         a, w = 9.1, 8.0
         return 1.0 - math.exp(-a * u) * (math.cos(w * u) + a / w * math.sin(w * u))
 
-    def say2_mat(self):
-        m = self.lit("say2")
+    def lit_as(self, name, make, rough=None):
+        """One of the plain materials, `clear` or `gold`, with numbers in it (see `half`)."""
+        m = self.lit(name)
+        make(m=m) if rough is None else make(rough=rough, m=m)
+        return m
+
+    def say2_mat(self, name="say2"):
+        m = self.lit(name)
         x, _, z = m.xyz(m.coord())
         A = self.say2_area
         rev = _words(m, x, z, "say-review", A, m.value("review", -9), m.value("review_out"), lines=(1.26, 0.66))
@@ -1808,7 +1840,7 @@ class NewLine:
         v = g * L.lerp(L.K("violet", 0.72), 1.0, max(night, ss(150.9, 154.2)))
 
         # --- light in the glass ------------------------------------------------
-        for q in ("say", "say2"):
+        for q in ("say", "say2", "say2.going", "say2.coming"):
             m[q].set(time=t * 0.17)
         late = math.exp(-(((t - B["late"] - 0.35) / 0.42) ** 2))       # one slow swell
         m["thread"].set(glow=v * (1.05 - 0.40 * night), late=1.6 * late)
@@ -1881,20 +1913,28 @@ class NewLine:
         # It thinks before it asks. (A year on it does not have to: it knows. Through the year it says nothing: that goes by on the deck.)
         dots = [ss(r - 1.75 + 0.11 * i, r - 1.40 + 0.11 * i) * (1 - ss(r - 0.42 + 0.07 * i, r - 0.10 + 0.07 * i)) for i in range(3)]
         a, b = B["remind"], B["booked"]
-        m["say2"].set(review=t - r, review_out=wipe(y0 - 0.10), year=t - a, year_out=0.0, ring=ss(a + 0.42, a + 0.66), labels=ss(a + 0.50, a + 0.74), tap=1.30 * ss(b, b + 0.36) if t >= b else -1.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
+        gone = wipe(y0 - 0.10)
+        now = dict(review=t - r, review_out=gone, year=t - a, year_out=0.0, ring=ss(a + 0.42, a + 0.66), labels=ss(a + 0.50, a + 0.74), tap=1.30 * ss(b, b + 0.36) if t >= b else -1.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
                       p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2])
+        x0, _, w, _ = self.say2_area
+        for q in ("say2", "say2.going", "say2.coming"):
+            m[q].set(**now)
+        for q in ("say2.going", "say2.coming", "clear.going", "clear.coming", "gold.going", "goldedge.going"):
+            m[q].set(line=x0 + w * (1.08 * gone - 0.035))         # (where `_words` has a letter half gone)
         m["starback"].set(white=g * wake * (own + (0.30 - own) * night))
-        k = 0 if t < SAY2_ON else 1 if t < y0 + 2.5 else 2            # (see `bubble2`; it is out of the picture from 136.6 to 138.7)
+        going = 0 < gone < 1
+        k = 0 if t < SAY2_ON else 1 if gone < 1 else 2               # (see `bubble2`)
         self.say2_e.rotation_euler = (0, 0, -SAY2_TURN if k else 0.0)
         for i, q in enumerate(self.say2_is):
             for o in q:
-                o.hide_render = i != k
-        for i, o in enumerate(self.stars):
-            o.hide_render = k == 2
-            u, v = t - B["stars"][i], t - (y0 + 0.08 * i)             # (given one by one; and as the year begins they turn back)
-            out = sum(math.sin(math.pi * min(1.0, max(0.0, q) / 0.40)) for q in (u, v))
-            o.location = (self.star_x[i], self.star_y - 0.15 * out, self.star_z)
-            o.rotation_euler = (0, 0, math.pi * (1 + self.turned(u) + self.turned(v)))
+                o.hide_render = i != k or going
+        for o in self.say2_wipe:
+            o.hide_render = not going
+        for i, (o, q) in enumerate(zip(self.stars, self.stars_wipe)):
+            o.hide_render, q.hide_render = k == 2 or going, not going
+            u = t - B["stars"][i]                                     # (given one by one)
+            o.location = q.location = (self.star_x[i], self.star_y - 0.15 * math.sin(math.pi * min(1.0, max(0.0, u) / 0.40)), self.star_z)
+            o.rotation_euler = q.rotation_euler = (0, 0, math.pi * (1 + self.turned(u)))
         # The three sheets are done: back down where they came from, while we are at the bend.
         if self.k >= 1:
             w = float(np.clip((t - 133.0) / 2.2, 0, 1))

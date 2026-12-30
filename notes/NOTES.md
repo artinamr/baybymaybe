@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 16:25 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 16:57 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -78,6 +78,11 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - **16:25.** Allowance refilled at 16:20 (next refill 21:20). Woken with written tasks: presses (sign "1" clear of the words, little wheel not behind "Again", jolts, rests, final commit of A; then C), person (head from the side, walk, jolts, words to the upper left, final commit), line (D, E, evening in li4/li5, slimmer button post, final commit), repair of the live page (last open checks, push the branch only), player (lamp by night 40 to 60 of 255, checks, encoder settings, first real cell). The composer still sleeps (8d89e2a: last balance, new WAV and MP3, docs/STORY-SOUND.md).
 - DONE by me: look.py WANDER (129.85, 132.0): the bands of sun go over to the tree louvre by louvre (farm/film 1d3b8a3, pushed); checked with a light-only preview (scratchpad sunlight.py, sunscan.py: 30 edges a row before, at most 8 now). Not yet drawn; it is in the person helper's next trial.
 - `rollout.py step 70` runs in the background and brings F03 and B02 home; at 16:01: 633 there, 6.5 minutes a picture, nothing failed.
+- **16:57.** li6 seen (130.4 to 143.4, the button, the evening): PASS; the line helper lets the stars go with their words (by 135.4) and dresses the sawn limb beside the bubble with blossom (li7), then its final commit. pr4 (rests) and pr5 (presses) are on the machines. The button on the phone's page is mended (9265bbd in farm/film: white until 99.60; no finished picture is touched by it).
+- The player: lamp by night 39 to 53 of 255, right; it mends a hard ghost beside the tiles and streaks on the lattice (crops come). First real encoding E00 (cell 4, pictures 93 to 194) went out and failed on the machine: relative path to the depth pictures; the player helper mends it in tools/film/encode.py and says when to send again (`python tools/film/farm.py send` in wt/story; it goes to branch farm/encode).
+- `rollout.py extra` takes the word `way` now (the way in, 196 pictures still to be drawn). NEXT ORDER when the presses are final: `python tools/rollout.py again 2316 3498`, then `extra 10 10 way 2316:3498` (about 14 h on ten machines, when F03 has ended at about 1 at night), and redo.txt without 2316 to 3498.
+- Checked by me on the finished pictures: no flicker on wall and floor (0 to 194, 4320 to 4399), nothing pops (tools/pops.py on final/look, fps=60) but the flap board spinning at 0.6 to 0.9 s, which is meant.
+- The composer is awake again: last balance, then the new recording for the owner.
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
