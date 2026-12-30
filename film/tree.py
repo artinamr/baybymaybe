@@ -17,6 +17,7 @@ import os
 import bpy
 import numpy as np
 
+import deck as DK
 import lib as L
 import mats as M
 import newline as NL
@@ -25,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ON = 98.6                   # it stands there from here on (first in the picture at 99.6)
 TEXD = os.path.join(HERE, "..", "assets", "models", "jacaranda_tree", "textures")
 FLOOR = NL.FLOOR
-BED_R, BED_H = 1.36, 0.17   # the round bed it stands in: outer radius, height over the floor
+BED_R, BED_H = 1.36, 0.17   # the round bed it stands in, until Sam's deck is built round it (deck.py): outer radius, height over the floor
 
 
 def step(x, a, b):
@@ -403,6 +404,7 @@ class Tree:
             self.fronds.append((cp, i, rng.random(len(i))))
         self.falls(rng)
         self.bed(rng)
+        self.deck = DK.Deck()
         self.pose(100.0)
 
     # ------------------------------------------------------------------
@@ -412,7 +414,7 @@ class Tree:
         q = 0.045
         a = np.linspace(0, math.pi / 2, 7)
         prof = [(r, -0.05), (r, h - q)] + [(r - q + q * math.cos(v), h - q + q * math.sin(v)) for v in a[1:]] + [(r - w + q * 0.6 - q * 0.6 * math.sin(v), h - q * 0.6 + q * 0.6 * math.cos(v)) for v in a] + [(r - w, 0.05)]
-        k = L.obj("tree.kerb", L.lathe("tree.kerb", prof, 160, mats=(NL.porcelain("nl.kerb"),)), self.c)
+        k = self.kerb = L.obj("tree.kerb", L.lathe("tree.kerb", prof, 160, mats=(NL.porcelain("nl.kerb"),)), self.c)
         k.location = (self.at[0], self.at[1], FLOOR)
         me = L.lathe("tree.earth", [(1e-3, 0.128), (0.5, 0.124), (r - w + 0.01, 0.110)], 96, mats=(earth_mat(),))
         k = L.obj("tree.earth", me, self.c)
@@ -429,12 +431,13 @@ class Tree:
 
     # ------------------------------------------------------------------
     def floor_z(self, P):
-        """How high the ground is at (x, y): the floor, the kerb, the gravel; or -1 where nothing may lie."""
+        """How high the ground is at (x, y): the floor, the boards of the deck, its bench, the gravel round the trunk; or -1 where nothing may lie."""
         x, y = P[:, 0], P[:, 1]
         r = np.hypot(x - self.at[0], y - self.at[1])
         z = np.full(len(P), FLOOR + 0.010)
-        z = np.where(r < BED_R - 0.15, FLOOR + 0.150, z)
-        z = np.where((r >= BED_R - 0.17) & (r < BED_R + 0.02), -1.0, z)          # (not on the kerb's edge)
+        z = np.where(DK.eight(x, y) < DK.RI, FLOOR + 0.150, z)
+        d = DK.ground(x, y)
+        z = np.where(np.isnan(d), z, np.where(d < 0, -1.0, d + 0.008))
         return np.where(r < 0.55, -1.0, z)
 
     def way_free(self, A, B):
@@ -529,6 +532,8 @@ class Tree:
         return P, q, z
 
     def pose(self, t):
+        self.deck.pose(t)
+        self.kerb.hide_render = DK.ON <= t < DK.OFF
         u = year(t)
         t = float(when(u)) if L.K("tree.y", None) is not None else float(t)
         # In flower.
@@ -589,3 +594,5 @@ class Tree:
 
     def show(self, on):
         self.c.hide_render = self.c.hide_viewport = not on
+        if not on:
+            self.deck.show(False)

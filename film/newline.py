@@ -1356,12 +1356,13 @@ class NewLine:
         slim fin that goes down through the floor (`tray`): so it comes down to
         a hand, and goes up again.
         """
-        w, d, t = 1.12, 0.66, 0.026
+        w, d, t = 1.12, 0.57, 0.026
+        F = d - 0.33                                 # (its front edge, before the card: there is room for a pair of legs)
         e = self.rig("shelf", (SHELF_X, SHELF_Y, 0))
         z = TOP
         drop = 0.235
         pane = folded("shelf", w, d, drop, t, 0.045, 0.045, (self.cle,))
-        self.add("shelf.pane", pane, e, (0, -d / 2, z))
+        self.add("shelf.pane", pane, e, (0, -F, z))
         lz = z - t - 0.045 - 0.075                   # where its words sit on the lip
         m = self.lit("foryou")
         x, _, zz = m.xyz(m.coord())
@@ -1369,12 +1370,12 @@ class NewLine:
         a = m.crisp(m.image(os.path.join(NEW, "foryou.png"), m.vec(m.add(m.math("DIVIDE", x, pw), 0.5), m.add(m.math("DIVIDE", zz, ph), 0.5), 0), data=True, ext="CLIP"))
         m.bsdf((0.05, 0.05, 0.055), 0.6, spec=0.0, alpha=a, emit=(1.0, 0.94, 0.86), emit_strength=m.value("glow", 0.0))
         lab = L.mesh_from("foryou", [(-pw / 2, 0, -ph / 2), (pw / 2, 0, -ph / 2), (pw / 2, 0, ph / 2), (-pw / 2, 0, ph / 2)], [[0, 1, 2, 3]], None, False, (dark(m.done()),))
-        self.add("shelf.words", lab, e, (0, -d / 2 + t / 2, lz))
+        self.add("shelf.words", lab, e, (0, -F + t / 2, lz))
         # A thread of light where the two panes meet: it lights the words, and the tile above.
         tm = self.lit("shelfthread")
         tm.bsdf((0.6, 0.58, 0.55), 0.3, emit=(1.0, 0.86, 0.70), emit_strength=tm.value("glow", 0.0))
-        self.add("shelf.thread", L.box("shelfthread", w - 0.12, 0.006, 0.006, 0.002, 1, (tm.done(),)), e, (0, -d / 2 + t + 0.055, z + 0.003))
-        l = L.light("nl.shelf.light", "AREA", (0, -d / 2 + t + 0.05, z + 0.02), 0.0, L.kelvin(3600), w - 0.12, 0.02, look=(0, 0.10, z + 0.34), coll=self.c, spread=130)
+        self.add("shelf.thread", L.box("shelfthread", w - 0.12, 0.006, 0.006, 0.002, 1, (tm.done(),)), e, (0, -F + t + 0.055, z + 0.003))
+        l = L.light("nl.shelf.light", "AREA", (0, -F + t + 0.05, z + 0.02), 0.0, L.kelvin(3600), w - 0.12, 0.02, look=(0, 0.10, z + 0.34), coll=self.c, spread=130)
         l.parent = e
         l.visible_camera = l.visible_glossy = False
         self.shelf_light = l
@@ -1895,7 +1896,7 @@ class NewLine:
             m[q].set(head=head, tail=tail)
         for q in ("sendpost", "sendstrip", "sendline"):
             m[q].set(glow=v * 1.15)
-        self.send_line.hide_render = tail >= WAY[3] or head < WAY[2]
+        self.send_line.hide_render = bool(tail >= WAY[3] or head < WAY[2])
 
         # --- the follow-up -------------------------------------------------------
         r = B["review"]
