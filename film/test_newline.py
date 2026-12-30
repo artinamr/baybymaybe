@@ -529,7 +529,7 @@ def check():
         line.pose(float(t))
     print(f"pose {(t1 - t0) / 60 * 1000:.1f} ms, in the rise {(time.time() - t1) / 60 * 1000:.1f} ms")
     print("Sam x at", {t: round(float(N.sam_at(t)[0][0]), 2) for t in (98, 100, 102, 103.5, 105, 108, 110, 112.2, 113.6, 117, 120, 121.8, 125.2, 128.6, 131, 133, 135, 138.5, 140, 143, 156)})
-    print("door at", line.t_door, "Aroha leaves at", line.at, "slot", line.aj, "loop", N.LOOP, "pitch", N.PITCH)
+    print("door at", line.t_door, "Aroha leaves at", N.OFF, "and is back at", N.BACK + N.BACK_D, "loop", N.LOOP, "pitch", N.PITCH)
     print("areas", list(N.AREAS))
 
 

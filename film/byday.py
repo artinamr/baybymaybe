@@ -231,13 +231,14 @@ def _laid(S, T, by=0.0, k=None, arc=ARC):
 # --------------------------------------------------------------------------
 @lru_cache(None)
 def _to_card():
-    return Way(1.12, 1.82, 2.32, (1.80, 2.58), (0.390, -2.325), turn=-34.0, a=0.05, b=1.6)
+    return Way(1.12, 1.82, 2.32, (1.80, 2.58), (0.390, -2.325), turn=-58.0, a=0.05, b=1.75)
 
 
 def _rise(t):
     """How far the tray has gone up again with the card (newline.tray)."""
-    u = min(max((t - 118.35) / 1.35, 0.0), 1.0)
-    return 1.8645 * u ** 3 * (u * (6 * u - 15) + 10)
+    import newline as NL
+
+    return NL.DOWN * NL._s5(t, *NL.B["lift"])
 
 
 OFF = 118.55            # until then the hand goes up with the card; then it lets it go
@@ -284,7 +285,12 @@ def card(t):
 # --------------------------------------------------------------------------
 # the Quote: you check the price and send
 # --------------------------------------------------------------------------
-LAMP_LESS = PE.LAMP_AT - SEND.at          # the same moment of the evening, seconds later
+BESIDE = (0.455, -2.270, -22.0)       # where the right foot stands until the last small step to the lamp (person.OVER_TO)
+
+
+@lru_cache(None)
+def _to_quote():
+    return Way(1.12, 1.28, 1.77, (1.25, 2.05), (0.385, -2.330), turn=-62.0, a=0.10, b=1.75, to_r=BESIDE)
 
 
 def _written(t):
@@ -294,30 +300,32 @@ def _written(t):
 
 
 def send(t):
-    """
-    They stand under the sheets and watch them fill themselves in, as easy as they stand in the evening; as the Quote
-    begins they step over to the button (the very steps of the lamp), read down to its price, send it, and see it accepted.
-    """
+    """Along under Sam's tile to the button; they read the Quote down to its price as it is written, send it, and see it accepted."""
     import newline as NL
 
     T = t - SEND.at + PRESS
     q = T - 0.14 * smooth(T, 2.74, 3.12)
-    e = t + LAMP_LESS
-    A = _lamp_state(q) if T > 0 else _stand_state(PE._sway(e), 0.0, 1.0)
+    S, n = _to_quote().state(T)
+    B = _lamp_state(max(q, 0.0))
     rest = smooth(q, 3.05, 4.4)
     if rest > 0:
-        A = _to(A, _stand_state(t - 119.0, ASIDE), rest)
+        B = _to(B, _stand_state(t - 119.0, ASIDE), rest)
+    w = smooth(T, 1.20, 2.05)
+    p, b = S["p"], B["p"]
+    A = _onto(S, B, w)
+    A["p"][:2] = p[0] + (b[0] - 0.385) * w, p[1] + (b[1] + 2.330) * w
+    if T > 1.81:
+        A["fr"], A["fl"] = B["fr"], np.array([*THERE["l"][:2], 0, THERE["l"][2], 0, 3.0])
     sam = np.array(NL.sam_at(t)[0], float).reshape(-1)[:3]
-    first, read, down, done, on = 1.0, smooth(t, 123.25, 123.95), smooth(t, 125.02, 125.40), smooth(t, 125.58, 126.05), smooth(t, 126.6, 127.5)
-    up = smooth(t, 125.5, 124.9) if t < 125.55 else 0.0
-    A["sp"] = A["sp"] + np.array([-5.0, 0, 0]) * up                                     # (the chest opens as they look up)
-    A["nk"] = _see(A, (SEND.here((8.9, 2.35, 5.0)), 0.82, first), (SEND.here((11.95, 2.35, _written(t))), 0.90, read), (SEND.here((11.75, -0.85, 1.99)), 0.62, down),
+    read, down, done, on = smooth(t, 123.35, 124.0), smooth(t, 125.02, 125.40), smooth(t, 125.58, 126.05), smooth(t, 126.6, 127.5)
+    A["sp"] = A["sp"] + np.array([-9.0, 0, 0]) * smooth(t, 123.2, 124.2) * smooth(t, 125.5, 124.9)          # (the chest opens as they look up)
+    A["nk"] = _see(A, (SEND.here(sam), 0.82, 1.0), (SEND.here((11.95, 2.35, _written(t))), 0.90, read), (SEND.here((11.75, -0.85, 1.99)), 0.62, down),
                    (SEND.here((11.3, 2.35, 4.24)), 0.90, done), (SEND.here(sam), 0.85, on))
     A = _down_to(A, 0.996)
     f = _laid(A, q, SEND.by)
     send.last = f
-    k, r = soft(e, PE.END_AT, PE.END_AT + 1.8), soft(q, 3.2, 4.6)
-    return SEND.carried(f.done([("stand", (PE._sway(e) / STAND_CYCLE) % 1.0, (1 - k) * (1 - r)), ("end", PE.LAMP_AT - PRESS + min(q, LAMP_TIME), k * (1 - r)), ("stand", ((t - 119.0) / STAND_CYCLE) % 1.0, r)]))
+    k, s = soft(T, 1.25, 1.95), soft(q, 3.2, 4.6)
+    return SEND.carried(f.done([(*_walk_folds(n), 1 - k), ("lamp", min(max(q, 0.0), LAMP_TIME) / LAMP_TIME, k * (1 - s)), ("stand", ((t - 119.0) / STAND_CYCLE) % 1.0, k * s)]))
 
 
 # --------------------------------------------------------------------------

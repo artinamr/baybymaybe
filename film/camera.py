@@ -7,6 +7,7 @@ import math
 
 import numpy as np
 
+import lib as L
 import sam as SM
 import timeline as TM
 
@@ -27,6 +28,21 @@ def rel(t, eye, at, fov, follow=sam):
     key(t, p + np.array(eye, float), p + np.array(at, float), fov)
 
 
+PIN = {}
+
+
+def pin(t, eye, at, fov, speed):
+    """A key that is passed at a given speed (seven numbers a second), so that the film beyond it is what it was to the last digit."""
+    key(t, eye, at, fov)
+    PIN[t] = speed
+
+
+def way(t, eye, az, el, fov):
+    """A key by which way it looks: degrees from down the line (+X) towards the wall, degrees up."""
+    a, u = math.radians(az), math.tan(math.radians(el))
+    key(t, eye, (eye[0] + 5 * math.cos(a), eye[1] + 5 * math.sin(a), eye[2] + 5 * u), fov)
+
+
 # --- the open -----------------------------------------------------------------
 # Before it starts: the start screen's picture (door.py). Then up over the wheel, to the board.
 key(-4.0, (5.4, -15.6, 2.1), (-3.6, 1.3, 4.75), 53)
@@ -44,11 +60,28 @@ rel(14.6, (-0.2, -3.7, 0.60), (0.55, 0, 0.32), 44)
 # --- the slow page --------------------------------------------------------------
 # (Back from the one tile until the whole phone it is waiting for stands in the picture, then up over the hundred.)
 key(16.9, (-45.8, -8.7, 3.3), (-24.2, 1.0, 6.8), 56)
-key(19.4, (-43.6, -10.6, 5.4), (-24.6, 1.0, 6.1), 56)
-key(21.6, (-34.0, -11.4, 5.5), (-25.6, 0.8, 4.4), 56)
-key(23.6, (-23.0, -5.6, 4.4), (-26.4, 0.6, 2.9), 56)
-key(25.4, (-21.3, -2.95, 3.70), (-26.6, 0.6, 2.62), 54)
-key(26.8, (-22.6, -6.4, 3.4), (-21.2, 0.5, 2.7), 50)
+if int(L.K("camc", 0)) == 0:
+    key(19.4, (-43.6, -10.6, 5.4), (-24.6, 1.0, 6.1), 56)
+    key(21.6, (-34.0, -11.4, 5.5), (-25.6, 0.8, 4.4), 56)
+    key(23.6, (-23.0, -5.6, 4.4), (-26.4, 0.6, 2.9), 56)
+    key(25.4, (-21.3, -2.95, 3.70), (-26.6, 0.6, 2.62), 54)
+    key(26.8, (-22.6, -6.4, 3.4), (-21.2, 0.5, 2.7), 50)
+else:
+    # Down to the lip of the platform before the first of them goes. They come up to us, turn, and go down past us, one
+    # after another and then many; the page stays to the right of the words. Round the corner to who is left: bare
+    # boards, and Sam at the edge of them. Then we draw back, and Sam crosses them with us.
+    key(18.3, (-44.7, -9.6, 4.25), (-24.4, 1.0, 6.45), 56)
+    way(19.4, (-38.6, -8.2, 4.45), 34, 5.5, 57)
+    way(20.2, (-31.9, -6.3, 3.55), 43.5, 5, 59)
+    way(20.95, (-28.1, -5.25, 2.80), 51, 3.5, 61)
+    way(21.7, (-26.8, -4.95, 2.60), 58, 1.5, 61)
+    way(22.5, (-25.6, -4.9, 2.58), 67, 0, 61)
+    way(23.4, (-22.9, -4.9, 2.66), 103, -1.5, 59)
+    way(24.3, (-21.2, -3.75, 2.80), 134, -3.5, 55)
+    way(25.2, (-21.9, -2.35, 2.80), 141, -4.5, 52)
+    way(26.0, (-21.85, -3.5, 2.98), 125, -4.2, 52)
+    way(26.6, (-21.75, -5.15, 3.2), 105.5, -4.4, 51)
+    way(27.3, (-21.0, -6.45, 3.38), 94, -4.6, 49)
 key(28.2, (-18.6, -6.9, 3.5), (-18.8, 0.75, 2.9), 48)
 # --- the inbox -------------------------------------------------------------------
 # (Sam's keeps to the right of the words: up the climb, over the top, and all the way down.)
@@ -67,17 +100,29 @@ key(40.3, (-9.6, -9.2, 9.4), (-8.5, 0.75, 9.35), 50)
 key(41.6, (-9.58, -6.6, 4.2), (-9.30, 0.6, 3.0), 46)
 key(42.4, (-9.50, -5.5, 2.75), (-9.30, 0.75, 2.45), 45)
 rel(43.4, (0.3, -5.5, 0.6), (0.4, 0, 0.1), 46)
+PIN[43.4] = (3.34506, 0, 0.41171, 3.61964, 0, 0.21188, 1.5546)
 # --- the admin ---------------------------------------------------------------------
-# Along the line with Sam's, past the wheel, to three presses in a row; each stands in the
-# right of the picture while it does its work.
-key(44.5, (-1.6, -9.0, 3.7), (0.8, 0.75, 3.4), 50)
-key(45.4, (4.6, -10.2, 4.1), (7.6, 0.75, 3.85), 53)
-for a, b, x in ((46.0, 47.9, 7.5), (49.5, 51.4, 13.0), (53.0, 55.0, 18.5)):
-    key(a + 0.35, (x - 1.15, -7.5, 3.45), (x - 1.15, 0.75, 3.40), 47)
-    key(b + 0.10, (x - 1.08, -7.0, 3.38), (x - 1.08, 0.75, 3.33), 47)
-key(56.3, (16.4, -9.6, 4.3), (16.6, 0.75, 4.1), 52)
+# The same details three times, and each time nearer. Over the owner's shoulder as they take hold; along the line beside
+# Sam's to the front of the first press, square and still: its name, the stamp, the card. Then beside the card again, down
+# to the height of the belt, to the second, close enough to feel the blow. And the third from right in front of it, nearer
+# and nearer as its stamp lifts, until PAID is all there is.
+P1, P2, P3 = TM.PRESS_X
+key(44.2, (0.6, -5.6, 2.75), (0.15, 0.0, 2.5), 57)
+key(45.3, (4.45, -6.8, 3.02), (4.75, 0.75, 2.98), 45)
+key(46.2, (P1 - 0.99, -7.55, 3.22), (P1 - 0.99, 0.75, 3.22), 34.5)
+key(47.55, (P1 - 0.96, -7.20, 3.21), (P1 - 0.96, 0.75, 3.21), 34)
+key(48.75, (8.95, -5.5, 2.75), (9.6, 0.75, 2.78), 41)
+key(49.95, (P2 - 0.85, -2.70, 2.32), (P2 - 0.40, 0.75, 2.74), 43)
+key(51.15, (P2 - 0.80, -2.55, 2.31), (P2 - 0.38, 0.75, 2.72), 43)
+key(52.2, (15.3, -3.9, 2.42), (15.5, 0.75, 2.62), 48)
+key(53.3, (P3 + 0.10, -1.85, 2.45), (P3 - 0.36, 0.75, 2.74), 48)
+key(54.5, (P3 + 0.12, -1.66, 2.46), (P3 - 0.35, 0.75, 2.72), 48)
+key(55.10, (P3 + 0.14, -1.42, 2.48), (P3 - 0.32, 0.75, 2.69), 49)
+key(56.10, (P3 + 0.14, -0.64, 2.55), (P3 - 0.24, 0.75, 2.555), 51)
+key(56.40, (P3 + 0.15, -0.70, 2.56), (P3 - 0.20, 0.75, 2.56), 51)
+key(57.3, (P3 + 0.55, -4.6, 3.55), (P3 + 0.75, 0.75, 3.40), 51)
 # --- after the job ------------------------------------------------------------------
-key(58.2, (21.6, -7.6, 4.3), (22.9, 0.75, 3.9), 50)
+pin(58.2, (21.6, -7.6, 4.3), (22.9, 0.75, 3.9), 50, (2.02707, 0.15972, 0, 2.01654, 0, 0, -0.93444))
 key(60.6, (25.4, -7.4, 5.1), (26.3, 0.75, 4.5), 48)
 key(62.4, (27.6, -4.9, 5.35), (27.7, 0.75, 4.95), 46)
 key(63.5, (27.8, -4.7, 5.2), (27.8, 0.75, 4.8), 46)
@@ -128,34 +173,31 @@ key(102.3, (-39.2, -10.0, 4.2), (-22.8, 0.9, 5.9), 56)
 rel(103.6, (-8.4, -3.9, 1.15), (2.4, 0.1, 1.5), 55, nsam)
 rel(104.6, (-3.0, -0.72, 0.38), (4.4, 0.05, 0.28), 54, nsam)
 rel(105.8, (-2.45, -0.68, 0.34), (4.2, 0.3, 0.34), 53, nsam)
-rel(106.8, (-2.4, -4.4, 0.75), (2.2, 0.8, 0.95), 50, nsam)
+key(106.8, (-18.27, -3.65, 4.37), (-13.67, 1.55, 4.57), 50)
 # --- the reply ------------------------------------------------------------------------------
 # (The bubble starts at 40% of the width: room for the words beside it on a 16:10 screen too.)
 key(108.6, (-11.42, -10.7, 4.35), (-11.42, 2.2, 4.72), 47)
 key(112.4, (-11.36, -10.4, 4.35), (-11.36, 2.2, 4.70), 46)
-# (To the tray's right-hand side, down with it, and there they are: in from the left, past us, large, over the shoulder.
-# Their hand on her card; up with it as they let it go, and off along the line.)
-key(114.9, (-5.7, -4.3, 4.75), (-7.35, 0.4, 3.42), 46)
-key(116.2, (-5.45, -3.35, 4.45), (-7.35, 0.3, 3.32), 46)
-key(117.45, (-5.52, -2.00, 2.62), (-7.36, 0.1, 2.02), 51)
-key(118.35, (-5.56, -1.88, 2.50), (-7.33, 0.1, 1.98), 51)
-key(119.2, (-3.7, -4.5, 3.25), (-5.5, 0.6, 3.15), 50)
+# (One slow way down, a little ahead of the tray: her card, then the tray at the height of a hand, and there they are,
+# in from the left with the light. Then along with the job.)
+# (One slow way down, a little ahead of the tray: her card in the dark; then the tray at the height of a hand, and with
+# the light they are there, in from the left. Then along with the job.)
+# (One slow way down, a little ahead of the tray: her card in the dark; then the tray at the height of a hand, and with
+# the light they are there, in from the left. Then along with the job.)
+key(114.9, (-5.6, -4.6, 4.95), (-7.35, 0.4, 3.45), 45)
+key(116.1, (-5.45, -4.3, 4.6), (-7.32, 0.3, 3.32), 45)
+key(117.1, (-5.40, -3.2, 2.85), (-7.22, 0.1, 2.12), 46)
+key(118.4, (-5.45, -2.25, 2.47), (-7.13, 0.1, 2.05), 47)
+key(119.8, (0.9, -6.9, 3.9), (0.9, 1.6, 4.1), 49)
 # --- once --------------------------------------------------------------------------------------
-# With Sam's tile, all the way: the first sheet whole; then down, and there they walk under it, and on in to the hand
-# that sends the second; and back, until all three stand there done. (The words stand at the lower left: the line
-# keeps under them at the first sheet and over them from the second one on.)
-key(119.8, (-0.1, -6.8, 4.0), (-2.1, 1.4, 4.1), 50)
-key(120.4, (3.6, -7.4, 4.4), (2.1, 2.1, 5.0), 50)
-key(121.0, (6.5, -6.9, 4.5), (5.8, 2.35, 5.40), 50)
-key(121.6, (8.0, -6.2, 4.5), (8.1, 2.35, 5.44), 50)
-key(122.4, (8.6, -5.9, 4.4), (8.68, 2.35, 5.36), 50)
-key(123.4, (10.2, -6.6, 3.3), (9.72, 2.35, 3.95), 52)
-key(124.2, (11.5, -5.2, 2.72), (9.95, 2.35, 3.25), 55)
-key(125.2, (12.75, -3.2, 2.34), (9.55, 2.35, 2.95), 58)
-key(126.0, (12.95, -3.1, 2.38), (9.55, 2.35, 2.98), 58)
-key(127.3, (13.7, -6.4, 3.4), (11.0, 2.35, 3.35), 59)
-key(128.4, (13.9, -9.8, 4.4), (11.9, 2.35, 3.2), 60)
-key(129.7, (13.5, -11.2, 4.75), (11.9, 2.35, 3.15), 60)
+# The first sheet, whole and large. One breath back: the second beside it, and under it the person whose it is to send,
+# from head to foot. And slowly on back, to all three. (The words stand at the upper left, before nothing but the wall
+# and the pale door.)
+key(121.2, (7.35, -6.0, 4.35), (7.35, 2.35, 4.75), 50)
+key(122.3, (7.55, -6.3, 4.30), (7.55, 2.35, 4.62), 51)
+key(123.8, (8.75, -9.5, 3.60), (8.75, 2.35, 3.38), 58)
+key(126.5, (9.0, -9.8, 3.60), (9.0, 2.35, 3.36), 58)
+key(129.6, (9.5, -11.4, 4.55), (9.6, 2.35, 3.90), 62)
 # --- a year on ------------------------------------------------------------------------------------
 # To the question, under the tree in flower; back and up until all of the tree and the turn of the
 # line stand in the picture, for the year (no words then: it takes the middle); and in again for
@@ -167,23 +209,17 @@ key(138.6, (18.9, -21.2, 9.3), (25.8, 3.2, 5.85), 57.5)
 key(140.6, (22.4, -10.6, 4.5), (23.1, 3.0, 5.15), 49)
 key(142.0, (22.6, -10.4, 4.5), (23.3, 3.0, 5.10), 48.5)
 # --- six o'clock --------------------------------------------------------------------------------------
-# (Along the tray, where nothing is left, to them: from the side, near enough for what their hands do.)
-key(142.7, (20.3, -10.3, 4.5), (19.6, 2.8, 4.95), 49)
-key(143.4, (15.4, -9.7, 4.25), (12.4, 1.7, 4.3), 50)
-key(144.1, (10.0, -8.1, 3.75), (5.9, 0.0, 3.3), 50)
-key(144.8, (5.6, -6.2, 3.15), (2.3, -1.5, 2.50), 49)
-key(145.6, (3.0, -4.95, 2.68), (0.86, -2.15, 2.12), 48)
-key(146.3, (2.55, -4.60, 2.55), (0.74, -2.2, 2.09), 48)
-key(148.2, (2.42, -4.48, 2.50), (0.69, -2.2, 2.09), 48)
-key(150.0, (2.12, -4.48, 2.46), (0.62, -2.2, 2.08), 48)
-# (Back, until the door, the evening and the one thing that is still answering stand in the picture.)
-key(151.4, (0.9, -7.6, 2.6), (-0.3, -1.6, 2.5), 48)
-key(153.0, (-0.75, -15.2, 3.4), (-1.05, 2.0, 4.4), 51)
-key(154.6, (-1.25, -18.5, 3.8), (-1.6, 6.0, 5.3), 52)
+# (Along the tray, where nothing is left, to them: from behind, and so far to the side that one sees what their hand does.)
+key(143.4, (12.4, -11.6, 4.3), (5.4, 1.4, 4.0), 50)
+key(146.0, (2.15, -7.0, 2.42), (0.52, -2.2, 1.86), 45)
+key(149.9, (1.85, -6.5, 2.35), (0.42, -2.2, 1.84), 45)
+# (Back, until the clock, the door, the evening and the one thing that is still answering stand in the picture.)
+key(151.3, (1.35, -8.2, 2.5), (0.15, -1.6, 2.30), 47)
+key(154.6, (0.0, -23.4, 4.1), (0.0, 6.0, 6.1), 52)
 # Out after them, low, under the line: it slides off the top of the picture, and what is left is
 # the person, the door and the evening.
-key(158.6, (0.40, -2.6, 1.86), (0.30, 12.0, 3.35), 45)
-key(160.0, (0.80, 2.6, 1.80), (0.60, 16.0, 3.35), 43)      # (a step to the right: the sun stands clear of their shoulder)
+key(158.6, (0.20, -2.6, 1.86), (0.16, 12.0, 3.35), 45)
+key(160.0, (0.60, 2.6, 1.80), (0.52, 16.0, 3.35), 43)      # (a step to the right: the sun stands clear of their shoulder)
 
 
 def _tan(T, V):
@@ -201,7 +237,10 @@ def _tan(T, V):
 
 def build():
     A = np.array(sorted(K))
-    return A[:, 0], A[:, 1:], _tan(A[:, 0], A[:, 1:])
+    M = _tan(A[:, 0], A[:, 1:])
+    for t, v in PIN.items():
+        M[np.flatnonzero(A[:, 0] == t)[0]] = v
+    return A[:, 0], A[:, 1:], M
 
 
 T_, V_, M_ = build()
@@ -257,9 +296,24 @@ def eye_of(t):
     return np.array([*eye, *look, fov])
 
 
+HIT = (1.0, 1.15, 1.1, 1.35)        # how hard each blow is felt
+
+
+def shock(t):
+    """What the blows of the presses do to whoever stands beside them: a thump up through the deck, gone in a third of a second."""
+    v = np.zeros(7)
+    for ts, k in zip(TM.STAMPS, HIT):
+        u = t - ts
+        if 0 < u < 0.7:
+            a = k * math.exp(-u / 0.105) * math.sin(2 * math.pi * 8.0 * u)
+            b = k * math.exp(-u / 0.17) * math.sin(2 * math.pi * 4.3 * u)
+            v += np.array([0.0010 * b, 0, -0.0065 * a, 0.004 * b, 0, 0.0125 * a + 0.004 * b, 0])
+    return v
+
+
 def at(t):
     """eye, look-at, field of view."""
-    v = sum(g * raw(t + w) for w, g in zip(_W, _G))
+    v = sum(g * raw(t + w) for w, g in zip(_W, _G)) + shock(t)
     if TURN[0] - 0.6 < t < TURN[1] + 1.4:
         k = _s5((t - (TURN[0] - 0.6)) / 1.5) * (1 - _s5((t - (TURN[1] - 0.6)) / 2.0))
         if k > 0:
