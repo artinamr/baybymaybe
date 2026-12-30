@@ -1,9 +1,9 @@
 {
- "id": "li4",
+ "id": "li5",
  "shards": 4,
  "os": [
   "windows-11-arm"
  ],
- "args": "table=film/line.txt w=640 spp=8",
+ "args": "table=film/line2.txt",
  "most": 4
 }
