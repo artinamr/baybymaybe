@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 18:10 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 18:40 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -94,6 +94,9 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - **18:08. THE REPAIR IS LIVE** (0ef15a1; tested on the live page: wheel, button, keys: pass; told the owner).
 - **THE WHOLE FILM'S WEIGHT** (player helper, real cells E01, new settings 66b9067: HEVC 29, HEVC-1440 28.5, AV1 44, H.264 27, the 720s 26 and 42): HEVC 87 MB, AV1 88, HEVC-1440 157, H.264 125, H.264-720 72, AV1-720 50, plain video 38, the rest 16: about 630, with the site's own 87 about 720 MB. DECIDED: all of it is published (GitHub Pages allows 1 GB). Weak spot: the violet tree in motion at HEVC 1080: a floor of quality for each cell (measure, and where it is under it encode again 3 finer), up to about 100 MB more in all. The files need not go into git: a release of the same repository, unpacked into out/story by the deploy job (idea of the player helper; to be set up and tried before the publishing; a Pages deploy has 10 minutes). Time: 104 cells about 4.5 machine hours, 20 minutes on 18 machines.
 - The player's clock had the swipe-up fault too: mended (one stroke goes on to the next rest, both ways, by night and by day).
+- **18:40. farm/line IS FINAL (357f310) and merged into farm/film.** May be drawn from its side: 107.0 to 143.6 and 150 to 160 (and 88.9 to 107.0 since a2106c7 with the button's mend 9265bbd): after the owner's yes to the middle look. Open there: jolts over 130 to 143.6 with the new camera (send `tool=jolts from=130 to=160` with the person's final commit); the evening reply's contrast at full size (wants 7 to 1). The stars go with their words 134.90 to 135.24 and no longer turn white (no sound for that at 135.0 to 135.7: ask the composer whether one is there).
+- The player merges the two repair commits of master into story/film with its own files kept (allowed), then: camera keys sixty a second (tools/meta.py on farm/film is mine: it sends me the lines), the floor of quality, publishing by a release, the remaining checks.
+- Still at work: presses (the star of lamp light, pr9 and pr10; then merge and draw 2316 to 3540), person (dj1, da4, da5; then the final commit: tell the player that the sheets' words go to the upper left).
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
