@@ -100,8 +100,8 @@ key(78.85, (0.0, -23.1, 4.05), (0, 6.0, 6.4), 52)
 # round behind them, low, as the tiles tremble, until they stand small before all of it; and up through the eye of
 # the storm until we look straight down on them, and back out and down to where the film began, by daylight.
 # (The climb is worked out in `eye_of`.)
-key(79.8, (1.72, -11.4, 3.15), (-0.05, -1.2, 2.95), 50)
-key(80.75, (1.98, -3.45, 2.76), (0.22, -1.86, 2.74), 42)
+key(79.85, (4.2, -11.8, 3.15), (0.02, -1.25, 2.95), 49)
+key(80.85, (1.98, -3.45, 2.76), (0.22, -1.86, 2.74), 42)
 key(81.7, (2.12, -3.06, 2.62), (0.02, -1.84, 2.55), 44.5)
 key(83.0, (2.40, -3.22, 2.42), (-0.24, -1.88, 2.30), 50)
 key(84.6, (2.30, -4.25, 2.16), (-0.20, -1.50, 2.48), 52.5)

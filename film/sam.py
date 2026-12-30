@@ -1,4 +1,5 @@
 """SAM'S JOB, all the way through the old half: where the tile is at t, how it is turned, what is printed on it."""
+import math
 import os
 
 import numpy as np
@@ -76,6 +77,20 @@ def settle(t, xb):
     """Its shoe turns under with the belt, and it stands on the plate itself: a finger lower."""
     e = FL.JOIN_B + OP.RAMP.len
     return -0.023 * ss(xb, e - FL.SHORT, e - 0.06) * (1 - ss(t, TIP + 0.5, DROP))
+
+
+LEAN = 22.9       # degrees
+
+
+def tips(t):
+    """Down on its edge it does not stay: it tips back, against one of the lost ones that stands there (lost.PROP)."""
+    u = (t - 65.80) / 0.40
+    if u <= 0 or t > 74:                    # (nobody sees it after that; the storm takes it from where it stood)
+        return 0.0
+    if u < 1:
+        return LEAN * u ** 2.6
+    w = t - 66.20
+    return LEAN * (1 - 0.13 * abs(math.sin(math.pi * w / 0.17)) * math.exp(-9 * w))
 
 
 def slow(t):
@@ -157,4 +172,10 @@ def at(t):
     f = np.clip(slow(t) * 60, 0, len(P) - 1.001)
     i = int(f)
     q = L.slerp(Q[i], Q[i + 1], f - i)
-    return P[i] + (P[i + 1] - P[i]) * (f - i), q
+    p, k = P[i] + (P[i + 1] - P[i]) * (f - i), tips(t)
+    if k:
+        # (About its own lower back edge.)
+        a = p + L.quat_rot(q, np.array([0, TL.D / 2, -TL.H / 2]))
+        b = L.quat_axis(L.quat_rot(q, np.array([1.0, 0, 0])), -np.radians(k))
+        p, q = a + L.quat_rot(b, p - a), L.quat_mul(b, q)
+    return p, q

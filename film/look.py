@@ -51,9 +51,17 @@ def grade(k, dark=0.0, late=0.0):
     return mix(g, GRADES["small"], dark) if dark > 0 else g
 
 
+def morning(t):
+    """The one working day in the old hall: from 9:13 on the board until the invoice is paid (0..1)."""
+    return s5(t, 38.6, 40.4) * (1 - s5(t, 57.6, 61.4))
+
+
 def grade_at(t):
     """The colours of the picture at t: the same for the laptop, the farm and the pictures developed later."""
     g = grade(s5(t, 88.8, 93.6), night_at(t), s5(t, 150.0, 155.0))
+    am = morning(t)
+    if am > 0:
+        g["tint"] = tuple(lerp(a, b, am) for a, b in zip(g["tint"], (1.0, 1.0, 1.02)))
     g["ev"] += 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))      # (in the eye of it there is only the moon: the lens opens a little)
     return g
 
@@ -79,7 +87,7 @@ class Rig:
             o.visible_camera = False
             o.visible_glossy = False
         self.panes = None
-        if L.K("panes", 0.0) > 0:
+        if L.K("panes", 7.0) > 0:
             self.panes = panes(c)
         self.world()
 
@@ -379,10 +387,15 @@ def at(t, w):
     # (With the lamps out the eye opens up: the moonlight is all there is.)
     wide = ss(t, 82.4, 85.4) * (1 - ss(t, 90.6, 92.4))
     storm = ss(t, 87.4, 88.6) * (1 - ss(t, 91.0, 92.6))
-    r.moon.data.color = tuple(np.array(L.kelvin(7800)) * (1 - dark) + np.array((0.40, 0.58, 1.0)) * dark)
-    r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide + 1.6 * storm)
-    r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide + 2.0 * storm)
-    r.mback.data.energy = 900 * moon * (1 + 1.2 * wide + 2.0 * storm)
+    # (From nine in the morning until the deck is paid for it is a pale, dusty day outside: the same thin blades, white.)
+    am = morning(t)
+    mc = np.array(L.kelvin(7800)) * (1 - am) + np.array(L.kelvin(L.K("am.k", 5200.0))) * am
+    r.moon.data.color = tuple(mc * (1 - dark) + np.array((0.40, 0.58, 1.0)) * dark)
+    r.moon.data.energy = 2.6 * moon * (1 + 0.9 * wide + 1.6 * storm) * (1 + L.K("am.sun", 1.1) * am)
+    r.mwall.data.energy = 700 * moon * (1 + 0.5 * wide + 2.0 * storm) * (1 + L.K("am.fill", 0.9) * am)
+    r.mback.data.energy = 900 * moon * (1 + 1.2 * wide + 2.0 * storm) * (1 + L.K("am.fill", 0.9) * am)
+    for o, kel in ((r.mwall, 8600), (r.mback, 8200)):
+        o.data.color = tuple(np.array(L.kelvin(kel)) * (1 - am) + np.array(L.kelvin(6400)) * am)
     for o in (r.moon, r.mwall, r.mback):
         o.hide_render = moon < 1e-3
     k = ss(t, 29.7, 30.4) * (1 - ss(t, 31.7, 32.5))
@@ -405,24 +418,24 @@ def at(t, w):
     r.aim(r.sun, sd)
     r.sun.data.energy = e
     r.sun.data.color = warm
-    disc = L.K("sunang", 1.0) + 4.0 * year_at(t)[1]
+    disc = L.K("sunang", 0.5) + 4.0 * year_at(t)[1]
     r.sun.data.angle = math.radians(disc)
     r.sun.hide_render = e < 0.01
     late = s5(t, 149.0, 155.0)
-    r.sky.data.energy = L.K("sky", 7000.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
+    r.sky.data.energy = L.K("sky", 3500.0) * day * (1 - dark) * (1 - 0.58 * late) + 60.0 * dark
     r.sky.data.color = tuple(lerp(np.array((0.54, 0.76, 1.0)), np.array((0.42, 0.62, 1.0)), dark))
     r.sky.hide_render = r.sky.data.energy < 0.5
     r.sky.visible_glossy = bool(L.K("skygl", 0.0))
     if r.panes is not None:
         if r.panes.light_linking.receiver_collection is None:
             glazed(r.panes)
-        k = L.K("panes", 0.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.6 * late)
+        k = L.K("panes", 7.0) * ss(t, 95.0, 98.5) * (1 - dark) * (1 - 0.6 * late)
         r.panes.hide_render = k < 1e-3
         r.panes.data.materials[0].node_tree.nodes["on"].outputs[0].default_value = k
     q = day * (1 - dark)
     lo = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.60, 0.50, 0.42)) * q
     hi = np.array((0.035, 0.05, 0.085)) * (1 - q) + np.array((0.50, 0.68, 1.0)) * q
-    r.sky_is(tuple(lo), tuple(hi), lerp(0.10, L.K("bg", 1.4) * (1 - 0.45 * late), q))
+    r.sky_is(tuple(lo * (1 - am) + np.array((0.075, 0.080, 0.088)) * am), tuple(hi * (1 - am) + np.array((0.075, 0.082, 0.094)) * am), lerp(0.10, L.K("bg", 1.4) * (1 - 0.45 * late), q))
     if 88 < t < 97:
         h.fog(s5(t, 90.7, 91.9), (0.62, 0.78, 1.0), 0.012 + 0.20 * q)
     # --- the finishes ------------------------------------------------------------------------
@@ -436,7 +449,7 @@ def at(t, w):
     if e > 0.02:
         shaft.append(dict(dir=tuple(sd), rgb=warm, power=e / SUN_E * lerp(0.50, L.K("dshaft", 0.11), ss(t, 93.0, 98.0)), gate=gate(h, sd, disc)))
     if r.moon.data.energy > 0.02:
-        shaft.append(dict(dir=tuple(m), rgb=L.kelvin(7800), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55)))
+        shaft.append(dict(dir=tuple(m), rgb=tuple(mc), power=0.014 * r.moon.data.energy * (1 + 1.6 * wide), gate=gate(h, m, 0.55)))
     ev = w.evening
     if ev.k > 0.001:
         beam = dict(dir=tuple(ev.sun_d), rgb=(1.0, 0.72, 0.42), power=0.40 * ev.sun.data.energy / 19.0, gate=ev.gate())
