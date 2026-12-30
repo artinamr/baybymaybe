@@ -31,6 +31,7 @@ from mathutils import Matrix
 
 import lib as L
 import mats as M
+import tile as TL
 import timeline as TM
 from lib import Rx, Ry, Rz, S, T
 
@@ -1284,7 +1285,7 @@ GEARBOX = 2.5                       # the cross shaft turns this much slower tha
 # the crank has been carried over the top nothing holds the yoke back any more, and it falls by its own weight, faster
 # and faster, until the die hits the tile with all of its speed. The springs under the yoke take what is left, the crank
 # comes to rest at the bottom of its turn, which locks the die home, and stays until the shaft has caught up and lifts it.
-LEAN = (0.46, 0.46, 0.46, 0.24)     # how long the crank takes over the top before the weight has it, for each blow
+OVER = (0.46, 0.46, 0.46, 0.24)     # how long the crank takes over the top before the weight has it, for each blow
 TIP = 0.030                         # how far down the yoke is by then
 WEIGHT = 8.6                        # how fast it falls, m/s2 (the die has to be swung round as well)
 SOFT = 0.005                        # (the iron gives, so the type is home this long after the yoke says so)
@@ -1313,7 +1314,7 @@ def _fall(smax, lean):
 
 
 # (blow, how many presses, clutch in, travel, which)
-STROKES = [(ts, 3 if i < 3 else 1, ts - SOFT - _fall(S_HIT if i < 3 else S_PAID, LEAN[i])[1] - LEAN[i], S_HIT if i < 3 else S_PAID, i) for i, ts in enumerate(STAMPS)]
+STROKES = [(ts, 3 if i < 3 else 1, ts - SOFT - _fall(S_HIT if i < 3 else S_PAID, OVER[i])[1] - OVER[i], S_HIT if i < 3 else S_PAID, i) for i, ts in enumerate(STAMPS)]
 
 
 def strokes(k):
@@ -1326,17 +1327,17 @@ def works(t, k):
     for ts, _, t0, smax, i in strokes(k):
         if not t0 <= t < ts + CATCH + RISE[i]:
             continue
-        v1, long, v = _fall(smax, LEAN[i])
+        v1, long, v = _fall(smax, OVER[i])
         u = t - t0
-        if u < LEAN[i]:                                 # over the top
-            a = float(np.interp(TIP, _SS, _AA)) * (u / LEAN[i]) ** 2
+        if u < OVER[i]:                                 # over the top
+            a = float(np.interp(TIP, _SS, _AA)) * (u / OVER[i]) ** 2
             s = float(np.interp(a, _AA, _SS))
-        elif u < LEAN[i] + long:                        # falling
-            u -= LEAN[i]
+        elif u < OVER[i] + long:                        # falling
+            u -= OVER[i]
             s = TIP + v1 * u + WEIGHT * u * u / 2
             a = float(np.interp(s, _SS, _AA))
         elif t < ts + CATCH:                            # home, and the springs give
-            u -= LEAN[i] + long
+            u -= OVER[i] + long
             d = S_ALL - smax
             s = smax + d * math.sin(min(u * v / d, math.pi / 2))
             a = float(np.interp(s, _SS, _AA))
@@ -2204,11 +2205,12 @@ class Presses:
                 add(f"oil{s}", "oil")
             if k == 2:
                 add("paid")
-            # The light the work is seen by.
+            # The light the work is seen by (in the shade's mouth, clear of its own bulb).
+            self._lamp0, self._lamp1 = _lamp_turn(), T(0, 0, 0.064) @ Rx(180)
             for on in (c, rest):
                 l = L.light(f"press{k + 1}.lamp", "SPOT", (0, 0, 0), 1.0, L.kelvin(2850), 0.032, spot=128, blend=0.45, coll=c)
                 l.parent = root
-                l.matrix_basis = _lamp_turn() @ T(0, 0, 0.064) @ Rx(180)   # (in the shade's mouth, clear of its own bulb)
+                l.matrix_basis = self._lamp0 @ self._lamp1
                 l.light_linking.receiver_collection = on
                 self.lamps.append(l)
             self.set.append(o)
@@ -2247,19 +2249,38 @@ class Presses:
         return ob
 
     # ------------------------------------------------------------------
-    N_DUST = 170
+    N_FALL, N_PUFF = 300, 180          # a press: what comes down from the crosshead; what is driven out from under the die
+    N_DUST = N_FALL + N_PUFF
 
     def _dust_make(self, c):
-        """What a blow shakes down from the crosshead."""
+        """What a blow shakes down, and what it drives out before the die."""
         a = [(0.9, 0.1, -0.2), (-0.7, 0.6, 0.1), (-0.5, -0.8, 0.2), (0.1, 0.05, 0.8), (0.0, -0.1, -0.7)]
         f = [(0, 1, 3), (1, 2, 3), (2, 0, 3), (1, 0, 4), (2, 1, 4), (0, 2, 4)]
-        me = L.mesh_from("press.dust", np.array(a) * 0.5, f, None, True, [L.flat("press.dust", (0.42, 0.36, 0.29), 0.95)])
+        me = L.mesh_from("press.dust", np.array(a) * 0.5, f, None, True, [L.flat("press.dust", (0.60, 0.53, 0.44), 0.95)])
         n = self.N_DUST * 3
         d = L.Copies("press.motes", me, n, c)
         r = np.random.default_rng(77)
-        self._d = dict(x=r.uniform(-1.15, 1.15, n), y=r.uniform(-0.36, 0.34, n), z=np.where(r.random(n) < 0.55, 3.735 + 0 * r.random(n), r.uniform(3.60, 4.20, n)),
-                       s=0.0011 + 0.0042 * r.random(n) ** 3.2, d=r.random(n) ** 1.6 * 0.30, vx=r.normal(0, 0.10, n), vy=r.normal(-0.05, 0.12, n), v=0.55 + 0.75 * r.random(n), w=r.uniform(-9, 9, n), p=r.uniform(0, 6.28, n))
-        self._d["ax"] = r.normal(size=(n, 3))
+        puff = np.arange(n) % self.N_DUST >= self.N_FALL
+        q = dict(puff=puff, x=r.uniform(-1.15, 1.15, n), y=r.uniform(-0.36, 0.34, n), z=np.where(r.random(n) < 0.55, 3.735, r.uniform(3.60, 4.20, n)),
+                 s=0.0005 + 0.0023 * r.random(n) ** 3.0, d=r.random(n) ** 1.8 * 0.45, vx=r.normal(0, 0.08, n), vy=r.normal(-0.04, 0.10, n), vz=np.zeros(n), drag=np.full(n, 0.30),
+                 v=0.75 + 0.5 * r.random(n), w=r.uniform(-9, 9, n), p=r.uniform(0, 6.28, n))
+        # The air between die and tile has nowhere to go but out, along the tile's edges.
+        e = r.uniform(0, 2 * (TL.W + TL.H), n)
+        w, h = TL.W, TL.H
+        side = np.digitize(e, [w, w + h, 2 * w + h])
+        ex = np.choose(side, [e - w / 2, np.full(n, w / 2), w / 2 - (e - w - h), np.full(n, -w / 2)])
+        ez = np.choose(side, [np.full(n, h / 2), h / 2 - (e - w), np.full(n, -h / 2), (e - 2 * w - h) - h / 2])
+        ox, oz = np.choose(side, [0.0, 1.0, 0.0, -1.0]), np.choose(side, [1.0, 0.0, -1.0, 0.0])
+        sp = r.lognormal(0.25, 0.55, n)
+        q["x"][puff], q["y"][puff], q["z"][puff] = ex[puff], r.uniform(0.665, 0.705, n)[puff], (2.4725 + ez)[puff]
+        q["vx"][puff] = (sp * (ox + r.normal(0, 0.28, n)))[puff]
+        q["vz"][puff] = (sp * (0.8 * oz + r.normal(0.10, 0.25, n)))[puff]
+        q["vy"][puff] = (-sp * r.uniform(0.05, 0.75, n))[puff]
+        q["drag"][puff] = r.uniform(0.07, 0.17, n)[puff]
+        q["s"][puff] = (0.0004 + 0.0011 * r.random(n) ** 2.6)[puff]
+        q["d"][puff] = (r.random(n) ** 2 * 0.05)[puff]
+        q["ax"] = r.normal(size=(n, 3))
+        self._d = q
         d.set(rot=np.tile([1.0, 0, 0, 0], (n, 1)), size=np.zeros((n, 3)))
         return d
 
@@ -2268,17 +2289,20 @@ class Presses:
         P, Z = np.zeros((3 * n, 3)), np.zeros(3 * n)
         for k in range(3):
             last = max([ts for ts, *_ in strokes(k) if ts <= t], default=None)
-            if last is None or t - last > 3.2:
+            if last is None or t - last > 2.9:
                 continue
             i = slice(k * n, (k + 1) * n)
-            w = np.maximum(t - last - D_["d"][i], 0)
-            # Heavier specks drop; the finest hang about in the lamplight.
-            vt = D_["v"][i] * (0.35 + 190 * D_["s"][i])
-            fall = vt * (w - 0.10 * (1 - np.exp(-w / 0.10)))
-            P[i, 0] = self.x[k] + D_["x"][i] + D_["vx"][i] * w + 0.018 * np.sin(2.1 * w + D_["p"][i])
-            P[i, 1] = D_["y"][i] + D_["vy"][i] * w + 0.016 * np.sin(1.7 * w + 1.3 * D_["p"][i])
-            P[i, 2] = D_["z"][i] - fall
-            Z[i] = np.where((w > 0) & (P[i, 2] > DECK), D_["s"][i] * L.smoothstep(3.2 - (t - last), 0, 1.1), 0)
+            g = {q: v[i] for q, v in D_.items()}
+            w = np.maximum(t - last - g["d"], 0)
+            # Grit drops; the finest hangs about in the lamplight. Whatever was thrown is soon stopped by the air.
+            vt = g["v"] * np.where(g["puff"], 0.03 + 60 * g["s"], 0.16 + 620 * g["s"])
+            fall = vt * (w - vt / 9.81 * (1 - np.exp(-w * 9.81 / vt)))
+            go = g["drag"] * (1 - np.exp(-w / g["drag"]))
+            sway = np.minimum(w, 1.0)
+            P[i, 0] = self.x[k] + g["x"] + g["vx"] * go + 0.022 * sway * np.sin(2.1 * w + g["p"])
+            P[i, 1] = g["y"] + g["vy"] * go + 0.018 * sway * np.sin(1.7 * w + 1.3 * g["p"])
+            P[i, 2] = g["z"] + g["vz"] * go - fall
+            Z[i] = np.where((w > 0) & (P[i, 2] > DECK), g["s"] * L.smoothstep(2.9 - (t - last), 0, np.where(g["puff"], 1.9, 1.0)), 0)
         self.dust.set(pos=P, rot=L.quat_axis(D_["ax"], D_["p"] + D_["w"] * (t % 60)), size=np.repeat(Z[:, None], 3, 1))
 
     # ------------------------------------------------------------------
@@ -2297,6 +2321,10 @@ class Presses:
             # The frame gives.
             blows = [t - ts for ts, *_ in strokes(k) if 0 <= t - ts < 0.8]
             jolt = float(sum(_ring(np.array(b), 15.0, 0.090) for b in blows))
+            # The minder's lamp trembles on its arm, and its light with it.
+            sh = [float(sum(_ring(np.array(b), f, 0.17) for b in blows)) for f in (8.5, 6.8)]
+            for l in self.lamps[2 * k:2 * k + 2]:
+                l.matrix_basis = self._lamp0 @ Rx(1.1 * sh[0]) @ Ry(0.7 * sh[1]) @ self._lamp1
             o["root"].location = (self.x[k], 0.0006 * jolt, -0.0030 * jolt)
             m("wheel", T(0, WHEEL_Y, ZC) @ Matrix.Rotation(w % (2 * math.pi), 4, "Y"))
             m("crank", T(0, 0.42, ZC) @ Matrix.Rotation(a, 4, "Y"))
@@ -2353,7 +2381,9 @@ class Presses:
             l.data.energy = self.POWER[i % 2] * v
             l.hide_render = v <= 1e-4
         BULB().node_tree.nodes["on"].outputs[0].default_value = self.k * (1 - min(1.0, max(0.0, (t - 82.95) / 0.9))) ** 2.2
-        self._win.outputs[0].default_value = self.WINDOWS * (1 - float(L.smoothstep(t, 88.0, 92.0)))
+        import look
+
+        self._win.outputs[0].default_value = self.WINDOWS * (1 + 0.8 * look.morning(t)) * (1 - float(L.smoothstep(t, 88.0, 92.0)))
 
     def tris(self):
         """(triangles in memory, triangles as drawn with every copy counted)"""

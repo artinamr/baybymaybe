@@ -43,7 +43,7 @@ def check():
     for i in range(200):
         p.pose(44 + i * 0.063)
     print(f"pose {(time.time() - t0) / 200 * 1000:.2f} ms", flush=True)
-    ts = np.concatenate([np.arange(s[2] - 0.05, s[2] + P.TURN + 0.05, 1 / 240) for s in P.STROKES] + [np.arange(0, 84, 0.73)])
+    ts = np.concatenate([np.arange(s[2] - 0.05, s[0] + P.CATCH + P.RISE[s[4]] + 0.05, 1 / 240) for s in P.STROKES] + [np.arange(0, 84, 0.73)])
     w = P.assert_joints(p, ts)
     print(f"every joint closed at {len(ts)} moments; the worst is {w[0]}: {w[1]:.4f} mm at t = {w[2]:.3f}")
 
