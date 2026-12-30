@@ -10,8 +10,10 @@
 //   takes    the plain video takes over in the middle of the film; the card is reset: never an empty picture
 //   read     "Rather read it?" pressed before the film's script is there: the page scrolls, and the film can still be had
 //   end      sent to the end from far away, and back up from there: no picture from where the reader was
+//   back     off to another page in the middle of the film, and back with the browser's own button: the card is given up
+//            meanwhile, and the film is there again as it was (serve with --keep, or the browser keeps no page)
 // PASS or FAIL for each; exits 1 on a FAIL. env: STORY=<folder> (without a browser: the modules of another state of the project)
-const [, , base, want = "chunk,door,words,takes,read,end"] = process.argv;
+const [, , base, want = "chunk,door,words,takes,read,end,back"] = process.argv;
 let fails = 0;
 const ok = (c, m) => {
   if (!c) fails++;
@@ -479,6 +481,40 @@ async function inChrome() {
       await sleep(9000);
       const s = await state(page);
       ok((await st()) === "film" && s?.Ps > 0.5, `...and the film can still be had from there (${s?.Ps.toFixed(2)} screens on)`);
+      clean(errs);
+    },
+
+    async back() {
+      const { page, errs } = await visit();
+      const there = () => page.waitForFunction(() => { const s = window.__story?.state(); return s && /film|still/.test(s.kind) && !s.fading && Math.abs(s.shown - s.wanted) < 1; }, { timeout: 30000, polling: 40 }).then(() => true, () => false);
+      await page.goto(`${base}/story/?at=7.49`, { waitUntil: "domcontentloaded" });
+      await there();
+      await page.evaluate(() => {
+        window.addEventListener("pagehide", () => (window.__gone = window.__story.player.context.isContextLost()));
+        window.addEventListener("pageshow", (e) => (window.__kept = e.persisted));
+        window.__story.jump(9.2);
+      });
+      await sleep(1500);
+      const was = await state(page);
+      await page.goto(`${base}/faq/`, { waitUntil: "load" });
+      await sleep(1000);
+      await page.goBack({ waitUntil: "domcontentloaded" }).catch(() => {});
+      const t0 = Date.now();
+      const kept = await page.evaluate(() => [window.__kept, window.__gone]);
+      if (!kept[0]) return console.log("     (the browser didn't keep the page: serve it with --keep)");
+      const again = await there();
+      const took = Date.now() - t0;
+      const s = await state(page);
+      const light = await page.evaluate(() => window.__story.player.read(600, 300, 60, 60).reduce((a, v, i) => a + (i % 4 < 3 ? v : 0), 0) / 10800);
+      ok(kept[1] && again && Math.abs(s.Ps - was.Ps) < 0.02 && s.kind === was.kind && light > 2, `left at ${was.Ps.toFixed(2)}, the card given up, and there again ${took} ms after coming back (${s.Ps.toFixed(2)}, ${s.kind})`);
+      await page.mouse.move(700, 400);
+      for (let i = 0; i < 10; i++) {
+        await page.mouse.wheel({ deltaY: 120 });
+        await sleep(60);
+      }
+      await sleep(2500);
+      const on = await state(page);
+      ok(on.Ps > s.Ps + 0.5 && Math.abs(on.shown - on.wanted) < 1, `...and it scrolls on (${on.Ps.toFixed(2)}, ${on.kind})`);
       clean(errs);
     },
 

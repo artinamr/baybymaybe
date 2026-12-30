@@ -257,6 +257,8 @@ export function run(stage: HTMLElement): () => void {
   for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) window.addEventListener(t, touch, on);
   document.addEventListener("pointerleave", leave, on);
   document.addEventListener("visibilitychange", hidden, on);
+  window.addEventListener("pagehide", () => player?.park(true), on);
+  window.addEventListener("pageshow", () => player?.park(false), on);
 
   cmd.play = () => clock.play();
   cmd.pause = () => clock.halt();

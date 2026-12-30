@@ -1091,12 +1091,18 @@ export class Picture {
       if (ms > 0.03) best = Math.min(best, ms);
       gl.deleteQuery(q);
     }
-    for (let i = 0; i < 4 && !(asked.length && best < Infinity) && !this.gone; i++) {
+    // (Without such a clock, as in Firefox: by the time a few of them take, less that of asking alone, which is as long as a frame there.)
+    const time = (n: number) => {
       this.finish();
       const from = performance.now();
-      for (let k = 0; k < 3; k++) draw();
       this.finish();
-      best = Math.min(best, (performance.now() - from) / 3);
+      const asking = performance.now() - from;
+      for (let k = 0; k < n; k++) draw();
+      this.finish();
+      return Math.max(0.3, (performance.now() - from - 2 * asking) / n);
+    };
+    for (let i = 0; i < 6 && !(asked.length && best < Infinity) && !this.gone; i++) {
+      best = Math.min(best, time(i ? 8 : 1));
       // (No card at all: nothing to be learnt by asking again.)
       if (best > 60) break;
       await beat();

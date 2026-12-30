@@ -456,7 +456,10 @@ Rules it keeps:
   a twentieth of it is left, which is enough against steps in a white slope
   (`timeline.ts` `dayAt`).
 - Nothing runs while the tab is hidden, under the paper, while reading, or
-  once the page is left. No three.js anywhere on this page.
+  once the page is left. Browsers keep a page that was left for whoever goes
+  back; the film's quarter of a gigabyte on the card is given up meanwhile, and
+  is there again half a second after they do (`player.ts` `park`). No three.js
+  anywhere on this page.
 
 ## The sound
 
@@ -599,7 +602,8 @@ pace, and fails if one falls short).
 - `node tools/qa/film-clock.mjs` (no browser): the scroll against a pretended page:
   the wheel, a finger, the keys, the window changing its size, slow machines.
 - `node tools/qa/film-faults.mjs [<base>] [part,...]`: what can go wrong: the line,
-  the decoder, the graphics card, a script that doesn't come.
+  the decoder, the graphics card, a script that doesn't come; off to another page
+  and back (`back`: serve it with `--keep`).
 - `node tools/qa/film-sound.mjs [--how played|pace|fast|stops|back|jumps]
   [--from s] [--to s] [--wav file]`: the score.
 - `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real

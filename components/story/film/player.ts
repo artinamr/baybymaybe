@@ -1294,6 +1294,33 @@ export class Player {
       .catch((e) => this.fall(e));
   };
 
+  /**
+   * The page is left, but the browser keeps it for a while in case somebody comes back to it: without all it has on the
+   * card (a quarter of a gigabyte, just when the next page wants it), and with everything again once they do.
+   */
+  park(on: boolean) {
+    if (on) {
+      const gl = this.pic && this.canvas.getContext("webgl2");
+      this.parked = gl?.getExtension("WEBGL_lose_context") ?? null;
+      this.parked?.loseContext();
+      return;
+    }
+    const card = this.parked;
+    this.parked = null;
+    // (Only after it has been told of the loss is it given back; that news may have to wait for the page to wake up.)
+    let asked = -1;
+    const back = (n: number) => {
+      if (!card || this.closed || n > 100 || (asked >= 0 && !this.down)) return;
+      if (this.down && (asked < 0 || n - asked > 20)) {
+        asked = n;
+        card.restoreContext();
+      }
+      setTimeout(() => back(n + 1), 50);
+    };
+    back(0);
+  }
+  private parked: WEBGL_lose_context | null = null;
+
   /** The tab is hidden, or back. */
   pause(on: boolean) {
     this.shelf?.pause(on || !!this.next?.alone);

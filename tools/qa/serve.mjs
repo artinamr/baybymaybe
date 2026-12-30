@@ -2,11 +2,13 @@
 // comparisons look like the live site's), directory index.html, and the
 // export's 404.html for unknown paths. Cache-Control: no-store.
 // It re-reads every file per request, so a rebuild needs no restart.
-// usage: node tools/qa/serve.mjs <dir> <port> [--nogzip] [--noranges] [--over <dir>]
+// usage: node tools/qa/serve.mjs <dir> <port> [--nogzip] [--noranges] [--keep] [--over <dir>]
 //   e.g. node tools/qa/serve.mjs out 3100   (run it in the background)
 // --over: a file that is there is served instead of the export's own. With
 // `--over public`, a film encoded after the build (tools/film/encode.py) plays
 // without another one.
+// --keep: browsers may keep what they get for ten minutes, as GitHub Pages says
+// (only then do they also keep a page that was left, for whoever goes back).
 // --noranges: a request for a part of a file is answered with all of it, as
 // some hosts do.
 // (Round 30's copy lived in C:/Nerodyn/wt/bin; this one is the same script.
@@ -21,6 +23,7 @@ const ROOT = path.resolve(dirArg || "out");
 const PORT = +(portArg || 3100);
 const GZIP = !flags.includes("--nogzip");
 const RANGES = !flags.includes("--noranges");
+const CACHE = flags.includes("--keep") ? "max-age=600" : "no-store";
 const OVER = flags.includes("--over") ? path.resolve(flags[flags.indexOf("--over") + 1]) : null;
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
@@ -63,7 +66,7 @@ http
       }
     }
     const type = TYPES[path.extname(file).toLowerCase()] || "application/octet-stream";
-    const headers = { "Content-Type": type, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" };
+    const headers = { "Content-Type": type, "Cache-Control": CACHE, "Access-Control-Allow-Origin": "*" };
     const part = RANGES && /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
     if (part && status === 200) {
       const size = fs.statSync(file).size;
