@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 17:55 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 18:10 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -91,6 +91,9 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - E01 (cells 4 and 5) is home: HEVC 0.72 to 0.77 MB for 1.6 s, AV1 1.05 to 1.20, H.264 0.85 to 0.97, HEVC 1440 1.03 to 1.13, the 720s 0.5 to 0.57. The player looks at them on the page and gives sizes for the whole film.
 - li8 (133.4, 141.75 with words): PASS; the loose sprig at the crown's far left still has to keep clear of "again." and "arrives." (line helper, then its final commit). da3 (person by day, 116.4 to 132.2, 142.2 to 145.8): PASS; the sheets' words go back to the UPPER LEFT (5.2 to 1 at least): tell the player when the person's final commit is there (its page has them at the lower left now).
 - NEXT FOR THE OWNER: when da4's rests are home, show four or five of the light half's new scenes in the middle look, with words (118.3, 125.62, 133.4, 148.2, 154.58), and ask once more whether the light half may be drawn like that. (The question of 14:14 was not taken up; the machines have dark work until about 21:00 on 31 December.)
+- **18:08. THE REPAIR IS LIVE** (0ef15a1; tested on the live page: wheel, button, keys: pass; told the owner).
+- **THE WHOLE FILM'S WEIGHT** (player helper, real cells E01, new settings 66b9067: HEVC 29, HEVC-1440 28.5, AV1 44, H.264 27, the 720s 26 and 42): HEVC 87 MB, AV1 88, HEVC-1440 157, H.264 125, H.264-720 72, AV1-720 50, plain video 38, the rest 16: about 630, with the site's own 87 about 720 MB. DECIDED: all of it is published (GitHub Pages allows 1 GB). Weak spot: the violet tree in motion at HEVC 1080: a floor of quality for each cell (measure, and where it is under it encode again 3 finer), up to about 100 MB more in all. The files need not go into git: a release of the same repository, unpacked into out/story by the deploy job (idea of the player helper; to be set up and tried before the publishing; a Pages deploy has 10 minutes). Time: 104 cells about 4.5 machine hours, 20 minutes on 18 machines.
+- The player's clock had the swipe-up fault too: mended (one stroke goes on to the next rest, both ways, by night and by day).
 - `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
 - Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
 - Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
