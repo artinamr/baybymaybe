@@ -2,7 +2,9 @@
 Cooks the sound packs: takes the recordings (recipe.py says which), bends them to pitch, cuts, filters and levels them, makes
 the held ones go round without a seam, and writes them out as a few MP3s and the list the page finds them by.
 
-    python tools/sound/bank.py [--raw C:/Nerodyn/story-film/sound/raw] [--wav folder] [--dry]
+    python tools/sound/bank.py [--only press,year] [--raw C:/Nerodyn/story-film/sound/raw] [--wav folder] [--dry]
+
+--only: these packs; the others stay as they are.
 
 Out: public/story/sound/<pack>.<hash>.mp3 and components/story/film/bank.ts. What was done to each: tools/sound/bank.json.
 The recordings themselves are not in the repository (get.mjs and licence.mjs fetch them again).
@@ -12,6 +14,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 
@@ -19,7 +22,7 @@ from ears import FFMPEG, RATE, db, hz, midi, name, onset, pitch, read, rms
 
 import numpy as np
 
-from cook import bend, even, fades, heard, level, loud, one, quicker, round_and_round, sieve, shelf, tame, tuned
+from cook import apart, bend, even, fades, heard, level, loud, one, quicker, round_and_round, sieve, shelf, tame, tuned
 from recipe import CLIPS, LIB, PACKS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,7 +40,13 @@ FINE = {"door": 4, "hall": 5, "page": 5, "press": 5, "turn": 5, "day": 5, "bows"
 _seen = {}
 
 
-def recording(src):
+def recording(src, part=None):
+    """One channel of it, and where it is; or a part of it (cook.py `apart`)."""
+    if part:
+        x, p = recording(src)
+        if (p, part) not in _seen:
+            _seen.update({(p, k): v for k, v in apart(x).items()})
+        return _seen[p, part], p
     lib, f = src if isinstance(src, tuple) else ("things", src + ".*")
     got = glob.glob(os.path.join(RAW, lib, glob.escape(f).replace("[*]", "*").replace("[?]", "?")))
     if not got:
@@ -50,7 +59,7 @@ def recording(src):
 
 def piece(c):
     """A part of a mix, or a cut: a stretch of a recording, bent, filtered, faded."""
-    x, p = recording(c["src"])
+    x, p = recording(c["src"], c.get("part"))
     a = int(c.get("at", 0) * RATE)
     r = c.get("rate", 1.0)
     y = x[a : a + int(c["n"] * RATE * (1 if r >= 1 else 1)) + 400]
@@ -119,7 +128,7 @@ def cook(c, done):
                 ps.append(p)
             y = level(fades(y[:n], 0.001, min(0.4, c["n"] * 0.5)), REF)
             return title, y, None, {"from": ps, "pack": c["pack"]}
-        x, p = recording(c["src"]) if k in ("bed", "struck") else (None, None)
+        x, p = recording(c["src"], c.get("part")) if k in ("bed", "struck") else (None, None)
         if k == "cut":
             y, p = piece(c)
             if c.get("back"):
@@ -169,6 +178,14 @@ def cook(c, done):
     return title, y, points, {"from": [p], "pack": c["pack"], "alike": round(like, 2), **note}
 
 
+def before():
+    """The packs, the clips and what is written down about them, as they were."""
+    s = open(os.path.join(ROOT, "components", "story", "film", "bank.ts"), encoding="utf8").read()
+    packs = [json.loads(f"[{a}]") for a in re.findall(r'^  \[("[^\]]+)\],$', s, re.M)]
+    clips = {n: json.loads(v) for n, v in re.findall(r"^  (\w+): (\[[^\]]+\]),$", s.split("export const CLIPS")[1], re.M)}
+    return packs, clips, json.load(open(os.path.join(HERE, "bank.json"), encoding="utf8"))
+
+
 def main():
     global RAW
     args = sys.argv[1:]
@@ -178,14 +195,26 @@ def main():
     os.makedirs(out, exist_ok=True)
     done, info = {}, {}
     rows = {p: [] for p in PACKS}
+    only = opt["only"].split(",") if "only" in opt else PACKS
+    had = before() if "only" in opt else None
     for c in CLIPS:
+        # (The storm is made of the slow page's china.)
+        if c["pack"] not in only and not ("turn" in only and c.get("name", "").startswith("china")):
+            continue
         t, y, points, note = cook(c, done)
         done[t] = y
+        if c["pack"] not in only:
+            continue
         rows[c["pack"]].append((t, y, points))
         info[t] = {**note, "seconds": round(len(y) / RATE, 3), "loud": round(loud(y), 1), "peak": round(db(float(np.abs(y).max())), 1), "from": [os.path.relpath(q, RAW).replace("\\", "/") for q in note["from"]]}
         print(f"{c['pack']:6s} {t:12s} {len(y) / RATE:5.2f} s  loud {loud(y):6.1f}  peak {db(float(np.abs(y).max())):6.1f}  {('was %+5.1f c' % note['was']) if 'was' in note else '':14s} {('round ' + ' '.join('%.2f' % (p_ / RATE) for p_ in points) + ' alike %.2f' % note.get('alike', 1)) if points else ''}", flush=True)
     packs, clips = [], {}
     for k, p in enumerate(PACKS):
+        if p not in only:
+            packs.append(had[0][k])
+            clips.update({n: v for n, v in had[1].items() if v[0] == k})
+            info.update({n: had[2][n] for n, v in had[1].items() if v[0] == k})
+            continue
         buf = [np.zeros(HEAD)]
         t = np.arange(-240, 241) / RATE
         buf[0][BLIP - 240 : BLIP + 241] = 0.7 * np.exp(-((t / 0.0006) ** 2)) * np.cos(2 * np.pi * 2500 * t)
@@ -223,7 +252,7 @@ def main():
         fh.write("/** [file, bytes, seconds], in the order the film needs them. */\nexport const PACKS: readonly (readonly [string, number, number])[] = [\n" + "".join(f'  ["{a}", {b}, {c}],\n' for a, b, c in packs) + "];\n\n")
         fh.write("/** The notes each instrument has been recorded at (their numbers: 60 is C4). Its clips are named after them. */\nexport const NOTES = {\n" + "".join(f"  {i}: {sorted(v)},\n" for i, v in insts.items()) + "} as const;\n\n")
         fh.write("export const CLIPS: Record<string, Clip> = {\n" + "".join(f"  {n}: {json.dumps(v)},\n" for n, v in clips.items()) + "};\n")
-    json.dump(info, open(os.path.join(HERE, "bank.json"), "w", encoding="utf8"), indent=1)
+    json.dump({n: info[n] for n in clips}, open(os.path.join(HERE, "bank.json"), "w", encoding="utf8"), indent=1)
 
 
 if __name__ == "__main__":

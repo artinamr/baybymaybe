@@ -54,6 +54,8 @@ def done(c):
         how.append(f"its first {plain(n)} s")
     if c.get("rate", 1) != 1 and not isinstance(c["rate"], tuple):
         how.append(f"at {plain(c['rate'])} of its speed")
+    if c.get("part"):
+        how.append({"call": "what stands out of its noise", "air": "its noise alone"}[c["part"]])
     if c.get("back"):
         how.append("backwards")
     if "tame" in c:

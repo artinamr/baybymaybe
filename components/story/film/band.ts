@@ -13,7 +13,7 @@ export const BASE = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/story/sound/`;
 export type Inst = keyof typeof NOTES;
 
 /** The second of film from which each pack is needed, and the one from which it is fetched (the first two at once, one after the other). */
-const NEEDED = [-4, -4, 14, 38, 82, 97, 90, 131];
+const NEEDED = [-4, -4, 14, 38, 82, 97, 90, 108];
 export const FETCHED = [-4, -4, -4, 12, 40, 58, 62, 86];
 
 /**
@@ -142,10 +142,11 @@ export type Voice = {
   round: Round | null;
 };
 export type Way = {
-  /** Where on the desk; or a thing: how far to the left or right (-1..1), and whether it is far off. */
+  /** Where on the desk; or a thing: how far to the left or right (-1..1), and whether it is far off, or close by. */
   on?: Seat;
   pan?: number;
   far?: boolean;
+  near?: boolean;
   /** Held so long (seconds; without it a note dies away by itself), then let go in so long. */
   hold?: number;
   out?: number;
@@ -318,14 +319,14 @@ export class Band {
     return g;
   }
 
-  /** Where a sound goes: a seat (an instrument has its own, unless a place is given); or a place from left to right (nine of them; three far off). */
-  private seat({ on, pan, far }: Way, inst?: Inst): [GainNode, string] {
+  /** Where a sound goes: a seat (an instrument has its own, unless a place is given); or a place from left to right (nine of them; nine close by; three far off). */
+  private seat({ on, pan, far, near }: Way, inst?: Inst): [GainNode, string] {
     if (!on && inst && pan === undefined) on = WITH[inst] ?? (inst as Seat);
     if (on) return [this.strip(on, DESK[on]), on];
     const n = far ? 1 : 4;
     const k = Math.round(Math.max(-1, Math.min(1, (pan ?? 0) / 0.8)) * n);
-    const name = `${far ? "off" : "at"}${k}`;
-    return [this.strip(name, far ? [(0.75 * k) / n, 2, 4200, -2] : [(0.8 * k) / n, -7, 0, 0]), name];
+    const name = `${far ? "off" : near ? "by" : "at"}${k}`;
+    return [this.strip(name, far ? [(0.75 * k) / n, 2, 4200, -2] : [(0.8 * k) / n, near ? -13 : -7, 0, 0]), name];
   }
 
   /* ---- playing -------------------------------------------------------------------- */

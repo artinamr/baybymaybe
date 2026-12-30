@@ -173,6 +173,11 @@ S32-10 Old printing press; no motor noise.wav
   https://freesound.org/people/craigsmith/sounds/675545/
   heard as: press, lift
 
+Tui Birdsong New Zealand
+  by Capitalmind
+  https://freesound.org/people/Capitalmind/sounds/349470/
+  heard as: air, call1, call2, call3, tui
+
 Kihikihi wawā (Amphipsalta zelandica), 2025-02-10
   by Samuel Brown
   https://www.inaturalist.org/observations/261679364
@@ -197,11 +202,6 @@ Gray Gerygone (Gerygone igata), 2021-10-26
   by Ria
   https://www.inaturalist.org/observations/99398547
   heard as: riroriro
-
-Tui Birdsong New Zealand
-  by Capitalmind
-  https://freesound.org/people/Capitalmind/sounds/349470/
-  heard as: tui
 
 230619 Surf distant ocean waves like pink noise, R-07 EM272s, Brackley PEI, 7am
   by TRP

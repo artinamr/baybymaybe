@@ -1135,6 +1135,43 @@
   "loud": -23.0,
   "peak": -8.1
  },
+ "air": {
+  "from": [
+   "things/tui1.mp3"
+  ],
+  "pack": "press",
+  "alike": 0.07,
+  "seconds": 6.601,
+  "loud": -23.0,
+  "peak": -9.9
+ },
+ "call1": {
+  "from": [
+   "things/tui1.mp3"
+  ],
+  "pack": "press",
+  "seconds": 1.456,
+  "loud": -23.0,
+  "peak": -13.2
+ },
+ "call2": {
+  "from": [
+   "things/tui1.mp3"
+  ],
+  "pack": "press",
+  "seconds": 0.812,
+  "loud": -23.0,
+  "peak": -9.3
+ },
+ "call3": {
+  "from": [
+   "things/tui1.mp3"
+  ],
+  "pack": "press",
+  "seconds": 0.98,
+  "loud": -23.0,
+  "peak": -9.2
+ },
  "piano58": {
   "from": [
    "vcsl/Chordophones~Zithers~Grand Piano, Steinway B~Sus~JHPiano_Sus_Close_A#3_vl2_rr1.wav"

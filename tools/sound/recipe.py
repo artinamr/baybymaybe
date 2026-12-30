@@ -142,6 +142,12 @@ notes("press", "cello", "loop", [("C3", {})], n=(1.6, 2.6), a=0.8, high=6000)
 # (The thin cold morning after the night's email.)
 notes("press", "violin", "loop", [("D5", {})], n=(1.6, 2.6), a=0.8, high=8500)
 notes("press", "chime", "struck", [("D5", {"n": 2.4})], high=8000)
+# (And what of it comes in through the roof, from the bush the tui sings in: the birds furthest off, out of the recording's own
+# noise; and that noise, the air. Two of the birds are bent by a half-tone, so that they are at home in the music.)
+thing("press", "air", "bed", "tui1", part="air", at=31.2, n=(3.1, 4.4), low=120, high=950)
+thing("press", "call1", "cut", "tui1", part="call", at=39.63, n=1.38, rate=0.948, low=1450, high=2500, order=4, ins=0.03, outs=0.12)
+thing("press", "call2", "cut", "tui1", part="call", at=11.09, n=0.86, rate=1.0588, low=720, high=1450, order=4, ins=0.03, outs=0.08)
+thing("press", "call3", "cut", "tui1", part="call", at=12.82, n=0.98, low=850, high=1450, order=4, ins=0.03, outs=0.12)
 notes("press", "piano", "struck", [("A#3", {"n": 4.4}), ("D4", {"n": 4.2}), ("F#4", {"n": 4.0}), ("A#4", {"n": 3.8})], **PIANO)
 notes("press", "trem", "loop", [("D2", {"lib": "cellotrem"}), ("A2", {"lib": "cellotrem"}), ("F3", {"lib": "violatrem"})], n=(1.6, 2.6), a=0.5, high=7000, low=110)
 

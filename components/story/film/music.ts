@@ -41,6 +41,12 @@ export type Held = Way & {
   waves?: readonly [every: number, by: number];
 };
 
+/* What the picture does at seconds that script.ts doesn't name. */
+/** Sam's tile, on its edge on the heap since 65.2, tips back from 65.8 on: here it touches the one behind it, and once more by a hair. */
+export const TIPS = [66.2, 66.37] as const;
+/** The light through the roof turns from the moon's to the day's, and goes out again with the evening (seconds of film: from, there; from, gone). */
+export const MORNING = [40.4, 42.4, 57.6, 61.4] as const;
+
 const STEPS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /** A note's number, from its name: C4 is 60. */
 export function number(name: string): number {
@@ -123,6 +129,8 @@ for (let k = 0; FIRST + k * TOOTH < S.handsOff + 1.2; k++) {
   const s = FIRST + k * TOOTH;
   // (Once it is let go it runs down as the wheel does: its last tooth comes two and a half seconds after the hand.)
   const t = s < S.handsOff ? s : S.handsOff + (S.still - S.handsOff) * (1 - Math.cbrt(1 - (3 * (s - S.handsOff)) / (S.still - S.handsOff)));
+  // (For the lost tile it holds its breath.)
+  if (t > TIPS[0] - 0.35 && t < TIPS[1] + 0.35) continue;
   const near = 0.1 + 0.2 * Math.min(1, Math.max(0, (t - 66) / 4));
   add(thing(`tooth${1 + (k % 3)}`, t, (k % 4 ? 0.7 : 1) * near, { pan: 0.1, rate: k % 4 ? 1.04 : 0.94, much: 2, gap: ["tooth", 0.07], back: 0.8 }));
 }
@@ -210,6 +218,13 @@ export const SLIDE = "A4 G4 F4 E4 D4 C4 Bb3 A3 G3 F3 E3".split(" ").map(number);
 add(thing("scrape", S.slide, 0.42, { pan: 0.1 }));
 add(line("piano", 41.68, 1, "A1+E2", 0.5, { much: 6 }));
 add(thing("scrape", S.out, 0.3, { pan: 0.2, rate: 1.25 }));
+{
+  // OUTSIDE IT IS DAY (9:13): through the holes in the roof, where the light comes in, comes a little of the morning's air, and
+  // a bird, far off, three times. It is out there also while the reader stands still. And it goes again as the light does.
+  const [comes, day, dusk, gone] = MORNING;
+  for (const [pan, rate] of [[-0.6, 1], [0.6, 0.9]]) under(goes("air", [[comes, 0], [day, 0.07], [43.9, 0.07], [44, 0.05], [dusk, 0.05], [gone, 0]], { pan, rate, stays: 1, waves: [7, 0.35] }));
+  add(thing("call1", 43.05, 0.26, { pan: -0.7, far: true }), thing("call2", 51.5, 0.17, { pan: 0.7, far: true }), thing("call3", 57.1, 0.15, { pan: -0.2, far: true }));
+}
 
 /* ---- the three presses: exactly the same, three times ------------------------------------------------------------ */
 {
@@ -251,11 +266,13 @@ export const RAMP = "D4 E4 F4 G4 A4 Bb4".split(" ").map(number);
   const fall: Partial<Held> = { drop: 0.04, bend: [[a, 0], [a + 0.25, -1], [z - 0.5, -13], [z, -26]] };
   under(bow("viola", "C#5", [[a - 0.12, 0], [a + 0.02, 0.4], [z - 0.6, 0.34], [z - 0.05, 0.18], [z, 0]], fall), bow("cello", "C#4", [[a - 0.05, 0], [a + 0.1, 0.26], [z - 0.4, 0.3], [z - 0.05, 0.2], [z, 0]], fall));
   add(thing("scrape", a, 0.3, { pan: 0.2, rate: 1.3 }));
-  // (It comes down on the others, turns over, and lies.)
+  // (It comes down among the others, on its edge.)
   add(thing("stone1", z, 0.9, { pan: 0.15, rate: 0.8, much: 7 }), thing("china1", z, 0.62, { pan: 0.15, rate: 0.84, much: 7 }), thing("drum", z, 0.6, { on: "drum" }));
-  for (let i = 0; i < 7; i++) add(thing(i % 2 ? `china${1 + (i % 7)}` : `stone${1 + (i % 6)}`, z + 0.1 + i * 0.085 + 0.03 * rnd(), 0.4 - i * 0.045, { pan: 0.2, rate: 0.9 + 0.3 * rnd(), much: 3 }));
-  add(line("piano", z, 1, "D2", 0.44, { much: 5 }));
-  add(line("piano", 66.35, 1, "E5", 0.46, { on: "far", much: 6 }));
+  for (let i = 0; i < 4; i++) add(thing(i % 2 ? `china${1 + (i % 7)}` : `stone${1 + (i % 6)}`, z + 0.1 + i * 0.085 + 0.03 * rnd(), 0.4 - i * 0.09, { pan: 0.2, rate: 0.9 + 0.3 * rnd(), much: 3 }));
+  add(line("piano", z, 1, "D2", 0.44, { hold: 0.35, out: 0.5, much: 5 }));
+  // (Then, alone, it tips back, and touches the one behind it: one dry tick, close by, on E, where Sam's four notes stop by night; and the ghost of another.)
+  const [touch, again] = TIPS;
+  add(thing("china4", touch, 0.2, { pan: 0.15, near: true, rate: 0.98, much: 8 }), thing("china4", again, 0.04, { pan: 0.15, near: true, rate: 0.98, much: 2 }));
 }
 
 /* ---- you: the wheel close by, a heart, and Sam's four notes on one low string ---------------------------------------- */

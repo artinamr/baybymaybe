@@ -52,6 +52,25 @@ def tame(x, k):
     return top * np.tanh(x / top)
 
 
+def apart(x, over=4.0):
+    """
+    A quiet recording told apart in two: what stands out of its own noise (somebody calls, far off), and that noise by itself
+    (the air it was recorded in). Moment by moment and pitch by pitch: what is `over` times as strong as is usual there begins
+    to count as a call, what is twice that is one.
+    """
+    n = 2048
+    _, _, z = signal.stft(x, RATE, "hann", n, n - n // 8)
+    a = np.abs(z) + 1e-12
+    usual = np.median(a, 1, keepdims=True)
+    m = np.clip(a / usual / over - 1, 0, 1)
+    # (Its edges in pitch and time are soft: what is cut out sharply rings.)
+    for axis, k in ((0, 5), (1, 9)):
+        w = np.hanning(k + 2)[1:-1]
+        m = np.apply_along_axis(lambda v: np.convolve(v, w / w.sum(), "same"), axis, m)
+    back = lambda y: signal.istft(y, RATE, "hann", n, n - n // 8)[1][: len(x)]
+    return {"call": back(z * np.minimum(1, 1.5 * m)), "air": back(z * np.minimum(1, 1.5 * usual / a))}
+
+
 def bend(x, r):
     """Played `r` times as fast (and that much higher). Four times the samples first, then a cubic between them."""
     if abs(r - 1) < 1e-6:

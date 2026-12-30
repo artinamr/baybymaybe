@@ -140,7 +140,7 @@ try {
       two.connect(four, 0, 2);
       two.connect(four, 1, 3);
       four.connect(ctx.destination);
-      const { HELD, NAMES } = await import("/m/components/story/film/music.js");
+      const { HELD, NAMES, TIPS, MORNING } = await import("/m/components/story/film/music.js");
       const notes = [];
       /** What is held: how strong it is, ten times a second. */
       const lines = {};
@@ -233,7 +233,7 @@ try {
       for (const h of HELD) if (!h.year) needs(h.n === null ? h.what : Band.pick(h.what, h.n)[0], h.curve[0][0]);
       return {
         length: buf.length, times, offs, notes, drops, taken: taken.map((v) => +v.toFixed(2)), ahead, lines: Object.values(lines), most, mostAt, crowded, spent: spent / run.length, worst, worstAt, voices: score.band.voices.map((v) => [v.from, v.until]),
-        SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second), NAMES,
+        SECONDS, COUNTS: { ...COUNTS, ...counts }, LAMPS_ON, BOARD_WAKES, RESTS: RESTS.map(second), NAMES, TIPS, MORNING,
       };
     },
     HOW,
@@ -375,6 +375,7 @@ if ((HOW === "pace" || HOW === "played") && !BARE) {
     ...C.followup.slice(0, 6).map((t, i) => [`one off the ramp, ${i + 1}`, t, [294, 330, 349, 392, 440, 466][i]]),
     ["the last note but one", S.edge, [554, 1108]],
     ["it lands on the heap", S.fall[1], CHINA],
+    ["it tips back, and touches another", told.TIPS[0], [2650, 5300]],
     ["the hand is off the wheel", S.handsOff, [659, 1318]],
     ...Array.from({ length: 12 }, (_, i) => [`lamp ${i + 1} goes out`, S.lampsOut[0] + Math.pow(i / 11, 0.9) * (S.lampsOut[1] - S.lampsOut[0]), CLICK]),
     ...S.oneMore.map((t, i) => [`one more email, ${i + 1}`, t, [1250, 2000, 3150, 5000]]),
@@ -492,6 +493,16 @@ if (HOW === "stops" || HOW === "played") {
       const more = struckIn(a + 0.2, z);
       const still = db(rms(z - 0.4, z));
       ok(more >= Math.floor((z - a) / 2.2) || still > -36 || T > S.nLamp, `it stands at ${T.toFixed(1)} s for ${(z - a).toFixed(1)} s, and plays on (${more} notes; ${still.toFixed(0)} dB as it goes on)`);
+    }
+  }
+  if (!BARE) {
+    // Over the presses it is morning outside, and a little of it comes in: nothing else is heard in the middle while the film stands.
+    const [comes, day, dusk, gone] = told.MORNING;
+    const still = (a, z) => stands.filter(([T]) => T > a && T < z).map(([, , end]) => mean(700, 1.4, end - 0.6, end));
+    const [open, shut] = [still(day - 0.3, dusk), [...still(S.up, comes), ...still(gone, S.handsOff)]];
+    if (open.length && shut.length) {
+      const by = Math.min(...open) - Math.max(...shut);
+      ok(by > 3 && Math.max(...open) < -40, `over the presses there is a little of the morning outside: ${by.toFixed(0)} dB more round 700 Hz where the film stands than by night (${Math.max(...open).toFixed(0)} dB at most)`);
     }
   }
 }
