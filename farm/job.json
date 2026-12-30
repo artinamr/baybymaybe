@@ -1,9 +1,9 @@
 {
- "id": "lg2",
- "shards": 6,
+ "id": "jo1",
+ "shards": 4,
  "os": [
   "windows-11-arm"
  ],
- "args": "times=78.6:99.0:0.1 w=640 spp=8",
- "most": 6
+ "args": "tool=jolts from=78.6 to=99.6",
+ "most": 2
 }

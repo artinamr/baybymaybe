@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 13:10 NZDT)
+# The story film: how to come back to it (kept up to date; last change 30 Dec 2026, 14:05 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -61,6 +61,15 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
 - `verify.py` works its limit out for each batch: look at `final/verified.json` for anything over about 30 yourself. Its remarks on pictures with the tree (08087, 08490, 07890) are the clump of blossom that was taken away after the preview was made.
 - A third size of the film, 2560 x 1440 (HEVC only, about 125 MB), is decided: `public/story` then about 550 MB (650 at the very most; GitHub Pages publishes 1 GB).
 - Lamp in the reader's hand at 3:12 am: none (`tools/meta.py`).
+
+## THE OWNER'S RULE FOR THE LIGHT HALF (30 Dec, 13:47), and what came of it: the newest first
+- They saw old and new side by side and said: "honestly the old one is much much better in some", then: **"something in the middle is best. so we have a bit more detail like the new one but not everything is trying to get attention and not everything is oiled up and it mostly subtle like last one. that would be perfection"**, then: "my judgement was only for the light part the dark part is up to you".
+- So the glossy white hall of the morning of 30 Dec (coat 1.0, lights in the glaze, brown cedar door, thick rims, green-grey shade) is GONE. **The middle look** (farm/film from aa00deb, "Film: mid2"): satin tiles (coat 0.50, rough 0.12, tilt 0.034, tones 0.728/0.776/0.814), joints 0.84, no lights in the glaze (`panes` 0), sky fill 5400, sun 0.75 degrees, the great door in pale limewashed boards (`door.wood` 2, `door.lime` 0.82), glass rims say 0.085 / say2 0.053 / sheet 0.036 (sheet 0.062 thick, roll 0.026), boards' own light 0.24, linen threads on the clothes (default of cl1), the evening outside quiet (gulf.py `calm` 0.80, `haze` 0.75, `thick` 1.15, `mist` 1.6, wind 2.2; made by tools/gulfmake.py into tex/gulf.exr), grades `_DAY` and `_LATE` near the old ones (soft lavender shade, creamy sun). Trials: jobs mid1 (m1 chosen over m2) and mid2 (final size, for the owner).
+- In every picture of the light half ONE thing draws the eye; nothing looks wet; every rest is a composed still. The helpers know it.
+- The dark half is mine to judge: it stays as rich as it is. The MORNING stays in the old hall from 38.6 to 61.4, but cool and clear (grade: tint 0.900/1.0/1.185, sat 1.07, contrast 1.67, ev 1.67). The three presses come nearer one by one: 1 whole and square from the front (plate SPREADSHEET, the first blow seen whole), 2 low along the belt, 3 nearest with PAID, then out.
+- `fast` (a quicker surface after the first bounce, job ab1): the same picture, no time saved; switched off.
+- Merged into farm/film: farm/line up to 107.0 s (19546d5), farm/press as far as it is harmless after 58.6 s (20b0969). So 72 to 107 s may be drawn for real as soon as the strip lg2 (78.6 to 99.0 in motion) and the owner's answer to the middle look are in.
+- Times that are new: rest 118.300; hand on the card 118.0; button 125.55; lid of the laptop about 146 to 147; pulse in the bubble 152.90, its evening reply 153.20 to 154.60; the line all but stands from 153.0 to 155.6.
 
 ## Where it stands (30 Dec, 13:10): the newest first
 - **THE WHITE HALF IS BEING MADE NEW, because the owner found some finished pictures "not nice at all", and they are right.** The plan everybody works from: `wt/farm/notes/rework.md`. The drawing of everything from 18.6 to 27.5, 43.8 to 58.3 and 72 to 160 s starts again when it stands.
