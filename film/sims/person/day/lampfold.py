@@ -24,12 +24,12 @@ class Win(vw.Cam):
 
 
 def marks(way):
-    return dict(asis=[], both=[("seat", 1.0, 0.0), ("crook", 1.0, 0.0), ("under", 1.0, 0.0)], seat=[("seat", 1.0, 0.0)], elbow=[("crook", 1.0, 0.0), ("under", 1.0, 0.0)])[way]
+    return dict(asis=[], both=[("seat", 1.0, 0.0), ("crook", 1.0, 0.0)], seat=[("seat", 1.0, 0.0)], elbow=[("crook", 1.0, 0.0)])[way]
 
 
 def pose(t, way="asis"):
     p = P.act(float(t))
-    p.cloth = [q for q in p.cloth if q[0] not in ("seat", "elbow", "crook", "under")] + marks(way) if way != "film" else p.cloth
+    p.cloth = [q for q in p.cloth if q[0] not in ("seat", "elbow", "crook")] + marks(way) if way != "film" else p.cloth
     return p
 
 
