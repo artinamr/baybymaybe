@@ -213,6 +213,9 @@ What goes with the film, each in a folder of its own:
   the studio's own sum for that light (`handlamp.py`): where the lamp hangs, how
   warm it is and the curve its light goes through are read from there. About
   0.3 MB a rest.
+- `--moves` (and `--door-moves` for the lamp's pictures): how far each thing goes
+  by itself in a sixtieth of a second (`00600.m.png`), a quarter of the picture's
+  width. With them the page moves two pictures to any moment between them.
 
 It looks at the joins (the hanging lamp to the way in's first picture, the
 way in's last to the film's first) and warns when they differ in light or in
@@ -226,21 +229,28 @@ steps at eight. AV1 is the best for its bytes, and cards of the last few years
 decode it; HEVC nearly every card since about 2017; H.264 everything there is
 (eight bits, scattered finely from the sixteen).
 
-**Weight.** No file is over 25 MB, so that the film can stand on any free host
-(GitHub takes none over 100, others none over 25): the streams come in pieces of
-about one, and the plain video for browsers that can do no better is made of the
-finished stream in two passes, to 23.5 (`--tape-mb`). All of `public/story/`
-should stay under about 400: if it doesn't, the H.264 is made smaller first. The
-encoder says what it all weighs.
+**Weight.** What counts is what one reader fetches: at most about 90 MB for the
+whole film in a window up to 1920 across, 160 on a large screen, 30 to 45
+on a phone or a thin line; and nobody fetches more than 45 seconds ahead of where
+they are. All the files together may come to 900. No file is over 25 MB, so that
+the film can stand on any free host (GitHub takes none over 100, others none over
+25): the streams come in pieces of about one, and the plain video, for browsers
+that can do no better, in pieces of 16 seconds. The encoder says what it all
+weighs.
 
 **A coded frame** is 1920 by 1152: the picture on top, and under it the depth
-picture, a quarter of its width, cut into four strips side by side. So a
-picture and its depth can never come apart. The shadows are lifted before
+picture, a quarter of its width, cut into four strips side by side. Its light is
+how near everything is; its colours are how far everything goes by itself (the
+root of it, so that small moves are kept fine: `strip.py`). So a picture, its depth
+and its moves can never come apart. The shadows are lifted before
 the encoder and put back by the shader (`ungrade`): half of this film is
 night, and an encoder is careless with the dark.
 
-**Two sizes.** The film as it is, and a lighter one of 1280 by 720 (laid out
-the same way in 1280 by 768), at well under half the weight. A window that
+**Three sizes.** The film as it is; a lighter one of 1280 by 720 (laid out
+the same way in 1280 by 768), at well under half the weight; and one of 2560 by
+1440, in HEVC only, for canvases more than 2,100 pixels across whose card says it
+decodes that easily. It can be left out without encoding anything again: its
+files (`hevc-1440-*`, `door-hevc-1440-*`) and its two entries in `film.json`. A window that
 could not show more than about 1,600 pixels across gets the lighter one, and
 so do phones, people who save data and slow lines. All that is fetched goes
 through one meter (`line.ts`), and what is needed first has the line to itself
@@ -251,6 +261,27 @@ and nothing is fetched twice. The whole one comes back once the line can bring
 it easily, and at a rest the picture that stands is then taken from it again
 (`player.ts` `thin`, `keepUp`, `hand`, `outgrow`; `film-player.mjs lean`).
 
+**On other machines.** A cell takes one of the host's free machines about five
+minutes, in all six streams, and there are a hundred of them; so they are made
+there, not here (`tools/film/farm.py`, `.github/workflows/film-encode.yml`).
+`farm.py plan E01` writes which job makes which cells and where the plates and
+moves it needs lie (a picture drawn twice: the newest, held against the one at
+home, or the job stops); `get E01` brings the finished cells home; `encode.py
+--shelves <them> --join` puts them side by side in seconds. The plain video and the start screen
+are jobs of their own (`--make tape`, `--make door`).
+
+**Where the files live** (`components/story/where.ts`). Beside the page, in
+`/story/`, unless the build is told another address:
+`NEXT_PUBLIC_FILM_BASE=https://example.org/story/`. Then everything of the film
+comes from there, `film.json` first, without cookies and without a request that
+has to be asked for beforehand; the page's head opens the line early. That host
+must send `Access-Control-Allow-Origin: *`, may let browsers keep everything in
+`film/` for good (the names change with the contents) and must not let them keep
+`film.json` for long. It need not know how to send a part of a file: the plain
+video's pieces are fetched whole. Only what the page shows before any script runs
+stays with the page itself: the still behind the start screen (`door/`) and the
+share card.
+
 **`film.json`** says what there is and what goes with it. Times are seconds
 of film, positions are parts of the picture from its top left corner:
 
@@ -259,6 +290,7 @@ of film, positions are parts of the picture from its top left corner:
 | `fps`, `frames`, `size`, `coded` | The film's measures. |
 | `lead`, `way`, `deep` | How many pictures of the stream lie before the film's first; how many of them are the way in (the ones before fill up a group); whether those have depth. |
 | `depth` | Where the strips are, and what white and black mean (`near`, `far` in metres, `curve`). |
+| `moves` | That the strips' colours say how things move: in how many parts of a second (`per`), and the farthest they can say (`top`, points of a 1920 wide picture). |
 | `map` | `[P, t]`: scroll to seconds. Straight from key to key, corners rounded in the player. |
 | `focus` | `[t, x, y]`: what must stay in view when the window is not the picture's shape. |
 | `lamp`, `dust`, `parallax`, `creep` | `[t, 0..1]`: the reader's light, the dust, the give under the pointer, the drift at rest (none where the camera is quick). |
@@ -269,8 +301,8 @@ of film, positions are parts of the picture from its top left corner:
 | `spots` | Parts you can point at: `[t, x0, y0, x1, y1]`, named as in `PARTS` (`content/story.ts`). |
 | `paper` | `[P0, P1]`: where the last picture turns to the page's paper. The page's last words wait for it. |
 | `camera` | Where the camera was, for the dust. |
-| `streams` | The encodes: AV1, HEVC and H.264, the first and the last in both sizes (the lighter ones say how they are laid out). Codec, distance between key frames, files. |
-| `posters`, `tape` | A small picture for every half second; and the film as a plain video. |
+| `streams` | The encodes: AV1, HEVC and H.264; the other sizes (`-720`, `-1440`) say how they are laid out. Codec, distance between key frames, files. |
+| `posters`, `tape` | A small picture for every half second; and the film as a plain video, in pieces (`[file, bytes, first picture]`). |
 | `drafts` | While the film is still being drawn: `[from, to]`, the seconds where a preview stands in for it. |
 
 Files are named by their contents, so a browser may keep them for good;
@@ -297,14 +329,26 @@ Rules it keeps:
   slowing the clock (`film.wait`), then by the nearest picture, then by its
   small stand-in, and dissolves into the real one. A canvas that is given a
   new size is drawn again in the same task.
+- **Between two drawn pictures everything is moved, not faded.** There are sixty
+  to a second, and a reader may scroll as slowly as they like: whatever moment
+  they are at, both neighbours are bent to it. How far the camera went between the two
+  the page works out itself, from its keys and how near each thing is; how far
+  a thing went by itself is in the strip. Where one of the two shows what
+  the other hides, that one alone counts; where they disagree (a glass, a
+  glitter, a flap too quick to say) it is a plain mix. A card without float targets
+  gets the plain mix everywhere (`picture.ts` `between`, `glsl.ts` MOVE).
 - **A film that stands shows one picture**, never two mixed; the slower it
-  goes, the shorter the change from one to the next (`creep.ts` `share`).
+  goes, the shorter the change from one to the next where it can only fade
+  (`creep.ts` `share`).
 - **Every encode looks the same.** What the processor decodes reaches the card
   as its own planes, all ten bits of it. What the card decodes comes through
   the browser, in eight; and Chrome and Edge take a 256th off a ten-bit picture
   on that way, which leaves its greys a touch green and its white short of the
-  page's. The depth picture is pure grey, so its colour tells whether that
-  happens here, and then it is put back (`picture.ts` `mend`).
+  page's. The depth picture is grey wherever nothing moves by itself, so its
+  colour tells whether that happens here, and then it is put back (`spread.ts`
+  `taken`). The browser also spreads each colour, of which there is one to four
+  pixels, over its neighbours; that is undone as well, exactly (`spread`), or a
+  moving tile would lend its move to the wall beside it.
 - **At rest it breathes, by day.** (By night it stands: a machine that nobody
   turns does not turn.) Where the camera is slow the film drifts half a
   second each way, as far as the picture bears (no more than 45 pixels in
@@ -349,9 +393,16 @@ Rules it keeps:
   the film belongs in that rehearsal.
 - **Only what is needed is fetched**: round the playhead first, then 45
   seconds of film ahead. Not everyone stays to the end.
-- Without WebCodecs the plain video goes through the same shader; without
-  WebGL it is shown as it is; without any of them the page says so and
-  carries on in words.
+- **Whatever goes wrong, the film goes on, or the page does without it.** A file
+  that doesn't come is asked for again, each time a little later; a decoder that
+  dies, or never answers, is started again, then the next kind is tried; a card
+  that is reset gets everything anew. Without WebCodecs the plain video goes
+  through the same shader; without WebGL it is shown as it is; without any of them
+  the page says so and carries on in words, at any moment of the film
+  (`film-faults.mjs`).
+- **Grain only by night.** The paper-fine grain hides the steps in the dark; by day
+  a twentieth of it is left, which is enough against steps in a white slope
+  (`timeline.ts` `dayAt`).
 - Nothing runs while the tab is hidden, under the paper, while reading, or
   once the page is left. No three.js anywhere on this page.
 
@@ -452,7 +503,10 @@ at a rest it stands, on one picture (what lives there is the lean, the dust and
 the lamp in their hand). From the open hands on (`LET_GO`, P 15.38) it goes on
 by itself when they let go: there after 2.4 seconds, at every later rest after
 its own hold (`dwellAt`), as if they had pressed Play, softly out of standing
-still and to the end. Any input takes it over at once; letting go gives it back.
+still and to the end. At the first, the 2.4 seconds run from the reader's last touch, not from when
+the film has come to rest: the hands go off the wheel, and that is when it
+should answer. (Stopped a little beside the frame, the film glides there first;
+it is never more than 3.6.) Any input takes it over at once; letting go gives it back.
 Scrolled back into the night, it stands again. Nothing on the page says so:
 whoever scrolls on through it notices nothing, whoever does what the film tells
 them finds out. It never does it with reduced motion, nor after a pause of the
@@ -500,6 +554,10 @@ pace, and fails if one falls short).
   plays without a new one: `node tools/qa/serve.mjs out 3100 --over public`.
 - `node tools/qa/film-units.mjs` (no browser, three seconds): the sums, and the
   film's clock run through from the door to the end.
+- `node tools/qa/film-clock.mjs` (no browser): the scroll against a pretended page:
+  the wheel, a finger, the keys, the window changing its size, slow machines.
+- `node tools/qa/film-faults.mjs [<base>] [part,...]`: what can go wrong: the line,
+  the decoder, the graphics card, a script that doesn't come.
 - `node tools/qa/film-sound.mjs [--from s] [--to s] [--wav file]`: the score.
 - `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real
   graphics card. It says how busy the machine already was; its numbers are
