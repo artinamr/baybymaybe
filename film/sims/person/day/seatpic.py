@@ -1,0 +1,14 @@
+"""The seat cut out of real pictures.   seatpic.py folder out.jpg half t t t"""
+import sys, os
+from PIL import Image, ImageDraw
+from plan import *
+D = "C:/Nerodyn/story-film/farm/" + sys.argv[1] + "/"; half = float(sys.argv[3]); a = []
+for t in sys.argv[4:]:
+    t = float(t); im = Image.open(D + "%06d.jpg" % round(t * 1000)).convert("RGB"); w, h = im.size
+    m = np.asarray(P.act(t).root, float) + [0, 0, -0.08]
+    v = View(cam_of(t), w, h); q = v.to(np.array([m])); c = v.px(q)[0]; r = half * v.k / q[0, 2]
+    x = im.crop((int(c[0] - r), int(c[1] - r), int(c[0] + r), int(c[1] + r))).resize((400, 400), Image.LANCZOS)
+    ImageDraw.Draw(x).text((5, 3), f"{t:g}  {int(2 * r)} px of {w}", fill=(255, 90, 0)); a.append(x)
+o = Image.new("RGB", (400 * len(a), 400))
+for i, x in enumerate(a): o.paste(x, (400 * i, 0))
+o.save("C:/Nerodyn/story-film/out/day/" + sys.argv[2], quality=92); print(o.size)

@@ -1,38 +1,49 @@
 # The story film's player: where everything stands
 
-Kept up to date at every stop. Last written: 30 December 2026, 14:20 (NZ).
+Kept up to date at every stop. Last written: 30 December 2026, 20:20 (NZ).
 The same text is in git as `tools/film/workshop/player.md`.
 
 ## Where I am
 
-**Done and committed** (branch `story/film`, last commits 2d4ee26, d2775fd, 9a3d8cd, 2686adb, 33a5c0d)
-- Moments between two drawn pictures are MOVED on the page, not faded (43rd message), the strip carries the moves, the encoder
-  writes them, p3 has them. By itself the film plays at exactly its own speed, whole pictures on 60 Hz (45th, 46th).
-- The fresh reviewer's fifteen faults (55th): all mended, each with a check (`film-clock.mjs`, `film-faults.mjs`).
-- "Let go of the wheel.": goes on 2.4 s after the reader's last touch (58th).
-- The encoder in cells of 96 pictures, for any machine (`encode.py --make`, `--shelves`, `--join`), and the jobs for the free
-  machines (`tools/film/farm.py`, `.github/workflows/film-encode.yml`; the runs of the moves are a list, newest first). Tried with
-  pretended downloads (`cells/farmtry.py`); the host's own files are byte for byte those at home (`cells/realmarks.py`). NOT yet
-  run on a real machine: no cell of 96 has all its plates (9 and 10 lack 28 and 21 pictures). The coordinator sends.
-- Grain by day a twentieth of the night's; a card can say for itself that it stands at the lower left (`at: "low"`).
+**The page is ready for the real film.** Everything below is committed on `story/film`; the checks have passed on one build; 3140
+shows it with the whole preview.
 
-**Stopped at 14:20 on 30 December** (the account's allowance; from 16:20 on it goes on). What comes next, in three lines:
-- the quiet pass (59th message: what the page lays over the film stays under what is noticed) is made and committed, with a check
-  (`film-player.mjs quiet`) and a section "Quiet" in `docs/STORY.md`; the motes' last cap is NOT yet in a build: rebuild first;
-- then `quiet`, `lean`, `rests`, `alive`, `black`, `lamp/words.mjs` on 3147, and tell the coordinator by how much each was turned down;
-- then the steps below. (p3 is whole now: h264, hevc, h264-720, the plain video in pieces, the real start screen, lamps.)
+What is done since the notes of 14:20:
+- **The lamp in the hand** (61st, 62nd): felt at once when the hand moves (45 to 47 of 255 at the strongest place), no spark on
+  brass, no bright rim behind, no shimmer on lattices as the camera goes by (`glsl.ts` MEET, `lamplit`; checks `quiet`, `shimmer`).
+- **The encoder's settings** (`SETTLED` in `encode.py`), found on three real stretches: H.264 27, HEVC 29, AV1 44, the light sizes
+  26, 27, 42, HEVC at 2560 28.5, the plain video 26 at thirty pictures a second. Tried on a free machine (run E01: cells 4 and 5,
+  5 min 19 s for two of them on four cores): right on the page.
+- **A floor of quality** (66th; `faith.py`): each cell is held against its master where least is left of the picture; under 0.89 it
+  is made finer, by as much as it seems to need, once more if that wasn't enough. The great tree falls under it. Expected for the
+  whole film: 669 MB in all formats (756 with the site's own 87); one viewing 97 MB at 1080 in HEVC, 92 in AV1, 167 at 2560.
+- **Publishing** by a release of this repository (66th; `release.py`, `deploy.yml`): five steps in `docs/STORY.md`, "Publishing
+  it". Tried here in fifteen ways (`release-try.py`). Never done on GitHub itself. **As long as `tools/film/files.json` isn't
+  committed, a deploy with this branch in it fails, on purpose.** The start screen's three stills are the real ones and committed.
+- **The sound** is merged (branch `story/sound`): `audio.ts`, `band.ts`, `music.ts`, `room.ts`, `bank.ts`, `public/story/sound`;
+  its files always come from the site itself. A 35th rest at 118.3 s; the whole film by itself: 299.80 s (no room for more).
+- **One stroke, one frame on** (65th): any real stroke (over 4% of a screen) off a composed frame goes on to the next one that
+  way, up as well as down, by wheel and by finger; only the film's end keeps the rule of the fifth.
+- **The live page's repairs** (`baa80cd`, `0ef15a1`) are merged, with this branch's `Film.tsx` and `clock.ts` kept: they do the
+  same and more (`mark`, `resized`, `taken` in `clock.ts`). His `table.mjs` was run on it.
+- **The camera's keys**: `tools/meta.py` writes one for every picture now (the presses knock the camera eight times a second); the
+  page's camera is then within 0.008 points of the studio's from any picture to the next.
+- **The film at another address** (`NEXT_PUBLIC_FILM_BASE`), from a server that can't send parts of files: right, no request that
+  has to be asked for beforehand, no cookie; the plain video too; if that home is gone, the written story after 0.6 s.
+- **Firefox 162**: its pictures are Chrome's within 2 of 255, moved moments too. It makes blue 5% too weak out of H.264: measured
+  with a picture made by hand, given back (`spread.ts` `weak`). HEVC it doesn't take; ten-bit AV1 it does.
+- The words of Booking, Quote, Invoice stand at the UPPER left again (68th).
 
-**The next steps, in this order**
-1. The encoder's settings on the three real stretches 01020, 06384, 07890 (`t3/masters.py`, `study.py`, `kept.py`, `crops.py`):
-   at most 90 MB a viewing at 1080 and 160 at 1440, no file over 25 MiB, about 900 MB in all. Then `SETTLED` in `encode.py`.
-2. The film from another address: a build with `NEXT_PUBLIC_FILM_BASE` on a second port, also `--noranges`; then Firefox
-   (`C:/Nerodyn/tools/browsers/firefox/win64-stable_162.0.2/core/firefox.exe`, puppeteer `browser: "firefox"`) into the checks.
-3. p3 whole (all streams it has, the plain video in pieces, the real start screen) on 3140 with a build that passed all checks;
-   then the coordinator can send it to the Macs.
-4. When the film is drawn again: the 35th rest (about 118.3 s, its exact sixtieth from `film/rests.txt`), the words of 120.4 to
-   129.95 at the lower left, the Quote's lines from 123.6, labels under the pointer at 118.0 and 125.55, the turn with its new
-   camera (78.8 to 87.6: label, lamp, lean), the sea in the great door (150.6 to 160: slow scrolling must not shimmer), the
-   scene descriptions in the transcript.
+**When the pictures are final**
+1. `tools/meta.py` once more into `film.meta.json`; its moves (`MOVES` in `farm.py`: a new run goes on top of the list).
+2. `python tools/film/farm.py plan E10` (all cells), `send` (the coordinator), `get E10`; then `plan T10 --tape`, `send`, `get`;
+   then `encode.py --join ... --out C:/Nerodyn/wt/story/public/story` ("THE REAL FILM", below). About five machine hours on some
+   eighteen machines.
+3. Look once at: the label under the pointer at 118.0 (card) and 125.55 (button); label, lamp and lean at the turn with its new
+   camera (78.8 to 87.6); the glittering sea (150.6 to 160: slow scrolling must not shimmer); P 22.5 on a phone (the quote's
+   paper cut at both sides); the scenes as the transcript describes them (words: the coordinator's); contrast of the words
+   (`story-words.mjs`); all checks; then the Macs.
+4. Publish it as `docs/STORY.md` says.
 
 ## What this is
 
@@ -76,7 +87,6 @@ Leave it running and open http://127.0.0.1:3147/story/ in Chrome. `?at=20.27` la
 |---|---|
 | 3140 | what the coordinator looks at: the last build that passed (`demo5`), with the film in `public/story` |
 | 3141 | the final film as it comes in, in the build of 3140 |
-| 3145 | the newest build (`demo4`) with a test film that has the sharp stills |
 | 3146 | the newest build with the numbered stand-in film, 60 a second (for measuring) |
 | 3147 | the newest build with the whole preview p3, its moves and the lamp's true light |
 | 3144, 3148 | the player alone, straight from its TypeScript, no build needed (p3 and the stand-in) |
@@ -123,17 +133,19 @@ C:/Nerodyn/story-film/final/moves --door plates:C:/Nerodyn/story-film/final/door
 (Not for whole passes: the laptop is not to be run hot.)
 
 When `film.json` has no `drafts` any more, the film is whole. The third size (1440) is left out by not copying
-`hevc-1440-*` and `door-hevc-1440-*` and taking its entries out of `streams` and `door.streams`. If the film goes into the site's
-own repository, take the three lines for `/public/story/` out of `.gitignore` and commit it once.
+`hevc-1440-*` and `door-hevc-1440-*` and taking its entries out of `streams` and `door.streams`. How it is published: `docs/STORY.md`, "Publishing it"
+(`release.py pack ... --without hevc-1440` leaves that size out as well).
 
-Which sharp stills are wanted, and their names: `python -B C:/Nerodyn/story-film/player/restlist.py` (34, confirmed; a 35th is coming).
+Which sharp stills are wanted, and their names: `python -B C:/Nerodyn/story-film/player/restlist.py` (35).
 
 The checks, one at a time, one browser at a time (`node C:/Nerodyn/story-film/player/harness/load.mjs`: speeds only count under 30%):
 
     node tools/qa/film-clock.mjs ; node tools/qa/film-units.mjs ; node tools/qa/film-faults.mjs
     node tools/qa/film-faults.mjs http://127.0.0.1:3146 chunk,door,words,takes,read,end
-    node tools/qa/film-player.mjs http://127.0.0.1:3147 opens,rests|alive,letgo|holds|ends|black,lean
-    node tools/qa/film-player.mjs http://127.0.0.1:3146 scroll|jumps|first|fall        3145: door,still
+    node tools/qa/film-player.mjs http://127.0.0.1:3147 opens|door|rests|still|scroll|jumps|first|fall|alive|letgo|holds|touch|ends|quiet|shimmer|black|lean
+    node tools/qa/film-firefox.mjs http://127.0.0.1:3147
+    python tools/film/release-try.py C:/Nerodyn/story-film/player/p3/site/story
+    bash C:/Nerodyn/story-film/player/harness/all.sh http://127.0.0.1:3147 checks/a player:rests story:1 axe ...   (one after another; summary.txt)
     node tools/qa/film-sound.mjs
     node tools/qa/story.mjs http://127.0.0.1:3147 1            (parts 1 to 5)
     FROM=2.7 TO=4.2 node tools/qa/story-words.mjs http://127.0.0.1:3147 1/1 0.1 1440 810
@@ -172,6 +184,8 @@ net: its pieces are fetched whole and handed over as `blob:` addresses. Its head
 - 30 December. By itself the film plays at exactly one second in a second (`ride.ts`), at most one per cent off to stay on the
   screen's beat. `film.Ps` ends at 29.6 (it could run on to 30.1). One frame counts for 0.1 s at most (it was 0.05), so on a
   machine that draws ten pictures a second the film, and the score with it, still keep the time.
+- 30 December, evening. The pointer over the start screen's sound button (or the focus on it) calls `score.early()`, once.
+  `__story.jump` ends the way in first. `nFill` is 120.95, 123.7, 127.75; `STOPS` has a 35th entry, `[21.517, 2.4]`.
 - Names, meaning and order of the calls are as they were otherwise.
 
 ## Rules that hold
@@ -194,7 +208,10 @@ net: its pieces are fetched whole and handed over as `blob:` addresses. Its head
 - When memory runs out a build fails half way and says so only in `player/build.log`; `demo4` then stays the old one. Look at its time (`stat demo4/story/index.html`).
 - Paths that begin with `/` as an argument need `MSYS_NO_PATHCONV=1` in Git Bash.
 - `encode.py` writes to `public/story` unless `--out` says otherwise: always say so for a test.
-- `tools/meta.py` in the film's own tools writes to whatever its first argument is. Don't try it out.
+- `tools/meta.py` in the film's own tools writes to whatever its first argument is: give it a file in `player/` (`python -B`).
+- `release.py pack` writes the list into the repository (`tools/film/files.json`): take it away after a trial (`release-try.py` does).
+- A master (`.mkv`) made from a list of plates has uneven time stamps: always `-r 60` before `-i`, and `-fps_mode passthrough`.
+- Without a window Firefox draws a frame every 31 ms, an empty one too.
 - Tailwind makes a rule of every word in the repository that happens to be one of its names, comments included: `twcheck.mjs` before every commit.
 - SVT-AV1 with `pred-struct=1` and `luminance-qp-bias` together makes about fifty times the bytes.
 - ffmpeg's own 8-bit conversions darken by 1.7 of 255: checks go through `zscale` in 16 bits.

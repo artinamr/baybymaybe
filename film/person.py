@@ -920,6 +920,8 @@ def _into(f, s):
     b = np.array([-a[1], a[0], 0.0])
     c = carry(blend(D, ci, cw), cv)
     hx, hy, cx, cy = k * (h @ a), h @ b, k * (c @ a), c @ b
+    o = cx.mean()                 # (from the leg itself: they do not always stand in the middle of the hall)
+    hx, cx = hx - o, cx - o
     if hx.min() > cx.max() + 0.10 or h[:, 2].min() > c[:, 2].max() + 0.05:
         return -1.0
     w = np.exp(-((hy[:, None] - cy) ** 2 + (h[:, 2, None] - c[:, 2]) ** 2) / (2 * 0.013 ** 2))
@@ -1646,8 +1648,12 @@ def walked(t):
 
 def act(t):
     """Everything the person does, from the first frame to the last; t is the film's time in seconds."""
+    import byday
     import timeline as TM
 
+    p = byday.act(t)          # (by day, from the night to the lamp: one hand, one touch)
+    if p is not None:
+        return p
     T = t - TM.LET_GO
     a, b = LAMP_AT - PRESS, LAMP_AT - PRESS + LAMP_TIME
     if t < 0 and starts():
@@ -1742,6 +1748,8 @@ def shapes(P, folds):
         else:
             v = folds.at(P.cloth, q["V"]) if name == "cloth" else q["V"]
             out[name] = carry(blend(d, q["I"], q["W"]), v)
+        if name == "cloth" and any(n == "seat" for n, _, _ in P.cloth):
+            out[name] = folds.seat(out[name])
         if "V2" in q:
             down = np.repeat(cuffs_down(P.cloth), len(q["V"]) // 2)[:, None]
             out[name] += (carry(blend(d, q["I2"], q["W2"]), q["V2"]) - out[name]) * down
@@ -1761,7 +1769,7 @@ class Folds:
 
     def __init__(self):
         f = os.path.join(DATA, "folds.npz")
-        self.takes, self.span = {}, {}
+        self.takes, self.span, self.iron, self.sat = {}, {}, {}, None
         if not os.path.exists(f):
             return
         z = np.load(f)
@@ -1810,8 +1818,86 @@ class Folds:
                 v = v + (c[i:i + m] * k[j:j + 32]) @ B[j:j + 32].astype(np.float32)
                 i += m
         v = v.reshape(-1, 3).astype(float)
-        return v if s > 1 - 1e-4 else v + hung * (1 - s)
+        if s <= 1 - 1e-4:
+            v = v + hung * (1 - s)
+        k = sum(w / whole * smooth(x, *IRON[0]) * smooth(x, IRON[1][1], IRON[1][0]) for n, x, w in cloth if n == "off")
+        v = self._ironed(v, hung, k) if k > 1e-4 else v
+        k = sum(x for n, x, _ in cloth if n == "elbow")
+        return self._ironed(v, hung, k, "elbow") if k > 1e-4 else v
 
+    def _ironed(self, v, hung, k, place="arm"):
+        """
+        Two places of the right sleeve where the folds are drawn as even as they go (the least uneven ones that still meet the
+        others all round); k says how far.
+        arm      as the arm falls from the wheel the sleeve slides over itself: a step right across the upper arm, 1.5 m from
+                 the lens. On its upper and outer side.
+        elbow    a fold on its outer side lies closed at the lamp, but on an arm held out to the card, 2.9 m from the lens, it
+                 stands up like a lip. (For poses whose folds have ("elbow", 1, 0) in them.)
+        """
+        if place not in self.iron:
+            q, g = figure()["cloth"], rig()
+            V, near = q["V"], lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
+            a, d = g.H("arm1_r"), g.H("fore1_r") - g.H("arm1_r")
+            along = (V - a) @ d / (d @ d)
+            out, off = np.array([1.0, 0.0, 0.8]), V - a - along[:, None] * d
+            out = unit(out - out @ d / (d @ d) * d)
+            side = off @ out / np.maximum(np.linalg.norm(off, axis=1), 1e-6)
+            if place == "arm":
+                arm = sum((q["W"] * (q["I"] == g.i[b])).sum(1) for b in ("arm1_r", "arm2_r", "fore1_r"))
+                m = near(along, -0.10, 0.12) * near(along, 0.98, 0.78) * near(arm, 0.15, 0.6) * near(side, -0.7, 0.0)
+            else:
+                b, e = g.H("fore1_r"), g.H("hand_r") - g.H("fore1_r")
+                down = (V - b) @ e / (e @ e)
+                m = near(along, *ELBOW_AT[0]) * near(down, *ELBOW_AT[1]) * near(side, *ELBOW_AT[2]) * near(V[:, 0], 0.24, 0.28)
+            self.iron[place] = self._even(np.where(m > 1e-3, m, 0) if place == "elbow" else m, IRON_LEFT)
+        i, u = self.iron[place][0], v - hung
+        v[i] += k * (self._drawn(self.iron[place], u) - u[i])
+        return v
+
+    @staticmethod
+    def _even(m, left):
+        """What draws the cloth even where m is one: every point to the middle of its neighbours, held back by `left`, and held fast as m goes down to nought."""
+        F = figure()["cloth"]["F"]
+        i = np.where(m > 0)[0]
+        at = np.full(len(m), -1)
+        at[i] = np.arange(len(i))
+        E = np.unique(np.sort(np.concatenate([F[:, [j, (j + 1) % 4]] for j in range(4)]), 1), axis=0)
+        E = E[E[:, 0] != E[:, 1]]
+        A, hold = np.zeros((len(i), len(i))), left + 6.0 * (1 - m[i]) ** 3
+        np.fill_diagonal(A, hold)
+        x, y = at[E[:, 0]], at[E[:, 1]]
+        both = (x >= 0) & (y >= 0)
+        for p, q in ((x, y), (y, x)):
+            np.add.at(A, (p[p >= 0], p[p >= 0]), 1.0)
+            np.add.at(A, (p[both], q[both]), -1.0)
+        rim = np.concatenate([np.stack([x, E[:, 1]], 1)[(x >= 0) & (y < 0)], np.stack([y, E[:, 0]], 1)[(y >= 0) & (x < 0)]])
+        return i, np.linalg.inv(A), hold[:, None], rim
+
+    @staticmethod
+    def _drawn(way, u):
+        i, A, hold, rim = way
+        r = u[i] * hold
+        np.add.at(r, rim[:, 0], u[rim[:, 1]])
+        return A @ r
+
+    def seat(self, x):
+        """
+        By day the lens stands 2.9 m behind them. Between the thighs the trousers hang as a pouch, with a deep crease on each
+        side: there they are drawn even, in the finished pose. (For poses whose folds have ("seat", 1, 0) in them.)
+        """
+        if self.sat is None:
+            V, near = figure()["cloth"]["V"], lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
+            m = near(V[:, 2], 0.66, 0.78) * near(V[:, 2], 0.97, 0.89) * near(np.abs(V[:, 0]), 0.20, 0.10) * near(V[:, 1], 0.10, 0.0)
+            self.sat = self._even(np.where(m > 1e-3, m, 0), SEAT_LEFT)
+        x = x.copy()
+        x[self.sat[0]] = self._drawn(self.sat, x)
+        return x
+
+
+IRON = ((0.28, 0.50), (1.15, 1.45))      # the step across the right upper arm as they let go: when it is ironed out and when no more, in seconds from LET_GO
+IRON_LEFT = 0.014      # how much the folds there keep of themselves (0.03: more, 0.005: a tube)
+ELBOW_AT = ((0.50, 0.80), (0.32, 0.07), (-0.7, 0.0))      # where the elbow's fold is ironed: from here on down the upper arm, down to here on the forearm (parts of each), how far round it
+SEAT_LEFT = 0.10            # how much of its own shape the seat keeps where it is drawn even (Folds.seat)
 
 # the lamp and the walk on their own (not through act) borrow the folds of the film's own ending
 FOLD = {"lamp": lambda x: ("end", LAMP_AT - PRESS + x * LAMP_TIME), "walk0": lambda x: ("end", _when(x * WALK0)), "walk": lambda x: ("end", _when(WALK0 + 2 * STEP * (1 + x)))}
