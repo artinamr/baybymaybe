@@ -8,7 +8,7 @@ jobs of 40 pictures, ten under way and the others waiting: it goes on by itself,
     python tools/rollout.py state                what is there, what is under way, what is left, and how long it takes
     python tools/rollout.py stop [F02]           stops the run, or this one (what is drawn by then still comes back)
     python tools/rollout.py again 8640 8820      pictures (60 a second) to be drawn once more
-    python tools/rollout.py extra 8 30 2316:2580 4320:5334 [dry]    one more run beside it, of these stretches, from this checkout as it is
+    python tools/rollout.py extra 8 30 way 2316:2580 4320:5334 [dry]    one more run beside it, of these stretches, from this checkout as it is
     python tools/rollout.py beside 8 3500        eight machines more, beside the run under way: the way in, then that run's last 3500
                                                  pictures from its end backwards. When the two meet: `stop F02`, then `send` for the few left
 
@@ -174,7 +174,7 @@ def beside(machines="8", most="3500", per="34"):
 
 
 def extra(machines, per, *stretch):
-    """One more run beside those under way, from the other checkout's branch: stretches that stand for good (extra 8 30 2316:2580 4320:5334; with
+    """One more run beside those under way, from the other checkout's branch: stretches that stand for good (extra 8 30 way 2316:2580 4320:5334; `way` is the way in, -4 to 0; with
     `dry` at the end it only counts). What is there already is not drawn again: `again a b` first, where the film has changed."""
     import farm
 
@@ -182,26 +182,30 @@ def extra(machines, per, *stretch):
     s, done = load(), have()
     away = {n for r in s["runs"].values() if not r.get("back") for n in r["names"]}
     plan = sorted(int(x) for x in open(os.path.join(HERE, "..", "film", "plan.txt")).read().split())
-    some = []
+    some, when = [], {}
     for q in stretch[: -1 if dry else None]:
-        a, b = map(int, q.split(":"))
-        here = [f for f in plan if a <= f < b]
-        new = [f for f in here if f"{f:05d}" not in done and f"{f:05d}" not in away]
+        if q == "way":
+            here = [("n%05d" % round(-i / 60 * 1000), i / 60) for i in range(-240, 0)]
+        else:
+            a, b = map(int, q.split(":"))
+            here = [(f"{f:05d}", f / 60) for f in plan if a <= f < b]
+        new = [x for x in here if x[0] not in done and x[0] not in away and x[0] not in when]
         print(q, len(here), "pictures,", len(new), "to be drawn")
-        some += [f for f in new if f not in some]
-    n = -(-len(some) // int(per))
-    print(len(some), "pictures in", n, "jobs, about", f"{len(some) * rate(s) / 60 / int(machines):.1f} h on {machines} machines")
+        some += [x[0] for x in new]
+        when.update(new)
+    jobs_ = -(-len(some) // int(per))
+    print(len(some), "pictures in", jobs_, "jobs, about", f"{len(some) * rate(s) / 60 / int(machines):.1f} h on {machines} machines")
     if dry or not some:
         return
-    if n > 250:
+    if jobs_ > 250:
         raise SystemExit("too many jobs for one run")
     i = "B%02d" % (1 + max([int(x[1:]) for x in s["runs"] if x[0] == "B"] or [0]))
-    open(os.path.join(HERE, "..", "film", "now.txt"), "w", newline="\n").write("".join(f"{f:05d} {f / 60:.6f}\n" for f in some))
+    open(os.path.join(HERE, "..", "film", "now.txt"), "w", newline="\n").write("".join(f"{n} {when[n]:.6f}\n" for n in some))
     os.environ["MOST"] = machines
-    farm.send(i, n, f"{HOW} most={MINUTES} per={per} plan=film/now.txt")
+    farm.send(i, jobs_, f"{HOW} most={MINUTES} per={per} plan=film/now.txt")
     rid = farm.run_of(i)
     os.makedirs(os.path.join(ROOT, "new"), exist_ok=True)
-    json.dump(dict(run=rid, sent=time.time(), names=[f"{f:05d}" for f in some], first=f"{some[0]:05d}", last=f"{some[-1]:05d}", per=int(per), got=[]), open(os.path.join(ROOT, "new", i + ".json"), "w"))
+    json.dump(dict(run=rid, sent=time.time(), names=some, first=some[0], last=some[-1], per=int(per), got=[]), open(os.path.join(ROOT, "new", i + ".json"), "w"))
     print("sent", i, "run", rid, flush=True)
 
 
