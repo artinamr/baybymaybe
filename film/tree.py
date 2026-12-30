@@ -486,6 +486,44 @@ class Tree:
         A[no], B[no], I[no] = A[k], B[k], I[k]
         return A, B, I
 
+    @staticmethod
+    def fewer(B, rng, near, far, beside):
+        """Which of the things that come to lie at B there are at all: on the deck a share of `near` by the trunk and of `far` at its edge, on the floor a share of `beside`."""
+        e = DK.eight(B[:, 0], B[:, 1])
+        share = far + (near - far) * np.exp(-((np.maximum(e - DK.RO, 0) / 0.62) ** 2))
+        return rng.random(len(B)) < np.where(e < DK.RI, near, np.where(B[:, 2] > FLOOR + 0.16, share, beside))
+
+    @staticmethod
+    def gust(B, u, rng):
+        """The wind that clears the deck comes along the boards, from the left: when it gets to what lies at B, and how it takes it."""
+        n = len(B)
+        return dict(go=when(u) + 0.085 * np.clip(B[:, 0] - DK.X0, -4, 9) + 0.30 * rng.random(n) ** 1.5, v=3.6 + 2.2 * rng.random(n), dy=rng.normal(size=n) * 0.07, hop=0.05 + 0.15 * rng.random(n) ** 2, beat=5.0 + 4.0 * rng.random(n))
+
+    @staticmethod
+    def blown(P, q, z, t, f):
+        """And off it goes: along the boards in small hops, round the trunk, over the far edge and out of the picture."""
+        w = f["wind"]
+        s = t - np.maximum(w["go"], f["t0"] + f["D"] + 0.06)
+        m = np.flatnonzero((s > 0) & (z > 0))
+        if not len(m):
+            return P, q, z
+        s, a, p = s[m], 0.24, P[m].copy()
+        far = w["v"][m] * (s - a * (1 - np.exp(-s / a)))
+        x0, y0 = p[:, 0].copy(), p[:, 1].copy()
+        x, y = x0 + far, y0 + w["dy"][m] * far
+        # (Round the trunk.)
+        d = y0 - DK.EYE[1]
+        aside = np.maximum(0.42 - np.abs(d), 0) * np.where(d < 0, -1, 1) * step(x, DK.EYE[0] - 1.0, DK.EYE[0] - 0.25) * (x0 < DK.EYE[0] - 0.2)
+        ground = lambda x: DK.HIGH * step(x, DK.X0 - 0.5, DK.X0) * (1 - step(x, DK.X1, DK.X1 + 0.55)) * ((y0 > DK.Y0) & (y0 < DK.Y1))
+        up = step(far, 0.0, 0.35)
+        p[:, 0], p[:, 1] = x, y + aside
+        p[:, 2] = np.maximum(p[:, 2] + ground(x) - ground(x0), FLOOR + ground(x) + 0.008) + w["hop"][m] * up * np.abs(np.sin(w["beat"][m] * s)) + 0.012 * up
+        P, q, z = P.copy(), q.copy(), z.copy()
+        P[m] = p
+        q[m] = L.quat_mul(L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (len(m), 1)), 2.4 * w["dy"][m] / 0.07 * s), L.quat_axis(np.tile([0, 1.0, 0], (len(m), 1)), w["v"][m] * 2.2 * (s - a * (1 - np.exp(-s / a))))), q[m])
+        z[m] *= 1 - step(x, DK.X1 + 2.6, DK.X1 + 4.2)
+        return P, q, z
+
     def falls(self, rng, deck):
         """What comes down, and what lies. Without the deck only the last two are ever seen; the first two are worked out all the same, or the chance in the others would be another."""
         c, tag = self.c, ".deck" if deck else ""
@@ -499,6 +537,7 @@ class Tree:
                        off=when(0.30 + 0.16 * rng.random(n)))
         k = dict(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
         if deck:
+            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.55, 0.20, 0.30), off=np.full(n, 1e9), wind=self.gust(B, 0.315, rng))
             self.c1 = L.Copies("tree.fall", bloom(1, self.petal), n, c)
             self.c1.set(**k)
         # 2. The gold.
@@ -510,14 +549,23 @@ class Tree:
                        off=when(0.86 + 0.09 * rng.random(n)))
         k = dict(tone=0.80 + 0.20 * rng.random(n), id=rng.random(n))
         if deck:
+            self.f2.update(s=self.f2["s"] * self.fewer(B, rng, 0.50, 0.28, 0.30), off=np.full(n, 1e9), wind=self.gust(B, 0.845, rng))
             self.c2 = L.Copies("tree.goldfall", sprig(2, self.leaf), n, c)
             self.c2.set(**k)
         # 3. What lies round it while it is in flower: before the year, and again after it.
         n = 5200
         A, B, i = self.drops(n, has, rng, (0.35, -0.25), 0.55, deck)
         c3 = L.Copies("tree.carpet" + tag, bloom(3, self.petal), n, c)
-        c3.set(pos=B, rot=lie(n), tone=np.clip(0.42 + rng.normal(size=n) * 0.22, 0, 1), id=rng.random(n))
+        q3 = lie(n)
+        c3.set(pos=B, rot=q3, tone=np.clip(0.42 + rng.normal(size=n) * 0.22, 0, 1), id=rng.random(n))
         s3, o3 = 0.85 + 0.40 * rng.random(n), rng.random(n)
+        if deck:
+            # (What lies on the deck as the job is done; the first wind takes it. When the tree is in flower again some come down
+            # beside the deck and by the trunk; the boards themselves stay clear, for the oil.)
+            on = (B[:, 2] > FLOOR + 0.16)
+            self.f3 = dict(A=A, B=B, t0=np.full(n, -99.0), D=np.ones(n), q1=q3, s=s3 * self.fewer(B, rng, 0.50, 0.16, 0.42), wind=self.gust(B, 0.300, rng))
+            self.f4 = dict(A=A, B=B, t0=when(0.90) + 1.0 * rng.random(n), D=0.55 + 0.070 * (A[:, 2] - B[:, 2]) + 0.30 * rng.random(n), q1=q3, ax=rng.normal(size=(n, 3)), om=rng.normal(size=n) * 7, ph=rng.random(n) * 6.283,
+                           r=0.10 + 0.22 * rng.random(n), s=s3 * ~on * self.fewer(B, rng, 0.45, 0.0, 0.34), off=np.full(n, 1e9))
         # 4. The one or two that always come down, at the pace they really do.
         n, k = self.EASY, 14
         A, B, i = self.drops(n * k, has, rng, (0.5, -0.35), 0.5, deck)
@@ -587,17 +635,22 @@ class Tree:
                 cp.set(size=np.repeat((self.lsize[i] * k * (0.88 + 0.30 * r))[:, None], 3, 1), tone=np.clip(0.50 * step(u, a + 0.04, a + 0.20) + 0.50 * step(u, g, g + 0.11) + 0.10 * (r - 0.5), 0, 1))
         # Coming down, and lying.
         for f, cp in ((self.f1, self.c1), (self.f2, self.c2)):
-            on = f["t0"].min() < t < f["off"].max() + 0.25
+            on = deck and f["t0"].min() < t < f["wind"]["go"].max() + 3.0
             cp.ob.hide_render = not on
             if on:
-                P, q, z = self.path(f, t)
+                P, q, z = self.blown(*self.path(f, t), t, f)
                 cp.set(pos=P, rot=q, size=np.repeat(z[:, None], 3, 1))
         for q in self.lying[not deck][0], self.lying[not deck][3]:
             q.ob.hide_render = True
         c3, s3, o3, c4, f = self.lying[deck]
-        z = s3 * (1 - step(u, 0.30 + 0.14 * o3, 0.33 + 0.14 * o3) + step(u, 0.93 + 0.05 * o3, 0.96 + 0.04 * o3) * 0.8)
-        c3.ob.hide_render = not (z > 0.01).any()
-        c3.set(size=np.repeat(z[:, None], 3, 1))
+        if not deck:
+            z = s3 * (1 - step(u, 0.30 + 0.14 * o3, 0.33 + 0.14 * o3) + step(u, 0.93 + 0.05 * o3, 0.96 + 0.04 * o3) * 0.8)
+            c3.ob.hide_render = not (z > 0.01).any()
+            c3.set(size=np.repeat(z[:, None], 3, 1))
+        else:
+            P, q, z = self.blown(self.f3["B"], self.f3["q1"], self.f3["s"], t, self.f3) if u < 0.7 else self.path(self.f4, t)
+            c3.ob.hide_render = not (z > 0.01).any()
+            c3.set(pos=P, rot=q, size=np.repeat(z[:, None], 3, 1))
         # The few on a still day (none while the year flies).
         x = t / f["T"] + f["ph"]
         c = np.floor(x).astype(int) % f["A"].shape[1]
@@ -613,7 +666,7 @@ class Tree:
         q = L.quat_mul(L.quat_axis(np.tile([0, 0, 1.0], (len(s), 1)), 4.2 * s * np.sign(f["ph"] - 0.5)), L.quat_axis(f["ax"], 0.9 + 0.35 * np.sin(2.3 * s)))
         k = step(h, 0.96, 1.0)
         q = np.where((k > 0)[:, None], L.slerp(q, f["q1"], k), q)
-        z = f["s"] * (1 - step(s, f["T"] - 0.5, f["T"])) * (1 - step(u, 0.0, 0.04) + step(u, 0.97, 1.0))
+        z = f["s"] * (1 - step(s, f["T"] - 0.5, f["T"])) * (1 - step(u, 0.0, 0.04) + (step(u, 0.97, 1.0) if not deck else (t - s > when(0.95))))
         c4.set(pos=P, rot=q, size=np.repeat(z[:, None], 3, 1))
         c4.ob.hide_render = not (z > 0.01).any()
 

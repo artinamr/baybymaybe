@@ -7,10 +7,10 @@ trimmer mitred round the trunk, and a bench under the tree.
     D = Deck(); D.pose(t)
 
 Every board is sawn out of a log of its own (`cedar`): its grain runs along it,
-closes in arches on its face and shows its rings at the ends. Through the year
-it goes from honey to silver, each board at its own pace; then the oil runs
-along the boards, end to end, and they are deep and warm again. All of it is a
-pure function of t.
+closes in arches on its face and shows its rings at the ends. It is dry wood:
+planed, satin, never shiny. Through the year the sun bleaches it a little, each
+board at its own pace; then the oil runs along the boards, end to end, and they
+are deep and warm again (darker, not wetter). All of it is a pure function of t.
 """
 import math
 
@@ -71,6 +71,7 @@ def cedar(name="deck.cedar"):
     """
     Western red cedar, sawn. `p`: where in its board a point is (along, across, up; metres), `q`: three numbers of
     the board's own, `end`: 1 on sawn ends. Values: age (0 new, 1 after a year), front (how far along X the oil is).
+    No varnish and no wet look anywhere: one soft sheen, like planed wood in the sun.
     """
     m = NL.Lit(name)
     a, c, h = _at(m, "p")
@@ -106,28 +107,29 @@ def cedar(name="deck.cedar"):
     patch = m.noise(1.0, 4, 0.6, vec=m.vec(m.mul(a, 0.9), m.add(m.mul(c, 2.2), own(1.0, 5.0)), 0.0))
     pace = m.add(m.mul(i3, 0.30), m.add(m.mul(patch, 0.55), m.mul(f1, 0.15)))
     g = m.ramp(m.sub(m.mul(m.value("age", 0.0), 1.55), m.mul(pace, 0.62)), 0, 1, 0.02, 0.86, smooth=True)
-    grey = m.mix(m.mul(late, 0.70), L.K("cedar.silver", (0.430, 0.412, 0.378)), (0.215, 0.200, 0.180))
+    grey = m.mix(m.mul(late, 0.70), L.K("cedar.silver", (0.470, 0.430, 0.375)), (0.255, 0.225, 0.190))
     grey = m.mix(1.0, grey, m.mix(m.ramp(f1, 0, 1, 0.25, 0.75), (0.76, 0.76, 0.77), (1.14, 1.14, 1.13)), "MULTIPLY")
     grey = m.mix(1.0, grey, m.mix(i2, (0.86, 0.86, 0.87), (1.08, 1.07, 1.05)), "MULTIPLY")
-    dry = m.mix(g, new, m.mix(L.K("cedar.keep", 0.13), grey, new))
+    dry = m.mix(m.mul(g, L.K("cedar.bleach", 0.62)), new, grey)
 
-    # The oil: a front that runs along the boards, on each a little ahead or behind, in fingers along the grain.
+    # The oil: a front that runs along the boards, on each a little ahead or behind, in fingers along the grain. It soaks in:
+    # the wood is deeper and warmer behind it, and just behind the front a shade darker still.
     lead = m.add(m.mul(m.sub(i2, 0.5), 0.52), m.add(m.mul(m.sub(f1, 0.5), 0.34), m.mul(m.sub(m.noise(5.0, 3, 0.6, vec=P), 0.5), 0.16)))
     in_ = m.sub(m.add(m.value("front", -99.0), lead), X)                                      # how far behind the front a place is, metres
-    wet = m.ramp(in_, 0, 1, 0.0, 0.03, smooth=True)
+    wet = m.ramp(in_, 0, 1, 0.0, 0.05, smooth=True)
     fresh = m.mul(wet, m.ramp(in_, 1, 0, 0.05, 1.6, smooth=True))
-    warm = m.mix(1.0, m.mix(L.K("cedar.even", 0.30), new, honey), L.K("cedar.oil", (0.80, 0.60, 0.44)), "MULTIPLY")
-    warm = m.mix(m.mul(fresh, 0.35), warm, m.mix(1.0, warm, (0.70, 0.62, 0.55), "MULTIPLY"))
+    warm = m.mix(1.0, m.mix(L.K("cedar.even", 0.30), new, honey), L.K("cedar.oil", (0.74, 0.60, 0.48)), "MULTIPLY")
+    warm = m.mix(m.mul(fresh, 0.35), warm, m.mix(1.0, warm, (0.76, 0.70, 0.64), "MULTIPLY"))
     col = m.mix(wet, dry, warm)
     col = m.mix(m.mul(end, 0.55), col, m.mix(1.0, col, (0.55, 0.50, 0.46), "MULTIPLY"))        # (end grain drinks more, and looks darker)
 
-    rough = m.mixf(g, m.add(L.K("cedar.rough", 0.40), m.mul(late, 0.10)), 0.80)
-    rough = m.mixf(wet, m.add(rough, m.mul(m.sub(f2, 0.5), 0.10)), m.mixf(fresh, 0.30, 0.15))
+    rough = m.add(m.mixf(g, m.add(L.K("cedar.rough", 0.56), m.mul(late, 0.08)), 0.78), m.mul(m.sub(f2, 0.5), 0.10))
+    rough = m.mixf(wet, rough, L.K("cedar.soaked", 0.50))
     # The grain stands up a little where the weather has been, and no board is quite flat.
     b1 = m.bump(m.add(m.mul(late, m.mixf(g, 0.35, 1.0)), m.mul(f2, 0.5)), m.mixf(wet, m.mixf(g, 0.22, 0.55), 0.18), 0.0008)
     wave = m.noise(1.0, 2, 0.5, vec=m.vec(m.mul(a, 1.3), m.add(m.mul(c, 5.0), own(1.0, 2.0)), 0.0))
     b2 = m.bump(wave, 0.35, 0.010, normal=b1)
-    m.bsdf(col, rough, 0.0, normal=b2, spec=0.5, coat=m.mixf(wet, m.mixf(g, L.K("cedar.coat", 0.12), 0.0), m.mixf(fresh, 0.45, 0.85)), coat_rough=m.mixf(fresh, 0.16, 0.07), coat_normal=m.bump(wave, 0.30, 0.010))
+    m.bsdf(col, rough, 0.0, normal=b2, spec=L.K("cedar.spec", 0.40))
     return m
 
 
@@ -353,7 +355,7 @@ class Deck:
             return
         a, b = NL.B["year"]
         u = float(np.clip((t - a) / (b - a), 0, 1))
-        age = L.K("deck.age", float(np.interp(u, (0.10, 0.45, 0.80, 1.0), (0.0, 0.36, 0.90, 1.0))))
+        age = L.K("deck.age", u * u * (3 - 2 * u))
         front = L.K("deck.front", X0 - 0.75 + (LONG + 1.5) * float(np.clip((t - OIL[0]) / (OIL[1] - OIL[0]), 0, 1)) if t > OIL[0] else -99.0)
         self.m.set(age=age, front=front)
 
