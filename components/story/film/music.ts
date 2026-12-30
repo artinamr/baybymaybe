@@ -223,7 +223,7 @@ add(thing("scrape", S.out, 0.3, { pan: 0.2, rate: 1.25 }));
   // a bird, far off, three times. It is out there also while the reader stands still. And it goes again as the light does.
   const [comes, day, dusk, gone] = MORNING;
   for (const [pan, rate] of [[-0.6, 1], [0.6, 0.9]]) under(goes("air", [[comes, 0], [day, 0.07], [43.9, 0.07], [44, 0.05], [dusk, 0.05], [gone, 0]], { pan, rate, stays: 1, waves: [7, 0.35] }));
-  add(thing("call1", 43.05, 0.26, { pan: -0.7, far: true }), thing("call2", 51.5, 0.17, { pan: 0.7, far: true }), thing("call3", 57.1, 0.15, { pan: -0.2, far: true }));
+  add(thing("call1", 43.05, 0.26, { pan: -0.7, far: true }), thing("call2", 51.5, 0.17, { pan: 0.7, far: true }), thing("call3", 57.1, 0.15, { pan: -0.2, far: true, rate: 1.019 }));
 }
 
 /* ---- the three presses: exactly the same, three times ------------------------------------------------------------ */
@@ -370,7 +370,7 @@ S.nFill.forEach(fills);
 S.nStamp.forEach((t) => (tapped(t), add(thing("china3", t + 0.01, 0.42, { pan: 0.1, much: 6 }))));
 answers(S.nStamp[2] + 0.02, 0.5);
 asks(S.nReview, 0.56);
-"D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.62 + 0.09 * i, { pan: 0.2, much: 7 }), ringing(line("chime", S.nStars[i], 1, n, 0.36 + 0.05 * i, { much: 6 }))));
+"D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.48 + 0.1 * i, { pan: 0.2, much: 7 }), ringing(line("chime", S.nStars[i], 1, n, 0.33 + 0.05 * i, { much: 6 }))));
 // (Through all that rings of the stars: so its first note is the stronger.)
 add(ringing(line("chime", S.nThanks, 0.13, "A5! D6", 0.84, { much: 7 })));
 
@@ -475,7 +475,8 @@ const loud = (by: number, bars: Note[][]): Note[][] => bars.map((b) => b.map((n)
 const figure = (low: string, bar: number, v = 0.21): Note[] => {
   const [a, b, c] = over(low)[1].split(" ");
   const [clip, rate] = china(number(over(low)[2].split(" ")[bar % 2]));
-  return [...line("vibes", 0, 0.5, bar % 2 ? `${a}! ${b} . ${c}-` : `${a}! ${b} ${c}- .`, v, { much: 4 }), thing(clip, bar % 2 ? 1 : 1.5, v * 0.55, { rate, pan: bar % 2 ? -0.5 : 0.5, much: 2 })];
+  // (Nearly always its middle note is the same F#: so that one steps back.)
+  return [...line("vibes", 0, 0.5, bar % 2 ? `${a}! ${b} . ${c}-` : `${a}! ${b} ${c}- .`, v, { much: 4 }).map((n) => (n.n === 78 ? { ...n, v: 0.82 * n.v } : n)), thing(clip, bar % 2 ? 1 : 1.5, v * 0.55, { rate, pan: bar % 2 ? -0.5 : 0.5, much: 2 })];
 };
 
 /** How the day's first chord opens. The light is there at a stroke; the bows come up out of it, are fullest as the raised fourth goes up into the fifth, and have nearly gone when the piano comes in. */
@@ -496,7 +497,7 @@ const day: Part = {
       ...line("piano", 0, 1, "D2!+A2!+F#4+A4", 0.52, { on: "light", much: 7 }),
       ...line("harp", 0, 0.05, "D3 A3 D4 F#4 A4 D5 F#5 D6", 0.5, { much: 6 }),
       ...sings("bass", 0, "D2+D1", 5.6, 0.42, { out: 1.6, much: 8, arc: [[0, 0.7], [2, 1], [5.6, 0.2]] }),
-      ...opens("cellos", "D3", 0.8),
+      ...opens("cellos", "D3", 0.7),
       ...opens("horn", "A3", 0.8),
       ...opens("violas", "D4+F#4", 0.7),
       ...opens("violins", "D5", 0.56),
