@@ -819,12 +819,12 @@ class Mat:
         n = self.noise(scale, 8, 0.65)
         return self.ramp(self.add(self.mul(e, 6.0), self.mul(self.sub(n, 0.5), 1.4)), 0, 1, 1.0 - amount * 0.8, 1.25 - amount * 0.8)
 
-    def bsdf(self, color=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, normal=None, spec=None, ior=None, coat=None, coat_rough=None, coat_normal=None, coat_tint=None,
+    def bsdf(self, color=(0.8, 0.8, 0.8), rough=0.5, metal=0.0, normal=None, spec=None, ior=None, coat=None, coat_rough=None, coat_normal=None, coat_tint=None, coat_ior=None,
              sss=None, sss_radius=None, sss_scale=None, trans=None, emit=None, emit_strength=None, sheen=None, sheen_rough=None, aniso=None, alpha=None, thin=None, tangent=None):
         n = self.node("ShaderNodeBsdfPrincipled")
         I = n.inputs
         pairs = (("Base Color", color), ("Roughness", rough), ("Metallic", metal), ("Normal", normal), ("Specular IOR Level", spec), ("IOR", ior), ("Coat Weight", coat),
-                 ("Coat Roughness", coat_rough), ("Coat Normal", coat_normal), ("Coat Tint", coat_tint), ("Subsurface Weight", sss), ("Subsurface Radius", sss_radius), ("Subsurface Scale", sss_scale),
+                 ("Coat Roughness", coat_rough), ("Coat Normal", coat_normal), ("Coat Tint", coat_tint), ("Coat IOR", coat_ior), ("Subsurface Weight", sss), ("Subsurface Radius", sss_radius), ("Subsurface Scale", sss_scale),
                  ("Transmission Weight", trans), ("Emission Color", emit), ("Emission Strength", emit_strength), ("Sheen Weight", sheen), ("Sheen Roughness", sheen_rough),
                  ("Anisotropic", aniso), ("Alpha", alpha), ("Tangent", tangent))
         for k, v in pairs:

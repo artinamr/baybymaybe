@@ -101,7 +101,7 @@ def bed():
     """What the new tiles are set in: white, dry."""
     m = L.Mat("bed")
     n = m.noise(1.1, 5)
-    k = L.K("bed.k", 1.0)
+    k = L.K("bed.k", 0.68)
     m.bsdf(m.mix(n, tuple(k * v for v in (0.72, 0.715, 0.70)), tuple(k * v for v in (0.80, 0.795, 0.78))), 0.75, spec=0.2)
     return m.done()
 
@@ -277,7 +277,7 @@ def _china(m, fresh=0.0):
     SHED.append(m.shed)
     # By day each is its own white, by a little: what a wall of handmade tiles has, and a painted one has not. (More than a little, and it is a chequerboard.)
     v = m.add(tone, m.mul(m.sub(n, 0.5), 0.35))
-    lo, md, hi = L.K("tile.lo", (0.748, 0.728, 0.692)), L.K("tile.md", (0.778, 0.760, 0.722)), L.K("tile.hi", (0.806, 0.790, 0.756))
+    lo, md, hi = L.K("tile.lo", (0.700, 0.682, 0.650)), L.K("tile.md", (0.772, 0.756, 0.722)), L.K("tile.hi", (0.826, 0.814, 0.784))
     day = m.mix(m.ramp(v, 0, 1, 0.02, 0.36), lo, md)
     day = m.mix(m.ramp(v, 0, 1, 0.36, 0.98), day, hi)
     warm = m.mix(m.shed.outputs[0], warm, day)
@@ -290,7 +290,7 @@ def _china(m, fresh=0.0):
     m.put(off.inputs[0], wn.outputs["Color"])
     m.put(off.inputs[1], (0.5, 0.5, 0.5))
     m.put(sc.inputs[0], off.outputs[0])
-    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.022)))
+    m.put(sc.inputs["Scale"], m.mul(m.shed.outputs[0], L.K("tile.tilt", 0.09)))
     m.put(ad.inputs[0], glaze)
     m.put(ad.inputs[1], sc.outputs[0])
     nz = m.node("ShaderNodeVectorMath", operation="NORMALIZE")
@@ -332,7 +332,7 @@ def china(name="china", cols=8, rows=8, old=0.28):
     c = m.mix(m.mul(chip, 0.7), c, (0.62, 0.52, 0.41))
     c = m.mix(m.mul(grime, 0.6), c, (0.30, 0.265, 0.22))
     d = m.shed.outputs[0]
-    m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 0.55)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.09)), coat_normal=gl,
+    m.bsdf(c, m.mixf(grime, r, 0.7), spec=0.5, coat=m.mixf(grime, m.mixf(d, 0.55, L.K("tile.coat", 1.0)), 0.05), coat_rough=m.mixf(d, 0.09, L.K("tile.crough", 0.04)), coat_normal=gl, coat_ior=m.mixf(d, 1.5, L.K("tile.cior", 1.6)),
            normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=(1.0, 0.86, 0.66), emit_strength=m.attr("glow"))
     return m.done()
 
