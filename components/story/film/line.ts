@@ -7,6 +7,9 @@ import { FILM } from "../where";
  */
 type Pace = { keeps: number; got: number; took: number };
 
+/** Seconds without a byte after which a file is given up. */
+const DEAF = 12;
+
 export class Line {
   /** Bytes and the seconds they took, the latest counting most: how it has been these last seconds; how it is now. */
   private long: Pace = { keeps: 2, got: 0, took: 0 };
@@ -15,6 +18,8 @@ export class Line {
   private busy = 0;
   private last = 0;
   private all = 0;
+  /** Files that came to nothing. What the browser may have kept of them isn't asked again: it would say the same for ever. */
+  private bad = new Set<string>();
   /** Seconds from asking for a file to its first byte. */
   lag = 0.4;
 
@@ -30,6 +35,10 @@ export class Line {
   /** ...or come at the moment, where that is less. */
   get least() {
     return Math.min(this.rate, this.speed(this.short));
+  }
+  /** Seconds since anything came in (or was asked for, when nothing else was on its way). */
+  get quiet() {
+    return (performance.now() - this.last) / 1000;
   }
   /** Enough has come to trust those numbers. */
   get sure() {
@@ -53,18 +62,26 @@ export class Line {
     }
   }
 
-  /** A file, piece by piece as it comes in. (It throws if that ends early: called off, not there, cut short.) */
+  /** A file, piece by piece as it comes in. (It throws if that ends early: called off, not there, cut short, silent.) */
   async read(file: string, signal: AbortSignal, urgent: boolean, more: (part: Uint8Array<ArrayBuffer>) => void) {
     const asked = performance.now();
     if (!this.busy++) this.last = asked;
+    const stop = new AbortController();
+    const off = () => stop.abort();
+    signal.addEventListener("abort", off);
+    if (signal.aborted) off();
+    // (Seconds of the page's own life: a machine that sleeps hears nothing either.)
+    let deaf = 0;
+    const watch = setInterval(() => ++deaf > DEAF && off(), 1000);
     try {
-      const res = await fetch(FILM + file, { signal, cache: "force-cache", priority: urgent ? "high" : "low" } as RequestInit);
+      const res = await fetch(FILM + file, { signal: stop.signal, cache: this.bad.has(file) ? "reload" : "force-cache", priority: urgent ? "high" : "low" } as RequestInit);
       if (!res.ok || !res.body) throw new Error(`${file}: ${res.status}`);
       const body = res.body.getReader();
       try {
         for (let first = asked; ; first = 0) {
           const { done, value } = await body.read();
-          if (done) return;
+          if (done) break;
+          deaf = 0;
           this.came(value.length, first);
           more(value);
         }
@@ -72,9 +89,19 @@ export class Line {
         void body.cancel().catch(() => {});
         throw e;
       }
+      this.bad.delete(file);
+    } catch (e) {
+      if (!signal.aborted) this.bad.add(file);
+      throw e;
     } finally {
+      clearInterval(watch);
+      signal.removeEventListener("abort", off);
       this.busy--;
     }
+  }
+  /** All of it came, but it isn't what it should be. */
+  spoilt(file: string) {
+    this.bad.add(file);
   }
   /** ...or all of it, when nobody is waiting for it. */
   async whole(file: string, signal: AbortSignal, type = ""): Promise<Blob> {

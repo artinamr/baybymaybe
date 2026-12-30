@@ -1,0 +1,529 @@
+// WHEN THINGS GO WRONG on the story film's way from the server to the screen: a file that isn't there, a line that falls
+// silent, a decoder that dies, a card that is reset, a browser that has none of it. The film goes on, or the page does
+// without it. It is never a dead end.
+//
+// usage: node tools/qa/film-faults.mjs                    without a browser, a few seconds: the line, the small pictures, the decoder
+//        node tools/qa/film-faults.mjs <base> [part,...]  in Chrome (serve a build of out/ with a film that has its plain video):
+//   chunk    the film's own script can't be had: the words and the form are there, and the page scrolls
+//   door     behind the door: the plain video, with a card and without one; a decoder that never answers
+//   words    no video in the film, or none that can be had: the page carries on in words
+//   takes    the plain video takes over in the middle of the film; the card is reset: never an empty picture
+//   read     "Rather read it?" pressed before the film's script is there: the page scrolls, and the film can still be had
+//   end      sent to the end from far away, and back up from there: no picture from where the reader was
+// PASS or FAIL for each; exits 1 on a FAIL. env: STORY=<folder> (without a browser: the modules of another state of the project)
+const [, , base, want = "chunk,door,words,takes,read,end"] = process.argv;
+let fails = 0;
+const ok = (c, m) => {
+  if (!c) fails++;
+  console.log(c ? "PASS" : "FAIL", m);
+};
+
+if (!base) await alone();
+else await inChrome();
+process.exit(fails ? 1 : 0);
+
+async function alone() {
+  const { load, pass, time } = await import("./film-page.mjs");
+  const film = (m) => load(`components/story/film/${m}.ts`);
+  const { Line } = await film("line");
+  const { Posters } = await film("posters");
+  const { Projector } = await film("decode");
+  /** So many seconds go by, with everything that is due in them (`till`: or until that is so); how many went by. */
+  const live = async (seconds, each, till) => {
+    const from = time.now;
+    while (time.now - from < seconds * 1000 && !till?.()) {
+      pass(1000 / 60);
+      await new Promise((r) => setImmediate(r));
+      each?.();
+    }
+    return (time.now - from) / 1000;
+  };
+  const none = new AbortController().signal;
+
+  /* ---- the line, and a browser that keeps what it was told ---- */
+  {
+    const kept = new Map();
+    let server = () => 200;
+    const answer = (code, signal) => ({
+      ok: code !== 404,
+      status: code,
+      body: new ReadableStream({
+        start(c) {
+          signal.addEventListener("abort", () => c.error(new DOMException("called off", "AbortError")));
+          if (code === "silent") return;
+          c.enqueue(new Uint8Array(1000));
+          c.close();
+        },
+      }),
+    });
+    const how = [];
+    globalThis.fetch = async (url, { cache, signal }) => {
+      how.push(cache);
+      if (cache === "force-cache" && kept.has(url)) return answer(kept.get(url), signal);
+      const code = server(url);
+      if (code !== "silent") kept.set(url, code);
+      return answer(code, signal);
+    };
+    const line = new Line();
+    const get = (file, signal = none) => {
+      const r = { size: null, error: null };
+      line.whole(file, signal).then(
+        (b) => (r.size = b.size),
+        (e) => (r.error = e)
+      );
+      return r;
+    };
+    const till = (r) => () => r.size !== null || r.error;
+
+    server = () => 404;
+    let r = get("a.bin");
+    await live(1, null, till(r));
+    server = () => 200;
+    r = get("a.bin");
+    await live(1, null, till(r));
+    ok(r.size === 1000, `a file that wasn't there when it was first asked for is had the next time (${r.size ? `${r.size} bytes` : r.error?.message})`);
+    r = get("a.bin");
+    await live(1, null, till(r));
+    ok(r.size === 1000 && how.at(-1) === "force-cache", "...and from then on the browser's own copy will do");
+
+    // (An answer without a body yet: the request itself is what hangs.)
+    server = () => "silent";
+    r = get("b.bin");
+    const s = await live(40, null, till(r));
+    ok(r.error && s > 8 && s < 16, r.error ? `a file of which nothing comes is given up after ${s.toFixed(1)} s` : "a file of which nothing comes is waited for for ever");
+    server = () => 200;
+    r = get("b.bin");
+    await live(1, null, till(r));
+    ok(r.size === 1000, "...and can be had later");
+    // (Called off by ourselves: nothing is wrong with it.)
+    const off = new AbortController();
+    server = () => "silent";
+    r = get("c.bin", off.signal);
+    await live(0.2);
+    off.abort();
+    await live(1, null, till(r));
+    server = () => 200;
+    r = get("c.bin");
+    await live(1, null, till(r));
+    ok(r.size === 1000 && how.at(-1) === "force-cache", "a file that was only called off is asked for as before");
+
+    // The small pictures, with the line down for a while.
+    const pic = { sheet: () => ({}), free() {}, stand: [{}, {}], fromSheet() {} };
+    globalThis.createImageBitmap = async () => ({ close() {} });
+    const doc = { posters: { step: 30, w: 320, h: 180, cols: 8, rows: 5, count: 320, sheets: Array.from({ length: 8 }, (_, i) => `small-${i}.webp`) } };
+    const posters = new Posters(pic, doc, line, none);
+    server = () => 404;
+    await live(6, () => posters.tick(100));
+    server = () => 200;
+    const back = await live(20, () => posters.tick(100), () => posters.has(100));
+    ok(posters.has(100), posters.has(100) ? `the line was down for 6 s: the small pictures come ${back.toFixed(1)} s after it is back` : "the line was down for 6 s: the small pictures never come");
+  }
+
+  /* ---- the decoder ---- */
+  {
+    let mood = "well";
+    let all = [];
+    globalThis.EncodedVideoChunk = class {
+      constructor(o) {
+        Object.assign(this, o);
+      }
+    };
+    globalThis.VideoDecoder = class {
+      state = "unconfigured";
+      inside = [];
+      mood = mood;
+      constructor(o) {
+        this.o = o;
+        all.push(this);
+      }
+      configure() {
+        this.state = "configured";
+      }
+      decode(chunk) {
+        if (this.state !== "configured") throw new DOMException("closed", "InvalidStateError");
+        this.inside.push(chunk.timestamp);
+      }
+      flush() {
+        return this.mood === "silent" ? new Promise(() => {}) : Promise.resolve();
+      }
+      close() {
+        if (this.state === "closed") throw new DOMException("closed", "InvalidStateError");
+        this.state = "closed";
+      }
+      /** What it does while a frame of the page goes by. */
+      tick() {
+        if (this.state !== "configured") return;
+        if (this.mood === "dead") {
+          this.state = "closed";
+          this.o.error(new DOMException("no card", "EncodingError"));
+        } else if (this.mood === "well") for (const timestamp of this.inside.splice(0, 4)) this.o.output({ timestamp, format: null, close() {} });
+      }
+    };
+    const stream = { name: "h264", codec: "avc1.640028", gop: 24, coded: [1920, 1152], size: [1920, 1080] };
+    const shelf = { stream, frames: 9601, halted: false, has: () => true, unit: () => new Uint8Array(8) };
+    const make = () => {
+      all = [];
+      mood = "well";
+      const pic = { slots: Array.from({ length: 72 }, () => ({ w: 1920 })), doc: { fps: 60 }, frame() {}, wide: () => 1920 };
+      const p = new Projector(pic, shelf, 14);
+      p.gone = 0;
+      p.onFail = () => p.gone++;
+      return p;
+    };
+    let x = 600;
+    const go = (p, seconds, till) =>
+      live(
+        seconds,
+        () => {
+          for (const d of [...all]) d.tick();
+          p.want((x += 1), 1, 60, 18);
+        },
+        till
+      );
+    const set = (m) => {
+      mood = m;
+      for (const d of all) d.mood = m;
+    };
+    const well = (p) => !p.gone && p.ready(1, 18) >= 18;
+
+    let p = make();
+    await go(p, 2);
+    ok(well(p), `(a decoder at work has ${p.ready(1, 60)} pictures ready)`);
+    set("dead");
+    await go(p, 1.5);
+    set("well");
+    const woke = await go(p, 8, () => p.gone || well(p));
+    ok(well(p), `the machine has slept, and for 1.5 s every decoder fails at once: ${p.gone ? "the stream is given up" : `the film is there again ${woke.toFixed(1)} s later, after ${all.length - 1} tries`}`);
+
+    p = make();
+    await go(p, 2);
+    all[0].mood = "silent";
+    const heard = await go(p, 20, () => all.length > 1 && well(p));
+    ok(all.length > 1 && well(p), `a decoder that says nothing any more is ${all.length > 1 ? `replaced, and the film is there again after ${heard.toFixed(1)} s` : "waited for for ever"}`);
+
+    p = make();
+    await go(p, 2);
+    set("dead");
+    const gone = await go(p, 30, () => p.gone);
+    await go(p, 3);
+    ok(p.gone === 1 && gone > 1 && gone < 10, `one that can't be brought back is given up after ${gone.toFixed(1)} s and ${all.length - 1} tries, and that is said once (${p.gone})`);
+  }
+}
+
+async function inChrome() {
+  const { default: puppeteer } = await import("puppeteer-core");
+  const env = process.env;
+  const win = process.platform === "win32";
+  const CHROME = env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium");
+  const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let open = null;
+  const visit = async (args = GL) => {
+    await open?.close();
+    const browser = (open = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 120000, args: ["--no-sandbox", ...args, "--window-size=1440,810"], defaultViewport: { width: 1440, height: 810, deviceScaleFactor: 1 } }));
+    const page = await browser.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message.slice(0, 160)));
+    return { page, errs, st: () => page.evaluate(() => document.documentElement.dataset.st) };
+  };
+  /** What a request gets instead of its answer (nothing: it goes through). */
+  const instead = async (page, f) => {
+    await page.setRequestInterception(true);
+    page.on("request", (r) =>
+      Promise.resolve(f(r))
+        .then((done) => done || r.continue())
+        .catch(() => {})
+    );
+  };
+  const clean = (errs) => ok(!errs.length, `   no errors${errs.length ? `: ${errs[0]}` : ""}`);
+  /** The page is one like any other: the wheel goes down it. */
+  const scrolls = async (page) => {
+    await page.mouse.move(700, 400);
+    const at = await page.evaluate(() => scrollY);
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.wheel({ deltaY: 400 });
+      await sleep(40);
+    }
+    await sleep(900);
+    return Math.round((await page.evaluate(() => scrollY)) - at);
+  };
+  const ready = async (page, most = 60000) => {
+    const from = Date.now();
+    // (The film says what it is when its first stretch can play.)
+    await page.waitForFunction(() => window.__story || document.documentElement.dataset.st === "nofilm", { timeout: most, polling: 60 }).catch(() => {});
+    return (Date.now() - from) / 1000;
+  };
+  const silently = (page) => page.click(".st-door-go .st-btn:not(.st-btn-pri)");
+  const state = (page) => page.evaluate(() => window.__story?.state());
+  /** Every picture that is drawn from now on: is there anything in it? (A plane that nothing was ever put into is one flat green.) */
+  const watch = (page) =>
+    page.evaluate(() => {
+      const p = window.__story.player;
+      Object.assign(window, { __flat: 0, __drawn: 0, __kinds: {} });
+      const px = new Uint8Array(4 * 1440);
+      p.probe = () => {
+        const c = p.context;
+        // (Drawn onto a card that is gone, before anybody was told: nobody sees that.)
+        if (c.isContextLost()) return;
+        const [w, h] = [Math.min(1440, c.canvas.width), c.canvas.height];
+        let least = 255, most = 0;
+        for (let i = 1; i < 6; i++) {
+          c.readPixels(0, Math.round((h * i) / 6), w, 1, c.RGBA, c.UNSIGNED_BYTE, px);
+          for (let k = 1; k < 4 * w; k += 28) {
+            least = Math.min(least, px[k]);
+            most = Math.max(most, px[k]);
+          }
+        }
+        const { kind } = p.state();
+        window.__drawn++;
+        window.__kinds[kind] = (window.__kinds[kind] ?? 0) + 1;
+        if (most - least < 10) window.__flat++;
+      };
+    });
+  const seen = (page) => page.evaluate(() => ({ flat: window.__flat, drawn: window.__drawn, kinds: window.__kinds, ...window.__story.state() }));
+  const kinds = (s) => Object.entries(s.kinds).map(([k, n]) => `${n} ${k}`).join(", ");
+  /** The film's own script: the one that says what it says when it can't play. */
+  const script = async () => {
+    const { page } = await visit();
+    const found = [];
+    page.on("response", (r) => {
+      if (r.url().endsWith(".js"))
+        found.push(
+          r.text().then(
+            (t) => (t.includes("The film can't be played here.") ? r.url() : null),
+            () => null
+          )
+        );
+    });
+    await page.goto(`${base}/story/`, { waitUntil: "load" });
+    await sleep(1200);
+    const url = (await Promise.all(found)).find(Boolean);
+    if (!url) throw new Error("the film's own script wasn't found");
+    return url;
+  };
+
+  const run = {
+    async chunk() {
+      const url = await script();
+      const { page, errs, st } = await visit();
+      await instead(page, (r) => r.url() === url && r.respond({ status: 404, body: "" }).then(() => true));
+      await page.goto(`${base}/story/`, { waitUntil: "load" });
+      await sleep(1500);
+      const r = await page.evaluate(() => ({ words: document.getElementById("transcript")?.offsetHeight ?? 0, form: !!document.querySelector("#contact form"), sorry: !!document.querySelector(".st-door-sorry") }));
+      ok((await st()) === "nofilm" && r.words > 400 && r.form && r.sorry, `the film's script isn't there: the page says so (${r.sorry}), and has its words (${r.words} points) and its form (${r.form})`);
+      const went = await scrolls(page);
+      ok(went > 1500, `   ...and it scrolls (${went} points)`);
+      clean(errs.filter((e) => !/chunk/i.test(e)));
+    },
+
+    async door() {
+      // The plain video, through the card and without one; from the door, as a reader comes.
+      for (const [name, args, how] of [
+        ["the plain video through the card", GL, "?codec=tape"],
+        ["no card at all: the video itself", ["--disable-gpu", "--disable-3d-apis"], ""],
+      ]) {
+        const { page, errs, st } = await visit(args);
+        await page.goto(`${base}/story/${how}`, { waitUntil: "domcontentloaded" });
+        const took = await ready(page);
+        const s = await state(page);
+        ok((await st()) === "door" && !!s, `${name}: ${s ? "ready" : "not ready"} behind the door after ${took.toFixed(1)} s`);
+        if (s) {
+          await sleep(400);
+          const d = await state(page);
+          ok(Math.abs(d.shown - d.wanted) <= 3, `   ...with the picture that is wanted there (${d.shown.toFixed(1)} for ${d.wanted.toFixed(1)})`);
+          await silently(page);
+          await sleep(9000);
+          const e = await state(page);
+          ok(e.Ps > 0.5 && Math.abs(e.shown - e.wanted) <= 6, `   ...and it plays from there (${e.Ps.toFixed(2)} screens on, ${Math.abs(e.shown - e.wanted).toFixed(1)} pictures off)`);
+        }
+        clean(errs);
+      }
+      // A decoder that takes everything and never answers.
+      const { page, errs, st } = await visit();
+      await page.evaluateOnNewDocument(() => {
+        const Was = window.VideoDecoder;
+        let first = null;
+        window.VideoDecoder = class extends Was {
+          configure(o) {
+            first ??= o.codec;
+            this.mute = o.codec === first;
+            if (!this.mute) super.configure(o);
+          }
+          get state() {
+            return this.mute ? "configured" : super.state;
+          }
+          decode(c) {
+            if (!this.mute) super.decode(c);
+          }
+          flush() {
+            return this.mute ? new Promise(() => {}) : super.flush();
+          }
+        };
+      });
+      await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      const took = await ready(page);
+      const s = await state(page);
+      ok((await st()) === "door" && !!s, `a decoder that never answers: ${s ? `the film is ready after ${took.toFixed(1)} s, from another stream (${s.codec})` : `after ${took.toFixed(1)} s there is no film`}`);
+      clean(errs);
+    },
+
+    async words() {
+      for (const [name, f, most] of [
+        ["a film without a plain video", async (r) => r.url().includes("film.json") && (await r.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ ...(await (await fetch(r.url())).json()), tape: { file: "film/none.mp4" } }) }), true), 15],
+        ["one whose files aren't there", (r) => r.url().includes(".mp4") && r.respond({ status: 404, body: "" }).then(() => true), 15],
+        ["one of which nothing ever comes", (r) => r.url().includes(".mp4"), 45],
+      ]) {
+        const { page, errs, st } = await visit();
+        await instead(page, f);
+        await page.goto(`${base}/story/?codec=tape`, { waitUntil: "domcontentloaded" });
+        const from = Date.now();
+        while ((await st()) !== "nofilm" && Date.now() - from < 60000) await sleep(200);
+        const s = (Date.now() - from) / 1000;
+        ok((await st()) === "nofilm" && s < most, `${name}: ${s < 60 ? "the page carries on in words" : "nothing happens"} after ${s.toFixed(1)} s`);
+        clean(errs);
+      }
+    },
+
+    async takes() {
+      const { page, errs } = await visit();
+      await page.evaluateOnNewDocument(() => {
+        const Was = window.VideoDecoder;
+        window.__dead = false;
+        window.__decs = [];
+        window.VideoDecoder = class extends Was {
+          constructor(o) {
+            super(o);
+            window.__decs.push([this, o]);
+          }
+          configure(o) {
+            super.configure(o);
+            if (window.__dead) queueMicrotask(() => this.fails());
+          }
+          fails() {
+            const [, o] = window.__decs.find(([d]) => d === this);
+            if (this.state !== "closed") this.close();
+            o.error(new DOMException("no card", "EncodingError"));
+          }
+        };
+      });
+      const start = async (more = "") => {
+        await page.goto(`${base}/story/?at=6.4&hud=0${more}`, { waitUntil: "domcontentloaded" });
+        await page.waitForFunction(() => window.__story?.frames() > 30 && /film|tape/.test(window.__story.state().kind), { timeout: 60000, polling: 60 });
+        await sleep(1500);
+        await watch(page);
+      };
+      await start("&codec=h264&set=full");
+      await page.evaluate(() => {
+        window.__dead = true;
+        window.__decs.at(-1)[0].fails();
+        document.querySelector(".st-play").click();
+      });
+      const from = Date.now();
+      await page.waitForFunction(() => window.__story.state().kind === "tape", { timeout: 40000, polling: 40 }).catch(() => {});
+      const took = (Date.now() - from) / 1000;
+      await sleep(2500);
+      let s = await seen(page);
+      ok(s.kind === "tape" && Math.abs(s.shown - s.wanted) < 8, `every decoder dies in the middle of the film: ${s.kind === "tape" ? `the plain video has it after ${took.toFixed(1)} s (${Math.abs(s.shown - s.wanted).toFixed(1)} pictures off)` : `the plain video never has it (${s.kind})`}`);
+      ok(s.drawn > 100 && !s.flat, `   ${s.drawn} pictures drawn meanwhile (${kinds(s)}), ${s.flat} of them empty`);
+      // The card is reset, with the plain video on it...
+      const reset = async () => {
+        await page.evaluate(async () => {
+          const lose = window.__story.player.context.getExtension("WEBGL_lose_context");
+          lose.loseContext();
+          await new Promise((r) => setTimeout(r, 400));
+          lose.restoreContext();
+        });
+        await page.waitForFunction(() => window.__story.player.context, { timeout: 20000, polling: 40 }).catch(() => {});
+        await sleep(3000);
+      };
+      await page.evaluate(() => document.querySelector('.st-play[aria-pressed="true"]')?.click());
+      await sleep(900);
+      await watch(page);
+      await reset();
+      s = await seen(page);
+      ok(s.kind === "tape" && s.drawn > 20 && !s.flat, `the card is reset under it, while the film stands: ${s.drawn} pictures drawn (${kinds(s)}), ${s.flat} of them empty`);
+      clean(errs);
+      // ...and with the film itself.
+      errs.length = 0;
+      await start();
+      await reset();
+      s = await seen(page);
+      ok(s.kind === "film" && Math.abs(s.shown - s.wanted) < 1 && s.drawn > 20 && !s.flat, `the card is reset under the film: ${s.drawn} pictures drawn (${kinds(s)}), ${s.flat} of them empty`);
+      clean(errs);
+    },
+
+    async read() {
+      const url = await script();
+      const { page, errs, st } = await visit();
+      let there = 0;
+      await instead(page, async (r) => {
+        if (r.url() !== url) return false;
+        await sleep(2500);
+        there = Date.now();
+        return false;
+      });
+      await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".st-door-read");
+      await sleep(1000);
+      ok(!there, "(the film's script is still on its way)");
+      await page.click(".st-door-read");
+      while (!there) await sleep(50);
+      await sleep(3000);
+      const words = await page.evaluate(() => Math.abs(document.getElementById("transcript").getBoundingClientRect().top) < 200);
+      const went = await scrolls(page);
+      ok((await st()) === "read" && words && went > 1500, `asked to read before the film was there: the words are up (${words}), and the page scrolls (${went} points)`);
+      await page.evaluate(() => document.querySelector(".st-again").click());
+      await sleep(700);
+      await ready(page, 30000);
+      await silently(page);
+      await sleep(9000);
+      const s = await state(page);
+      ok((await st()) === "film" && s?.Ps > 0.5, `...and the film can still be had from there (${s?.Ps.toFixed(2)} screens on)`);
+      clean(errs);
+    },
+
+    async end() {
+      const { page, errs } = await visit();
+      await page.goto(`${base}/story/?at=5.34`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => window.__story?.frames() > 30 && window.__story.state().kind === "film", { timeout: 60000, polling: 60 });
+      await sleep(1200);
+      await page.keyboard.press("End");
+      await sleep(4500);
+      const there = await page.evaluate(() => {
+        const p = window.__story.player;
+        return { Ps: window.__story.state().Ps, paper: p.paper, px: [...p.read(200, 200, 1, 1).slice(0, 3)] };
+      });
+      ok(there.Ps > 29.5 && Math.min(...there.px) > 225, `sent to the end from far away: what is left under the page there is ${Math.min(...there.px) > 225 ? "paper" : "not paper"} (${there.px.join(", ")})`);
+      await page.evaluate(() => {
+        window.__log = [];
+        const f = () => {
+          requestAnimationFrame(f);
+          const s = window.__story.state();
+          const p = window.__story.player;
+          // (What a reader sees of it: the canvas is only covered by the page's own paper past the film.)
+          window.__log.push([s.Ps, p.paper, Math.abs(s.shown - s.wanted), s.kind, s.fading]);
+        };
+        requestAnimationFrame(f);
+      });
+      await page.mouse.move(700, 400);
+      for (let i = 0; i < 14; i++) {
+        await page.mouse.wheel({ deltaY: -160 });
+        await sleep(60);
+      }
+      await sleep(2500);
+      const log = (await page.evaluate(() => window.__log)).filter(([Ps]) => Ps < 29.55);
+      const off = Math.max(0, ...log.map(([, , d]) => d));
+      ok(log.length > 20 && off < 60, `...and on the way back up the film's end shows, never where the reader was (at most ${off.toFixed(1)} pictures off, over ${log.length} frames)`);
+      clean(errs);
+    },
+  };
+  for (const p of want.split(",")) {
+    console.log(`-- ${p}`);
+    try {
+      await run[p]();
+    } catch (e) {
+      ok(false, `${p}: ${e.message}`);
+    }
+  }
+  await open?.close();
+}

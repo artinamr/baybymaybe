@@ -74,6 +74,10 @@ export class Intake {
 const STEP = 1000;
 /** How many times quicker than the film plays it works while nothing presses (flat out, the card would be late with the screen). */
 const CALM = 1.5;
+/** One that fails is opened again so many times, after a longer and longer pause (milliseconds): a machine that has just woken up takes a moment to find its card. */
+const PAUSES = [0, 250, 500, 1000, 2000];
+/** One that has all it can take, and gives nothing back for so long (milliseconds), has failed without a word. */
+const MUTE = 3000;
 
 export class Projector {
   private dec: VideoDecoder | null = null;
@@ -90,9 +94,13 @@ export class Projector {
   private intake: Intake;
   private epoch = 0;
   private closed = false;
-  /** Failures since it last ran well for a while. */
+  /** Failures since it last ran well for a while; and when it may be opened again. */
   private strikes = 0;
   private well = 0;
+  private again = 0;
+  /** It was told to hand over all it has. How long nothing has come although it should. */
+  private flushing = false;
+  private mute = 0;
 
   private x = 0;
   private dir = 0;
@@ -135,14 +143,17 @@ export class Projector {
     this.all = this.free.length;
     this.intake = new Intake(pic);
     this.fps = pic.doc.fps;
-    this.open();
+    this.reopen();
   }
 
   private open() {
     const [codedWidth, codedHeight] = this.shelf.stream.coded;
     const epoch = ++this.epoch;
     this.inside.length = 0;
+    this.landing.clear();
     this.run = -1;
+    this.flushing = false;
+    this.mute = 0;
     this.dec = new VideoDecoder({
       output: (f) => (epoch === this.epoch && !this.closed ? this.take(f) : f.close()),
       error: (e) => epoch === this.epoch && !this.closed && (e.name === "QuotaExceededError" ? this.shut() : this.failed()),
@@ -165,26 +176,27 @@ export class Projector {
     this.errors++;
     this.well = 0;
     this.shut();
-    if (++this.strikes > 4) {
-      this.onFail();
-      return;
-    }
+    const pause = PAUSES[this.strikes++];
+    if (pause === undefined) return this.onFail();
+    this.again = performance.now() + pause;
+    if (!pause) this.reopen();
+  }
+  private reopen() {
     try {
       this.open();
       this.pump();
     } catch {
-      this.onFail();
+      this.failed();
     }
   }
 
   /** Another stream of the same film: what is decoded stays (until it can be had finer, and there is nothing else to do). */
   change(shelf: Shelf) {
     this.shelf = shelf;
-    this.strikes = this.well = 0;
+    this.strikes = this.well = this.again = 0;
     this.busy = this.quick = 0;
     this.shut();
-    this.open();
-    this.pump();
+    this.reopen();
   }
 
   get decoded() {
@@ -232,16 +244,21 @@ export class Projector {
     this.free.push(...this.older);
     this.older = this.old;
     this.old = [];
-    this.purse = Math.min(2, this.purse + ((now - this.asked) / 1000) * CALM * this.fps);
+    const dt = now - this.asked;
+    this.purse = Math.min(2, this.purse + (dt / 1000) * CALM * this.fps);
     this.asked = now;
     this.x = x;
     this.dir = dir;
     this.back = 1.3 + 6.7 * Math.min(1, speed / (1.8 * this.fps));
     this.leap = speed > 6 * this.fps ? speed * 0.05 : 0;
     this.easy = enough > 0 && speed < 1.3 * this.fps && this.ready(dir, enough) >= enough;
-    if (!this.dec && !this.closed && this.strikes < 5) this.open();
+    if (!this.dec && !this.closed && this.strikes <= PAUSES.length && now >= this.again) this.reopen();
     this.pump();
-    this.unstick();
+    // (Counted in frames: while nobody looks it isn't asked for anything.)
+    const waits = !!this.dec && (this.flushing || this.inside.length + this.landing.size >= this.queue);
+    this.mute = waits ? this.mute + Math.min(50, dt) : 0;
+    if (this.mute > MUTE) this.failed();
+    else this.unstick();
   }
   /** What is on the screen now (it is never thrown out). */
   pin(a: number, b: number) {
@@ -357,9 +374,14 @@ export class Projector {
     if (now - this.stuck < 24 || this.inside.length >= this.queue) return;
     if (this.cost(this.inside[0]) > 12 && !(this.shelf.halted && !this.shelf.has(this.run))) return;
     this.stuck = now;
-    if (this.run % this.shelf.stream.gop !== 0 && this.next() === this.run && this.shelf.has(this.run)) return;
+    if (!this.dec || this.flushing || (this.run % this.shelf.stream.gop !== 0 && this.next() === this.run && this.shelf.has(this.run))) return;
     this.run = -1;
-    this.dec?.flush().catch(() => {});
+    this.flushing = true;
+    const { epoch } = this;
+    const done = () => {
+      if (epoch === this.epoch) this.flushing = false;
+    };
+    this.dec.flush().then(done, done);
   }
 
   /** Fewer textures from now on (for larger pictures), or more. */
@@ -411,6 +433,7 @@ export class Projector {
     const i = this.inside.indexOf(f);
     if (i >= 0) this.inside.splice(0, i + 1);
     const now = (this.lastOut = performance.now());
+    this.mute = 0;
     this.out++;
     if (this.strikes && ++this.well > 90) this.strikes = this.well = 0;
     // (Only while it has plenty to do: that is its pace, not ours.)

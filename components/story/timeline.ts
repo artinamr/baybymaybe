@@ -114,6 +114,12 @@ const LIGHT: [number, number][] = [
   [29.2, Infinity],
 ];
 export const lightAt = (P: number) => LIGHT.some(([a, b]) => P >= a && P < b);
+/** ...and how much of it is day (0..1), as it comes and goes: a white hall is clean, while the night's dark has a fine grain. */
+export const dayAt = (P: number) => {
+  const soft = (x: number) => x * x * (3 - 2 * x);
+  const till = (x: number) => soft(Math.min(1, Math.max(0, x)));
+  return Math.max(...LIGHT.map(([a, b]) => till(P - a + 1) * till((b - P) / 0.5 + 1)));
+};
 
 /**
  * Composed frames, and the seconds each is held when the film plays by
@@ -158,8 +164,12 @@ export function dwellAt(P: number): number {
  * what the film tells them finds out. (clock.ts)
  */
 export const LET_GO = 15.38;
-/** Seconds it stands there first: five words to read, and the time to take a hand away. (At every later rest: its own hold.) */
+/**
+ * Seconds from the moment they have let go there: five words to read, and the time to take a hand away. (At every later rest: its
+ * own hold.) Whoever stopped a little beside the frame is on their way to it meanwhile, and it stands at least STANDS.
+ */
 export const LETS_GO = 2.4;
+export const STANDS = 0.6;
 export const byNight = (P: number) => P < LET_GO - 0.18;
 
 /**

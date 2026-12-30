@@ -1,5 +1,5 @@
 import Lenis from "lenis";
-import { ENDS, FILM_LEN, LETS_GO, LET_GO, RESTS, capAt, dwellAt, paceFrom } from "../timeline";
+import { ENDS, FILM_LEN, LETS_GO, LET_GO, RESTS, STANDS, capAt, dwellAt, paceFrom } from "../timeline";
 import { events, film } from "../store";
 import { spring } from "./ease";
 import type { Reel } from "./reel";
@@ -11,6 +11,13 @@ const PULL = 6;
 /** Milliseconds from Play to its setting off; and how gently it goes on by itself out of the open hands. */
 const TAKES = 600;
 const GENTLY = 1200;
+/** So long after the reader's last touch it settles on a composed frame; and so long on the open hands (milliseconds). */
+const SETTLES = 1150;
+const SOON = 650;
+/** The longest a frame may take and still go by whole for the film (seconds): on a slow machine it leaves pictures out, it isn't slower. */
+export const SLOWEST = 0.1;
+/** Longer than this between two frames, and the page was away (milliseconds). Less is a slow machine. */
+const AWAY = 1000;
 /** The browser has moved the page so far in one frame (screens), and no finger is on it: it was sent there, and the film cuts. */
 const LEAPS = 0.6;
 /** Sent somewhere, it is all but there from here on (screens): a key that is still held down sends it on. */
@@ -47,6 +54,8 @@ export class Clock {
   private sp = { x: 0, v: 0 };
   private cap = capAt(0);
   private lastInput = -1e9;
+  /** When the reader last had a hand in it. (`lastInput` also counts what the film did by itself.) */
+  private hands = -1e9;
   private dir = 1;
   /** What scroll and seconds are to each other (run.ts gives it, once it is there), and the screen's beat. */
   private reel: Reel | null = null;
@@ -135,7 +144,7 @@ export class Clock {
     };
     const touchEnd = (e: TouchEvent) => {
       this.touching = e.touches.length > 0;
-      this.lastInput = performance.now();
+      this.hands = this.lastInput = performance.now();
     };
     const key = (e: KeyboardEvent) => {
       // (With another key held down they are the browser's: back, find, print.)
@@ -235,7 +244,7 @@ export class Clock {
   /** The reader has done something: whatever the film was doing by itself is over. */
   touched() {
     if (this.held) return;
-    this.lastInput = performance.now();
+    this.hands = this.lastInput = performance.now();
     this.gliding = this.opening = this.halted = false;
     this.ride = null;
     this.used = true;
@@ -271,7 +280,7 @@ export class Clock {
   }
   /** ...and let go of: it settles as it does after any scroll. */
   free() {
-    if (this.gripped) this.lastInput = performance.now();
+    if (this.gripped) this.hands = this.lastInput = performance.now();
     this.gripped = false;
   }
 
@@ -332,12 +341,13 @@ export class Clock {
   /** Once per frame (`now`: the frame's own time, in milliseconds). */
   update(dt: number, now: number) {
     const lenis = this.lenis;
-    // (While the page was away, in another tab or held up, no time went by for the film.)
+    // (While the page was away, in another tab, no time went by for the film.)
     const lost = this.last ? now - this.last - dt * 1000 : 0;
     this.last = now;
-    if (lost > 100) {
+    // (A film on its way goes on from where it was, if it was held up. How long it stands goes by the reader's own clock.)
+    if (lost > 100) this.off += lost;
+    if (lost > AWAY) {
       this.lastInput += lost;
-      this.off += lost;
       this.until += lost;
       if (this.stood) this.stood.until += lost;
     }
@@ -378,12 +388,15 @@ export class Clock {
     const went = lenis?.isScrolling === "native" ? this.P - was : 0;
     if (Math.abs(went) > 0.002) this.dir = Math.sign(went);
     const leapt = Math.abs(went) > LEAPS && !this.touching;
-    if (this.settles && !this.halted && lenis && film.started && !this.gliding && this.goal === null && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > 1150 && this.P < FILM_LEN - 0.02) {
+    if (this.settles && !this.halted && lenis && film.started && !this.gliding && this.goal === null && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > SOON && this.P < FILM_LEN - 0.02) {
       // At rest (and nothing holds the picture): settle on the nearest composed frame, biased the way you were going.
+      // (Sooner on the open hands: there it is waited for that nobody does anything any more.)
       const v = Math.abs(lenis.velocity ?? 0);
-      if (v < 0.4) {
-        const r = this.nearest(this.P, this.dir);
-        if (Math.abs(r - this.P) > 0.004) {
+      const r = this.nearest(this.P, this.dir);
+      if (v < 0.4 && now - this.lastInput > (this.alone && r === LET_GO ? SOON : SETTLES)) {
+        // (What is left of the wheel's own way may lead there already.)
+        const ends = lenis.isScrolling === "smooth" ? (lenis.targetScroll - this.top) / film.vh : this.P;
+        if (Math.abs(r - ends) > 0.004) {
           this.gliding = true;
           lenis.scrollTo(this.y(r), {
             duration: 0.9 + Math.abs(r - this.P) * 1.2,
@@ -430,7 +443,8 @@ export class Clock {
       this.stood = null;
       return;
     }
-    if (this.stood?.at !== at) this.stood = { at, until: now + 1000 * (at === LET_GO ? LETS_GO : dwellAt(at)) };
+    // (At the open hands its time began when theirs were taken away.)
+    if (this.stood?.at !== at) this.stood = { at, until: at === LET_GO ? Math.max(this.hands + 1000 * LETS_GO, now + 1000 * STANDS) : now + 1000 * dwellAt(at) };
     if (this.reading) this.stood.until = Math.max(this.stood.until, now + 1000);
     if (now >= this.stood.until) this.play(true);
   }
@@ -495,7 +509,7 @@ export class Clock {
     this.P = this.Ps = P;
     this.halted = this.gliding = this.opening = this.gripped = film.scrub = false;
     this.ride = this.goal = null;
-    this.lastInput = performance.now();
+    this.hands = this.lastInput = performance.now();
     if (film.playing) this.rests(this.lastInput + TAKES);
   }
 
@@ -522,7 +536,7 @@ export class Clock {
         force: true,
         onComplete: () => (this.gliding = false),
       });
-    this.lastInput = performance.now();
+    this.hands = this.lastInput = performance.now();
   }
 
   /* ---- playing like a film -------------------------------------------------- */

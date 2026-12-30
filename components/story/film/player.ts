@@ -1,6 +1,6 @@
 import type { PartId } from "@/content/story";
 import { film } from "../store";
-import { FILM_LEN, byNight, capAt } from "../timeline";
+import { FILM_LEN, byNight, capAt, dayAt } from "../timeline";
 import { Camera, noStep } from "./camera";
 import { Creep, Lean, share } from "./creep";
 import { Projector } from "./decode";
@@ -147,6 +147,14 @@ const RING = { "-1": 96, "0": 72, "1": 48 };
 const PHONE = 40;
 const BESIDE = 7;
 
+/** Behind the door: seconds without a picture after which a decoder is given up; seconds the plain video has at least, and how long nothing may happen after that. */
+const SILENT = 5;
+const PATIENCE = 20;
+const HOPE = 8;
+/** The plain video is farther than that from where the film is (seconds): the small pictures stand in for it, until it is all but there. */
+const STRAY = 0.5;
+const BACK = 0.12;
+
 /** From a camera to itself. */
 const STANDS = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 
@@ -176,6 +184,8 @@ export class Player {
   private tape: Tape | null = null;
   private tapes: Slot[] = [];
   private tapeAt = 0;
+  /** There is a picture in one of them. */
+  private taped = false;
   private motes: Motes | null = null;
   private door: Door | null = null;
   /** Nothing moves on the start screen just now: its lamp is turning, or there is none that swings. */
@@ -323,7 +333,7 @@ export class Player {
     const most: [number, number] = phone ? (lighter ?? [1280, 720]) : (large ?? doc.size);
     const size = phone ? most : this.rank < 0 ? lighter! : this.rank > 0 ? most : doc.size;
     // (Asked first, so the answer is there by the time the card is ready.)
-    const asked = this.choices.length ? null : this.choose();
+    const asked = this.mode !== "film" || this.choices.length ? null : this.choose();
     try {
       this.pic = new Picture(this.canvas, doc, { slots: this.ring, size, most });
     } catch {
@@ -338,6 +348,7 @@ export class Player {
     const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 60));
     idle(() => !this.closed && pic.noise(blueNoise()));
 
+    if (this.mode !== "film") return;
     if (asked) this.choices = await asked;
     if (this.closed || this.down) return;
     if (!this.stream && !this.choices.length) return this.openTape(false);
@@ -491,7 +502,11 @@ export class Player {
     proj.want(0, 1, 0);
     // (A phone's ring holds fewer than that: then all it holds.)
     if (proj.decoded < Math.min(run, 48, pic.slots.length - 4)) {
-      if ((this.trial += this.dt) > 12) this.fall(new Error("the film can't be decoded"));
+      // (Nothing comes out of this decoder, for some fail without a word; or hardly anything: the next one.)
+      this.trial += this.dt;
+      this.silent = proj.out > this.heard ? 0 : this.silent + this.dt;
+      this.heard = proj.out;
+      if (this.silent > SILENT || this.trial > 12) this.broken();
       return;
     }
     if (!this.tried) {
@@ -546,6 +561,8 @@ export class Player {
   private asks = 3;
   private stood = 0;
   private trial = 0;
+  private silent = 0;
+  private heard = 0;
   private dt = 0;
 
   /* ---- the canvas ------------------------------------------------------------------ */
@@ -622,13 +639,21 @@ export class Player {
     this.waited += dt;
     try {
       if (this.mode === "film") this.prepare();
-      else if (this.pic) {
-        this.pic.built();
-        this.pic.grow(0);
-      }
+      else this.trust(dt);
     } catch (e) {
       this.fall(e as Error);
     }
+  }
+
+  /** The plain video: its first picture, or nothing for so long that there won't be one. */
+  private trust(dt: number) {
+    const { tape, reel } = this;
+    this.pic?.built();
+    this.pic?.grow(0);
+    if (!tape) return;
+    tape.follow(reel.frame(-reel.before) / reel.doc.fps, 0, performance.now());
+    this.silent = tape.here || this.line.quiet > 3 ? this.silent + dt : 0;
+    if (this.waited > PATIENCE && this.silent > HOPE) this.fall(new Error("the video doesn't come"));
   }
 
   frame(n: Now) {
@@ -678,7 +703,10 @@ export class Player {
     if (this.mode !== "film") this.away = n.going;
     if (this.mode === "bare") {
       this.tape!.follow(x / fps, this.v / fps, n.now);
-      this.tape!.place(`${(reel.focusX(t) * 100).toFixed(1)}% ${(reel.focusY(t) * 100).toFixed(1)}%`);
+      // (At the end the page's paper comes up behind it.)
+      const seen = 1 - this.pale(n.P);
+      this.stage.style.background = seen < 1 ? "var(--paper)" : "";
+      this.tape!.place(`${(reel.focusX(t) * 100).toFixed(1)}% ${(reel.focusY(t) * 100).toFixed(1)}%`, seen.toFixed(3));
       this.at = this.tape!.shown * fps;
       this.kind = "tape";
       this.brake(dt, push && this.tape!.lag > 0.25 ? 0.7 : 0);
@@ -698,6 +726,8 @@ export class Player {
     /** How many steps of the film's moves lie between the two (none: they are not moved). */
     let steps = 0;
     const lamp = this.mode === "film" && n.t !== null ? this.hall(n) : null;
+    const landing = this.since < Infinity;
+    let finer = false;
     if (this.mode === "tape") {
       const tape = this.tape!;
       tape.follow(x / fps, this.v / fps, n.now);
@@ -705,11 +735,20 @@ export class Player {
         tape.fresh = false;
         this.tapeAt = 1 - this.tapeAt;
         pic.frame(this.tapes[this.tapeAt], tape.el, null);
+        this.taped = true;
       }
-      kind = "tape";
-      a = b = this.tapes[this.tapeAt];
-      at = tape.shown * fps;
-      hold = push && tape.lag > 0.25 ? 0.7 : 0;
+      // (Until there is a picture of it, and wherever it is still on its way to, the small ones.)
+      this.posters?.tick(x, this.taped);
+      const lag = this.taped ? tape.lag : Infinity;
+      const small = !!this.posters?.has(x);
+      if (this.taped && (lag < (this.kind === "poster" ? BACK : STRAY) || !small)) {
+        kind = "tape";
+        a = b = this.tapes[this.tapeAt];
+        at = tape.shown * fps;
+      } else if (small) kind = "poster";
+      hold = push && lag > 0.25 ? 0.7 : 0;
+      // (Just jumped: it mostly takes no longer than this.)
+      if (kind === "poster" && this.taped && this.since < LAND) return this.brake(dt, hold);
     } else {
       const shelf = this.shelf!;
       const proj = this.proj;
@@ -732,8 +771,7 @@ export class Player {
       b = proj?.get(j) ?? null;
       const { lead } = this;
       const ready = proj ? proj.ready(this.dir, lead, x) : 0;
-      const landing = this.since < Infinity;
-      let finer = !!lamp && this.kind === "door" && this.door!.finest !== this.fine;
+      finer = !!lamp && this.kind === "door" && this.door!.finest !== this.fine;
       if (lamp) {
         ({ a, b, mix } = lamp);
         if (pic.moves && a.goes && b.goes && mix > 0.004 && mix < 0.996) steps = lamp.steps;
@@ -777,26 +815,27 @@ export class Player {
         this.outgrow(dt);
       }
       if (kind === "film" || kind === "still") proj!.pin(i0, j0);
+    }
 
-      // A cut (a jump; the film taking over from its stand-in): what was there dissolves into what comes.
-      const leap = landing || finer || soft(kind) !== soft(this.kind) || Math.abs(at - this.at) > Math.abs(gone) + (kind === "poster" ? 0.75 * fps : Math.max(1.5, 0.06 * fps));
-      if (kind !== "none") {
-        const long = run && dt > 0 ? EXPOSED * smooth(range(speed / fps, RACES[0], RACES[1])) : 0;
-        if (long > 0.004 && this.kind !== "none" && pic.keep()) trail = Math.exp(-dt / long);
-        else if (leap && this.kind !== "none" && !n.freeze && pic.keep()) {
-          this.was = 1;
-          this.fade = finer ? FINER : FADE;
-        }
-        this.since = Infinity;
+    // A cut (a jump; the film taking over from its stand-in): what was there dissolves into what comes.
+    if (kind !== "none") {
+      const jumps = kind !== "tape" && Math.abs(at - this.at) > Math.abs(gone) + (kind === "poster" ? 0.75 * fps : Math.max(1.5, 0.06 * fps));
+      const leap = landing || finer || jumps || soft(kind) !== soft(this.kind);
+      const long = run && dt > 0 ? EXPOSED * smooth(range(Math.abs(this.v) / fps, RACES[0], RACES[1])) : 0;
+      if (long > 0.004 && this.kind !== "none" && pic.keep()) trail = Math.exp(-dt / long);
+      else if (leap && this.kind !== "none" && !n.freeze && pic.keep()) {
+        this.was = 1;
+        this.fade = finer ? FINER : FADE;
       }
-      if (kind === "poster") {
-        const p = this.posters!.pair(x, this.v);
-        if (p) {
-          a = p.a;
-          b = p.b;
-          mix = p.mix;
-        } else kind = "none";
-      }
+      this.since = Infinity;
+    }
+    if (kind === "poster") {
+      const p = this.posters!.pair(x, this.v);
+      if (p) {
+        a = p.a;
+        b = p.b;
+        mix = p.mix;
+      } else kind = "none";
     }
     this.brake(dt, hold);
     this.was = n.freeze ? 0 : Math.max(0, this.was - dt / this.fade);
@@ -824,12 +863,12 @@ export class Player {
     this.sharpen(n, l, x, rest);
     this.reach(n, l, t, moving);
     this.illuminate(n, l, x, rest);
-    const { paper } = reel.doc;
-    // (All of it before the last picture is drawn: the page's own paper comes up over it.)
-    l.paper = this.paper = smooth(range(n.P, paper[0], Math.min(paper[1], FILM_LEN - 0.06)));
+    l.paper = this.pale(n.P);
     // (Where the pictures begin to say how near things are, the dust is out of sight.)
     l.dust = reel.dust(t) * (t < 0.5 && reel.deep(0) < 1 ? smooth(Math.abs(t) * 2) : 1);
     l.time = n.time;
+    // (By day none, or next to none: only what keeps a soft slope of light from falling into steps.)
+    l.grain = 1 - 0.95 * dayAt(n.P);
     l.still = still;
     if (this.motes && l.dust > 0.001 && !(still && this.fresh)) {
       const held = Math.abs(gone) < fps * 0.5;
@@ -851,6 +890,12 @@ export class Player {
       this.watch(dt);
       this.second(dt, l, rest && n.t === null);
     }
+  }
+
+  /** How much of its paper lies over it at P. (All of it before the last picture is drawn: the page's own comes up over that.) */
+  private pale(P: number) {
+    const { paper } = this.reel.doc;
+    return (this.paper = smooth(range(P, paper[0], Math.min(paper[1], FILM_LEN - 0.06))));
   }
 
   /** What moves the two pictures to the moment between them (glsl.ts, MOVE): `i`: the first of the two, in the film (on the start screen, where the camera stands: -1). */
@@ -877,7 +922,7 @@ export class Player {
   private sharpen(n: Now, l: Look, x: number, rest: boolean) {
     const { dt } = n;
     const { rest: doc, fps } = this.reel.doc;
-    const large = !!doc && this.kind !== "tape" && this.pic!.across > WIDE && !this.o.phone && !spare().save && !spare().thin;
+    const large = !!doc && this.mode === "film" && this.pic!.across > WIDE && !this.o.phone && !spare().save && !spare().thin;
     if (large && !this.stills) this.stills = new Stills(this.pic!, doc, this.line);
     else if (!large && this.stills) {
       this.stills.close();
@@ -1036,7 +1081,7 @@ export class Player {
 
   private look(i: number): Look {
     const s = this.pic!.stand[0];
-    return (this.looks[i] ??= { a: s, b: s, mix: 0, moved: false, go: new Float32Array([...STANDS, ...STANDS]), wide2: [1, 1], steps: 1, was: 0, fx: 0.5, fy: 0.5, even: 1, tall: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0, lit: null, truth: 0, held: new Float32Array(4), lens: new Float32Array(3), keep: 0, hush: 0 });
+    return (this.looks[i] ??= { a: s, b: s, mix: 0, moved: false, go: new Float32Array([...STANDS, ...STANDS]), wide2: [1, 1], steps: 1, was: 0, fx: 0.5, fy: 0.5, even: 1, tall: 1, px: 0, py: 0, lx: 0.5, ly: 0.5, lamp: 0, dust: 0, paper: 0, time: 0, grain: 1, still: false, plain: false, hang: new Float32Array(18), wide: 0, fine: null, clear: 0, lit: null, truth: 0, held: new Float32Array(4), lens: new Float32Array(3), keep: 0, hush: 0 });
   }
 
   /** The part of the picture under the hand. */
@@ -1158,19 +1203,25 @@ export class Player {
   /** The decoder won't: another stream, or the tape. */
   private broken() {
     if (this.closed || this.down) return;
+    this.trial = this.silent = 0;
+    this.tried = false;
     const next = this.choices.shift();
     if (!next) return void this.openTape(false);
     this.shelf?.close();
     this.stream = next;
     this.shelf = this.shelve(next.stream);
+    this.sized(next);
     this.proj?.change(this.shelf);
   }
 
   /** No decoder of our own, or no card: the film as a plain video. */
   private openTape(bare: boolean): void {
     const { doc } = this.reel;
-    if (!doc.tape) return this.fall(new Error("nothing here can play the film"));
+    if (!doc.tape?.pieces?.length) return this.fall(new Error("nothing here can play the film"));
     this.mode = bare ? "bare" : "tape";
+    // (It is waited for from now on. What is on the screen stays there until it has a picture.)
+    this.taped = false;
+    this.waited = this.silent = 0;
     this.door?.close();
     this.door = null;
     this.shelf?.close();
@@ -1229,8 +1280,12 @@ export class Player {
         pic.grow(Infinity);
         pic.built(true);
         this.size(this.cw, this.ch, this.dpr);
-        if (this.mode === "tape") this.tapes = [pic.room(...this.reel.doc.tape!.size), pic.room(...this.reel.doc.tape!.size)];
-        else if (this.shelf && this.ready) {
+        if (this.mode === "tape") {
+          this.tapes = [pic.room(...this.reel.doc.tape!.size), pic.room(...this.reel.doc.tape!.size)];
+          this.taped = false;
+          // (It stands, perhaps: then no new picture of it comes by itself.)
+          this.tape!.fresh = true;
+        } else if (this.shelf && this.ready) {
           this.proj = new Projector(pic, this.shelf, QUEUE);
           this.proj.onFail = () => this.broken();
         }

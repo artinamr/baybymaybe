@@ -1,7 +1,7 @@
 import { FILM_LEN, RESTS } from "../timeline";
 import { audio, cmd, events, film, openAudio, sleepingAudio } from "../store";
 import { Score } from "./audio";
-import { Clock } from "./clock";
+import { Clock, SLOWEST } from "./clock";
 import { Dom } from "./dom";
 import { Player, machine, type Hand } from "./player";
 import { loadReel } from "./reel";
@@ -151,7 +151,7 @@ export function run(stage: HTMLElement): () => void {
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const dt = last ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 0;
+    const dt = last ? Math.min(SLOWEST, Math.max(0, (now - last) / 1000)) : 0;
     if (last) clock.beat?.tick((now - last) / 1000);
     last = now;
     if (!begun) prepare(now, !player?.ready || player.still);
@@ -186,8 +186,9 @@ export function run(stage: HTMLElement): () => void {
     clock.reading = dom.reading;
     clock.update(dt, now);
     const P = clock.Ps;
-    // Past the film (the offer, the words, the footer cover it) nothing is drawn.
-    if (P <= FILM_LEN - 0.04) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, itself: clock.itself, halted: clock.halted, words: HUD && dom.words });
+    // Past the film (the offer, the words, the footer cover it) nothing is drawn, once its last picture is all paper:
+    // whoever comes back from there finds that, not the place they had left the film from.
+    if (P <= FILM_LEN - 0.04 || player.paper < 1) player.frame({ dt: FREEZE ? 0 : dt, now, time: FREEZE ? 8 : time, P, t: null, going: true, hand, freeze: FREEZE, itself: clock.itself, halted: clock.halted, words: HUD && dom.words });
     if (stood >= 0 && AT === null) {
       stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
       root.toggleAttribute("data-st-hint", stood > HINT);
@@ -263,8 +264,9 @@ export function run(stage: HTMLElement): () => void {
   // the time, and what takes a frame of its own in the moment at which the lamp turns, when nobody sees that it was held.
   // (After each frame, not in it: what fits into the rest of it costs nothing. What a quick reader leaves undone the score
   // does by itself, as the film goes.)
+  // (A reader who has gone to read instead has a page like any other: nothing takes hold of its scrolling.)
   const prepare = (now: number, still: boolean) => {
-    if (AT !== null) return;
+    if (AT !== null || film.reading) return;
     setTimeout(() => {
       if (stop.signal.aborted || begun) return;
       const next = still && heavy.shift();
