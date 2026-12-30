@@ -27,6 +27,16 @@ ON = 98.6                   # it stands there from here on (first in the picture
 TEXD = os.path.join(HERE, "..", "assets", "models", "jacaranda_tree", "textures")
 FLOOR = NL.FLOOR
 BED_R, BED_H = 1.36, 0.17   # the round bed it stands in, until Sam's deck is built round it (deck.py): outer radius, height over the floor
+REST = (17.05, -3.91)       # where the lens rests before it on Sam's deck (camera.py, 133.5 and 141.5)
+
+
+def beyond(P, deg):
+    """
+    What of its crown reaches out behind the line, further to the left than `deg` from where the lens rests: from the time of
+    the deck on it is gone (cut behind the speech bubble's edge, where nobody sees the cut), and the words beside the bubble
+    stand before the plain wall.
+    """
+    return (P[:, 1] > 6.4) & (np.degrees(np.arctan2(P[:, 0] - REST[0], P[:, 1] - REST[1])) < deg)
 
 
 def step(x, a, b):
@@ -362,10 +372,16 @@ class Tree:
             if len(F):
                 o = L.obj("tree." + k, L.mesh_from("tree." + k, V, F, uvs=UV[F.ravel()], mats=(mats[k],), smooth=k != "cut"), c)
                 o.parent = e
+                if k == "branch":
+                    G = F[~beyond(V[F].mean(1) + self.at, 36.2)]
+                    q = L.obj("tree.branch.less", L.mesh_from("tree.branch.less", V, G, uvs=UV[G.ravel()], mats=(mats[k],), smooth=True), c)
+                    q.parent = e
+                    self.limbs = (o, q)
         foot, way, flat = (Z[k].astype(float) for k in ("foot", "way", "flat"))
         self.foot = foot
         n = len(foot)
         self.off = Z["off"] if "off" in Z else np.zeros(n, bool)      # (sims/tree/trim.py: places whose limb is gone; they keep their numbers)
+        self.gone = beyond(foot + self.at, 35.3 + 3.7 * np.random.default_rng(15).random(n))
         rng = np.random.default_rng(12)
         # --- a place's own delay in every season: from the outside and the top in, and from the left over to the right
         out = foot - np.array([0, 0, 5.0])
@@ -481,7 +497,8 @@ class Tree:
             A.append(a[ok]), B.append(b[ok]), I.append(i[ok])
         A, B, I = np.concatenate(A)[:n], np.concatenate(B)[:n], np.concatenate(I)[:n]
         # (Out of a limb that is gone nothing falls: those take the way of another.)
-        no, yes = np.flatnonzero(self.off[I]), np.flatnonzero(~self.off[I])
+        bare = self.off[I] | (self.gone[I] if deck else False)
+        no, yes = np.flatnonzero(bare), np.flatnonzero(~bare)
         k = yes[np.arange(len(no)) * 7919 % len(yes)]
         A[no], B[no], I[no] = A[k], B[k], I[k]
         return A, B, I
@@ -537,7 +554,7 @@ class Tree:
                        off=when(0.30 + 0.16 * rng.random(n)))
         k = dict(tone=np.clip(0.5 + rng.normal(size=n) * 0.2, 0, 1), id=rng.random(n))
         if deck:
-            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.60, 0.24, 0.20), D=0.40 + 0.052 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.42, rng))
+            self.f1.update(s=self.f1["s"] * self.fewer(B, rng, 0.60, 0.24, 0.15), D=0.40 + 0.052 * (A[:, 2] - B[:, 2]) + 0.22 * rng.random(n), off=np.full(n, 1e9), wind=self.gust(B, 0.42, rng))
             self.c1 = L.Copies("tree.fall", bloom(1, self.petal), n, c)
             self.c1.set(**k)
         # 2. The gold.
@@ -606,6 +623,7 @@ class Tree:
         self.deck.pose(t)
         deck = bool(DK.ON <= t < DK.OFF)
         self.kerb.hide_render = deck
+        self.limbs[0].hide_render, self.limbs[1].hide_render = deck, not deck
         u = year(t)
         t = float(when(u)) if L.K("tree.y", None) is not None else float(t)
         # In flower.
@@ -617,7 +635,7 @@ class Tree:
             k = 1 - step(u, a, a + 0.045)
             v = np.clip((u - b) / 0.075, 0, 1)
             k = k + np.where(v > 0, 1 - (1 - v) ** 2.4 * np.cos(v * 1.4), 0)
-            k = np.where(k < 0.02, 0, k)
+            k = np.where((k < 0.02) | (deck & self.gone[i]), 0, k)
             on = bool((k > 0).any())
             cp.ob.hide_render = not on
             if on:
@@ -629,7 +647,7 @@ class Tree:
             a, b, g = self.u_leaf(w), self.u_gold(w), self.u_turn(w)
             v = np.clip((u - a) / 0.115, 0, 1)
             k = (1 - (1 - v) ** 2.2) * (1 - step(u, b, b + 0.03))
-            k = np.where(k < 0.03, 0, k)
+            k = np.where((k < 0.03) | (deck & self.gone[i]), 0, k)
             on = bool((k > 0).any())
             cp.ob.hide_render = not on
             if on:

@@ -1847,7 +1847,7 @@ class NewLine:
             m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=1.0, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, h0=1.0, h1=1.0, h2=1.0, l0=1.0, l1=1.0, l2=1.0, r0=0.125, r1=0.125, r2=0.125)
         hum = there[1] * (1 - go)
         m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), evening=t - B["evening"],
-                     white=g * wake * (own + (2.13 - own) * night + L.K("six", 0.42) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
+                     white=g * wake * (own + (2.13 - own) * night + L.K("six", 0.36) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
                      bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night + 0.60 * late), edge=0.36 - 0.12 * hum - 0.10 * late)
         # --- the shelf ----------------------------------------------------------
         if self.k >= 1:
