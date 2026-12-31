@@ -28,6 +28,7 @@ LAY = 90.9                   # the first is laid at the person's feet
 PX, PY = TL.W + 0.003, TL.H + 0.003
 ISLE = (0.04, -2.30, 0.74)   # the round of the old deck that stays under the person: x, y, radius
 SPIN = 5.2                   # metres a second, everywhere: the arms wind up by themselves
+UP, DOWN = (0.04, 0.85), (0.30, 0.90)      # the part of its rise in which a tile turns into the wind, and of its way down in which it turns into its place
 
 
 def s5(u):
@@ -186,6 +187,7 @@ class Storm:
                 setattr(self, k, v.astype(float) if v.dtype.kind == "f" else v)
             self.floor_n = int(z["floor_n"])
             self.room = room(self.p0)
+            self.when()
             return
         # --- the places --------------------------------------------------------
         nx, ny = int(114 / PX), int(43.0 / PY)
@@ -279,6 +281,7 @@ class Storm:
         self.dn = 2.15 + 0.55 * rng.random(n)
         self.dn = np.where(self.kind == 2, self.dn - 0.3, self.dn)
         self.room = room(self.p0)
+        self.when()
 
     # ----------------------------------------------------------------------
     def wind(self, t):
@@ -311,6 +314,73 @@ class Storm:
         q = L.quat_mul(L.quat_axis(Z, yaw), L.quat_axis(np.tile([1.0, 0, 0], (self.n, 1)), roll))
         return L.quat_mul(q, L.quat_axis(np.tile([0, 0, 1.0], (self.n, 1)), pitch))
 
+    # --- when each turns -----------------------------------------------------------------------------------------
+    # A tile turns out of the heap into the wind, and out of the wind into its place, while the wind goes on rolling it, and it
+    # takes the shorter way round. That way swaps sides the moment the two stand half a turn apart: until 1 January 4,200 tiles
+    # swung over within a sixtieth of a second in the finished pictures. So each does its turning in a time in which the
+    # two are never half a turn apart. Most of them can as they did; the others finish before that moment, or begin after it.
+    # Worked out once (tools/turnkeep.py), so that every machine turns them at the same time.
+    def when(self):
+        self.up0, self.up1 = self.a + UP[0] * self.up_t, self.a + UP[1] * self.up_t
+        self.dn0, self.dn1 = self.b - self.dn * (1 - DOWN[0]), self.b - self.dn * (1 - DOWN[1])
+        f = os.path.join(HERE, "data", "turns.npz")
+        if not os.environ.get("STORM_FRESH") and os.path.exists(f):
+            z = np.load(f)
+            if np.allclose(z["check"], stamp(self.p0), atol=0.6):
+                for k in ("up", "dn"):
+                    getattr(self, k + "0")[z[k]], getattr(self, k + "1")[z[k]] = z[k + "0"], z[k + "1"]
+                return
+            print("STORM: the times to turn were worked out for other heaps (run tools/turnkeep.py again)", flush=True)
+            if os.environ.get("FILM_STRICT"):
+                raise SystemExit("storm: turns.npz does not fit")
+        self.kept = {}
+        i = np.arange(self.n)
+        for k, lo, hi in (("up", self.a, np.maximum(self.a + self.up_t, self.up1)), ("dn", self.b - 0.98 * self.dn, self.dn1)):
+            T0, T1 = getattr(self, k + "0"), getattr(self, k + "1")
+            apart = (lambda t: (self.q0 * self.blown(t, i)).sum(1)) if k == "up" else (lambda t: (self.risen(t, i) * self.q1).sum(1))
+            # Every free stretch: from one moment of half a turn apart to the next.
+            N = 420
+            was, begin = apart(lo), lo.copy()
+            best, w0, w1, bad = np.full(self.n, -1.0), T0.copy(), T1.copy(), np.zeros(self.n, bool)
+            for j in range(1, N + 1):
+                t = lo + (hi - lo) * j / N
+                now = apart(t)
+                flip = (now > 0) != (was > 0)
+                bad |= flip & (ss(t, T0, T1) > 0.002) & (ss(t - (hi - lo) / N, T0, T1) < 0.998)
+                end = np.where(flip, t - (hi - lo) / N, t)
+                close = flip | (j == N)
+                # (As it was, as far as that lies in the stretch; made longer inside it to a second and a quarter, if there is room.)
+                x0, x1 = np.maximum(begin, T0), np.minimum(end, T1)
+                want = np.minimum(1.25, end - begin)
+                x1 = np.where(x1 - x0 < want, np.minimum(end, x0 + want), x1)
+                x0 = np.where(x1 - x0 < want, np.maximum(begin, x1 - want), x0)
+                worth = np.minimum(x1 - x0, 1.25) - 0.10 * np.abs(x0 + x1 - T0 - T1)
+                take = close & (x1 > x0) & (worth > best)
+                best, w0, w1 = np.where(take, worth, best), np.where(take, x0, w0), np.where(take, x1, w1)
+                begin = np.where(flip, t, begin)
+                was = now
+            T0[bad], T1[bad] = w0[bad], w1[bad]
+            self.kept.update({k: np.flatnonzero(bad), k + "0": w0[bad], k + "1": w1[bad]})
+
+    def blown(self, t, i):
+        """facing() for the tiles i, each at its own moment, as one unbroken turn (its sign never swaps)."""
+        th = self.tc[i] - self.w[i] * (self.b[i] - t)
+        arm = 5 * th + 2.4 * np.log(self.qo[i]) + 0.45 * t
+        th = th + 0.80 * ss(t, LIFT + 0.4, LIFT + 2.4) * np.sin(arm) / 5
+        roll = 1.15 * t + 1.4 * np.sin(arm * 0.4 + 0.8 * t) + 0.55 * self.jit[i, 0] + 0.16 * self.p1[i, 2] + 0.055 * self.qo[i]
+        pitch = 0.20 * self.jit[i, 1] + 0.12 * np.sin(self.sway[i, 2] + 1.3 * t)
+        Z, X = np.tile([0, 0, 1.0], (len(th), 1)), np.tile([1.0, 0, 0], (len(th), 1))
+        return L.quat_mul(L.quat_mul(L.quat_axis(Z, th + math.pi / 2), L.quat_axis(X, roll)), L.quat_axis(Z, pitch))
+
+    def risen(self, t, i):
+        """Out of the heap into the wind: the turn of the tiles i at their own moments, unbroken too."""
+        F = self.blown(t, i)
+        k = ss(t, self.up0[i], self.up1[i])
+        if not hasattr(self, "_side"):
+            m = np.arange(self.n)
+            self._side = np.where((self.q0 * self.blown((self.up0 + self.up1) / 2, m)).sum(1) < 0, -1.0, 1.0)[:, None]
+        return np.where((k >= 1)[:, None], F, L.slerp(self.q0[i], F, k) * self._side[i])
+
     def way(self, t, ids=None):
         """Where the wind has each of them at t, how it lies, and how free it is to make way (0 on the heap and in its place)."""
         if ids is not None:
@@ -333,7 +403,7 @@ class Storm:
         P = lift + (W - lift) * w1[:, None]
         m = u > 0
         p[m] = P[m]
-        q[m] = L.slerp(q[m], F[m], ss(u, 0.04, 0.85)[m])
+        q[m] = L.slerp(q[m], F[m], ss(t, self.up0, self.up1)[m])
         # 3. They come down to their places.
         d = self.dn
         v = np.clip((t - (self.b - d)) / d, 0, 1)
@@ -353,7 +423,7 @@ class Storm:
             slide = np.where(self.under, last * last * (3 - 2 * last), last * last)
             D += (self.p1 - hover) * np.stack([slide, slide, drop], 1)
             p[m] = D[m]
-            q[m] = L.slerp(q[m], self.q1[m], ss(v, 0.30, 0.90)[m])
+            q[m] = L.slerp(q[m], self.q1[m], ss(t, self.dn0, self.dn1)[m])
         done = t >= self.b
         p[done], q[done] = self.p1[done], self.q1[done]
         return p, q, np.where(done, 0.0, ss(u, 0.0, 0.30) * (1 - ss(v, 0.78, 0.97)))

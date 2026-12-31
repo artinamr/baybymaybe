@@ -1,6 +1,6 @@
 """
 Writes down once how the storm is worked out from the heaps (which tile takes which place, and when): film/data/storm.npz.
-Every machine reads it from then on. To be run again whenever the heaps or film/storm.py change (then sims/jostle.py too).
+Every machine reads it from then on. To be run again whenever the heaps or film/storm.py change (then tools/turnkeep.py, tools/stormdump.py and sims/jostle.py too, in this order).
 
     python tools/bl.py tools/stormkeep.py
 """
