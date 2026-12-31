@@ -1,6 +1,7 @@
 """
 Can the words be read? Their contrast against what lies right behind them, picture by picture (the page's own shade is in it).
     python tools/wordlight.py <dir> <from> <to> [least]        one line a picture under `least` (4.5), and the worst of all
+    (<dir>: a trial's pictures, or C:/Nerodyn/story-film/final/look: the finished ones)
 """
 import glob
 import os
@@ -75,8 +76,11 @@ if __name__ == "__main__":
     least = float(sys.argv[4]) if len(sys.argv) > 4 else 4.5
     worst = (99,)
     n = 0
-    for p in sorted(glob.glob(os.path.join(dr, "??????.jpg"))):
-        t = int(os.path.basename(p)[:6]) / 1000
+    for p in sorted(glob.glob(os.path.join(dr, "*.jpg"))):
+        f = os.path.basename(p)[:-4]                   # (a trial's names are milliseconds, the finished film's sixtieths: final/look)
+        if not f.isdigit():
+            continue
+        t = int(f) / (1000 if len(f) == 6 else 60)
         if not a <= t <= b:
             continue
         m = measure(p, t)

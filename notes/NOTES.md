@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 31 Dec 2026, 15:45 NZDT)
+# The story film: how to come back to it (kept up to date; last change 1 Jan 2027, 12:35 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -123,6 +123,11 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+- **1 JANUARY, 12:35. THE STORM'S TILES TURNED OVER IN AN INSTANT: mended, 5234 to 5779 are drawn anew (B14, run 53055533423).** (The laptop slept from 31 Dec 15:41 to 1 Jan 12:10; the machines went on.) Seen by `tools/finals.py` at 90.2 s and followed up: a tile that turns into the wind, or out of it into its place, takes the shorter way round, asked anew for every picture, and that way swaps sides when the two stand half a turn apart. 4,218 such leaps in view between 87.6 and 93.0 s; more than half of all tiles did it once.
+  Mended in `film/storm.py` (`when()`): each turns in a time in which the two are never half a turn apart (worked out once: `tools/turnkeep.py` -> `film/data/turns.npz`); how they make way (`film/sims/jostle.py`) worked out anew for it: fewer cut into one another than before (67 pairs instead of 79, 16 instead of 23 deeper than 3 cm, at most 7.9 cm instead of 18). `tools/stormturns.py`: no leap left; quickest turn 8 degrees a picture. Seams: up to 5233 and from 5780 on nothing differs in view (scratchpad stormdiff2.py).
+  Everything else that moves in the film was searched for the same fault with `tools/leaps.py` (over the moves v1 + v2, all 9,840): nothing but flaps of the clock, falling cards, the belt's rollers and the leaves of the year. The moves for the storm: v3 (5232:5782), on top of v2.
+  B12 still has 5234 to 5333 in its last eight jobs with the old storm: they are not taken in (state.json: its names end at 5233); `rollout.py stop B12` when only those are left.
+  Home: way in to 921, 5780 to 6495; v2 (moves) in `farm/v2`.
 - **31 DEC, 15:45. BACK AT WORK (since 13:14; the laptop slept from 13:24 to 15:30).** The machines drew all night: about 190 jobs done at 13:14, 220 at 15:32; the rest until about the morning of 2 January. `rollout.py step` gives a download two and a half minutes now (one that died while the laptop slept would have waited for ever) and brings three at once.
   Done: d4 home and in `final/door` (the old ones: `final/oldair/door`); pr32 looked at: PASS; the first pictures from 88.9 s on: collar clean by day, PASS; mt1 against the finished picture's depth at 100.0: nothing off (0.00 %); **the moves v2 are ordered (run 52869744818)**; **`C:/Nerodyn/story-film/film.meta.final.json` is made with all scenes merged: at the joining it becomes `film.meta.json`** (the old one is kept as `save/film.meta.v1.json`).
   New: `tools/finals.py` looks every unbroken stretch in `final/look` through (pops, light, jerks) and keeps a book, `final/finals.json`, of what it has seen.
