@@ -1,9 +1,9 @@
 {
- "id": "v3",
- "shards": 9,
+ "id": "B15",
+ "shards": 10,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=moves frames=5232:5782 most=300",
- "most": 3
+ "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 per=13 plan=film/now.txt",
+ "most": 10
 }
