@@ -269,15 +269,23 @@ def fetch(s, i, names):
             os.replace(p[:-4] + q, os.path.join(plates, n + q))
         return n, True
 
-    good, bad, lost = [], [], []
-    for x in names:
+    def down(x):
+        """One job's pictures, in at most two and a half minutes a try (a line that died while the laptop slept would wait for ever)."""
         tmp = os.path.join(ROOT, "tmp", x)
         for _ in range(4):
             shutil.rmtree(tmp, ignore_errors=True)
-            if sh("gh", "run", "download", str(r["run"]), "--repo", REPO, "-n", x, "-D", tmp).returncode == 0:
-                break
-            time.sleep(10)
-        else:
+            try:
+                if subprocess.run(["gh", "run", "download", str(r["run"]), "--repo", REPO, "-n", x, "-D", tmp], capture_output=True, timeout=150).returncode == 0:
+                    return x, tmp
+            except subprocess.TimeoutExpired:
+                pass
+            time.sleep(8)
+        return x, None
+
+    good, bad, lost = [], [], []
+    line = ThreadPoolExecutor(3)
+    for x, tmp in line.map(down, names):
+        if tmp is None:
             lost.append(x)
             continue
         fs = [os.path.join(d, f) for d, _, g in os.walk(tmp) for f in g if f.endswith((".png", ".jxl")) and not f.endswith((".z.png", ".tmp.jxl"))]
