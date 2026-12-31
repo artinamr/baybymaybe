@@ -188,7 +188,8 @@ def extra(machines, per, *stretch):
     more, stretch = " ".join(q for q in stretch if "=" in q), [q for q in stretch if "=" not in q]
     how = f"{HOW} {more}".strip()
     s, done = load(), have()
-    away = {n for r in s["runs"].values() if not r.get("back") for n in r["names"]}
+    # (On its way: in a run that hasn't ended, in a job whose pictures are not at home yet. What came home and was set aside is not.)
+    away = {n for i, r in s["runs"].items() if not r.get("back") for j, n in enumerate(r["names"]) if f"{i}-{j // r['per']}" not in r["got"]}
     plan = sorted(int(x) for x in open(os.path.join(HERE, "..", "film", "plan.txt")).read().split())
     some, when = [], {}
     for q in stretch:
