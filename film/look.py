@@ -235,17 +235,39 @@ def _from(d):
     return (q / n, p / n, 1 / n)
 
 
+# The night in the new hall (3:12 in the morning) and the day after it. The sun goes down as it gets dark and comes up as it gets
+# light: slowly where it can be seen, quickly in the dark, redder the lower it stands. (Before, every shadow stood still while the
+# light was turned down and up; and the next day's sun, six degrees further round, was there from one picture to the next.)
+FALL, RISE = (113.6, 114.7), (118.0, 116.9)      # where it stands as by day, and where it is as low as it goes
+
+
+def low_at(t):
+    """0..1: how far down the sun is, that night."""
+    a, b = FALL if t < 115.8 else RISE
+    return min(max((t - a) / (b - a), 0.0), 1.0) ** L.K("low.p", 2.0)
+
+
+def day_sun(t):
+    """Where the sun stands in the new hall's days: degrees round, degrees up. (Without that night, and the year.)"""
+    if t < 115.8:
+        return 60.0, 31.0
+    k = s5(t, 117.0, 131.0)                  # the days that follow: a little higher, further round
+    return lerp(66, 50, k), lerp(33, 38, k)
+
+
 def sun_at(t):
     """(towards the sun, its colour, strength)"""
     if t < 98:
         k = s5(t, 88.8, 97.4)
         az, el, kel, e = lerp(80, 60, k), lerp(22, 31, k), lerp(2700, 4300, k), SUN_E * s5(t, 89.2, 92.2)
     elif t < 118:
-        az, el, kel, e = 60, 31, 4300, SUN_E
+        (az, el), e, u = day_sun(t), SUN_E, low_at(t)
+        if u > 0:
+            a, b = math.radians(az + L.K("low.az", 8.0) * u), math.radians(el - L.K("low.el", 15.0) * u)
+            red = tuple(lerp(np.array(sun_rgb(t)), np.array((1.0, 0.62, 0.34)), L.K("low.red", 0.8) * u))
+            return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), red, e
     elif t < 142.0:
-        # The days that follow: a little higher, further round.
-        k = s5(t, 117.0, 131.0)
-        az, el, kel, e = lerp(66, 50, k), lerp(33, 38, k), lerp(4300, 4700, k), SUN_E
+        (az, el), e = day_sun(t), SUN_E
         # And the year (tree.py): over and back once, as the sun really goes. High in December; low, gold and
         # straight on in June. (The light goes over the wall evenly, and is soft while it goes.)
         u, _ = year_at(t)
@@ -296,6 +318,10 @@ def roof_at(t, bx, sd, dark=0.0):
     # (And after it they stay as they are: the sun goes down, and one edge of its light climbs up over the person,
     # from the feet to the head, as they turn to the lamp.)
     q = -0.980 if t > 131 else sd[0] / sd[2]
+    if FALL[0] < t < RISE[0]:
+        # (That night it goes without them: which of them stand open stays as it is, and is the next day's by the time it is up.)
+        q0, q1 = (-math.sin(math.radians(a)) / math.tan(math.radians(b)) for a, b in (day_sun(FALL[0]), day_sun(RISE[0])))
+        q = lerp(q0, q1, s5(t, RISE[1], RISE[0]))
     x = bx - (28.5 + q * (H.ROOF - 8.6))            # (from the middle of the crown, along the light)
     gap = lambda a, b: np.clip((np.minimum(x - a, b - x) + 0.76) / 1.3, 0, 1)
     pat = np.maximum(pat, gap(-8.6, 6.0))
