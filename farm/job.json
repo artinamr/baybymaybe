@@ -1,9 +1,9 @@
 {
- "id": "K1",
- "shards": 5,
+ "id": "G1",
+ "shards": 1,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 try=tree.on:99.7 frames=5916:5976",
- "most": 5
+ "args": "w=1440 ss=2 spp=2 g=1 plan=film/nightrests.txt",
+ "most": 1
 }
