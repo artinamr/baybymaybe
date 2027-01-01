@@ -1,9 +1,9 @@
 {
- "id": "v6",
- "shards": 3,
+ "id": "K2",
+ "shards": 5,
  "os": [
   "windows-11-arm"
  ],
- "args": "tool=moves frames=6790:7100 most=300",
- "most": 3
+ "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 plan=film/k2.txt try=tree.on:99.7",
+ "most": 5
 }
