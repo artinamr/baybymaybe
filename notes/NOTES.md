@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 1 Jan 2027, 12:35 NZDT)
+# The story film: how to come back to it (kept up to date; last change 1 Jan 2027, 14:45 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -123,6 +123,27 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+### 1 JANUARY, 14:45
+
+- **THE PULSE, cured** (the packed film lost a little of its faint lines through every 24 pictures and had them all back at the key picture, two and a
+  half times a second; worst in HEVC, which the owner's own laptop plays). Measured on the joints of the white wall (strip `wall`, 6288 to 6359) with
+  `truth.py` and `wallonly.py` (scratchpad): 52% of the lines left just before a key picture and 68 at it. Now every eighth picture is finer
+  (`finer()` in `tools/film/encode.py`: zones, x1.89), the others lean on it; no SAO, deblock -2; the key picture itself less far above the rest in
+  H.264 (ipratio 1.4). AV1 builds its pictures like that by itself; `qp-scale-compress-strength=2` gives the same lines with a sixth fewer bytes.
+  Left now: HEVC 82 to 83% of the lines (was 75), swing at the key pictures 0 to 3% (was 9), H.264 2% (was 12). What did not help: averaging
+  neighbours before packing, SAO off alone, x265's own mcstf (does nothing in this build); strong psy settings look dirty.
+  Qualities now: HEVC 28, HEVC 1440 29.5, AV1 41, H.264 27, h264-720 26, av1-720 40. Weight of one viewing: HEVC about 110 to 120 MB (was 97).
+  **So E02, E03 and E04 are void; E05 (run 53069438809) makes 61 cells: 0-12, 22-30, 39-49, 64-72, 75, 77-84, 92-96, 99-103.** Commits a48c997 and the
+  one after it in `C:/Nerodyn/wt/enc` (branch enc-film) go into `story/film` with the MOVES commit; those called "Film, encoded" do not.
+- **The evening (8520 to 9600, B13) is all home and looked through in motion**: no flashes, every word right, one fault: at 151.0 seven blossoms lay on
+  the floor from one picture to the next (`film/breeze.py`, ON). Now they come in over the floor from the left with the first draught of the opening door
+  (`FIRST`), one after another, and lie where the wind takes them from. Ordered as **B17 (9051:9142, run 53068909880)**, their movements as
+  **v4 (9048:9143, run 53069056321)**: `farm.py get v4`, `moveshome.py farm/v4 over`.
+- The player's helper has finished (`save/player.md`, branch story/film d766cce): nothing that happens in a hidden tab ends anything any more.
+  A fourth round on a Mac and an iPhone with that build and the preview film is under way (branch test/safari; `probe.js` counts seen time now, the
+  phone goes away and comes back).
+- Words on 57.6 to 76 and 145.8 to 150.5: all right (the least 5.2; 4.4 for the last pictures of a title of 55 points, where 3 is needed).
+
 ### 1 JANUARY, 13:40
 
 - **The doorway (28.34 to 29.46 s, pictures 1701 to 1767), mended and ordered as B16** (run 53062406385, 5 jobs). A tile's soft mirror image in
