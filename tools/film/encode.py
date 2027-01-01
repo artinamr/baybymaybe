@@ -816,10 +816,11 @@ STILLS = {"1920.avif": 1920, "1280.avif": 1280, "1600.jpg": 1600}
 # The quality of the film itself, from its plates (settled on real ones, by eye: see --h264 and so on for others).
 SETTLED = {"h264": 26, "hevc": 25.5, "av1": 39.5, "h264-720": 25, "hevc-720": 25, "av1-720": 38.5, "hevc-1440": 27.5}
 # THE FLOOR (faith.py): where less than this is left of a cell's picture, where least is, the cell is made finer. Looked at on
-# real plates: bark and blossom of the great tree in motion hold from here on, and the hall, the night and the board lie above it.
-FLOOR = 0.89
+# real plates: under it the tiles at the back of the storm are smears, and the blossom of the great tree in motion is wool; from here
+# on they are what was drawn. Most of the hall, the night and the board lie above it. (It was 0.89: 3% lighter, and the storm was poorer for it.)
+FLOOR = 0.94
 # How much one step of quality brings there, and how many steps finer a cell is made at once, at most.
-FINER = {"h264": (0.0145, 3), "hevc": (0.016, 3), "av1": (0.006, 6)}
+FINER = {"h264": (0.010, 5), "hevc": (0.0095, 5), "av1": (0.006, 6)}
 # THE PRINT (reading.py): where less than this is left of the names on the cards, the blocks they stand in are made finer. Looked
 # at on the crowd before the phone, at ten and a half seconds, where the camera is at its fastest: 0.89 is fluff, from here on they are read.
 READS = 0.935
@@ -1446,17 +1447,20 @@ class Job:
             low, faint = has < floor - 0.004, read and reads < read - 0.004
             if last or not (low or faint):
                 break
-            was = q, most
+            was, by = (q, most), 0
             if low:
                 gain, top = FINER[codec]
-                q -= min(top, max(1, math.ceil((floor - has) / gain * (1 if codec == "av1" else 2)) / (1 if codec == "av1" else 2)))
+                by = min(top, max(1, math.ceil((floor - has) / gain * (1 if codec == "av1" else 2)) / (1 if codec == "av1" else 2)))
+                q -= by
             if faint:
                 gain, top = PRINT[codec]
-                need = max(1, math.ceil((read - reads) / gain))
+                need = math.ceil((read - reads) / gain)
                 if codec == "av1":
-                    q = min(q, max(finest, was[0] - need))
+                    q = min(q, max(finest, was[0] - max(1, need)))
                 else:
-                    most = min(top, most + need)
+                    # (A step for the whole picture does as much for its print as two and a half of its own. Where tiles fly everywhere
+                    # print is everywhere too, and made finer by itself it takes the bytes that the tiles behind it need.)
+                    most = min(top, most + max(0 if by else 1, math.ceil(need - 2.5 * by)))
             if (q, most) == was:
                 break
         if len(went) > 1:

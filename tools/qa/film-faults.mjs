@@ -548,7 +548,8 @@ async function inChrome() {
           for (let i = 0; i < 40; i++) reel.frame(reel.t((a + b) / 2)) < n ? (a = (a + b) / 2) : (b = (a + b) / 2);
           jump(a);
         }, (till - 3) * fps);
-        const stands = await page.waitForFunction(() => { const s = window.__story.state(); return s.kind === "tape" && Math.abs(s.shown - s.wanted) < 3; }, { timeout: 20000, polling: 60 }).then(() => true, () => false);
+        // (There, and not still where it was: on a busy machine the leap takes a moment.)
+        const stands = await page.waitForFunction((n) => { const s = window.__story.state(); return s.kind === "tape" && Math.abs(s.wanted - n) < 60 && Math.abs(s.shown - s.wanted) < 3; }, { timeout: 20000, polling: 60 }, (till - 3) * fps).then(() => true, () => false);
         if (!stands) {
           ok(false, `pieces that can't be had yet, and aren't needed yet: the film is given up all the same (${await st()})`);
           continue;

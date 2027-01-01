@@ -265,10 +265,12 @@ weighs.
 **A floor.** A mean says that all is well while the bark of a tree in full motion
 has gone smooth. So every cell is held against its own master where least is left of
 the picture (`faith.py`: fields of 64 points, of a picture the worst tenth of them, of
-a cell the worst quarter of its pictures). Where that is under 0.89 the cell is made
+a cell the worst quarter of its pictures). Where that is under 0.94 the cell is made
 finer, by as much as it seems to need, and once more if that wasn't enough. On
-finished pictures the great tree falls under it; the board, the white hall and the night
-don't. The encoder says which cells it was, and where least is left (`--floor`).
+finished pictures the storm, the great tree and the crowd fall under it, whatever moves
+fast and is full of edges; most of the hall, the night and the board don't. It costs a
+few per cent of the film's weight, and the storm a third more of its own. The encoder
+says which cells it was, and where least is left (`--floor`).
 
 **The print.** What a reader looks at are the names on the cards, and an encoder
 gives them less than the bare wall beside them: black strokes on white make a block
