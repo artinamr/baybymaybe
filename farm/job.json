@@ -1,9 +1,9 @@
 {
- "id": "G2",
- "shards": 1,
+ "id": "S1",
+ "shards": 32,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1440 ss=2 spp=2 g=1 plan=film/nightrests.txt",
- "most": 1
+ "args": "w=1920 ss=2 spp=48 plates=1 z=1 full=1 pack=1 most=318 plan=film/stills.txt",
+ "most": 8
 }
