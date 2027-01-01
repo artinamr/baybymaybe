@@ -497,6 +497,8 @@ def at(t, w):
     # --- the finishes ------------------------------------------------------------------------
     M.turn(ss(t, 89.6, 95.2) if t < 100 else 1.0)
     M.shed(ss(t, 87.2, 89.4))
+    if w.evening:
+        w.evening.cut_floor()
     # --- the air ------------------------------------------------------------------------------
     g = grade_at(t)
     air = dict(sigma=lerp(0.010, L.K("dair", 0.0032), day), ambient=tuple(lerp(np.array((0.006, 0.009, 0.015)), np.array((0.0055, 0.006, 0.0078)), q)))

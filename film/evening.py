@@ -21,6 +21,7 @@ SUN_P = L.K("evsun", 17.0)                          # the low sun, through the d
 TX, TY = 1.25, -2.05                 # the table (0.05 m clear of the person's way out)
 LX, LY = 1.075, -2.095               # the lamp on it (person.SWITCH: the knob on its top)
 RISE = (95.4, 97.4)
+WIDE, SHUT = 0.440, 0.270            # the opening it comes up through: for its top, and for good
 OFF = 150.0                          # the lamp goes out
 OPEN = (150.6, 154.4)                # the great door rolls back
 
@@ -167,9 +168,74 @@ class Evening:
         self.near = bpy.data.collections.new("ev.near")
         self.pull.light_linking.receiver_collection = self.near
         self.at_table(o for o in c.objects if o.name not in ("ev.ldome", "ev.lknob"))
-        # Where it came up: a ring let into the floor. (It opens from its middle, just before.)
-        o = self.ring = L.obj("ev.ring", L.lathe("er", [(0.270, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
-        o.location = (TX, TY, FLOOR)
+        # Where it comes up: the floor opens there like the shutter of a lens, with a porcelain lip and a porcelain well under it, wide
+        # enough for the top. Then it draws in round the foot, and the lip that stays is a ring let into the floor.
+        o = self.ring = L.obj("ev.ring", L.lathe("er", [(SHUT, 0.0), (0.274, 0.003), (0.292, 0.003), (0.296, 0.0)], 96, mats=[white]), c)
+        w = self.well = L.obj("ev.well", L.lathe("ew", [(SHUT - 3e-4, 0.0015), (SHUT - 3e-4, -1.30), (1e-3, -1.30)], 96, mats=[white]), c)
+        self.round = []
+        for o in (o, w):
+            o.location = (TX, TY, FLOOR)
+            v = np.array([v.co[:] for v in o.data.vertices])
+            self.round.append((o, v, np.hypot(v[:, 0], v[:, 1])))
+        self.cut = self.wide = None
+
+    def open_floor(self, r):
+        """The opening is this wide (None: as it lies there for good, closed round the foot)."""
+        for o, v, q in self.round:
+            k = np.where(q > 0.1, np.maximum(q - SHUT + (r or SHUT), 1e-3) / np.maximum(q, 1e-9), 1.0)
+            o.data.vertices.foreach_set("co", (v * np.stack([k, k, np.ones_like(k)], 1)).astype(np.float32).ravel())
+            o.data.update()
+        self.well.hide_render = r is None
+        self.wide = r
+
+    def cut_floor(self):
+        """
+        What the floor is made of (the tiles, the bed under each) is not there inside the circle. Their finish is touched for just these
+        two seconds, and put back. (Called by look.py, once the finishes have gone from night to day: they are hung up anew there.)
+        """
+        r = self.wide
+        if r is None and self.cut is None:
+            return
+        if self.cut is None:
+            self.cut = []
+            for mat in (M.china(), M.bed()):
+                nt = mat.node_tree
+                out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+                new = nt.nodes.new
+                geo, d, lo, hi, a, b, tr, mix = (new(k) for k in ("ShaderNodeNewGeometry", "ShaderNodeVectorMath", *["ShaderNodeMath"] * 4, "ShaderNodeBsdfTransparent", "ShaderNodeMixShader"))
+                sub, sep = new("ShaderNodeVectorMath"), new("ShaderNodeSeparateXYZ")
+                flat = new("ShaderNodeVectorMath")
+                sub.operation, flat.operation, d.operation = "SUBTRACT", "MULTIPLY", "LENGTH"
+                sub.inputs[1].default_value, flat.inputs[1].default_value = (TX, TY, FLOOR), (1, 1, 0)
+                lo.operation, hi.operation, a.operation, b.operation = "GREATER_THAN", "LESS_THAN", "LESS_THAN", "MULTIPLY"
+                c = new("ShaderNodeMath")
+                c.operation = "MULTIPLY"
+                link = nt.links.new
+                link(geo.outputs["Position"], sub.inputs[0])
+                link(sub.outputs[0], flat.inputs[0])
+                link(flat.outputs[0], d.inputs[0])
+                link(sub.outputs[0], sep.inputs[0])
+                link(sep.outputs[2], lo.inputs[0])
+                link(sep.outputs[2], hi.inputs[0])
+                lo.inputs[1].default_value, hi.inputs[1].default_value = -0.075, 0.014
+                link(d.outputs["Value"], a.inputs[0])
+                link(lo.outputs[0], b.inputs[0])
+                link(hi.outputs[0], b.inputs[1])
+                link(a.outputs[0], c.inputs[0])
+                link(b.outputs[0], c.inputs[1])
+                link(c.outputs[0], mix.inputs[0])
+                link(tr.outputs[0], mix.inputs[2])
+                self.cut.append(dict(nt=nt, to=out.inputs["Surface"], mix=mix, r=a.inputs[1]))
+        for e in self.cut:
+            now, link = e["to"].links[0].from_socket, e["nt"].links.new
+            if r is None:
+                if now.node == e["mix"]:
+                    link(e["mix"].inputs[1].links[0].from_socket, e["to"])
+                continue
+            if now.node != e["mix"]:
+                link(now, e["mix"].inputs[1])
+                link(e["mix"].outputs[0], e["to"])
+            e["r"].default_value = r + 0.004
 
     def at_table(self, obs):
         """These ask the table's lamp first (from 142 s on, when the picture comes near)."""
@@ -276,8 +342,9 @@ class Evening:
         k = s5(t, *RISE)
         self.e.location = (TX, TY, FLOOR - 1.16 * (1 - k))
         self.c.hide_render = t < RISE[0] - 0.5
-        v = max(0.02, s5(t, RISE[0] - 0.5, RISE[0] + 0.15))
-        self.ring.scale = (v, v, 1)
+        # (The lamp's tip comes through at 95.8, the top at 96.26, the foot at 97.1.)
+        r = 0.001 + (WIDE - 0.001) * s5(t, RISE[0] - 0.5, RISE[0] + 0.33) - (WIDE - SHUT) * s5(t, RISE[0] + 0.95, RISE[0] + 1.80)
+        self.open_floor(r if RISE[0] - 0.5 <= t < RISE[1] else None)
         press = math.exp(-((t - OFF) / 0.10) ** 2)
         self.knob.location.z = -0.004 * press
         on = ss(t, 97.6, 98.6) * (1 - ss(t, OFF, OFF + 0.10))
