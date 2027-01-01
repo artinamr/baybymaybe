@@ -11,6 +11,9 @@
   const K = { canvas: "#st-stage canvas{display:none!important}", stage: "#st-stage{display:none!important}", will: "*,*::before,*::after{will-change:auto!important}", mask: "*,*::before,*::after{mask-image:none!important;-webkit-mask-image:none!important}", back: "*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}", anim: "*,*::before,*::after{animation:none!important;transition:none!important}", theme: "" };
   const kill = (q.get("kill") || "").split(",").filter(Boolean);
   if (kill.length) addEventListener("DOMContentLoaded", () => { const e = document.createElement("style"); e.textContent = kill.map((k) => K[k] || "").join("\n"); document.head.append(e); if (kill.includes("theme")) document.querySelector("meta[name=theme-color]")?.remove(); });
+  document.addEventListener("visibilitychange", () => send("seen", document.visibilityState));
+  addEventListener("pagehide", (e) => send("pagehide", e.persisted)); addEventListener("pageshow", (e) => send("pageshow", e.persisted));
+  if (navigator.wakeLock) { const o = navigator.wakeLock.request.bind(navigator.wakeLock); navigator.wakeLock.request = (...a) => o(...a).then((l) => { send("awake", "yes"); l.addEventListener("release", () => send("awake", "let go")); return l; }, (e) => { send("awake", "no: " + e); throw e; }); } else send("awake", "this browser has none");
   const about = async () => {
     const r = { ua: navigator.userAgent, w: innerWidth, h: innerHeight, dpr: devicePixelRatio, cores: navigator.hardwareConcurrency, VideoDecoder: typeof VideoDecoder, worklet: typeof AudioWorkletNode };
     const gl = document.createElement("canvas").getContext("webgl2");
@@ -45,8 +48,8 @@
   const settle = async (most) => { const a = performance.now(); let calm = 0; while (performance.now() - a < most) { const s = S(); calm = s && s.kind === "film" && Math.abs(s.wanted - s.shown) < 0.02 ? calm + 1 : 0; if (calm > 20) break; await turn(); } return Math.round(performance.now() - a); };
   const main = async () => {
     await Promise.race([about(), nap(6000)]);
-    const t0 = performance.now(); let up = 0;
-    while (performance.now() - t0 < 25000) { if (window.__story) { up = performance.now(); break; } await nap(50); }
+    let up = 0, seen = 0;
+    while (seen < 25000) { if (window.__story) { up = performance.now(); break; } const b = performance.now(), was = !document.hidden; await nap(50); if (was && !document.hidden) seen += Math.min(400, performance.now() - b); }
     send("ready", { ms: Math.round(up), phase: document.documentElement.getAttribute("data-st"), failed: !up });
     if (!up) return send("text", document.body.innerText.slice(0, 300));
     const lands = (q.get("grids") || "").split(",").filter(Boolean);
@@ -78,7 +81,7 @@
       send("SCROLL", { pictures: gaps.length, median: at(0.5), p95: at(0.95), p99: at(0.99), most: at(1), over50: gaps.filter((g) => g > 50).length, notThere: miss.length, worst: miss.length ? miss.reduce((m, x) => (Math.abs(x) > Math.abs(m) ? x : m), 0) : 0, green: Math.max(...green), now: brief() });
     }
     send("END", brief());
-    for (let i = 0; i < 6; i++) { await nap(1500); send("state", brief()); }
+    for (let i = 0; i < 30; i++) { await nap(1500 + 250 * i); send("state", { ...brief(), phase: document.documentElement.getAttribute("data-st"), session: navigator.audioSession && navigator.audioSession.type, hidden: document.hidden }); }
   };
   addEventListener("load", () => void main().catch((e) => send("PROBE", String(e.stack || e))));
 })();

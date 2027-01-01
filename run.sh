@@ -23,9 +23,14 @@ look() {  # look <name in the list> <tag> <short|long>
   say "== $1 $U"; within 60 xcrun simctl boot "$U"; within 420 xcrun simctl bootstatus "$U" -b > out/boot-$2.txt 2>&1; say "booted: $?"; sleep 15
   shot() { within 40 xcrun simctl io "$U" screenshot --type=jpeg "out/$1.jpg" > /dev/null 2>&1 || say "no picture $1"; }
   go() { within 60 xcrun simctl openurl "$U" "$1" || say "not opened $1"; }
+  away() { within 40 xcrun simctl launch "$U" com.apple.Preferences > /dev/null; say "gone"; sleep "$1"; within 40 xcrun simctl launch "$U" com.apple.mobilesafari > /dev/null; say "back"; }
   go "$B?tag=$2-door"; sleep 45; shot $2-door
   for p in 2.0 7.0 16.4 19.6 22.5 27.2 29.6; do go "$B?at=$p&tag=$2-$p"; sleep 14; shot "$2-${p/./_}"; [ "$3" = short ] && [ $p = 7.0 ] && break; done
-  [ "$3" = short ] || { go "$B?$G&tag=$2"; sleep 60; go "$B?$G&codec=h264&tag=$2-h264"; sleep 55; go "$B?go=1&tag=$2-go"; sleep 26; shot $2-go1; sleep 20; shot $2-go2; }
+  [ "$3" = short ] || { go "$B?$G&tag=$2"; sleep 60; go "$B?$G&codec=h264&tag=$2-h264"; sleep 55; go "$B?go=1&tag=$2-go"; sleep 26; shot $2-go1; sleep 20; shot $2-go2; 
+    go "$B?go=1&codec=tape&tag=$2-tape"; sleep 30; shot $2-tape1; sleep 16; shot $2-tape2
+    # Opened, and left at once; seen again most of a minute later. Then the same in the middle of the film.
+    go "$B?tag=$2-away"; sleep 2; away 50; sleep 22; shot $2-away
+    go "$B?at=16.4&tag=$2-gone"; sleep 16; away 40; sleep 10; shot $2-gone; }
   within 60 xcrun simctl shutdown "$U"
 }
 diag() {  # what of the page is not painted, and why: one picture of the screen for each
