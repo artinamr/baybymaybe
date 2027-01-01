@@ -48,7 +48,7 @@ for s in D["streams"]: print(f"{s['name']:>10} {s['bytes'] / M:7.1f} MB in {len(
 for s in D["door"]["streams"]: print(f"  door {s['name']:>10} {sum(c[1] for c in s['chunks']) / M:7.1f}")
 print("stills", round(sum(i[2] for i in D["rest"]["items"]) / M, 1), "own", round(sum(i[5] for i in D["rest"]["items"] if len(i) > 5) / M, 1), "of", len(D["rest"]["items"]), "| lamps", len((D.get("lamps") or {}).get("items", [])), "| tape", round(sum(p[1] for p in D["tape"]["pieces"]) / M, 1) if D.get("tape") else "NO TAPE")
 tot = lambda r: sum(os.path.getsize(os.path.join(a, f)) for a, _, fs in os.walk(r) for f in fs)
-a = tot(B); b = tot("C:/Nerodyn/wt/story/out"); print(f"the film {a / M:.0f} MB, the site {b / M:.0f} MB, together {(a + b) / M:.0f} MB (1000 at most)", "| drafts", D.get("drafts"))
+a = tot(B); b = tot("C:/Nerodyn/wt/story/out") - tot("C:/Nerodyn/wt/story/out/story/film"); print(f"the film {a / M:.0f} MB, the site {b / M:.0f} MB, together {(a + b) / M:.0f} MB (1000 at most)", "| drafts", D.get("drafts"))
 PY
   ;;
   serve) cd $Y && node tools/qa/serve.mjs $Y/out 3154 --over $L/site ;;
