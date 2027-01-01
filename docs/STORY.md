@@ -317,7 +317,11 @@ there, not here (`tools/film/farm.py`, `.github/workflows/film-encode.yml`).
 moves it needs lie (a picture drawn twice: the newest, held against the one at
 home, or the job stops); `get E01` brings the finished cells home; `encode.py
 --shelves <them> --join` puts them side by side in seconds. The plain video and the start screen
-are jobs of their own (`--make tape`, `--make door`).
+are jobs of their own (`--make tape`, `--make door`), and the start screen comes before the `--join`,
+in the same work folder: the join only takes what is finished. A picture that was finished at home
+(two drawings laid over one another, so that a thing comes in gently) lies in no machine's results:
+`farm.py home <draft release> <name.zip> <from> <to>` puts it where they find it, and has to be said
+again whenever those pictures change.
 
 **Where the files live** (`components/story/where.ts`). Beside the page, in
 `/story/`, unless the build is told another address:
