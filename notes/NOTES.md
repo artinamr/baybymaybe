@@ -446,3 +446,8 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
   (limit 3), pops.py only tiles passing close.
 - **X2** = one packing job (cell 64) on a free machine: proves the way for pictures that exist only at home (release asset `fade.zip`) with the new
   settings. Run 53113123622.
+- **Fast scenes are packed finer** (encode.py `FLOOR` 0.94 instead of 0.89, `FINER` steps measured anew on the storm; the print asks for less where the
+  whole picture gets finer). Cell 58, the wildest of the storm: HEVC 3.84 -> 5.11 MB, left 0.918 -> 0.950, print 0.924 -> 0.945; H.264 6.20 MB, 0.949.
+  Over the 57 cells packed with the old settings the new floor would have added 3%. Whole film reckoned: about 730 MB and some 50 for the storm,
+  with the plain video, the stills and the site about 930 MB. TO WEIGH when it is packed (`save/last.sh weigh`): over 950, leave `hevc-1440` at 28.5 or out.
+- **`C:/Nerodyn/story-film/save/last.sh <step>`** has the last steps in one place: need, plan, send, get, tapeplan, tapeget, door, join, weigh, serve, pack.
