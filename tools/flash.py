@@ -19,7 +19,7 @@ import camera as CAM
 import hall as H
 import look
 
-PACE = 0.57                       # seconds of film in a second of life, as it plays by itself
+PACE = 1.0                        # seconds of film in a second of life, as it plays by itself (timeline.ts: "as it was shot")
 BX = (np.arange(70) - 35) * 1.52 + 0.76
 NX, NY, SUB = 16, 9, 6
 
