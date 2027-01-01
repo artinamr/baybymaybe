@@ -280,7 +280,9 @@ async function inChrome() {
     const sorry = (await st()) === "nofilm";
     if (!s) return ok(false, `${name}: ${sorry ? `it says that it can't be played (after ${took.toFixed(1)} s)` : `not ready after ${took.toFixed(1)} s`}`);
     await silently(page);
-    await sleep(6500);
+    // (The way in is four seconds of film, and begins once the lamp hangs straight.)
+    await sleep(6000);
+    await page.waitForFunction(() => window.__story?.state().Ps > 0.02, { timeout: 9000, polling: 100 }).catch(() => {});
     const e = await state(page);
     ok(e && (await st()) === "film" && e.Ps > 0.02 && Math.abs(e.shown - e.wanted) <= 6, `${name}: ready after ${took.toFixed(1)} s, and it plays (${e?.codec}, ${e?.Ps.toFixed(2)} screens on, ${e ? Math.abs(e.shown - e.wanted).toFixed(1) : "?"} pictures off)`);
     clean(errs.filter((m) => !/chunk/i.test(m)));

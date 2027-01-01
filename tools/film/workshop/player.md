@@ -1,6 +1,6 @@
 # The story film's player: where everything stands
 
-## STAND 1 January, 14:00: the reader's eight points (69th message) and the page that nobody sees (72nd), all checked
+## STAND 1 January, 14:00 (build of 13:24:47): the reader's eight points (69th message) and the page that nobody sees (72nd), all checked
 
 Everything is written, checked and committed on `story/film`; 3140 shows that build. Nothing of it is open. What waits for others:
 the final pictures ("When the pictures are final", below), then the release, then the Macs.
@@ -22,7 +22,8 @@ the final pictures ("When the pictures are final", below), then the release, the
 - The iPhone log's `failed: true` (run4, tab `?at=2.0`) was the probe's own word: it waits 25 s by `performance.now()`, which goes on while the
   tab is hidden. The page itself still showed its buttons. The probe should count seconds in which the page is seen.
 
-**The eight points** (69th), each with a check that fails on the old build and passes on the new one: 1. a finger on a control is no
+**The eight points** (69th), each (but the fourth, where there is nothing to run here) with a check that fails on the old build and passes on
+the new one: 1. a finger on a control is no
 input for the clock (`film-clock`, `film-player touch`); 2. `navigator.audioSession` "playback" while the sound is on (`film-faults
 phone`); 3. `awake.ts`, the wake lock while the film goes by itself (`phone`); 4. `deploy.yml` no longer cancels a deploy, "Publishing it" in
 docs/STORY.md; 5. every glide of the browser arrives, at 60, 120 and 144 Hz (`film-clock`, `story 1`); 6. "Watch it again" moves the focus to
@@ -35,6 +36,8 @@ itself), the ring switch, the screen staying on, a call, a tab opened in the bac
 
 The machine was used by others (27 to 60 %) during the last checks: the player's speeds were therefore taken in turn on the old and the new
 build (first visit, start screen): no difference. On a quiet one they are as under "Numbers so far".
+
+Kept up to date at every stop. Last written: 1 January 2027, 14:00 (NZ). The same text is in git as `tools/film/workshop/player.md`.
 
 ## Where I am
 
