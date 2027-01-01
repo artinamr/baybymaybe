@@ -123,6 +123,14 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+## 1 JANUARY, 16:40: THE LAMP'S SURFACES FITTED THE PICTURES OF LAST WEEK, NOT THESE (G1)
+What the lamp in the reader's hand goes by at a rest (`surfaces/rests/*.g.jxl`, drawn on 29 December) is older than the cards' mended ways, the
+clothes and some cameras: at 850 one card stands 12 points beside the finished picture, at 2364 one 12, at 2540 two about 20 (the light would have had a
+second edge beside them). Drawn anew on one free machine: run G1 (`w=1440 ss=2 spp=2 g=1 plan=film/nightrests.txt`, the night's 21). When home:
+`farm.py get G1`, then `python tools/restfit.py C:/Nerodyn/story-film/farm/G1` (edges of the two laid over each other, piece by piece; runs for the
+pictures that are home); if all is under 2 points, copy them over `surfaces/rests`. The four rests 2844, 3060, 3252, 3375 come from B11, which has the
+OLD code (5b0c78f): if they do not fit, draw these four with that commit's code. By day there is no lamp: the day's surfaces are never used.
+
 ## 1 JANUARY, 16:20: THE TREE'S SHADE AT 98.6 s (K1)
 The tree is in the hall from 98.6 s on, outside the picture; the shaded wall turned up to 6 of 255 darker from one picture to the
 next (5915 | 5916). Found by the new `tools/blinks.py` (light that jumps on a surface; the whole film as far as it was home has been
@@ -134,7 +142,7 @@ one with the tree; the old plates go to final/old/fadein: keep them until the fi
 The light that finds the person in the eye of the storm (look.py `eye.key`) was hidden behind the lamp that is drawn up
 right through it: it came from one picture to the next at 89.717 s (5382 | 5383). Mended (the lamp neither shades it nor
 shows it). The pictures 5328 to 5382 that are home or come home with B14 are still the old ones. So, when `rollout.py
-state` says that B14 has ended:   `rollout.py again 5328 5382 "the light in the storm"`   then
+state` says that B14 has ended:   `rollout.py again 5328 5383` (two numbers, nothing else; the second is not included)   then
 `rollout.py extra 4 14 5328:5383`.
 
 ### 1 JANUARY, 15:55 (newest; where it stands)
