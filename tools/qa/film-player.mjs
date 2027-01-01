@@ -18,7 +18,7 @@
 //           never back to the one it left (a phone, and a laptop with a touch screen); and a finger on a control is no hand on
 //           the film: Pause pauses, the sound's button leaves it playing, a chapter's point leads there
 //   ends    ...and that it comes to the end by itself, and stops there (FULL=1: all the way from the open hands, 2.5 minutes)
-//   still   on a large screen: the sharp still of a rest comes, costs nothing, and is gone before the picture moves
+//   still   on a large screen, a laptop's and a phone's: the sharp still of a rest comes, costs nothing, and is gone before the picture moves
 //   quiet   what the page lays over the film (dust, the lean, grain; the lamp in the hand) stays under what is noticed at first sight
 //   shimmer the camera goes by, the hand stands still: what the lamp adds does not jump about on lattices, spokes and heaps
 //   black   never an empty picture: the window given other sizes, leaps, the shutter of every frame checked
@@ -286,17 +286,23 @@ const run = {
   },
 
   async still() {
-    const { browser, page, errs } = await open(GL, [1440, 810, 2]);
+    for (const [name, size, phone, places] of [["a large screen", [1440, 810, 2], false, [0.1, 0.35, 0.6, 0.9]], ["a laptop", [1536, 730, 1.25], false, [0.2, 0.75]], ["a phone", [412, 839, 2.625], true, [0.25, 0.7]]])
+      if (!(await this.stills(name, size, phone, places))) return void console.log("  this film has no stills: skipped");
+  },
+  async stills(name, size, phone, places) {
+    const { browser, page, errs } = await open(GL, size);
+    if (phone) await page.setViewport({ width: size[0], height: size[1], deviceScaleFactor: size[2], isMobile: true, hasTouch: true });
+    console.log(`  ${name}, ${size[0]} by ${size[1]} at ${size[2]}:`);
     await film(page, 1.44);
-    const some = await page.evaluate(() => {
+    const some = await page.evaluate((places) => {
       const S = window.__story;
       const items = S.reel.doc.rest?.items ?? [];
       const own = S.state().rests.filter((P) => items.some((i) => Math.abs(i[0] - S.reel.frame(S.reel.t(P))) <= 1.5));
-      return own.length ? [0.1, 0.35, 0.6, 0.9].map((k) => own[Math.round(k * (own.length - 1))]) : [];
-    });
+      return own.length ? places.map((k) => own[Math.round(k * (own.length - 1))]) : [];
+    }, places);
     if (!some.length) {
-      console.log("  this film has no stills: skipped");
-      return void (await browser.close());
+      await browser.close();
+      return false;
     }
     await page.evaluate(() => {
       const log = (window.__log = []);
@@ -309,7 +315,7 @@ const run = {
       };
       requestAnimationFrame(f);
     });
-    await page.mouse.move(700, 400);
+    if (!phone) await page.mouse.move(700, 400);
     for (const P of some) {
       const t0 = await page.evaluate((P) => (window.__log.splice(0), window.__story.jump(P), performance.now()), P);
       await page.waitForFunction(() => window.__story.state().still?.clear >= 1, { timeout: 8000, polling: 30 }).catch(() => {});
@@ -328,9 +334,12 @@ const run = {
       ok(G[G.length - 1][4] === 0 && moved < 2, `   off again: gone after ${seen.length ? (seen[seen.length - 1][0] - G[0][0]).toFixed(0) : 0} ms, while the film had moved by at most ${moved.toFixed(1)} px under what was left of it`);
     }
     const s = await page.evaluate(() => window.__story.state());
-    ok(s.still.memory <= 3 * 2880 * 1620 * 1.5 + 1, `never more than three: ${(s.still.memory / 1e6).toFixed(0)} MB on the card, ${(s.still.fetched / 1e6).toFixed(1)} MB fetched`);
+    const full = await page.evaluate(() => window.__story.player.pic.across > 2200);
+    const [w, h] = full && !phone ? [2880, 1620] : [1920, 1080];
+    ok(s.still.memory <= 3 * w * h * 1.5 + 1, `never more than three, ${w} by ${h}: ${(s.still.memory / 1e6).toFixed(0)} MB on the card, ${(s.still.fetched / 1e6).toFixed(1)} MB fetched`);
     ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
     await browser.close();
+    return true;
   },
 
   /** After the start, with nobody at the wheel: a second time with somebody. */

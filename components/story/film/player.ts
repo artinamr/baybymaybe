@@ -83,8 +83,9 @@ const FINER = 0.35;
 /** A sharp still comes over the film's own picture, once that stands; and is gone when it moves on. */
 const CLEAR = 0.25;
 const UNCLEAR = 0.12;
-/** The picture is drawn at least this wide (the canvas's pixels) before a still has anything to add to it. */
-const WIDE = 2000;
+/** The picture is drawn at least this wide (the canvas's pixels) before a still has anything to add to it; and from here on all of its size is of use. */
+const WIDE = 1200;
+const WIDER = 2200;
 /**
  * The lamp in the hand as true light: only where a card draws all the rest in so many milliseconds (at 1920 x 1080); the
  * seconds it takes to come up, and to go again; how many pictures further it may still be seen while it goes (it is of one
@@ -960,16 +961,17 @@ export class Player {
     l.wide2[1] = there.tx;
   }
 
-  /** At rest, on a large screen: the sharp still of the picture that stands there, if there is one and it has come. */
+  /** At rest: the sharp still of the picture that stands there, if there is one and it has come. (A phone unpacks it no larger than the film.) */
   private sharpen(n: Now, l: Look, x: number, rest: boolean) {
     const { dt } = n;
     const { rest: doc, fps } = this.reel.doc;
-    const large = !!doc && this.mode === "film" && this.pic!.across > WIDE && !this.o.phone && !spare().save && !spare().thin;
-    if (large && !this.stills) this.stills = new Stills(this.pic!, doc, this.line);
-    else if (!large && this.stills) {
+    const large = !!doc && this.mode === "film" && this.pic!.across > WIDE && !spare().save && !spare().thin;
+    const size = doc && !this.o.phone && this.pic!.across > WIDER ? doc.size : this.reel.doc.size;
+    if (this.stills && (!large || this.stills.size[0] !== size[0])) {
       this.stills.close();
       this.stills = null;
     }
+    if (large) this.stills ??= new Stills(this.pic!, doc, this.line, size);
     const { stills, shelf, stream } = this;
     l.fine = null;
     if (!stills) return void (this.clear = l.clear = 0);

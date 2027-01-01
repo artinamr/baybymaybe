@@ -364,7 +364,7 @@ of film, positions are parts of the picture from its top left corner:
 | `map` | `[P, t]`: scroll to seconds. Straight from key to key, corners rounded in the player. |
 | `focus` | `[t, x, y]`: what must stay in view when the window is not the picture's shape. |
 | `lamp`, `dust`, `parallax`, `creep` | `[t, 0..1]`: the reader's light, the dust, the give under the pointer, the drift at rest (none where the camera is quick). |
-| `rest` | The sharp stills: which picture of the stream each one is, its file, its weight, and how far the picture moves there from one to the next (pixels). |
+| `rest` | The sharp stills: which picture of the stream each one is, its file, its weight, and how far the picture moves there from one to the next (pixels); then the file and the weight of the same still in the film's own size. |
 | `lamps` | What the lamp in the hand lights at the rests by night: which picture of the stream each one is for, its file, its weight, how long the lens was; and the lamp itself (`at`, `off`, `pool`, `warm`, `curve`). |
 | `door` | The start screen: how far the lamp swings, what stays in view, where its light falls, its pictures. |
 | `counts` | When things are counted in the picture, in seconds, if the film says so itself: the names of `COUNTS` (`script.ts`), and `clock`, `[t, minutes]`, what the wall says. |
@@ -428,10 +428,13 @@ Rules it keeps:
   little by itself, near against far, as it does under the pointer. All of it
   gives way the moment the film moves on, never by running back. Not with reduced
   motion.
-- **A picture that stands gets sharper.** Where the film is drawn more than
-  2,000 pixels wide, a rest that has a still stands, and the still fades in
-  over the film's own picture (0.25 s), the same picture half as large again,
-  under the same light, grain and tilt. On the first turn of the wheel it is
+- **A picture that stands gets sharper.** A film is packed to move, and its
+  edges are a little less clean than they were drawn. So where a rest that has
+  a still stands, the still fades in over the film's own picture (0.25 s): the
+  same picture packed as a picture, under the same light, grain and tilt, in
+  the film's own size, and half as large again where the film is drawn more
+  than 2,200 pixels wide (never on a phone; not at all where it is drawn less
+  than 1,200 wide). On the first turn of the wheel it is
   gone within 0.12 s, before the film has moved a pixel or two. Only the next
   one, and the ones to either side, are ever fetched, when the film has what
   it needs; if one is late or missing, nothing happens.

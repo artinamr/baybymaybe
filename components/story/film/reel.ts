@@ -48,8 +48,11 @@ export type DoorDoc = {
   streams: Stream[];
 };
 
-/** THE SHARP STILLS (sharp.ts): their size, and [the picture of the film it is, file, bytes, how many pixels the film moves there from one picture to the next]. */
-export type RestDoc = { size: [number, number]; items: [number, string, number, number][] };
+/**
+ * THE SHARP STILLS (sharp.ts): their size, and [the picture of the film it is, file, bytes, how many pixels the film moves there from one
+ * picture to the next; the same still in the film's own size, bytes].
+ */
+export type RestDoc = { size: [number, number]; items: [number, string, number, number, string?, number?][] };
 
 /**
  * THE LAMP IN THE READER'S HAND, where the film rests by night (lamp.ts): what those pictures are made of (four of this
@@ -190,8 +193,18 @@ export class Reel {
   }
   /** How much of its width a window sees at t that otherwise sees `seen` of it: more, where there are words that need it. */
   width(t: number, seen: number) {
-    const more = ([from, to, share]: [number, number, number]) => (share - seen) * smooth(range(t, from - GIVES, from)) * (1 - smooth(range(t, to, to + GIVES)));
-    return seen + Math.max(0, ...(this.doc.whole ?? WHOLE).map(more));
+    const all = this.doc.whole ?? WHOLE;
+    const need = (i: number) => Math.max(seen, all[i][2]);
+    const i = all.findIndex((w) => w[0] > t);
+    const b = i < 0 ? all.length : i;
+    const a = b - 1;
+    const [before, after] = [a >= 0, b < all.length];
+    if (before && t <= all[a][1]) return need(a);
+    // (From one straight to the next, where there is no time to come back in between.)
+    if (before && after && all[b][0] - all[a][1] < 2 * GIVES) return need(a) + (need(b) - need(a)) * smooth(range(t, all[a][1], all[b][0]));
+    const back = before ? (need(a) - seen) * (1 - smooth(range(t, all[a][1], all[a][1] + GIVES))) : 0;
+    const on = after ? (need(b) - seen) * smooth(range(t, all[b][0] - GIVES, all[b][0])) : 0;
+    return seen + Math.max(back, on);
   }
   /**
    * How tall the picture stands at t, of all the height it has (1), where `seen` of its width would be seen at that; `door`: how

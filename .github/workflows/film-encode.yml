@@ -4,8 +4,9 @@ on:
   push:
     branches: ["farm/encode"]
     paths: ["farm/encode.json"]
+# (write: only so that it may see the drafts of releases, where pictures lie that were finished at home.)
 permissions:
-  contents: read
+  contents: write
   actions: read
 concurrency:
   group: film-encode

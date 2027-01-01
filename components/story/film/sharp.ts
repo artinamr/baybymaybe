@@ -4,13 +4,15 @@ import type { Fine, Picture } from "./picture";
 import type { RestDoc } from "./reel";
 
 /**
- * THE SHARP STILLS. The film is 1920 pixels wide; on a large or dense screen a
- * picture of it that stands still looks a little soft, and it stands still
- * whenever the reader reads. So for the places where it comes to rest there may
- * be the same picture once more, half as large again. The one that is needed
- * next is fetched when the film itself has all it wants, unpacked beside the
- * page, and laid over the film's own picture once that has come to rest
- * (player.ts). If it is late, or never comes, nothing is missing.
+ * THE SHARP STILLS. The film is 1920 pixels wide and packed to move: on a large
+ * or dense screen a picture of it that stands still looks a little soft, on any
+ * screen its edges are a little less clean than they were drawn, and it stands
+ * still whenever the reader reads. So for the places where it comes to rest there
+ * may be the same picture once more, half as large again and packed as a picture.
+ * Each comes in two sizes, that and the film's own, for where the screen has no use
+ * for more. The one that is needed next is fetched when the film itself has all it
+ * wants, unpacked beside the page, and laid over the film's own picture once that
+ * has come to rest (player.ts). If it is late, or never comes, nothing is missing.
  */
 
 /** Rows given to the card at a time (all at once would cost a frame). */
@@ -28,7 +30,9 @@ export class Stills {
   constructor(
     private pic: Picture,
     private doc: RestDoc,
-    private line: Line
+    private line: Line,
+    /** How large they are wanted: as large as there are, or smaller. */
+    readonly size: [number, number]
   ) {}
 
   /** The rest at this place in the film (none: -1). */
@@ -83,8 +87,8 @@ export class Stills {
 
   /** A few rows of it to the card. */
   private lay(one: One) {
-    one.fine ??= this.pic.fine(...this.doc.size);
-    const [, h] = this.doc.size;
+    one.fine ??= this.pic.fine(...this.size);
+    const [, h] = this.size;
     const n = Math.min(ROWS, h - one.row);
     this.pic.strip(one.fine, one.img!, one.row, n);
     one.row += n;
@@ -99,11 +103,15 @@ export class Stills {
     const one: One = { fine: null, img: null, row: 0, stop, here: false };
     this.have.set(i, one);
     try {
-      const file = this.doc.items[i][1];
+      const [w, h] = this.size;
+      const full = w === this.doc.size[0];
+      const own = this.doc.items[i][4];
+      const file = full || !own ? this.doc.items[i][1] : own;
       const data = await this.line.whole(file, stop.signal, kind(file));
       this.fetched += data.size;
-      const img = await createImageBitmap(data, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-      const [w, h] = this.doc.size;
+      // (Made smaller here only where there is no smaller one: that is done by the page itself, fifty milliseconds of it.)
+      const less = full || own ? null : ({ resizeWidth: w, resizeHeight: h, resizeQuality: "high" } as const);
+      const img = await createImageBitmap(data, { colorSpaceConversion: "none", premultiplyAlpha: "none", ...less });
       if (stop.signal.aborted || img.width !== w || img.height !== h) {
         img.close();
         throw new Error("not the still it should be");
@@ -133,7 +141,7 @@ export class Stills {
     return [...this.have].filter(([, o]) => o.here).map(([i]) => i);
   }
   get memory() {
-    const [w, h] = this.doc.size;
+    const [w, h] = this.size;
     return [...this.have.values()].reduce((n, o) => n + (o.fine ? w * h * 1.5 : 0), 0);
   }
 

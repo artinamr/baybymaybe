@@ -328,9 +328,13 @@ const doc = process.argv[2] || (existsSync(new URL("public/story/film.json", roo
   const phone = 0.394;
   const wide = (t) => r.width(t, phone);
   let leap = 0;
-  for (let t = -4; t < 160; t += 1 / 60) leap = Math.max(leap, Math.abs(wide(t + 1 / 60) - wide(t)));
-  ok([0, 5, 8.4, 9.2].every((t) => wide(t) > 0.559) && [102.8, 103.617, 104].every((t) => wide(t) > 0.479), "the board and the phone's headline have the width they need");
-  ok([-4, 11, 60, 101.4, 105.5, 159].every((t) => Math.abs(wide(t) - phone) < 1e-9) && leap < 0.0035, `and before and after them the crop is the usual one (at most ${(leap * 100).toFixed(2)}% of the width from one picture to the next)`);
+  let jerk = 0;
+  for (let t = -4; t < 160; t += 1 / 60) {
+    leap = Math.max(leap, Math.abs(wide(t + 1 / 60) - wide(t)));
+    jerk = Math.max(jerk, Math.abs(wide(t + 2 / 60) - 2 * wide(t + 1 / 60) + wide(t)));
+  }
+  ok([0, 5, 8.4, 9.2].every((t) => wide(t) > 0.559) && [102.8, 103.617, 104, 109.5, 113].every((t) => wide(t) > 0.479) && [115, 116].every((t) => wide(t) > 0.659), "the board, the phone's headline and the answers have the width they need");
+  ok([-4, 11, 60, 101.4, 105.5, 159].every((t) => Math.abs(wide(t) - phone) < 1e-9) && leap < 0.0035 && jerk < 0.0004, `and before and after them the crop is the usual one, and it never sets off with a jerk (at most ${(leap * 100).toFixed(2)}% of the width from one picture to the next)`);
   ok([0, 8.4, 103.617].every((t) => r.width(t, 0.9) === 0.9) && r.width(8.4, 0.5) > 0.559, "a window that sees enough of it never changes");
   ok(Math.abs(new Reel({ ...base, whole: [[50, 52, 0.6]] }).width(51, phone) - 0.6) < 1e-9 && new Reel({ ...base, whole: [] }).width(8.4, phone) === phone, "a film's own list of them counts instead");
   const part = new Reel({ ...base, drafts: [[-3.2, 17], [17.6, 40]] });
