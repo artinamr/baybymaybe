@@ -18,8 +18,8 @@ import { WHOLE } from "./script";
  */
 export type Depth = { y: number; w: number; h: number; rows: number; near: number; far: number; curve: "log" | "inverse" | "linear" };
 
-/** How a coded frame is laid out: the picture in its top left, the depth picture under it. */
-export type Layout = { size: [number, number]; coded: [number, number]; depth: Depth | null };
+/** How a coded frame is laid out: the picture in its top left, the depth picture under it. (`codec`: a stream's; the plain video has none.) */
+export type Layout = { size: [number, number]; coded: [number, number]; depth: Depth | null; codec?: string };
 
 /** One encode of the film, at one size: the film's own, or a lighter one (these say how they are laid out; film.json leaves it out for the others). */
 export type Stream = Layout & {
