@@ -798,7 +798,7 @@ SUFFIX = {"h264": "h264", "hevc": "hevc", "av1": "ivf"}
 # The start screen's still: the names the page knows, and how wide they are.
 STILLS = {"1920.avif": 1920, "1280.avif": 1280, "1600.jpg": 1600}
 # The quality of the film itself, from its plates (settled on real ones, by eye: see --h264 and so on for others).
-SETTLED = {"h264": 26.5, "hevc": 28, "av1": 41, "h264-720": 26, "hevc-720": 27, "av1-720": 40, "hevc-1440": 28.5}
+SETTLED = {"h264": 27, "hevc": 28, "av1": 41, "h264-720": 26, "hevc-720": 27, "av1-720": 40, "hevc-1440": 29.5}
 # THE FLOOR (faith.py): where less than this is left of a cell's picture, where least is, the cell is made finer. Looked at on
 # real plates: bark and blossom of the great tree in motion hold from here on, and the hall, the night and the board lie above it.
 FLOOR = 0.89
