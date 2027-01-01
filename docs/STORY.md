@@ -261,6 +261,21 @@ finer, by as much as it seems to need, and once more if that wasn't enough. On
 finished pictures the great tree falls under it; the board, the white hall and the night
 don't. The encoder says which cells it was, and where least is left (`--floor`).
 
+**The print.** What a reader looks at are the names on the cards, and an encoder
+gives them less than the bare wall beside them: black strokes on white make a block
+busy. So the print is looked at by itself (`reading.py`: thin dark strokes on ground
+that is bright and even; of a picture the worst tenth of its blocks, of a cell the
+worst quarter of its pictures). Where less than 0.935 of it is left, the blocks it
+stands in, and no others, are made finer, by up to eight steps (`--reads`; AV1's
+encoder takes no regions, there the cell gets up to three steps finer). On the crowd
+before the phone, where the camera is at its fastest, 17% more bytes bring the names
+back.
+
+**No beat.** Each picture leans on the one before it, a little of a wall's faint
+lines is lost at every step, and the next key frame brings all of them back at once:
+the film seemed to breathe, two and a half times a second. So every eighth picture is
+made finer than the others, and they lean on that one (`finer`).
+
 **A coded frame** is 1920 by 1152: the picture on top, and under it the depth
 picture, a quarter of its width, cut into four strips side by side. Its light is
 how near everything is; its colours are how far everything goes by itself (the
