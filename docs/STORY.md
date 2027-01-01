@@ -547,8 +547,11 @@ written down in `docs/STORY-SOUND.md`; to move an event, move it in
   On a phone held upright the picture has the
   upper two thirds and the words stand under it; it shows two fifths of the
   picture's width, and more of it, standing less tall, while there are words
-  in the picture itself to be read whole (the board, the phone's headline:
-  `script.ts` `WHOLE`, `reel.ts` `width`, `player.ts` `stands`). The turn's answer stands low
+  in the picture itself to be read whole (the board, the phone's headline, the
+  reply, the owner with the question they answer: `script.ts` `WHOLE`,
+  `reel.ts` `width`, `player.ts` `stands`). Which two fifths is the film's own
+  word (`focus`, from the studio's `tools/meta.py`, `FOCUS`): whoever moves the
+  camera or a sign there looks at the whole film once more as a phone sees it. The turn's answer stands low
   instead, one half on each side of the person who has let go, and "What it
   can't answer" at the lower left, where the names go by above. Ink where the
   picture is light, paper white where it is dark (`timeline.ts` `lightAt`).
