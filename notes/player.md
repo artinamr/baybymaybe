@@ -1,34 +1,43 @@
 # The story film's player: where everything stands
 
-## STAND 30 December, 23:15: the reader's eight points (69th message), stopped in the middle of the last checks
+## STAND 1 January, 14:00 (build of 13:24:47): the reader's eight points (69th message) and the page that nobody sees (72nd), all checked
 
-Everything is written and committed on `story/film` ("work in progress"). Newest build: 22:56:53, in `player/demo4` (not yet
-on 3140, which was still the build of 21:32:18; both servers are stopped).
+Everything is written, checked and committed on `story/film`; 3140 shows that build. Nothing of it is open. What waits for others:
+the final pictures ("When the pictures are final", below), then the release, then the Macs.
 
-**Done and checked** (each new check fails on the old build and passes on the new one):
-1. Pause under a finger: `film-clock.mjs` (taps), `film-player.mjs touch` (phone and laptop: Play/Pause 6 of 6, sound, a point, the picture).
-2. iPhone on silent: `film-faults.mjs phone` (pretended `navigator.audioSession`).
-3. The screen goes dark: `components/story/awake.ts`, `film-faults.mjs phone` (pretended `navigator.wakeLock`).
-7. The plain video: `film-faults.mjs away` (15 s without a line; for good: given up after 20 s, the apology in the window; a browser that loads nothing before play()).
-8. After a call: `film-faults.mjs phone` (a pretended "interrupted").
-Small ones: the start screen in small windows (`story.mjs 6`; at usual sizes nothing moved by a pixel: `doorsize.mjs`, `doordiff.py`).
+**The page that nobody sees** (72nd). Opened behind another one, or put away while it loads or plays: that ends nothing any more.
+- `components/story/seen.ts` knows whether anybody looks (`visibilitychange`, `pagehide`/`pageshow`, `freeze`/`resume`). Patience is
+  counted only in seconds in which the page was seen; what came to nothing meanwhile is `Unseen`, asked for anew at once when somebody
+  looks (`patient`, and `anew()` in `shelf`, `posters`, `decode`, `door`, `tape`; `line.ts`: a request without a byte for 3 s by then is
+  called off and sent again). Time slept through is no measure of the line or the decoder either.
+- `components/story/lost.ts`, a few lines in the page itself: a script of the page that was lost while nobody looked is asked for by no
+  browser again, so the page is loaded anew once a request gets through. (Turbopack keeps a chunk that failed as failed for ever: a second
+  `import()` is no use.)
+- `run.ts` `fail`: what breaks while nobody looks, or within 5 s after, makes the whole film anew, once for each time it was put away, at
+  the same place, with its sound; what stood there last stands until then (`player.copy`). Only what breaks before the reader's eyes is said.
+- `film.json` is asked for over 20 s (it was once); a 404 is said at once.
+- Checks: `film-faults.mjs behind,pocket,silent,gap,broke` (a second tab in front; for half of the minute the page is frozen as well), the film
+  and the plain video each. On the old build three of the five cases of `pocket` and of `silent` fail (the page's own scripts lost: dead
+  buttons; the film's script, or `film.json`: the apology at once); `behind` and `gap` passed there too.
+- The iPhone log's `failed: true` (run4, tab `?at=2.0`) was the probe's own word: it waits 25 s by `performance.now()`, which goes on while the
+  tab is hidden. The page itself still showed its buttons. The probe should count seconds in which the page is seen.
 
-**Done, checked only in part:**
-5. "Back to the top" and other glides: passes in `film-clock.mjs` at 60, 120, 144; `story.mjs 1` has the check for Chrome, seen to fail on the old build, not yet run on the new one.
-6. "Watch it again": the same (`story.mjs 1`).
-4. `deploy.yml` (`cancel-in-progress: false`) and "Publishing it" in docs/STORY.md: written; nothing to run here.
-Small ones: scrollbar while reading (`story.mjs 3`), no aria-pressed (`story.mjs 1`): written, not yet run on the new build.
+**The eight points** (69th), each (but the fourth, where there is nothing to run here) with a check that fails on the old build and passes on
+the new one: 1. a finger on a control is no
+input for the clock (`film-clock`, `film-player touch`); 2. `navigator.audioSession` "playback" while the sound is on (`film-faults
+phone`); 3. `awake.ts`, the wake lock while the film goes by itself (`phone`); 4. `deploy.yml` no longer cancels a deploy, "Publishing it" in
+docs/STORY.md; 5. every glide of the browser arrives, at 60, 120 and 144 Hz (`film-clock`, `story 1`); 6. "Watch it again" moves the focus to
+the film's controls (`story 1`); 7. the plain video asks on, gives up after 20 s, and plays muted once to get a picture on old iPhones
+(`film-faults away`); 8. after a call the sound comes back (`phone`). Small ones: a scrollbar while reading (`story 3`), no aria-pressed
+(`story 1`), the start screen in small windows (`story 6`; at usual sizes it hasn't moved by a pixel).
 
-**Open / next:** `story.mjs` 1 to 6, `film-player.mjs` letgo, holds, ends, `film-faults.mjs` chunk, door, words, takes, read, end (and back with --keep)
-on demo4 (`serve.sh 3147`); then `publish.sh` and 3140; then the report, one line per point. In the last round on the Mac and the
-iPhone simulator please try: a tap on the phone's clock (the page glides to its top by itself), the ring switch, the screen staying on, a call.
-Tomorrow first: `bash C:/Nerodyn/story-film/player/serve.sh 3147`, then `node tools/qa/story.mjs http://127.0.0.1:3147 1`.
+**In the next round on the Mac and the iPhone simulator please try:** codec=tape, a tap on the phone's clock (the page glides to its top by
+itself), the ring switch, the screen staying on, a call, a tab opened in the background and seen a minute later.
 
-**For the sound** (only what point 8 needs in `audio.ts`): `heard(true)` resumes whatever the state is; `attach` listens for `statechange` and
-resumes when the score should be heard, the page is seen and it isn't asleep by its own wish (`nap`); `dispose` takes the listener away.
+The machine was used by others (27 to 60 %) during the last checks: the player's speeds were therefore taken in turn on the old and the new
+build (first visit, start screen): no difference. On a quiet one they are as under "Numbers so far".
 
-Kept up to date at every stop. Last written: 30 December 2026, 21:40 (NZ).
-The same text is in git as `tools/film/workshop/player.md`.
+Kept up to date at every stop. Last written: 1 January 2027, 14:00 (NZ). The same text is in git as `tools/film/workshop/player.md`.
 
 ## Where I am
 
@@ -174,13 +183,13 @@ Which sharp stills are wanted, and their names: `python -B C:/Nerodyn/story-film
 The checks, one at a time, one browser at a time (`node C:/Nerodyn/story-film/player/harness/load.mjs`: speeds only count under 30%):
 
     node tools/qa/film-clock.mjs ; node tools/qa/film-units.mjs ; node tools/qa/film-faults.mjs
-    node tools/qa/film-faults.mjs http://127.0.0.1:3152 chunk,door,words,takes,read,end,back   (3152: `serve.mjs demo4 3152 --keep --over p3/site`)
+    node tools/qa/film-faults.mjs http://127.0.0.1:3152 chunk,door,words,takes,away,phone,behind,pocket,silent,gap,broke,read,end,back   (3152: `serve.mjs demo4 3152 --keep --over p3/site`)
     node tools/qa/film-player.mjs http://127.0.0.1:3147 opens|door|rests|still|scroll|jumps|first|fall|alive|letgo|holds|touch|ends|quiet|shimmer|black|lean
     node tools/qa/film-firefox.mjs http://127.0.0.1:3147
     python tools/film/release-try.py C:/Nerodyn/story-film/player/p3/site/story
     bash C:/Nerodyn/story-film/player/harness/all.sh http://127.0.0.1:3147 checks/a player:rests story:1 axe ...   (one after another; summary.txt)
     node tools/qa/film-sound.mjs
-    node tools/qa/story.mjs http://127.0.0.1:3147 1            (parts 1 to 5)
+    node tools/qa/story.mjs http://127.0.0.1:3147 1            (parts 1 to 6)
     FROM=2.7 TO=4.2 node tools/qa/story-words.mjs http://127.0.0.1:3147 1/1 0.1 1440 810
     MSYS_NO_PATHCONV=1 node tools/qa/axe.mjs http://127.0.0.1:3147 "/story/" 1440 810
     node tools/qa/twcheck.mjs ; npx tsc --noEmit ; npx eslint components/story app/story
@@ -219,6 +228,13 @@ net: its pieces are fetched whole and handed over as `blob:` addresses. Its head
   machine that draws ten pictures a second the film, and the score with it, still keep the time.
 - 30 December, evening. The pointer over the start screen's sound button (or the focus on it) calls `score.early()`, once.
   `__story.jump` ends the way in first. `nFill` is 120.95, 123.7, 127.75; `STOPS` has a 35th entry, `[21.517, 2.4]`.
+- 30 December, night (what point 8 needs in `audio.ts`, and nothing else): `heard(true)` resumes whatever the state is; `attach` listens for
+  `statechange` and resumes when the score should be heard, the page is seen and it isn't asleep by its own wish (`nap`); `dispose`
+  takes the listener away. `store.ts` `audible` tells a phone that the sound is meant to be heard.
+- 1 January. `hush` is called when the page is put away and when it is seen again, as before, but now also for a page put to sleep or left
+  (`seen.ts`). If all of it broke meanwhile, the score is disposed of and a new one made in the same context, at the same place (looked at
+  once with an ear at the loudspeaker: as loud after it as before). Left alone in `band.ts`: a recording whose request died while nobody
+  looked is asked for again after its 30 s of silence, and that costs one of its twelve tries.
 - Names, meaning and order of the calls are as they were otherwise.
 
 ## Rules that hold
