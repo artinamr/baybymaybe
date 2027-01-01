@@ -534,3 +534,13 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - **TO DO WHEN ALL PICTURES ARE HOME: `python tools/cardlight.py 6`** holds every card's words against the finished pictures and says how strong the page's own
   ground has to be (rule: title 5 to 1, small line 6 to 1). So far: admin main 0.34, admin third 0.43 (3.2 to 1 now: "invoice." crosses a bright steel arm),
   admin beat 0.35, followup main 0.31, you beat 0.46. Then into `components/story/timeline.ts` (wt/story AND wt/enc: last.sh compares the two), build, look.
+- **12:38. THE LINE'S NINE TILES LOST THEIR TREMBLING IN ONE PICTURE** as they let go (3 to 7 px of 2880, straight from the top of a hop; found by `blinks.py`
+  at 5241 and 5248): `storm.py` `way()` lets it die away in the air now (the nine with |x| < 4.9; the heap's may end as they did). Pictures 5231 to 5278 drawn
+  anew (**B25**, run 53217143437), their moves as **v7** (`python tools/farm.py get v7`, then `moveshome.py farm/v7 over`). Proved with the scene's own numbers
+  (`hops.py`, `hopsame.py` in the scratchpad): no other tile and no other picture changes.
+
+13:00 (2 January)
+- CHECKED, PASS: 6948-7100 (the end of the 3:12 am moment, the hand on Aroha's card), 9318-9510 (the walk out into the evening), 7820-7864 (seam 7831|7832), 5690-5850 (the evening table through its round opening: B24, at full size perfect; seams 5693|5694 and 5843|5844).
+- E09 (run 53217885885) packs the 39 pieces that are final now: 2-3, 10, 12, 33-36, 39-46, 52-56, 59-64, 73-76, 96-103, on 7 machines. The rest is E10 (`last.sh plan E10 <pieces> [machines]`, `send`, `get E10`): `last.sh missing` names them. `last.sh join` takes E08, E09, E10, T10.
+- The watching copy: colours exact now (bt709, accurate rounding: 0.15 of 255 away from the pictures in the folder), the last screen mended, all special moments looked at: PASS. Whole film: `python watch.py 0 999 film.mp4 fps=30 h=1080 crf=19 threads=4` (about ten minutes; the words again with `words.mjs 3156` after the grounds in timeline.ts change).
+

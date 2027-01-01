@@ -70,6 +70,7 @@ class Pics:
 def rgba(f, h):
     """A layer of the page: premultiplied, BGR and how much it covers."""
     a = cv2.imread(HERE + "words/" + f + ".png", cv2.IMREAD_UNCHANGED).astype(np.float32)
+    if a.shape[2] == 3: a = np.dstack([a, np.full(a.shape[:2], 255, np.float32)])          # (a full screen of the page: nothing shines through it)
     a[..., :3] *= a[..., 3:] / 255
     if h != 1080: a = cv2.resize(a, None, fx=h / 1080, fy=h / 1080, interpolation=cv2.INTER_AREA)
     return a
@@ -151,8 +152,8 @@ if __name__ == "__main__":
     delay = max(0, INTRO - a); ss = max(0, a - INTRO)
     au = ",".join([f"adelay={round(delay * 1000)}:all=1"] * (delay > 0) + fade + ["apad"]) 
     cmd = [FF, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{h * 16 // 9}x{h}", "-r", str(fps), "-i", "-", "-ss", str(ss), "-t", str(b - a), "-i", HERE + "sound.wav",
-           "-filter_complex", f"[0:v]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v];[1:a]{au}[a]", "-map", "[v]", "-map", "[a]", "-t", str(n / fps),
-           "-c:v", "libx264", "-preset", opt.get("preset", "medium"), "-crf", opt.get("crf", "18"), "-x264-params", "aq-mode=3", "-profile:v", "high", "-threads", opt.get("threads", "3"),
+           "-filter_complex", f"[0:v]scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p[v];[1:a]{au}[a]", "-map", "[v]", "-map", "[a]", "-t", str(n / fps),
+           "-c:v", "libx264", "-preset", opt.get("preset", "medium"), "-crf", opt.get("crf", "18"), "-x264-params", "aq-mode=3:colorprim=bt709:transfer=bt709:colormatrix=bt709", "-profile:v", "high", "-threads", opt.get("threads", "3"),
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, creationflags=0x00004000)
     for k in range(n): p.stdin.write(frame(a + k / fps, P, L, h).tobytes())

@@ -4,9 +4,9 @@
 #   (E08, sent on 1 January at 22:55: the 34 pieces whose pictures and moves were final then. It counts only where nothing under it has changed: `missing` says.)
 #   early           brings E08 home
 #   missing         which pieces of the 104 are still to be packed, as things stand now
-#   plan <pieces>   E09: those (0-3,10,12-23,... as `missing` prints them)
+#   plan E10 <pieces> [machines]   those (0-3,10,12-23,... as `missing` prints them). E09: what was final on 2 January at 13:00; E10: the rest
 #   send            starts it (18 free machines, about half an hour)
-#   get             brings them home, as often as you like
+#   get E10         brings them home, as often as you like
 #   tapeplan        T10: the plain video, once all pieces are home; then `send`, then `tapeget`
 #   tapeget
 #   door            the start screen (about four minutes, four threads)
@@ -17,7 +17,7 @@
 S=C:/Nerodyn/story-film; F=C:/Nerodyn/wt/farm/tools; E=C:/Nerodyn/wt/enc; Y=C:/Nerodyn/wt/story; L=$S/player/last
 export PYTHONIOENCODING=utf8
 ALL="--develop $F/develop.py --before 4 --moves $S/final/moves --door plates:$S/final/door --door-moves $S/final/moves/door --meta $S/film.meta.json --work $L/work --out $L/site/story --threads 4"
-SHELVES=""; for d in E08 E09 T10; do [ -d $S/player/shelves/$d ] && SHELVES="$SHELVES --shelves $S/player/shelves/$d"; done
+SHELVES=""; for d in E08 E09 E10 T10; do [ -d $S/player/shelves/$d ] && SHELVES="$SHELVES --shelves $S/player/shelves/$d"; done
 case "$1" in
   need) python - <<'PY'
 import os, re, json
@@ -38,11 +38,11 @@ print("lamp surfaces:", len([f for f in os.listdir(S + "surfaces/rests") if f.en
 h = json.load(open(S + "final/home.json")); print("finished at home:", [(e["asset"], len(e["names"])) for e in h])
 PY
   ;;
-  plan) cd $E && for f in encode.py farm.py release.py; do cmp -s $Y/tools/film/$f tools/film/$f || { echo "wt/enc has another $f than wt/story: bring it over first"; exit 1; }; done; for f in timeline.ts film/script.ts film/reel.ts; do cmp -s $Y/components/story/$f components/story/$f || { echo "another $f"; exit 1; }; done; git status --short | head; python tools/film/farm.py plan E09 --cells "${2:?which pieces: see missing}" --per 2 --machines 18 ;;
+  plan) cd $E && for f in encode.py farm.py release.py; do cmp -s $Y/tools/film/$f tools/film/$f || { echo "wt/enc has another $f than wt/story: bring it over first"; exit 1; }; done; for f in timeline.ts film/script.ts film/reel.ts; do cmp -s $Y/components/story/$f components/story/$f || { echo "another $f"; exit 1; }; done; git status --short | head; python tools/film/farm.py plan "${2:?E10}" --cells "${3:?which pieces: see missing}" --per 2 --machines ${4:-18} ;;
   early) cd $E && python tools/film/farm.py get E08 ;;
   missing) cd $E && python -B tools/film/encode.py --join $SHELVES --frames plates:$S/final/plates $ALL ;;
   send) cd $E && python tools/film/farm.py send ;;
-  get) cd $E && python tools/film/farm.py get E09 ;;
+  get) cd $E && python tools/film/farm.py get "${2:?E09 or E10}" ;;
   tapeplan) cd $E && python tools/film/farm.py plan T10 --tape ;;
   tapeget) cd $E && python tools/film/farm.py get T10 ;;
   door) mkdir -p $L && cd $E && python -B tools/film/encode.py --make door --frames plates:$S/final/plates $ALL ;;
