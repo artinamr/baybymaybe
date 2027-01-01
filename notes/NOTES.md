@@ -480,3 +480,16 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
   ceiling, 92.9 to 160 s at most 2.5. AGAIN over the whole film when the last picture is home.
 - `all=1` shows two stricter counts (things that fly past flicker in them: about 11 a second in the storm). No standard asks for them. Slow motion
   there was thought about and left: at 1.0 every picture drawn is shown once, slower the in-betweens would carry the storm.
+
+## 1 JANUARY, 22:55: PACKING IN TWO GOES
+
+- **E08** is under way: the 34 pieces (cells 0, 1, 4-9, 11, 24-26, 29-32, 47-51, 70-72, 77-83, 93-95) whose pictures AND moves are final now. Why early: the
+  real quality can be seen on the page tonight, and the film's weight is known instead of guessed. It costs the drawing about ten minutes.
+- `last.sh early` brings it home, `last.sh missing` says which of the 104 pieces are still to be packed (it holds every piece against the pictures as they
+  are then), `last.sh plan <those>` makes E09 of them. The old trial packings (E01 to E07, X2) are deleted: the plain video's job takes all that lies in
+  player/shelves, so only E08 and E09 may be there.
+- The owner's copies that were developed before the last colour mends have been developed once more (2440-2460, 2490-2930, 3666-3808, 4164-4604, 5300-5330,
+  5618-5630, 5780-5935, 6398-6794, 7095-7832, 8574-9008, 9505-9584): `<scratchpad>/redev.py`, looked up with `stale.py`. So that step of the end is done.
+- `tools/film/release.py` tried with the trial film (packed, unpacked into a copy of the site, a damaged file found): works with stills in two sizes.
+  `last.sh weigh` no longer counts the preview film that lies in this computer's `public/story/film` (384 MB).
+- GitHub takes 12 s to hand over today's site (88 MB): ten times that stays far under its ten minutes.

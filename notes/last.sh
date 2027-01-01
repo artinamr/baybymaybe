@@ -1,7 +1,10 @@
 #!/bin/bash
 # THE LAST STEPS, ONE WORD EACH (bash C:/Nerodyn/story-film/save/last.sh <step>), in this order:
 #   need            what is still missing: pictures, moves, start screen, lamp surfaces, pictures finished at home
-#   plan            E08: all 104 pieces of the film, packed in one go (then read what it says)
+#   (E08, sent on 1 January at 22:55: the 34 pieces whose pictures and moves were final then. It counts only where nothing under it has changed: `missing` says.)
+#   early           brings E08 home
+#   missing         which pieces of the 104 are still to be packed, as things stand now
+#   plan <pieces>   E09: those (0-3,10,12-23,... as `missing` prints them)
 #   send            starts it (18 free machines, about half an hour)
 #   get             brings them home, as often as you like
 #   tapeplan        T10: the plain video, once all pieces are home; then `send`, then `tapeget`
@@ -14,6 +17,7 @@
 S=C:/Nerodyn/story-film; F=C:/Nerodyn/wt/farm/tools; E=C:/Nerodyn/wt/enc; Y=C:/Nerodyn/wt/story; L=$S/player/last
 export PYTHONIOENCODING=utf8
 ALL="--develop $F/develop.py --before 4 --moves $S/final/moves --door plates:$S/final/door --door-moves $S/final/moves/door --meta $S/film.meta.json --work $L/work --out $L/site/story --threads 4"
+SHELVES=""; for d in E08 E09 T10; do [ -d $S/player/shelves/$d ] && SHELVES="$SHELVES --shelves $S/player/shelves/$d"; done
 case "$1" in
   need) python - <<'PY'
 import os, re, json
@@ -34,13 +38,15 @@ print("lamp surfaces:", len([f for f in os.listdir(S + "surfaces/rests") if f.en
 h = json.load(open(S + "final/home.json")); print("finished at home:", [(e["asset"], len(e["names"])) for e in h])
 PY
   ;;
-  plan) cd $E && for f in encode.py farm.py release.py; do cmp -s $Y/tools/film/$f tools/film/$f || { echo "wt/enc has another $f than wt/story: bring it over first"; exit 1; }; done; for f in timeline.ts film/script.ts film/reel.ts; do cmp -s $Y/components/story/$f components/story/$f || { echo "another $f"; exit 1; }; done; git status --short | head; python tools/film/farm.py plan E08 --cells 0-103 --per 2 --machines 18 ;;
+  plan) cd $E && for f in encode.py farm.py release.py; do cmp -s $Y/tools/film/$f tools/film/$f || { echo "wt/enc has another $f than wt/story: bring it over first"; exit 1; }; done; for f in timeline.ts film/script.ts film/reel.ts; do cmp -s $Y/components/story/$f components/story/$f || { echo "another $f"; exit 1; }; done; git status --short | head; python tools/film/farm.py plan E09 --cells "${2:?which pieces: see missing}" --per 2 --machines 18 ;;
+  early) cd $E && python tools/film/farm.py get E08 ;;
+  missing) cd $E && python -B tools/film/encode.py --join $SHELVES --frames plates:$S/final/plates $ALL ;;
   send) cd $E && python tools/film/farm.py send ;;
-  get) cd $E && python tools/film/farm.py get E08 ;;
+  get) cd $E && python tools/film/farm.py get E09 ;;
   tapeplan) cd $E && python tools/film/farm.py plan T10 --tape ;;
   tapeget) cd $E && python tools/film/farm.py get T10 ;;
   door) mkdir -p $L && cd $E && python -B tools/film/encode.py --make door --frames plates:$S/final/plates $ALL ;;
-  join) mkdir -p $L/shelf && cd $E && python -B tools/film/encode.py --join --shelves $L/shelf --frames plates:$S/final/plates --lamp $S/surfaces/rests --lamp-model $F/handlamp.py $ALL ;;
+  join) cd $E && python -B tools/film/encode.py --join $SHELVES --frames plates:$S/final/plates --lamp $S/surfaces/rests --lamp-model $F/handlamp.py $ALL ;;
   weigh) python - <<'PY'
 import json, os, collections
 B = "C:/Nerodyn/story-film/player/last/site/story/"; D = json.load(open(B + "film.json", encoding="utf8")); M = 1e6
