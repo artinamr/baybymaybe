@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -43,8 +44,21 @@ HOW = "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1"        # (kept as large 
 SIZE = (1620, 2880)
 
 
-def sh(*a, cwd=TREE, **k):
-    return subprocess.run(a, cwd=cwd, capture_output=True, text=True, encoding="utf8", **k)
+def sh(*a, cwd=TREE, most=180, **k):
+    """Runs it, in three minutes at most. What it says goes into files, not through a pipe: a pipe that nobody closed held the fetching up for
+    two hours one night. Too slow counts as failed."""
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(a, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=err, **k)
+        try:
+            p.wait(most)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+        say = []
+        for f in (out, err):
+            f.seek(0)
+            say.append(f.read().decode("utf8", "replace").replace("\r\n", "\n"))
+    return subprocess.CompletedProcess(a, p.returncode, *say)
 
 
 def load():
@@ -275,11 +289,8 @@ def fetch(s, i, names):
         tmp = os.path.join(ROOT, "tmp", x)
         for _ in range(4):
             shutil.rmtree(tmp, ignore_errors=True)
-            try:
-                if subprocess.run(["gh", "run", "download", str(r["run"]), "--repo", REPO, "-n", x, "-D", tmp], capture_output=True, timeout=150).returncode == 0:
-                    return x, tmp
-            except subprocess.TimeoutExpired:
-                pass
+            if sh("gh", "run", "download", str(r["run"]), "--repo", REPO, "-n", x, "-D", tmp, most=150).returncode == 0:
+                return x, tmp
             time.sleep(8)
         return x, None
 
@@ -307,7 +318,7 @@ def after():
     """Every picture at full quality into the owner's folder (and a small copy to look at), and held against the preview."""
     said = []
     for tool, *arg in (("keep.py", os.path.join(ROOT, "plates")), ("gallery.py", "film"), ("verify.py",)):
-        q = subprocess.run([sys.executable, os.path.join(HERE, tool), *arg], capture_output=True, text=True, encoding="utf8", env={**os.environ, "ONLY_NEW": "1"})
+        q = sh(sys.executable, os.path.join(HERE, tool), *arg, most=1500, cwd=None, env={**os.environ, "ONLY_NEW": "1"})
         out = (q.stdout.strip().splitlines() or q.stderr.strip().splitlines()[-3:] or ["?"])[:14]
         said += out
         print(" ", tool, "\n    ".join(out), flush=True)
@@ -348,6 +359,7 @@ def step(n="12"):
         if news >= n or ended or wrong or time.time() - t0 > 11 * 3600:
             state()
             return
+        print(time.strftime("%H:%M"), "nothing else is ready", flush=True)          # (so that anyone can see it is alive)
         time.sleep(180)
 
 
