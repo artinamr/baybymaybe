@@ -44,6 +44,7 @@ SHELVES = Path("C:/Nerodyn/story-film/player/shelves")
 # in the order they were given out; all of them together were cut into `parts` equal parts, called <name>-0, <name>-1 ... (or
 # from `first` on). The last picture of the film has none of its own (nothing comes after it).
 MOVES = [
+    {"run": 53104441026, "name": "v6", "of": [[6790, 7100]], "parts": 3},
     {"run": 53076098475, "name": "v5", "of": [[5232, 5782], [9048, 9143], [1020, 1650], [1700, 2010], [2400, 2432], [3390, 3856], [57, 60], [687, 690], [885, 888], [-68, -58]], "parts": 18},
     {"run": 52869744818, "name": "v2", "of": [[1040, 1700], [2560, 3560], [4680, 9600]], "parts": 40},
     {"run": 52499938889, "name": "v1", "of": [[-240, 9600]], "parts": 40},
