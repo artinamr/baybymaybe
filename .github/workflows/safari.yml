@@ -10,8 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, what: mac }
-          - { os: macos-26-intel, what: phone }
+          # (This round: what the last one had no time for. The whole of it: mac, phone, go, away.)
+          # - { os: macos-26, what: mac }
+          # - { os: macos-26-intel, what: phone }
+          - { os: macos-26-intel, what: go }
           - { os: macos-26-intel, what: away }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35

@@ -27,6 +27,11 @@ look() {  # look <name in the list> <tag> <short|long>
   shot() { within 40 xcrun simctl io "$U" screenshot --type=jpeg "out/$1.jpg" > /dev/null 2>&1 || say "no picture $1"; }
   go() { within 60 xcrun simctl openurl "$U" "$1" || say "not opened $1"; }
   away() { within 40 xcrun simctl launch "$U" com.apple.Preferences > /dev/null; say "gone"; sleep "$1"; within 40 xcrun simctl launch "$U" com.apple.mobilesafari > /dev/null; say "back"; }
+  if [ "$3" = go ]; then
+    # In by the start screen, then a fast scroll through the first chapters; twice, for the first time the machine is still waking up.
+    for n in 1 2; do go "$B?go=1&tag=$2-go$n"; sleep 30; shot $2-go$n-in; sleep 30; shot $2-go$n-end; done
+    within 60 xcrun simctl shutdown "$U"; return
+  fi
   if [ "$3" = away ]; then
     # Opened, and left at once; seen again most of a minute later. In the middle of the film. And while it plays by itself.
     go "$B?tag=$2-away"; sleep 2; away 50; sleep 25; shot $2-away
@@ -55,10 +60,10 @@ diag() {  # what of the page is not painted, and why: one picture of the screen 
 }
 [ "$1" = mac ] && mac
 [ "$1" = diag ] && diag
-if [ "$1" = phone ] || [ "$1" = away ]; then
+if [ "$1" = phone ] || [ "$1" = away ] || [ "$1" = go ]; then
   within 120 xcrun simctl list devices available > out/devices.txt; grep -cE "iPhone|iPad" out/devices.txt
   P=$(grep -oE "iPhone 1[5-9]( Pro)?" out/devices.txt | sort -V | uniq | tail -1); say "newest: $P"
-  [ "$1" = away ] && look "$P" iphone away || { look "$P" iphone long; look "iPad [^(]*" ipad short; }
+  [ "$1" != phone ] && look "$P" iphone "$1" || { look "$P" iphone long; look "iPad [^(]*" ipad short; }
 fi
 grep -c . out/log.txt; ls out
 exit 0
