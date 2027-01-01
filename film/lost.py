@@ -126,6 +126,25 @@ def beside_heap(rx=5.6, y=(-6.4, 7.2)):
     return p[k], q[k]
 
 
+def dealt(tiles, heap):
+    """
+    Who lies where Sam's comes down, as it was dealt (tools/deal.py heap): there are 32 names among all that lies, and close as the camera comes there, three
+    of the same could be read at once. From `at` to `to` those whose names come to be read have one of all 64; who shows at either moment keeps theirs.
+    """
+    f = os.path.join(DATA, "dealt_heap.npz")
+    if not os.path.exists(f):
+        return None
+    z = np.load(f)
+    if len(tiles) > z["tiles"].max() and np.array_equal(tiles[z["tiles"]], z["tiles_was"]) and np.array_equal(heap[z["heap"]], z["heap_was"]):
+        a, b = tiles.copy(), heap.copy()
+        a[z["tiles"]], b[z["heap"]] = z["tiles_now"], z["heap_now"]
+        return float(z["at"]), float(z["to"]), a, b
+    print("LOST: the names were dealt for another heap (run tools/deal.py again)", flush=True)
+    if os.environ.get("FILM_STRICT"):
+        raise SystemExit("lost: dealt_heap.npz does not fit")
+    return None
+
+
 class Lost:
     def __init__(self, reps=range(-3, 4), coll=None):
         self.c = coll or L.collection("lost")
@@ -147,6 +166,10 @@ class Lost:
         z = np.load(os.path.join(DATA, "end.npz"))
         self.knock = (float(z["t0"]), z["loose"].astype(int), z["loose_pos"].astype(float), z["loose_rot"].astype(float)) if "loose" in z.files else None
         self.at = -1.0
+        self.dealt, self.renamed = dealt(self.id, self.hid), False
+        if self.dealt:
+            for cp in (self.tiles, self.heap):          # (the clay's own unevenness goes by the number they had: see mats.py)
+                cp.me.attributes.new("shift", "FLOAT", "POINT")
         # Under them all (see clay_bed): the drifts, and the heap.
         self.bed = L.collection("lost.bed", self.c)
         for nme, dy in (("front", -0.95), ("back", 0.15)):
@@ -161,6 +184,7 @@ class Lost:
     def pose(self, t):
         """The last jobs come down on the heap, and it gives (sims/fall.py)."""
         self.prop.ob.hide_render = t > 74
+        self.names(t)
         if self.knock is None:
             return
         import sam
@@ -174,6 +198,15 @@ class Lost:
         p, q = self.hpos.copy(), self.hrot.copy()
         p[i], q[i] = P[j] + (P[j + 1] - P[j]) * (f - j), L.slerp(Q[j], Q[j + 1], f - j)
         self.heap.set(pos=p, rot=q)
+
+    def names(self, t):
+        on = self.dealt is not None and self.dealt[0] <= t < self.dealt[1]
+        if on == self.renamed:
+            return
+        self.renamed = on
+        for cp, was, now in ((self.tiles, self.id, self.dealt[2]), (self.heap, self.hid, self.dealt[3])):
+            cp.me.attributes["shift"].data.foreach_set("value", np.asarray((now - was) * on, np.float32))
+            cp.set(id=now if on else was)
 
     def lie(self, gone):
         """`gone` 0: at rest. As the jobs lift, what lay under them sinks out of sight."""

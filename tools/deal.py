@@ -1,12 +1,14 @@
 """
-WHO FLIES PAST: the storm's names, dealt so that nobody reads the same one twice in a picture. The heaps have 32 prints among 55,527 tiles, so wherever fifty
-of them can be read at once five have the same name. There are 64 prints. From picture FROM on (when hardly one can be read) every tile whose name comes to be
-read, and could not be read before, gets one of the 64, as different as can be from all it is ever in a picture with.
+WHO LIES THERE, WHO FLIES PAST: names dealt so that nobody reads the same one twice in a picture. The heaps have 32 prints among 55,527 tiles: wherever fifty
+of them can be read at once, five have the same name. There are 64 prints. Twice in the film one comes close enough to read them:
 
-    python tools/deal.py            works it out (about a minute), writes film/data/dealt.npz; storm.py (`names`) takes it from there
-    python tools/deal.py check      only says how it stands, picture by picture
+    python tools/deal.py storm      the storm, from picture 5288 on, when hardly a name can be read; film/data/dealt.npz, taken by storm.py (`names`)
+    python tools/deal.py heap       the heap Sam's falls on, 3465 to 4163; film/data/dealt_heap.npz, taken by lost.py (`names`)
+    ... check                       only says how it stands
 
-Run it again whenever the storm's ways or its camera change. (No Blender. Needs C:/Nerodyn/story-film/out/storm_in.npz.)
+A name changes only where nobody sees it: whoever shows so much as a letter at the moment of the change keeps theirs, and in the heap also all that can be seen
+from 3666 to 3807 (pictures that were finished). About a minute each, no Blender. Run it again whenever the storm's ways, the heaps, or the camera there change.
+(Needs C:/Nerodyn/story-film/out/storm_in.npz.)
 """
 import collections
 import math
@@ -20,9 +22,9 @@ sys.path.insert(0, HERE)
 import namesakes as N
 
 np, cv2, ST, CAM = N.np, N.cv2, N.ST, N.CAM
-FROM, TO = 5288, 5780
-DATA = os.path.join(HERE, "..", "film", "data", "dealt.npz")
+DATA = os.path.join(HERE, "..", "film", "data")
 HALF = np.array([[x, y, z] for x in (-0.36, 0.36) for y in (-0.028, 0.028) for z in (-0.25, 0.25)])
+OLD = "C:/Nerodyn/story-film/farm/p3"          # the preview: its depth stands in where a picture is not drawn yet
 
 
 def depths(s, f, w=480, h=270):
@@ -45,44 +47,43 @@ def depths(s, f, w=480, h=270):
     return z
 
 
+def way(s, f):
+    """None if the picture's own depth is there; else what comes nearest to it."""
+    if os.path.exists(f"{N.PLATES}/{f:05d}.z.png"):
+        return None
+    if isinstance(s, ST.Storm):
+        return depths(s, f)
+    z = cv2.imread(f"{OLD}/{f // 2:05d}.z.png", cv2.IMREAD_UNCHANGED)
+    return N.FAR * 2.0 ** (-((z if z.ndim == 2 else z[..., 0]) / 255.0) * math.log2(N.FAR / N.NEAR))
+
+
 def readers(s, pics, least):
     """{picture: {tile: how tall}}"""
-    out = {}
-    for f in pics:
-        there = os.path.exists(f"{N.PLATES}/{f:05d}.z.png")
-        v, _ = N.seen(s, f, least) if there else N.seen(s, f, least, depths(s, f))
-        out[f] = {a: h for a, h, *_ in v}
-    return out
+    return {f: {a: h for a, h, *_ in N.seen(s, f, least, way(s, f))[0]} for f in pics}
 
 
-def say(R, ids, title):
+def shown(s, pics, least=4.0):
+    """Every tile of which so much as a letter shows."""
+    return set().union(*[{a for a, *_ in N.seen(s, f, least, way(s, f), any=True)[0]} for f in pics])
+
+
+def say(R, ids, title, tall=13):
     worst = []
     for f, r in R.items():
         c = collections.Counter(int(ids[a]) for a in r)
-        big = collections.Counter(int(ids[a]) for a, h in r.items() if h >= 13)
+        big = collections.Counter(int(ids[a]) for a, h in r.items() if h >= tall)
         worst.append((max(c.values(), default=0), max(big.values(), default=0), f, len(r)))
     print(title, f"{len(R)} pictures, up to {max(w[3] for w in worst)} names at once; the same one",
           ", ".join(f"{k}x in {sum(w[0] == k for w in worst)}" for k in range(2, 12) if any(w[0] == k for w in worst)),
-          "| of those 13 points tall or more:", ", ".join(f"{k}x in {sum(w[1] == k for w in worst)}" for k in range(2, 12) if any(w[1] == k for w in worst)) or "never", flush=True)
+          f"| of those {tall} points tall or more:", ", ".join(f"{k}x in {sum(w[1] == k for w in worst)}" for k in range(2, 12) if any(w[1] == k for w in worst)) or "never", flush=True)
 
 
-if __name__ == "__main__":
-    d = np.load("C:/Nerodyn/story-film/out/storm_in.npz")
-    s = ST.Storm(d["p0"], d["q0"], d["id"], d["tone"])
-    was = np.floor(d["id"] + 0.5).astype(int)
-    R = readers(s, range(FROM, TO, 3), 7.0)
-    say(R, was, "as the heaps have them:")
-    if "check" in ARGS:
-        z = np.load(DATA)
-        now = was.copy(); now[z["i"]] = z["now"]
-        say(R, now, "as they are dealt:     ")
-        raise SystemExit
-    # Whose name somebody has read keeps it; and who shows so much as a letter when the others change theirs.
-    before = set().union(*[set(r) for r in readers(s, range(5234, FROM, 3), 8.0).values()], *[{a for a, *_ in N.seen(s, f, 4.0, any=True)[0]} for f in range(FROM - 10, FROM + 3, 2)])
-    who = sorted(set().union(*[set(r) for r in R.values()]) | before)
+def deal(was, R, keep, ban=(), steps=400000):
+    """Everybody's print anew, but for `keep`: as different as can be from all those it is in a picture with, the larger the more."""
+    who = sorted(set().union(*[set(r) for r in R.values()]) | keep)
     at = {a: i for i, a in enumerate(who)}
     n = len(who)
-    print(n, "tiles whose name is read,", len(before), "keep the one they have", flush=True)
+    print(n, "tiles whose name is read,", len(keep), "keep the one they have", flush=True)
     W = np.zeros((n, n), np.float32)
     F = sorted(R)
     for f in F:
@@ -99,14 +100,15 @@ if __name__ == "__main__":
                 W[np.ix_(i, j)] += m; W[np.ix_(j, i)] += m.T
     np.fill_diagonal(W, 0)
     rng = np.random.default_rng(11)
+    pool = np.array([k for k in range(64) if k not in ban])
     col = np.array([was[a] for a in who])
-    free = np.array([i for i, a in enumerate(who) if a not in before])
-    col[free] = rng.integers(0, 64, len(free))
+    free = np.array([i for i, a in enumerate(who) if a not in keep])
+    col[free] = rng.choice(pool, len(free))
     S = np.stack([W @ (col == k) for k in range(64)], 1)
-    steps, T0 = 400000, float(np.percentile(W[W > 0], 60))
+    T0 = float(np.percentile(W[W > 0], 60))
     for k in range(steps):
         a = free[rng.integers(len(free))]
-        b = rng.integers(64)
+        b = pool[rng.integers(len(pool))]
         c = col[a]
         if b == c:
             continue
@@ -116,7 +118,56 @@ if __name__ == "__main__":
             col[a] = b
     now = was.copy()
     now[who] = col
-    i = np.flatnonzero(now != was)
-    np.savez_compressed(DATA, i=i.astype(np.int32), was=was[i].astype(np.int8), now=now[i].astype(np.int8), at=np.float64((FROM - 0.5) / 60))
-    say(R, now, "as they are dealt:     ")
-    print(len(i), "tiles have another name from", FROM, "on;", round(os.path.getsize(DATA) / 1024, 1), "KB")
+    return now
+
+
+class Still:
+    """What lies, lies."""
+
+    def __init__(self, p, q):
+        self.p, self.q = p, q
+
+    def at(self, t):
+        return self.p, self.q
+
+
+if __name__ == "__main__":
+    d = np.load("C:/Nerodyn/story-film/out/storm_in.npz")
+    was = np.floor(d["id"] + 0.5).astype(int)
+    if "storm" in ARGS:
+        FROM, TO, f = 5288, 5780, os.path.join(DATA, "dealt.npz")
+        s = ST.Storm(d["p0"], d["q0"], d["id"], d["tone"])
+        R = readers(s, range(FROM, TO, 3), 7.0)
+        say(R, was, "as the heaps have them:")
+        now = was.copy()
+        if "check" in ARGS:
+            z = np.load(f)
+            now[z["i"]] = z["now"]
+        else:
+            # Whose name somebody has read keeps it; and who shows so much as a letter when the others change theirs.
+            keep = set().union(*[set(r) for r in readers(s, range(5234, FROM, 3), 8.0).values()]) | shown(s, range(FROM - 10, FROM + 3, 2))
+            now = deal(was, R, keep)
+            i = np.flatnonzero(now != was)
+            np.savez_compressed(f, i=i.astype(np.int32), was=was[i].astype(np.int8), now=now[i].astype(np.int8), at=np.float64((FROM - 0.5) / 60))
+        say(R, now, "as they are dealt:     ")
+    if "heap" in ARGS:
+        import lost as LO
+
+        FROM, TO, f = 3465, 4164, os.path.join(DATA, "dealt_heap.npz")
+        n, k = len(LO.drifts()[0]), len(LO.heap()[0])
+        s = Still(d["p0"], d["q0"])
+        R = readers(s, range(FROM, TO, 4), 9.0)
+        say(R, was, "as the heaps have them:", 16)
+        now = was.copy()
+        if "check" in ARGS:
+            z = np.load(f)
+            now[z["tiles"]], now[n + z["heap"]] = z["tiles_now"], z["heap_now"]
+        else:
+            keep = shown(s, range(FROM - 5, FROM + 3, 2)) | shown(s, range(3666, 3808, 3)) | shown(s, range(TO - 5, TO + 4, 2)) | set(range(n + k, len(was)))
+            now = deal(was, R, keep, ban=(32,))          # (32, Nikau, stands by Sam's)
+            i = np.flatnonzero(now != was)
+            a, b = i[i < n], i[i >= n] - n
+            np.savez_compressed(f, tiles=a.astype(np.int32), tiles_was=was[a].astype(np.int8), tiles_now=now[a].astype(np.int8),
+                                heap=b.astype(np.int32), heap_was=was[n + b].astype(np.int8), heap_now=now[n + b].astype(np.int8), at=np.float64((FROM - 0.5) / 60), to=np.float64((TO - 0.5) / 60))
+            print(len(a), "in the drifts and", len(b), "on the heap have another name from", FROM, "to", TO - 1)
+        say(R, now, "as they are dealt:     ", 16)
