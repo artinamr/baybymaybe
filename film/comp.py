@@ -314,8 +314,28 @@ def _clean(rgb, contrast=1.0, sat=1.0, knee=0.70, top=1.9, split=None, white=0.0
     return np.where(y <= 0.0031308, y * 12.92, 1.055 * np.power(np.maximum(y, 1e-8), 1 / 2.4) - 0.055)
 
 
-def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.0, cev=0.0, ccontrast=1.12, csat=1.08, shade=(1, 1, 1), sun=(1, 1, 1), knee=0.70, white=0.0):
+def _red(rgb, k):
+    """
+    A strong, pure red (the badge of the inbox, as it comes up to its lamp) held where it still is red: film would
+    bleach it to salmon. Its own colour comes down as one, so that it stays the same red; what lies over it (a
+    highlight) stays as it is; and nothing that is merely warm (brass, amber, paper under a lamp) is touched.
+    """
+    r, o, a = rgb[..., 0], np.maximum(rgb[..., 1], rgb[..., 2]), np.maximum(rgb.min(-1), 0)
+    e = np.maximum(r - o, 1e-6)
+    q = np.clip((o / np.maximum(r, 1e-6) - 0.10) / 0.14, 0, 1)
+    f = np.where(e > HELD, (e / HELD) ** -0.80, 1.0)
+    f = 1 - k * (1 - q * q * (3 - 2 * q)) * (1 - f)
+    over = np.maximum(a - 0.025 * r, 0)[..., None]           # (the light that lies on it)
+    return (over + (rgb - over) * f[..., None]).astype(np.float32)
+
+
+HELD = 0.50
+
+
+def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.0, cev=0.0, ccontrast=1.12, csat=1.08, shade=(1, 1, 1), sun=(1, 1, 1), knee=0.70, white=0.0, red=0.0):
     """Linear light to a display picture (0..1, sRGB): AgX's curve, then a look; `clean` crosses over to the day's own curve."""
+    if red:
+        rgb = _red(rgb, red)
     e = 2.0 ** cev
     split = (shade, sun, 0.25 * e, 1.10 * e)
     if clean >= 1:

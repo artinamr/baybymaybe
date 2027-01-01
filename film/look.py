@@ -64,6 +64,9 @@ def grade_at(t):
         for k, v in dict(tint=(0.900, 1.0, 1.185), sat=1.07, contrast=1.67, ev=1.67).items():
             g[k] = tuple(lerp(a, b, am) for a, b in zip(g[k], v)) if isinstance(v, tuple) else lerp(g[k], v, am)
     g["ev"] += 0.45 * ss(t, 88.9, 89.9) * (1 - ss(t, 90.8, 91.9))      # (in the eye of it there is only the moon: the lens opens a little)
+    if 33.0 < t < 41.4:
+        # (The inbox's badge comes up to its lamp: it stays red. In the picture from 33.35 to 40.9 s.)
+        g["red"] = ss(t, 33.0, 33.3) * (1 - ss(t, 40.9, 41.4))
     return g
 
 
