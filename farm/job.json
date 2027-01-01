@@ -1,9 +1,9 @@
 {
- "id": "B15",
- "shards": 10,
+ "id": "B16",
+ "shards": 5,
  "os": [
   "windows-11-arm"
  ],
- "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 per=13 plan=film/now.txt",
- "most": 10
+ "args": "w=1920 spp=14 ss=1.5 plates=1 z=1 full=1 pack=1 most=318 per=14 plan=film/now.txt",
+ "most": 5
 }
