@@ -332,14 +332,34 @@ def _red(rgb, k):
 HELD = 0.50
 
 
-def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.0, cev=0.0, ccontrast=1.12, csat=1.08, shade=(1, 1, 1), sun=(1, 1, 1), knee=0.70, white=0.0, red=0.0):
+def _amber(y, k):
+    """
+    Sam's tile is the one amber thing all through the film. By lamplight its edge is gold (hue 34 to 38); in the white
+    hall the same light came out orange (25). A colourist's curve, on the finished colours: what is bright, full and
+    orange goes up to amber, by ten degrees at most. Cream, oak in the shade, gold and the evening stay as they are.
+    """
+    ss = lambda x, a, b: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a) / (b - a), 0, 1))
+    mx = y.max(-1)
+    c = np.maximum(mx - y.min(-1), 1e-4)
+    hue = np.where(y[..., 0] >= mx, 60 * (y[..., 1] - y[..., 2]) / c, 999.0)           # (below nought it is pink)
+    w = k * ss(hue, -6, 10) * ss(c / np.maximum(mx, 1e-4), 0.16, 0.44) * ss(mx, 0.80, 0.95)
+    up = np.clip(34.0 - hue, 0, 10) * w / 60 * c
+    return np.stack([y[..., 0], y[..., 1] + up, y[..., 2]], -1).astype(np.float32)
+
+
+def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.0, cev=0.0, ccontrast=1.12, csat=1.08, shade=(1, 1, 1), sun=(1, 1, 1), knee=0.70, white=0.0, red=0.0, amber=0.0):
     """Linear light to a display picture (0..1, sRGB): AgX's curve, then a look; `clean` crosses over to the day's own curve."""
     if red:
         rgb = _red(rgb, red)
     e = 2.0 ** cev
     split = (shade, sun, 0.25 * e, 1.10 * e)
+
+    def day():
+        y = _clean(rgb * np.asarray(tint, np.float32) * e, ccontrast, csat, knee=knee, split=split, white=white)
+        return _amber(y, amber) if amber else y
+
     if clean >= 1:
-        return _clean(rgb * np.asarray(tint, np.float32) * e, ccontrast, csat, knee=knee, split=split, white=white)
+        return day()
     x = np.maximum(rgb * np.asarray(tint, np.float32) * 2.0 ** ev, 0) @ _IN.T
     x = np.clip(np.log2(np.maximum(x, 1e-10)), -12.47393, 4.026069)
     x = (x + 12.47393) / (4.026069 + 12.47393)
@@ -355,7 +375,7 @@ def film(rgb, ev=0.0, contrast=1.22, sat=1.12, toe=0.0, tint=(1, 1, 1), clean=0.
     if toe:
         y = y + toe * (1 - y) ** 6
     if clean > 0:
-        y = y * (1 - clean) + _clean(rgb * np.asarray(tint, np.float32) * e, ccontrast, csat, knee=knee, split=split, white=white) * clean
+        y = y * (1 - clean) + day() * clean
     return y
 
 

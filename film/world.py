@@ -234,6 +234,39 @@ class World:
         self.bed = L.Copies("bed", me, len(p), L.collection("storm"))
         self.bed.set(pos=p, rot=q, size=np.zeros((len(p), 3)))
         self.bed_done = False
+        self.start_end(me, d)
+
+    def start_end(self, bed, d):
+        """
+        The wall at the hall's far end, and the last two rows before it on the floor and on the long wall: tiles in their bed, like
+        everywhere. (The storm lays what the camera watches. This is first seen at a hundred seconds, from sixty metres off; when it
+        was plain plaster, the room stopped there.)
+        """
+        import storm as ST
+
+        rng = np.random.default_rng(31)
+        xe, half = H.X1 - 0.25, int(114 / ST.PX) * ST.PX / 2                  # the wall's face; how far the storm's own rows go
+        col = half + (np.arange(2) + 0.5) * ST.PX
+        up = ST.FLOOR + (np.arange(int(17.7 / ST.PY)) + 0.5) * ST.PY
+        out = ST.WALL_Y - 0.03 - (np.arange(int(43.0 / ST.PY)) + 0.5) * ST.PY
+        along = ST.WALL_Y - TL.D - 0.006 - (np.arange(int((ST.WALL_Y - H.SOUTH_Y) / ST.PX)) + 0.5) * ST.PX
+        grid = lambda a, b: [v.ravel() for v in np.meshgrid(a, b)]
+        (ey, ez), (wx, wz), (fx, fy) = grid(along, up), grid(col, up), grid(col, out)
+        k, full = TL.D / 2 + 0.004, np.full
+        P = np.concatenate([np.stack([full(len(ey), xe - k), ey, ez], 1), np.stack([wx, full(len(wx), ST.WALL_Y - k), wz], 1), np.stack([fx, fy, full(len(fx), ST.FLOOR - TL.D / 2)], 1)])
+        kind = np.repeat([0, 1, 2], [len(ey), len(wx), len(fx)])
+        n = len(P)
+        # (Set by hand like the others, each a hair askew about a line in its own face; the blank side to the room.)
+        u, v, o = *rng.normal(size=(2, n)), np.zeros(n)
+        ax = np.stack([np.stack(w, 1) for w in ((o, u, v), (u, o, v), (u, v, o))])[kind, np.arange(n)]
+        a = 0.50 * np.tanh(np.abs(rng.normal(0, 0.42, n)) / 0.50)
+        lie = np.stack([L.quat_axis([0, 0, 1.0], math.pi / 2), L.quat_axis([0, 0, 1.0], math.pi), TL.FLAT_DOWN])[kind]
+        Q = L.quat_mul(L.quat_axis(ax, np.radians(a)), lie)
+        self.end = L.Copies("end", TL.mesh("end", [M.china()]), n, L.collection("storm"))
+        self.end.set(pos=P, rot=Q, id=rng.integers(0, 32, n), tone=rng.random(n), glow=np.zeros(n))
+        back = np.stack([L.quat_mul(L.quat_axis([0, 1.0, 0], -math.pi / 2), L.quat_axis([0, 0, 1.0], math.pi / 2)), L.quat_axis([1.0, 0, 0], math.pi / 2), np.array([1.0, 0, 0, 0])])[kind]
+        self.end_bed = L.Copies("endbed", bed, n, L.collection("storm"))
+        self.end_bed.set(pos=P + d * np.array([[-1.0, 0, 0], [0, -1.0, 0], [0, 0, 1.0]])[kind], rot=back)
 
     def pose_bed(self, t):
         import storm as ST
@@ -277,6 +310,7 @@ class World:
             for cp in self.taken:
                 cp.ob.hide_render = blow
             self.flock.ob.hide_render = self.bed.ob.hide_render = not blow       # (also when a machine goes back into the night)
+            self.end.ob.hide_render = self.end_bed.ob.hide_render = t < 98.0       # (out of the picture until 100.0)
             if blow:
                 import camera as CAM
 

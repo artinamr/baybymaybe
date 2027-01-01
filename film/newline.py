@@ -71,7 +71,7 @@ B = dict(
     ask=113.95,
     asked=(114.10, 114.75),     # and on her own card, as the light goes
     answer=114.85,
-    tray=(116.2, 117.4),        # the tray comes down with it to where a hand is
+    tray=(116.08, 117.20),      # the tray comes down with it to where a hand is (and the camera with both: her card keeps its place in the picture)
     card=118.0,                 # a hand on the card: answered
     lift=(118.35, 119.7),       # and up again, to the line
     fill=(120.85, 123.60, 127.65),
@@ -1307,7 +1307,7 @@ class NewLine:
         x, _, z = m.xyz(m.coord())
         A = self.say_area
         reply = _words(m, x, z, "say-reply", A, m.value("reply", -9), m.value("reply_out"), lines=(1.80, 1.36))
-        night = _words(m, x, z, "say-night", A, m.value("night", -9), m.value("night_out"), delay=0.45, lines=(1.76, 1.24, 0.66))
+        night = _words(m, x, z, "say-night", A, m.value("night", -9), m.value("night_out"), delay=0.38, lines=(0.56,))
         late = _words(m, x, z, "say-evening", A, m.value("evening", -9), 0.0, delay=0.255, lines=(1.78, 1.31, 0.885, 0.46))
         ink = m.big(m.big(reply, night), late)
         # Three lights that breathe while it thinks, then go down and open out into the three
@@ -1520,10 +1520,12 @@ class NewLine:
         side is gold. Three of it stand here one after the other: as it is from
         the start; turned a little to the lens, with its point to the right, over
         Sam's tile (that change is made out of the picture); and without any
-        stars, for what it has to say a year later. This change is seen: as the
-        year begins the stars go with their words, by the same wipe, holes and
-        all. For that third of a second the last two both stand there, each cut
-        off where the wipe is (`half`), one a hair inside the other.
+        stars, for what it has to say a year later. (It was seen: as the
+        year begins the stars went with their words, by the same wipe, holes and
+        all, for a third of a second the last two both there, each cut off where
+        the wipe is, `half`, one a hair inside the other. But then it hung there
+        empty while the camera left it. So now it keeps what it says until it is
+        out of the picture, and there is nobody to see it change.)
         """
         W, z0, z1 = 3.62, 4.20, 7.02
         self.say2_box = (W, z0, z1)
@@ -1534,7 +1536,9 @@ class NewLine:
         self.star_x, self.star_z = [(i - 2) * 0.64 for i in range(5)], z0 + 0.60
         hole = star_loop(0.50, 0.013)
         shape = np.asarray(self.speech(W, z0, z1, 0.48, tail=(-0.92, 0.46, 0.32)), float)
-        other, holes, core = (shape * [-1, 1])[::-1], [hole + (x, self.star_z) for x in self.star_x], self.say2_mat()
+        # (To the lens its point stands further in: where it was, it met a bough, and it was the tree that spoke.)
+        near = np.asarray(self.speech(W, z0, z1, 0.48, tail=(-0.50, 0.46, 0.32)), float)
+        other, holes, core = (near * [-1, 1])[::-1], [hole + (x, self.star_z) for x in self.star_x], self.say2_mat()
         how = dict(rim=L.K("say2.rim", 0.053), skin=0.020, edge=(0.110, 0.100))
         self.say2_is = [self.glass_slab("say2" + q, e, s, 0.22, core, holes=h, **how) for q, s, h in (("", shape, holes), (".b", other, holes), (".c", other, ()))]
         self.say2_wipe = []
@@ -1884,10 +1888,13 @@ class NewLine:
                          p0=on[0], p1=on[1], p2=on[2], h0=left[0], h1=left[1], h2=left[2], l0=L.lerp(lv[0], 1, go), l1=L.lerp(lv[1], 1, go), l2=L.lerp(lv[2], 1, go),
                          r0=rad[0], r1=rad[1], r2=rad[2])
         else:
-            m["say"].set(cz=z0 + 1.06, gap=0.50, half=0.0, r=1.0, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=0.0, p1=0.0, p2=0.0, h0=1.0, h1=1.0, h2=1.0, l0=1.0, l1=1.0, l2=1.0, r0=0.125, r1=0.125, r2=0.125)
+            # (It is awake: the same three lights in the dark while it thinks over what she asks, where its answer then stands.)
+            on = [ss(113.92 + 0.11 * i, 114.28 + 0.11 * i) * (1 - ss(B["answer"] - 0.22 + 0.06 * i, B["answer"] + 0.04 + 0.06 * i)) for i in range(3)]
+            m["say"].set(cz=z0 + 0.60, gap=0.50, half=0.0, r=1.0, soft=0.008, ring=0.0, labels=0.0, tap=9.0, p0=on[0] > 0.004, p1=on[1] > 0.004, p2=on[2] > 0.004, h0=1.0, h1=1.0, h2=1.0, l0=lv[0], l1=lv[1], l2=lv[2],
+                         r0=0.125 * rv[0] * on[0], r1=0.125 * rv[1] * on[1], r2=0.125 * rv[2] * on[2])
         hum = there[1] * (1 - go)
-        m["say"].set(reply=t - r, reply_out=sink, night=t - B["ask"], night_out=ss(117.25, 117.75), evening=t - B["evening"],
-                     white=g * wake * (own + (2.13 - own) * night + L.K("six", 0.42) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
+        m["say"].set(reply=t - r, reply_out=sink, night=t - B["answer"], night_out=ss(117.25, 117.75), evening=t - B["evening"],
+                     white=g * wake * (own + (L.K("say.night", 1.35) - own) * night + L.K("six", 0.42) * ss(B["evening"] - 0.25, B["evening"] + 0.25)),
                      bright=v * (1.0 + 0.25 * night), rim=v * wake * (1.0 + 0.12 * hum - 0.45 * night + 0.60 * late), edge=0.36 - 0.12 * hum - 0.10 * late)
         # --- the shelf ----------------------------------------------------------
         if self.k >= 1:
@@ -1918,10 +1925,10 @@ class NewLine:
         r = B["review"]
         y0 = B["year"][0]
         wipe = lambda t0: float(np.clip((t - t0) / 0.34, 0, 1))
-        # It thinks before it asks. (A year on it does not have to: it knows. Through the year it says nothing: that goes by on the deck.)
-        dots = [ss(r - 1.75 + 0.11 * i, r - 1.40 + 0.11 * i) * (1 - ss(r - 0.42 + 0.07 * i, r - 0.10 + 0.07 * i)) for i in range(3)]
+        # It thinks before it asks. (And so it is found a year on, as it comes back into the picture: a message is on its way.)
         a, b = B["remind"], B["booked"]
-        gone = wipe(y0 - 0.10)
+        dots = [(ss(r - 1.75 + 0.11 * i, r - 1.40 + 0.11 * i) * (1 - ss(r - 0.42 + 0.07 * i, r - 0.10 + 0.07 * i))) if t < 137.5 else 1 - ss(a - 0.26 + 0.07 * i, a + 0.04 + 0.07 * i) for i in range(3)]
+        gone = wipe(y0 + 1.90)                                     # (out of the picture from 136.7 to 138.8)
         now = dict(review=t - r, review_out=gone, year=t - a, year_out=0.0, ring=ss(a + 0.42, a + 0.66), labels=ss(a + 0.50, a + 0.74), tap=1.30 * ss(b, b + 0.36) if t >= b else -1.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
                       p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2])
         x0, _, w, _ = self.say2_area

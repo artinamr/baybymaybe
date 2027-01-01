@@ -214,8 +214,13 @@ def planks(name="planks", scale=0.42, dark=0.62):
     return m.done()
 
 
+@lru_cache(None)
 def isle():
-    """The round of the old deck that stays: by day the same boards, sanded back to clean oak. -> material, how far (0 to 1)"""
+    """
+    The round of the old deck that stays: by day the same boards, sanded back to clean oak. -> material, how far (0 to 1)
+    "dry": how far its shine is gone (the evening: with the low sun straight ahead, oiled oak and the floor were one
+    gold, and the round was only a ring drawn on it. Bare oak takes the light and stays brown).
+    """
     m = L.Mat("isleplanks")
     c, r, n = scan(m, "dark_wooden_planks", 0.42, 1.0)
     old = m.mix(0.62, c, (0.016, 0.0145, 0.0135))
@@ -225,7 +230,11 @@ def isle():
     k = m.node("ShaderNodeValue")
     k.outputs[0].default_value = 0.0
     new = m.mix(g, (0.37, 0.215, 0.104), (0.74, 0.505, 0.292))
-    m.bsdf(m.mix(k.outputs[0], old, new), m.mixf(k.outputs[0], m.ramp(r, 0.25, 0.8), m.ramp(r, 0.30, 0.52)), normal=n, coat=0.12, coat_rough=0.25)
+    d = m.node("ShaderNodeValue")
+    d.name, d.outputs[0].default_value = "dry", 0.0
+    wet = m.sub(1.0, d.outputs[0])
+    new = m.mix(d.outputs[0], new, m.mix(g, (0.20, 0.108, 0.048), (0.42, 0.262, 0.136)))
+    m.bsdf(m.mix(k.outputs[0], old, new), m.mixf(d.outputs[0], m.mixf(k.outputs[0], m.ramp(r, 0.25, 0.8), m.ramp(r, 0.30, 0.52)), 0.85), normal=n, coat=m.mul(wet, 0.12), coat_rough=0.25, spec=m.mul(wet, 0.5))
     return m.done(), k
 
 

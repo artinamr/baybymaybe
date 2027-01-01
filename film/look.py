@@ -67,6 +67,8 @@ def grade_at(t):
     if 33.0 < t < 41.4:
         # (The inbox's badge comes up to its lamp: it stays red. In the picture from 33.35 to 40.9 s.)
         g["red"] = ss(t, 33.0, 33.3) * (1 - ss(t, 40.9, 41.4))
+    if 96.0 < t < 149.0:
+        g["amber"] = ss(t, 96.0, 99.0) * (1 - ss(t, 146.0, 149.0))     # (Sam's tile: in the picture from 100.0 to 143.9 s)
     return g
 
 
@@ -297,7 +299,7 @@ def sun_at(t):
             return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), gold, e
     else:
         k = s5(t, 141.85, 151.85)            # (its edge is at the person's feet at 148.8, at their head as they press the lamp)
-        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k) * (1 - s5(t, 150.2, 152.9))      # (gone before the low one stands in the door: never two)
+        az, el, kel, e = lerp(50, 64, k), lerp(38, 24, k), lerp(4700, 3500, k), SUN_E * (1 - 0.27 * k) * (1 - s5(t, 150.0, 151.5))      # (it goes with the lamp, before the low one is in the door: never two)
     a, b = math.radians(az), math.radians(el)
     return _from((-math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))), sun_rgb(t), e
 

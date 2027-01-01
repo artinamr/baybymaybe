@@ -73,7 +73,11 @@ class Evening:
         g2 = oak.noise(1.0, 3, 0.65, vec=oak.scaled(P, (14.0, 420, 420)))
         pore = oak.mul(oak.ramp(g2, 0.0, 1.0, 0.56, 0.70), oak.ramp(ring, 1.0, 0.35, 0.0, 0.5))
         tone = oak.add(oak.add(oak.mul(late, L.K("oaklate", 0.42)), oak.mul(oak.ramp(g, 0.0, 1.0, 0.34, 0.66), 0.34)), oak.mul(pore, 0.30))
-        oak.bsdf(oak.mix(tone, (0.66, 0.455, 0.27), (0.27, 0.15, 0.07)), oak.add(oak.ramp(g, 0.30, 0.42), oak.mul(pore, 0.15)), normal=oak.bump(oak.sub(oak.mul(late, 0.3), pore), 0.25, 0.0004), coat=0.18, coat_rough=0.22)
+        self.dry = [v.id_data.nodes["dry"] for v in [M.isle()[1]]] + [oak.node("ShaderNodeValue")]      # (mats.isle: bare oak for the evening)
+        self.dry[1].outputs[0].default_value = 0.0
+        d = self.dry[1].outputs[0]
+        wet = oak.sub(1.0, d)
+        oak.bsdf(oak.mix(d, oak.mix(tone, (0.66, 0.455, 0.27), (0.27, 0.15, 0.07)), oak.mix(tone, (0.40, 0.26, 0.145), (0.16, 0.085, 0.038))), oak.mixf(d, oak.add(oak.ramp(g, 0.30, 0.42), oak.mul(pore, 0.15)), 0.85), spec=oak.mul(wet, 0.5), normal=oak.bump(oak.sub(oak.mul(late, 0.3), pore), 0.25, 0.0004), coat=oak.mul(wet, 0.18), coat_rough=0.22)
         oak = oak.done()
         add = lambda nme, me, at=(0, 0, 0), rot=None: self.put(nme, me, at, rot, c)
         # The top: a disc of oak with a soft edge, on a turned white column.
@@ -291,6 +295,8 @@ class Evening:
         a = BD.lid(t) if t > 110 else 0.0
         self.far.rotation_euler = (0, math.radians(a), math.radians(self.lap["turn"]))
         self.screen.outputs[0].default_value = L.K("screen", 3.0) * ss(a, 6.0, 40.0)
+        for n in self.dry:
+            n.outputs[0].default_value = L.K("oak.dry", 0.975) * ss(t, 150.2, 152.2)
         d = self.k = self.door(t)
         self.oc.hide_render = d <= 0
         w = ss(t, OPEN[0], OPEN[1] - 0.6)

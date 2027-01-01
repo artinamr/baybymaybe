@@ -177,11 +177,14 @@ key(106.8, (-18.27, -3.65, 4.37), (-13.67, 1.55, 4.57), 50)
 # (The bubble starts at 40% of the width: room for the words beside it on a 16:10 screen too.)
 key(108.6, (-11.42, -10.7, 4.35), (-11.42, 2.2, 4.72), 47)
 key(112.4, (-11.36, -10.4, 4.35), (-11.36, 2.2, 4.70), 46)
-# (One slow way down, a little ahead of the tray: her card in the dark; then the tray at the height of a hand, and with
-# the light they are there, in from the left. Then along with the job.)
-key(114.9, (-5.6, -4.6, 4.95), (-7.35, 0.4, 3.45), 45)
-key(116.1, (-5.45, -4.3, 4.6), (-7.32, 0.3, 3.32), 45)
-key(117.1, (-5.40, -3.2, 2.85), (-7.22, 0.1, 2.12), 46)
+# (Nearer, and there it waits: what is answered above, her card that asks below it, and under that the tray for what needs
+# a person, all in one picture. Then down with the tray, to the height of a hand, and with the light they are there, in from
+# the left. Then along with the job. The pins keep the film before and after this to the last digit what it was.)
+PIN[112.4] = (0.03365, 0.16318, 0, 0.03353, 0, -0.01117, -0.32203)
+pin(113.5, (-9.04247, -8.07499, 4.59626), (-9.71458, 1.49827, 4.22799), 45.47848, (3.336, 3.27724, 0.35482, 2.35212, -1.02355, -0.68765, -0.53365))
+key(114.75, (-6.85, -5.70, 4.30), (-8.35, 0.80, 4.08), 46)
+key(115.98, (-6.60, -5.45, 4.40), (-8.13, 0.75, 4.00), 46)
+pin(117.1, (-5.40, -3.2, 2.85), (-7.22, 0.1, 2.12), 46, (0, 0.88592, -0.51698, 0.08247, 0, -0.10733, 0.87452))
 key(118.4, (-5.45, -2.25, 2.47), (-7.13, 0.1, 2.05), 47)
 key(119.8, (-0.9, -7.6, 3.9), (-1.4, 1.8, 4.1), 52)
 # --- once --------------------------------------------------------------------------------------

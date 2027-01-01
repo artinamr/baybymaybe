@@ -33,6 +33,7 @@ SAY = dict(w=5.20, h=2.20, ppm=800)
 SAY2 = dict(w=3.30, h=1.66, ppm=900)
 YES = dict(x=-0.42, up=0.60, w=2.22, h=0.54)      # the one answer in it a year on: its middle (over the bubble's foot), how long and how high
 EVENING = ("Hi Nina, thanks for", "getting in touch.", "When could we come", "and measure up?")      # (Nina's tile stands under its point just then: newline._V)
+NIGHT, NIGHT_Z = ("Good question.", "A person will reply by 10am."), (0.67, 0.25)      # up from the text area's foot
 PILLS = [(-1.62, 1.46), (0.0, 1.46), (1.62, 1.46)]   # middle, width
 PILL_H = 0.47
 PILL_Z = 0.30                     # their middle, up from the text area's foot
@@ -274,16 +275,13 @@ def say():
         s.text(W / 2 + x, PILL_Z - Face(SEMI).cap * q / 2, t, q, SEMI, -0.016, "m")
     s.save("say-pills.png")
 
-    # 3:12am: a question it hands on.
+    # 3:12am: a question it hands on. Low in the bubble, and in the middle of it: that is the part of it in the picture then,
+    # over the card that asks. (Who asks what, and when, stands on the card.)
     s = Sheet(W, H, SAY["ppm"])
-    s.text(M, 1.925, "3:12am", 0.150, TMED, -0.005)
-    w = s.text(M, 1.52, "Aroha:", 0.245, SEMI, -0.018)
-    s.text(M + w + 0.075, 1.52, "Do I need council consent?", 0.245, REG, -0.014)
-    s.rule(M, W - M, 1.285, 0.005)
-    s.text(M, 0.80, "Good question.", sz, SEMI, -0.022)
-    s.text(M, 0.38, "A person will reply by 10am.", sz, SEMI, -0.022)
+    x = (W - s.width(NIGHT[1], sz, SEMI, -0.022)) / 2
+    for z, t in zip(NIGHT_Z, NIGHT):
+        s.text(x, z, t, sz, SEMI, -0.022)
     s.save("say-night.png")
-    soften(s, "say-night-soft.png")
 
     # 6:00pm, as the big clock has it: the day is done, and this one is answered in the very minute they stop. Set large: it is read from the far end of the hall.
     s = Sheet(W, H, SAY["ppm"])

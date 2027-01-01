@@ -378,3 +378,31 @@ state` says that B14 has ended:   `rollout.py again 5328 5383` (two numbers, not
 * **Labels under the pointer** at nine places with final pictures: right words, right things.
 * **The 32 moments for the 4K stills:** `film/stills.txt` (farm/film be96a72); to be sent when the film's pictures leave machines free: `<scratchpad>/send_stills.sh` (`MOST=20 farm.py send S1 32 "plan=film/stills.txt w=1920 ss=2 spp=48 plates=1 z=1 full=1 pack=1"`, then S2 with `door=32:33`).
 * The smudge behind the logo at 157.9 s was a stand-in picture (a neighbour's); to be looked at once more with cells 99, 101, 103.
+
+## 1 JANUARY, 20:00: WHAT THE FRESH PAIR OF EYES FOUND, AND WHAT WAS DONE ABOUT EACH
+
+A reviewer who had never seen the film looked at every finished second. Twelve findings; each was looked at in full size.
+
+| what | true? | what was done |
+|---|---|---|
+| The disc and the table top vanish in the sunset floor (152.5 to 157.5 s) | yes | `mats.isle`, `ev.oak`: value "dry" (0.975 from 150.2 to 152.2 s): bare oak, no shine. Brown again. |
+| The reply bubble is empty at 3:12 am (113.7 to 117 s) | yes, its answer stood above the picture | `camera.py`: new keys 113.5, 114.75, 115.98 (pins keep the film outside 113.27 to 117.42 to the last digit); `say-night.png` is two lines, low in the bubble; three thinking lights before it (113.92 to 114.9); the glow 1.35 (`say.night`) so that her card is the brightest; the tray moves 116.08 to 117.20 |
+| Trousers cut off in the very last picture | lies under the page's paper by then | nothing |
+| The second bubble's point ends on the tree's bough: the tree speaks | yes | `newline.bubble2`: `near` (the point 0.42 m further in) |
+| The same bubble is empty at 135.2 to 136.3 s | yes | its words and stars stay until it is out of the picture (`gone` = y0 + 1.90) |
+| A bare end wall (100 to 106.5, 132.2 to 142 s) | yes | `world.start_end`: tiles in their bed on it, and the two last rows on floor and long wall |
+| Cream on cream at 126.5 to 131 s | a little; four grades tried, none better | nothing |
+| Two suns at 151 to 152.4 s | yes | the hall's own sun goes with the lamp (150.0 to 151.5) |
+| A black disc at 91.3 to 92.5 s | an old picture; mended in the code since 164b94c | check when B22 is home |
+| Sam's edge is gold by night, orange by day | yes | `comp._amber` (a colourist's curve at developing time, 96 to 149 s): gold in both |
+| 7:38 PM and sunshine, 6:00 PM and sunset; other tiles not printed; a shaft over the clock | a story's licence | nothing |
+
+**Drawn again for this (order B23):** 5984 to 6397, 6794 to 7094, 7832 to 8573, 8998 to 9504. Everything else stays. At the borders old and new are 0.1 to 0.5 of 255 apart (measured, `same2.sh`).
+
+**The queue was put in another order:** B22 (run 53100401819) draws the storm first and everything still missing but the year (8162 to 8519), which waits for the mended hall in B23. B21 was taken back after seven minutes.
+
+**Proof that old and new code give the same pictures** where nothing was changed: twelve moments drawn small by both, light apart 0.01 to 0.18 of 255 (`same.sh`, `samecmp.py`).
+
+**The page:** the last shot's sky is clean (the veil's edges are open there: `--st-wide`), story/film fd8ecee. E07 complete; `player/look2` has 57 real cells with both halves and the ending.
+
+**Still to do for the new night shot:** `film.meta.json`, moves for 6794 to 7094, the rest 6973 to 6950, the phone's `WHOLE` and `FOCUS`, the card at the lower left over the new frame.
