@@ -23,7 +23,7 @@ import mats as M
 import newline as NL
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ON = 98.6                   # it stands there from here on (first in the picture at 99.6)
+ON = L.K("tree.on", 98.6)   # it stands there from here on (first in the picture at 99.6). Its shade came over the wall from one picture to the next: see tools/fadein.py
 TEXD = os.path.join(HERE, "..", "assets", "models", "jacaranda_tree", "textures")
 FLOOR = NL.FLOOR
 BED_R, BED_H = 1.36, 0.17   # the round bed it stands in, until Sam's deck is built round it (deck.py): outer radius, height over the floor
