@@ -73,7 +73,7 @@ export const early: { reel: Begun | null } = { reel: null };
 type Handler = (v?: unknown) => void;
 const handlers = new Map<string, Set<Handler>>();
 
-/** Discrete events between the page and the film ("ready", "near" the door's button, "start", "playing", "sound", "chapter", "count"). */
+/** Discrete events between the page and the film ("ready", "near" the door's button, "start", "in": the way in is over, "playing", "sound", "chapter", "count"). */
 export const events = {
   on(type: string, fn: Handler): () => void {
     let s = handlers.get(type);

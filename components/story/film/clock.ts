@@ -34,6 +34,8 @@ const THERE = 100;
 
 /** The page's controls. What a finger does on one of them is between the two of them. */
 const CONTROL = "a, button, input, .st-prog";
+/** What scrolls by itself while the wheel is over it: a message that is longer than its field. */
+const SCROLLS = (e: HTMLElement) => e instanceof HTMLTextAreaElement && e.scrollHeight > e.clientHeight + 1;
 /** What lies past the film; and the ways back to the top of the page that the foot of it offers (SiteFooter, Signature). */
 const PAST = ".st-end, #transcript, .site-foot";
 const TOP = ".sf-bar-top, .sf-sig-mark";
@@ -156,7 +158,7 @@ export class Clock {
   /** Behind the door: what scrolls the page, made and held. (It measures the whole page: not in the click that starts the film.) */
   prepare() {
     if (this.lenis) return;
-    const lenis = (this.lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false }));
+    const lenis = (this.lenis = new Lenis({ lerp: 0.09, wheelMultiplier: 0.85, smoothWheel: true, syncTouch: false, autoRaf: false, prevent: SCROLLS }));
     lenis.stop();
     this.measure();
     this.bare = matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -496,7 +498,8 @@ export class Clock {
       this.carried = false;
       leapt = true;
     }
-    if (this.settles && !this.halted && lenis && film.started && !this.gliding && this.goal === null && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > SOON && this.P < FILM_LEN - 0.02) {
+    // (Never for a reader who asked for less motion: where they leave it, it stands.)
+    if (this.settles && !film.reduced && !this.halted && lenis && film.started && !this.gliding && this.goal === null && !this.touching && !this.gripped && !this.drag?.moved && now - this.lastInput > SOON && this.P < FILM_LEN - 0.02) {
       // At rest (and nothing holds the picture): settle on the nearest composed frame, biased the way you were going.
       // (Sooner on the open hands: there it is waited for that nobody does anything any more.)
       const v = Math.abs(lenis.velocity ?? 0);

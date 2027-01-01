@@ -77,6 +77,15 @@ What comes in which order: the words and one still picture (the page's
 largest, about 60 KB), then the film's first piece, then every eighth
 picture of the lamp (it answers from here), every fourth, and the rest.
 
+**The lamp, the wheel and the person are always whole.** In a window wider than
+the picture it keeps its full height and stands at the right; its left edge is
+dark, and comes out of the black the words stand on. On a phone it stands above
+the words, as tall as they leave it room (`--box` and `--said` in `story.css`),
+with the shoes right over the first line. On the way in it grows to what the
+film is seen at (`picture.ts` `frameUp`, `player.ts` `stands`). The still that is
+there before it is cut by CSS with the same sum, to the pixel: change one and
+`film-units.mjs` says so.
+
 ## The route (thirteen chapters)
 
 Chapter IDs are stable (the clock, the score and the overlay refer to them).
@@ -488,6 +497,10 @@ Rules it keeps:
   piece that is wanted has been missing for twenty seconds, without a byte, is it given
   up. So long the start screen, too, asks for the film's description, unless the answer is
   that there is none. (`film-faults.mjs`.)
+- **A line that goes away doesn't hold the film.** All but standing for want of pictures
+  for two and a half seconds, it goes on over the small ones (they came at the start) at
+  six tenths of its pace, and says "Waiting for your connection"; the real ones take over
+  as they come (`player.ts` `SPARSE`, `PARCHED`, `waits`).
 - **What happens while nobody looks ends nothing** (`seen.ts`). A page is opened behind
   another one, or a phone locks while it loads: nothing is drawn then, timers hardly run,
   and the line goes. So patience is counted only while the page is seen; and whatever came
@@ -603,6 +616,16 @@ and End to the ends, and it says the chapter and the time. What is out of sight
 (the bar behind the start screen, under the last picture and the paper; the page
 behind the start screen) is out of the keys' reach too; under the hand or the
 keys that have brought the film to its end, the bar stays. (`story.mjs` 4, 5.)
+
+**An address may name a place**: the form, the words, one chapter of them or a
+source (`/story/#contact`, `#transcript`, `#st-chapter-inbox`). Then the page opens
+as one that is read, there, before its first picture (`lost.ts`, its first lines);
+Start still plays the film. A link within the page remembers where it was pressed,
+and the browser's Back goes there again (`StoryFilm.tsx` `aside`).
+
+**In a low window** (a phone held sideways, a laptop's half) the words have the left
+half down to the foot and the bar the right half: neither lies on the other, down to
+219 pixels; lower still, only the titles are left (`story.css`, "max-height: 360px").
 
 The film must make sense with sound off. The full words and scene
 descriptions are server-rendered in `Transcript.tsx`, in the order they

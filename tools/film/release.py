@@ -164,10 +164,14 @@ def bring(tag, name, to, tries=4):
     """One pack of the release."""
     for k in range(tries):
         (to / name).unlink(missing_ok=True)
-        r = subprocess.run(["gh", "release", "download", tag, "--pattern", name, "--dir", str(to)], capture_output=True, text=True)
-        if r.returncode == 0 and (to / name).is_file():
-            return to / name
-        print(f"  {name}: {(r.stderr or 'nothing came').strip().splitlines()[-1]}" + (", once more" if k + 1 < tries else ""), flush=True)
+        try:
+            r = subprocess.run(["gh", "release", "download", tag, "--pattern", name, "--dir", str(to)], capture_output=True, text=True, timeout=300)
+            if r.returncode == 0 and (to / name).is_file():
+                return to / name
+            why = (r.stderr.strip() or "nothing came").splitlines()[-1]
+        except subprocess.TimeoutExpired:
+            why = "not here after five minutes"
+        print(f"  {name}: {why}" + (", once more" if k + 1 < tries else ""), flush=True)
         if k + 1 < tries:
             time.sleep(5 * 3**k)
     stop(f"the release {tag} doesn't give {name}: nothing is published")

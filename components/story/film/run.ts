@@ -32,8 +32,8 @@ const FRESH = 5;
 /** Which of the times the page was put away has been forgiven a failure already. */
 let forgiven = 0;
 
-/** Runs the film in `stage`; returns what puts everything away again. `anew`: does that, and runs it once more. */
-export function run(stage: HTMLElement, anew: () => void): () => void {
+/** Runs the film in `stage`; returns what puts everything away again (true: to run it once more). `anew`: does both. */
+export function run(stage: HTMLElement, anew: () => void): (again?: boolean) => void {
   /** Made anew in the middle of the film, it goes on from where the reader was. */
   const from = film.started && film.P > 0 ? film.P : null;
   // (What stood there last, until this one has a picture of its own.)
@@ -66,11 +66,14 @@ export function run(stage: HTMLElement, anew: () => void): () => void {
   const heavy = [() => clock.prepare(), () => void dom.update(0, tally, hand)];
   /** So many frames after the way in is over, the bar comes up (not in the same one: that has enough to do). */
   let bar = 0;
+  /** It has to do without its footage, and the page says so. */
+  let slow = false;
   const root = document.documentElement;
 
+  const hall = document.querySelector<HTMLElement>(".st-still");
   const size = () => {
     dpr = window.devicePixelRatio || 1;
-    player?.size(stage.clientWidth, stage.clientHeight, dpr);
+    player?.size(stage.clientWidth, stage.clientHeight, dpr, hall?.clientHeight);
   };
   // (Called between the page's layout and its painting: a canvas that was just given a new size, and so
   // emptied, is drawn again before anyone can see it.)
@@ -195,11 +198,18 @@ export function run(stage: HTMLElement, anew: () => void): () => void {
       if (way === null) requestAnimationFrame(() => (film.reduced ? clock.jump(RESTS[1]) : clock.goto(RESTS[1])));
     }
     root.toggleAttribute("data-st-in", way !== null);
+    if (way === null) events.emit("in");
     if (!HUD) root.setAttribute("data-st-clean", "");
     if (film.sound && audio.ctx) {
       audible(true);
       cmd.sound(true);
     }
+  };
+
+  /** The way in is over: there is a bar, and all that lies past the film may be gone to. */
+  const arrived = () => {
+    root.removeAttribute("data-st-in");
+    events.emit("in");
   };
 
   const frame = (now: number) => {
@@ -241,7 +251,7 @@ export function run(stage: HTMLElement, anew: () => void): () => void {
       way = null;
       bar = 4;
     }
-    if (bar && !--bar) root.removeAttribute("data-st-in");
+    if (bar && !--bar) arrived();
     clock.reading = dom.reading;
     clock.update(dt, now);
     awake(clock.itself);
@@ -255,6 +265,7 @@ export function run(stage: HTMLElement, anew: () => void): () => void {
       stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
       root.toggleAttribute("data-st-hint", stood > HINT);
     }
+    if (player.waits !== slow) root.toggleAttribute("data-st-slow", (slow = player.waits));
     tally.hover = hand.free ? player.under(hand) : null;
     tally.t = player.t;
     tally.paper = player.paper;
@@ -402,7 +413,7 @@ export function run(stage: HTMLElement, anew: () => void): () => void {
     .catch(fail);
   raf = requestAnimationFrame(frame);
 
-  return () => {
+  return (again = false) => {
     stop.abort();
     cancelAnimationFrame(raf);
     watch.disconnect();
@@ -416,8 +427,8 @@ export function run(stage: HTMLElement, anew: () => void): () => void {
     player?.close();
     canvas.remove();
     until?.remove();
-    root.removeAttribute("data-st-in");
-    root.removeAttribute("data-st-hint");
+    dom.clear(again);
+    for (const a of ["in", "hint", "slow"]) root.removeAttribute(`data-st-${a}`);
     delete (window as unknown as { __story?: object }).__story;
   };
 }

@@ -282,10 +282,12 @@ export class Projector {
     return s.w < this.pic.wide(this.shelf.stream);
   }
 
+  /** The nearest picture that is here, and can be had finer (-1: none). `missing` has come by it. */
+  private poor = -1;
   /** The cheapest picture that is neither here nor coming; or else one that can be had finer (-1: all that fit are here). */
   private missing(): number {
     const last = this.shelf.frames - 1;
-    let poor = -1;
+    this.poor = -1;
     const s = this.dir < 0 ? -1 : 1;
     let a = s > 0 ? Math.floor(this.x) : Math.ceil(this.x);
     let b = a - s;
@@ -303,12 +305,12 @@ export class Projector {
       }
       n--;
       const here = this.held.get(f);
-      if (here && (poor >= 0 || !this.coarse(here))) continue;
+      if (here && (this.poor >= 0 || !this.coarse(here))) continue;
       if (this.landing.has(f) || this.inside.includes(f)) continue;
       if (!here) return f;
-      poor = f;
+      this.poor = f;
     }
-    return poor;
+    return this.poor;
   }
 
   /** The next key frame on the way, when there is no time for the ones between. */
@@ -328,6 +330,12 @@ export class Projector {
   private next(): number {
     if (this.leap) return this.stone();
     const m = this.missing();
+    const f = this.towards(m);
+    // (What is missing lies behind the film, and too far back for now: what is here, and could be finer, doesn't wait for it.)
+    return f < 0 && this.poor >= 0 && this.poor !== m ? this.towards(this.poor) : f;
+  }
+  /** ...on the way to this one. */
+  private towards(m: number): number {
     if (m < 0) return -1;
     const gop = this.shelf.stream.gop;
     const key = m - (m % gop);

@@ -7,10 +7,17 @@
  *
  * It lies in the page itself, before all else, for it has to work when nothing else does. `lost`: one didn't come. `still`:
  * how many are on their way; `quiet`: seconds, while the page was seen, in which not one of them has come.
+ *
+ * (And its first two lines say, before the first picture of the page, whether this browser can take the film apart: if not it
+ * plays a plain video, which covers the window (story.css, `.st-still`). And whether the address names a place past the door, the
+ * form or some of the words: then the page opens as one that is read, and stands there from the start.)
  */
 export const LOST = `(function(d,w){
+"VideoDecoder"in w||d.documentElement.setAttribute("data-st-tape","");
+var reads=/^#(contact|transcript|st-)/.test(location.hash);
+if(reads)d.documentElement.setAttribute("data-st","read");
 var away=d.hidden,lost=0,still=0,quiet=0,asks=0,beat=setInterval(look,1000);
-function here(){return d.querySelector(".st-film")||/read|nofilm/.test(d.documentElement.getAttribute("data-st"))}
+function here(){return d.querySelector(".st-film")||!reads&&/read|nofilm/.test(d.documentElement.getAttribute("data-st"))}
 function look(){
 if(here())return clearInterval(beat);
 if(d.hidden){away=true;quiet=0;return}

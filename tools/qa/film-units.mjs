@@ -649,4 +649,22 @@ if (doc) {
   ok(spare[0][0] >= 0, `every card stands long enough to be read as it plays by itself (0.8 s and 0.28 s a word); the closest: ${spare[0][1]}`);
   for (const [, m] of spare.filter((r) => r[0] < 0).slice(1)) console.log(`  also short: ${m}`);
 }
+/* ---- the start screen's still and its live picture ---- */
+{
+  // The one is cut by story.css, the other by film/picture.ts (`frameUp`): a hair apart, and the hall twitches as the one goes over into the other.
+  const css = readFileSync(fileURLToPath(new URL("app/story/story.css", root)), "utf8");
+  const give = Number(/^\s*give: ([\d.]+)/m.exec(readFileSync(fileURLToPath(new URL("components/story/film/picture.ts", root)), "utf8"))[1]);
+  const all = (re) => [...css.matchAll(re)].map((m) => Number(m[1]));
+  const full = 1 / (1 - 2.2 * give);
+  const off = (list, want, n) => (list.length === n ? Math.max(...list.map((v) => Math.abs(v - want))) : Infinity);
+  // (In parts of the picture's width: it stands up to 2600 px wide.)
+  const worst = Math.max(
+    off(all(/--w: ([\d.]+)(?:vh|cqh);/g), (100 * full * 16) / 9, 2) / 178,
+    off(all(/--w: max\(([\d.]+)cqw, [\d.]+cqh\)/g), 100 * full, 1) / 100,
+    off(all(/--w: max\([\d.]+cqw, ([\d.]+)cqh\)/g), (100 * full * 16) / 9, 1) / 178,
+    off(all(/var\(--[wh]\) \* (0\.99\d+)/g), 1 - 1.05 * give, 4),
+    off(all(/var\(--[wh]\) \* -(0\.00\d+)/g), 1.05 * give, 4),
+  );
+  ok(worst * 2600 < 0.3, `the start screen's still lies on its live picture: at most ${(worst * 2600).toFixed(2)} px apart in the largest window`);
+}
 process.exit(fails ? 1 : 0);

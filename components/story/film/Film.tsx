@@ -7,10 +7,10 @@ import { run } from "./run";
 export default function Film() {
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let end = () => {};
+    let end: ReturnType<typeof run> = () => {};
     // (It can ask to be made anew.)
     const make = () => {
-      end();
+      end(true);
       end = run(stage.current!, make);
     };
     make();
