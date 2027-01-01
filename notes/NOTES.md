@@ -123,6 +123,13 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+## 1 JANUARY, 16:20: THE TREE'S SHADE AT 98.6 s (K1)
+The tree is in the hall from 98.6 s on, outside the picture; the shaded wall turned up to 6 of 255 darker from one picture to the
+next (5915 | 5916). Found by the new `tools/blinks.py` (light that jumps on a surface; the whole film as far as it was home has been
+read with it: nothing else). Mended by K1: 5916 to 5975 drawn once more without the tree (`try=tree.on:99.7`), then
+`farm.py get K1` and `python tools/fadein.py C:/Nerodyn/story-film/farm/K1 5916 5975` (lays the two over each other, more and more of the
+one with the tree; the old plates go to final/old/fadein: keep them until the film is packed). Afterwards `blinks.py 5890 6000`.
+
 ## 1 JANUARY, 16:15: ONE LIGHT IN THE STORM (to be drawn again: 5328 to 5382, WHEN B14 HAS ENDED)
 The light that finds the person in the eye of the storm (look.py `eye.key`) was hidden behind the lamp that is drawn up
 right through it: it came from one picture to the next at 89.717 s (5382 | 5383). Mended (the lamp neither shades it nor
