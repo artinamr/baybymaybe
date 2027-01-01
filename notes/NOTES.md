@@ -493,3 +493,10 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - `tools/film/release.py` tried with the trial film (packed, unpacked into a copy of the site, a damaged file found): works with stills in two sizes.
   `last.sh weigh` no longer counts the preview film that lies in this computer's `public/story/film` (384 MB).
 - GitHub takes 12 s to hand over today's site (88 MB): ten times that stays far under its ten minutes.
+
+## 2 JANUARY, 01:00: K2 AND V5 HOME, E08 PACKED, A PROPER OPENING FOR THE EVENING TABLE
+
+- **K2** blended into 5916 to 5975 (nothing jumps there any more but the phone's page opening at 99.6), on the release again (`farm.py home`). **v5** home and laid over: 9,840 moves, all final.
+- **E08** (34 cells, packing settings as they stay): all home, 1.26 / 1.46 / 0.97 / 1.65 / 0.84 / 0.58 MB a cell (hevc, h264, av1, hevc-1440, h264-720, av1-720): about 740 MB for 104 such cells, the storm comes on top. Trial film `player/look4` (34 final cells, the others from look3), served at 3156: looked at on the page at 1536 x 730, crisp.
+- **The evening table came up through solid floor** (96.2 s: the wood was there from one picture to the next). Now the floor opens like a shutter, porcelain well under it, and draws in round the foot: `evening.py` `open_floor`, `cut_floor` (the tiles' and their bed's finish is transparent inside the circle, only from 94.9 to 97.4 s; called from `look.py` after `M.shed`). 5694 to 5843 are drawn again: **B24** (run 53134677691, 11 jobs). The moves were left: in the opening they say "floor", and nobody can see that.
+- Cells 62 and 63 are therefore among those still to be packed (they were not in E08 anyway).
