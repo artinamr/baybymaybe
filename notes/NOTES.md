@@ -451,3 +451,21 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
   Over the 57 cells packed with the old settings the new floor would have added 3%. Whole film reckoned: about 730 MB and some 50 for the storm,
   with the plain video, the stills and the site about 930 MB. TO WEIGH when it is packed (`save/last.sh weigh`): over 950, leave `hevc-1440` at 28.5 or out.
 - **`C:/Nerodyn/story-film/save/last.sh <step>`** has the last steps in one place: need, plan, send, get, tapeplan, tapeget, door, join, weigh, serve, pack.
+
+## 1 JANUARY, 22:30: THE START SCREEN SHOWS SOONER AND HOLDS NOTHING UP; THE WAY FOR HOME-MADE PICTURES PROVED
+
+- Three things found with a trace of all of the browser's processes (`mended/loadtrace.mjs`, `mended/lampab.mjs` = old and new in turns in a fresh
+  browser each time), all mended on story/film:
+  1. `picture.ts` `learn`: pixels were read back from the first of the lamp's pictures just when the card had most to do (half a second of waiting). The
+     start screen's stream is coded like the film's, and comes the same way: what the film's first picture has told holds for it too (`ways`, by codec,
+     size and format).
+  2. `run.ts` `shown`: the page is on the screen once before the card is woken for the film (at most 0.4 s). In a freshly opened browser the longest
+     block fell from 0.6 to 0.3 s; the lamp answers as soon as before.
+  3. `story.css` `.st-ghost`: the copy of the large last words that is rehearsed behind the start screen was counted as the page's largest thing (LCP 1.5
+     to 3.7 s instead of 0.3 to 0.9). It is painted at opacity 0 now and lifted to 0.004 by an animation, which the browser doesn't count.
+  Together, cold: blocking 1.07 -> 0.39 s, the title counted at 0.9 s. Lighthouse desktop before: 72 points.
+- **film-faults has to be run on a film with the plain video** (3150, the preview), or seven of its parts fail for want of it. film-clock needs no browser.
+- **X2 is home and right**: cell 64 came out of `fade.zip` on the private release, all six streams and both stills; drawn and packed looked at side by side.
+- v6 (moves of the night shot, 6790 to 7099) is home and laid over the old ones (v5's other stretches are still being reckoned; v6 need not be laid over
+  again, v5 holds none of its pictures).
+
