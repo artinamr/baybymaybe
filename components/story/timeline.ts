@@ -98,7 +98,7 @@ export const CARDS: Card[] = [
   { id: "new-followup", part: "main", in: 23.97, out: 24.48, ground: 0.12 },
   { id: "new-followup", part: "beat", in: 25.28, out: 25.63, ground: 0.12 },
   // (Gone, its last third of a second too, before the line comes up behind it.)
-  { id: "new-you", part: "main", in: 26.28, out: 27.03, ground: 0.26 },
+  { id: "new-you", part: "main", in: 26.28, out: 27.03, ground: 0.36 },
 ];
 
 /** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */
