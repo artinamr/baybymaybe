@@ -5,6 +5,7 @@ Can the words be read? Their contrast against what lies right behind them, pictu
 """
 import glob
 import os
+import re
 import sys
 
 import numpy as np
@@ -43,12 +44,26 @@ def lum(a):
     return a @ (0.2126, 0.7152, 0.0722)
 
 
+def grounds():
+    """How strong the page's own ground behind each card is (components/story/timeline.ts of the player's branch)."""
+    f = r"C:\Nerodyn\wt\story\components\story\timeline.ts"
+    t = open(f, encoding="utf-8").read() if os.path.exists(f) else ""
+    g = re.search(r"GROUND = ([\d.]+)", t)
+    own = {(a, b): float(k) for a, b, k in re.findall(r'id: "([\w-]+)", part: "(\w+)"[^}\n]*?ground: ([\d.]+)', t)}
+    return own, float(g[1]) if g else 0.25
+
+
+OWN, ELSE = grounds()
+
+
 def behind(im, t):
-    """The picture with the page's shade and without the words."""
+    """The picture with the page's ground (app/story/story.css, .st-ground) and without the words."""
     y, x = np.mgrid[0:H, 0:W].astype(np.float32)
-    low = any((c[0], c[1]) in K.LOW for c in K.on(t))
-    r = np.hypot((x - 0.05 * W) / (0.50 * W), (y - (0.74 if low else 0.26) * H) / (0.52 * H))
-    a = np.interp(r, [0, .42, .66, .86, 1], [.5, .46, .30, .10, 0])[..., None]
+    on = [(c[0], c[1]) for c in K.on(t)]
+    low = any(c in K.LOW for c in on)
+    k = max([OWN.get(c, ELSE) for c in on] or [0])
+    r = np.hypot((x - 0.05 * W) / (0.48 * W), (y - (0.78 if low else 0.26) * H) / (0.54 * H))
+    a = k * np.interp(r, [.42, .52, .60, .68, .76, .84, .92, 1], [1, .97, .87, .71, .51, .30, .11, 0])[..., None]
     bg = np.array([240, 239, 236] if K.light(t) else [5, 5, 7], np.float32)
     im = im.convert("RGB").resize((W, H), Image.LANCZOS)
     return Image.fromarray(np.uint8(np.asarray(im, np.float32) * (1 - a) + bg * a))
