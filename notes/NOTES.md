@@ -123,6 +123,13 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+## 1 JANUARY, 17:20: THE HEAP'S NAMES DEALT ANEW TOO (B20, G2 IN PLACE OF B18, G1)
+Where Sam's card comes to rest (64 to 69 s) Priya, Zoe, Ollie and Ravi could each be read two or three times, side by side and large. `python tools/deal.py heap`
+deals them from all 64 prints (`film/data/dealt_heap.npz`, read by `lost.py` `dealt`/`names`): from picture 3465 to 4163 58 tiles of the drifts and 51 of the heap have
+another name; of names 20 points or taller none is read twice, where it was up to 3 times. Who shows a letter at 3465, at 4163|4164 or anywhere in 3666 to 3807 keeps
+theirs, so those finished pictures stay. 3853 to 4163 were set aside (`rollout.py again`) and are drawn again in B20, with all that B18 was to draw (B18 was stopped
+before it had begun). The lamp's surfaces hold the prints too, so G1 was stopped as well: G2 draws the night's 21 with the new names.
+
 ## 1 JANUARY, 17:00: THE STORM'S NAMES DEALT ANEW (B19 draws 5288 to 5779; B14 stopped; nothing else to draw again in the storm)
 At 89.6 s "Noah" stood in the picture six times. The heaps have 32 prints among 55,527 tiles; where 160 names can be read at once one came up to eleven
 times. There are 64 prints. `tools/deal.py` (one minute, no Blender) deals them so that none is read twice at once as far as 64 names can do it (most: 4 in one
