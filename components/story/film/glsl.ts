@@ -676,6 +676,7 @@ uniform float uStill; // the nearness that stays where it is
 uniform vec4 uLamp;   // where (in the window, 0..1), how strong, the canvas's shape
 uniform float uHush;  // how far its light keeps off the words (their ground: story.css, .st-ground)
 uniform vec4 uPaper;  // colour, how much
+uniform float uEdge;  // over how much of its width the picture comes out of the black at its left (0: the window ends before it)
 uniform vec4 uNoise;  // its offset; grain; dither
 out vec4 o;
 
@@ -761,6 +762,7 @@ ${lit ? "    // (Something of the simple light stays under the true one: so it i
     a += more * (1.0 - exp(-much)) / much;
   }
 
+  if (uEdge > 0.0) a = mix(vec3(5.0, 5.0, 7.0) / 255.0, a, smoothstep(0.0, uEdge, s.x));
   a = mix(a, uPaper.rgb, uPaper.a);
   // Grain (it sits in the shadows and the middle), then the dither.
   vec2 z = gl_FragCoord.xy + uNoise.xy;

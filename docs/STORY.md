@@ -77,6 +77,15 @@ What comes in which order: the words and one still picture (the page's
 largest, about 60 KB), then the film's first piece, then every eighth
 picture of the lamp (it answers from here), every fourth, and the rest.
 
+**The lamp, the wheel and the person are always whole.** In a window wider than
+the picture it keeps its full height and stands at the right; its left edge is
+dark, and comes out of the black the words stand on. On a phone it stands above
+the words, as tall as they leave it room (`--box` and `--said` in `story.css`),
+with the shoes right over the first line. On the way in it grows to what the
+film is seen at (`picture.ts` `frameUp`, `player.ts` `stands`). The still that is
+there before it is cut by CSS with the same sum, to the pixel: change one and
+`film-units.mjs` says so.
+
 ## The route (thirteen chapters)
 
 Chapter IDs are stable (the clock, the score and the overlay refer to them).
@@ -172,6 +181,16 @@ pictures changed are made again. `python tools/film/encode.py --help` has the
 rest. The page needs no rebuild for a new film, only the new files (how they get
 to the live site: "Publishing it", below).
 
+**What in the pictures comes from outside**, all of it CC0 (public domain): scans of
+eight surfaces from Poly Haven (`concrete_layers_02`, `concrete_floor_worn_001`,
+`metal_plate`, `metal_plate_02`, `brown_leather`, `dark_wooden_planks`,
+`plastered_wall_04`, `japanese_cedar_planks`); the wood of the tree (Poly Haven's
+`jacaranda_tree`, turned and pruned; its blossom is ours); the evening sky beyond the
+great door (Poly Haven's `flamingo_pan`, its birds taken out); and the body the figure is
+built on (MakeHuman's base). The hall, the machines, both lines, the clothes, the storm
+and the island were modelled, cut and simulated for this film. No picture in it was made
+by an image generator. Where every sound comes from: docs/STORY-SOUND.md.
+
 **From the plates, stretch by stretch.** The final pictures are kept as plates:
 sixteen bits, logarithmic, the grade not yet on them (`00600.jxl`, a sixtieth
 of a second to a number; `n04000.jxl`, milliseconds before the film; the depth
@@ -250,6 +269,21 @@ a cell the worst quarter of its pictures). Where that is under 0.89 the cell is 
 finer, by as much as it seems to need, and once more if that wasn't enough. On
 finished pictures the great tree falls under it; the board, the white hall and the night
 don't. The encoder says which cells it was, and where least is left (`--floor`).
+
+**The print.** What a reader looks at are the names on the cards, and an encoder
+gives them less than the bare wall beside them: black strokes on white make a block
+busy. So the print is looked at by itself (`reading.py`: thin dark strokes on ground
+that is bright and even; of a picture the worst tenth of its blocks, of a cell the
+worst quarter of its pictures). Where less than 0.935 of it is left, the blocks it
+stands in, and no others, are made finer, by up to eight steps (`--reads`; AV1's
+encoder takes no regions, there the cell gets up to three steps finer). On the crowd
+before the phone, where the camera is at its fastest, 17% more bytes bring the names
+back.
+
+**No beat.** Each picture leans on the one before it, a little of a wall's faint
+lines is lost at every step, and the next key frame brings all of them back at once:
+the film seemed to breathe, two and a half times a second. So every eighth picture is
+made finer than the others, and they lean on that one (`finer`).
 
 **A coded frame** is 1920 by 1152: the picture on top, and under it the depth
 picture, a quarter of its width, cut into four strips side by side. Its light is
@@ -461,7 +495,22 @@ Rules it keeps:
   brings that to where the reader is. The plain video is asked for as long as it takes:
   past the end of what is there the small pictures carry the film on, and only when the
   piece that is wanted has been missing for twenty seconds, without a byte, is it given
-  up. (`film-faults.mjs`.)
+  up. So long the start screen, too, asks for the film's description, unless the answer is
+  that there is none. (`film-faults.mjs`.)
+- **A line that goes away doesn't hold the film.** All but standing for want of pictures
+  for two and a half seconds, it goes on over the small ones (they came at the start) at
+  six tenths of its pace, and says "Waiting for your connection"; the real ones take over
+  as they come (`player.ts` `SPARSE`, `PARCHED`, `waits`).
+- **What happens while nobody looks ends nothing** (`seen.ts`). A page is opened behind
+  another one, or a phone locks while it loads: nothing is drawn then, timers hardly run,
+  and the line goes. So patience is counted only while the page is seen; and whatever came
+  to nothing meanwhile, or still hangs on a line that has died, is asked for anew the moment
+  somebody looks, as if it never had been. A script that was lost no browser asks for again:
+  then the page is loaded anew, as soon as a request gets through (`lost.ts`; it lies in the
+  page itself, for it has to work when nothing else does). And where something broke for good
+  (a decoder, the card), the film doesn't make do with less: all of it is made anew, once,
+  and goes on where it was (`run.ts` `fail`). Only what fails before the reader's eyes may
+  end in the page's apology. (`film-faults.mjs behind`, `pocket`, `silent`, `gap`, `broke`.)
 - **On a phone.** With the sound on, the page says that it is meant to be heard
   (`store.ts` `audible`): or an iPhone whose ring switch is off plays none of it, and the
   button says it is on. Sound off, or the page left, it takes that back. While the film goes
@@ -498,8 +547,11 @@ written down in `docs/STORY-SOUND.md`; to move an event, move it in
   On a phone held upright the picture has the
   upper two thirds and the words stand under it; it shows two fifths of the
   picture's width, and more of it, standing less tall, while there are words
-  in the picture itself to be read whole (the board, the phone's headline:
-  `script.ts` `WHOLE`, `reel.ts` `width`, `player.ts` `stands`). The turn's answer stands low
+  in the picture itself to be read whole (the board, the phone's headline, the
+  reply, the owner with the question they answer: `script.ts` `WHOLE`,
+  `reel.ts` `width`, `player.ts` `stands`). Which two fifths is the film's own
+  word (`focus`, from the studio's `tools/meta.py`, `FOCUS`): whoever moves the
+  camera or a sign there looks at the whole film once more as a phone sees it. The turn's answer stands low
   instead, one half on each side of the person who has let go, and "What it
   can't answer" at the lower left, where the names go by above. Ink where the
   picture is light, paper white where it is dark (`timeline.ts` `lightAt`).
@@ -568,6 +620,16 @@ and End to the ends, and it says the chapter and the time. What is out of sight
 behind the start screen) is out of the keys' reach too; under the hand or the
 keys that have brought the film to its end, the bar stays. (`story.mjs` 4, 5.)
 
+**An address may name a place**: the form, the words, one chapter of them or a
+source (`/story/#contact`, `#transcript`, `#st-chapter-inbox`). Then the page opens
+as one that is read, there, before its first picture (`lost.ts`, its first lines);
+Start still plays the film. A link within the page remembers where it was pressed,
+and the browser's Back goes there again (`StoryFilm.tsx` `aside`).
+
+**In a low window** (a phone held sideways, a laptop's half) the words have the left
+half down to the foot and the bar the right half: neither lies on the other, down to
+219 pixels; lower still, only the titles are left (`story.css`, "max-height: 360px").
+
 The film must make sense with sound off. The full words and scene
 descriptions are server-rendered in `Transcript.tsx`, in the order they
 appear in the film. Reduced motion and unavailable WebGL still reach the
@@ -634,8 +696,8 @@ pace, and fails if one falls short).
 - `node tools/qa/film-clock.mjs` (no browser): the scroll against a pretended page:
   the wheel, a finger, the keys, the window changing its size, slow machines.
 - `node tools/qa/film-faults.mjs [<base>] [part,...]`: what can go wrong: the line,
-  the decoder, the graphics card, a script that doesn't come; off to another page
-  and back (`back`: serve it with `--keep`).
+  the decoder, the graphics card, a script that doesn't come; all of that while
+  nobody sees the page; off to another page and back (`back`: serve it with `--keep`).
 - `node tools/qa/film-sound.mjs [--how played|pace|fast|stops|back|jumps]
   [--from s] [--to s] [--wav file]`: the score.
 - `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real

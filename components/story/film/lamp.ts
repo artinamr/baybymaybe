@@ -1,3 +1,4 @@
+import { Unseen } from "../seen";
 import { spring } from "./ease";
 import type { Line } from "./line";
 import type { Lit, Picture } from "./picture";
@@ -100,8 +101,10 @@ export class Lamps {
       this.fetched += data.size;
       one.soft = new Uint8Array(await data.slice(picture).arrayBuffer());
       one.file = data.slice(0, picture, "image/avif");
-    } catch {
-      if (this.have.get(i) === one) this.give(i);
+    } catch (e) {
+      if (this.have.get(i) !== one) return;
+      if (e instanceof Unseen) this.have.delete(i);
+      else this.give(i);
     }
   }
   /** This one can't be had. */

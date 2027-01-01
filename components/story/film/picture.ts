@@ -156,6 +156,8 @@ export class Picture {
   w = 1;
   h = 1;
   view = { cx: 0.5, cy: 0.5, hx: 0.5, hy: 0.5 };
+  /** Over how much of its width the picture comes out of the black at its left, where the window goes on past it. */
+  private edge = 0;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -814,15 +816,16 @@ export class Picture {
     if (!l || this.gone) return false;
     const gl = this.gl;
     if (this.crisp && !this.known) this.moment(l);
-    const u = this.use("keep");
-    this.pair(u, l);
-    this.depths(u, l);
+    // (First of all: a texture that is made is bound where the shader is about to look for the picture.)
     let to = this.keeps[1 - this.kept];
     if (to.w < l.a.w) {
       gl.deleteFramebuffer(to.f);
       gl.deleteTexture(to.t);
       to = this.keeps[1 - this.kept] = this.target(gl.RGBA8, l.a.w, l.a.h);
     }
+    const u = this.use("keep");
+    this.pair(u, l);
+    this.depths(u, l);
     this.pass(to.f, to.w, to.h, u);
     this.kept = 1 - this.kept;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -883,15 +886,19 @@ export class Picture {
    * The window onto the picture: it covers the canvas, about the focus, with a little to spare for the pointer. One
    * near the picture's own shape loses little of it, and loses that evenly: so the words keep the room the film was
    * shot to leave them. The more is lost, the further it goes to where what matters is seen best; a tall one, or a
-   * very wide one, all the way.
+   * very wide one, all the way. Only the start screen keeps the whole height of its picture in a window wider than it
+   * (the lamp, and the person down to the shoes): the picture stands at the right there, and its left edge, which is
+   * dark, goes over into the black the words stand on. On the way in the window closes in on it, as the film is seen.
    */
   private frameUp(l: Look) {
     const [W, H] = this.doc.size;
     const window = this.w / (this.h * l.tall);
     const film = W / H;
     const spare = 1 - 2.2 * QUIET.give;
-    const wide = Math.min(1, window / film);
-    const tall = Math.min(1, film / (this.w / this.h));
+    const lost = Math.min(1, film / (this.w / this.h));
+    const back = Math.pow(lost, l.even - 1);
+    const wide = Math.min(1, window / film) * back;
+    const tall = lost * back;
     const v = this.view;
     v.hx = 0.5 * spare * wide;
     v.hy = 0.5 * spare * tall;
@@ -902,6 +909,7 @@ export class Picture {
     };
     v.cx = about(l.fx, wide, v.hx);
     v.cy = about(l.fy, tall, v.hy);
+    this.edge = Math.min(0.16, Math.max(0, 3 * (v.hx - v.cx)));
   }
 
   /** The whole picture's width as it is drawn, in the canvas's pixels. */
@@ -987,6 +995,7 @@ export class Picture {
     gl.uniform1f(u.uStill, STILL);
     gl.uniform4f(u.uLamp, l.lx, l.ly, depth ? l.lamp : 0, shape);
     gl.uniform1f(u.uHush, l.hush);
+    gl.uniform1f(u.uEdge, this.edge);
     gl.uniform4f(u.uPaper, PAPER[0], PAPER[1], PAPER[2], l.paper);
     const f = l.still ? 0 : Math.floor(l.time * 60);
     gl.uniform4f(u.uNoise, (f * 47) & 127, (f * 101) & 127, QUIET.grain * l.grain, 1 / 255);

@@ -188,12 +188,13 @@ if (!only || only === "1") {
   const where = await page.evaluate(() => document.activeElement?.closest(".st-hud, .st-end, .site-foot, .st-tr")?.className ?? document.activeElement?.tagName);
   ok(s5.playing && s5.Ps > 0.05 && s5.Ps < 2 && where === "st-hud", `"Watch it again" with Enter: it plays from the start (P ${s5.Ps.toFixed(2)}), and the focus is with the film's controls (${where})`);
   ok(!(await lies()), "...and the page's last words lie nowhere over it");
+  // (It coasts to a stand, over a second.)
   await page.keyboard.press("Space");
-  await sleep(500);
+  await sleep(1300);
   const s6 = await st();
   await sleep(900);
   const s7 = await st();
-  ok(!s6.playing && s6.Ps >= s5.Ps && Math.abs(s7.Ps - s6.Ps) < 0.01, `...and Space stops it where it is, as ever (P ${s6.Ps.toFixed(2)}, then ${s7.Ps.toFixed(2)})`);
+  ok(!s6.playing && s6.Ps >= s5.Ps && s6.Ps < s5.Ps + 0.3 && Math.abs(s7.Ps - s6.Ps) < 0.005, `...and Space stops it where it is, as ever (P ${s6.Ps.toFixed(3)}, then ${s7.Ps.toFixed(3)})`);
   // From the foot of the page back to the top, by the words there and by the mark in the signature: there, and at once.
   for (const [sel, name] of [[".sf-bar-top", '"Back to the top"'], [".sf-sig-mark", "the mark at the foot"]]) {
     await page.evaluate(() => window.__story.jump(29.6));
@@ -215,17 +216,28 @@ if (!only || only === "1") {
 // 2. No film to be had: it says so, and the story is there to read.
 if (!only || only === "2") {
   const browser = await launch(GL);
-  const page = await browser.newPage();
-  const errs = [];
-  page.on("pageerror", (e) => errs.push(e.message));
-  await page.setViewport({ width: 1280, height: 800 });
-  await page.setRequestInterception(true);
-  page.on("request", (r) => (r.url().includes("/story/film.json") ? r.abort() : r.continue()));
-  await page.goto(`${B}/story/`, { waitUntil: "networkidle0", timeout: 120000 });
-  await sleep(1500);
-  const r = await page.evaluate(() => ({ st: document.documentElement.getAttribute("data-st"), sorry: !!document.querySelector(".st-door-sorry"), tr: !!document.getElementById("transcript") }));
-  ok(r.st === "nofilm" && r.sorry && r.tr, `no film: a plain message and the transcript (${JSON.stringify(r)})`);
-  ok(errs.length === 0, `no film: no errors${errs.length ? ": " + errs[0] : ""}`);
+  // (What the film is made of isn't there; it doesn't come for some seconds; it never comes.)
+  for (const [name, gone] of [["there is no film", 0], ["the line is gone for 6 s", 6], ["the line is gone", Infinity]]) {
+    const page = await browser.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => errs.push(e.message));
+    await page.setViewport({ width: 1280, height: 800 });
+    await page.setRequestInterception(true);
+    let from = 0;
+    page.on("request", (r) => {
+      if (!r.url().includes("/story/film.json")) return r.continue();
+      from ||= Date.now();
+      return !gone ? r.respond({ status: 404, body: "" }) : Date.now() - from < gone * 1000 ? r.abort("internetdisconnected") : r.continue();
+    });
+    await page.goto(`${B}/story/`, { waitUntil: "domcontentloaded", timeout: 120000 });
+    await page.waitForFunction(() => window.__story || document.documentElement.dataset.st === "nofilm", { timeout: 60000, polling: 100 });
+    const s = (Date.now() - from) / 1000;
+    const r = await page.evaluate(() => ({ st: document.documentElement.getAttribute("data-st"), sorry: !!document.querySelector(".st-door-sorry"), tr: !!document.getElementById("transcript") }));
+    if (gone === 6) ok(r.st === "door" && !r.sorry && s < 13, `${name}: the film is ready ${(s - gone).toFixed(1)} s after it is back (${JSON.stringify(r)})`);
+    else ok(r.st === "nofilm" && r.sorry && r.tr && (gone ? s > 18 && s < 28 : s < 4), `${name}: a plain message and the transcript, after ${s.toFixed(1)} s (${JSON.stringify(r)})`);
+    ok(errs.length === 0, `${name}: no errors${errs.length ? ": " + errs[0] : ""}`);
+    await page.close();
+  }
   await browser.close();
 }
 

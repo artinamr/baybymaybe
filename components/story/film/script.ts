@@ -30,6 +30,12 @@ export const WHOLE: [from: number, to: number, share: number][] = [
   [-0.6, 9.2, 0.56],
   // The phone, close: Decks built to last.
   [102.8, 104, 0.48],
+  // The reply: Hi Sam, thanks for the details.
+  [108.7, 113.8, 0.48],
+  // By night: A person will reply by 10am. And under it her card, on its way to the owner's tray.
+  [114.7, 116.1, 0.66],
+  // The owner, and the whole of the question they answer.
+  [117.7, 118.6, 0.47],
 ];
 
 export const SECONDS = {

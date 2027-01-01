@@ -1,3 +1,4 @@
+import { Unseen } from "../seen";
 import { kind, type Line } from "./line";
 import type { Fine, Picture } from "./picture";
 import type { RestDoc } from "./reel";
@@ -108,10 +109,10 @@ export class Stills {
         throw new Error("not the still it should be");
       }
       one.img = img;
-    } catch {
+    } catch (e) {
       if (this.have.get(i) !== one) return;
       this.have.delete(i);
-      this.never.add(i);
+      if (!(e instanceof Unseen)) this.never.add(i);
     }
   }
 

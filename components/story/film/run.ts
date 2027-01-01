@@ -1,5 +1,6 @@
 import { FILM_LEN, RESTS } from "../timeline";
 import { awake } from "../awake";
+import { onSeen, putAway, seenFor, unseen } from "../seen";
 import { audible, audio, cmd, events, film, openAudio, sleepingAudio } from "../store";
 import { Score } from "./audio";
 import { Clock, SLOWEST } from "./clock";
@@ -26,9 +27,17 @@ const FREEZE = q.get("freeze") === "1";
 const HUD = q.get("hud") !== "0";
 /** How long the film stands untouched before it says what moves it (seconds). */
 const HINT = 0.9;
+/** What breaks within so many seconds after the page is seen again may well have broken before. */
+const FRESH = 5;
+/** Which of the times the page was put away has been forgiven a failure already. */
+let forgiven = 0;
 
-/** Runs the film in `stage`; returns what puts everything away again. */
-export function run(stage: HTMLElement): () => void {
+/** Runs the film in `stage`; returns what puts everything away again (true: to run it once more). `anew`: does both. */
+export function run(stage: HTMLElement, anew: () => void): (again?: boolean) => void {
+  /** Made anew in the middle of the film, it goes on from where the reader was. */
+  const from = film.started && film.P > 0 ? film.P : null;
+  // (What stood there last, until this one has a picture of its own.)
+  const until = stage.querySelector("canvas");
   // (Made here, not by React: a canvas whose graphics were given back can't be used again.)
   const canvas = document.createElement("canvas");
   canvas.style.visibility = "hidden";
@@ -36,7 +45,7 @@ export function run(stage: HTMLElement): () => void {
   const stop = new AbortController();
   const { phone, threads } = machine();
   const clock = new Clock(!FREEZE, AT === null);
-  const dom = new Dom();
+  const dom = new Dom(stop.signal);
   const seek = new Seek(clock, stop.signal);
   const score = new Score();
   const tally = new Tally();
@@ -57,18 +66,37 @@ export function run(stage: HTMLElement): () => void {
   const heavy = [() => clock.prepare(), () => void dom.update(0, tally, hand)];
   /** So many frames after the way in is over, the bar comes up (not in the same one: that has enough to do). */
   let bar = 0;
+  /** It has to do without its footage, and the page says so. */
+  let slow = false;
   const root = document.documentElement;
 
+  const hall = document.querySelector<HTMLElement>(".st-still");
   const size = () => {
     dpr = window.devicePixelRatio || 1;
-    player?.size(stage.clientWidth, stage.clientHeight, dpr);
+    player?.size(stage.clientWidth, stage.clientHeight, dpr, hall?.clientHeight);
   };
   // (Called between the page's layout and its painting: a canvas that was just given a new size, and so
   // emptied, is drawn again before anyone can see it.)
   const watch = new ResizeObserver(size);
 
+  /** Seconds since the page was last seen again. */
+  let fresh = 0;
+  let broken = false;
   const fail = (e?: unknown) => {
-    if (stop.signal.aborted || film.failed) return;
+    if (stop.signal.aborted || film.failed || broken) return;
+    // A page that nobody sees loses a great deal: its decoders, its card, its line. That says nothing about what this browser
+    // can do, and it is no end: once somebody looks, everything is made anew. (Once, for each time it was put away.)
+    if (putAway() !== forgiven && (unseen() || fresh < FRESH)) {
+      forgiven = putAway();
+      broken = true;
+      const last = film.started ? player?.copy() : null;
+      void seenFor(0, stop.signal).then(() => {
+        if (stop.signal.aborted) return;
+        if (last) stage.append(last);
+        anew();
+      });
+      return;
+    }
     if (e) console.warn("The film can't be played here.", e);
     film.failed = true;
     clock.stop();
@@ -157,11 +185,12 @@ export function run(stage: HTMLElement): () => void {
     rehearsed?.();
     epilogue(false);
     const { before } = player.reel;
-    // (No journey for a reader who asked for less motion, nor to a place that was asked for.)
-    way = before && !film.reduced && AT === null ? -before : null;
+    // (No journey for a reader who asked for less motion, nor to a place that was asked for, nor back to where one was.)
+    way = before && !film.reduced && AT === null && from === null ? -before : null;
     // (All that is asked of the page before anything is changed on it: it is laid out once in this click, not three times.)
     clock.start(stage, way !== null);
-    if (AT !== null) requestAnimationFrame(() => clock.jump(Number(AT) || 0));
+    if (from !== null) clock.jump(from);
+    else if (AT !== null) requestAnimationFrame(() => clock.jump(Number(AT) || 0));
     else {
       if (window.scrollY) window.scrollTo(0, 0);
       // It moves off by itself, to its first composed frame.
@@ -169,13 +198,24 @@ export function run(stage: HTMLElement): () => void {
       if (way === null) requestAnimationFrame(() => (film.reduced ? clock.jump(RESTS[1]) : clock.goto(RESTS[1])));
     }
     root.toggleAttribute("data-st-in", way !== null);
+    if (way === null) events.emit("in");
     if (!HUD) root.setAttribute("data-st-clean", "");
-    if (film.sound && audio.ctx) cmd.sound(true);
+    if (film.sound && audio.ctx) {
+      audible(true);
+      cmd.sound(true);
+    }
+  };
+
+  /** The way in is over: there is a bar, and all that lies past the film may be gone to. */
+  const arrived = () => {
+    root.removeAttribute("data-st-in");
+    events.emit("in");
   };
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
     const dt = last ? Math.min(SLOWEST, Math.max(0, (now - last) / 1000)) : 0;
+    fresh += dt;
     if (last) clock.beat?.tick((now - last) / 1000);
     last = now;
     if (!begun) prepare(now, !player?.ready || player.still);
@@ -183,7 +223,10 @@ export function run(stage: HTMLElement): () => void {
     if (dpr !== window.devicePixelRatio) size();
     if (!player.ready) return player.wait(dt);
     // (Never an empty one: it is seen from its first picture on.)
-    if (canvas.style.visibility && player.frames) canvas.style.visibility = "";
+    if (canvas.style.visibility && player.frames) {
+      canvas.style.visibility = "";
+      until?.remove();
+    }
     time += dt;
     if (!film.started || !begun) {
       // The door is up, and the hall behind it (or the film's first moments, idling).
@@ -208,7 +251,7 @@ export function run(stage: HTMLElement): () => void {
       way = null;
       bar = 4;
     }
-    if (bar && !--bar) root.removeAttribute("data-st-in");
+    if (bar && !--bar) arrived();
     clock.reading = dom.reading;
     clock.update(dt, now);
     awake(clock.itself);
@@ -222,6 +265,7 @@ export function run(stage: HTMLElement): () => void {
       stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
       root.toggleAttribute("data-st-hint", stood > HINT);
     }
+    if (player.waits !== slow) root.toggleAttribute("data-st-slow", (slow = player.waits));
     tally.hover = hand.free ? player.under(hand) : null;
     tally.t = player.t;
     tally.paper = player.paper;
@@ -251,11 +295,12 @@ export function run(stage: HTMLElement): () => void {
     hand.cy = f.clientY;
   };
   const leave = () => (hand.has = false);
-  const hidden = () => {
-    player?.pause(document.hidden);
-    score.hush(document.hidden);
+  const seen = (yes: boolean) => {
+    fresh = 0;
+    player?.pause(!yes);
+    score.hush(!yes);
     // (Seen again, the film asks for the screen's light with its next frame.)
-    if (document.hidden) awake(false);
+    if (!yes) awake(false);
   };
   /** The page is left, and perhaps come back to: what it holds of the machine goes with it. */
   const away = (gone: boolean) => {
@@ -268,7 +313,6 @@ export function run(stage: HTMLElement): () => void {
   window.addEventListener("pointerdown", point, on);
   for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) window.addEventListener(t, touch, on);
   document.addEventListener("pointerleave", leave, on);
-  document.addEventListener("visibilitychange", hidden, on);
   window.addEventListener("pagehide", () => away(true), on);
   window.addEventListener("pageshow", () => away(false), on);
 
@@ -287,6 +331,7 @@ export function run(stage: HTMLElement): () => void {
   };
 
   const offs = [
+    onSeen(seen),
     events.on("start", start),
     // (The first of its recordings, before the click that wants them.)
     events.on("near", () => score.early()),
@@ -308,7 +353,7 @@ export function run(stage: HTMLElement): () => void {
   // does by itself, as the film goes.)
   // (A reader who has gone to read instead has a page like any other: nothing takes hold of its scrolling.)
   const prepare = (now: number, still: boolean) => {
-    if (AT !== null || film.reading) return;
+    if (AT !== null || film.reading || from !== null) return;
     setTimeout(() => {
       if (stop.signal.aborted || begun) return;
       const next = still && heavy.shift();
@@ -324,7 +369,10 @@ export function run(stage: HTMLElement): () => void {
       })
     );
 
-  film.progress = Math.max(film.progress, 0.05);
+  film.ready = false;
+  film.progress = 0.05;
+  // (Made anew behind the door: the still of the hall hangs there until it is alive again.)
+  root.removeAttribute("data-st-lit");
   loadReel(stop.signal)
     .then(async (reel) => {
       follow(reel.doc.counts);
@@ -365,7 +413,7 @@ export function run(stage: HTMLElement): () => void {
     .catch(fail);
   raf = requestAnimationFrame(frame);
 
-  return () => {
+  return (again = false) => {
     stop.abort();
     cancelAnimationFrame(raf);
     watch.disconnect();
@@ -378,8 +426,9 @@ export function run(stage: HTMLElement): () => void {
     awake(false);
     player?.close();
     canvas.remove();
-    root.removeAttribute("data-st-in");
-    root.removeAttribute("data-st-hint");
+    until?.remove();
+    dom.clear(again);
+    for (const a of ["in", "hint", "slow"]) root.removeAttribute(`data-st-${a}`);
     delete (window as unknown as { __story?: object }).__story;
   };
 }

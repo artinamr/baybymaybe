@@ -36,12 +36,12 @@ html[data-st-dusk] :is(.st-veil, .st-hud) {
 
 /* The new half is daylight: ink on porcelain. (Told to what lies over the picture, not to the whole page: that would
    be worked out again for all of its words, in the middle of the film.) */
-:is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-hud) {
+:is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-slow, .st-hud) {
   --st-dim: color-mix(in oklab, var(--st-fg) 76%, transparent);
   --st-faint: color-mix(in oklab, var(--st-fg) 60%, transparent);
   --st-hair: color-mix(in oklab, var(--st-fg) 16%, transparent);
 }
-html[data-st-light] :is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-hud) {
+html[data-st-light] :is(.st-bar, .st-cards, .st-count, .st-tip, .st-hint, .st-slow, .st-hud) {
   --st-fg: #0a0b10;
   --st-pill: rgba(255, 255, 255, 0.82);
   --st-ahead: 54%;
@@ -118,6 +118,21 @@ html[data-st-paper] .st-bar {
   padding-left: 18px;
   border-left: 1px solid color-mix(in oklab, currentColor 25%, transparent);
   line-height: 1;
+}
+/* (By day now and then something dark passes behind them, the phone's own edge, the boards on its page: there the letters
+   keep a little of the day around them. On what is light it cannot be seen.) */
+html[data-st-light]:not([data-st-paper]) :is(.st-brand, .st-bar-title) {
+  text-shadow:
+    0 0 2px rgb(var(--st-day) / 0.9),
+    0 0 7px rgb(var(--st-day) / 0.8),
+    0 0 14px rgb(var(--st-day) / 0.5);
+}
+/* (And of the evening, in the last shot: the door's bright edge goes by behind them.) */
+html[data-st-last]:not([data-st-light], [data-st-paper]) :is(.st-brand, .st-bar-title) {
+  text-shadow:
+    0 0 2px rgb(34 27 28 / 0.9),
+    0 0 7px rgb(34 27 28 / 0.8),
+    0 0 14px rgb(34 27 28 / 0.5);
 }
 .st-bar-r {
   margin-left: auto;
@@ -265,7 +280,9 @@ html[data-st-paper] .st-bar {
 .st-door-t {
   font-family: var(--display);
   font-weight: 500;
-  font-size: clamp(58px, 10vw, 168px);
+  /* (It ends where the wheel begins, whatever the window: that stands so far from the right as the picture is high.) */
+  --size: max(7.2vw, (100vw - 90.4vh - var(--g)) / 5.547);
+  font-size: clamp(58px, var(--size), 232px);
   line-height: 0.9;
   letter-spacing: -0.05em;
   margin-left: -0.05em;
@@ -274,7 +291,7 @@ html[data-st-paper] .st-bar {
 }
 .st-door-l {
   margin-top: 30px;
-  font-size: clamp(18px, 1.6vw, 22px);
+  font-size: clamp(18px, 1.55vw, max(22px, 1.15vw));
   line-height: 1.45;
   color: var(--st-dim);
   max-width: 21.2em;
@@ -331,6 +348,10 @@ html[data-st-paper] .st-bar {
   font-size: 16px;
   color: var(--st-dim);
   max-width: 40ch;
+}
+/* (Brought there when the film has broken off; it is nothing one could press.) */
+.st-door-sorry:focus {
+  outline: none;
 }
 .st-door-read {
   margin-top: 14px;
@@ -391,21 +412,32 @@ html[data-st-paper] .st-bar {
     opacity 500ms ease,
     visibility 0s linear 500ms;
 }
+/* (Its whole height, always. A window wider than the picture goes on past it at the left, where it is dark: it comes out of
+   the black there. The same sum as the film's own: film/picture.ts, `frameUp`. Its numbers come from `QUIET.give` there:
+   tools/qa/film-units.mjs holds the two against each other.) */
 .st-still img {
-  --w: max(101.906vw, 181.165vh);
+  --w: 179.955vh;
   --h: calc(var(--w) * 0.5625);
+  --past: calc(100vw - var(--w) * 0.994225);
+  --edge: clamp(0px, var(--past) * 3, var(--w) * 0.16);
   position: absolute;
-  left: clamp(100vw - var(--w) * 0.991075, 50vw - var(--w) * 0.6, var(--w) * -0.008925);
-  top: clamp(100vh - var(--h) * 0.991075, 50vh - var(--h) * 0.42, var(--h) * -0.008925);
+  left: clamp(var(--past), 50vw - var(--w) * 0.6, var(--w) * -0.005775);
+  top: clamp(100vh - var(--h) * 0.994225, 50vh - var(--h) * 0.42, var(--h) * -0.005775);
   width: var(--w);
   height: var(--h);
   max-width: none;
+  mask-image: linear-gradient(to right, transparent, rgb(0 0 0 / 0.156) calc(var(--edge) * 0.25), rgb(0 0 0 / 0.5) calc(var(--edge) * 0.5), rgb(0 0 0 / 0.844) calc(var(--edge) * 0.75), #000 var(--edge));
 }
 @supports (width: 1cqw) {
   .st-still img {
-    --w: max(101.906cqw, 181.165cqh);
-    left: clamp(100cqw - var(--w) * 0.991075, 50cqw - var(--w) * 0.6, var(--w) * -0.008925);
-    top: clamp(100cqh - var(--h) * 0.991075, 50cqh - var(--h) * 0.42, var(--h) * -0.008925);
+    --w: 179.955cqh;
+    --past: calc(100cqw - var(--w) * 0.994225);
+    left: clamp(var(--past), 50cqw - var(--w) * 0.6, var(--w) * -0.005775);
+    top: clamp(100cqh - var(--h) * 0.994225, 50cqh - var(--h) * 0.42, var(--h) * -0.005775);
+  }
+  /* (A browser that can only play the film as a plain video has it cover the window from its first picture on: so does this.) */
+  html[data-st-tape] .st-still img {
+    --w: max(101.225cqw, 179.955cqh);
   }
 }
 html[data-st-lit]:not([data-st="nofilm"]) .st-still {
@@ -472,7 +504,14 @@ html[data-st="nofilm"] .st-sound {
   pointer-events: none;
 }
 
-/* The picture runs up under the bar and the count: a little of the room's own tone behind them. */
+/* The picture runs up under the bar and the count: a little of the room's own tone behind them.
+   (--st-wide, 1 to 0: how much of it lies across the whole width. In the last shot the evening's
+   sky stands up there, and a shade on it looks like dirt: then only the name keeps its corner.) */
+@property --st-wide {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
 .st-veil {
   position: fixed;
   inset: 0 0 auto;
@@ -490,9 +529,30 @@ html[data-st="nofilm"] .st-sound {
 }
 .st-veil::before {
   background:
-    radial-gradient(420px 170px at 0 0, rgb(var(--st-night) / 0.64) 0%, rgb(var(--st-night) / 0.48) 58%, transparent 100%),
-    radial-gradient(420px 220px at 100% 0, rgb(var(--st-night) / 0.42) 0%, rgb(var(--st-night) / 0.24) 52%, transparent 100%),
-    linear-gradient(to bottom, rgb(var(--st-night) / 0.46) 0%, rgb(var(--st-night) / 0.22) 30%, transparent 50%);
+    radial-gradient(
+      calc(300px + 120px * var(--st-wide)) calc(110px + 60px * var(--st-wide)) at 0 0,
+      rgb(var(--st-night) / 0.64) 0%,
+      rgb(var(--st-night) / 0.48) 58%,
+      transparent 100%
+    ),
+    radial-gradient(
+      420px 220px at 100% 0,
+      rgb(var(--st-night) / calc(0.42 * var(--st-wide))) 0%,
+      rgb(var(--st-night) / calc(0.24 * var(--st-wide))) 52%,
+      transparent 100%
+    ),
+    linear-gradient(
+      to bottom,
+      rgb(var(--st-night) / calc(0.46 * var(--st-wide))) 0%,
+      rgb(var(--st-night) / calc(0.22 * var(--st-wide))) 30%,
+      transparent 50%
+    );
+  transition:
+    opacity 700ms ease,
+    --st-wide 900ms ease;
+}
+html[data-st-last] .st-veil::before {
+  --st-wide: 0;
 }
 .st-veil::after {
   background:
@@ -505,6 +565,11 @@ html:not([data-st-light], [data-st-paper]) .st-veil::before {
 }
 html[data-st-light]:not([data-st-paper]) .st-veil::after {
   opacity: var(--st-top-day);
+}
+/* (Not on the start screen: the lamp hangs there, and it is lit.) */
+html[data-st="door"] .st-veil::before,
+html[data-st="wait"] .st-veil::before {
+  opacity: 0;
 }
 
 /* ---- the film's words -----------------------------------------------------
@@ -519,7 +584,7 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   transition: color 500ms ease;
   /* (How large the titles are. A window wider than the film shows less of it at the top and the bottom: there the words
      go by the height, so that they still end where the calm corner does.) */
-  --title: clamp(34px, min(3.85vw, 7.1vh), 76px);
+  --title: clamp(34px, min(3.85vw, 7.1vh), 112px);
 }
 /* A breath of the room's own tone behind the words, dark by night and pale by day: even as far as the words
    go, and gone before the middle of the picture. How strong it is, and where it stands if not behind the upper left,
@@ -570,8 +635,8 @@ html[data-st-light] .st-ground::after {
   position: absolute;
   z-index: 1;
   left: var(--g);
-  top: clamp(92px, 15vh, 170px);
-  width: min(46vw, 760px);
+  top: clamp(92px, 15vh, 230px);
+  width: min(46vw, max(760px, 39.6vw));
   opacity: 0;
   visibility: hidden;
   transform: translateY(-18px);
@@ -625,7 +690,7 @@ html[data-st-light] .st-ground::after {
   max-width: 17ch;
 }
 .st-l {
-  font-size: clamp(17px, min(1.32vw, 2.45vh), 21px);
+  font-size: clamp(17px, min(1.32vw, 2.45vh), max(21px, 1.06vw));
   line-height: 1.46;
   color: color-mix(in oklab, var(--st-fg) 94%, transparent);
   max-width: 40ch;
@@ -687,7 +752,7 @@ html[data-st-light] .st-ground::after {
     transform 1000ms var(--ease-expo) 260ms;
 }
 .st-fact-t {
-  font-size: clamp(16px, min(1.18vw, 2.2vh), 19px);
+  font-size: clamp(16px, min(1.18vw, 2.2vh), max(19px, 0.96vw));
   line-height: 1.46;
   color: color-mix(in oklab, var(--st-fg) 94%, transparent);
   text-wrap: balance;
@@ -753,7 +818,7 @@ html[data-st-light] .st-ground::after {
 }
 .st-card-beat[data-ch="turn"] .st-t {
   max-width: none;
-  font-size: min(calc(2.92 * var(--pic)), 2.92vw, 64px);
+  font-size: min(calc(2.92 * var(--pic)), 2.92vw, 90px);
   white-space: nowrap;
   display: grid;
   grid-template-columns: calc(50% - 5.6 * var(--pic)) 1fr;
@@ -767,7 +832,7 @@ html[data-st-light] .st-ground::after {
 }
 .st-card[data-ch="turn"]:not(.st-card-beat) .st-t {
   max-width: 8ch;
-  font-size: clamp(48px, min(6.6vw, 12.2vh), 124px);
+  font-size: clamp(48px, min(6.6vw, 12.2vh), 184px);
   line-height: 0.96;
   letter-spacing: -0.048em;
 }
@@ -931,6 +996,7 @@ html[data-st-clean] .st-hud,
 html[data-st-clean] .st-count,
 html[data-st-clean] .st-bar,
 html[data-st-clean] .st-tip,
+html[data-st-clean] .st-slow,
 html[data-st-clean] .st-hint {
   display: none !important;
 }
@@ -1021,6 +1087,35 @@ html[data-st-hint] .st-hint i::after {
   to {
     transform: translateY(101%);
   }
+}
+
+/* ---- its footage doesn't come, and it goes on with small pictures: why ------ */
+.st-slow {
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  z-index: 5;
+  translate: -50% 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--st-fg);
+  background: var(--st-pill);
+  border: 1px solid var(--st-hair);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 260ms ease,
+    visibility 0s linear 260ms;
+}
+html[data-st="film"][data-st-slow]:not([data-st-hint], [data-st-last], [data-st-paper]) .st-slow {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 400ms ease;
 }
 
 /* ---- the controls ---------------------------------------------------------- */
@@ -1560,7 +1655,7 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     margin-bottom: 14px;
   }
   .st-door-t {
-    font-size: min(10vw, 19vh);
+    font-size: min(var(--size), 19vh);
   }
   .st-door-l {
     margin-top: 16px;
@@ -1615,13 +1710,63 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     max-width: 40vw;
   }
 }
-/* (On a phone held sideways the lines are longer still, against the picture: here Sam's tile, and there the person, are right beside them.) */
+/* (On a phone held sideways the lines are longer still, against the picture: here Sam's tile, and there the person, are right beside them.
+   And the bar is the line and the button alone: a name beside them would stand under the words.) */
 @media (max-width: 960px) and (min-aspect-ratio: 5/4) {
+  .st-hud {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 20px;
+  }
+  .st-now {
+    display: none;
+  }
   .st-card[data-ch="followup"]:not(.st-card-beat) .st-l {
     max-width: 32vw;
   }
   .st-card[data-ch="you"]:not(.st-card-beat) .st-l {
     max-width: 27vw;
+  }
+}
+@media (max-width: 620px) and (min-aspect-ratio: 5/4) {
+  .st-bar-title {
+    display: none;
+  }
+}
+/* (Lower still, as such a phone is with its browser's own bars on it: the words have the left half down to the very foot,
+   and the film's bar has the right one.) */
+@media (max-height: 360px) and (min-aspect-ratio: 5/4) {
+  .st-cards {
+    --title: clamp(20px, 9.4vh, 34px);
+  }
+  .st-card {
+    top: 64px;
+  }
+  .st-card :is(.st-l, .st-fact) {
+    margin-top: 9px;
+  }
+  .st-card :is(.st-l, .st-fact-t) {
+    font-size: clamp(13px, 5.1vh, 15px);
+    line-height: 1.36;
+  }
+  .st-fact-s {
+    margin-top: 3px;
+    font-size: 12px;
+  }
+  .st-hud {
+    left: 50vw;
+    bottom: 10px;
+  }
+  /* (Its ground comes up little by little: it is not to end in an edge, nor to lie over the words.) */
+  .st-hud::before,
+  .st-hud::after {
+    inset: -50px calc(var(--g) * -1) -10px -10vw;
+    mask-image: linear-gradient(to right, transparent, #000 18vw);
+  }
+}
+/* (A page enlarged four times, say: of the words on the picture the large ones. All of them stand below it, as text.) */
+@media (max-height: 219px) and (min-aspect-ratio: 5/4) {
+  .st-card-b {
+    display: none;
   }
 }
 
@@ -1642,24 +1787,42 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-door {
     --top: 58px;
     --above: 32px;
-    --below: 88px;
+    --below: 46px;
     align-items: end;
+    /* (What its words take of the window, from the foot. The picture stands above them, whole, with the person's shoes right
+       over the first line: so it is less tall here than it will be as the film. film/player.ts, `stands`, goes by the still.) */
+    --said: 412px;
+    --box: clamp(210px, (100% - var(--said)) * 1.1, 66%);
   }
   /* (All of the line, between the page's margins.) */
   .st-door-t {
     font-size: min(96px, (100vw - 2 * var(--g)) / 5.6);
   }
+  .st-door-k {
+    margin-bottom: 20px;
+  }
   .st-door-l {
+    margin-top: 24px;
     font-size: 17px;
+    text-wrap: pretty;
   }
   .st-door-go {
-    margin-top: 34px;
+    margin-top: 30px;
     width: 100%;
+    flex-wrap: nowrap;
+    gap: 10px;
   }
   .st-btn {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     justify-content: center;
     height: 52px;
+    padding: 0 8px;
+    gap: 8px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .st-door-how {
+    text-wrap: balance;
   }
   /* Held upright, the picture has the upper part of the glass (and so half as much again of its width),
      and the words stand under it, on the room's own tone. */
@@ -1672,12 +1835,15 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   html[data-st-dusk]:not([data-st-light]) #st-stage {
     background: #221b1c;
   }
-  .st-film,
-  .st-still {
+  .st-film {
     bottom: 34%;
   }
+  .st-still {
+    bottom: auto;
+    height: var(--box);
+  }
   .st-door::after {
-    background: linear-gradient(to top, rgb(5 5 7) 0%, rgb(5 5 7) 33%, rgb(5 5 7 / 0.82) 46%, rgb(5 5 7 / 0.4) 62%, rgb(5 5 7 / 0) 80%);
+    background: linear-gradient(to bottom, rgb(5 5 7 / 0) calc(var(--box) * 0.7), rgb(5 5 7 / 0.2) calc(var(--box) * 0.86), rgb(5 5 7 / 0.66) calc(var(--box) * 0.94), rgb(5 5 7) var(--box));
   }
   .st-film::before,
   .st-film::after {
@@ -1702,6 +1868,10 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   html:not([data-st-light]) .st-film::before,
   html[data-st-light] .st-film::after {
     opacity: 1;
+  }
+  html[data-st="door"] .st-film::before,
+  html[data-st="wait"] .st-film::before {
+    opacity: 0;
   }
   .st-ground {
     display: none;
@@ -1844,6 +2014,13 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-hint {
     bottom: 96px;
   }
+  .st-slow {
+    left: 14px;
+    bottom: 58px;
+    translate: none;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
   .st-tr-head,
   .st-tr-ch {
     grid-template-columns: 1fr;
@@ -1871,6 +2048,34 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
 @media (max-width: 359px) {
   .st-brand span {
     display: none;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 4/5) {
+  .st-door {
+    --said: 438px;
+  }
+}
+/* (In four rows, not three.) */
+@media (max-width: 405px) and (max-aspect-ratio: 5/4) {
+  .st-door {
+    --said: 432px;
+  }
+}
+/* (Two buttons side by side: the narrowest have no room for a picture on one of them.) */
+@media (max-width: 374px) and (max-aspect-ratio: 5/4) {
+  .st-door {
+    --said: 448px;
+  }
+  .st-btn .st-ico {
+    display: none;
+  }
+}
+@media (max-width: 329px) and (max-aspect-ratio: 5/4) {
+  .st-door-go {
+    flex-wrap: wrap;
+  }
+  .st-btn {
+    flex: 1 1 100%;
   }
 }
 

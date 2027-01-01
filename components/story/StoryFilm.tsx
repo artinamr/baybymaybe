@@ -6,16 +6,19 @@ import { Pill } from "@/components/chrome/Pills";
 import { CHAPTERS, CONTROLS, COUNTER, DOOR, ENDING, SOURCES, type StoryChapter } from "@/content/story";
 import { CARDS, FILM_LEN, SPANS, entry, said, type Card as CardAt } from "./timeline";
 import { awake } from "./awake";
-import { cmd, early, events, film } from "./store";
+import { putAway, seenFor } from "./seen";
+import { askReel, cmd, early, events, film } from "./store";
 import { setSound, SoundIcon } from "./StoryBar";
-import { FILM, STILL } from "./where";
+import { STILL } from "./where";
 
 // The film itself (its player, the sound) is its own chunk, fetched as soon as
 // the page is up; the first of the footage arrives behind the door. No other
-// page loads any of it. (Should it not come, the page has its words and its form all the same.)
+// page loads any of it. (Should it not come, the page has its words and its form all the same. And if it was lost while
+// nobody saw the page, that is loaded anew once somebody does, as soon as a request gets through: lost.ts. So long this waits.)
 const Film = dynamic(
   () =>
-    import("./film/Film").catch(() => {
+    import("./film/Film").catch(async () => {
+      if (putAway()) await seenFor(20);
       film.failed = true;
       events.emit("failed");
       return { default: () => null };
@@ -25,11 +28,13 @@ const Film = dynamic(
 // (Asked for before React has woken the page: a first visit waits for the footage alone.)
 if (typeof window !== "undefined") {
   void import("./film/Film").catch(() => {});
-  early.reel = fetch(`${FILM}film.json`, { cache: "no-cache" });
-  early.reel.catch(() => {});
+  early.reel = askReel();
 }
 
 type Phase = "door" | "wait" | "film" | "read" | "nofilm";
+/** What lies past the film; and behind the door, its controls. */
+const PAGE = ".st-end, #transcript, .site-foot";
+const PAST = `.st-hud, ${PAGE}`;
 
 /** A line's words as spans, so they can land one after another. */
 function Words({ text, base = 0 }: { text: string; base?: number }) {
@@ -154,6 +159,10 @@ const OVERLAY = (
       <span>{CONTROLS.hint}</span>
       <i />
     </p>
+    {/* Its footage doesn't come: it goes on with small pictures meanwhile (film/player.ts). */}
+    <p className="st-slow" aria-hidden>
+      {CONTROLS.slow}
+    </p>
   </>
 );
 const PROGRESS = (
@@ -198,13 +207,31 @@ export function StoryFilm() {
   const [sound, setOn] = useState(false);
   const loadRef = useRef<HTMLSpanElement>(null);
   const wantRef = useRef<boolean | null>(null);
+  /** The page has heard whether its address named a place past the door (lost.ts). */
+  const heardRef = useRef(false);
+  /** Where the page is to stand once the film has stepped aside; and what was read when it broke off, and how far down the window that stood. */
+  const toRef = useRef<HTMLElement | null>(null);
+  const hereRef = useRef<[Element, number] | null>(null);
 
   // The page's state, for its CSS: the door holds the scroll; nofilm shows the words.
-  // (And while the door is closed, the keys don't find what lies behind it.)
+  // (And while the door is closed, and until the way in is over, the keys don't find what lies behind it.)
   useEffect(() => {
-    document.documentElement.setAttribute("data-st", phase);
-    const behind = document.querySelectorAll<HTMLElement>(".st-hud, .st-end, #transcript, .site-foot");
-    behind.forEach((e) => (e.inert = phase === "door" || phase === "wait"));
+    const root = document.documentElement;
+    if (!heardRef.current) {
+      heardRef.current = true;
+      // (Loaded once more at such a place it stands at the top: a browser that leaves the scroll alone doesn't go there either.)
+      if (root.dataset.st === "read") return aside(window.scrollY ? null : document.getElementById(location.hash.slice(1)));
+    }
+    root.setAttribute("data-st", phase);
+    const behind = document.querySelectorAll<HTMLElement>(PAST);
+    const close = (yes: boolean) => behind.forEach((e) => (e.inert = yes));
+    close(phase === "door" || phase === "wait" || (phase === "film" && root.hasAttribute("data-st-in")));
+    if (phase === "read" && toRef.current) {
+      toRef.current.scrollIntoView();
+      toRef.current.focus({ preventScroll: true });
+      toRef.current = null;
+    }
+    return phase === "film" ? events.on("in", () => close(false)) : undefined;
   }, [phase]);
 
   useEffect(() => {
@@ -221,7 +248,12 @@ export function StoryFilm() {
           events.emit("start");
         }
       }),
-      events.on("failed", () => setFailed(true)),
+      events.on("failed", () => {
+        // (Whoever is past the film already, at the form perhaps, stays there: not every browser sees to that.)
+        const at = [...document.querySelectorAll(PAGE)].find((e) => e.getBoundingClientRect().bottom > 0);
+        hereRef.current = at ? [at, at.getBoundingClientRect().top] : null;
+        setFailed(true);
+      }),
       events.on("playing", (v) => setPlaying(!!v)),
       events.on("sound", (v) => setOn(!!v)),
     ];
@@ -230,13 +262,35 @@ export function StoryFilm() {
     // Look-dev: `?at=<P>` skips the door, in silence.
     const q = new URLSearchParams(location.search);
     if (q.get("at") !== null) begin(false);
-    return () => offs.forEach((f) => f());
+
+    // The browser has been told to leave the scroll alone, so it doesn't know the way back from where a link on the page has led.
+    const stop = new AbortController();
+    const on = { signal: stop.signal };
+    document.addEventListener("click", (e) => {
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (e.target instanceof Element && e.target.closest("a[href^='#']")) history.replaceState({ ...history.state, st: window.scrollY }, "");
+    }, on);
+    window.addEventListener("popstate", (e) => {
+      if (/door|wait/.test(root.dataset.st ?? "") || root.hasAttribute("data-st-in")) return;
+      const y = (e.state as { st?: number } | null)?.st;
+      if (y !== undefined) window.scrollTo(0, y);
+      else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }, on);
+    return () => {
+      stop.abort();
+      offs.forEach((f) => f());
+    };
   }, []);
 
   // It broke off after it had begun: the page is a good deal shorter all at once, and the reader somewhere among its words.
-  // What has happened is said at the top of it. (Whoever was past the film already, at the form perhaps, stays there.)
+  // What has happened is said at the top of it, and whoever goes by the keys or has the page read to them is brought there.
   useEffect(() => {
-    if (phase === "nofilm" && film.started && film.P < FILM_LEN) window.scrollTo(0, 0);
+    if (phase !== "nofilm" || !film.started) return;
+    const here = hereRef.current;
+    if (film.P < FILM_LEN || !here) {
+      window.scrollTo(0, 0);
+      document.querySelector<HTMLElement>(".st-door-sorry")?.focus({ preventScroll: true });
+    } else window.scrollTo(0, window.scrollY + here[0].getBoundingClientRect().top - here[1]);
   }, [phase]);
 
   // Without the film (reading, or it can't be played), the bar turns to ink over the paper sections.
@@ -303,18 +357,18 @@ export function StoryFilm() {
   function read(e: React.MouseEvent) {
     if (phase === "nofilm") return;
     e.preventDefault();
+    aside(document.getElementById("transcript"));
+  }
+  /** (None: it stands where it is to stand.) */
+  function aside(to: HTMLElement | null) {
     wantRef.current = null;
+    toRef.current = to;
     cmd.pause();
     setSound(false);
     film.started = false;
     film.reading = true;
     events.emit("reading");
     setPhase("read");
-    requestAnimationFrame(() => {
-      const words = document.getElementById("transcript");
-      words?.scrollIntoView();
-      words?.focus({ preventScroll: true });
-    });
   }
 
   return (
@@ -351,7 +405,9 @@ export function StoryFilm() {
               <p className="st-door-how">{DOOR.how}</p>
             </>
           ) : (
-            <p className="st-door-how st-door-sorry">{DOOR.sorry}</p>
+            <p className="st-door-how st-door-sorry" tabIndex={-1}>
+              {DOOR.sorry}
+            </p>
           )}
           <a className="st-door-read" href="#transcript" onClick={read}>
             {DOOR.read} <span aria-hidden>↓</span>

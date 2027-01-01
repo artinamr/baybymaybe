@@ -649,4 +649,38 @@ if (doc) {
   ok(spare[0][0] >= 0, `every card stands long enough to be read as it plays by itself (0.8 s and 0.28 s a word); the closest: ${spare[0][1]}`);
   for (const [, m] of spare.filter((r) => r[0] < 0).slice(1)) console.log(`  also short: ${m}`);
 }
+/* ---- how tall the picture stands on a phone ---- */
+{
+  // From the start screen over the way in to the film, past the board and the phone that need more of the width: never a step.
+  const reel = reelOf(60);
+  let step = 0, back = 0;
+  for (const [w, h, box] of [[412, 785, 410], [390, 664, 255], [360, 640, 211], [430, 932, 560], [768, 1024, 645]]) {
+    const stage = h * 0.66, seen = ((w / stage) * 9) / 16;
+    const at = (t) => reel.tall(t, seen, Math.min(1, box / stage));
+    const ends = [at(-4), at(0)];
+    for (let t = -4; t < 110; t += DT) {
+      step = Math.max(step, Math.abs(at(t + DT) - at(t)) * stage);
+      if (t < 0) back = Math.max(back, at(t) - Math.max(...ends), Math.min(...ends) - at(t));
+    }
+  }
+  ok(step < 4 && back < 1e-6, `on a phone the picture changes its height by at most ${step.toFixed(1)} px from one frame to the next, and on the way in goes straight from the start screen's to the film's`);
+}
+/* ---- the start screen's still and its live picture ---- */
+{
+  // The one is cut by story.css, the other by film/picture.ts (`frameUp`): a hair apart, and the hall twitches as the one goes over into the other.
+  const css = readFileSync(fileURLToPath(new URL("app/story/story.css", root)), "utf8");
+  const give = Number(/^\s*give: ([\d.]+)/m.exec(readFileSync(fileURLToPath(new URL("components/story/film/picture.ts", root)), "utf8"))[1]);
+  const all = (re) => [...css.matchAll(re)].map((m) => Number(m[1]));
+  const full = 1 / (1 - 2.2 * give);
+  const off = (list, want, n) => (list.length === n ? Math.max(...list.map((v) => Math.abs(v - want))) : Infinity);
+  // (In parts of the picture's width: it stands up to 2600 px wide.)
+  const worst = Math.max(
+    off(all(/--w: ([\d.]+)(?:vh|cqh);/g), (100 * full * 16) / 9, 2) / 178,
+    off(all(/--w: max\(([\d.]+)cqw, [\d.]+cqh\)/g), 100 * full, 1) / 100,
+    off(all(/--w: max\([\d.]+cqw, ([\d.]+)cqh\)/g), (100 * full * 16) / 9, 1) / 178,
+    off(all(/var\(--[wh]\) \* (0\.99\d+)/g), 1 - 1.05 * give, 4),
+    off(all(/var\(--[wh]\) \* -(0\.00\d+)/g), 1.05 * give, 4),
+  );
+  ok(worst * 2600 < 0.3, `the start screen's still lies on its live picture: at most ${(worst * 2600).toFixed(2)} px apart in the largest window`);
+}
 process.exit(fails ? 1 : 0);

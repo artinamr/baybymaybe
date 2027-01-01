@@ -36,6 +36,8 @@ export class Door {
   private level = 0;
   private rows = new Float32Array(18);
   private closed = false;
+  /** Its decoder has failed. */
+  lame = false;
 
   constructor(
     pic: Picture,
@@ -51,7 +53,7 @@ export class Door {
     this.intake = new Intake(pic);
     this.shelf = new Shelf(line, stream, doc.count, 1, { budget: Infinity, spare: false, quiet: true });
     const [codedWidth, codedHeight] = stream.coded;
-    this.dec = new VideoDecoder({ output: (f) => this.take(f), error: () => this.stop() });
+    this.dec = new VideoDecoder({ output: (f) => this.take(f), error: () => this.fails() });
     this.dec.configure({ codec: stream.codec, codedWidth, codedHeight, optimizeForLatency: false });
   }
 
@@ -67,7 +69,7 @@ export class Door {
       try {
         dec.decode(new EncodedVideoChunk({ type: this.next ? "delta" : "key", timestamp: this.next++ * 1000, data }));
       } catch {
-        return this.stop();
+        return this.fails();
       }
       // (Decoders keep the last few back until they are told that there are no more.)
       if (this.next === doc.count) dec.flush().catch(() => {});
@@ -102,6 +104,10 @@ export class Door {
     }
     if (this.done === count) this.stop();
   }
+  private fails() {
+    this.lame = !this.closed && !!this.dec;
+    this.stop();
+  }
   /** All in; or it can't be done (what is here is made do with: none of it, and the lamp hangs still). */
   private stop() {
     try {
@@ -112,6 +118,11 @@ export class Door {
     this.dec = null;
     this.shelf.close();
     this.intake.close();
+  }
+
+  /** The page is seen again. */
+  anew() {
+    this.shelf.anew();
   }
 
   /** The lamp can move. */

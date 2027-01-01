@@ -284,4 +284,5 @@ export const CONTROLS = {
   back: "Back to the site",
   skip: "Skip to the end",
   hint: "Scroll",
+  slow: "Waiting for your connection",
 };

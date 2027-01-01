@@ -5,6 +5,8 @@
  * chunk owns `film` and fills in `cmd` once it is running.
  */
 
+import { FILM } from "./where";
+
 export const film = {
   /** The scroll's film clock (screens of scroll) and the smoothed one everything draws from. */
   P: 0,
@@ -55,13 +57,23 @@ export const cmd: {
   sound: () => {},
 };
 
-/** The film's description, asked for as soon as the page's scripts run (film/reel.ts takes it from here). */
-export const early: { reel: Promise<Response> | null } = { reel: null };
+/** A request that was made before anybody was there to read it. */
+export type Begun = { answer: Promise<Response>; stop: AbortController };
+/** The film's description is asked for (it is checked with the server every time: it names the current film's files). */
+export function askReel(): Begun {
+  const stop = new AbortController();
+  const answer = fetch(`${FILM}film.json`, { cache: "no-cache", signal: stop.signal });
+  // (Whoever reads it hears of it.)
+  answer.catch(() => {});
+  return { answer, stop };
+}
+/** ...as soon as the page's scripts run (film/reel.ts takes it from here). */
+export const early: { reel: Begun | null } = { reel: null };
 
 type Handler = (v?: unknown) => void;
 const handlers = new Map<string, Set<Handler>>();
 
-/** Discrete events between the page and the film ("ready", "near" the door's button, "start", "playing", "sound", "chapter", "count"). */
+/** Discrete events between the page and the film ("ready", "near" the door's button, "start", "in": the way in is over, "playing", "sound", "chapter", "count"). */
 export const events = {
   on(type: string, fn: Handler): () => void {
     let s = handlers.get(type);

@@ -1,4 +1,5 @@
 import type { PartId } from "@/content/story";
+import { patient, unseen } from "../seen";
 import { film } from "../store";
 import { FILM_LEN, byNight, capAt, dayAt } from "../timeline";
 import { Camera, noStep } from "./camera";
@@ -123,6 +124,9 @@ const LAME = 8;
 /** The film slows down gently before it runs out (what is in hand lasts so many seconds longer), and keeps a little in hand. */
 const GLIDE = 2;
 const KEEP = 0.35;
+/** On its small pictures alone the clock is held back by so much (0..1); and for them it goes on, once it has all but stood for so many seconds. */
+const SPARSE = 0.62;
+const PARCHED = 2.5;
 /**
  * Taken along the line on the bar, the film runs through far more than can be fetched or decoded: the small pictures
  * carry it. What is got ready meanwhile is the place it is being taken to, once that is so many seconds of film away,
@@ -196,6 +200,8 @@ export class Player {
   busy = false;
   /** The start screen is behind us (or there was none): the way in may run. */
   away = false;
+  /** ...and what the start screen had of the card is to be given back, as soon as something else stands on the screen. */
+  private sheds = false;
   private fine = 0;
   /** Where the hand was, across the window (none: it wasn't there). */
   private swept: number | null = null;
@@ -278,6 +284,7 @@ export class Player {
   /** It has a place of its own, over the words (a phone held upright: story.css), and how tall it stands in that (0..1). */
   private apart = false;
   private tall = 1;
+  private still0 = 0;
   private dpr = 1;
   private most = 2.1e6;
   private scale = 1;
@@ -336,7 +343,9 @@ export class Player {
     const asked = this.mode !== "film" || this.choices.length ? null : this.choose();
     try {
       this.pic = new Picture(this.canvas, doc, { slots: this.ring, size, most });
-    } catch {
+    } catch (e) {
+      // (As in `broken`.)
+      if (unseen()) throw e;
       return this.openTape(true);
     }
     this.pic.size(this.cw * this.density(), this.ch * this.density());
@@ -525,7 +534,7 @@ export class Player {
     this.ready = true;
     this.onReady();
     // (Its camera, for the moments between two pictures: a third of a megabyte that nobody should have to wait for.)
-    if (!this.cam) void Camera.load(this.reel.doc, this.line, this.abort.signal).then((c) => (this.cam = c), () => {});
+    if (!this.cam) void patient(() => Camera.load(this.reel.doc, this.line, this.abort.signal), this.abort.signal, 120).then((c) => (this.cam = c), () => {});
   }
 
   /** How sharp the picture is drawn: what a frame costs here, measured where nobody sees it (again with what is seen: `now`). */
@@ -573,10 +582,11 @@ export class Player {
     return this.o.scale || Math.min(cap, Math.sqrt(this.most / Math.max(1, this.cw * this.ch))) * this.scale;
   }
 
-  /** The stage's size (CSS pixels). The canvas is drawn again before anyone can see it empty. */
-  size(w: number, h: number, dpr: number) {
+  /** The stage's size (CSS pixels); `still`: how tall the start screen's picture stands. The canvas is drawn again before anyone can see it empty. */
+  size(w: number, h: number, dpr: number, still = this.still0) {
     this.cw = Math.max(1, w);
     this.ch = Math.max(1, h);
+    this.still0 = still;
     this.dpr = dpr;
     this.apart = h < 0.9 * window.innerHeight;
     const { pic } = this;
@@ -588,20 +598,36 @@ export class Player {
     const H = Math.max(1, Math.round(h * k));
     if (W === this.canvas.width && H === this.canvas.height) return;
     pic.size(W, H);
+    this.pace = 0;
     if (this.kind !== "none") {
       pic.again();
       this.probe?.(this);
     }
   }
 
+  /** What stands on the screen, as a picture of its own (none, if nothing does). */
+  copy(): HTMLCanvasElement | null {
+    const { pic, canvas } = this;
+    if (!pic || this.down || this.kind === "none") return null;
+    // (By now the canvas has forgotten what it showed.)
+    pic.again();
+    const c = document.createElement("canvas");
+    c.width = canvas.width;
+    c.height = canvas.height;
+    c.getContext("2d")?.drawImage(canvas, 0, 0);
+    return c;
+  }
+
   /**
    * A phone held upright sees two fifths of the picture's width. Where words in it need more than that (reel.ts, `width`)
-   * the picture stands less tall for so long, and shows them whole: the room under it grows by what it gives up.
+   * the picture stands less tall for so long, and shows them whole: the room under it grows by what it gives up. So does
+   * the start screen's, above its words (story.css, `--box`).
    */
   private stands(t: number) {
-    const [W, H] = this.reel.doc.size;
-    const seen = ((this.cw / this.ch) * H) / W;
-    const tall = this.apart && seen < 1 ? seen / this.reel.width(t, seen) : 1;
+    const { reel, ch } = this;
+    const [W, H] = reel.doc.size;
+    const seen = ((this.cw / ch) * H) / W;
+    const tall = this.apart ? reel.tall(t, seen, this.still0 > 0 ? Math.min(1, this.still0 / ch) : 1) : 1;
     if (Math.abs(tall - this.tall) < 1e-4 && (tall < 1 || this.tall === 1)) return;
     this.tall = tall;
     this.stage.style.transform = tall < 1 ? `scaleY(${tall.toFixed(4)})` : "";
@@ -613,23 +639,26 @@ export class Player {
     if (this.gaps.length < 90) return;
     const median = this.gaps.sort((a, b) => a - b)[45];
     this.gaps.length = 0;
-    this.slow = median > 0.024 ? this.slow + 1 : 0;
-    // (The lamp's true light goes first.)
-    if (this.slow === 2 && this.truth > 0) {
-      this.dim = true;
-      this.slow = 0;
-    }
+    this.slow = median > Math.max(0.024, 1.25 * this.pace) ? this.slow + 1 : 0;
     if (this.slow < 2 || this.scale < 0.65 || !this.pic || this.o.scale) return;
     this.slow = 0;
-    // Is it the picture, or the browser keeping its own pace?
+    // Is it the picture, or the browser keeping a pace of its own? (A screen of thirty a second, a battery that is being saved.
+    // Then that is its pace, and it isn't asked again until it goes slower still: being asked holds the film up.)
     const l = this.looks[this.li];
     if (!l) return;
     void this.pic.cost({ ...l }, this.motes, this.canvas.width, this.canvas.height).then((ms) => {
-      if (this.closed || this.down || !(ms > 9 && ms < Infinity)) return;
-      this.scale *= 0.84;
-      this.size(this.cw, this.ch, this.dpr);
+      if (this.closed || this.down || !(ms < Infinity)) return;
+      if (ms <= 9) this.pace = median;
+      // (The lamp's true light goes first.)
+      else if (this.truth > 0) this.dim = true;
+      else {
+        this.scale *= 0.84;
+        this.size(this.cw, this.ch, this.dpr);
+      }
     });
   }
+  /** Seconds from one picture to the next, as this browser paces them (none: as fast as the screen). */
+  private pace = 0;
 
   /* ---- once a frame ------------------------------------------------------------------ */
 
@@ -750,6 +779,7 @@ export class Player {
         at = tape.shown * fps;
       } else if (small) kind = "poster";
       hold = push && lag > 0.25 ? 0.7 : 0;
+      this.lacks(kind === "poster" && !run, dt);
       // (Just jumped: it mostly takes no longer than this.)
       if (kind === "poster" && this.taped && this.since < LAND) return this.brake(dt, hold);
     } else {
@@ -809,10 +839,14 @@ export class Player {
       const come = shelf.has(Math.min(frames - 1, Math.max(0, i + this.dir * 4)));
       if (push && kind !== "door") {
         // (By itself it waits for its footage, but never for the machine: that leaves pictures out, for the sound goes on.)
-        hold = alone && come ? 0 : kind === "poster" ? 0.62 : clamp01((lead - ready) / (lead * 0.75));
+        hold = alone && come ? 0 : kind === "poster" ? SPARSE : clamp01((lead - ready) / (lead * 0.75));
         if (speed > FAST * fps) hold = 0;
         else hold = Math.max(hold, this.thin(alone));
+        // (Held up altogether, and for so long: the line is gone, or next to nothing comes down it. It goes on then with what there is.)
+        this.parched = hold > 0.9 ? this.parched + dt : 0;
+        if (this.parched > PARCHED) hold = SPARSE;
       }
+      this.lacks(!run && !come && (hold > 0.9 || this.parched > 0 || (kind !== "film" && kind !== "door")), dt);
       if (!run) {
         this.keepUp(dt, push && ready < lead / 3 && come);
         this.outgrow(dt);
@@ -888,6 +922,11 @@ export class Player {
     }
     pic.draw(l, this.motes);
     this.frames++;
+    if (this.sheds) {
+      // (What the start screen had is given back only now: until this picture stood there, that was what one saw.)
+      this.sheds = false;
+      this.proj?.hold(this.ring);
+    }
     this.probe?.(this);
     if (film.started && dt > 0 && !n.freeze) {
       this.watch(dt);
@@ -1011,8 +1050,7 @@ export class Player {
     if (n.going && (!door?.ready || door.sway.settled) && proj.ready(1, lead) >= lead * 0.66) {
       door?.close();
       this.door = null;
-      this.away = true;
-      proj.hold(this.ring);
+      this.away = this.sheds = true;
     }
     return this.door?.pair() ?? null;
   }
@@ -1115,6 +1153,15 @@ export class Player {
     this.end = Math.round(this.edge + s * this.shelf!.ahead(this.edge, s) * fps);
     this.stock = (s < 0 ? this.end < 1 : this.end > frames - 2) ? Infinity : Math.abs(this.end - from) / fps;
   }
+  /** Seconds it has all but stood for want of footage. */
+  private parched = 0;
+  /** It has been without its footage for more than a moment (the line is gone, or as good as): the page says so. */
+  waits = false;
+  private lack = 0;
+  private lacks(yes: boolean, dt: number) {
+    this.lack = Math.max(0, Math.min(2, this.lack + (yes ? dt : -3 * dt)));
+    this.waits = this.lack > (this.waits ? 0.3 : 1.2);
+  }
   /**
    * How far the clock gives way to the line (0..1): the film runs no faster than what is in hand, and what comes
    * in meanwhile, will last. So a thin line makes it a slower film, not one that runs into a wall. (`alone`: it
@@ -1206,6 +1253,8 @@ export class Player {
   /** The decoder won't: another stream, or the tape. */
   private broken() {
     if (this.closed || this.down) return;
+    // (What breaks while nobody sees the page is no reason to make do with less for the rest of the film: run.ts, `fail`.)
+    if (unseen()) return this.fall(new Error("the decoder was lost"));
     this.trial = this.silent = 0;
     this.tried = false;
     const next = this.choices.shift();
@@ -1333,10 +1382,19 @@ export class Player {
   }
   private parked: WEBGL_lose_context | null = null;
 
-  /** The tab is hidden, or back. */
+  /**
+   * The tab is hidden, or back. While it was, nobody waited for anything, and whatever came to nothing then (or shortly
+   * before) has as many chances again as at the very start.
+   */
   pause(on: boolean) {
     this.shelf?.pause(on || !!this.next?.alone);
-    if (on) this.tape?.stop();
+    if (on) return this.tape?.stop();
+    this.waited = this.silent = this.trial = this.without = 0;
+    if (this.door?.lame && !this.away) {
+      this.door.close();
+      this.door = null;
+    }
+    for (const part of [this.shelf, this.next?.shelf, this.door, this.proj, this.posters, this.tape]) part?.anew();
   }
 
   /* ---- for the record -------------------------------------------------------------------- */

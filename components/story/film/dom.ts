@@ -37,12 +37,13 @@ export class Dom {
   private tipW = 0;
   private tipH = 0;
 
-  constructor() {
+  constructor(signal: AbortSignal) {
     const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s);
     CARDS.forEach((c, i) => {
       const el = q(`[data-card="${c.id}-${c.part}"]`);
       if (!el) return;
-      const card = { el, i, on: false, fact: false, has: !!el.querySelector(".st-fact") };
+      // (As it stands: made anew in the middle of the film, the words that are on the picture are still there.)
+      const card = { el, i, on: el.hasAttribute("data-on"), fact: el.hasAttribute("data-fact"), has: !!el.querySelector(".st-fact") };
       this.cards.push(card);
       // (Gone: only now may it go back to how it starts. Until then it leaves as it stood.)
       el.addEventListener("transitionend", (e) => {
@@ -50,7 +51,7 @@ export class Dom {
         el.removeAttribute("data-out");
         el.removeAttribute("data-fact");
         card.fact = false;
-      });
+      }, { signal });
     });
     this.ground = q(".st-ground");
     this.count = q(".st-count");
@@ -67,6 +68,15 @@ export class Dom {
     this.tipN = q(".st-tip-n");
     this.tipL = q(".st-tip-l");
     this.endSum = q(".st-end-sum");
+  }
+
+  /** The film is put away, and nothing of it stays on the page: that is paper and ink then. (`anew`: it is only made once more. Its words wait for it.) */
+  clear(anew: boolean) {
+    this.tip?.removeAttribute("data-on");
+    if (anew) return;
+    for (const c of this.cards) for (const a of ["data-on", "data-out", "data-fact"]) c.el.removeAttribute(a);
+    for (const a of ["light", "dusk", "last", "paper"]) document.documentElement.removeAttribute(`data-st-${a}`);
+    for (const a of ["show", "full"]) this.count?.removeAttribute(`data-${a}`);
   }
 
   /** There are words on the picture, at its upper left (on an upright screen they stand under it). */

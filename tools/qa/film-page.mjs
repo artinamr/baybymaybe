@@ -131,12 +131,13 @@ Object.assign(globalThis, {
     observe() {}
     disconnect() {}
   },
-  document: {
+  document: Object.assign(new EventTarget(), {
+    hidden: false,
     documentElement: rootEl,
     activeElement: null,
     querySelector: (q) => parts[q] ?? null,
     elementFromPoint: (_, y) => paragraphs.find((e) => e.getBoundingClientRect().top <= y && e.getBoundingClientRect().bottom > y) ?? null,
-  },
+  }),
   getComputedStyle: () => ({}),
   matchMedia: (q) => ({ matches: page.phone && /hover: none|pointer: coarse/.test(q) }),
   location: { search: "" },

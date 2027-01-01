@@ -18,6 +18,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # (A few minutes as a rule. One that hangs would hold up every deploy after it: for six hours, if nothing stopped it.)
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +63,7 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

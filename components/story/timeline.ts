@@ -65,7 +65,7 @@ export const GROUND = 0.25;
  * footage: a card stands while the film's upper left corner is calm.)
  */
 export const CARDS: Card[] = [
-  { id: "open", part: "main", in: 1.7, out: 2.18 },
+  { id: "open", part: "main", in: 1.72, out: 2.18 },
   { id: "open", part: "beat", in: 2.23, out: 2.64 },
   { id: "website", part: "main", in: 2.78, out: 3.93, ground: 0.4 },
   // (In a low window the last rows of the hundred reach up to its second line.)
@@ -98,7 +98,7 @@ export const CARDS: Card[] = [
   { id: "new-followup", part: "main", in: 23.97, out: 24.48, ground: 0.12 },
   { id: "new-followup", part: "beat", in: 25.28, out: 25.63, ground: 0.12 },
   // (Gone, its last third of a second too, before the line comes up behind it.)
-  { id: "new-you", part: "main", in: 26.28, out: 27.03, ground: 0.26 },
+  { id: "new-you", part: "main", in: 26.28, out: 27.03, ground: 0.36 },
 ];
 
 /** The fact inside a main card takes the line's place a little after it (at the website: as the first give up). */
@@ -139,8 +139,8 @@ const STOPS: [number, number][] = [
   // (The open hands; then the whole hall standing still, just before the tiles begin to tremble.)
   [15.38, 4.0], [16.05, 2.2], [17.21, 2.6], [17.98, 4.0],
   [18.45, 4.8], [19.01, 1.8],
-  // (20.27: the reply in the picture wants reading too. 21.517: the morning after, her card, "Answered 8:05am".)
-  [20.27, 5.6], [21.17, 3.8], [21.517, 2.4],
+  // (20.27: the reply in the picture wants reading too. 21.12: so does the answer at night, over her card. 21.517: the morning after, her card, "Answered 8:05am".)
+  [20.27, 5.6], [21.12, 3.8], [21.517, 2.4],
   // (23.58: all three of them ticked, the invoice paid.)
   [22.15, 3.8], [22.82, 2.4], [23.58, 3.2],
   // (Five gold stars; and, a year later, booked again. What the bubble says wants reading too.)

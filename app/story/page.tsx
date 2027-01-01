@@ -6,6 +6,7 @@ import { SubReveal } from "@/components/site/SubReveal";
 import { StoryBar } from "@/components/story/StoryBar";
 import { StoryFilm } from "@/components/story/StoryFilm";
 import { Transcript } from "@/components/story/Transcript";
+import { LOST } from "@/components/story/lost";
 import { ELSEWHERE } from "@/components/story/where";
 import { STORY_TITLE } from "@/content/story";
 import { PAGES, ogCard } from "@/lib/content";
@@ -31,6 +32,7 @@ export default function StoryPage() {
   if (ELSEWHERE) preconnect(ELSEWHERE, { crossOrigin: "anonymous" });
   return (
     <div className="st">
+      <script dangerouslySetInnerHTML={{ __html: LOST }} />
       <SiteLd />
       <PageLd href={PAGES.story} name={`${STORY_TITLE}: a short film by Nerodyn`} description={DESCRIPTION} />
       <CrumbsLd crumbs={[{ name: "Home", href: PAGES.home }, { name: "The story", href: PAGES.story }]} />

@@ -1,9 +1,10 @@
 import type { Counts } from "./tally";
 import type { PartId } from "@/content/story";
-import { early } from "../store";
-import { FILM } from "../where";
+import { patient } from "../seen";
+import { askReel, early } from "../store";
 import { Track, road, type Curve } from "./curve";
 import { range, smooth } from "./ease";
+import { Line } from "./line";
 import { WHOLE } from "./script";
 
 /**
@@ -192,6 +193,14 @@ export class Reel {
     const more = ([from, to, share]: [number, number, number]) => (share - seen) * smooth(range(t, from - GIVES, from)) * (1 - smooth(range(t, to, to + GIVES)));
     return seen + Math.max(0, ...(this.doc.whole ?? WHOLE).map(more));
   }
+  /**
+   * How tall the picture stands at t, of all the height it has (1), where `seen` of its width would be seen at that; `door`: how
+   * tall the start screen's stood. On the way in it goes from the one to what the film begins with, straight there.
+   */
+  tall(t: number, seen: number, door: number) {
+    const film = (at: number) => (seen < 1 ? seen / this.width(at, seen) : 1);
+    return t < 0 && this.before > 0 && door < 1 ? door + (film(0) - door) * smooth(range(t, -this.before, 0)) : film(t);
+  }
   /** What needs to know how near things are (0..1): the way in's pictures may not say, so it comes in with the film. */
   deep(t: number) {
     return !this.before || this.doc.deep ? 1 : smooth(range(t, 0, 1.4));
@@ -230,13 +239,21 @@ export class Reel {
   }
 }
 
-/** Fetch film.json (checked with the server every time: it names the current film's files). */
+/** So long somebody waits for it before the page says that there is no film (seconds). */
+const PATIENCE = 20;
+
+/** Read film.json, and what it says about the film's streams put in order. */
 export async function loadReel(signal: AbortSignal): Promise<Reel> {
-  const first = early.reel;
-  early.reel = null;
-  const res = (await first?.catch(() => null)) ?? (await fetch(`${FILM}film.json`, { cache: "no-cache", signal }));
-  if (!res.ok) throw new Error(`film.json: ${res.status}`);
-  const doc = (await res.json()) as FilmDoc;
+  const line = new Line();
+  const doc = await patient(
+    async () => {
+      const begun = early.reel ?? askReel();
+      early.reel = null;
+      return JSON.parse(await (await line.whole("film.json", signal, "", begun)).text()) as FilmDoc;
+    },
+    signal,
+    PATIENCE
+  );
   if (doc.v !== 1 || !doc.frames || !doc.streams?.length) throw new Error("film.json: not a film this page can play");
   for (const s of doc.streams) {
     s.size ??= doc.size;
