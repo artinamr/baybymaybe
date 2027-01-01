@@ -7,14 +7,17 @@ sleep 2; curl -sI http://localhost:3100/story/ | head -1
 sw_vers | tr '\n' ' '; xcodebuild -version | head -1; safaridriver --version; sysctl -n hw.ncpu hw.memsize | tr '\n' ' '; echo
 B=http://localhost:3100/story/
 G="at=2.0&grids=2.0,7.0,11.1,16.4,17.2,19.6,27.2&freeze=1&hud=0"
+# (Where the film comes to rest: does the sharp still come over it? It must not be frozen for that.)
+R="at=1.44&grids=1.44,5.98,7.489,13.9,18.45,20.269,22.821,26.68"
 mac() {
   say "== Safari on the Mac"
   sudo -n within 20 safaridriver --enable; say "driver allowed: $?"
   within 150 node mac.mjs > out/mac.txt 2>&1; say "driver run: $?"; tail -5 out/mac.txt
   pkill -x safaridriver
   # And without a driver: opened as a person would, with a picture of the screen
-  for c in "" "&codec=hevc" "&codec=h264" "&codec=tape"; do within 20 open -a Safari "$B?$G&tag=safari$c"; sleep 50; within 20 screencapture -x -t jpg "out/screen${c/&codec=/-}.jpg"; done
+  for c in "" "&codec=hevc" "&codec=h264-720"; do within 20 open -a Safari "$B?$G&tag=safari$c"; sleep 50; within 20 screencapture -x -t jpg "out/screen${c/&codec=/-}.jpg"; done
   within 20 open -a Safari "$B?$G&hand=1&tag=safari-hand"; sleep 60; within 20 screencapture -x -t jpg out/screen-hand.jpg
+  within 20 open -a Safari "$B?$R&tag=safari-rests"; sleep 75; within 20 screencapture -x -t jpg out/screen-rests.jpg
   within 20 open -a Safari "$B?go=1&tag=safari-go"; sleep 20; within 20 screencapture -x -t jpg out/screen-go.jpg; sleep 20
   within 20 osascript -e 'quit app "Safari"'
 }
@@ -33,8 +36,7 @@ look() {  # look <name in the list> <tag> <short|long>
   fi
   go "$B?tag=$2-door"; sleep 45; shot $2-door
   for p in 2.0 7.0 16.4 19.6 22.5 27.2 29.6; do go "$B?at=$p&tag=$2-$p"; sleep 14; shot "$2-${p/./_}"; [ "$3" = short ] && [ $p = 7.0 ] && break; done
-  [ "$3" = short ] || { go "$B?$G&tag=$2"; sleep 60; go "$B?$G&codec=h264&tag=$2-h264"; sleep 55; go "$B?go=1&tag=$2-go"; sleep 26; shot $2-go1; sleep 20; shot $2-go2; 
-    go "$B?go=1&codec=tape&tag=$2-tape"; sleep 30; shot $2-tape1; sleep 16; shot $2-tape2
+  [ "$3" = short ] || { go "$B?$G&tag=$2"; sleep 60; go "$B?$R&tag=$2-rests"; sleep 75; shot $2-rests; go "$B?go=1&tag=$2-go"; sleep 26; shot $2-go1; sleep 20; shot $2-go2; 
     # Opened, and left at once; seen again most of a minute later. Then the same in the middle of the film.
     go "$B?tag=$2-away"; sleep 2; away 50; sleep 22; shot $2-away
     go "$B?at=16.4&tag=$2-gone"; sleep 16; away 40; sleep 10; shot $2-gone; }
