@@ -119,6 +119,14 @@ html[data-st-paper] .st-bar {
   border-left: 1px solid color-mix(in oklab, currentColor 25%, transparent);
   line-height: 1;
 }
+/* (By day now and then something dark passes behind them, the phone's own edge, the boards on its page: there the letters
+   keep a little of the day around them. On what is light it cannot be seen.) */
+html[data-st-light]:not([data-st-paper]) :is(.st-brand, .st-bar-title) {
+  text-shadow:
+    0 0 2px rgb(var(--st-day) / 0.9),
+    0 0 7px rgb(var(--st-day) / 0.8),
+    0 0 14px rgb(var(--st-day) / 0.5);
+}
 .st-bar-r {
   margin-left: auto;
   display: flex;

@@ -65,7 +65,7 @@ export const GROUND = 0.25;
  * footage: a card stands while the film's upper left corner is calm.)
  */
 export const CARDS: Card[] = [
-  { id: "open", part: "main", in: 1.7, out: 2.18 },
+  { id: "open", part: "main", in: 1.72, out: 2.18 },
   { id: "open", part: "beat", in: 2.23, out: 2.64 },
   { id: "website", part: "main", in: 2.78, out: 3.93, ground: 0.4 },
   // (In a low window the last rows of the hundred reach up to its second line.)
