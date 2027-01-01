@@ -139,8 +139,8 @@ const STOPS: [number, number][] = [
   // (The open hands; then the whole hall standing still, just before the tiles begin to tremble.)
   [15.38, 4.0], [16.05, 2.2], [17.21, 2.6], [17.98, 4.0],
   [18.45, 4.8], [19.01, 1.8],
-  // (20.27: the reply in the picture wants reading too. 21.517: the morning after, her card, "Answered 8:05am".)
-  [20.27, 5.6], [21.17, 3.8], [21.517, 2.4],
+  // (20.27: the reply in the picture wants reading too. 21.12: so does the answer at night, over her card. 21.517: the morning after, her card, "Answered 8:05am".)
+  [20.27, 5.6], [21.12, 3.8], [21.517, 2.4],
   // (23.58: all three of them ticked, the invoice paid.)
   [22.15, 3.8], [22.82, 2.4], [23.58, 3.2],
   // (Five gold stars; and, a year later, booked again. What the bubble says wants reading too.)

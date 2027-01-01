@@ -609,7 +609,7 @@ else has touched `audio.ts` or `tools/qa/film-sound.mjs` since this branch began
 1. **Two times that are agreed and not in the page's clock yet.** Everything above was
    measured with them; without them it plays, too, and no check fails.
    - `components/story/timeline.ts`, `STOPS`: a new resting place at 118.3 s, after
-     `[21.17, 3.8],`: `[21.517, 2.4],` (the hand on the card).
+     `[21.12, 3.8],`: `[21.517, 2.4],` (the hand on the card).
    - `components/story/film/script.ts`, `nFill`: its second time, 124.35, becomes
      `123.7` (the quote's sheet is printed from 123.6).
    - The hand (118.0, 125.55, 147.1) and the evening's reply (153.3, 154.1) stand in
