@@ -306,7 +306,8 @@ def _china(m, fresh=0.0):
     glaze = m.bump(ripple, L.K("tile.ripple", 0.10), 0.012)
     # No two of them lie quite the same: the light runs over them in pieces.
     wn = m.node("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
-    m.put(wn.inputs["Vector"], m.vec(tone, m.attr("id"), 0.37))
+    # (By the number it had in the heap: in the storm some are dealt another name on the way, storm.py.)
+    m.put(wn.inputs["Vector"], m.vec(tone, m.sub(m.attr("id"), m.attr("shift")), 0.37))
     off, sc, ad = (m.node("ShaderNodeVectorMath", operation=o) for o in ("SUBTRACT", "SCALE", "ADD"))
     m.put(off.inputs[0], wn.outputs["Color"])
     m.put(off.inputs[1], (0.5, 0.5, 0.5))

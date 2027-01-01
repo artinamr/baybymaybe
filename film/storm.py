@@ -170,6 +170,26 @@ def kept(p0, q0):
     return None
 
 
+def dealt(id):
+    """
+    Who flies past, as it was dealt (tools/deal.py): the heaps have 32 names among them, and one could stand in a picture ten times. From `at` on, when hardly
+    a name can be read yet, all whose names come to be read have one of all 64, as different as can be from those they are seen with.
+    """
+    f = os.path.join(HERE, "data", "dealt.npz")
+    if not os.path.exists(f):
+        return None
+    z = np.load(f)
+    i = z["i"]
+    if i.max() < len(id) and np.array_equal(np.floor(id[i] + 0.5).astype(int), z["was"]):
+        now = np.array(id, float)
+        now[i] = z["now"]
+        return float(z["at"]), now
+    print("STORM: the names were dealt for other heaps (run tools/deal.py again)", flush=True)
+    if os.environ.get("FILM_STRICT"):
+        raise SystemExit("storm: dealt.npz does not fit")
+    return None
+
+
 # --------------------------------------------------------------------------
 class Storm:
     def __init__(self, pos, rot, id=None, tone=None, seed=5):
@@ -178,6 +198,7 @@ class Storm:
         self.p0, self.q0 = np.asarray(pos, float), np.asarray(rot, float)
         self.id = rng.integers(0, 32, n) if id is None else np.asarray(id)
         self.tone = rng.random(n) if tone is None else np.asarray(tone, float)
+        self.dealt = dealt(self.id)
         z = kept(self.p0, self.q0)
         if z is not None:
             for k in KEPT:
@@ -440,6 +461,11 @@ class Storm:
             o.n = len(ids)
             self._some = (ids, o)
         return self._some[1]
+
+    def names(self, t):
+        """The number of everybody's print, and by how much it is another than the one they had in the heap."""
+        now = self.dealt[1] if self.dealt and t >= self.dealt[0] else self.id
+        return now, now - self.id
 
     def at(self, t):
         """

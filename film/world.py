@@ -212,6 +212,8 @@ class World:
         self.storm = ST.Storm(np.concatenate(P), np.concatenate(Q), np.concatenate(I), np.concatenate(N))
         self.flock = L.Copies("storm", TL.mesh("storm", [M.china()]), self.storm.n, L.collection("storm"))
         self.flock.set(id=self.storm.id, tone=self.storm.tone, glow=np.zeros(self.storm.n))
+        self.flock.me.attributes.new("shift", "FLOAT", "POINT")
+        self.renamed = False
         self.start_grout()
         print("storm", self.storm.n, "tiles", flush=True)
 
@@ -269,7 +271,8 @@ class World:
         self.works.location = (0, 0, -d)
         self.hall.pit.hide_render = not (d > 0 and t < 96.0)
         self.hall.isle.hide_render = not d > 0
-        self.hall.oak.outputs[0].default_value = ss(t, 91.2, 96.8)     # (day comes, and it is clean oak)
+        # (Day comes, and it is clean oak. Mostly before the lamp leaves it: dark as it was, it lay like a hole among the white.)
+        self.hall.oak.outputs[0].default_value = max(ss(t, 91.2, 96.8), 0.975 * ss(t, L.K("oak.from", 90.5), L.K("oak.to", 92.2)))
         if self.storm:
             for cp in self.taken:
                 cp.ob.hide_render = blow
@@ -278,6 +281,12 @@ class World:
                 import camera as CAM
 
                 p, q = self.storm.at(t)
+                on = self.storm.dealt is not None and t >= self.storm.dealt[0]
+                if on != self.renamed:
+                    i, by = self.storm.names(t)
+                    self.flock.me.attributes["shift"].data.foreach_set("value", np.asarray(by, np.float32))
+                    self.flock.set(id=i)
+                    self.renamed = on
                 self.flock.set(pos=p, rot=q)
                 self.pose_bed(t)
         if self.person:
