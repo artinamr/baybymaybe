@@ -469,3 +469,14 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - v6 (moves of the night shot, 6790 to 7099) is home and laid over the old ones (v5's other stretches are still being reckoned; v6 need not be laid over
   again, v5 holds none of its pictures).
 
+
+## 1 JANUARY, 22:45: FLASHING READ OFF THE PICTURES THEMSELVES
+
+- `tools/flashpix.py <from s> <to s> [all=1]` (wt/farm): every finished picture, each field of a third by a third, counted the way EA's IRIS does (its
+  source is open: the mean light of the picture, a tenth up and a tenth down again), only stricter: per field, and no little turn back resets it. Limit:
+  not more than 3 a second. By itself the film plays ONE second of film in a second (flash.py had 0.57, an older pace: corrected), and a reader
+  can have it at 2.6 at most (1.5 in the storm's heart).
+- All that is home passes: 0 to 86.9 s at most 3.0 (1.1 to 1.9 s, the lamps coming on), the storm 86.5 to 92.8 s at most 2.0 by itself and 3.0 at the
+  ceiling, 92.9 to 160 s at most 2.5. AGAIN over the whole film when the last picture is home.
+- `all=1` shows two stricter counts (things that fly past flicker in them: about 11 a second in the storm). No standard asks for them. Slow motion
+  there was thought about and left: at 1.0 every picture drawn is shown once, slower the in-betweens would carry the storm.
