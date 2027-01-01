@@ -10,7 +10,7 @@ Three measures, each stricter than the one before:
           the analysers for television do it): a crowd of light things that fly past a dark ground flickers in it
   patch   every patch by itself, whether its neighbours turn with it or not: how busy a place is, not whether it flashes
 
-    python tools/flashpix.py <from s> <to s> [dir=C:/Nerodyn/story-film/final/look] [turn=0.1] [top=6] [all=1: the two others as well]
+    python tools/flashpix.py <from s, -4 for the way in> <to s> [dir=C:/Nerodyn/story-film/final/look] [turn=0.1] [top=6] [all=1: the two others as well]
 """
 import os
 import re
@@ -42,11 +42,14 @@ def main():
     a, z = float(sys.argv[1]), float(sys.argv[2])
     o = dict(x.split("=", 1) for x in sys.argv[3:])
     D, turn, top = o.get("dir", "C:/Nerodyn/story-film/final/look"), float(o.get("turn", 0.1)), int(o.get("top", 6))
-    ns = sorted(int(m[1]) for f in os.listdir(D) if (m := re.fullmatch(r"(\d{5})\.jpg", f)) and a * 60 <= int(m[1]) <= z * 60)
+    # (The way in comes before nought, and its names are milliseconds before it: n04000 to n00017.)
+    name = lambda n: f"{n:05d}" if n >= 0 else f"n{round(-n * 1000 / 60):05d}"
+    there = set(os.listdir(D))
+    ns = [n for n in range(int(np.ceil(a * 60)), int(z * 60) + 1) if name(n) + ".jpg" in there]
     if not ns:
         sys.exit("no pictures there")
     print(len(ns), "pictures,", ", ".join(f"{x}-{y}" for x, y in runs(ns)))
-    V = [(lo, np.stack([light(f"{D}/{n:05d}.jpg") for n in range(lo, hi + 1)])) for lo, hi in runs(ns)]
+    V = [(lo, np.stack([light(f"{D}/{name(n)}.jpg") for n in range(lo, hi + 1)])) for lo, hi in runs(ns)]
     h3, w3 = V[0][1].shape[1] // 3, V[0][1].shape[2] // 3
     fields = [(y, x) for y in range(0, V[0][1].shape[1] - h3 + 1, h3 // 2) for x in range(0, V[0][1].shape[2] - w3 + 1, w3 // 2)]
     step = lambda p: PACE * p         # (pictures of film from one frame shown to the next, at sixty a second)
