@@ -39,9 +39,11 @@ def key(t):
 
 def table(t):
     """Where the looked-up colours of the moment t lie, and how many there are (the finer ones only where the light stays as it is)."""
+    # (Each moment by itself: or whoever began close to a change had the coarse ones for all that lasts after it.)
     k = key(t)
+    level = 12 if key(t - 0.5) == k == key(t + 0.5) else 8
+    k = (k, level)
     if k not in _known:
-        level = 12 if key(t - 0.5) == k == key(t + 0.5) else 8
         p = os.path.join(TMP, f"{len(_known)}.raw")
         np.clip(D.develop(cube(level), t) * 65535 + 0.5, 0, 65535).astype("<u2").tofile(p)
         _known[k] = (p, level ** 3)
