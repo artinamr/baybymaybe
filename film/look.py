@@ -83,6 +83,20 @@ class Rig:
         self.sun = L.light("sun", "SUN", (0, 0, 40), 1.0, (1, 1, 1), 1.0, look=(0, 0, 0), coll=c)
         # In the storm, one light finds the person.
         self.key = L.light("eye.key", "SPOT", (0.0, -2.33, 18.0), 1.0, L.kelvin(4700), 0.3, look=(0.04, -2.30, 0.9), spot=8.4, blend=0.75, coll=c)
+        # (The lamp over the person is drawn up right through this light. It used to take all of it, for almost a second,
+        # until it was out of the roof: then the person stood in full light from one picture to the next. Now it neither
+        # shades it nor shows it, and the light comes as it was meant to, slowly, between the tiles that pass.)
+        g = bpy.data.collections.new("eye.key.past")
+        for l in hall.lampo:
+            if abs(l["x"]) < 1e-6:
+                for o in l["e"].children:
+                    if o.type == "MESH":
+                        g.objects.link(o)
+        for o in g.collection_objects:
+            o.light_linking.link_state = "EXCLUDE"
+        g.use_fake_user = True
+        self.key.light_linking.blocker_collection = g
+        self.key.light_linking.receiver_collection = g
         # Up the climb Sam's tile passes above the lamps, into the dark: a little light goes with it.
         self.fill = L.light("sam.fill", "AREA", (0, 0, 0), 1.0, L.kelvin(3900), 1.3, coll=c)
         # The evening sky, through the roof.
