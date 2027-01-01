@@ -369,3 +369,12 @@ state` says that B14 has ended:   `rollout.py again 5328 5383` (two numbers, not
   (`lean` only makes sense at the full window, W=1920: at 1536 two of its checks fail for the window's sake), Firefox, axe at 1440
   and 390: all pass.
 - Left for the last round: Mac and iPhone once more.
+
+## 1 JANUARY, 18:50: WHAT A PHONE SEES, THE WORDS ON THE FINAL PICTURES
+
+* **The phone's view** (a phone held upright sees 42 to 50 % of the picture's width): looked at over the whole film (`phoneview.py` in the scratchpad: final pictures, else ck1, else p3) and re-aimed in seven places: "Still loading" (21.8 s), the badge (34), the board's time (37 to 40.5), the whole SPREADSHEET sign (46 to 48), the owner with the answer (117.5 to 118.6), the paid invoice (128 to 130), the deck while the year goes by (135.5 to 139). It is in `tools/meta.py` (`FOCUS` and its lists, farm/film 2a43ca1) and `WHOLE` in script.ts (two entries more, story/film 8f62cfc). `film.meta.json` is the new one. WHOEVER MOVES THE CAMERA OR A SIGN looks at the whole film once more as a phone sees it. Still to do with the final pictures: the year (135 to 140) and 118.3.
+* **All seven counted:** since Sam's own fall was taken out of `Ends.when`, the export counted six instead of seven after the job; `SM.DROP` is added in meta.py.
+* **The page's words on the final pictures** (1536 x 730, `story-words.mjs`, port 3152 = look2): P 0.4 to 2.7, 5.3 to 7.9, 13.3 to 14.5, 18.5 to 20.7, 21.5 to 24.1, 25.7 to 27.1 measured, nothing hard to read. Three small changes came of it: the first card comes at P 1.72 (a lamp passes behind it before), the bar's brand and title keep a soft paper-white edge by day (a phone's dark edge passes behind them at P 19.0), "You finish at six" has a little more light behind it (ground 0.36). story/film 0b38d45.
+* **Labels under the pointer** at nine places with final pictures: right words, right things.
+* **The 32 moments for the 4K stills:** `film/stills.txt` (farm/film be96a72); to be sent when the film's pictures leave machines free: `<scratchpad>/send_stills.sh` (`MOST=20 farm.py send S1 32 "plan=film/stills.txt w=1920 ss=2 spp=48 plates=1 z=1 full=1 pack=1"`, then S2 with `door=32:33`).
+* The smudge behind the logo at 157.9 s was a stand-in picture (a neighbour's); to be looked at once more with cells 99, 101, 103.
