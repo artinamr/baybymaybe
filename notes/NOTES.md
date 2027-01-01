@@ -1,4 +1,4 @@
-# The story film: how to come back to it (kept up to date; last change 1 Jan 2027, 14:45 NZDT)
+# The story film: how to come back to it (kept up to date; last change 1 Jan 2027, 15:55 NZDT)
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
@@ -123,6 +123,14 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+### 1 JANUARY, 15:55 (newest; where it stands)
+- **MENDED IN THE FILM (bc5e2f0), everything that hung on the old belts:** the cards on the climb and the ramp trembled thirty times a second (a path of forty straight bits a piece; now two thousand, direction from the curve itself); 53 cards at the phone's platform, four at the broken end and the eleven off the pile jumped up to 16 mm and spun at once where a simulation took them over; Sam's fall was kicked at 63.55 s; a step of 5 mm onto the climb at 28.55 s. `lib.Taken` / `fade` / `fade_v`: a thing handed from a rule to a simulation keeps its place, speed and turning, and the difference dies away. Checked in numbers (scratch tools), `flowcheck.py` 0, the camera is the same to 0.3 mm (so `film.meta.json` stays).
+- **Drawn again because of it: B18** (run 53076067285, 84 jobs, 12 machines): 1701:2001, 3808:3853, 3465:3666, 2402:2430, 1034:1650 (the last had not been drawn yet). B10, B16 stopped; their rest is in B18. Everything that trembled by less than half a point of the 2880 was left as it is.
+- **The record of movements v5** (run 53076098475, 18 jobs) is ONE record for everything mended: storm, blossoms, belts, falls and single pictures; v3 and v4 were cancelled, v5 takes their place in `wt/enc` `tools/film/farm.py` `MOVES`. Home with `farm.py get v5`, `moveshome.py C:/Nerodyn/story-film/farm/v5 over`; then `leaps.py` (nothing in 87 to 97 s), `halts.py`, `tremble.py` over all of it.
+- **Packing:** E05 stopped (its cells 0 to 12 and 22 to 30 are home, good for looking only). **The whole film is packed in one go when the last picture is home** (all 104 cells on twenty machines: an hour and a half to two), not piece by piece. New: `tools/film/reading.py`, the print on the cards is measured by itself and made finer where it goes soft (ROI for x264/x265; AV1 up to three steps finer). Cell 9, HEVC: print left 0.891 -> 0.934, 1.41 -> 1.65 MB. **E06** (run 53078213155) is a sample of twelve scenes (5, 25, 45, 49, 66, 71, 79, 83, 93, 95, 100, 102) to learn the final weight (all of it with the site must stay well under 1 GB) and to look at the tree, the evening and the line.
+- **Mac and iPhone (safari/run5):** everything right by the page's own numbers, 0 errors; only leaving and coming back on the phone was not reached (the job ended at 39 minutes): once more with the final film.
+- Tools new today: `changes.py` (everything that comes or goes between two finished pictures; `skip=` the board and the badge), `halts.py` and `tremble.py` (over the record of movements).
+
 ### 1 JANUARY, 14:45
 
 - **THE PULSE, cured** (the packed film lost a little of its faint lines through every 24 pictures and had them all back at the key picture, two and a
