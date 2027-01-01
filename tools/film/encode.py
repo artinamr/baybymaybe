@@ -717,13 +717,25 @@ def strips(dep, mov, a, n, want):
 BT709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 
 
+def finer(gop, step=8, by=5.5):
+    """Every eighth picture after a key frame so many steps finer than the others. (For x264 and x265, by the picture's number in its cell.)"""
+    return "zones=" + "/".join(f"{k},{k},b={2 ** (by / 6):.2f}" for k in range(CELL) if k % gop and k % gop % step == 0)
+
+
 def codec_args(codec, crf, gop, preset, level="4.2"):
     """
     How the film is encoded. Three things matter more here than elsewhere. Faint fine print and the grain of a wall are what
     an encoder drops first, and in a film that stands still at every rest they are what is looked at: so no more bits for what is
     flat than for what is not (aq-mode 1, not 3), no picture made poorer because the next ones can be made without it (no mbtree,
-    no cutree), and a key frame not much better than what follows it (it would beat, twice a second). The shadows are taken care of
-    by the lift. And the colours are finer than usual: the strip's carry the moves, and the warm white of a letter would get stains.
+    no cutree), nothing smoothed over afterwards (no SAO, deblock -2). The shadows are taken care of by the lift. And the colours
+    are finer than usual: the strip's carry the moves, and the warm white of a letter would get stains.
+
+    And the film must not beat. Each picture leans on the one before it, a little of a wall's faint lines is lost at every
+    step, and the next key frame brings all of them back at once, two and a half times a second. Measured on the joints of the
+    white wall (6288 to 6359): 52% of them left just before a key frame and 68 at it with HEVC, 47 and 67 with H.264. So every
+    eighth picture is made finer, and the others lean on it: three steps to the next key frame, not twenty-four; the jump
+    is then 0 to 3 in a hundred. AV1 builds its pictures like that by itself; there the steps between its
+    layers are evened out (qp-scale-compress-strength): the same lines are left with a sixth fewer bytes.
     """
     if codec == "h264" and preset == "quick":
         x = f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:aq-mode=3:aq-strength=1.0"
@@ -732,17 +744,20 @@ def codec_args(codec, crf, gop, preset, level="4.2"):
         # Every key frame carries its own headers (repeat-headers) and every picture starts with a
         # delimiter (aud), so the stream can be entered anywhere and cut apart without a parser.
         x = (
-            f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3"
-            ":aq-mode=1:aq-strength=1.0:mbtree=0:ipratio=1.7:chroma-qp-offset=-5:psy-rd=0.9,0.0:deblock=-1,-1:rc-lookahead=48:me=umh:subme=9:trellis=2"
+            f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=4"
+            f":aq-mode=1:aq-strength=1.0:mbtree=0:ipratio=1.4:chroma-qp-offset=-5:psy-rd=0.9,0.0:deblock=-2,-2:rc-lookahead=48:me=umh:subme=9:trellis=2:{finer(gop)}"
         )
         return ["-c:v", "libx264", "-preset", preset or "slower", "-profile:v", "high", "-level", level, "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
     if codec == "hevc":
         # (Its headers with every key frame, a delimiter before every picture: as with the H.264.)
-        x = f"log-level=error:info=0:repeat-headers=1:aud=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=3:aq-strength=1.0:frame-threads=2"
-        x += ":aq-mode=3" if preset == "quick" else f":aq-mode=1:cbqpoffs=-6:crqpoffs=-6:limit-sao=1:no-cutree=1:ipratio=2.0:rc-lookahead={gop}:psy-rd=1.0:psy-rdoq=0.6:rdoq-level=2:deblock=-1,-1"
+        x = f"log-level=error:info=0:repeat-headers=1:aud=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:aq-strength=1.0:frame-threads=2"
+        x += ":ref=3:aq-mode=3" if preset == "quick" else (
+            f":ref=4:aq-mode=1:cbqpoffs=-6:crqpoffs=-6:no-sao=1:no-cutree=1:ipratio=2.0:rc-lookahead={gop}:psy-rd=1.0:psy-rdoq=0.6:rdoq-level=2"
+            f":deblock=-2,-2:no-strong-intra-smoothing=1:{finer(gop)}"
+        )
         return ["-c:v", "libx265", "-preset", "veryfast" if preset == "quick" else preset or "slow", "-crf", str(crf), "-x265-params", x, *BT709, "-f", "hevc"]
     p = (
-        "tune=0:irefresh-type=2:scd=0:enable-overlays=0:film-grain=0:tile-columns=1"
+        "tune=0:irefresh-type=2:scd=0:enable-overlays=0:film-grain=0:tile-columns=1:qp-scale-compress-strength=2"
         ":enable-variance-boost=1:variance-boost-strength=2:luminance-qp-bias=12:enable-qm=1:qm-min=6:lp=4:enable-restoration=0:enable-cdef=0:ac-bias=1.0"
     )
     return ["-c:v", "libsvtav1", "-preset", "9" if preset == "quick" else preset or "4", "-crf", str(crf), "-g", str(gop), "-svtav1-params", p, *BT709, "-f", "ivf"]
@@ -783,7 +798,7 @@ SUFFIX = {"h264": "h264", "hevc": "hevc", "av1": "ivf"}
 # The start screen's still: the names the page knows, and how wide they are.
 STILLS = {"1920.avif": 1920, "1280.avif": 1280, "1600.jpg": 1600}
 # The quality of the film itself, from its plates (settled on real ones, by eye: see --h264 and so on for others).
-SETTLED = {"h264": 27, "hevc": 29, "av1": 44, "h264-720": 26, "hevc-720": 27, "av1-720": 42, "hevc-1440": 28.5}
+SETTLED = {"h264": 26.5, "hevc": 28, "av1": 41, "h264-720": 26, "hevc-720": 27, "av1-720": 40, "hevc-1440": 28.5}
 # THE FLOOR (faith.py): where less than this is left of a cell's picture, where least is, the cell is made finer. Looked at on
 # real plates: bark and blossom of the great tree in motion hold from here on, and the hall, the night and the board lie above it.
 FLOOR = 0.89
