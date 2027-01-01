@@ -24,6 +24,13 @@ look() {  # look <name in the list> <tag> <short|long>
   shot() { within 40 xcrun simctl io "$U" screenshot --type=jpeg "out/$1.jpg" > /dev/null 2>&1 || say "no picture $1"; }
   go() { within 60 xcrun simctl openurl "$U" "$1" || say "not opened $1"; }
   away() { within 40 xcrun simctl launch "$U" com.apple.Preferences > /dev/null; say "gone"; sleep "$1"; within 40 xcrun simctl launch "$U" com.apple.mobilesafari > /dev/null; say "back"; }
+  if [ "$3" = away ]; then
+    # Opened, and left at once; seen again most of a minute later. In the middle of the film. And while it plays by itself.
+    go "$B?tag=$2-away"; sleep 2; away 50; sleep 25; shot $2-away
+    go "$B?at=16.4&tag=$2-gone"; sleep 20; away 40; sleep 15; shot $2-gone
+    go "$B?go=1&tag=$2-left"; sleep 34; shot $2-left0; away 30; sleep 15; shot $2-left
+    within 60 xcrun simctl shutdown "$U"; return
+  fi
   go "$B?tag=$2-door"; sleep 45; shot $2-door
   for p in 2.0 7.0 16.4 19.6 22.5 27.2 29.6; do go "$B?at=$p&tag=$2-$p"; sleep 14; shot "$2-${p/./_}"; [ "$3" = short ] && [ $p = 7.0 ] && break; done
   [ "$3" = short ] || { go "$B?$G&tag=$2"; sleep 60; go "$B?$G&codec=h264&tag=$2-h264"; sleep 55; go "$B?go=1&tag=$2-go"; sleep 26; shot $2-go1; sleep 20; shot $2-go2; 
@@ -46,10 +53,10 @@ diag() {  # what of the page is not painted, and why: one picture of the screen 
 }
 [ "$1" = mac ] && mac
 [ "$1" = diag ] && diag
-if [ "$1" = phone ]; then
+if [ "$1" = phone ] || [ "$1" = away ]; then
   within 120 xcrun simctl list devices available > out/devices.txt; grep -cE "iPhone|iPad" out/devices.txt
   P=$(grep -oE "iPhone 1[5-9]( Pro)?" out/devices.txt | sort -V | uniq | tail -1); say "newest: $P"
-  look "$P" iphone long; look "iPad [^(]*" ipad short
+  [ "$1" = away ] && look "$P" iphone away || { look "$P" iphone long; look "iPad [^(]*" ipad short; }
 fi
 grep -c . out/log.txt; ls out
 exit 0
