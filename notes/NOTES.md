@@ -412,3 +412,22 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 **`frames=` in shot.py counts THIRTY a second** (only `tool=moves` counts sixty). K1 was ordered with `frames=5916:5976` and so drew the film's last moment sixty times; blended into 98.6 to 99.6 s it put the sunset into the white hall. Found by `blinks.py 5890 5983`, put back at once (the wrong sixty: `final/old/k1_wrong`, can go). **K2** (run 53105055946, 5 jobs) draws the right ones: `plan=film/k2.txt try=tree.on:99.7` (a plan has the time beside each name: always use one for final pictures). When home: `farm.py get K2`, then move `final/old/fadein/059*.jxl` aside (else fadein.py says "was done before"), then `python tools/fadein.py C:/Nerodyn/story-film/farm/K2 5916 5975`, then `blinks.py 5890 5983`. fadein.py now refuses pictures that are not alike.
 
 **The lamp's surfaces (G2)** fit the final pictures (looked at side by side where `restfit.py` said "apart": only repeating things, tiles in a stack, lattice posts, shadows). They are in `surfaces/rests` as `.g.jxl` (76 MB, packed 0.3 to 0.7 of 255 apart); the old ones in `surfaces/rests_1230` (can go).
+
+## 1 JANUARY, 21:05: CLEANER PACKING, STILLS EVERYWHERE, HOME PICTURES
+
+- **Seen on the page at the owner's window (P 7.49): ragged rims and brush strokes on the tiles.** Plate and still are clean;
+  it was the packed film. Two things changed in `wt/story` and `wt/enc`:
+  1. `tools/film/encode.py`: what an encoder leaves along an edge is now cleaned up (HEVC: SAO with `limit-sao`, deblock -1,
+     psy-rd 0.7, psy-rdoq 0.3, ipratio 1.3, every eighth picture 3.2 steps finer and not 5.5; AV1: `enable-cdef=1`;
+     H.264: deblock 0, psy-rd 0.4) and everything is two steps finer: `SETTLED = h264 26, hevc 25.5, av1 39.5, h264-720 25,
+     hevc-720 25, av1-720 38.5, hevc-1440 27.5`. Measured on cells 29 and 68 (`scratchpad/crf_try.py`, `crf_any.py`, `beatm.py`,
+     `crf_see.py`): error beside edges 5.2 -> 4.4, elsewhere 1.70 -> 1.50, no more beat at the key pictures; about a quarter
+     heavier. ALL SHELVES E01 to E07 ARE OLD NOW (the names of the files change with the settings): the whole film is packed
+     anew in one go anyway.
+  2. `player.ts`, `sharp.ts`: the sharp stills come wherever the picture is drawn more than 1,200 pixels wide (was 2,000, and
+     never on phones), unpacked in the film's own size up to 2,200 and always on phones, in full size beyond.
+- **Pictures finished at home** (the blended 5916 to 5975) are in no run on GitHub: `python tools/film/farm.py home story-test
+  fade.zip 5916 5975` (wt/enc) puts them on the private draft release `story-test` and notes them in `final/home.json`; the plan
+  then names them with "asset". AFTER K2 IS BLENDED IN: run it again, the zip there holds the unblended ones.
+- **Joining needs the start screen first**: `encode.py --make door ...` in the same work folder, then `--join` (the trial
+  `player/look3` was made like that: start screen, stills, lamp, served at 3153).
