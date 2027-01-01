@@ -30,6 +30,8 @@ def one(job):
     if os.path.exists(keep):
         return f"{n} was done before"
     a, b = D.raw16(other), D.raw16(mine)                           # (without it, with it: 0..1, the logarithm of light)
+    if np.abs(a - b).mean() > 0.012:                               # (the thing's shade alone is 1 to 5 thousandths; K1 had drawn another moment altogether)
+        return f"{n} NOT DONE: the two are not the same moment ({np.abs(a - b).mean() * 1000:.0f} thousandths apart)"
     la, lb = (np.exp2(p.astype(np.float32) * (D.HI - D.LO) + D.LO) for p in (a, b))
     y = np.clip((np.log2((1 - f) * la + f * lb) - D.LO) / (D.HI - D.LO), 0, 1)
     tmp = mine[:-4] + ".fade.jxl"

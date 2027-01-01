@@ -405,4 +405,10 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 
 **The page:** the last shot's sky is clean (the veil's edges are open there: `--st-wide`), story/film fd8ecee. E07 complete; `player/look2` has 57 real cells with both halves and the ending.
 
-**Still to do for the new night shot:** `film.meta.json`, moves for 6794 to 7094, the rest 6973 to 6950, the phone's `WHOLE` and `FOCUS`, the card at the lower left over the new frame.
+**The new night shot on the page (done, 20:08, story/film d5a7a5d, farm/film 0cb7297):** the rest 6973 is now 6955 (P 21.12, t 115.917), `WHOLE` shows two thirds of the picture's width on a phone from 114.7 to 116.1 s, `FOCUS` has the list NIGHT, `film.meta.json` made again. Moves for it: run v6 (53104441026). Still to do: the card at the lower left over the final frame.
+
+## 1 JANUARY, 20:15: K1 WAS WRONG, K2 INSTEAD
+
+**`frames=` in shot.py counts THIRTY a second** (only `tool=moves` counts sixty). K1 was ordered with `frames=5916:5976` and so drew the film's last moment sixty times; blended into 98.6 to 99.6 s it put the sunset into the white hall. Found by `blinks.py 5890 5983`, put back at once (the wrong sixty: `final/old/k1_wrong`, can go). **K2** (run 53105055946, 5 jobs) draws the right ones: `plan=film/k2.txt try=tree.on:99.7` (a plan has the time beside each name: always use one for final pictures). When home: `farm.py get K2`, then move `final/old/fadein/059*.jxl` aside (else fadein.py says "was done before"), then `python tools/fadein.py C:/Nerodyn/story-film/farm/K2 5916 5975`, then `blinks.py 5890 5983`. fadein.py now refuses pictures that are not alike.
+
+**The lamp's surfaces (G2)** fit the final pictures (looked at side by side where `restfit.py` said "apart": only repeating things, tiles in a stack, lattice posts, shadows). They are in `surfaces/rests` as `.g.jxl` (76 MB, packed 0.3 to 0.7 of 255 apart); the old ones in `surfaces/rests_1230` (can go).
