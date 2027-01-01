@@ -75,6 +75,9 @@ mid = lambda k: np.mean(NL.AREAS[k], 0)
 def tray(t): return mid("shelf") - [0, 0, NL.tray(t)]
 # The first machine's sign: its is the longest word of the three.
 SIGN = (7.41, -0.9, 6.0)
+# By night: the lights that think, then the answer with her card under it, then her card alone, down on the owner's tray.
+NIGHT = [[113.5, 0.555, 0.40], [113.8, 0.53, 0.42], [114.1, 0.47, 0.45], [114.4, 0.435, 0.46], [114.7, 0.435, 0.46], [115.2, 0.435, 0.46], [115.9, 0.445, 0.46], [116.15, 0.47, 0.48], [116.5, 0.60, 0.55],
+         [116.8, 0.595, 0.62], [117.05, 0.575, 0.65]]
 # Lists instead of a place: [t, across, down] in the picture itself. A phone held upright sees two fifths of it, and there it must see
 # - the page that won't load, until the camera has turned away from it, then the hundred (not chasing Sam's tile, which comes by itself);
 GATE = [[21.5, 0.70, 0.32], [21.8, 0.68, 0.38], [22.1, 0.655, 0.42], [22.5, 0.57, 0.45], [23.0, 0.46, 0.47], [23.45, 0.405, 0.48]]
@@ -90,7 +93,7 @@ PAID = [[127.4, 0.74, 0.3], [127.9, 0.774, 0.312], [128.7, 0.77, 0.346], [129.3,
 YEAR = [[135.4, 0.585, 0.33], [136.0, 0.57, 0.45], [136.6, 0.525, 0.56], [137.2, 0.5, 0.58], [138.4, 0.495, 0.58], [139.0, 0.53, 0.48], [139.5, 0.545, 0.38], [140.0, 0.55, 0.32]]
 FOCUS = [
     (0, 9.4, (0, 6, 7)), (11.4, 14.8, osam), (16, 21, (-20.5, 0.75, 4.5)), GATE, (23.9, 26.6, osam), (29.4, 32.4, osam), PILE, (46, 47.9, SIGN), (48.5, 64, osam), (65.5, 68, osam),
-    (72, 95, (0, -1.6, 3)), (95.6, 98.6, (0, 6, 5)), (100, 106, nsam), (108.4, 112.6, tuple(mid("reply"))), (114.6, 117, tray), ANSWERED,
+    (72, 95, (0, -1.6, 3)), (95.6, 98.6, (0, 6, 5)), (100, 106, nsam), (108.4, 112.6, tuple(mid("reply"))), NIGHT, ANSWERED,
     (121.1, 122.6, tuple(mid("booking"))), (124.4, 125.8, tuple(mid("quote"))), PAID, (132.4, 134.9, tuple(mid("followup"))), YEAR, (140.4, 141, tuple(mid("followup"))), (145.4, 150.8, (0.45, -2.2, 2.1)), (153.6, 156.5, (0, 13, 5)), (157.2, 160, (0, 13, 3.4)),
 ]
 
