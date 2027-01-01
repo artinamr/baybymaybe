@@ -500,3 +500,18 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - **E08** (34 cells, packing settings as they stay): all home, 1.26 / 1.46 / 0.97 / 1.65 / 0.84 / 0.58 MB a cell (hevc, h264, av1, hevc-1440, h264-720, av1-720): about 740 MB for 104 such cells, the storm comes on top. Trial film `player/look4` (34 final cells, the others from look3), served at 3156: looked at on the page at 1536 x 730, crisp.
 - **The evening table came up through solid floor** (96.2 s: the wood was there from one picture to the next). Now the floor opens like a shutter, porcelain well under it, and draws in round the foot: `evening.py` `open_floor`, `cut_floor` (the tiles' and their bed's finish is transparent inside the circle, only from 94.9 to 97.4 s; called from `look.py` after `M.shed`). 5694 to 5843 are drawn again: **B24** (run 53134677691, 11 jobs). The moves were left: in the opening they say "floor", and nobody can see that.
 - Cells 62 and 63 are therefore among those still to be packed (they were not in E08 anyway).
+
+## 2 JANUARY, 03:40: THE FETCHING HUNG, SAFARI SHOWS THE SHARP STILLS, A REHEARSAL OF PUBLISHING
+
+- `rollout.py step` stood still from 01:30 to 03:20 (waiting on a pipe nobody closed; nothing lost, the results lie on GitHub). Now all it starts has a
+  time limit and writes into files, and it prints a line every three minutes ("nothing else is ready"): a log that is silent for ten minutes means it is stuck.
+- **Safari, round 7** (run 53134936180, `safari/run7`): the newest page with look4. Mac: no errors, 2.0 to 2.6 s to the start screen (the first time 7.8),
+  hevc and h264-720, the lamp lit, **the sharp stills come over the picture** (on a canvas wide enough). iPhone: all places and the rests, **stills there too**
+  (6 to 9 MB of memory). The iPhone's way in by the button, and leaving and coming back, had no time: run 53151369534 (two jobs of their own, `go` and `away`).
+  The free Mac decodes hevc at only 115 pictures a second: in a scroll at the ceiling half its frames are a picture or more behind. That is that machine, the
+  page's own rule (a card that is behind for 8 s in all gets the lighter film) stays.
+- `<scratchpad>/chk.py <from> <to> [name]` runs all checks of a stretch side by side (about half a minute for 200 pictures).
+- Checked and right: **4826 to 5168** (letting go of the wheel: one of the best moments), **9130 to 9319** (the door, the light on the floor).
+- **Rehearsal of publishing**: `player/full` is a stand-in of the final film's weight (818 MB, noise where pieces are missing), packed with release.py, on a
+  private draft release `film-rehearsal01`, branch `test/deploy` (worktree `C:/Nerodyn/wt/deploytest`, local branch `test-deploy`). It builds, fetches, checks
+  and makes the site's package, without the last step. All of it to be deleted afterwards (release, branch, worktree, player/full, player/fullpacks).
