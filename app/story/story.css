@@ -265,7 +265,8 @@ html[data-st-paper] .st-bar {
 .st-door-t {
   font-family: var(--display);
   font-weight: 500;
-  font-size: clamp(58px, 10vw, 168px);
+  /* (It ends where the wheel begins, whatever the window: that stands from 53% of its width on.) */
+  font-size: clamp(58px, 8.3vw, 232px);
   line-height: 0.9;
   letter-spacing: -0.05em;
   margin-left: -0.05em;
@@ -274,7 +275,7 @@ html[data-st-paper] .st-bar {
 }
 .st-door-l {
   margin-top: 30px;
-  font-size: clamp(18px, 1.6vw, 22px);
+  font-size: clamp(18px, 1.55vw, max(22px, 1.15vw));
   line-height: 1.45;
   color: var(--st-dim);
   max-width: 21.2em;
@@ -519,7 +520,7 @@ html[data-st-light]:not([data-st-paper]) .st-veil::after {
   transition: color 500ms ease;
   /* (How large the titles are. A window wider than the film shows less of it at the top and the bottom: there the words
      go by the height, so that they still end where the calm corner does.) */
-  --title: clamp(34px, min(3.85vw, 7.1vh), 76px);
+  --title: clamp(34px, min(3.85vw, 7.1vh), 112px);
 }
 /* A breath of the room's own tone behind the words, dark by night and pale by day: even as far as the words
    go, and gone before the middle of the picture. How strong it is, and where it stands if not behind the upper left,
@@ -570,8 +571,8 @@ html[data-st-light] .st-ground::after {
   position: absolute;
   z-index: 1;
   left: var(--g);
-  top: clamp(92px, 15vh, 170px);
-  width: min(46vw, 760px);
+  top: clamp(92px, 15vh, 230px);
+  width: min(46vw, max(760px, 39.6vw));
   opacity: 0;
   visibility: hidden;
   transform: translateY(-18px);
@@ -625,7 +626,7 @@ html[data-st-light] .st-ground::after {
   max-width: 17ch;
 }
 .st-l {
-  font-size: clamp(17px, min(1.32vw, 2.45vh), 21px);
+  font-size: clamp(17px, min(1.32vw, 2.45vh), max(21px, 1.06vw));
   line-height: 1.46;
   color: color-mix(in oklab, var(--st-fg) 94%, transparent);
   max-width: 40ch;
@@ -687,7 +688,7 @@ html[data-st-light] .st-ground::after {
     transform 1000ms var(--ease-expo) 260ms;
 }
 .st-fact-t {
-  font-size: clamp(16px, min(1.18vw, 2.2vh), 19px);
+  font-size: clamp(16px, min(1.18vw, 2.2vh), max(19px, 0.96vw));
   line-height: 1.46;
   color: color-mix(in oklab, var(--st-fg) 94%, transparent);
   text-wrap: balance;
@@ -753,7 +754,7 @@ html[data-st-light] .st-ground::after {
 }
 .st-card-beat[data-ch="turn"] .st-t {
   max-width: none;
-  font-size: min(calc(2.92 * var(--pic)), 2.92vw, 64px);
+  font-size: min(calc(2.92 * var(--pic)), 2.92vw, 90px);
   white-space: nowrap;
   display: grid;
   grid-template-columns: calc(50% - 5.6 * var(--pic)) 1fr;
@@ -767,7 +768,7 @@ html[data-st-light] .st-ground::after {
 }
 .st-card[data-ch="turn"]:not(.st-card-beat) .st-t {
   max-width: 8ch;
-  font-size: clamp(48px, min(6.6vw, 12.2vh), 124px);
+  font-size: clamp(48px, min(6.6vw, 12.2vh), 184px);
   line-height: 0.96;
   letter-spacing: -0.048em;
 }
@@ -1560,7 +1561,7 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     margin-bottom: 14px;
   }
   .st-door-t {
-    font-size: min(10vw, 19vh);
+    font-size: min(8.3vw, 19vh);
   }
   .st-door-l {
     margin-top: 16px;
