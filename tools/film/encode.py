@@ -130,6 +130,7 @@ from threading import Thread
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import faith
+import reading
 import strip
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -804,6 +805,11 @@ SETTLED = {"h264": 27, "hevc": 28, "av1": 41, "h264-720": 26, "hevc-720": 27, "a
 FLOOR = 0.89
 # How much one step of quality brings there, and how many steps finer a cell is made at once, at most.
 FINER = {"h264": (0.0145, 3), "hevc": (0.016, 3), "av1": (0.006, 6)}
+# THE PRINT (reading.py): where less than this is left of the names on the cards, the blocks they stand in are made finer. Looked
+# at on the crowd before the phone, at ten and a half seconds, where the camera is at its fastest: 0.89 is fluff, from here on they are read.
+READS = 0.935
+# What a step brings there, and how many there may be. (AV1's encoder takes no regions: there the whole picture gets finer.)
+PRINT = {"h264": (0.0075, 8), "hevc": (0.0075, 8), "av1": (0.004, 3)}
 # The quality a cell of the filler is given (it is only looked at until the plates are there).
 ROUGH = {"h264": 24, "hevc": 26, "av1": 40}
 # As long as a filler stands in anywhere, these are put together to be watched. (AV1 takes far longer to make, the filler
@@ -1242,7 +1248,7 @@ class Job:
             return "1"
         codec, shape = STREAMS[name]
         chain = picture_chain("", (2880, 1620), True, self.lift, shape.size, bits=10) + (TO_EIGHT if BITS[codec] == 8 else "")
-        floor = [self.a.floor, faith.MADE, FINER[codec]] if self.a.floor else 0
+        floor = [self.a.floor, faith.MADE, FINER[codec], self.a.reads, reading.MADE, PRINT[codec]] if self.a.floor else 0
         return digest(chain, UNDER, strip.MADE, bool(self.going), [shape.size, shape.coded, shape.depth, shape.guard, shape.rows], codec_args(codec, self.crf[name], self.gop(codec), None, shape.level["at"]), floor)
 
     @property
@@ -1297,15 +1303,20 @@ class Job:
     def gop(self, codec):
         return getattr(self.a, "gop_" + codec)
 
-    def code(self, name, args, pic, low, n, cargs, dst):
+    def code(self, name, args, pic, low, n, cargs, dst, most=None):
         """
         One encode: pictures (`args`: ffmpeg's input of them; `pic`: what is done to them) with their strips (`low`, as bytes)
-        underneath. What comes out is counted.
+        underneath. `most`: boxes of them that count for more, and by how many steps (reading.py). What comes out is counted.
         """
         codec, shape = STREAMS[name]
         tmp = dst.with_name(dst.name + ".part")
-        fine, _, why = ffmpeg(["-y", *args, *under(shape, BITS[codec], self.fps), "-filter_complex", f"[0:v]{pic}[p];{UNDER};[p][s]vstack=2:shortest=1[out]", "-map", "[out]",
+        graph = f"[0:v]{pic}[p];{UNDER};[p][s]vstack=2:shortest=1" + (f"[all];{reading.graph('[all]', '[out]', *most, BITS[codec])}" if most else "[out]")
+        # (By way of a file: with its boxes it is too long for a command line.)
+        said = dst.with_name(dst.name + ".graph")
+        said.write_text(graph, encoding="utf-8")
+        fine, _, why = ffmpeg(["-y", *args, *under(shape, BITS[codec], self.fps), "-/filter_complex", said, "-map", "[out]",
                                "-frames:v", n, "-fps_mode", "passthrough", *cargs, tmp], low)
+        said.unlink()
         if not fine:
             sys.exit(f"ffmpeg failed on {dst.name}:\n{why[-3000:]}")
         got = len(SPLIT[codec](tmp.read_bytes()))
@@ -1356,53 +1367,84 @@ class Job:
             sys.exit(f"ffmpeg failed on the plates of {tag}:\n{why[-3000:]}")
         return made
 
-    def from_master(self, x, master, rows, want, n, cargs, dst):
+    def from_master(self, x, master, rows, want, n, cargs, dst, most=None):
         """One of the streams, from there."""
         codec, shape = STREAMS[x]
         j = want.index((shape, BITS[codec]))
-        self.code(x, ["-r", f"{self.fps:g}", "-i", master[shape.tag]], TO_EIGHT if BITS[codec] == 8 else "setsar=1", (r[j] for r in rows), n, cargs, dst)
+        self.code(x, ["-r", f"{self.fps:g}", "-i", master[shape.tag]], TO_EIGHT if BITS[codec] == 8 else "setsar=1", (r[j] for r in rows), n, cargs, dst, most)
 
-    def left(self, x, master, dst, every=3):
-        """How much is left of the picture where least is (faith.py), against its master: of every third of its pictures."""
+    def bright(self, files, size, every=1):
+        """The brightness of these films' pictures, every so many of them, in ten bits: one of each at a time."""
         import numpy as np
 
-        w, h = STREAMS[x][1].size
+        w, h = size
         one = f"crop={w}:{h}:0:0,select='not(mod(n\\,{every}))',format=gray10le"
         some = ["-threads", str(CORES or 4), "-r", f"{self.fps:g}"]
-        p = subprocess.Popen([tool("ffmpeg"), "-hide_banner", "-loglevel", "error", "-filter_complex_threads", "2", *some, "-i", str(master), *some, "-i", str(dst),
-                              "-filter_complex", f"[0:v]{one}[a];[1:v]{one}[b];[a][b]vstack=2", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, **QUIET)
+        inputs = [x for f in files for x in (*some, "-i", str(f))]
+        graph = ";".join(f"[{i}:v]{one}[v{i}]" for i in range(len(files))) + (";" + "".join(f"[v{i}]" for i in range(len(files))) + f"vstack={len(files)}[o]" if len(files) > 1 else "")
+        p = subprocess.Popen([tool("ffmpeg"), "-hide_banner", "-loglevel", "error", "-filter_complex_threads", "2", *inputs,
+                              "-filter_complex", graph, "-map", "[o]" if len(files) > 1 else "[v0]", "-fps_mode", "passthrough", "-f", "rawvideo", "-"], stdout=subprocess.PIPE, **QUIET)
+        size = 2 * w * h * len(files)
+        while len(b := p.stdout.read(size)) == size:
+            yield np.frombuffer(b, "<u2").reshape(len(files), h, w)
+        if p.wait():
+            sys.exit(f"{files[-1]} can't be looked at")
 
-        def pairs():
-            while len(b := p.stdout.read(4 * w * h)) == 4 * w * h:
-                v = np.frombuffer(b, "<u2").reshape(2 * h, w)
-                yield v[:h], v[h:]
+    def printed(self, shape, master):
+        """In which blocks of a cell's pictures there is print, in this size (reading.py). Looked for once."""
+        if shape.tag not in self.print:
+            with ThreadPoolExecutor(max(1, min(4, CORES or 4))) as ex:
+                self.print[shape.tag] = list(ex.map(lambda v: reading.where(v[0]), self.bright([master[shape.tag]], shape.size)))
+        return self.print[shape.tag]
 
-        least, each = faith.left(pairs())
-        if p.wait() or not each:
+    def left(self, x, master, dst, every=3):
+        """How much is left of the picture where least is (faith.py), and how much of the print (reading.py), against its master: of every third of its pictures."""
+        shape = STREAMS[x][1]
+        has, reads, at = [], [], self.printed(shape, master)
+        for i, (a, b) in enumerate(self.bright([master[shape.tag], dst], shape.size, every)):
+            has.append(faith.worst(faith.fields(a, b)))
+            m = at[i * every]
+            reads.append(reading.kept(a, b, m) if m.sum() >= 12 else None)
+        if not has:
             sys.exit(f"{dst.name} can't be compared with its master")
-        return least
+        return faith.worst(has, 0.25), reading.left(reads)
 
     def fine(self, x, master, rows, want, n, dst):
         """
         One of a cell's streams, in the quality that was settled on, or a finer one where that leaves too little of the picture
-        (--floor): as much finer as it seems to need, and once more if that wasn't enough. Returns the quality, and what is left.
+        (--floor) or of the print on the cards (--reads): as much finer as it seems to need, and once more if that wasn't enough.
+        Returns the quality, by how many steps the print is finer than that, and what is left of the picture and of the print.
         """
         codec, shape = STREAMS[x]
-        q, floor, went = self.crf[x], self.a.floor, []
+        q, floor, read, went, most = self.crf[x], self.a.floor, self.a.reads, [], 0
+        finest = q - PRINT[codec][1]
         for last in (False, False, True):
-            self.from_master(x, master, rows, want, n, codec_args(codec, q, self.gop(codec), None, shape.level["at"]), dst)
+            boxes = (reading.boxes(self.printed(shape, master)), most) if most else None
+            self.from_master(x, master, rows, want, n, codec_args(codec, q, self.gop(codec), None, shape.level["at"]), dst, boxes)
             if not floor:
-                return q, None
-            has = self.left(x, master[shape.tag], dst)
-            went.append(f"{q:g}: {has:.3f}")
+                return q, 0, None, None
+            has, reads = self.left(x, master, dst)
+            went.append(f"{q:g}{f' (print {most} finer)' if most else ''}: {has:.3f}, {reads:.3f}")
             # (A hair under it is near enough.)
-            if last or has >= floor - 0.004:
+            low, faint = has < floor - 0.004, read and reads < read - 0.004
+            if last or not (low or faint):
                 break
-            gain, most = FINER[codec]
-            q -= min(most, max(1, math.ceil((floor - has) / gain * (1 if codec == "av1" else 2)) / (1 if codec == "av1" else 2)))
+            was = q, most
+            if low:
+                gain, top = FINER[codec]
+                q -= min(top, max(1, math.ceil((floor - has) / gain * (1 if codec == "av1" else 2)) / (1 if codec == "av1" else 2)))
+            if faint:
+                gain, top = PRINT[codec]
+                need = max(1, math.ceil((read - reads) / gain))
+                if codec == "av1":
+                    q = min(q, max(finest, was[0] - need))
+                else:
+                    most = min(top, most + need)
+            if (q, most) == was:
+                break
         if len(went) > 1:
-            say(f"    {x}, what is left where least is: " + ", then ".join(went))
-        return q, round(has, 4)
+            say(f"    {x}, what is left where least is, and of the print: " + "; then ".join(went))
+        return q, most, round(has, 4), round(reads, 4)
 
     def seams(self):
         """The pictures beside the film's joins."""
@@ -1465,13 +1507,14 @@ class Job:
             times["still"] = time.time() - t
         kept.clear()
         if todo:
+            self.print = {}
             want = list(dict.fromkeys((STREAMS[x][1], BITS[STREAMS[x][0]]) for x in todo))
             rows = list(strips(leg.dep, leg.mov, a, n, want))
             for x in todo:
                 t = time.time()
                 dst = c.path / f"{x}.{SUFFIX[STREAMS[x][0]]}"
-                q, left = self.fine(x, master, rows, want, n, dst)
-                c.put(x, dst.name, self.how(x), crf=q, left=left)
+                q, most, left, reads = self.fine(x, master, rows, want, n, dst)
+                c.put(x, dst.name, self.how(x), crf=q, left=left, print=most, reads=reads)
                 times[x] = time.time() - t
             for f in master.values():
                 f.unlink()
@@ -1614,6 +1657,9 @@ class Job:
         if any(f.get("left") for f, _ in own):
             low = min((f["left"], at) for f, at in own if f.get("left"))
             say(f"  {len(finer)} of {len(own)} stretches are finer than {crf:g}" + (f" (cells {ranges(sorted(k // CELL for k in finer))})" if finer else "") + f"; least is left at {(low[1] - self.lead) / self.fps:.1f} s: {low[0]:.3f}")
+        if any(f.get("reads") for f, _ in own):
+            low, more = min((f["reads"], at) for f, at in own if f.get("reads")), [at for f, at in own if f.get("print")]
+            say(f"  the print is made finer in {len(more)} of them" + (f" (cells {ranges(sorted(k // CELL for k in more))})" if more else "") + f"; least of it is left at {(low[1] - self.lead) / self.fps:.1f} s: {low[0]:.3f}")
         out = {"name": name, "codec": shape.level[codec], "gop": gop, "crf": crf, "bytes": sum(c[1] for c in chunks)}
         if shape is not FULL:
             out |= {"size": shape.size, "coded": shape.coded, "depth": shape.where()}
@@ -2427,6 +2473,7 @@ def main():
     p.add_argument("--av1-720", type=crf, help="the lighter film's, instead of a weight")
     p.add_argument("--h264-720", type=crf, help="the lighter film's, instead of a weight")
     p.add_argument("--floor", type=float, default=FLOOR, help="plates: a cell is made finer where less than this is left of the picture (faith.py; 1: all of it, 0: never)")
+    p.add_argument("--reads", type=float, default=READS, help="plates: the print on the cards is made finer in a cell where less than this is left of it (reading.py; 0: never)")
     p.add_argument("--gop-av1", type=int, default=32)
     p.add_argument("--gop-h264", type=int, default=24)
     p.add_argument("--lift", type=float, default=1.0, help="how far shadows are drawn apart for the encoder (0: not at all); the page takes it back")
