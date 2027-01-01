@@ -6,16 +6,19 @@ import { Pill } from "@/components/chrome/Pills";
 import { CHAPTERS, CONTROLS, COUNTER, DOOR, ENDING, SOURCES, type StoryChapter } from "@/content/story";
 import { CARDS, FILM_LEN, SPANS, entry, said, type Card as CardAt } from "./timeline";
 import { awake } from "./awake";
-import { cmd, early, events, film } from "./store";
+import { putAway, seenFor } from "./seen";
+import { askReel, cmd, early, events, film } from "./store";
 import { setSound, SoundIcon } from "./StoryBar";
-import { FILM, STILL } from "./where";
+import { STILL } from "./where";
 
 // The film itself (its player, the sound) is its own chunk, fetched as soon as
 // the page is up; the first of the footage arrives behind the door. No other
-// page loads any of it. (Should it not come, the page has its words and its form all the same.)
+// page loads any of it. (Should it not come, the page has its words and its form all the same. And if it was lost while
+// nobody saw the page, that is loaded anew once somebody does, as soon as a request gets through: lost.ts. So long this waits.)
 const Film = dynamic(
   () =>
-    import("./film/Film").catch(() => {
+    import("./film/Film").catch(async () => {
+      if (putAway()) await seenFor(20);
       film.failed = true;
       events.emit("failed");
       return { default: () => null };
@@ -25,8 +28,7 @@ const Film = dynamic(
 // (Asked for before React has woken the page: a first visit waits for the footage alone.)
 if (typeof window !== "undefined") {
   void import("./film/Film").catch(() => {});
-  early.reel = fetch(`${FILM}film.json`, { cache: "no-cache" });
-  early.reel.catch(() => {});
+  early.reel = askReel();
 }
 
 type Phase = "door" | "wait" | "film" | "read" | "nofilm";

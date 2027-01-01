@@ -1,3 +1,4 @@
+import { Unseen } from "../seen";
 import { share } from "./creep";
 import { kind, type Line } from "./line";
 import type { Picture, Slot } from "./picture";
@@ -71,10 +72,14 @@ export class Posters {
     q.busy = true;
     try {
       q.blob = await this.line.whole(q.file, this.signal, kind(q.file));
-    } catch {
-      this.fail(q);
+    } catch (e) {
+      if (!(e instanceof Unseen)) this.fail(q);
     }
     q.busy = false;
+  }
+  /** The page is seen again: those that couldn't be had are asked for as if they never had been. */
+  anew() {
+    for (const q of this.sheets) q.fails = q.again = 0;
   }
   private fail(q: Sheet) {
     q.again = performance.now() + 500 * 2 ** ++q.fails;

@@ -11,12 +11,18 @@
 //   away     the line goes away under the plain video: it goes on when that is back, and says so if it never is; a browser that
 //            loads nothing of a video before it is told to play it (an iPhone)
 //   phone    what only a phone has, pretended: a ring switch that is off, a screen that goes dark, a call in the middle of it
+//   behind   opened behind another page, and seen a minute later: it gets ready then, and plays (the film, and the plain video)
+//   pocket   put away while it loads, and the line with it: whatever was lost meanwhile is asked for again once it is seen
+//   silent   the same, but what was on its way is never answered (a connection that died while the machine slept)
+//   gap      put away in the middle of the film while a piece of it is missing, and the line with it
+//   broke    all of it breaks while nobody sees the page: it is made anew once somebody does, and goes on where it was; what
+//            breaks before the reader's eyes is said
 //   read     "Rather read it?" pressed before the film's script is there: the page scrolls, and the film can still be had
 //   end      sent to the end from far away, and back up from there: no picture from where the reader was
 //   back     off to another page in the middle of the film, and back with the browser's own button: the card is given up
 //            meanwhile, and the film is there again as it was (serve with --keep, or the browser keeps no page)
 // PASS or FAIL for each; exits 1 on a FAIL. env: STORY=<folder> (without a browser: the modules of another state of the project)
-const [, , base, want = "chunk,door,words,takes,away,phone,read,end,back"] = process.argv;
+const [, , base, want = "chunk,door,words,takes,away,phone,behind,pocket,silent,gap,broke,read,end,back"] = process.argv;
 let fails = 0;
 const ok = (c, m) => {
   if (!c) fails++;
@@ -230,6 +236,54 @@ async function inChrome() {
     const errs = [];
     page.on("pageerror", (e) => errs.push(e.message.slice(0, 160)));
     return { page, errs, st: () => page.evaluate(() => document.documentElement.dataset.st) };
+  };
+  /**
+   * Pages that nobody sees: several in one browser, with another one in front of them. There their frames stand still, and
+   * their timers hardly run (as in a reader's own browser: the driver's usual switches would keep them awake).
+   */
+  const several = async (n) => {
+    await open?.close();
+    const awake = ["--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"];
+    const browser = (open = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 120000, ignoreDefaultArgs: awake, args: ["--no-sandbox", ...GL, "--window-size=1440,810"], defaultViewport: { width: 1440, height: 810, deviceScaleFactor: 1 } }));
+    const pages = [];
+    for (let i = 0; i < n; i++) {
+      const page = await browser.newPage();
+      const errs = [];
+      page.on("pageerror", (e) => errs.push(e.message.slice(0, 160)));
+      pages.push({ page, errs, st: () => page.evaluate(() => document.documentElement.dataset.st), cdp: await page.createCDPSession() });
+    }
+    return { front: await browser.newPage(), pages };
+  };
+  /** The line of a page: `lost` says what was on its way on it when it went (that is held, until `cut`); `cut`, and until `back`, nothing gets through. */
+  const wire = async (page, lost, dies) => {
+    const w = { held: [], how: "well", asked: 0 };
+    await instead(page, (r) => {
+      if (w.how === "gone") return dies ? new Promise(() => {}) : r.abort("internetdisconnected").then(() => true);
+      if (w.how !== "well" || !lost(r)) return false;
+      w.asked++;
+      return new Promise((done) => w.held.push(() => done(dies ? new Promise(() => {}) : r.abort("internetdisconnected").then(() => true))));
+    });
+    w.cut = () => ((w.how = "gone"), w.held.splice(0).forEach((f) => f()));
+    w.back = () => (w.how = "back");
+    return w;
+  };
+  /** Can it be started, and does it play? (`from`: when the line was there again.) */
+  const plays = async ({ page, errs, st }, name, from) => {
+    // (The page may have been loaded anew.)
+    const till = Date.now() + 40000;
+    let s = null;
+    while (!s && Date.now() < till && (await st().catch(() => "")) !== "nofilm") {
+      s = await state(page).catch(() => null);
+      if (!s) await sleep(100);
+    }
+    const took = (Date.now() - from) / 1000;
+    const sorry = (await st()) === "nofilm";
+    if (!s) return ok(false, `${name}: ${sorry ? `it says that it can't be played (after ${took.toFixed(1)} s)` : `not ready after ${took.toFixed(1)} s`}`);
+    await silently(page);
+    await sleep(6500);
+    const e = await state(page);
+    ok(e && (await st()) === "film" && e.Ps > 0.02 && Math.abs(e.shown - e.wanted) <= 6, `${name}: ready after ${took.toFixed(1)} s, and it plays (${e?.codec}, ${e?.Ps.toFixed(2)} screens on, ${e ? Math.abs(e.shown - e.wanted).toFixed(1) : "?"} pictures off)`);
+    clean(errs.filter((m) => !/chunk/i.test(m)));
   };
   /** What a request gets instead of its answer (nothing: it goes through). */
   const instead = async (page, f) => {
@@ -675,6 +729,161 @@ async function inChrome() {
       const left = await page.evaluate(() => JSON.parse(sessionStorage.getItem("left")));
       ok(last.light === 1 && left[0] === "auto" && left[1] === 0, `left while it plays: the sound's word is "${left[0]}" again, and the light is given back (${last.light}, then ${left[1]})`);
       clean(errs);
+    },
+
+    async behind() {
+      const { front, pages } = await several(3);
+      const names = ["the film", "the plain video", "a place in the film"];
+      await front.bringToFront();
+      await Promise.all(pages.map(({ page }, i) => page.goto(`${base}/story/${["", "?codec=tape", "?at=2"][i]}`, { waitUntil: "domcontentloaded" })));
+      await sleep(30000);
+      // (Half the time it is only hidden; then the browser puts it to sleep altogether.)
+      for (const { cdp } of pages) await cdp.send("Page.setWebLifecycleState", { state: "frozen" });
+      await sleep(30000);
+      for (const [i, p] of pages.entries()) {
+        const was = await p.page.evaluate(() => [document.hidden, Math.round(performance.now() / 1000), !!window.__story, document.documentElement.dataset.st]);
+        await p.cdp.send("Page.setWebLifecycleState", { state: "active" });
+        await p.page.bringToFront();
+        const from = Date.now();
+        const name = `${names[i]}, opened behind another page (hidden: ${was[0]}, for ${was[1]} s)`;
+        if (i < 2) await plays(p, name, from);
+        else {
+          const right = await p.page.waitForFunction(() => { const s = window.__story?.state(); return s && Math.abs(s.Ps - 2) < 0.05 && s.kind === "film" && Math.abs(s.shown - s.wanted) < 1; }, { timeout: 40000, polling: 60 }).then(() => true, () => false);
+          ok(right && (await p.st()) === "film", `${name}: ${right ? `there ${((Date.now() - from) / 1000).toFixed(1)} s after it is seen` : `not there (${await p.st()})`}`);
+          clean(p.errs);
+        }
+        await front.bringToFront();
+        await p.page.close();
+      }
+    },
+
+    /** Put away while it loads, and the line with it; three seconds after it is seen again the line is back as well. */
+    async pocket(dies = false) {
+      const url = await script();
+      const cases = [
+        ["the page's own scripts", "", (r) => r.resourceType() === "script" && r.url() !== url],
+        ["the film's script", "", (r) => r.url() === url],
+        ["the film's description", "", (r) => r.url().includes("film.json")],
+        ["the first of the film", "", (r) => /film\/(h264|hevc|av1)[^/]*\.bin/.test(r.url())],
+        ["the first of the plain video", "?codec=tape", (r) => r.url().includes(".mp4")],
+      ];
+      const { front, pages } = await several(cases.length);
+      for (const [i, p] of pages.entries()) {
+        p.wire = await wire(p.page, cases[i][2], dies);
+        await p.page.bringToFront();
+        void p.page.goto(`${base}/story/${cases[i][1]}`, { waitUntil: "domcontentloaded" }).catch(() => {});
+        for (let k = 0; k < 100 && !p.wire.asked; k++) await sleep(100);
+        await sleep(300);
+      }
+      await front.bringToFront();
+      await sleep(300);
+      pages.forEach((p) => p.wire.cut());
+      await sleep(40000);
+      for (const [i, p] of pages.entries()) {
+        const hidden = await p.page.evaluate(() => document.hidden);
+        await p.page.bringToFront();
+        await sleep(3000);
+        p.wire.back();
+        await plays(p, `${cases[i][0]} ${dies ? "never answered" : "lost"} while ${hidden ? "it was away" : "IT WAS SEEN"} (asked for: ${p.wire.asked})`, Date.now());
+        await front.bringToFront();
+        await p.page.close();
+      }
+    },
+    async silent() {
+      await run.pocket(true);
+    },
+
+    async gap() {
+      const { tape } = await (await fetch(`${base}/story/film.json`)).json();
+      const { front, pages } = await several(4);
+      const names = ["the film", "the film, its piece never answered", "the plain video", "the plain video, its piece never answered"];
+      // (Of the plain video only the first pieces ever come, until the line is back: those it stands in, not those it is sent to.)
+      const late = tape.pieces.slice(5).map(([file]) => file.split("/").at(-1));
+      for (const [i, p] of pages.entries()) {
+        const video = i > 1;
+        p.wire = await wire(p.page, (r) => late.some((file) => r.url().endsWith(file)), i % 2 === 1);
+        await p.page.bringToFront();
+        await p.page.goto(`${base}/story/?at=6.4${video ? "&codec=tape" : ""}`, { waitUntil: "domcontentloaded" });
+        const kind = video ? "tape" : "film";
+        await p.page.waitForFunction((kind) => { const s = window.__story?.state(); return s && s.kind === kind && Math.abs(s.shown - s.wanted) < 3; }, { timeout: 40000, polling: 60 }, kind);
+        // (The small pictures are here by then.)
+        await sleep(2500);
+        p.was = await state(p.page);
+        p.wire.cut();
+        // (A place where it stands: from anywhere else it would go on to the next one.)
+        p.at = await p.page.evaluate(() => { const at = window.__story.state().rests.find((r) => r > 21.9); window.__story.jump(at); return at; });
+        await sleep(1200);
+        p.gone = await state(p.page);
+      }
+      await front.bringToFront();
+      await sleep(40000);
+      for (const [i, p] of pages.entries()) {
+        await p.page.bringToFront();
+        await sleep(3000);
+        const without = await state(p.page);
+        p.wire.back();
+        const from = Date.now();
+        const right = await p.page.waitForFunction((kind, at) => { const s = window.__story?.state(); return s && s.kind === kind && Math.abs(s.Ps - at) < 0.1 && Math.abs(s.shown - s.wanted) < 3; }, { timeout: 40000, polling: 40 }, i > 1 ? "tape" : "film", p.at).then(() => true, () => false);
+        const took = (Date.now() - from) / 1000;
+        const s = await state(p.page);
+        ok(p.gone.kind !== "film" && right && s?.codec === p.was.codec && (await p.st()) === "film", `${names[i]}, put away for 40 s where it was missing (${p.gone.kind}, ${p.gone.Ps.toFixed(1)}; seen again: ${without?.kind}): ${right ? `there ${took.toFixed(1)} s after the line is back (${s.codec})` : `not there after ${took.toFixed(0)} s (${s?.kind}, ${s?.codec}, ${await p.st()})`}`);
+        clean(p.errs);
+        await front.bringToFront();
+        await p.page.close();
+      }
+    },
+
+    async broke() {
+      const { front, pages } = await several(2);
+      const [door, film] = pages;
+      const breaks = (p) => p.page.evaluate(() => window.__story.player.fall(new Error("broken on purpose")));
+      await door.page.bringToFront();
+      await door.page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await ready(door.page);
+      await film.page.bringToFront();
+      await film.page.goto(`${base}/story/?at=9.2`, { waitUntil: "domcontentloaded" });
+      const there = () => film.page.waitForFunction(() => { const s = window.__story?.state(); return s && Math.abs(s.Ps - 9.2) < 0.1 && s.kind === "film" && !s.fading && Math.abs(s.shown - s.wanted) < 1; }, { timeout: 30000, polling: 40 }).then(() => true, () => false);
+      await there();
+      const look = () => film.page.evaluate(() => ({ cards: [...document.querySelectorAll(".st-card[data-on]")].map((e) => e.dataset.card).join(" "), count: document.querySelector(".st-count-n")?.textContent, y: Math.round(scrollY), canvases: document.querySelectorAll(".st-film canvas").length }));
+      await sleep(1500);
+      const was = await look();
+      await front.bringToFront();
+      await sleep(500);
+      await breaks(door);
+      await breaks(film);
+      await sleep(4000);
+      await door.page.bringToFront();
+      await plays(door, "all of it breaks behind the door, while nobody sees it", Date.now());
+      // (What stands in the window meanwhile, frame by frame: never nothing.)
+      await film.page.evaluate(() => {
+        window.__empty = 0;
+        const look = () => {
+          const seen = [...document.querySelectorAll(".st-film canvas")].filter((c) => c.style.visibility !== "hidden");
+          if (!seen.length) window.__empty++;
+          const c = seen.find((c) => c.getContext("2d"));
+          if (c && window.__light === undefined) {
+            const { data } = c.getContext("2d").getImageData(0, 0, c.width, c.height);
+            let sum = 0;
+            for (let i = 1; i < data.length; i += 64) sum += data[i];
+            window.__light = Math.round((sum * 64) / data.length);
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await film.page.bringToFront();
+      const from = Date.now();
+      const back = await there();
+      const took = (Date.now() - from) / 1000;
+      await sleep(1200);
+      const is = await look();
+      ok(back && (await film.st()) === "film" && JSON.stringify(is) === JSON.stringify(was), `...and in the middle of the film: ${back ? `there again after ${took.toFixed(1)} s, where it was` : `not there (${await film.st()})`} (${JSON.stringify(was)}, then ${JSON.stringify(is)})`);
+      const [empty, light] = await film.page.evaluate(() => [window.__empty, window.__light]);
+      ok(empty === 0 && light > 4, `...and so long what stood there last stands in the window (${empty} frames with nothing in it; it is as bright as ${light} of 255)`);
+      if (back) await breaks(film);
+      await sleep(600);
+      ok((await film.st()) === "nofilm", `...and once more, before the reader's eyes: that is said (${await film.st()})`);
+      clean(film.errs);
     },
 
     async read() {

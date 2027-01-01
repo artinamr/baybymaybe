@@ -37,7 +37,7 @@ export class Dom {
   private tipW = 0;
   private tipH = 0;
 
-  constructor() {
+  constructor(signal: AbortSignal) {
     const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s);
     CARDS.forEach((c, i) => {
       const el = q(`[data-card="${c.id}-${c.part}"]`);
@@ -50,7 +50,7 @@ export class Dom {
         el.removeAttribute("data-out");
         el.removeAttribute("data-fact");
         card.fact = false;
-      });
+      }, { signal });
     });
     this.ground = q(".st-ground");
     this.count = q(".st-count");

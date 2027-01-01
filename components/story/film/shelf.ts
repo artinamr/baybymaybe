@@ -1,3 +1,4 @@
+import { Unseen } from "../seen";
 import type { Line } from "./line";
 import type { Stream } from "./reel";
 
@@ -257,8 +258,11 @@ export class Shelf {
       c.stop = null;
       c.fails = 0;
       this.onMore();
-    } catch {
-      if (mine()) this.fail(c);
+    } catch (e) {
+      // (Nobody saw it: it is asked for again as if it never had been.)
+      if (!mine()) return;
+      if (e instanceof Unseen) this.drop(c);
+      else this.fail(c);
     }
   }
 
@@ -282,6 +286,10 @@ export class Shelf {
   /** The tab is hidden: nothing new is asked for. */
   pause(on: boolean) {
     this.paused = on;
+  }
+  /** It is seen again: whatever didn't come before that gets as many chances as if it never had been asked for. */
+  anew() {
+    for (const c of this.chunks) c.fails = c.again = 0;
   }
   /** The line is wanted for something else: what is on its way stops (unless it is all but in). What has come of it can still be shown. */
   halt() {

@@ -172,6 +172,16 @@ pictures changed are made again. `python tools/film/encode.py --help` has the
 rest. The page needs no rebuild for a new film, only the new files (how they get
 to the live site: "Publishing it", below).
 
+**What in the pictures comes from outside**, all of it CC0 (public domain): scans of
+eight surfaces from Poly Haven (`concrete_layers_02`, `concrete_floor_worn_001`,
+`metal_plate`, `metal_plate_02`, `brown_leather`, `dark_wooden_planks`,
+`plastered_wall_04`, `japanese_cedar_planks`); the wood of the tree (Poly Haven's
+`jacaranda_tree`, turned and pruned; its blossom is ours); the evening sky beyond the
+great door (Poly Haven's `flamingo_pan`, its birds taken out); and the body the figure is
+built on (MakeHuman's base). The hall, the machines, both lines, the clothes, the storm
+and the island were modelled, cut and simulated for this film. No picture in it was made
+by an image generator. Where every sound comes from: docs/STORY-SOUND.md.
+
 **From the plates, stretch by stretch.** The final pictures are kept as plates:
 sixteen bits, logarithmic, the grade not yet on them (`00600.jxl`, a sixtieth
 of a second to a number; `n04000.jxl`, milliseconds before the film; the depth
@@ -461,7 +471,18 @@ Rules it keeps:
   brings that to where the reader is. The plain video is asked for as long as it takes:
   past the end of what is there the small pictures carry the film on, and only when the
   piece that is wanted has been missing for twenty seconds, without a byte, is it given
-  up. (`film-faults.mjs`.)
+  up. So long the start screen, too, asks for the film's description, unless the answer is
+  that there is none. (`film-faults.mjs`.)
+- **What happens while nobody looks ends nothing** (`seen.ts`). A page is opened behind
+  another one, or a phone locks while it loads: nothing is drawn then, timers hardly run,
+  and the line goes. So patience is counted only while the page is seen; and whatever came
+  to nothing meanwhile, or still hangs on a line that has died, is asked for anew the moment
+  somebody looks, as if it never had been. A script that was lost no browser asks for again:
+  then the page is loaded anew, as soon as a request gets through (`lost.ts`; it lies in the
+  page itself, for it has to work when nothing else does). And where something broke for good
+  (a decoder, the card), the film doesn't make do with less: all of it is made anew, once,
+  and goes on where it was (`run.ts` `fail`). Only what fails before the reader's eyes may
+  end in the page's apology. (`film-faults.mjs behind`, `pocket`, `silent`, `gap`, `broke`.)
 - **On a phone.** With the sound on, the page says that it is meant to be heard
   (`store.ts` `audible`): or an iPhone whose ring switch is off plays none of it, and the
   button says it is on. Sound off, or the page left, it takes that back. While the film goes
@@ -634,8 +655,8 @@ pace, and fails if one falls short).
 - `node tools/qa/film-clock.mjs` (no browser): the scroll against a pretended page:
   the wheel, a finger, the keys, the window changing its size, slow machines.
 - `node tools/qa/film-faults.mjs [<base>] [part,...]`: what can go wrong: the line,
-  the decoder, the graphics card, a script that doesn't come; off to another page
-  and back (`back`: serve it with `--keep`).
+  the decoder, the graphics card, a script that doesn't come; all of that while
+  nobody sees the page; off to another page and back (`back`: serve it with `--keep`).
 - `node tools/qa/film-sound.mjs [--how played|pace|fast|stops|back|jumps]
   [--from s] [--to s] [--wav file]`: the score.
 - `node tools/qa/film-player.mjs <base> [part,...]`: the player on the real

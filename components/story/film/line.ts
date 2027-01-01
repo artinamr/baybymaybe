@@ -1,3 +1,5 @@
+import { NotThere, Unseen, lately, onSeen, putAway, unseen } from "../seen";
+import type { Begun } from "../store";
 import { FILM } from "../where";
 
 /**
@@ -7,8 +9,12 @@ import { FILM } from "../where";
  */
 type Pace = { keeps: number; got: number; took: number };
 
-/** Seconds without a byte after which a file is given up. */
+/** Seconds without a byte after which a file is given up... */
 const DEAF = 12;
+/** ...or sooner, if it was asked for when the page had only just been seen again (that request may be lost with an old line)... */
+const LATELY = 6;
+/** ...and if the page was put away meanwhile, and is seen again: then it is asked for anew at once. */
+const DEAD = 3;
 
 export class Line {
   /** Bytes and the seconds they took, the latest counting most: how it has been these last seconds; how it is now. */
@@ -51,6 +57,8 @@ export class Line {
     const dt = (now - this.last) / 1000;
     this.last = this.heard = now;
     this.all += bytes;
+    // (While nobody looks the page may sleep between two pieces: that is no measure of the speed.)
+    if (unseen()) return;
     if (asked) {
       this.lag += (Math.min(1, (now - asked) / 1000) - this.lag) * 0.4;
       // (The wait for a file's first byte says nothing about the speed, unless another was coming in meanwhile.)
@@ -63,19 +71,31 @@ export class Line {
     }
   }
 
-  /** A file, piece by piece as it comes in. (It throws if that ends early: called off, not there, cut short, silent.) */
-  async read(file: string, signal: AbortSignal, urgent: boolean, more: (part: Uint8Array<ArrayBuffer>) => void) {
+  /**
+   * A file, piece by piece as it comes in. (It throws if that ends early: called off, not there, cut short, silent; `Unseen`
+   * if the page was put away meanwhile.) `begun`: it has been asked for already.
+   */
+  async read(file: string, signal: AbortSignal, urgent: boolean, more: (part: Uint8Array<ArrayBuffer>) => void, begun?: Begun | null) {
     const asked = performance.now();
     if (!this.busy++) this.last = asked;
-    const stop = new AbortController();
+    const stop = begun?.stop ?? new AbortController();
     const off = () => stop.abort();
     signal.addEventListener("abort", off);
     if (signal.aborted) off();
-    // (Seconds of the page's own life: a machine that sleeps hears nothing either.)
+    // (Seconds of the page's own life, while it is seen: a machine that sleeps hears nothing either.)
+    const most = lately() ? LATELY : DEAF;
     let deaf = 0;
-    const watch = setInterval(() => ++deaf > DEAF && off(), 1000);
+    const watch = setInterval(() => !unseen() && ++deaf > most && off(), 1000);
+    const away = putAway();
+    let heard = asked;
+    const back = onSeen((yes) => {
+      if (!yes) return;
+      this.last = performance.now();
+      if (this.last - heard > DEAD * 1000) off();
+    });
     try {
-      const res = await fetch(FILM + file, { signal: stop.signal, cache: this.bad.has(file) ? "reload" : "force-cache", priority: urgent ? "high" : "low" } as RequestInit);
+      const res = await (begun?.answer ?? fetch(FILM + file, { signal: stop.signal, cache: this.bad.has(file) ? "reload" : "force-cache", priority: urgent ? "high" : "low" } as RequestInit));
+      if (res.status === 404 || res.status === 410) throw new NotThere(`${file}: ${res.status}`);
       if (!res.ok || !res.body) throw new Error(`${file}: ${res.status}`);
       const body = res.body.getReader();
       try {
@@ -83,6 +103,7 @@ export class Line {
           const { done, value } = await body.read();
           if (done) break;
           deaf = 0;
+          heard = performance.now();
           this.came(value.length, first);
           more(value);
         }
@@ -92,10 +113,12 @@ export class Line {
       }
       this.bad.delete(file);
     } catch (e) {
-      if (!signal.aborted) this.bad.add(file);
-      throw e;
+      if (signal.aborted) throw e;
+      this.bad.add(file);
+      throw unseen() || putAway() !== away ? new Unseen(file) : e;
     } finally {
       clearInterval(watch);
+      back();
       signal.removeEventListener("abort", off);
       this.busy--;
     }
@@ -105,9 +128,9 @@ export class Line {
     this.bad.add(file);
   }
   /** ...or all of it, when nobody is waiting for it. */
-  async whole(file: string, signal: AbortSignal, type = ""): Promise<Blob> {
+  async whole(file: string, signal: AbortSignal, type = "", begun?: Begun | null): Promise<Blob> {
     const parts: Uint8Array<ArrayBuffer>[] = [];
-    await this.read(file, signal, false, (p) => parts.push(p));
+    await this.read(file, signal, false, (p) => parts.push(p), begun);
     return new Blob(parts, { type });
   }
 }

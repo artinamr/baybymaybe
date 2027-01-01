@@ -1,4 +1,5 @@
 import type { PartId } from "@/content/story";
+import { patient, unseen } from "../seen";
 import { film } from "../store";
 import { FILM_LEN, byNight, capAt, dayAt } from "../timeline";
 import { Camera, noStep } from "./camera";
@@ -336,7 +337,9 @@ export class Player {
     const asked = this.mode !== "film" || this.choices.length ? null : this.choose();
     try {
       this.pic = new Picture(this.canvas, doc, { slots: this.ring, size, most });
-    } catch {
+    } catch (e) {
+      // (As in `broken`.)
+      if (unseen()) throw e;
       return this.openTape(true);
     }
     this.pic.size(this.cw * this.density(), this.ch * this.density());
@@ -525,7 +528,7 @@ export class Player {
     this.ready = true;
     this.onReady();
     // (Its camera, for the moments between two pictures: a third of a megabyte that nobody should have to wait for.)
-    if (!this.cam) void Camera.load(this.reel.doc, this.line, this.abort.signal).then((c) => (this.cam = c), () => {});
+    if (!this.cam) void patient(() => Camera.load(this.reel.doc, this.line, this.abort.signal), this.abort.signal, 120).then((c) => (this.cam = c), () => {});
   }
 
   /** How sharp the picture is drawn: what a frame costs here, measured where nobody sees it (again with what is seen: `now`). */
@@ -592,6 +595,19 @@ export class Player {
       pic.again();
       this.probe?.(this);
     }
+  }
+
+  /** What stands on the screen, as a picture of its own (none, if nothing does). */
+  copy(): HTMLCanvasElement | null {
+    const { pic, canvas } = this;
+    if (!pic || this.down || this.kind === "none") return null;
+    // (By now the canvas has forgotten what it showed.)
+    pic.again();
+    const c = document.createElement("canvas");
+    c.width = canvas.width;
+    c.height = canvas.height;
+    c.getContext("2d")?.drawImage(canvas, 0, 0);
+    return c;
   }
 
   /**
@@ -1206,6 +1222,8 @@ export class Player {
   /** The decoder won't: another stream, or the tape. */
   private broken() {
     if (this.closed || this.down) return;
+    // (What breaks while nobody sees the page is no reason to make do with less for the rest of the film: run.ts, `fail`.)
+    if (unseen()) return this.fall(new Error("the decoder was lost"));
     this.trial = this.silent = 0;
     this.tried = false;
     const next = this.choices.shift();
@@ -1333,10 +1351,19 @@ export class Player {
   }
   private parked: WEBGL_lose_context | null = null;
 
-  /** The tab is hidden, or back. */
+  /**
+   * The tab is hidden, or back. While it was, nobody waited for anything, and whatever came to nothing then (or shortly
+   * before) has as many chances again as at the very start.
+   */
   pause(on: boolean) {
     this.shelf?.pause(on || !!this.next?.alone);
-    if (on) this.tape?.stop();
+    if (on) return this.tape?.stop();
+    this.waited = this.silent = this.trial = this.without = 0;
+    if (this.door?.lame && !this.away) {
+      this.door.close();
+      this.door = null;
+    }
+    for (const part of [this.shelf, this.next?.shelf, this.door, this.proj, this.posters, this.tape]) part?.anew();
   }
 
   /* ---- for the record -------------------------------------------------------------------- */

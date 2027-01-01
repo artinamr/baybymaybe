@@ -1,3 +1,4 @@
+import { Unseen, unseen } from "../seen";
 import type { Line } from "./line";
 import type { FilmDoc } from "./reel";
 
@@ -45,8 +46,9 @@ export class Tape {
   /** The system won't let it play (a phone saving its battery): it is only ever sought through. */
   private barred = false;
   private loading: { k: number; stop: AbortController } | null = null;
-  /** How often in a row it didn't come; how long the one that is wanted has been missing, and when that was last counted. */
+  /** How often in a row it didn't come (and it is to be asked for again after this rest); how long the one that is wanted has been missing, and when that was last counted. */
   private failed = 0;
+  private rest = 0;
   private missing = 0;
   private last = 0;
   private closed = false;
@@ -123,6 +125,7 @@ export class Tape {
     }
     const mine = (this.loading = { k: next, stop: new AbortController() });
     const over = () => {
+      this.rest = 0;
       if (this.loading !== mine) return;
       this.loading = null;
       this.fetch();
@@ -134,11 +137,22 @@ export class Tape {
         this.pieces[next].url = URL.createObjectURL(file);
         over();
       },
-      () => {
+      (e) => {
         if (this.closed || mine.stop.signal.aborted) return;
-        setTimeout(over, Math.min(AGAIN, 700 * ++this.failed));
+        // (Nobody sees it: `anew` goes on with it.)
+        if (e instanceof Unseen) return unseen() ? void (this.loading = null) : over();
+        this.rest = window.setTimeout(over, Math.min(AGAIN, 700 * ++this.failed));
       }
     );
+  }
+  /** The page is seen again: what didn't come, or couldn't be played, before that gets as many chances as if it never had been tried. */
+  anew() {
+    this.failed = this.missing = 0;
+    for (const p of this.pieces) p.bad = 0;
+    if (this.rest) this.loading = null;
+    clearTimeout(this.rest);
+    this.rest = 0;
+    if (!this.loading) this.fetch();
   }
 
   private open(p: Piece) {
@@ -273,6 +287,7 @@ export class Tape {
   }
   close() {
     this.closed = true;
+    clearTimeout(this.rest);
     this.loading?.stop.abort();
     for (const p of this.pieces) {
       this.shut(p);

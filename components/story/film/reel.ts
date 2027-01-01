@@ -1,9 +1,10 @@
 import type { Counts } from "./tally";
 import type { PartId } from "@/content/story";
-import { early } from "../store";
-import { FILM } from "../where";
+import { patient } from "../seen";
+import { askReel, early } from "../store";
 import { Track, road, type Curve } from "./curve";
 import { range, smooth } from "./ease";
+import { Line } from "./line";
 import { WHOLE } from "./script";
 
 /**
@@ -230,13 +231,21 @@ export class Reel {
   }
 }
 
-/** Fetch film.json (checked with the server every time: it names the current film's files). */
+/** So long somebody waits for it before the page says that there is no film (seconds). */
+const PATIENCE = 20;
+
+/** Read film.json, and what it says about the film's streams put in order. */
 export async function loadReel(signal: AbortSignal): Promise<Reel> {
-  const first = early.reel;
-  early.reel = null;
-  const res = (await first?.catch(() => null)) ?? (await fetch(`${FILM}film.json`, { cache: "no-cache", signal }));
-  if (!res.ok) throw new Error(`film.json: ${res.status}`);
-  const doc = (await res.json()) as FilmDoc;
+  const line = new Line();
+  const doc = await patient(
+    async () => {
+      const begun = early.reel ?? askReel();
+      early.reel = null;
+      return JSON.parse(await (await line.whole("film.json", signal, "", begun)).text()) as FilmDoc;
+    },
+    signal,
+    PATIENCE
+  );
   if (doc.v !== 1 || !doc.frames || !doc.streams?.length) throw new Error("film.json: not a film this page can play");
   for (const s of doc.streams) {
     s.size ??= doc.size;

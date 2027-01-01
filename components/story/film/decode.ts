@@ -1,3 +1,4 @@
+import { unseen } from "../seen";
 import type { Picture, Slot } from "./picture";
 import type { Layout } from "./reel";
 import type { Shelf } from "./shelf";
@@ -197,6 +198,11 @@ export class Projector {
     this.busy = this.quick = 0;
     this.shut();
     this.reopen();
+  }
+
+  /** The page is seen again: how long that took is no measure of the decoder. */
+  anew() {
+    this.busyFrom = this.stuck = this.mute = 0;
   }
 
   get decoded() {
@@ -436,8 +442,8 @@ export class Projector {
     this.mute = 0;
     this.out++;
     if (this.strikes && ++this.well > 90) this.strikes = this.well = 0;
-    // (Only while it has plenty to do: that is its pace, not ours.)
-    if (this.busyFrom && this.inside.length > this.queue / 2) {
+    // (Only while it has plenty to do, and the page doesn't sleep: that is its pace, not ours.)
+    if (this.busyFrom && this.inside.length > this.queue / 2 && !unseen()) {
       this.busy += now - this.busyFrom;
       this.quick++;
     }
