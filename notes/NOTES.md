@@ -123,6 +123,20 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+### 1 JANUARY, 13:40
+
+- **The doorway (28.34 to 29.46 s, pictures 1701 to 1767), mended and ordered as B16** (run 53062406385, 5 jobs). A tile's soft mirror image in
+  the gate's steel jamb went from pale to brown in ONE picture, tile after tile (28.67, 29.0 s). Why: the old page's light is one sheet 3 cm in front
+  of the glass; a tile comes through the doorway and passes the sheet's plane with its whole face at once. Now, while only the doorway is in the
+  picture, the light comes from the four pieces of the page round the opening (`film/phone.py`, DOORWAY, `phone.glow.*`, the same power in all): the
+  tile dims little by little. Tried on the laptop (a corner only, five moments): right. The seam at 28.34 lies where the queue's side is behind the wall.
+- **The packed pictures look paler than their source in ffmpeg: that is the lift** (`--lift 1.0`: y = x(1 + (1-x)^3), undone by the page). With it taken
+  back (scratchpad `encnum.py`) the tint is within 0.3 of 255 in HEVC and AV1, 0.8 in H.264. Right.
+- Words, all finished pictures, with the page's own ground: the least is 5.0 (40.4 s), most 7 to 10; needed 4.5. Still to measure: 16.2 to 27.0,
+  45 to 82, 94.9 to 98.7, 132 to 150.5 (their pictures are on the way).
+- Packed and home: cells 0 to 11, 64 to 69 (E02). Under way: 70-72, 75, 77-83 (E03), 12, 22-30 (E04). Next: 39 to 49 once looked through; 21 after B16.
+- Looked through in motion: 3450 to 4131 (Sam's fall, the landing, back to the machines): right.
+
 - **1 JANUARY, 13:20. THE SUN JUMPED AT 118.0 s: mended (B15). THE BADGE STAYS RED. THE PACKING HAS BEGUN (E02, E03).**
   **The sun:** `look.py` had another sun before 118.0 than after it, and it was already bright when they changed: a whole hall's light moved in one picture (`finals.py`: 118.0 s). Now it sinks and reddens while the hall darkens for 3:12 am and climbs again with the light (`FALL`, `RISE`, `low_at`, `day_sun`; tries `low.*`). Only 113.6 to 114.7 and 116.9 to 118.0 s differ: **B15** (6817:6882 and 7015:7080, run 53058340568).
   **`tools/lightsteps.py`** (new): every light, the air and the grade through all 9,841 pictures in ten seconds; says what moves further in one picture than twice what it does before and after. It finds the old fault and nothing else in today's film (two lines about `fog` are the shade in the pit, which is under a closed floor by then). The evening's own lights (`evening.py`) were read by eye: all eased. p3 as a whole was searched too (light of 16 x 9 patches, the change against its neighbours): nothing but the camera passing things.
