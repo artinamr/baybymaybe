@@ -971,7 +971,9 @@ html[data-st-warm="stand"] :is(.st-ground, .st-hud)::before,
 html[data-st-warm="stand"] :is(.st-ground, .st-hud)::after {
   opacity: 0.8;
 }
-/* (And a copy of what the page ends on, for these few frames: it would hold up the film's last moment.) */
+/* (And a copy of what the page ends on, for these few frames: it would hold up the film's last moment. It is painted at
+   nothing, and only then lifted to next to nothing: painted with any strength, letters that large would be taken for the
+   page's largest thing, which then seems to have come seconds late.) */
 .st-ghost {
   position: fixed;
   z-index: 90;
@@ -979,9 +981,18 @@ html[data-st-warm="stand"] :is(.st-ground, .st-hud)::after {
   overflow: hidden;
   color: var(--ink);
   text-align: center;
-  opacity: 0.004;
   pointer-events: none;
   will-change: opacity;
+  animation: st-ghost 60s linear both;
+}
+@keyframes st-ghost {
+  0% {
+    opacity: 0;
+  }
+  0.01%,
+  100% {
+    opacity: 0.004;
+  }
 }
 /* (On paper letters are drawn in yet another way.) */
 .st-ghost[data-paper] {

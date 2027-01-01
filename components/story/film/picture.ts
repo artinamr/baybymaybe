@@ -88,6 +88,8 @@ export type Look = {
 
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
 type Making = { key: string; p: WebGLProgram; vs: WebGLShader; fs: WebGLShader };
+/** What the browser has done to a kind of pictures on their way here, as far as is known, and how many of them have come. */
+type Way = { lost: number | null; spread: ReturnType<typeof spread>; seen: number };
 
 /**
  * WHAT THE PAGE ADDS TO THE FILM stays under what is noticed at first sight: nothing it lays over the picture asks to be
@@ -640,8 +642,8 @@ export class Picture {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.src);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, from as unknown as TexImageSource);
-    if (film) this.learn(film);
-    this.split(to, "", [this.src], film, 1, false, made ? this.weak! : 0);
+    const way = film && this.learn(film, "format" in from ? from.format : null);
+    this.split(to, "", [this.src], film, 1, false, made ? this.weak! : 0, way);
   }
   private weak: number | null = null;
   /** A picture made by hand goes the same way (spread.ts `weak`). */
@@ -668,11 +670,14 @@ export class Picture {
 
   /**
    * What the way through the browser has done to a film's pictures (spread.ts). It is read off the first of them, and
-   * where those don't tell off later ones, more and more seldom: a card that is read from is held up.
+   * where those don't tell off later ones, more and more seldom: a card that is read from is held up, and the page with it.
+   * (What is coded alike comes alike: the start screen's pictures needn't be asked what the film's have told already. They
+   * come when the card has most to do, and it would take half a second to answer.)
    */
-  private learn(film: Layout) {
-    const way = this.ways.get(film) ?? { lost: null, spread: null, seen: 0 };
-    this.ways.set(film, way);
+  private learn(film: Layout, format: string | null): Way {
+    const key = `${film.codec} ${film.coded} ${format}`;
+    const way = this.ways.get(key) ?? { lost: null, spread: null, seen: 0 };
+    this.ways.set(key, way);
     const { depth: d, size } = film;
     if (d && (way.lost === null || !way.spread) && !(way.seen & (way.seen - 1)) && way.seen < 2048) {
       const [w, h] = [d.w * 4, d.rows - 16];
@@ -684,8 +689,9 @@ export class Picture {
       way.spread ??= spread(strip, w, h) ?? spread(this.peek(size[0] >> 2, ((size[1] - H) >> 2) * 2, W, H), W, H);
     }
     way.seen++;
+    return way;
   }
-  private ways = new WeakMap<Layout, { lost: number | null; spread: ReturnType<typeof spread>; seen: number }>();
+  private ways = new Map<string, Way>();
   /** (Where one doesn't tell, it is as the last one was.) */
   private lost = 0;
   /** Some of the pixels of what came last. */
@@ -725,12 +731,11 @@ export class Picture {
     this.split(to, "P", this.planeTex.t, film, bytes, full);
   }
 
-  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: Layout | null, bytes = 1, full = false, weak = 0) {
+  private split(to: Slot, x: "" | "P", from: WebGLTexture[], film: Layout | null, bytes = 1, full = false, weak = 0, way: Way | null = null) {
     const gl = this.gl;
     const [W, H] = film ? film.size : [to.w, to.h];
     const kx = film ? W / film.coded[0] : 1;
     const ky = film ? H / film.coded[1] : 1;
-    const way = film && this.ways.get(film);
     const lost = way ? (way.lost ?? this.lost) : 0;
     const across = way?.spread?.across ?? MEAN;
     const down = way?.spread?.down ?? MEAN;

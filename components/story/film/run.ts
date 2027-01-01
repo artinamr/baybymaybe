@@ -31,6 +31,20 @@ const HINT = 0.9;
 const FRESH = 5;
 /** Which of the times the page was put away has been forgiven a failure already. */
 let forgiven = 0;
+/**
+ * The page has been on the screen once. A browser that hasn't used the card since it was opened takes half a second to
+ * wake it, and whatever it was about to show meanwhile comes after that: so the page is seen first. (A browser that
+ * doesn't say, or a page that isn't seen, needn't wait for long.)
+ */
+const shown = () =>
+  new Promise<void>((done) => {
+    window.setTimeout(done, 400);
+    try {
+      new PerformanceObserver((_, o) => (o.disconnect(), done())).observe({ type: "paint", buffered: true });
+    } catch {
+      done();
+    }
+  });
 
 /** Runs the film in `stage`; returns what puts everything away again (true: to run it once more). `anew`: does both. */
 export function run(stage: HTMLElement, anew: () => void): (again?: boolean) => void {
@@ -373,8 +387,8 @@ export function run(stage: HTMLElement, anew: () => void): (again?: boolean) => 
   film.progress = 0.05;
   // (Made anew behind the door: the still of the hall hangs there until it is alive again.)
   root.removeAttribute("data-st-lit");
-  loadReel(stop.signal)
-    .then(async (reel) => {
+  Promise.all([loadReel(stop.signal), shown()])
+    .then(async ([reel]) => {
       follow(reel.doc.counts);
       if (stop.signal.aborted) return;
       clock.show(reel);

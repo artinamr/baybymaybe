@@ -487,7 +487,9 @@ Rules it keeps:
   the rest are drawn once behind the start screen, too faint to be seen: as
   soon as the film can be started, and the lamp hangs still until it is done
   (`run.ts` `rehearse`; `data-st-warm` in `story.css`). Whatever is new over
-  the film belongs in that rehearsal.
+  the film belongs in that rehearsal. Meanwhile nothing may be read back
+  from the card: the page would wait until all it has in hand is done (half a
+  second; `picture.ts` `learn`).
 - **Only what is needed is fetched**: round the playhead first, then 45
   seconds of film ahead. Not everyone stays to the end.
 - **Whatever goes wrong, the film goes on, or the page does without it.** A file
