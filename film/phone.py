@@ -21,6 +21,7 @@ ZC = Z0 + H / 2
 GATE = (2.55, 1.42, 2.12)  # width, height, sill (z)
 TURN = Rz(-90)  # the page looks down the line at whoever is coming
 COUNT = 16.2    # its seconds start here
+DOORWAY = (28.34, 29.46)        # when only its doorway is in the picture, and nobody who still waits before it
 
 
 def lit_page():
@@ -135,6 +136,18 @@ class Phone:
         l.visible_camera = False
         l.visible_glossy = False
         self.glow = l.data
+        # In the doorway there is no page. While it is the doorway that is looked at, the light comes from the four pieces of the page
+        # around it: a tile loses it little by little as it comes in. (It passes the light's plane with its whole face at once: under
+        # the one sheet its mirror image in the jamb went dark from one picture to the next, tile after tile.)
+        self.whole, self.pieces = l, []
+        hw, hh, zs, zt = SW * 0.475, SH * 0.475, gz, gz + gh
+        for nme, y0, y1, z0, z1 in (("under", -hw, hw, ZC - hh, zs), ("over", -hw, hw, zt, ZC + hh), ("near", -hw, -gw / 2, zs, zt), ("far", gw / 2, hw, zs, zt)):
+            q = L.light("phone.glow." + nme, "AREA", (PX - D / 2 - 0.12, PY_ + (y0 + y1) / 2, (z0 + z1) / 2), 520.0 * (y1 - y0) * (z1 - z0) / (4 * hw * hh - gw * gh), (1.0, 0.975, 0.93), z1 - z0, y1 - y0, coll=c, spread=170)
+            q.rotation_mode = "XYZ"
+            q.rotation_euler = (0, math.radians(90), 0)
+            q.visible_camera = q.visible_glossy = False
+            q.hide_render = True
+            self.pieces.append(q)
         # ... and what it throws on the edge they go over. Without it the one that leaves stands in a stripe of window light or in the
         # dark between two, as it happens. A long soft strip, narrow across: it finds the front row, is strongest just outside the lip,
         # where they tip, and half as strong a metre and a half below it: they fall out of the light.
@@ -218,6 +231,10 @@ class Phone:
         nt["sec"].outputs[0].default_value = math.floor(float(np.clip(t - COUNT + 1e-6, 0, 9)))
         nt["light"].outputs[0].default_value = 0.95
         self.glow.energy = 520.0
+        door = DOORWAY[0] <= t < DOORWAY[1]
+        self.whole.hide_render = door
+        for o in self.pieces:
+            o.hide_render = not door
         k = float(L.ease(np.clip((t - 19.9) / 1.1, 0, 1), 0, 1, 2) * (1 - L.ease(np.clip((t - 24.6) / 1.0, 0, 1), 0, 1, 2)))
         self.lip.data.energy = L.K("lip", 45.0) * k
         self.lip.hide_render = k < 1e-4
