@@ -25,6 +25,7 @@ DZ = FL.DZ
 N = FL.N
 G = FL.G
 SLIDERS = FL.SLIDERS
+GIVE = 0.40                    # how long they take to get going
 
 
 class Pile:
@@ -256,13 +257,16 @@ class Inbox:
         # The night's.
         if not day and not eve:
             p, q, on = self.pile.at(t)
-            if t >= TM.SLIDE and self.sl is not None:
-                f = np.clip((t - float(self.sl["t0"])) * 60, 0, len(self.sp) - 1.001)
+            if t > TM.SLIDE - GIVE / 2 and self.sl is not None:
+                # (They begin from nothing: for its first GIVE seconds the simulation's clock only gets going. What the pile still leans is added.)
+                w = np.clip((t - TM.SLIDE) / GIVE + 0.5, 0, 1)
+                f0 = (TM.SLIDE - float(self.sl["t0"])) * 60
+                f = np.clip(f0 + (GIVE * (w ** 3 - w ** 4 / 2) if w < 1 else t - TM.SLIDE) * 60, 0, len(self.sp) - 1.001)
                 i = int(f)
                 u = f - i
                 m = np.arange(N - SLIDERS, N)
                 a, b = self.sp[i], self.sp[i + 1]
-                p[m] = a + (b - a) * u
+                p[m] = a + (b - a) * u + (p[m] - self.sp[int(round(f0))] if t < TM.SLIDE else 0)
                 q[m] = L.slerp(self.sr[i], self.sr[i + 1], u)
             P[:N], Q[:N], O[:N] = p, q, on
             O[0] = 0                       # (Sam's is its own tile)

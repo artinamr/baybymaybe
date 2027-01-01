@@ -5,6 +5,7 @@ over between two pictures only, and not between those before and after, came or 
 (tools/pops.py works by sight alone, on pictures 384 wide: it can't see things that small, and in a fast pan it finds every post that passes.)
 
     python tools/changes.py <from> <to> [least=16] [sheet=<out.jpg>] [rows=36]        (sixtieths of the film, before it: -240 to -1)
+    ... skip=x0/x1/y0/y1/z0/z1,...      not what lies in these boxes of the hall, in metres (the flap board, the red badge: they change all the time)
 """
 import math
 import os
@@ -77,24 +78,34 @@ def left(a, b, za, va, zb, ta, tb):
     return cv2.GaussianBlur(e, (0, 0), 0.9) * cv2.resize(ok.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST)
 
 
+def place(k, z, x, y):
+    """Where in the hall a point of the picture is."""
+    p, m = B.Lens(k / 60), B.FAR * 2 ** (-float(z[min(B.DH - 1, int(y * B.DH)), min(B.DW - 1, int(x * B.DW))]) * math.log2(B.FAR / B.NEAR))
+    return p.e + p.r * (2 * x - 1) * p.k * m + p.u * (1 - 2 * y) * p.kv * m + p.d * m
+
+
 def run(job):
-    part, least = job
+    part, least, skip = job
     cv2.setNumThreads(1)
     a, (za, va), D = pic(part[0]), far(part[0]), []
+    deep = [za]
     for k in part[1:]:
         b, (zb, vb) = pic(k), far(k)
         D.append(left(a, b, za, va, zb, (k - 1) / 60, k / 60))
         a, za, va = b, zb, vb
+        deep.append(zb)
     out = []
     for i in range(2, len(D) - 2):
         s = D[i] - 1.6 * cv2.dilate(np.maximum.reduce([D[i - 2], D[i - 1], D[i + 1], D[i + 2]]), K)
-        for _ in range(6):
+        for _ in range(400 if skip else 6):
             v = float(s.max())
             if v < least:
                 break
             y, x = np.unravel_index(int(s.argmax()), s.shape)
             w = s[max(0, y - 24):y + 24, max(0, x - 24):x + 24]
-            out.append((v, part[i], x / W, y / H, int((w > v / 2).sum())))
+            q = place(part[i], deep[i], x / W, y / H)
+            if not any(all(lo <= c <= hi for c, lo, hi in zip(q, b[::2], b[1::2])) for b in skip):
+                out.append((v, part[i], x / W, y / H, int((w > v / 2).sum()), q))
             w[:] = 0
     return out
 
@@ -109,15 +120,16 @@ if __name__ == "__main__":
             runs[-1].append(k)
         else:
             runs.append([k])
+    skip = [[float(v) for v in b.split("/")] for b in A["skip"].split(",")] if "skip" in A else []
     parts = [r[i:i + 48 + 5] for r in runs for i in range(0, max(1, len(r) - 5), 48)]
     with ProcessPoolExecutor(int(A.get("many", 5))) as ex:
-        found = sorted((f for p in ex.map(run, [(p, LEAST) for p in parts if len(p) > 5]) for f in p), key=lambda f: -f[0])
+        found = sorted((f for p in ex.map(run, [(p, LEAST, skip) for p in parts if len(p) > 5]) for f in p), key=lambda f: -f[0])
     print(f"{sum(map(len, runs))} pictures in {len(runs)} stretches; {len(found)} changes that are no movement")
-    for v, a, x, y, n in sorted(found[:int(A.get("top", 90))], key=lambda f: f[1]):
-        print(f"  {a:05d} -> {a + 1:05d}  {(a + 1) / 60:8.3f} s  {v:5.1f} at ({x:.3f}, {y:.3f}), {n} points")
+    for v, a, x, y, n, q in sorted(found[:int(A.get("top", 90))], key=lambda f: f[1]):
+        print(f"  {a:05d} -> {a + 1:05d}  {(a + 1) / 60:8.3f} s  {v:5.1f} at ({x:.3f}, {y:.3f}), {n} points, in the hall {q[0]:.1f} {q[1]:.1f} {q[2]:.1f}")
     if "sheet" in A and found:
         cw, ch, cells = 300, 170, []
-        for v, a, x, y, n in sorted(found[:ROWS], key=lambda f: f[1]):
+        for v, a, x, y, n, q in sorted(found[:ROWS], key=lambda f: f[1]):
             r = []
             for k in (a, a + 1):
                 p = cv2.imread(os.path.join(FULL, name(k) + ".jpg"))

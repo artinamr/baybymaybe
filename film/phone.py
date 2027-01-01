@@ -158,7 +158,8 @@ class Phone:
         # The queue.
         self.q = FL.Q
         z = np.load(os.path.join(L.HERE, "data", "crowd.npz"))
-        self.fp, self.fr, self.ft0, self.ft1 = z["pos"].astype(float), z["rot"].astype(float), float(z["t0"]), float(z["t1"])
+        q = self.q
+        self.gone = L.Taken(z["pos"].astype(float), z["rot"].astype(float), float(z["t0"]), q.off[q.go], lambda i, t: (lambda p, a: (p[q.go[i]], CR.qz(a[q.go[i]])))(*q.stand(t)))
         n = self.q.n
         self.sam = self.q.sam
         self.tiles = L.Copies("queue", TL.mesh("queuetile", [self.china_mat()]), n, c)
@@ -252,13 +253,7 @@ class Phone:
         g = q.go
         off = t >= q.off[g]
         if off.any():
-            f = np.clip((t - self.ft0) * 60, 0, len(self.fp) - 1.001)
-            i = int(f)
-            u = f - i
-            a, b = self.fp[i], self.fp[i + 1]
-            m = g[off]
-            p[m] = (a + (b - a) * u)[off]
-            r[m] = L.slerp(self.fr[i], self.fr[i + 1], u)[off]
+            p[g[off]], r[g[off]] = self.gone.at(t, np.flatnonzero(off))
         self.tiles.set(pos=p, rot=r, size=np.repeat(see.astype(float)[:, None], 3, 1), id=q.id if FL.NAMED[0] <= t < FL.NAMED[1] else q.old, tone=q.tone, glow=np.zeros(q.n))
 
     def show(self, on):

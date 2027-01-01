@@ -44,15 +44,22 @@ _z0, _z1 = OP.CLIMB.p[-1, 1] + FL.STAND, TRAY + TL.D / 2
 LAND = TOP + HANG + float(np.sqrt(2 * (_z0 - _z1) / FL.G))
 OUT = float(FL.starts_out(SLOT_B))  # pushed out at the bottom
 _fall = None
+EASE = 0.60                     # how long what is left of the teetering takes to go out of the fall
 
 
 def fall():
-    """Sam's fall, from the moment it goes (sims/ends.py)."""
+    """
+    Sam's fall, from the moment it goes (sims/ends.py): pos, rot, and how much faster it goes and turns there than it did on the edge.
+    (It was given a push of its own there, so that it comes down where it should. Nobody pushes it: see `at`.)
+    """
     global _fall
     if _fall is None:
         z = np.load(os.path.join(L.HERE, "data", "end.npz"))
         i = int(round((DROP - float(z["t0"])) * 60))
-        _fall = (z["pos"][i:, -1].astype(float), z["rot"][i:, -1].astype(float))
+        P, Q, h = z["pos"][i:, -1].astype(float), z["rot"][i:, -1].astype(float), 1 / 960
+        a, b = teeter(DROP - TIP - h), teeter(DROP - TIP)
+        dv = (P[1] - P[0]) * 60 + np.array([0, 0, 0.09]) - (b[0] - a[0]) / h
+        _fall = (P, Q, dv, L.quat_turn(Q[0], Q[1]) * 60 - L.quat_turn(a[1], b[1]) / h)
     return _fall
 
 
@@ -127,8 +134,8 @@ def at(t):
         d = FL.XB - SEAT[0]
         x = SEAT[0] + d * u * u * (3 - 2 * u) + FL.V * T * (u ** 3 - u * u)
         y = SEAT[1] + (Y - SEAT[1]) * sm(t, GO + 0.1, GO + 1.0)
-        z = FL.FOOT + (TM.BELT + FL.STAND - FL.FOOT) * ss(x, -19.45, -19.0)
-        return np.array([x, y, z]), qz(np.pi / 2 * (1 - sm(t, THROUGH - 0.84, THROUGH - 0.17)))
+        z = FL.FOOT + (FL.ZB - FL.FOOT) * ss(x, -19.45, -19.0)
+        return np.array([x, y, z]), FL.onto(np.array([x]), np.pi / 2 * (1 - sm(t, THROUGH - 0.84, THROUGH - 0.17)))[0]
     if t < TOP:
         p, q = FL.on(OP.CLIMB, float(FL.climb(t)))
         return p[0], q[0]
@@ -168,11 +175,13 @@ def at(t):
         k = ss(t, TIP, TIP + 0.30)
         slide = np.array([v * 0.10 * np.tanh(w / 0.10) * (1 - k), 0, settle(t, e)])
         return p0[0] + (p - p0[0]) * k + slide, L.slerp(q0[0], q, k)
-    P, Q = fall()
+    P, Q, dv, dw = fall()
     f = np.clip(slow(t) * 60, 0, len(P) - 1.001)
     i = int(f)
-    q = L.slerp(Q[i], Q[i + 1], f - i)
-    p, k = P[i] + (P[i + 1] - P[i]) * (f - i), tips(t)
+    # It leaves with the speed and the turning it had on the edge; the rest comes to it over the first of the fall.
+    k = float(L.fade_v(t - DROP, EASE))
+    q = L.quat_on(L.slerp(Q[i], Q[i + 1], f - i), -dw * k)
+    p, k = P[i] + (P[i + 1] - P[i]) * (f - i) - dv * k, tips(t)
     if k:
         # (About its own lower back edge.)
         a = p + L.quat_rot(q, np.array([0, TL.D / 2, -TL.H / 2]))

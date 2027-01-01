@@ -202,9 +202,12 @@ class Film:
                 inv = np.zeros_like(M[1][0])
                 inv[ok] = np.linalg.inv(M[1][0][ok])
                 l = np.einsum("nij,nj->ni", inv, P[j] - M[1][1])
-                for (A, o, s), to in ((M[0], P0), (M[2], P1)):
-                    g = ok & (s > 1e-3)
-                    to[j[g]] = (np.einsum("nij,nj->ni", A, l) + o)[g]
+                g = [ok & (s > 1e-3) for _, _, s in (M[0], M[2])]
+                for (A, o, s), to, h in ((M[0], P0, g[0]), (M[2], P1, g[1])):
+                    to[j[h]] = (np.einsum("nij,nj->ni", A, l) + o)[h]
+                # (One that goes from one set of copies to another is hidden in the first before, or in the second after: it came as it goes.)
+                for a_, b_, h in ((P0, P1, g[1] & ~g[0]), (P1, P0, g[0] & ~g[1])):
+                    a_[j[h]] = 2 * P[j[h]] - b_[j[h]]
         # everything else
         for q in np.unique(a[hit & (b == 0)]):
             name = self.by.get(int(q))

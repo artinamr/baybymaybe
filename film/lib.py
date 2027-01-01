@@ -589,6 +589,65 @@ def spline(X, Y, x):
     return np.where(x < X[0], Y[0] + s0 * (x - X[0]), np.where(x > X[-1], Y[-1] + s1 * (x - X[-1]), y))
 
 
+def quat_turn(a, b):
+    """The turn that takes a to b, as an axis whose length is the angle."""
+    w = quat_mul(b, np.asarray(a, float) * np.array([1, -1, -1, -1]))
+    w = w * np.where(w[..., :1] < 0, -1, 1)
+    n = np.linalg.norm(w[..., 1:], axis=-1, keepdims=True)
+    return w[..., 1:] / np.maximum(n, 1e-12) * 2 * np.arctan2(n, w[..., :1])
+
+
+def quat_on(q, v):
+    """q, turned on by v (an axis whose length is the angle)."""
+    v = np.asarray(v, float)
+    return quat_mul(quat_axis(v, np.linalg.norm(v, axis=-1)), q)
+
+
+# WHERE ONE RULE HANDS SOMETHING OVER TO ANOTHER (a belt to a simulation): the second starts with whatever the first had,
+# and the difference dies away. `fade`: a difference in place. `fade_v`: one in speed.
+def fade(w, tau):
+    s = np.clip(np.asarray(w, float) / tau, 0, 1)
+    return (1 - s) ** 2 * (1 + 2 * s)
+
+
+def fade_v(w, tau):
+    s = np.clip(np.asarray(w, float) / tau, 0, 1)
+    return s * tau * (1 - s) ** 2
+
+
+class Taken:
+    """
+    Things a simulation takes over (sims/fall.py), one after another: `pos`, `rot` (pictures, things, ...), 60 a second from `t0`,
+    each from its own moment `when`; `before(i, t)` is where the rule before has thing i: pos, rot. The simulation counts in whole
+    pictures, so its moment is up to half a picture off: each one's clock is put right as it goes, and its speed and its turning
+    start from what they were.
+    """
+
+    def __init__(self, pos, rot, t0, when, before, tau=0.35, clock=0.40):
+        self.p, self.q, self.t0, self.when, self.tau, self.ease = pos, rot, t0, np.asarray(when, float), tau, clock
+        n, h = len(self.when), 1 / 480
+        f = np.maximum(6, np.rint((self.when - t0) * 60).astype(int) + 1) - 1          # (as fall.py counts)
+        self.off = t0 + f / 60 - self.when
+        self.dv, self.dw = np.zeros((n, 3)), np.zeros((n, 3))
+        for i in range(n):
+            (pa, qa), (pb, qb) = before(i, self.when[i] - h), before(i, self.when[i])
+            v = (self.p[f[i] + 1, i] - self.p[f[i], i]) * 60 + np.array([0, 0, 0.09])  # (what it has fallen in the first picture)
+            self.dv[i] = v - (np.asarray(pb) - pa) / h
+            self.dw[i] = quat_turn(self.q[f[i], i], self.q[f[i] + 1, i]) * 60 - quat_turn(np.asarray(qa), np.asarray(qb)) / h
+
+    def at(self, t, i, clock=None):
+        """Things i (all of them gone by t): pos, rot. `clock`: the simulation's own time, where that is another."""
+        i = np.asarray(i, int)
+        w = t - self.when[i]
+        f = np.clip(((t if clock is None else clock) + self.off[i] * fade(w, self.ease) - self.t0) * 60, 0, len(self.p) - 1.001)
+        j = f.astype(int)
+        u = (f - j)[:, None]
+        p = self.p[j, i] + (self.p[j + 1, i] - self.p[j, i]) * u
+        q = slerp(self.q[j, i], self.q[j + 1, i], f - j)
+        k = fade_v(w, self.tau)[:, None]
+        return p - self.dv[i] * k, quat_on(q, -self.dw[i] * k)
+
+
 def quat_from(R):
     """The turn that takes X, Y, Z to the three columns of R (3,3), as w, x, y, z."""
     R = np.asarray(R, float)
@@ -1030,7 +1089,10 @@ class Path:
             Q = np.concatenate([P[-1:], P, P[:2]])
         else:
             Q = np.concatenate([2 * P[:1] - P[1:2], P, 2 * P[-1:] - P[-2:-1]])
-        out = []
+        # (2,000 points from each to the next, and the way it runs worked out from the curve itself: with 40, as it was until
+        # 1 January, the path was a chain of straight pieces a hand's breadth long or less. What stood on it changed its lean in
+        # steps, one piece in this picture and two in the next, and every card that climbed trembled at its top: tools/tremble.py.)
+        out, way = [], []
         segs = m if closed else m - 1
         for i in range(segs):
             p0, p1, p2, p3 = Q[i], Q[i + 1], Q[i + 2], Q[i + 3]
@@ -1039,18 +1101,21 @@ class Path:
             d3 = max(np.linalg.norm(p3 - p2) ** 0.5, 1e-6)
             m1 = ((p1 - p0) / d1 - (p2 - p0) / (d1 + d2) + (p2 - p1) / d2) * d2
             m2 = ((p2 - p1) / d2 - (p3 - p1) / (d2 + d3) + (p3 - p2) / d3) * d2
-            t = np.linspace(0, 1, 40, endpoint=False)[:, None]
+            t = np.linspace(0, 1, 2000, endpoint=False)[:, None]
             h = t * t * t
             s = t * t
             out.append((2 * h - 3 * s + 1) * p1 + (h - 2 * s + t) * m1 + (-2 * h + 3 * s) * p2 + (h - s) * m2)
+            way.append((6 * s - 6 * t) * p1 + (3 * s - 4 * t + 1) * m1 + (6 * t - 6 * s) * p2 + (3 * s - 2 * t) * m2)
         out = np.concatenate(out + ([P[:1]] if closed else [P[-1:]]))
+        way = np.concatenate(way + [way[0][:1] if closed else m2[None]])
         L_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))])
         self.len = float(L_[-1])
         self.closed = closed
         s = np.linspace(0, self.len, n)
         self.s = s
         self.p = np.stack([np.interp(s, L_, out[:, k]) for k in range(out.shape[1])], 1)
-        d = np.gradient(self.p, s, axis=0)
+        way /= np.linalg.norm(way, axis=1, keepdims=True)
+        d = np.stack([np.interp(s, L_, way[:, k]) for k in range(way.shape[1])], 1)
         self.t = d / np.linalg.norm(d, axis=1, keepdims=True)
 
     def at(self, s):

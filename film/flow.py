@@ -196,21 +196,23 @@ SHORT = 0.32                   # the belt turns back this far before the end; th
 
 
 class Part:
-    """A stretch of a path (or two, end to end), as a path of its own."""
+    """A stretch of a path (or two, end to end), as a path of its own: its points, and the way it runs at each (worked out from the
+    points it went in steps: see lib.Path)."""
 
-    def __init__(self, P, n):
+    def __init__(self, P, D, n):
         d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
         self.len, self.closed = float(d[-1]), False
         self.s = np.linspace(0, self.len, n)
         self.p = np.stack([np.interp(self.s, d, P[:, k]) for k in (0, 1)], 1)
-        t = np.gradient(self.p, self.s, axis=0)
+        t = np.stack([np.interp(self.s, d, D[:, k]) for k in (0, 1)], 1)
         self.t = t / np.linalg.norm(t, axis=1, keepdims=True)
 
     at, dir = L.Path.at, L.Path.dir
 
 
 _r = np.linspace(0, OP.RAMP.len - SHORT, 700)
-PATH_B = Part(np.concatenate([np.stack([np.linspace(B0, JOIN_B, 400)[:-1], np.full(399, TM.BELT)], 1), OP.RAMP.at(_r)]), 3000)
+PATH_B = Part(np.concatenate([np.stack([np.linspace(B0, JOIN_B, 400)[:-1], np.full(399, TM.BELT)], 1), OP.RAMP.at(_r)]),
+              np.concatenate([np.tile([1.0, 0.0], (399, 1)), OP.RAMP.dir(_r)]), 3000)
 LOOPS = dict(a=Loop(PATH_A), climb=Loop(OP.CLIMB), b=Loop(PATH_B))
 
 
@@ -332,7 +334,8 @@ SEAT = np.array([Q.x[Q.sam], Q.y[Q.sam]])
 FIRST_IN = 2                   # the first of the others takes the second place behind Sam's
 XF = -23.2                     # from here they all keep one pace, so they fall in line without touching
 STEP = PITCH / V
-XB = OP.CLIMB.at(np.array([0.6]))[0, 0]
+_up = on(OP.CLIMB, 0.6)        # where the climbing belt has a tile as it takes it: not quite the level belt's height, and a hair tipped
+XB, ZB, QB = _up[0][0, 0], _up[0][0, 2], _up[1][0]
 
 
 def travel(k=None):
@@ -365,8 +368,15 @@ PLACE = np.full(Q.n, -1)
 PLACE[ORDER] = FIRST_IN + np.arange(len(ORDER))        # each one's slot on the climb
 
 
+def onto(x, yaw):
+    """Turned by yaw, and by the little the climbing belt tips it as it comes on."""
+    k = ss(x, -19.45, -19.0)
+    a = np.asarray(yaw, float)
+    return L.quat_mul(L.slerp(np.tile([1.0, 0, 0, 0], (len(k), 1)), np.tile(QB, (len(k), 1)), k), qz(a))
+
+
 def _run_in(t, k):
-    """The others on their way in: from standing to one common pace, into line, round to face us, up on the belt."""
+    """The others on their way in: from standing to one common pace, into line, round to face us, up on the belt. Place, turn, which go, which are up."""
     slot = PLACE[k]
     thr = THROUGH + slot * STEP
     Ta = 1.25
@@ -379,8 +389,8 @@ def _run_in(t, k):
     y = Q.y[k] + (Y - Q.y[k]) * sm(x, XF, -20.85)
     yaw = Q.yaw[k] + (np.pi / 2 - Q.yaw[k]) * ss(w, 0, 0.8)
     yaw = yaw * (1 - sm(x, -20.15, XB - 0.05))
-    z = FOOT + (TM.BELT + STAND - FOOT) * ss(x, -19.45, -19.0)
-    return np.stack([x, y, z], 1), yaw, w > 0, t >= thr
+    z = FOOT + (ZB - FOOT) * ss(x, -19.45, -19.0)
+    return np.stack([x, y, z], 1), onto(x, yaw), w > 0, t >= thr
 
 
 def queue(t):
@@ -401,7 +411,7 @@ def queue(t):
     k = np.flatnonzero(PLACE >= 0)
     if t > 25:
         p, a, going, up = _run_in(t, k)
-        P[k[going]], R[k[going]] = p[going], qz(a[going])
+        P[k[going]], R[k[going]] = p[going], a[going]
         s = climb(t) - PITCH * PLACE[k]
         if up.any():
             p, q = on(OP.CLIMB, s[up])
@@ -593,17 +603,15 @@ class Ends:
 
     def __init__(self):
         z = np.load(os.path.join(L.HERE, "data", "end.npz"))
-        self.p, self.q, self.when, self.t0 = z["pos"].astype(float), z["rot"].astype(float), z["when"].astype(float), float(z["t0"])
+        self.when = z["when"].astype(float)[:-1]                 # (the last one is Sam's: sam.py)
+        self.sim = L.Taken(z["pos"].astype(float), z["rot"].astype(float), float(z["t0"]), self.when, lambda i, t: [v[0] for v in ride_second(slot_x(t, self.SLOTS[i : i + 1]))])
 
     def at(self, t):
         """Slots that have gone over, pos, rot."""
-        i = np.flatnonzero((t >= self.when[:-1]) & filled(self.SLOTS))
+        i = np.flatnonzero((t >= self.when) & filled(self.SLOTS))
         import sam
 
-        f = np.clip((sam.clock(t) - self.t0) * 60, 0, len(self.p) - 1.001)
-        j = int(f)
-        P = self.p[j, i] + (self.p[j + 1, i] - self.p[j, i]) * (f - j)
-        R = L.slerp(self.q[j, i], self.q[j + 1, i], f - j) if len(i) else np.zeros((0, 4))
+        P, R = self.sim.at(t, i, sam.clock(t))
         return self.SLOTS[i], P, R
 
 
