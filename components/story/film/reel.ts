@@ -193,6 +193,14 @@ export class Reel {
     const more = ([from, to, share]: [number, number, number]) => (share - seen) * smooth(range(t, from - GIVES, from)) * (1 - smooth(range(t, to, to + GIVES)));
     return seen + Math.max(0, ...(this.doc.whole ?? WHOLE).map(more));
   }
+  /**
+   * How tall the picture stands at t, of all the height it has (1), where `seen` of its width would be seen at that; `door`: how
+   * tall the start screen's stood. On the way in it goes from the one to what the film begins with, straight there.
+   */
+  tall(t: number, seen: number, door: number) {
+    const film = (at: number) => (seen < 1 ? seen / this.width(at, seen) : 1);
+    return t < 0 && this.before > 0 && door < 1 ? door + (film(0) - door) * smooth(range(t, -this.before, 0)) : film(t);
+  }
   /** What needs to know how near things are (0..1): the way in's pictures may not say, so it comes in with the film. */
   deep(t: number) {
     return !this.before || this.doc.deep ? 1 : smooth(range(t, 0, 1.4));

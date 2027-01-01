@@ -621,14 +621,13 @@ export class Player {
   /**
    * A phone held upright sees two fifths of the picture's width. Where words in it need more than that (reel.ts, `width`)
    * the picture stands less tall for so long, and shows them whole: the room under it grows by what it gives up. So does
-   * the start screen's, above its words (story.css, `--box`), and grows to the film's height on the way in.
+   * the start screen's, above its words (story.css, `--box`).
    */
   private stands(t: number) {
     const { reel, ch } = this;
     const [W, H] = reel.doc.size;
     const seen = ((this.cw / ch) * H) / W;
-    const door = t < 0 && this.still0 > 0 ? Math.min(1, this.still0 / ch) : 1;
-    const tall = !this.apart ? 1 : door < 1 ? door + (1 - door) * smooth(range(t, -reel.before, 0)) : seen < 1 ? seen / reel.width(t, seen) : 1;
+    const tall = this.apart ? reel.tall(t, seen, this.still0 > 0 ? Math.min(1, this.still0 / ch) : 1) : 1;
     if (Math.abs(tall - this.tall) < 1e-4 && (tall < 1 || this.tall === 1)) return;
     this.tall = tall;
     this.stage.style.transform = tall < 1 ? `scaleY(${tall.toFixed(4)})` : "";
