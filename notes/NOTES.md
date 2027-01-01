@@ -352,3 +352,20 @@ state` says that B14 has ended:   `rollout.py again 5328 5383` (two numbers, not
 - Checks: tools/jolts.py (every sixtieth compared with the next; run once more over everything before the final drawing), tools/words.py (every card on its pictures), tools/seen.py, walkcheck.py, flowcheck.py, stormcuts.py, trace.py.
 - Resting stills: 2880 wide, one at each resting place of the player, at exactly round(t*60)/60, named in milliseconds.
 - At the very end: tell the owner that the live site's fix for a black flash still sits unpublished on the branch `claude/intelligent-archimedes-x09sg0`; it goes when this ships. Publishing: `git fetch` first, ask if origin/master moved, `npm run build` must pass, docs/STORY.md and the round's note in CLAUDE.md.
+
+## 1 JANUARY, 18:20: THE REVIEWERS' TWELVE FINDINGS MENDED, THE START SCREEN ANEW (story/film 8622a60)
+
+- All twelve findings of the two reviews are mended and proved gone in a real browser. The list is in docs/STORY.md where it
+  changes what the page does: an address may name a place (#contact, #transcript, #st-...), Back after a link within the page,
+  low windows (words left, bar right), a line that goes away (`SPARSE`, `PARCHED`, "Waiting for your connection"), no gliding by
+  itself with reduced motion, the wheel over a long message, dissolves from black after the window grew, the green flash on very
+  large canvases, a rest staying soft, the lamp's true light on a 30 Hz screen.
+- **The start screen shows all of its picture**: in windows wider than it the picture stands at the right at its full height, its
+  dark left edge comes out of the black (`uEdge`, `frameUp`); on a phone it stands above the words (`--box`, `--said` in
+  story.css), and goes straight to the height the film begins with (`reel.tall`). The still before it is cut by CSS with the same
+  sum: it was 0.66 per cent too large (numbers of an older `QUIET.give`), now to half a pixel; film-units.mjs holds both together.
+- The deploy has time limits (build 40 minutes, deploy 20), each download of a pack five minutes, four tries.
+- Run on that build: film-units, film-clock, film-faults (37 with the browser), story.mjs 1-6 (108), film-player all parts
+  (`lean` only makes sense at the full window, W=1920: at 1536 two of its checks fail for the window's sake), Firefox, axe at 1440
+  and 390: all pass.
+- Left for the last round: Mac and iPhone once more.
