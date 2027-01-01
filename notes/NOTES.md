@@ -123,6 +123,13 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+## 1 JANUARY, 16:15: ONE LIGHT IN THE STORM (to be drawn again: 5328 to 5382, WHEN B14 HAS ENDED)
+The light that finds the person in the eye of the storm (look.py `eye.key`) was hidden behind the lamp that is drawn up
+right through it: it came from one picture to the next at 89.717 s (5382 | 5383). Mended (the lamp neither shades it nor
+shows it). The pictures 5328 to 5382 that are home or come home with B14 are still the old ones. So, when `rollout.py
+state` says that B14 has ended:   `rollout.py again 5328 5382 "the light in the storm"`   then
+`rollout.py extra 4 14 5328:5383`.
+
 ### 1 JANUARY, 15:55 (newest; where it stands)
 - **MENDED IN THE FILM (bc5e2f0), everything that hung on the old belts:** the cards on the climb and the ramp trembled thirty times a second (a path of forty straight bits a piece; now two thousand, direction from the curve itself); 53 cards at the phone's platform, four at the broken end and the eleven off the pile jumped up to 16 mm and spun at once where a simulation took them over; Sam's fall was kicked at 63.55 s; a step of 5 mm onto the climb at 28.55 s. `lib.Taken` / `fade` / `fade_v`: a thing handed from a rule to a simulation keeps its place, speed and turning, and the difference dies away. Checked in numbers (scratch tools), `flowcheck.py` 0, the camera is the same to 0.3 mm (so `film.meta.json` stays).
 - **Drawn again because of it: B18** (run 53076067285, 84 jobs, 12 machines): 1701:2001, 3808:3853, 3465:3666, 2402:2430, 1034:1650 (the last had not been drawn yet). B10, B16 stopped; their rest is in B18. Everything that trembled by less than half a point of the 2880 was left as it is.
