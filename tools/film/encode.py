@@ -649,6 +649,17 @@ def avif(a, crf, dst, speed=3, data=False):
     tmp.replace(dst)
 
 
+def smaller(b, was, to):
+    """A picture of sixteen bits (rgb48le) in the film's own size, made smaller as the film's own pictures are."""
+    import numpy as np
+
+    r = subprocess.run([tool("ffmpeg"), "-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb48le", "-s", f"{was[0]}x{was[1]}", "-i", "-",
+                        "-vf", f"format=gbrp16le,{resized(was, to)},format=rgb48le", "-frames:v", "1", "-f", "rawvideo", "-"], input=b, capture_output=True, **QUIET)
+    if r.returncode or len(r.stdout) != to[0] * to[1] * 6:
+        sys.exit(f"a still can't be made smaller:\n{r.stderr.decode(errors='replace')[-2000:]}")
+    return np.frombuffer(r.stdout, "<u2").reshape(to[1], to[0], 3)
+
+
 def ungrade_of(k, n=129):
     """The way back, evenly sampled."""
     out = []
@@ -728,8 +739,12 @@ def codec_args(codec, crf, gop, preset, level="4.2"):
     How the film is encoded. Three things matter more here than elsewhere. Faint fine print and the grain of a wall are what
     an encoder drops first, and in a film that stands still at every rest they are what is looked at: so no more bits for what is
     flat than for what is not (aq-mode 1, not 3), no picture made poorer because the next ones can be made without it (no mbtree,
-    no cutree), nothing smoothed over afterwards (no SAO, deblock -2). The shadows are taken care of by the lift. And the colours
-    are finer than usual: the strip's carry the moves, and the warm white of a letter would get stains.
+    no cutree). The shadows are taken care of by the lift. And the colours are finer than usual: the strip's carry the moves, and
+    the warm white of a letter would get stains.
+
+    What an encoder leaves behind along an edge is cleaned up afterwards (deblocking, SAO, CDEF). Without that, and with more
+    grain of its own than it was given (psy-rd), the smooth ivory of the tiles got brush strokes and ragged rims as soon as they
+    moved, seen at 42.4 s. So: cleaned, and two steps finer, which is what the little that the cleaning takes with it costs.
 
     And the film must not beat. Each picture leans on the one before it, a little of a wall's faint lines is lost at every
     step, and the next key frame brings all of them back at once, two and a half times a second. Measured on the joints of the
@@ -746,20 +761,20 @@ def codec_args(codec, crf, gop, preset, level="4.2"):
         # delimiter (aud), so the stream can be entered anywhere and cut apart without a parser.
         x = (
             f"aud=1:repeat-headers=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:ref=4"
-            f":aq-mode=1:aq-strength=1.0:mbtree=0:ipratio=1.4:chroma-qp-offset=-5:psy-rd=0.9,0.0:deblock=-2,-2:rc-lookahead=48:me=umh:subme=9:trellis=2:{finer(gop)}"
+            f":aq-mode=1:aq-strength=1.0:mbtree=0:ipratio=1.4:chroma-qp-offset=-5:psy-rd=0.4,0.0:deblock=0,0:rc-lookahead=48:me=umh:subme=9:trellis=2:{finer(gop)}"
         )
         return ["-c:v", "libx264", "-preset", preset or "slower", "-profile:v", "high", "-level", level, "-crf", str(crf), "-x264-params", x, *BT709, "-f", "h264"]
     if codec == "hevc":
         # (Its headers with every key frame, a delimiter before every picture: as with the H.264.)
         x = f"log-level=error:info=0:repeat-headers=1:aud=1:keyint={gop}:min-keyint={gop}:scenecut=0:open-gop=0:bframes=0:aq-strength=1.0:frame-threads=2"
         x += ":ref=3:aq-mode=3" if preset == "quick" else (
-            f":ref=4:aq-mode=1:cbqpoffs=-6:crqpoffs=-6:no-sao=1:no-cutree=1:ipratio=2.0:rc-lookahead={gop}:psy-rd=1.0:psy-rdoq=0.6:rdoq-level=2"
-            f":deblock=-2,-2:no-strong-intra-smoothing=1:{finer(gop)}"
+            f":ref=4:aq-mode=1:cbqpoffs=-6:crqpoffs=-6:limit-sao=1:no-cutree=1:ipratio=1.3:rc-lookahead={gop}:psy-rd=0.7:psy-rdoq=0.3:rdoq-level=2"
+            f":deblock=-1,-1:no-strong-intra-smoothing=1:{finer(gop, by=3.2)}"
         )
         return ["-c:v", "libx265", "-preset", "veryfast" if preset == "quick" else preset or "slow", "-crf", str(crf), "-x265-params", x, *BT709, "-f", "hevc"]
     p = (
         "tune=0:irefresh-type=2:scd=0:enable-overlays=0:film-grain=0:tile-columns=1:qp-scale-compress-strength=2"
-        ":enable-variance-boost=1:variance-boost-strength=2:luminance-qp-bias=12:enable-qm=1:qm-min=6:lp=4:enable-restoration=0:enable-cdef=0:ac-bias=1.0"
+        ":enable-variance-boost=1:variance-boost-strength=2:luminance-qp-bias=12:enable-qm=1:qm-min=6:lp=4:enable-restoration=0:enable-cdef=1:ac-bias=1.0"
     )
     return ["-c:v", "libsvtav1", "-preset", "9" if preset == "quick" else preset or "4", "-crf", str(crf), "-g", str(gop), "-svtav1-params", p, *BT709, "-f", "ivf"]
 
@@ -799,7 +814,7 @@ SUFFIX = {"h264": "h264", "hevc": "hevc", "av1": "ivf"}
 # The start screen's still: the names the page knows, and how wide they are.
 STILLS = {"1920.avif": 1920, "1280.avif": 1280, "1600.jpg": 1600}
 # The quality of the film itself, from its plates (settled on real ones, by eye: see --h264 and so on for others).
-SETTLED = {"h264": 27, "hevc": 28, "av1": 41, "h264-720": 26, "hevc-720": 27, "av1-720": 40, "hevc-1440": 29.5}
+SETTLED = {"h264": 26, "hevc": 25.5, "av1": 39.5, "h264-720": 25, "hevc-720": 25, "av1-720": 38.5, "hevc-1440": 27.5}
 # THE FLOOR (faith.py): where less than this is left of a cell's picture, where least is, the cell is made finer. Looked at on
 # real plates: bark and blossom of the great tree in motion hold from here on, and the hall, the night and the board lie above it.
 FLOOR = 0.89
@@ -1008,7 +1023,7 @@ class Cell:
       hevc.hevc ...     the streams: whole groups of pictures, so they only have to be put one behind the other
       small.png         its pictures for the sheets, one under the other
       far.png           how far everything is, 96 x 54 for every picture, one under the other
-      rest-8400.avif    the sharp still, where the film comes to rest
+      rest-8400.avif    the sharp still, where the film comes to rest; and rest-8400-own.avif, the same in the film's own size
       see-288.png       pictures at the film's joins: to see whether they fit
 
     (The start screen is one of these as well: "door".)
@@ -1244,6 +1259,8 @@ class Job:
             return digest(self.step, self.lift, 320, 180)
         if name == "rest":
             return digest(self.a.rest_size, self.lift, self.a.rest_crf, 2)
+        if name == "own":
+            return digest([W, H], self.lift, self.a.own_crf, 1)
         if name not in STREAMS:
             return "1"
         codec, shape = STREAMS[name]
@@ -1462,7 +1479,7 @@ class Job:
         todo = [x for x in names if not c.has(x, self.how(x))]
         # Some of them are wanted by themselves, too: the small ones for the sheets, the stills, and those beside the film's joins.
         small = [] if c.has("small", self.how("small")) else [i for i in range(n) if (i0 + i) % self.step == 0]
-        still = {self.lead + k - i0: ms for _, _, k, ms in self.stands() if i0 <= self.lead + k < i0 + n and not c.has(f"rest-{ms}", self.how("rest"))} if leg.pic.size[0] >= 1.2 * W else {}
+        still = {self.lead + k - i0: ms for _, _, k, ms in self.stands() if i0 <= self.lead + k < i0 + n and not (c.has(f"rest-{ms}", self.how("rest")) and c.has(f"rest-{ms}-own", self.how("own")))} if leg.pic.size[0] >= 1.2 * W else {}
         see = [i for i in range(n) if i0 + i in self.seams() and not c.has(f"see-{i0 + i}", "1")]
         alone, kept = {*small, *still, *see}, {}
 
@@ -1504,6 +1521,8 @@ class Job:
                 sys.exit(f"plates: {size[0]}x{size[1]}, and the stills are to be {to[0]}x{to[1]} (--rest-size)")
             avif(lift_curve(self.lift, np.frombuffer(kept[i], "<u2").reshape(size[1], size[0], 3).astype(np.float32) / 65535), self.a.rest_crf, c.path / f"rest-{ms}.avif")
             c.put(f"rest-{ms}", f"rest-{ms}.avif", self.how("rest"))
+            avif(lift_curve(self.lift, smaller(kept[i], size, (W, H)).astype(np.float32) / 65535), self.a.own_crf, c.path / f"rest-{ms}-own.avif")
+            c.put(f"rest-{ms}-own", f"rest-{ms}-own.avif", self.how("own"))
             times["still"] = time.time() - t
         kept.clear()
         if todo:
@@ -2002,9 +2021,12 @@ class Job:
                 if not leg.rough and f"rest-{ms}" in c.files:
                     data = c.at(f"rest-{ms}").read_bytes()
                     items.append([self.lead + k, self.name(f"rest-{ms}", "avif", data), len(data), round(self.drift.pace(k / self.fps)[1] / self.fps if self.drift else 0, 2)])
+                    if f"rest-{ms}-own" in c.files:
+                        data = c.at(f"rest-{ms}-own").read_bytes()
+                        items[-1] += [self.name(f"rest-{ms}-own", "avif", data), len(data)]
                 elif not leg.rough:
                     say(f"  WARNING: P {P:5.2f}  {ms:6d}: no still in its cell")
-            say(f"stills: {len(items)} of {len(rests)}, {size[0]}x{size[1]}, {sum(q[2] for q in items) / 1e6:.1f} MB")
+            say(f"stills: {len(items)} of {len(rests)}, {size[0]}x{size[1]}, {sum(q[2] for q in items) / 1e6:.1f} MB; in the film's own size {sum(q[5] for q in items if len(q) > 5) / 1e6:.1f} MB")
             return {"size": size, "items": sorted(items)} if items else None
         if self.a.rest:
             folder, plates = of_plates(self.a.rest)
@@ -2102,9 +2124,13 @@ class Job:
                 light = np.array([0.2126, 0.7152, 0.0722], np.float32)
                 leg, a0, _ = self.part(self.lead + k)
                 c = self.cell(leg.at + a0) if self.live and not leg.rough else None
-                seen = self.read(c.at(f"rest-{ms}"), (960, 540)) @ light if c else numbers(leg.pic, (960, 540), self.lead + k - leg.at) @ light * 255
                 own = by.cv2.resize(np.maximum(a[:h], a[h : 2 * h]) @ light, (960, 540), interpolation=by.cv2.INTER_AREA) * 255
-                note.write_text(json.dumps([len(data), w, h, round(float(beside(seen, own)), 1)]))
+                if c and f"rest-{ms}" not in c.files:
+                    off = None  # (Its cell brought no still: nothing to hold it against.)
+                else:
+                    seen = self.read(c.at(f"rest-{ms}"), (960, 540)) @ light if c else numbers(leg.pic, (960, 540), self.lead + k - leg.at) @ light * 255
+                    off = round(float(beside(seen, own)), 1)
+                note.write_text(json.dumps([len(data), w, h, off]))
             n, w, h, off = json.loads(note.read_text())
             if size and size != [w, h]:
                 sys.exit(f"--lamp: {file.name} is {w}x{h}, the others {size[0]}x{size[1]}")
@@ -2114,7 +2140,7 @@ class Job:
             lens = 0.5 * W / H / self.drift.pose(t)[2] if self.drift else math.tan(math.radians(float(by.CAM.at(t)[2])) / 2)
             items.append([self.lead + k, self.name(f"lamp-{ms}", "bin", data), n, len(data), round(lens, 5)])
             tones.append(by.curve(t))
-            say(f"  P {P:5.2f}  {file.stem[:5]}  the hand's lamp: {len(data) / 1024:4.0f} KB, lies {off:.1f} px beside the film" + ("   WARNING: not the same picture?" if off > 6 else ""))
+            say(f"  P {P:5.2f}  {file.stem[:5]}  the hand's lamp: {len(data) / 1024:4.0f} KB, " + ("   WARNING: no still in its cell to hold it against" if off is None else f"lies {off:.1f} px beside the film" + ("   WARNING: not the same picture?" if off > 6 else "")))
         for g in gone:
             say(f"  WARNING: --lamp: no {g}")
         if not items:
@@ -2492,7 +2518,8 @@ def main():
     p.add_argument("--door-still", type=int, default=24, help="the still's quality (AVIF, lower is better)")
     p.add_argument("--rest", help="sharp stills for the film's rests: <milliseconds>.png (from plates they come by themselves)")
     p.add_argument("--rest-size", default="2880x1620", help="what they are encoded at")
-    p.add_argument("--rest-crf", type=int, default=18, help="their quality (AVIF, lower is better)")
+    p.add_argument("--rest-crf", type=int, default=15, help="their quality (AVIF, lower is better)")
+    p.add_argument("--own-crf", type=int, default=12, help="and that of the same in the film's own size")
     p.add_argument("--lamp", help="the lamp in the reader's hand: the surfaces of the night's rests, <sixtieths>.g.jxl")
     p.add_argument("--lamp-model", help="the studio's model of it, a Python file (default: handlamp.py beside --develop)")
     p.add_argument("--lamp-crf", type=int, default=26, help="how finely the surfaces are kept (AVIF, lower is better)")

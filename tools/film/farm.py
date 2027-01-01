@@ -9,6 +9,8 @@ only have to be put side by side. The laptop does nothing but ask and unpack.
     python tools/film/farm.py plan T01 --tape
                                           the same for the fallback video, once all cells are finished: one job
     python tools/film/farm.py send        commits that file and pushes this branch as farm/encode: that starts the run
+    python tools/film/farm.py home story-test fade.zip 5916 5975
+                                          pictures that were finished at home and that no run has: into a draft of a release, where the machines find them
     python tools/film/farm.py get E01     brings home what is finished, as often as you like, into <shelves>/E01
 
 On the machine itself (.github/workflows/film-encode.yml): `farm.py matrix` says which jobs there are, `farm.py job 3` does one.
@@ -49,6 +51,9 @@ MOVES = [
     {"run": 52869744818, "name": "v2", "of": [[1040, 1700], [2560, 3560], [4680, 9600]], "parts": 40},
     {"run": 52499938889, "name": "v1", "of": [[-240, 9600]], "parts": 40},
 ]
+# Pictures that were finished at home (two drawings of a moment laid over each other, the studio's tools/fadein.py), so that no run
+# has them: FINAL/home.json, [{"release": "<a draft>", "asset": "<name>.zip", "names": ["05916", ...]}]; `farm.py home` makes it.
+HOME = FINAL / "home.json"
 # The stream: 240 pictures of the way in, brought up to whole cells, then the film.
 WAY, LEAD, CELL, REACH = 240, 288, 96, 3
 
@@ -95,6 +100,33 @@ def runs():
     return {n: [q[2:] for q in sorted(qs)] for n, qs in out.items()}
 
 
+def finished_at_home():
+    """{name: [release, asset]} of those that only the laptop has."""
+    return {n: [z["release"], z["asset"]] for z in json.loads(HOME.read_text(encoding="utf-8")) for n in z["names"]} if HOME.exists() else {}
+
+
+def home(a):
+    """Puts the plates from .. to (both of them too) into a zip on a draft of a release, where the machines can fetch them and nobody else sees them."""
+    import tempfile
+    import zipfile
+
+    import encode
+
+    ns = [name(k) for k in range(a.first, a.last + 1)]
+    with tempfile.TemporaryDirectory() as d:
+        z = Path(d) / a.asset
+        with zipfile.ZipFile(z, "w", zipfile.ZIP_STORED) as f:
+            for n in ns:
+                for e in (".jxl", ".z.png"):
+                    f.write(FINAL / "plates" / (n + e), n + e)
+        r = sh("gh", "release", "upload", a.release, z, "--repo", REPO, "--clobber")
+    if r.returncode:
+        sys.exit(r.stderr)
+    was = json.loads(HOME.read_text(encoding="utf-8")) if HOME.exists() else []
+    HOME.write_text(json.dumps([q for q in was if q["asset"] != a.asset] + [{"release": a.release, "asset": a.asset, "names": ns}]), encoding="utf-8")
+    print(f"{len(ns)} pictures in {a.asset} on {a.release}; the first: {encode.mark(FINAL / 'plates' / (ns[0] + '.jxl'))}")
+
+
 def moved(p, last):
     """Where the moves of the film's picture `p` lie: (run, part), in the newest run that has it."""
     p = min(p, last - 1)
@@ -134,7 +166,7 @@ def plan(a):
             sys.exit(f"the fallback is made of the whole film; not finished: {encode.ranges(gone)}")
         jobs = [{"i": 0, "what": "tape", "get": [[*json.loads(f.read_text()), "shelves"] for f in got]}]
         return write({**base, "jobs": jobs})
-    where, plates, moves = runs(), FINAL / "plates", FINAL / "moves"
+    where, plates, moves, mine = runs(), FINAL / "plates", FINAL / "moves", finished_at_home()
     done = finished()
     ready, wait = [], []
     for k in numbers(a.cells) if a.cells else range(cells):
@@ -165,6 +197,10 @@ def plan(a):
                 sys.exit(f"{n}: no run has drawn it")
             # (The one that is at home is the one that counts. Drawn twice, it is the newest run's; should it not be, the others are looked through.)
             marks[n] = encode.mark(plates / f"{n}.jxl")
+            if n in mine:
+                if [*mine[n], "asset"] not in get:
+                    get.append([*mine[n], "asset"])
+                continue
             for run, part in where[n][:1]:
                 if [run, part, "plates"] not in get:
                     get.append([run, part, "plates"])
@@ -189,7 +225,7 @@ def write(doc):
     n = len(doc["jobs"])
     print(f"{PLAN}: {doc['id']}, {n} job{'s' if n != 1 else ''}, {doc['machines']} machines at once" + (f"; for encode.py: {' '.join(doc['args'])}" if doc["args"] else ""))
     for j in doc["jobs"]:
-        kinds = {k: sum(g[2] == k for g in j["get"]) for k in ("plates", "moves", "shelves")}
+        kinds = {k: sum(g[2] == k for g in j["get"]) for k in ("plates", "moves", "shelves", "asset")}
         print(f"  {j['i']:3d}  cells {j['what']}  fetches " + ", ".join(f"{v} parts of the {k}" for k, v in kinds.items() if v))
 
 
@@ -268,6 +304,13 @@ def job(a):
         to = shelves / part if kind == "shelves" else got / f"{run}-{part}"
         for k in range(5):
             shutil.rmtree(to, ignore_errors=True)
+            if kind == "asset":
+                r = sh("gh", "release", "download", run, "--repo", os.environ.get("GITHUB_REPOSITORY", REPO), "-p", part, "-D", to)
+                if not r.returncode:
+                    shutil.unpack_archive(to / part, to)
+                    break
+                time.sleep(5 * (k + 1))
+                continue
             r = sh("gh", "run", "download", run, "--repo", os.environ.get("GITHUB_REPOSITORY", REPO), "-n", part, "-D", to)
             if not r.returncode:
                 break
@@ -343,6 +386,11 @@ def main():
     s.add_parser("send")
     q = s.add_parser("get")
     q.add_argument("id")
+    q = s.add_parser("home")
+    q.add_argument("release")
+    q.add_argument("asset")
+    q.add_argument("first", type=int)
+    q.add_argument("last", type=int)
     s.add_parser("matrix")
     q = s.add_parser("job")
     q.add_argument("i", type=int)
@@ -352,7 +400,7 @@ def main():
     q.add_argument("--threads", default="4", help="plates developed at once")
     a = p.parse_args(argv)
     a.more = more
-    {"plan": plan, "send": send, "get": get, "matrix": matrix, "job": job}[a.do](a)
+    {"plan": plan, "send": send, "get": get, "home": home, "matrix": matrix, "job": job}[a.do](a)
 
 
 if __name__ == "__main__":

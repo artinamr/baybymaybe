@@ -50,6 +50,8 @@ def named(doc):
         out.update({c[0]: "rest" for c in s["chunks"]})
     out.update({f: "rest" for f in doc["posters"]["sheets"]})
     out.update({i[1]: "rest" for k in ("rest", "lamps") for i in (doc.get(k) or {}).get("items", [])})
+    # (A still comes in two sizes: sharp.ts.)
+    out.update({i[4]: "rest" for i in (doc.get("rest") or {}).get("items", []) if len(i) > 4})
     out.update({p[0]: "tape" for p in (doc.get("tape") or {}).get("pieces", [])})
     if doc.get("camera"):
         out[doc["camera"]["file"]] = "rest"
