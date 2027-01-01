@@ -431,3 +431,18 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
   then names them with "asset". AFTER K2 IS BLENDED IN: run it again, the zip there holds the unblended ones.
 - **Joining needs the start screen first**: `encode.py --make door ...` in the same work folder, then `--join` (the trial
   `player/look3` was made like that: start screen, stills, lamp, served at 3153).
+
+## 1 JANUARY, 21:35: TWO SIZES OF STILL, A PHONE'S NIGHT VIEW WITHOUT A JERK
+
+- **Each sharp still now comes in two sizes** (encode.py `smaller()`, `how("own")`, `--own-crf 12`; the large one `--rest-crf 15`): 2880 x 1620 for
+  canvases wider than 2,200 px, and the film's own 1920 x 1080 for laptops and phones. Before, the browser made the large one smaller itself, on the
+  page's main thread (53 ms of it, seen in a trace). film.json `rest.items` = [picture, file, bytes, drift, small file, its bytes]; release.py packs both;
+  sharp.ts takes the small one where that is enough and falls back to the large. Pushed on story/film as 7fc07af, brought over to wt/enc.
+- **The phone's view of the night** (`WHOLE` in script.ts, `width()` in reel.ts): between the reply (to 113.5 s) and the night's answer (from 114.85 s)
+  there is no time to come back to the usual crop, so it goes straight from one width to the next. film-units checks for jerks now as well.
+- **The pause of 0.1 to 0.2 s at the first card** is only there when the page is opened with `?at=` (the dress rehearsal behind the start screen is
+  skipped then). Not a fault of the real way in: `mended/doorpipes.mjs` finds no gap over 40 ms.
+- **The storm's heart is home** (5234 to 5557, 87.2 to 92.6 s): looked at in order and close up, flash.py 2.5 a second at most at 2.6 times the pace
+  (limit 3), pops.py only tiles passing close.
+- **X2** = one packing job (cell 64) on a free machine: proves the way for pictures that exist only at home (release asset `fade.zip`) with the new
+  settings. Run 53113123622.
