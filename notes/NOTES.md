@@ -515,3 +515,22 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - **Rehearsal of publishing**: `player/full` is a stand-in of the final film's weight (818 MB, noise where pieces are missing), packed with release.py, on a
   private draft release `film-rehearsal01`, branch `test/deploy` (worktree `C:/Nerodyn/wt/deploytest`, local branch `test-deploy`). It builds, fetches, checks
   and makes the site's package, without the last step. All of it to be deleted afterwards (release, branch, worktree, player/full, player/fullpacks).
+
+## 2 JANUARY, 12:20: AFTER THE NIGHT (the laptop slept 03:40 to 12:06, the machines went on)
+
+- **The rehearsal of publishing PASSED** (run 53152938770, a stand-in of 818 MB, 1,340 files): the whole job 2 min 21 s; fetching and checking the film 33 s;
+  the site's package (905 MB) 25 s. All of it is deleted again (release, branch, worktree, stand-in). What differs on the day: a published pre-release instead
+  of a draft, and the last step, deploy-pages.
+- **iPhone, round 8** (run 53151369534, `safari/run8`): in by the start screen and scrolled; left in the middle of the film and come back; no errors, the film
+  stands where it was. A single pause of 11 s in both logs is the probe's own (readPixels on a software card, once in 25 frames), not the page's: the film
+  went on at its real pace. So nothing is left to ask of Safari until the final film.
+- **A plain video to watch**: `C:/Nerodyn/story-film/watch` (copy in `tools/watch`): `watch.py <from> <to> <out.mp4>` lays the page's own words (words.mjs,
+  ends.mjs: taken from the page as pictures) on the finished pictures, at the pace at which the film plays by itself (sound.json), with the sound
+  (film-sound.mjs --how played, recorded afresh today on the page's clock: 55 of 55 checks). 16 pictures a second here: the whole film (320 s) is ten minutes.
+  For: a clip to the owner's phone when the film is shown. `watch.py stills <out.jpg> <s> ...` for single moments.
+- `<scratchpad>/dev.py a:b` develops what is home before the fetching is through (three at a time, two pictures a second).
+- B22 139 of 215 jobs done, B23 61 of 141, B24 all (12:06). At 20 machines the last picture is home at about half past eleven tonight.
+- Looked at and right: 2900 to 3060 (the second press: stamp, sheet, words at least 5.5 to 1).
+- **TO DO WHEN ALL PICTURES ARE HOME: `python tools/cardlight.py 6`** holds every card's words against the finished pictures and says how strong the page's own
+  ground has to be (rule: title 5 to 1, small line 6 to 1). So far: admin main 0.34, admin third 0.43 (3.2 to 1 now: "invoice." crosses a bright steel arm),
+  admin beat 0.35, followup main 0.31, you beat 0.46. Then into `components/story/timeline.ts` (wt/story AND wt/enc: last.sh compares the two), build, look.

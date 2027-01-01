@@ -408,12 +408,16 @@ class Storm:
             return self.some(ids).way(t)
         p, q = self.p0.copy(), self.q0.copy()
         # 1. They tremble.
+        # (The line's nine stand in the middle of the picture, in full light: as each lets go, its trembling dies away in
+        # the air. In the heap, among thousands that rattle, it may end there and then.)
         e = ss(t, SHAKE, LIFT) * (t < self.a)
-        if e.max() > 0:
-            f = 9.0 + 3.0 * self.jit[:, 0]
+        line = (np.abs(self.p0[:, 0]) < 4.9) & (np.abs(self.p0[:, 1] - 0.75) < 0.06) & (np.abs(self.p0[:, 2] - 2.47) < 0.06)
+        f = 9.0 + 3.0 * self.jit[:, 0]
+        tilt = np.where(line, ss(t, SHAKE, LIFT) * (1 - ss(t, self.a, self.a + 0.40)), e)
+        if tilt.max() > 0:
             hop = np.abs(np.sin(f * (t - SHAKE) * 2.1 + self.ph))
             p[:, 2] += 0.022 * e * hop
-            q = L.quat_mul(L.quat_axis(self.jit + 1e-6, 0.030 * e * np.sin(f * 1.7 * (t - SHAKE) + self.ph)), q)
+            q = L.quat_mul(L.quat_axis(self.jit + 1e-6, 0.030 * tilt * np.sin(f * 1.7 * (t - SHAKE) + self.ph)), q)
         # 2. They rise into the wind.
         W, th, arm = self.wind(t)
         F = self.facing(t, th, arm)
@@ -421,6 +425,12 @@ class Storm:
         w1 = u * u * (3 - 2 * u) * (0.35 + 0.65 * u)          # it takes hold slowly
         lift = self.p0.copy()
         lift[:, 2] += 2.6 * u * u
+        i = np.where(line & (t >= self.a) & (t < self.a + 0.5))[0]
+        if len(i):                                            # (from where its last hop has it, as fast as that was: a spring brings it in)
+            w, s, k = f[i] * 2.1, t - self.a[i], 13.0
+            x = np.sin(w * (self.a[i] - SHAKE) + self.ph[i])
+            h, v = np.abs(x), w * np.cos(w * (self.a[i] - SHAKE) + self.ph[i]) * np.sign(x)
+            lift[i, 2] += 0.022 * ss(self.a[i], SHAKE, LIFT) * (h + np.maximum(v + k * h, 0) * s) * np.exp(-k * s)
         P = lift + (W - lift) * w1[:, None]
         m = u > 0
         p[m] = P[m]
