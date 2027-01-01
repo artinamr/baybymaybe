@@ -123,6 +123,18 @@ What was promised stays: every one of the film's 9,600 pictures is drawn. But a 
   Names: nobody's name stands twice in a picture any more on the belts, old and new (scratchpad belts.py, newnames.py; flow.face_first / face_second, newline.jobs); the prop under Sam's tile is Nikau's; seats.json dealt for camc:1. If C's camera changes: `python tools/names.py try=camc:1`.
   Words by day on ck1: least contrast 7.7 to 1.
 - **21:28. Sent as well: B05 (run 52710926953: 5334:5680, 5780:8520; 14 machines) and d3 (run 52711048639: the start screen's 65 pictures, new light too: into `final/door` in place of the old ones, else the light jumps at the film's first moment).**
+## 1 JANUARY, 17:00: THE STORM'S NAMES DEALT ANEW (B19 draws 5288 to 5779; B14 stopped; nothing else to draw again in the storm)
+At 89.6 s "Noah" stood in the picture six times. The heaps have 32 prints among 55,527 tiles; where 160 names can be read at once one came up to eleven
+times. There are 64 prints. `tools/deal.py` (one minute, no Blender) deals them so that none is read twice at once as far as 64 names can do it (most: 4 in one
+picture with 161 names; letters taller than 13 points: twice in 8 pictures, never more); `film/data/dealt.npz`; `storm.py` `names(t)`, from picture 5288 on,
+when only the belt's own can be read (these keep theirs: nobody sees a name change: stamps 5287 and 5288 held side by side). The paint's own unevenness goes by
+the old number (attribute "shift" in `mats.py`), so the floor is the same tile for tile at 5779|5780. `tools/namesakes.py` counts (`python tools/deal.py check`).
+Run deal.py again if the storm's ways or its camera ever change.
+- In the same go: the round of old deck under the person came clean only from 91.2 to 96.8 s and lay like a black hole among the white tiles at 92.0. Now
+  mostly from 90.5 to 92.2 (`oak.from`, `oak.to`), and as before from 96.3 on.
+- The light on the person (entry of 16:15) comes with these pictures. So that entry is DONE with B19: no `again` any more.
+- When B19 is home: `changes.py` and `blinks.py` over 5280 to 5790, seams 5287|5288 and 5779|5780; then `deal.py check`.
+
 ## 1 JANUARY, 16:40: THE LAMP'S SURFACES FITTED THE PICTURES OF LAST WEEK, NOT THESE (G1)
 What the lamp in the reader's hand goes by at a rest (`surfaces/rests/*.g.jxl`, drawn on 29 December) is older than the cards' mended ways, the
 clothes and some cameras: at 850 one card stands 12 points beside the finished picture, at 2364 one 12, at 2540 two about 20 (the light would have had a
