@@ -543,6 +543,11 @@ Rules it keeps:
   by itself the screen stays on (`awake.ts`), and only then. A call stops the sound; it is
   there again when that is over (`audio.ts` `calls`). An iPhone too old for the film itself
   loads nothing of a plain video before that is told to play, so every piece is (`tape.ts`).
+  The browser's own bars, above and below the page, go from night to day with the film. Most
+  browsers are told by the meta tag (`bars.ts`). Safari from iOS 26 on is not: each of its bars
+  takes the colour of what is fixed at that edge of the window, over everything else. So a
+  strip for each tone stands there, masked away, and only the one whose turn it is
+  (`story.css` `.st-edge`; tried on an iPhone's simulator, in every other way too).
   (`film-faults.mjs phone`, `away`: a phone pretended in Chrome.)
 - **Grain only by night.** The paper-fine grain hides the steps in the dark; by day
   a twentieth of it is left, which is enough against steps in a white slope

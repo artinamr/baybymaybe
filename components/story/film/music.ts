@@ -258,6 +258,13 @@ add(thing("scrape", S.out, 0.3, { pan: 0.2, rate: 1.25 }));
   add(line("piano", S.paid, 1, "Bb1!+F2+Bb2+D3+F3", 0.4, { much: 7 }), line("harp", S.paid + 0.03, 0.03, "Bb3 D4 F4 Bb4 D5", 0.3, { much: 5 }), line("chime", S.paid + 0.02, 1, "D6", 0.42, { much: 7 }));
   under(bow("bass", "D2", [[44.6, 0], [46.4, 0.1], [54, 0.12], [55.2, 0]]));
   under(bow("bass", "Bb1", [[55.2, 0], [55.7, 0.22], [57.2, 0.12], [58, 0]]));
+  // And from across the hall, whenever they are in the picture, they are heard as they are seen: a blow for every job that comes
+  // under them, far off, and no louder than the line. (Their seconds: film/presses.py, BEATS. In the film's first seconds their own
+  // recording is not here yet, nor need it be: from so far away a blow is a low knock, and a little iron.)
+  for (let t = 5.375; t < 9.2; t += 1.1)
+    add(thing("drum", t, 0.34, { pan: 0.5, far: true, rate: 1.5, much: 2, gap: ["far press", 0.4] }), thing("tooth2", t, 0.28, { pan: 0.5, far: true, rate: 0.6, much: 2 }));
+  for (const [from, to, v, pan] of [[69.07, 71.4, 0.36, 0.2], [75.67, 80.2, 0.32, 0.5]])
+    for (let t = from; t < to; t += 1.1) add(thing("press", t, v, { pan, far: true, rate: 0.94, much: 2, gap: ["far press", 0.4] }));
 }
 
 /* ---- nobody gets in touch: up the ramp, a note for each that falls, and it stops on the last but one --------------- */

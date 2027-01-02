@@ -76,6 +76,50 @@ html[data-st] body {
   background: transparent;
 }
 
+/* ---- an iPhone's own bars, above and below the page, go with the film --------
+   Safari (from iOS 26 on) asks neither for a theme-color nor for the page's ground: each of its bars takes the colour of whatever is
+   fixed at that edge of the window, over everything else, and looks again only when something else comes to stand there. So at
+   either edge there is a strip for each tone of the page, and only the one whose tone it is just then. Nobody sees them (they are
+   masked away whole) and nobody can touch them. Everywhere else the meta tag does it (components/story/bars.ts).
+   Above, by day, the tone is the picture's own along its upper edge; below it is the page's ground. */
+.st-edge {
+  display: none;
+}
+@supports (-webkit-touch-callout: none) {
+  .st-edge {
+    position: fixed;
+    z-index: 95;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 12px;
+    pointer-events: none;
+    background: #050507;
+    -webkit-mask-image: linear-gradient(transparent, transparent);
+    mask-image: linear-gradient(transparent, transparent);
+  }
+  .st-edge[data-foot] {
+    top: auto;
+    bottom: 0;
+  }
+  .st-edge[data-tone="light"] {
+    background: #d3ccc6;
+  }
+  .st-edge[data-tone="dusk"] {
+    background: #221b1c;
+  }
+  .st-edge[data-tone="paper"],
+  .st-edge[data-tone="light"][data-foot] {
+    background: #f6f5f2;
+  }
+  html:not([data-st-light], [data-st-dusk], [data-st-paper]) .st-edge[data-tone="night"],
+  html[data-st-light]:not([data-st-paper]) .st-edge[data-tone="light"],
+  html[data-st-dusk]:not([data-st-light], [data-st-paper]) .st-edge[data-tone="dusk"],
+  html[data-st-paper] .st-edge[data-tone="paper"] {
+    display: block;
+  }
+}
+
 /* ---- the top bar: always there (the sound, the way back) ----------------- */
 .st-bar {
   position: fixed;

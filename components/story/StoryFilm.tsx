@@ -429,6 +429,15 @@ export function StoryFilm() {
         {plays ? <Film /> : null}
       </div>
       <div className="st-veil" aria-hidden />
+      {/* (An iPhone's own bars take their colour from what stands at the window's edges: app/story/story.css, .st-edge.) */}
+      <div aria-hidden>
+        {["night", "light", "dusk", "paper"].map((tone) => (
+          <div key={tone}>
+            <i className="st-edge" data-tone={tone} />
+            <i className="st-edge" data-tone={tone} data-foot />
+          </div>
+        ))}
+      </div>
 
       {OVERLAY}
 
