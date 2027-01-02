@@ -545,7 +545,7 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - The watching copy: colours exact now (bt709, accurate rounding: 0.15 of 255 away from the pictures in the folder), the last screen mended, all special moments looked at: PASS. Whole film: `python watch.py 0 999 film.mp4 fps=30 h=1080 crf=19 threads=4` (about ten minutes; the words again with `words.mjs 3156` after the grounds in timeline.ts change).
 
 
-14:20 (2 January): THE FRESH-EYED REVIEWER'S FINDINGS, AND WHAT WAS DONE ABOUT EACH
+13:45 (2 January): THE FRESH-EYED REVIEWER'S FINDINGS, AND WHAT WAS DONE ABOUT EACH
 - The reviewer looked through 49.0-54.9, 57.6-69.3, 69.3-87.1, 88.0-98.0, 113.0-119.5, 142.9-159.9 s: "nothing is glaring, nothing breaks or pops".
 - **The stamp's back** (seen as it swings over, four times): eight glossy brown squares, a bar of chocolate. Now a braced casting, flatted black, its ribs'
   edges bare iron, a gold line in each field (`presses.py`: `braces2`, `panel2`, `rocker_f`, `FLATTED`; `film/data/presses.npz` belongs to it). At rest nothing
