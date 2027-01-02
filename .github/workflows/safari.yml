@@ -11,9 +11,10 @@ jobs:
       matrix:
         include:
           # (The whole round: xcode-27 has macOS 27, Safari 27, iOS 27; macos-26 iOS 26; macos-15 iOS 18.5 to 26.2.)
-          - { os: macos-15, what: titles, zip: site18.zip }
+          - { os: macos-15, what: old, ios: "17.5", zip: site18.zip, long: true }
+          - { os: macos-15, what: old, ios: "16.4", zip: site18.zip, long: true, phones: "iPhone-8 iPhone-14" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: ${{ matrix.long && 75 || 35 }}
     steps:
       - uses: actions/checkout@v4
       - name: The page and the preview film
@@ -27,10 +28,11 @@ jobs:
       - name: Look
         env:
           IOS: ${{ matrix.ios }}
+          PHONES: ${{ matrix.phones }}
         run: bash run.sh ${{ matrix.what }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: safari-${{ matrix.what }}-${{ matrix.os }}
+          name: safari-${{ matrix.what }}-${{ matrix.os }}${{ matrix.ios && format('-{0}', matrix.ios) || '' }}
           path: out
           retention-days: 5

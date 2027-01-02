@@ -109,6 +109,18 @@ if [ "$1" = titles ]; then
     P=$(grep -oE "iPhone 1[5-9]( Pro)?" out/devices.txt | sort -V | uniq | tail -1); look "$P" "i${v/./}" titles
   done
 fi
+if [ "$1" = old ]; then
+  # An iPhone that is years old: its system is not on the machine, but Apple has it (about seven gigabytes).
+  df -h / | tail -1; mkdir -p rt; say "fetching iOS $IOS"
+  within 1500 xcodebuild -downloadPlatform iOS -exportPath "$PWD/rt" -buildVersion "$IOS" 2>&1 | tail -2 | cut -c1-200; ls -la rt | tail -2
+  within 900 xcrun simctl runtime add "$(ls rt/*.dmg | head -1)" 2>&1 | tail -2; rm -rf rt
+  for i in $(seq 1 60); do xcrun simctl list runtimes | grep "iOS $IOS" | grep -qv unavailable && break; sleep 5; done
+  xcrun simctl list runtimes | grep iOS
+  R=$(xcrun simctl list runtimes | grep "iOS $IOS" | grep -oE "com.apple.CoreSimulator.SimRuntime.iOS[0-9-]+" | head -1)
+  for d in ${PHONES:-iPhone-XR iPhone-14}; do xcrun simctl create "Old iPhone" "com.apple.CoreSimulator.SimDeviceType.$d" "$R" && { say "an $d with $R"; break; }; done
+  within 120 xcrun simctl list devices available > out/devices.txt
+  look "Old iPhone" old places; look "Old iPhone" old go
+fi
 case "$1" in places|rests|turn|go|away|tint|ipad)
   within 120 xcrun simctl list devices available > out/devices.txt; grep -E "^-- iOS" out/devices.txt | tr '\n' ' '; grep -cE "iPhone|iPad" out/devices.txt
   # (IOS=18: an older one.)
