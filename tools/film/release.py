@@ -35,6 +35,11 @@ OWN = "door/"
 # GitHub: a file of a release is at most 2 GB, a site at most 1 GB.
 MOST = 1.9e9
 SITE = 1e9
+# The site grows, the film doesn't: where both together would come too near to that, the film goes without one of its
+# versions rather than hold the whole site up. Those in question, the one that is missed least first: for cards that
+# take nothing newer (they get the light one), for very large windows (they get 1080), and the lighter of the light ones.
+SPARE = ("h264", "hevc-1440", "av1-720")
+ROOM = 0.98 * SITE
 
 
 def stop(why):
@@ -179,10 +184,33 @@ def bring(tag, name, to, tries=4):
     stop(f"the release {tag} doesn't give {name}: nothing is published")
 
 
+def spared(d, site):
+    """Which versions of the film there is no room for, beside a site of so many bytes."""
+    out, all_ = [], site + d["bytes"]
+    for s in SPARE:
+        k = next((k for k, p in enumerate(d["packs"]) if p[0] == f"{d['tag']}-{s}.tar"), None)
+        if all_ > ROOM and k is not None:
+            out.append(s)
+            all_ -= sum(f[1] for f in d["files"] if f[3] == k)
+    return out
+
+
+def without(d, out):
+    """The list, without the packs of these versions."""
+    gone = {k for k, p in enumerate(d["packs"]) if p[0] in {f"{d['tag']}-{s}.tar" for s in out}}
+    files = [f for f in d["files"] if f[3] not in gone]
+    return {**d, "files": files, "bytes": sum(f[1] for f in files)}, gone
+
+
 def fetch(to, source):
     to, d, t0 = Path(to), listed(), time.time()
     if not to.is_dir():
         stop(f"{to} is not there: build the site first")
+    site = sum(f.stat().st_size for f in to.parent.rglob("*") if f.is_file() and to / "film" not in f.parents and f != to / "film.json")
+    out = spared(d, site)
+    d, gone = without(d, out)
+    if out:
+        print(f"::warning::The site alone has {mb(site)}. With all of the film it would have more than GitHub Pages takes, so the film goes without {', '.join(out)} (release.py SPARE; docs/STORY.md, Publishing it)")
     # The stills behind the start screen come with the site: are they this film's?
     for f, n, h in d["own"]:
         if not (to / f).is_file() or tally(to / f) != (n, h):
@@ -193,6 +221,8 @@ def fetch(to, source):
     temp = Path(tempfile.mkdtemp(prefix="film-"))
     try:
         for k, (name, size, sum_) in enumerate(d["packs"]):
+            if k in gone:
+                continue
             p = Path(source) / name if source else bring(d["tag"], name, temp)
             if not p.is_file():
                 stop(f"{p} is not there")
@@ -217,6 +247,11 @@ def fetch(to, source):
                 p.unlink()
     finally:
         shutil.rmtree(temp, ignore_errors=True)
+    if out:
+        f = to / "film.json"
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        doc["streams"] = [s for s in doc["streams"] if s["name"] not in out]
+        f.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8", newline="\n")
     check(to, d)
     all_ = sum(f.stat().st_size for f in to.parent.rglob("*") if f.is_file())
     print(f"the film {d['film']} is in {to}: {len(d['files'])} files, {mb(d['bytes'])}, all as listed, in {time.time() - t0:.0f} s; the whole site has {mb(all_)}")
@@ -228,7 +263,14 @@ def check(folder, d=None):
     """Everything there, and nothing that doesn't belong there; and film.json names just these."""
     folder, quiet = Path(folder), d is not None
     d = d or listed()
-    names = {f[0] for f in d["files"]}
+    if not quiet:
+        # (As it was fetched: perhaps without some of its versions. Then its film.json is not the one of the list.)
+        has = {s["name"] for s in json.loads((folder / "film.json").read_text(encoding="utf-8"))["streams"]}
+        d, gone = without(d, out := [s for s in SPARE if s not in has])
+        if gone:
+            print(f"(without {', '.join(out)})")
+            d["files"] = [f for f in d["files"] if f[0] != "film.json"]
+    names = {f[0] for f in d["files"]} | {"film.json"}
     if not quiet:
         for f, n, h, *_ in [*d["files"], *d["own"]]:
             if not (folder / f).is_file():

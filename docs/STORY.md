@@ -353,7 +353,10 @@ change the files of a release: a new film is a new one.) A build at home needs n
 this; without the files the page shows the written story. GitHub allows a site 1 GB, and
 the last step of a deploy, which hands it over, ten minutes; fetching and checking
 come before that, in the first job. (Should it ever not get through in that time:
-`--without hevc-1440` is a quarter of the weight less.) And it allows about 100 GB of traffic a month:
+`--without hevc-1440` is a quarter of the weight less.) **The rest of the site can grow without a
+thought for the film:** when both together come near the 1 GB, the deploy leaves out the version of the
+film that is missed least (the H.264 in 1080, then the 1440, then the light AV1; `release.py`
+`SPARE`), says so in a warning, and goes on. And GitHub allows about 100 GB of traffic a month:
 a soft limit, some 600 full viewings in the largest size or 1,600 in the smaller ones. Should
 more people come than that, the way out is another host for the film (the repository variable
 `FILM_BASE`, above); then nothing is fetched.

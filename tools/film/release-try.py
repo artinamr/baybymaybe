@@ -10,6 +10,7 @@ stand-in that hands over files of this machine. A list that is already in the re
 
 import contextlib
 import io
+import json
 import shutil
 import subprocess
 import sys
@@ -93,6 +94,23 @@ try:
         go("no list at all", "never packed", lambda: R.fetch(OUT, PACKS))
     with harmed(R.LIST, rewritten(lambda b: b[: len(b) // 2])):
         go("half a list", "can't be read", lambda: R.fetch(OUT, PACKS))
+
+    # A site that has grown: the film goes without one of its versions, or two, and stays whole without them.
+    def streams():
+        return [s["name"] for s in json.loads((OUT / "film.json").read_text(encoding="utf-8"))["streams"]]
+
+    room, every = R.ROOM, [s["name"] for s in json.loads((film / "film.json").read_text(encoding="utf-8"))["streams"]]
+    spare = [s for s in R.SPARE if s in every and len(every) > 1]
+    for n in range(1, len(spare) + 1):
+        clean()
+        left, _ = R.without(R.listed(), spare[:n - 1])
+        R.ROOM = left["bytes"] + sum(f.stat().st_size for f in (OUT / "door").iterdir()) - 1
+        go(f"no room for all of it: without {', '.join(spare[:n])}", None, lambda: R.fetch(OUT, PACKS))
+        good = streams() == [s for s in every if s not in spare[:n]]
+        bad += not good
+        print("PASS" if good else "FAIL", f"   its film.json names {', '.join(streams())}")
+        go("   looked at again", None, lambda: R.check(OUT))
+    R.ROOM = room
 
     # Through `gh`: one that hands out the files of the folder, one that stumbles, one that knows of no such release.
     calls = []
