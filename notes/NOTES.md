@@ -544,3 +544,24 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - E09 (run 53217885885) packs the 39 pieces that are final now: 2-3, 10, 12, 33-36, 39-46, 52-56, 59-64, 73-76, 96-103, on 7 machines. The rest is E10 (`last.sh plan E10 <pieces> [machines]`, `send`, `get E10`): `last.sh missing` names them. `last.sh join` takes E08, E09, E10, T10.
 - The watching copy: colours exact now (bt709, accurate rounding: 0.15 of 255 away from the pictures in the folder), the last screen mended, all special moments looked at: PASS. Whole film: `python watch.py 0 999 film.mp4 fps=30 h=1080 crf=19 threads=4` (about ten minutes; the words again with `words.mjs 3156` after the grounds in timeline.ts change).
 
+
+14:20 (2 January): THE FRESH-EYED REVIEWER'S FINDINGS, AND WHAT WAS DONE ABOUT EACH
+- The reviewer looked through 49.0-54.9, 57.6-69.3, 69.3-87.1, 88.0-98.0, 113.0-119.5, 142.9-159.9 s: "nothing is glaring, nothing breaks or pops".
+- **The stamp's back** (seen as it swings over, four times): eight glossy brown squares, a bar of chocolate. Now a braced casting, flatted black, its ribs'
+  edges bare iron, a gold line in each field (`presses.py`: `braces2`, `panel2`, `rocker_f`, `FLATTED`; `film/data/presses.npz` belongs to it). At rest nothing
+  but five pin-head bumps behind the brass changes.
+- **3:12 am**: the tiles in front of the bubble went black with their black print. Now the answer's own light falls on them (`newline.py` `nightlit`,
+  `night.jobs` 0.24): Sam's name can be read, Aroha's warm card stays the brightest. Her "3:12am" is as dark as her question (`prints_new.py`, hour=245).
+- **Her answer** is written from its first word to its last ("✓ Answered 8:05am"; it ran the other way).
+- Drawn anew for these: 2790-2845, 3000-3056, 3210-3253, 3301-3359, 6816-7097 = **B26**, run 53224430056 (498 pictures, 36 jobs). No new moves are needed.
+- **LESSON**: a part of the scene that cannot be built was only reported ("not ready") and the picture drawn WITHOUT it. `shot.py` stops now wherever a final
+  picture is drawn (`full` given; FILM_STRICT=1 for stamps).
+- Left as they are: "Nikau" beside Sam in the heap and again on the belt (4122-4140); the invoice plate carries its red PAID before it prints it; the table's
+  foot in the low sun; the spot goes out a second before the sun comes.
+- **The page** (story/film 49069f9): "The deck is built, and Sam has paid." goes at 56.9 s instead of 57.7 (the last press's white dial came by behind its end:
+  2.2 to 1); stronger grounds for admin main 0.34, third 0.43, beat 0.35, followup main 0.31, you beat 0.46; the scroll's ceiling a little lower from P 10 to
+  10.8 (3.5 flashes in a second there, now 3.0 at most). The watching copy has the new words.
+- **FLASHES AT THE PAGE'S OWN CEILING**: `node tools/qa/film-ceiling.mjs C:/Nerodyn/story-film/final/ceiling.json` (wt/story), then
+  `python tools/flashpix.py <from> <to> ceiling=C:/Nerodyn/story-film/final/ceiling.json` (wt/farm). All that is home: at most 3.0. AGAIN over the whole film
+  when the last picture is home.
+- The last picture of all is now expected at about 3 in the morning of 3 January.
