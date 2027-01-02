@@ -632,3 +632,24 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - **Does the packed film breathe?** (`save/tools/pulse.py <stream> <cells>`): no: at key pictures and where one piece meets the next a point changes by about
   1 of 255, as anywhere else, in all five versions.
 - New pictures 1034 to 1106, 1976 to 2000, 8004 to 8017 and their seams: right.
+
+## 2 JANUARY, 16:40: THE LOADING WHEEL RAN BACKWARDS; THE BROWSER'S OWN BARS
+
+- **The loading wheel turned against the clock, into its own tail, in both phones** (the sign of its angle; `tex/spinner.png` has its
+  tail on the anticlockwise side). Nobody had seen it: a still doesn't show which way a thing goes. Found by looking at ten moments in
+  order. Mended in `film/phone.py` (line 230) and `film/newline.py` (line 1900, less four ticks), so that the stop 1117 and the
+  pictures before 5958 keep the wheel they have. Trials looked at: 2, 3, 4, 6 o'clock with the tail behind.
+  - Slow phone: seen from 912 to 1277. B22 was stopped (run 53100401819), 912 to 1277 set aside (`rollout.py again 912 1278`),
+    **B28 = run 53242679847** draws 912:1650 and 2402:2430.
+  - New phone: seen from 5958 to 5975. **W1 = run 53242698845** draws those 18 once (`film/w1.txt`). They are blended pictures
+    (fadein.py), but the tree does nothing to that place (0.03 of 255): `tools/wheelin.py <dir of W1>` lays only the wheel's box in,
+    keeps the old ones in `final/old/wheel`. AFTER IT: `gallery.py film`, `blinks.py 5950 5980`, then `fade.zip` and `home.json`
+    again (wt/enc: `python tools/film/farm.py home story-test fade.zip 5916 5975`) BEFORE cell 65 is packed.
+  - To pack again because of it: cells 12 to 16 and 65.
+- Everything else that turns or runs was gone over (sums and pictures): helm, gears, shafts, pulleys, rollers, drums, presses, clock
+  hands, flaps, thinking lights, the belt's leather (17 points a twentieth of a second with the tiles; the machine 70). All right.
+  Only the drive's last small bevel turns slower than its shaft: at most 150 points, black on black. It stays.
+- **The phone's own bars** (round 9 on an iPhone: by day the strips behind the browser's status bar and toolbar stay black round a white
+  page). `components/story/bars.ts` sets `theme-color` by the states on <html> (night, day, evening, paper). Whether Safari 26
+  listens to that at all, or to the page's ground, or to a fixed element, is what **run 53241668683** (jobs "tint") finds out.
+- The bar's small title: looked at on the page at four window sizes and eight places; readable everywhere. Settled.
