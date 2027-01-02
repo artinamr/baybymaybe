@@ -760,6 +760,12 @@ html[data-st-light] .st-ground::after {
   max-width: 100%;
   text-wrap: balance;
 }
+/* (Where nothing balances the rows, as in Safari before 17.5, a title's last two words stay together: no row with one word.) */
+@supports not (text-wrap: balance) {
+  .st-nb {
+    white-space: nowrap;
+  }
+}
 .st-card:is([data-on], [data-out]) .st-l {
   animation: st-up 1000ms var(--ease-expo) 420ms both;
 }
@@ -1516,7 +1522,8 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
 .st-end-t {
   font-family: var(--display);
   font-weight: 500;
-  font-size: clamp(56px, 10.5vw, 190px);
+  /* (On one line, on the narrowest phone too.) */
+  font-size: min(clamp(56px, 10.5vw, 190px), (100vw - 2 * var(--g)) / 6.15);
   line-height: 0.92;
   letter-spacing: -0.052em;
 }
@@ -2149,6 +2156,28 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
 @media (max-height: 620px) and (max-width: 760px) and (max-aspect-ratio: 5/4), (max-height: 620px) and (max-aspect-ratio: 4/5) {
   .st-door {
     --above: 6px;
+    --below: 30px;
+  }
+  .st-door-k {
+    margin-bottom: 12px;
+  }
+  .st-door-l {
+    margin-top: 16px;
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  .st-door-go {
+    margin-top: 20px;
+  }
+  .st-btn {
+    height: 46px;
+  }
+  .st-door-how {
+    margin-top: 14px;
+    font-size: 13px;
+  }
+  .st-door-read {
+    margin-top: 8px;
   }
   .st-door-load {
     bottom: -22px;
@@ -2175,6 +2204,10 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-door {
     --said: 432px;
   }
+  /* (The button and what stands beside it, in one row.) */
+  .st-end-ctas {
+    gap: 18px 14px;
+  }
 }
 /* (Two buttons side by side: the narrowest have no room for a picture on one of them.) */
 @media (max-width: 374px) and (max-aspect-ratio: 5/4) {
@@ -2183,6 +2216,12 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   }
   .st-btn .st-ico {
     display: none;
+  }
+}
+/* (And in so low a window as that of an iPhone SE: its words are set closer, above.) */
+@media (max-height: 620px) and (max-width: 760px) and (max-aspect-ratio: 5/4), (max-height: 620px) and (max-aspect-ratio: 4/5) {
+  .st-door {
+    --said: 324px;
   }
 }
 @media (max-width: 329px) and (max-aspect-ratio: 5/4) {

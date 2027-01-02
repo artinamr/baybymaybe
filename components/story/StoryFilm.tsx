@@ -37,19 +37,23 @@ type Phase = "door" | "wait" | "film" | "read" | "nofilm";
 const PAGE = ".st-end, #transcript, .site-foot";
 const PAST = `.st-hud, ${PAGE}`;
 
-/** A line's words as spans, so they can land one after another. */
+/** A line's words as spans, so they can land one after another. Its last two, if they are short, share a row (`.st-nb`). */
 function Words({ text, base = 0 }: { text: string; base?: number }) {
   const words = text.split(" ");
+  const pair = words.length > 3 && words.slice(-2).join(" ").length < 16 ? words.length - 2 : words.length;
+  const some = (from: number, to: number) =>
+    words.slice(from, to).map((w, k) => (
+      <Fragment key={from + k}>
+        <span className="w" style={{ "--i": base + from + k } as CSSProperties}>
+          <span>{w}</span>
+        </span>
+        {from + k < words.length - 1 ? " " : null}
+      </Fragment>
+    ));
   return (
     <>
-      {words.map((w, i) => (
-        <Fragment key={i}>
-          <span className="w" style={{ "--i": base + i } as CSSProperties}>
-            <span>{w}</span>
-          </span>
-          {i < words.length - 1 ? " " : null}
-        </Fragment>
-      ))}
+      {some(0, pair)}
+      {pair < words.length ? <span className="st-nb">{some(pair, words.length)}</span> : null}
     </>
   );
 }
