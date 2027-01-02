@@ -602,3 +602,20 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
   The lamp's maps of those four have no dust either (`try=press.dust:0`).
 - film-units against look4 now says FAIL for one still (the moved stop): right, until the last film is put together.
 - After the last change of a card the watching copy's times have to be taken again (`watch/words.mjs`, `times.mjs`): "you main" changed.
+
+15:35 (2 January): THE STORM'S MENDED MOMENT IS HOME, THE STARS ARE HEARD, TWO HIDDEN TRAPS SHUT
+- **5231 to 5278 (B25) and their moves (v7) are home and right:** no blink at 5241 and 5248 any more, seams clean. The lift-off (87.3 to 88.3 s)
+  looked at in order: three tiles of the line float up, then the drifts surge. 1920 to 1975 good too (Sam's ride up and over the edge).
+- **The packer called a piece finished although its stop's sharp still was missing** (a stop moved after it was packed): `encode.py` `owed()` now
+  counts it as not finished; `last.sh missing` names it, `last.sh make <piece>` makes only the still, at home. Done for 49 and 61.
+- **The five stars** (132.60 to 134.12 s): with the moved stops a long note of the strings hid the second and third when the film plays by itself.
+  Now china rings over each, climbing (A6 D7 F#7 A7 D8): `music.ts` `ringing(notes, over)`. The whole sound suite passes (pace, stops, fast, back,
+  jumps, played).
+- **The watching copy** has its sound, its clock, its words and its times again (`watch/sound.wav`, `sound.json`, `words/`, `times.json`): of 2 January, 15:20.
+  They hold as long as STOPS, CARDS and the music stay as they are.
+- **Apple round 9** (run 53234898028, sent 15:19, jobs mac, phone, go) with the TRIAL film look4 and the newest page: for `unsure()`, how the page
+  learns the browser's colours without standing still. Results into `safari/run9`. The LAST round needs: new site.zip with the final film
+  (`<scratchpad>/mkzip2.py <site folder>`), the line `away` in safari.yml again (commented out now), then a push.
+- **`last.sh door` has been run** (the start screen's own film, final). Trial film look5 = the 73 finished pieces + look4's for the rest:
+  `<scratchpad>/lookshelf5.py`, `join5.sh` (player/look5). look3 may go, then look4.
+- Last picture expected about 3 am on 3 January (queue at 15:30: about 150 drawing jobs on 20 machines).
