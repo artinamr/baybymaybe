@@ -25,7 +25,7 @@ def lines(t):
         if c[0] == "turn":
             continue
         ft, fl = WD.font(55, 500), WD.font(19, 400)
-        T = WD.balance(d, c[4], ft, (9.4 if c[1] == "main" else 10.6) * 55)
+        T = WD.title(d, c[4], ft, (9.4 if c[1] == "main" else 10.6) * 55)
         L = WD.wrap(d, c[5], fl, 380) if c[5] else []
         y = 0.64 * H if (c[0], c[1]) in K.LOW else 122
         for s in T:

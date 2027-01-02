@@ -40,6 +40,13 @@ def one(job):
             need = g
             if w[0][0] >= 5 and w[1][0] >= 6:
                 break
+    elif here:
+        # Would less do? (Never under 0.1: a title that stands on nothing at all looks pasted on.)
+        for g in [x / 100 for x in range(int(k * 100) - 2, 9, -2)]:
+            w = worst(g)
+            if w[0][0] < 5.2 or w[1][0] < 6.2:
+                break
+            need = g
     return i, p, c[4], k, len(here), len(have), now, need
 
 
@@ -56,4 +63,4 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(3) as ex:
         for i, p, s, k, h, n, now, need in ex.map(one, jobs):
             f = lambda x: f"{x[0]:5.1f} at {x[1]:6.2f}" if x[0] < 99 else "      -        "
-            print(f"{i:13} {s[:34]:34} ground {k:.2f}  home {h:3}/{n:3}  title {f(now[0])}  line {f(now[1])}" + (f"   NEEDS {need:.2f}" if need > k else ""))
+            print(f"{i:13} {s[:34]:34} ground {k:.2f}  home {h:3}/{n:3}  title {f(now[0])}  line {f(now[1])}" + (f"   NEEDS {need:.2f}" if need > k else f"   {need:.2f} would do" if need < k - 0.03 else ""))

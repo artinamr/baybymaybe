@@ -701,3 +701,73 @@ each tone, masked away, shown by the page's state (wt/story app/story/story.css 
   gallery.py develops them again). 1650-1661 are at home already in the version of Friday.
 - Large-size look through the whole finished film (big4.py, 64 moments from -3.2 s to 159.6 s): nothing to mend.
 - The sound played fast, backwards, leaping and with stops at all 35 rests, with the far-off press blows: all PASS, never clips.
+- **The Apple round is in seven short parts now** (safari/branch: mac, places, turn, rests, go, away, ipad; all on macos-26, 35 minutes each at most, five at once):
+  places = stills at 8 places (the browser's own bars by night, day, dusk and on paper); turn = Play pressed at P 16.5 and 27, a picture every 1.5 s or so (do the bars go
+  along?), then `codec=tape`; mac also opens a tab BEHIND the one in front and looks at it a minute later. Packet: `python C:/Nerodyn/story-film/save/tools/mkzip3.py
+  <site folder with story/film.json> [tape=<another>]`, then `gh release upload story-test C:/Nerodyn/story-film/safari/site.zip --clobber --repo artinamr/baybymaybe`, then push to
+  test/safari (any push starts it). Rehearsed on 2 January at 19:15 with look5 and p3's plain video: run 53258796342.
+- `C:/Nerodyn/story-film/save/tools/cells.py`: which of the 104 pieces are packed, could be packed, or wait (two seconds).
+- `<scratchpad>/mended/viewer.mjs <port> <dir> <W>x<H> <seconds>`: somebody who presses Play; a picture a second; `viewsheet.py` lays them side by side.
+- **The Apple rehearsal (run 53258796342, results in safari/run13): all good, 7 to 16 minutes a part.** The iPhone's own bars go with the film in the built page:
+  black by night, light by day, brown in the evening, paper at the end. On the Mac a fast scroll: middle gap 17 ms, 99 in a hundred under 28 ms. The plain video plays on the iPhone
+  (its pieces lent by p3 count 30 a second: so picture and words were at different places there; not a fault of the page). "A tab behind" can't be tried there
+  (osascript asks for a permission): taken out again. Before the last round only the packet has to be made and uploaded, and the branch pushed.
+
+## 2 JANUARY, 21:40: GROUNDS TO SET WHEN ALL PICTURES ARE HOME
+- `cardlight.py 6`, as far as home: inbox main wants `ground` 0.62 instead of 0.56 (its small line is at 5.5 to 1 at 32.72 s, my own bar is 6). All the others hold. Not complete yet:
+  website main and beat, you beat, new-website, new-followup both, and the redrawn parts of admin, followup, new-ai, new-platform, new-you. Change all at once:
+  timeline.ts in wt/story AND wt/enc, twcheck, build, the watching copy's words again (watch: times.mjs, words.mjs, ends.mjs).
+- The new loading wheel (W1) is laid in (final/old/wheel holds the 18 old ones); fade.zip with 5916-5975 is uploaded again with it, so cells 64 and 65 may be packed once 65 is whole.
+- Checked and right: 1164-1233, 2790-2801, 6970-7097, 8186-8283, and the joints 1163, 1205, 2789, 6886, 7053, 7097, 8185, 8213.
+- The Apple round's `turn` part now takes one picture before Play is pressed (probe.js `play=<ms to wait>`), so that the step from night to day is caught; committed in safari/branch (df9a93b), pushed only for the last round.
+
+## 2 JANUARY, 22:20: A LAST OUTSIDE READING OF THE PLAYER'S CODE; TEN FINDINGS, ALL REAL, ALL MENDED (wt/story)
+- Back after two links in a row in the written story loaded the page anew (Next does that for a history entry with a state that lacks its `__NA`): the mark is carried over.
+  Back from the form, loaded anew, to the film's end: to the top of what is read. `/story/#contact`: the form is there before any script (story.css `html[data-st="read"] .st-door`).
+- The film fails behind somebody who reads: their page doesn't change at all; "Watch the film" then loads the page anew. From the words back to the start: focus on the title.
+- `awake(false)` when reading is chosen before the film is there. `--st-wide` has its 1 beside it for older browsers.
+- player.ts: `COVERS` (no VideoDecoder: the picture covers the window from the start, as the still does); `openTape(true)` lays down the squeeze and the "Waiting" sign;
+  `refused` (shaders that won't link, or anything else that breaks while getting ready: the plain video, not the words); `SAYS` (4 s to say what it can play).
+- clock.ts `mood`, run.ts: a film made anew stands still if the reader had paused it.
+- New checks in film-faults.mjs: `links`, `reader`, `card`, `paused`: all PASS on 3150. Handbook brought up to date. To do: the whole suites once more, then commit and push story/film.
+  None of this is in the files wt/enc needs (timeline.ts, script.ts, reel.ts unchanged).
+- 22:33: all of it tested (film-faults whole: 96 + the new parts PASS; story.mjs 108; film-units 73; film-player opens, door) and pushed: story/film **50ad116**.
+- 22:35: Apple round 14 (run 53279122326) with the NEWEST page and look5: GitHub has a machine `xcode-27` (macOS 27, Safari 27, iOS 27; standard, free for public repositories) and `macos-15` still has iOS 18 (`IOS=18` in run.sh keeps only those in the list).
+  Until now only iOS 26 had been tried. Eight parts: mac, places, turn, go, away, ipad on xcode-27; places, go on macos-15. Results into `safari/run14`.
+- 22:45: **`C:/Nerodyn/story-film/save/publish.sh`**: the publishing, one word each (figures, stills, fill, ready, draft | only after the owner's yes: free, out, merge [dry], live, after); message in `publish.txt`. Tried dry: one commit on 0ef15a1, 138 files, exactly story/film's tree.
+  Before the yes: `last.sh pack`, `publish.sh figures/stills/fill`, build, commit, push, `ready`, `draft` (private). After it: `free`, `out`, `merge`, `live`, `after`.
+
+## 2 January, 23:16 · older iPhones' titles; a title's rows; the veils
+- **iOS 18 (Apple round 14, run 53279122326, part macos-15 places):** everything right but the titles over the film: Safari 18's `text-wrap: balance` with every word its own inline-block broke them after nearly every word. Mended in `app/story/story.css` (`@supports (font: -apple-system-body) and (not (text-wrap: pretty))`: there the words are plain text and a title rises as one). Pushed 917ba24 (story/film).
+- **A title's rows now end where its sentences do** (`Title` in `StoryFilm.tsx`, `.st-s`): "Sam waited. / 53 of these 100 didn't.", "This one is Sam's. / A new deck, / 20 square metres." (a gap that never breaks keeps 20 with its square metres: `content/story.ts` and wt/farm `film/cards.py`). `tools/words.py` `title()` does the same for the contrast checks. THE WATCHING COPY's words have to be made again (times.mjs, words.mjs, ends.mjs).
+- **Titles tried on iOS 18.5, 26.0, 26.1:** run 53282555386 (test/safari, part `titles`, site18.zip = only h264-720, 112 MB). The matrix of the whole round lies in `safari/matrix_full.txt`; `ZIP` in the workflow says which zip a job takes.
+- **`tools/qa/film-grounds.mjs <base> <WxH[@dpr][t]>,… [cards]`** (new, wt/story, not committed yet): the least veil each card needs, measured on the page at any window size (about two minutes a window; `NOT=` cells to leave out). With the final film: run it for 1536x730@1.25, 1440x900, 1920x969, 1180x820, 2560x1080, 844x390@2t and set all `ground`s in timeline.ts once (wt/story AND wt/enc), then story-words.mjs.
+- **Checked and right (blinks, changes, finals, flash, words; looked at large):** 905-945, 6732-6892 (nightfall: the writing goes, the three lights come), 7554-7598, 7740-7800, 8088-8110, 8276-8325, 8992-9018; joints 6739|6740, 6769|6770, 6799|6800, 6886|6887, 7561|7562, 7590|7591, 7747|7748, 7792|7793, 8283|8284, 8999|9000.
+
+## 2 January, 23:45 · iOS 27 seen; phones held sideways; the hint; old iPhones on trial
+- **Apple round 14, iOS 27 (xcode-27):** mac (Safari 27, 0 errors; its slow virtual machine went over to the lighter film by itself), turn (bars take our tones: black by night, brown in the evening, paper at the end), away (left and come back: goes on, 0 errors, its fast scroll too) all right. `places` had no pictures: the simulator's service fell over (run.sh is more patient now: SLOW=3 on macOS 27, boots again). `go` was never given a machine (cancelled after an hour): `away` covers it.
+- **The "Scroll" hint** stood on a title on the simulator (moved by a script, without a hand): now it is over for good past the first composed frame (`run.ts`; film-player `opens`, "no hand").
+- **A phone held sideways** (844x390, 734x343 …): the titles lay over bright tiles: in windows up to 480 px low the titles are 8.2vh (36 px at most), begin at 18.5vh, the ground reaches further (`--reach` 54vw 84vh) and is stronger (`--strong`: by night at least 0.62 or 1.7 times the card's, by day at least 0.36); under 440 px the bar has no small film title. Measured with `film-grounds.mjs`: enough everywhere but the stand-ins.
+- **film-grounds.mjs now says "needs / has"** for every card and window and ends with 1 if one has too little.
+- All of that is NOT committed yet: the fresh reader (a2b8d49a656dae342) is looking over `git diff` and the two commits before it. Tests so far: opens PASS, story.mjs all PASS, breaks the same in Chrome and Firefox.
+- **Old iPhones (iOS 17.5 on an XR, 16.4 on an 8 or 14): run 53286175017** (test/safari, part `old`: fetches Apple's own simulator on the free Mac; site18.zip).
+- Pictures checked: 1228-1275, 1918-2401, 2430-2486 (badge 1 to 128, the night on the clock, 9:13), 8060-8106 (the whole thank-you); joints 1261|1262, 8075|8076, 8089|8090.
+
+## 3 January, 0:05 · the reader's second look, mended; tablets measured; the packing in three rounds
+- Commit **06d59a6** on story/film (pushed): all of the entry before this one, and the fresh reader's second look (three findings, all mended): (1) a film given up behind somebody who reads no longer takes the ink out of their bar (`dom.ts` `clear`); (2) without WebCodecs the picture lies on its still in size AND place (`picture.ts` `windowOn`: one rule for the film, the plain video through the shader and the bare video; `data-st-tape="bare"`); (3) `/story/#contact` has its bar in ink before any script (`lost.ts`). Checks: film-faults `card` (four windows, 0.0 points apart), `reader` (the name's ink), film-units (74 PASS).
+- **new-ai's main card ends at P 20.56** (was 20.67): as Sam picks a time; then the camera goes in, and in a tablet's window the bubble came up behind the title. timeline.ts copied to wt/enc and committed there (63b7481, not pushed).
+- **Tablets (1180x745, 1024x690, 1376x950) measured** with film-grounds (needs beside has): inbox-main 0.59/0.56, admin-main 0.61 (at P 8.42, 1376 only)/0.34, admin-second 0.29/0.20, admin-third 0.55/0.43, followup-main 0.34/0.31, you-beat 0.51/0.46, turn-main 0.49/0.25, new-ai-main 0.13/0.12, new-platform 0.35/0.34, new-you 0.38/0.36; all else enough. To be set with the final film, once.
+- **Packing: three rounds now (E10, E11, E12; last.sh knows E12).** E10 with 25 to 30 pieces in the early morning, E11 about noon, E12 right after the last picture.
+- film-player `door` FAILs in its slowed-down half when the owner's own browser is busy (93 to 96 % on time); at a calm moment 100 %.
+- **00:10: E10 sent** (20 pieces: 12-15, 21-23, 73-76, 81-88, 96; 11 machines). Bring home: `bash save/last.sh get E10`. Then a new trial film (look6) out of all that is packed.
+- **When the grounds are set with the final film** (timeline.ts `ground`, both trees): a card gets what the worst of the usual windows needs (1536x730@1.25, 1440x900, 1920x969, 1180x745, 1024x690, 2560x1080) plus 0.02, at least 0.12. Then in `story.css` the low window's rule by night simply `max(0.7, var(--shade))` (measured: nothing needs more than 0.69 there), by day `max(0.36, var(--shade))` as it is.
+- **look6** = the next trial film: after `get E10` and `last.sh missing`: `bash save/tools/join6.sh` (stand-ins from look5), serve it on 3158, then look5 can go.
+- **00:35: the phone's window at the slow phone set again** (`tools/meta.py` GATE; the old keys were made for the old camera): Sione, Anika, Simon, Oscar, Isla + Matiu, Blake + Kiri are whole while it is their turn. `film.meta.json` made anew (also follows Sam's fall as it is since 2 Jan, 17:37); nothing to pack again, it goes into film.json at the next join. Tool: `tools/phonenames.py <from s> <to s> <step>`.
+- **00:48: iOS 17.5 (iPhone XR, 414x714) is fine**: fetched with `xcodebuild -downloadPlatform` after waking the simulators first; 0 errors, h264-720 through WebCodecs, whole film, the end, titles' rows right, colours as Chrome's (1 to 4 of 255). Pictures in `safari/runold/17.5`. ("Scroll" over a title there: the build of 23:04, mended in 06d59a6.)
+- Player checks on the build of 06d59a6 with look5: rests, lean, touch, ends, holds, jumps, alive, black PASS; film-faults all 123 PASS; story.mjs all passed; Firefox h264 PASS.
+- **The watching copy at 60 pictures a second works** (`watch.py 0 999 film.mp4 fps=60 h=1080 crf=19 threads=4`): about 13 pictures a second here, so 20 to 25 minutes; about 250 MB. One for the laptop's folder in full, and out of that file with ffmpeg a lighter one for the phone (1080p30 or 720p60, under 100 MB).
+
+## 3 January, 01:00: the older iPhones are through
+- iOS 17.5 (iPhone XR), iOS 16.4 (iPhone 8), iOS 18.5 and 26.1 (iPhone 16 Pro): 0 errors, the whole film, titles' rows right everywhere. (26.0 didn't start on the free machine: nothing lost, 26.1, 26.2 and 26.5 are seen.)
+- What they showed and is mended (wt/story, `story.css`, `StoryFilm.tsx`): on the smallest phones (375x548, 360x560) the start screen's title lay over the person at the wheel. Now its words are set closer and begin under the picture; "Find your leaks." stands on one line on every phone; in Safari before 17.5 (nothing balances rows there) a title's last two words stay together (`.st-nb`).
+- The doubled names on the tiles at P 25.5 in those pictures ("HHemi") come from the stand-in pieces (old preview's pictures with the final film's moves), not from the page. Look there again once cell 91 is the real one.

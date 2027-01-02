@@ -1,0 +1,13 @@
+Story: the film, drawn again from nothing
+
+/story/ is a film now: modelled, lit and path-traced (Blender Cycles), 160
+seconds at 60 pictures a second, every one of them drawn for real, and played
+back by the scroll. What answers the reader is live, on top of it: the lamp in
+their hand by night, labels under the pointer, the words, the counters, and a
+score made as it plays. Its files lie in a release of this repository and the
+deploy fetches them (tools/film/release.py, tools/film/files.json).
+
+What it is and how it is made: docs/STORY.md. The old factory of round 35 and
+36 and its models are gone from the page.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>

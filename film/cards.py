@@ -23,7 +23,7 @@ def T(p):
 # chapter, part, in, out, the title, the line under it
 CARDS = [
     ("open", "main", 9.9, 12.7, "Every tile is a job someone wants done.", "They come in on the left. Watch where they fall off."),
-    ("open", "beat", 13.0, 15.4, "This one is Sam’s. A new deck, 20 square metres.", ""),
+    ("open", "beat", 13.0, 15.4, "This one is Sam’s. A new deck, 20\u00a0square metres.", ""),
     ("website", "main", 16.2, 22.8, "Your website is slow to load.", "Sam is on a phone, ready to ask for a quote."),
     ("website", "beat", 23.4, 27.0, "Sam waited. 53 of these 100 didn’t.", ""),
     ("inbox", "main", 29.6, 38.0, "Sam’s message waits all night.", "It arrived at 7:40pm. By morning it’s at the bottom of the pile."),

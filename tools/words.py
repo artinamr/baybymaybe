@@ -13,7 +13,7 @@ def font(px, wght):
     return ImageFont.truetype(os.path.join(F, "InterDisplay-Medium.ttf" if px > 28 else "Inter-Regular.ttf"), int(px))
 def wrap(d, s, f, most):
     out, cur = [], ""
-    for w in s.split():
+    for w in s.split(" "):  # (not at a gap that never breaks)
         n = (cur + " " + w).strip()
         if d.textlength(n, font=f) > most and cur: out.append(cur); cur = w
         else: cur = n
@@ -25,6 +25,9 @@ def balance(d, s, f, most):
         if len(wrap(d, s, f, m)) > n: lo = m
         else: hi = m
     return wrap(d, s, f, hi)
+def title(d, s, f, most):
+    """A title as the page sets it: each of its sentences begins a row of its own."""
+    return [r for q in s.replace(". ", ".\n").split("\n") for r in balance(d, q, f, most)]
 def lay(im, t, shade=True):
     im = im.convert("RGB").resize((W, H), Image.LANCZOS)
     cs = K.on(t)
@@ -49,7 +52,7 @@ def lay(im, t, shade=True):
             continue
         big = c[0] == "turn" and c[1] == "main"
         ft = font(95 if big else 55, 500); fl = font(19, 400)
-        T = balance(d, c[4], ft, (4.6 if big else 9.4 if c[1] == "main" else 10.6) * (95 if big else 55))
+        T = title(d, c[4], ft, (4.6 if big else 9.4 if c[1] == "main" else 10.6) * (95 if big else 55))
         L = wrap(d, c[5], fl, 380) if c[5] else []
         lh = (0.96 * 95 if big else 1.02 * 55); h = len(T) * lh + (18 + 28 * len(L) if L else 0)
         mid = c[0] == "turn" and c[1] == "beat"
