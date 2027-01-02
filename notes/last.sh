@@ -4,7 +4,7 @@
 #   (E08, sent on 1 January at 22:55: the 34 pieces whose pictures and moves were final then. It counts only where nothing under it has changed: `missing` says.)
 #   early           brings E08 home
 #   missing         which pieces of the 104 are still to be packed, as things stand now
-#   plan E10 <pieces> [machines]   those (0-3,10,12-23,... as `missing` prints them). E09: what was final on 2 January at 13:00; E10: the rest
+#   plan E10 <pieces> [machines]   those (0-3,10,12-23,... as `missing` prints them). E09: what was final on 2 January at 13:00; E10 and E11: the rest, as it comes home
 #   send            starts it (18 free machines, about half an hour)
 #   get E10         brings them home, as often as you like
 #   tapeplan        T10: the plain video, once all pieces are home; then `send`, then `tapeget`
@@ -17,7 +17,7 @@
 S=C:/Nerodyn/story-film; F=C:/Nerodyn/wt/farm/tools; E=C:/Nerodyn/wt/enc; Y=C:/Nerodyn/wt/story; L=$S/player/last
 export PYTHONIOENCODING=utf8
 ALL="--develop $F/develop.py --before 4 --moves $S/final/moves --door plates:$S/final/door --door-moves $S/final/moves/door --meta $S/film.meta.json --work $L/work --out $L/site/story --threads 4"
-SHELVES=""; for d in E08 E09 E10 T10; do [ -d $S/player/shelves/$d ] && SHELVES="$SHELVES --shelves $S/player/shelves/$d"; done
+SHELVES=""; for d in E08 E09 E10 E11 T10; do [ -d $S/player/shelves/$d ] && SHELVES="$SHELVES --shelves $S/player/shelves/$d"; done
 case "$1" in
   need) python - <<'PY'
 import os, re, json

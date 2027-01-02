@@ -42,6 +42,8 @@ if "tool" in A:          # (the farm runs only this file: tool=jolts hands over 
 if "table" in A:         # table=film/light.txt: every machine reads its own line of settings (key=value ...), one picture or a few
     A.update(q.split("=", 1) for q in open(A["table"]).read().splitlines()[int(A.pop("deal").split("/")[0])].split())
 L.TRY.update(q.split(":", 1) for q in A.get("try", "").split("/") if q)
+if "full" in A:          # (the film itself: a machine that cannot build some part of the scene stops, and does not draw it without)
+    os.environ.setdefault("FILM_STRICT", "1")
 OUT = os.path.abspath(A["out"])
 W = int(A.get("w", 960))
 SPP = int(A.get("spp", 16))

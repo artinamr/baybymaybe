@@ -936,8 +936,26 @@ def bracket_f(x, y, z):
     return np.maximum(d, np.where((ax < 1.17) & (ax > 0.9) & (np.abs(yy) > 0.07) & (y > 0.30), 0.002 - np.abs(zz), -1))
 
 
+def braces2(x, z):
+    """The ribs on the die's back, drawn flat: two braces that spread from the hub to the plate's feet, in a frame. Negative inside the iron."""
+    ax = np.abs(x)
+    # (Where they meet, under the hub, the corner between them is filled, as it would be in any pattern shop.)
+    brace = U(np.abs(ax * 0.8036 + (z + 0.050) * 0.5952) - 0.021, np.hypot(ax, z + 0.066) - 0.050, 0.060)
+    # (And the sides flare as they run up into the collars, which stand in a little from them.)
+    side = U(np.abs(ax - 0.412) - 0.021, np.hypot(ax - 0.404, z + 0.084) - 0.064, 0.070)
+    return brace, side, np.abs(z + 0.610) - 0.020
+
+
+def panel2(x, z):
+    """The three fields between them, negative inside, their corners turned the way a liner's brush turns them."""
+    a, b, c = braces2(x, z)
+    # (The braces stand high: outside them the line keeps farther off, so that it is not half behind one.)
+    a = np.where(np.abs(x) * 0.8036 + (z + 0.050) * 0.5952 > 0, a - 0.026, a)
+    return I(I(I(-a, -b, 0.072), -c, 0.072), I(z + 0.136, np.abs(x) - 0.391, 0.072), 0.072)
+
+
 def rocker_f(x, y, z):
-    """The die's carrier as it stands at the blow: hub at the origin, a ribbed platen hanging from it. The type goes on its +Y side."""
+    """The die's carrier as it stands at the blow: hub at the origin, a braced platen hanging from it. The type goes on its +Y side."""
     ax = np.abs(x)
     d = drum(y, z, x, 0.092, 0.42, 0.012)
     d = U(d, drum(y, z, ax - 0.405, 0.114, 0.052, 0.012), 0.024)
@@ -945,11 +963,10 @@ def rocker_f(x, y, z):
     d = U(d, p, 0.045)
     ln = -(y + 0.086) * 0.9664 - z * 0.2572
     pl = np.maximum(np.maximum(ln, np.abs(z + 0.312) - 0.312), y - 0.15)
-    for q in (0.0, 0.205, 0.413):
-        d = U(d, I(np.abs(ax - q) - 0.020, pl, 0.010), 0.030)
-    for q in (0.318, 0.612):
-        d = U(d, I(np.abs(z + q) - 0.018, np.maximum(np.maximum(ln + 0.018, ax - 0.425), y - 0.15), 0.009), 0.028)
-    return d
+    a, b, c = braces2(x, z)
+    for q, r in ((a, 0.028), (b, 0.020)):
+        d = U(d, I(q, np.maximum(np.maximum(pl, z + 0.040), ax - 0.433), 0.010), r)
+    return U(d, I(c, np.maximum(np.maximum(ln + 0.010, ax - 0.425), y - 0.15), 0.009), 0.026)
 
 
 def side_f(x, y, z):
@@ -997,6 +1014,51 @@ def ENAMEL(name="press.enamel", color=(0.0056, 0.0059, 0.0072), dust=0.30):
     r = m.mixf(d, m.mixf(chip, m.ramp(m.noise(5.0, 6, 0.6, vec=v), 0.10, 0.25, 0.3, 0.72), 0.40), 0.75)
     peel = m.bump(m.noise(26, 2, 0.5, vec=v), 0.045, 0.004)
     m.bsdf(c, r, m.mul(chip, 0.8), normal=peel, spec=m.mixf(chip, 0.20, 0.5), coat=m.sub(0.95, m.mul(m.math("MAXIMUM", d, chip), 0.95)), coat_rough=0.040, coat_normal=m.bump(m.noise(9, 2, 0.5, vec=v), 0.02, 0.006))
+    return m.done()
+
+
+@lru_cache(None)
+def FLATTED(name="press.flatted"):
+    """
+    The same black on the die's back, but flatted: it comes round at us four
+    times, close, and in full gloss it showed the brown hall in every rib. So
+    a lamp is a soft bar on it, and the ribs' edges are bare bright iron. (The
+    far side of the hub, which is what one sees of it while it waits, has the
+    gloss of all the rest.)
+    """
+    m, v, wear, cave = _start(name)
+    x, y, z = m.xyz(m.coord("Object"))
+    AB = lambda q: m.math("ABSOLUTE", q)
+    k = m.math("MAXIMUM", m.ramp(z, 1, 0, -0.20, -0.08), m.ramp(y, 1, 0, -0.070, -0.028))
+    # The edges, from the drawing itself (see `braces2`, `rocker_f`): where a rib's side and its top both end, and no other rib joins it.
+    small, big = (lambda a, b: m.math("MINIMUM", a, b)), (lambda a, b: m.math("MAXIMUM", a, b))
+    ax, r = AB(x), 0.060
+    top = m.sub(m.mul(m.add(y, 0.086), -0.9664), m.mul(z, 0.2572))
+    line = m.sub(AB(m.add(m.mul(ax, 0.8036), m.mul(m.add(z, 0.050), 0.5952))), 0.021)
+    hyp = lambda a, b: m.math("SQRT", m.add(m.mul(a, a), m.mul(b, b)))
+    boss = m.sub(hyp(ax, m.add(z, 0.066)), 0.050)
+    brace = m.sub(big(small(line, boss), r), hyp(big(m.sub(r, line), 0.0), big(m.sub(r, boss), 0.0)))
+    side, foot = m.sub(AB(m.sub(ax, 0.412)), 0.021), m.sub(AB(m.add(z, 0.610)), 0.020)
+    edge = lambda q, h, *others: m.mul(m.ramp(big(AB(q), AB(h)), 1, 0, 0.0030, 0.0098), m.mul(*(m.ramp(o, 0, 1, 0.006, 0.030) for o in others)))
+    rib = big(big(edge(brace, top, side, foot), edge(side, top, brace, foot)), edge(foot, m.add(top, 0.010), brace, side))
+    rib = m.mul(rib, m.ramp(z, 1, 0, -0.260, -0.190))      # (none up by the hub, where no cloth gets in)
+    n = m.noise(1.7, 7, 0.6, vec=v)
+    f = m.noise(7.0, 8, 0.68, vec=v)
+    grain = m.noise(64, 4, 0.7, vec=v)
+    spot = m.ramp(m.noise(0.9, 3, 0.55, vec=v), 0, 1, 0.50, 0.66)
+    gloss = m.mul(m.mul(m.mul(m.ramp(f, 0, 1, 0.545, 0.575), spot), m.ramp(wear, 0, 1, 0.55, 0.85)), m.ramp(y, 0, 1, -0.02, 0.02))      # (chipped only on the far side)
+    bare = m.mul(m.ramp(m.noise(4, 5, 0.6, vec=v), 0.30, 1, 0.34, 0.60), rib)
+    e = m.mixf(k, gloss, bare)
+    d = m.math("MAXIMUM", m.mul(_dust(m, v, 0.30), m.mixf(k, 1.0, 0.5)), m.mul(m.mul(m.mul(cave, 0.16), m.ramp(f, 0, 1, 0.35, 0.65)), m.sub(1.0, k)))
+    c = m.mix(k, m.mix(n, (0.0056, 0.0059, 0.0072), (0.0107, 0.0112, 0.0134)), m.mix(n, L.K("rock.lo", (0.0100, 0.0128, 0.0178)), L.K("rock.hi", (0.0165, 0.0205, 0.0278))))
+    c = m.mix(e, c, m.mix(k, (0.105, 0.092, 0.080), (0.33, 0.335, 0.345)))
+    c = m.mix(d, c, (0.080, 0.074, 0.067))
+    r = m.mixf(k, m.ramp(m.noise(5.0, 6, 0.6, vec=v), 0.10, 0.25, 0.3, 0.72), m.ramp(n, L.K("rock.r0", 0.40), L.K("rock.r1", 0.54), 0.3, 0.72))
+    r = m.mixf(d, m.mixf(e, r, m.mixf(k, 0.40, 0.28)), 0.75)
+    coat = m.mul(m.mixf(k, 0.95, L.K("rock.coat", 0.12)), m.sub(1.0, m.math("MAXIMUM", d, e)))
+    b = m.bsdf(c, r, m.mul(e, m.mixf(k, 0.8, 0.95)), normal=m.bump(m.mixf(k, m.noise(26, 2, 0.5, vec=v), grain), m.mixf(k, 0.045, 0.16), 0.004), spec=m.mixf(e, m.mixf(k, 0.20, 0.35), 0.5), coat=coat,
+           coat_rough=m.mixf(k, 0.040, 0.24))
+    m.put(b.inputs["Specular Tint"], m.mix(k, (1.0, 1.0, 1.0), L.K("rock.tint", (0.74, 0.87, 1.0))))      # (black, among so much brown)
     return m.done()
 
 
@@ -2013,8 +2075,8 @@ def spring_geo():
 
 def rocker_geo():
     """What the die is carried by, as it stands at the blow. Origin on the rocker shaft."""
-    en, st = ENAMEL(), STEEL(along="X")
-    r = cast("rocker", rocker_f, (-0.48, -0.16, -0.66), (0.48, 0.18, 0.13), 0.0078, en, 13000)
+    st = STEEL(along="X")
+    r = cast("rocker", rocker_f, (-0.48, -0.16, -0.66), (0.48, 0.18, 0.13), 0.0048, FLATTED(), 70000)
     P = [r, rod(0.060, -1.235, 1.235, "X", st, 0.006, 48)]
     pin = involute(NT, MOD_, 0.156, STEEL("press.teeth", "Z", 0.20, 0.85))
     for s in (-1, 1):
@@ -2025,7 +2087,8 @@ def rocker_geo():
         P.append((stud(0.020, st, None), T(s * (RX + 0.097), 0, 0.097)))
     # The chase: a steel frame that carries the brass, held at its corners.
     P.append((plate(0.900, 0.626, 0.042, 0.020, 0.005, 5, STEEL("press.chase", "XZ", 0.22, 0.62)), T(0, 0.188, -0.332)))
-    # Gold on the ribs' panels, seen as it comes over.
+    # The liner's work here too, a gold line in each field between the braces, seen as it comes over.
+    P.append(ribbon(contours(panel2, -0.46, 0.46, -0.66, -0.06, 0.004, -0.034), 0.0070, 0.138 - 0.030 - 0.0007, GOLD(), 7))
     return join(P)
 
 

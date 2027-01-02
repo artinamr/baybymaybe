@@ -937,6 +937,44 @@ def rimmed(mat, w=0.012):
     return m
 
 
+def nightlit(m):
+    """
+    At twelve past three the answer's glass is the one lamp left on in the
+    hall. It hangs over the line, and some of its light comes back on to the
+    faces of the jobs that stand below it: most at their heads, less the
+    farther along the line, none on their backs. Without it they were black
+    in front of a bright pane, and nobody could read whose they were.
+    ("night": how much of it there is. Given back as the clay or the ink gives
+    it back, so the print stays print.)
+    """
+    b = next(n for n in m.nt.nodes if n.type == "BSDF_PRINCIPLED")
+    sock = lambda q: q.links[0].from_socket if q.links else (tuple(q.default_value)[:3] if q.type == "RGBA" else q.default_value)
+    was, em, col = sock(b.inputs["Base Color"]), sock(b.inputs["Emission Strength"]), sock(b.inputs["Emission Color"])
+    geo = m.node("ShaderNodeNewGeometry")
+    x, _, z = m.xyz(geo.outputs["Position"])
+    front = m.ramp(m.xyz(geo.outputs["Normal"])[1], 1, 0, -0.75, -0.25, smooth=True)
+    near = m.ramp(m.abs(m.sub(x, SAY_X)), 1, 0.30, 2.2, 6.4, smooth=True)
+    down = m.ramp(z, 0.62, 1.0, RIDE - TL.H / 2, RIDE + TL.H / 2)
+    k = m.mul(m.mul(m.mul(front, near), down), m.value("night", 0.0))
+    lit = m.node("ShaderNodeVectorMath", operation="MULTIPLY")
+    m.put(lit.inputs[0], was)
+    lit.inputs[1].default_value = L.K("night.tint", (0.70, 0.83, 1.0))
+    old = m.node("ShaderNodeVectorMath", operation="SCALE")
+    m.put(old.inputs[0], col)
+    m.put(old.inputs["Scale"], em)
+    new = m.node("ShaderNodeVectorMath", operation="SCALE")
+    m.put(new.inputs[0], lit.outputs[0])
+    m.put(new.inputs["Scale"], k)
+    both = m.node("ShaderNodeVectorMath", operation="ADD")
+    m.put(both.inputs[0], old.outputs[0])
+    m.put(both.inputs[1], new.outputs[0])
+    m.put(b.inputs["Emission Color"], both.outputs[0])
+    for k in list(b.inputs["Emission Strength"].links):
+        m.nt.links.remove(k)
+    b.inputs["Emission Strength"].default_value = 1.0
+    return m
+
+
 def _front(m):
     """1 on the face that looks at us, 0 on the sides and the back."""
     n = m.node("ShaderNodeTexCoord")
@@ -1604,7 +1642,7 @@ class NewLine:
     # ------------------------------------------------------------------
     def jobs(self):
         """The tiles on the line: Sam's, Aroha's, and everyone else's."""
-        self.m["jobs"] = rimmed(M.china("china.new", old=0.0))
+        self.m["jobs"] = nightlit(rimmed(M.china("china.new", old=0.0)))
         ch = dark(self.m["jobs"].m)
         n = self.n = COUNT - 1
         self.j = np.arange(1, COUNT)
@@ -1690,7 +1728,7 @@ class NewLine:
         spark = m.mul(m.mul(m.mul(foot, face), m.ramp(m.abs(m.sub(u, edge)), 1, 0, 0.0, 0.012)), m.ramp(m.abs(m.sub(wipe, 0.5)), 1, 0, 0.44, 0.5))
         col = m.mix(m.mul(tick, 1.0), (0.012, 0.011, 0.012), (0.035, 0.004, 0.62))
         m.bsdf(m.mix(spark, m.mix(m.mul(ink, 0.95), c, col), DEEP), r, coat=0.6, coat_rough=0.07, coat_normal=gl, normal=m.bump(m.sub(1.0, ink), 0.25, 0.002), emit=INDIGO, emit_strength=m.mul(spark, 1.15))
-        return dark(m.done())
+        return dark(nightlit(m).done())
 
     def aroha_mat(self):
         """
@@ -1704,9 +1742,10 @@ class NewLine:
         face = m.ramp(m.xyz(g.outputs["Normal"])[1], 1, 0, -0.9, -0.6)
         u, v, _ = m.xyz(m.coord("UV"))
         name, foot = m.step(v, 1 - PN.HER_LINES / 711, 0.001), m.step(1 - PN.HER_FOOT / 711, v, 0.001)
+        # (Written from its first word to its last, as a hand would.)
         wipe = m.value("wipe", 0.0)
-        edge = m.sub(1.03, m.mul(wipe, 1.06))
-        new = m.mul(foot, m.step(u, edge, 0.006))
+        edge = m.sub(m.mul(wipe, 1.06), 0.03)
+        new = m.mul(foot, m.step(edge, u, 0.006))
         day = art("aroha-day")
         under = m.big(m.mul(day, m.value("day", 1.0)), m.mul(m.mixf(new, art("aroha"), art("aroha-done")), m.value("asked", 0.0)))
         ink = m.mul(m.mixf(name, under, day), face)
@@ -1975,7 +2014,8 @@ class NewLine:
         c = self.come(P[:, 0], t)
         P[:, 2] -= 0.016 * (1 - np.clip(c / 0.4, 0, 1))           # (a blank tile of the floor, until its name comes up)
         self.line.set(pos=P, rot=Q, size=size, id=who + 0.45 * (1 - np.clip((c - 0.25) / 0.75, 0, 1)), tone=self.ttone, glow=np.zeros(self.n))
-        m["jobs"].set(warm=ss(150.9, 154.2))        # as the great door opens
+        over = L.K("night.jobs", 0.24) * night
+        m["jobs"].set(warm=ss(150.9, 154.2), night=over)        # as the great door opens; and under the answer, in the night
         a, b = B["asked"]
         m["aroha"].set(day=1 - ss(a - 0.40, a), asked=ss(a, a + 0.35), lamp=ASKED * ss(a, b) * (1 - ss(116.9, 118.2)), wipe=ss(B["card"], B["card"] + 0.28))
         self.aroha.hide_render = t >= self.HERS
@@ -1990,7 +2030,7 @@ class NewLine:
         self.sam.rotation_mode = "QUATERNION"
         self.sam.rotation_quaternion = Q[0]
         i, j, w, q0, q1 = self.words(t)
-        m["sam"].set(was=i, now=j, wipe=w, wastick=q0, nowtick=q1, cream=0.55 * (1 - ss(95.6, 98.4)))
+        m["sam"].set(was=i, now=j, wipe=w, wastick=q0, nowtick=q1, cream=0.55 * (1 - ss(95.6, 98.4)), night=over)
 
     def settle(self, u):
         """Up fast, a little past, and down on to its seat: something with weight."""

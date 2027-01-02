@@ -438,7 +438,7 @@ def faces():
     # has answered it. (Her name stands in the same place on all three: only what is under it changes.)
     y = lambda v: 711 * S - v * S
 
-    def aroha(name, base, lines, rule, foot, when, ink, done=False):
+    def aroha(name, base, lines, rule, foot, when, ink, done=False, hour=160):
         s = Sheet(W, 711 * S, 1)
         s.text(72 * S, y(base), "Aroha", 188 * S, SEMI, -0.028)
         for v, t in lines:
@@ -449,12 +449,12 @@ def faces():
             s.tick(78 * S + 37 * S, y(foot) + 0.31 * q, 62 * S, 13 * S)
             s.text(78 * S + 104 * S, y(foot), when, q, SEMI, -0.018)
         else:
-            s.text(78 * S, y(foot), when, 62 * S, TREG, -0.005, ink=160)
+            s.text(78 * S, y(foot), when, 62 * S, TREG, -0.005, ink=hour)
         ImageChops.invert(s.im).save(os.path.join(OUT, name), optimize=True)
 
     asked = [(336, "Do I need"), (434, "council consent?")]
     aroha("aroha-day.png", 226, [(338, "Fence, 18 m")], 431.5, 560, "7:02pm", 215)
-    aroha("aroha.png", 226, asked, 510, 618, "3:12am", 245)
+    aroha("aroha.png", 226, asked, 510, 618, "3:12am", 245, hour=245)      # (the one sign of what time it is: as dark as what she asks)
     aroha("aroha-done.png", 226, asked, 510, 644, "Answered 8:05am", 245, True)
 
 
