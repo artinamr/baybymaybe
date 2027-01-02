@@ -2412,6 +2412,8 @@ class Presses:
             P[i, 1] = g["y"] + g["vy"] * go + 0.018 * sway * np.sin(1.7 * w + 1.3 * g["p"])
             P[i, 2] = g["z"] + g["vz"] * go - fall
             Z[i] = np.where((w > 0) & (P[i, 2] > DECK), g["s"] * L.smoothstep(2.9 - (t - last), 0, np.where(g["puff"], 1.9, 1.0)), 0)
+        # (Without it: what the lamp in the reader's hand goes by where the film stands. There the picture has none either, tools/spots.py.)
+        Z *= L.K("press.dust", 1.0)
         self.dust.set(pos=P, rot=L.quat_axis(D_["ax"], D_["p"] + D_["w"] * (t % 60)), size=np.repeat(Z[:, None], 3, 1))
 
     # ------------------------------------------------------------------
