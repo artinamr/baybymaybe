@@ -33,7 +33,7 @@
     send("browser", r);
   };
   const S = () => window.__story && window.__story.state();
-  const brief = () => { const s = S(); if (!s) return null; const { P, t, wanted, shown, kind, codec, hard, ready, decoded, fps, out, skipped, errors, canvas, seen, tall, wait, sound, playing, cost } = s; return { P, t, wanted, shown, kind, codec, hard, ready, decoded, fps: Math.round(fps), out, skipped, errors, canvas, seen, tall, wait, sound, playing, cost, still: s.still, lamp: s.lamp, door: s.door }; };
+  const brief = () => { const s = S(); if (!s) return null; const { P, t, wanted, shown, kind, codec, hard, ready, decoded, fps, out, skipped, errors, why, canvas, seen, tall, wait, sound, playing, cost } = s; return { P, t, wanted, shown, kind, codec, hard, ready, decoded, fps: Math.round(fps), out, skipped, errors, why, canvas, seen, tall, wait, sound, playing, cost, still: s.still, lamp: s.lamp, door: s.door }; };
   // What stands on the screen, as colours of small patches at the same places of the picture whatever the window is.
   const grid = () => {
     const s = S(), p = window.__story.player, [W, H] = s.canvas, side = Math.max(3, Math.round((0.012 * H) / (s.seen[3] - s.seen[2]))), G = [];
@@ -46,12 +46,34 @@
     return G;
   };
   const settle = async (most) => { const a = performance.now(); let calm = 0; while (performance.now() - a < most) { const s = S(); calm = s && s.kind === "film" && Math.abs(s.wanted - s.shown) < 0.02 ? calm + 1 : 0; if (calm > 20) break; await turn(); } return Math.round(performance.now() - a); };
+  // What does this browser take the colour behind its own bars from? One thing after another is changed, each to a colour of its own, and a label in the page says which.
+  const tint = async () => {
+    const strip = (c) => { for (const e of ["top", "bottom"]) { const d = document.getElementById("edge-" + e) || Object.assign(document.createElement("div"), { id: "edge-" + e }); d.style.cssText = `position:fixed;${e}:0;left:0;width:100%;height:12px;z-index:99;background-color:${c};-webkit-mask-image:linear-gradient(transparent,transparent);mask-image:linear-gradient(transparent,transparent);pointer-events:none`; document.body.append(d); } };
+    const meta = () => document.querySelector("meta[name=theme-color]");
+    const steps = [
+      ["as it is", () => {}],
+      ["theme-color, its content: red", () => meta().setAttribute("content", "#c00000")],
+      ["stage: green", () => (document.getElementById("st-stage").style.background = "#00a000")],
+      ["html: blue", () => (document.documentElement.style.background = "#0040ff")],
+      ["body: violet", () => (document.body.style.background = "#a000c0")],
+      ["scrolled by 300", () => scrollBy(0, 300)],
+      ["edges, masked: orange", () => strip("#ff8000")],
+      ["scrolled by 300", () => scrollBy(0, 300)],
+      ["a new theme-color element: yellow", () => { meta().remove(); const m = document.createElement("meta"); m.name = "theme-color"; m.content = "#e0d000"; document.head.append(m); }],
+      ["edges gone, body clear again", () => { for (const e of ["top", "bottom"]) document.getElementById("edge-" + e).remove(); document.body.style.background = ""; }],
+      ["stage without a colour", () => (document.getElementById("st-stage").style.background = "transparent")],
+      ["html: grey", () => (document.documentElement.style.background = "#808080")],
+    ];
+    const label = Object.assign(document.createElement("div"), { id: "label" }); label.style.cssText = "position:absolute;z-index:999;left:20px;padding:10px;font:600 20px sans-serif;background:#fff;color:#000"; document.body.append(label);
+    for (let i = 0; i < steps.length; i++) { steps[i][1](); await turn(); label.textContent = i + " " + steps[i][0]; label.style.top = scrollY + 330 + "px"; send("TINT", [i, steps[i][0], getComputedStyle(document.documentElement).backgroundColor, scrollY]); await nap(9000); }
+  };
   const main = async () => {
     await Promise.race([about(), nap(6000)]);
     let up = 0, seen = 0;
     while (seen < 25000) { if (window.__story) { up = performance.now(); break; } const b = performance.now(), was = !document.hidden; await nap(50); if (was && !document.hidden) seen += Math.min(400, performance.now() - b); }
     send("ready", { ms: Math.round(up), phase: document.documentElement.getAttribute("data-st"), failed: !up });
     if (!up) return send("text", document.body.innerText.slice(0, 300));
+    if (q.get("tint")) return tint();
     const lands = (q.get("grids") || "").split(",").filter(Boolean);
     for (const P of lands) {
       const a = performance.now(); window.__story.jump(+P); await turn(); await turn();

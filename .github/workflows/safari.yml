@@ -11,9 +11,12 @@ jobs:
       matrix:
         include:
           # (2 January: with the trial film, for what is new: how the page learns the browser's colours without holding still. The last round has all four.)
-          - { os: macos-26, what: mac }
-          - { os: macos-26-intel, what: phone }
-          - { os: macos-26-intel, what: go }
+          - { os: macos-26, what: tint }
+          - { os: macos-26-intel, what: tint }
+          # (The last round, with the whole film, has all four.)
+          # - { os: macos-26, what: mac }
+          # - { os: macos-26-intel, what: phone }
+          # - { os: macos-26-intel, what: go }
           # - { os: macos-26-intel, what: away }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
