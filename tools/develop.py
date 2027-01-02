@@ -36,10 +36,12 @@ def grade_at(t):
 def read16(path):
     """
     A plate as 0..1, red green blue (png or jxl, whatever its size: the film's are 2880 x 1620), its light held
-    against the three plates before and after it (steady.py), as many of them as are there.
+    against the three plates before and after it (steady.py), as many of them as are there; and at a few stops of the
+    film without the grains of dust that would hang before the lens there (spots.py).
     """
+    import spots
     import steady
-    return steady.held(path)
+    return spots.mend(path, steady.held(path))
 
 
 def raw16(path):
