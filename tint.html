@@ -16,7 +16,9 @@ canvas { width: 100%; height: 100%; display: block }
 #bar { position: fixed; top: 0; left: 0; right: 0; height: 68px; z-index: 60; padding: 20px }
 #say { position: fixed; z-index: 70; left: 20px; right: 20px; top: 300px; padding: 12px; background: #fff; color: #000 }
 #track { position: relative; height: 9000px }
-.edge { position: fixed; left: 0; width: 100%; height: 12px; z-index: 50; -webkit-mask: linear-gradient(transparent, transparent) }
+.edge { position: fixed; left: 0; width: 100%; height: 12px; z-index: 80; -webkit-mask: linear-gradient(transparent, transparent) }
+.through { pointer-events: none }
+.faint { -webkit-mask: none; opacity: 0.01 }
 </style>
 </head>
 <body>
@@ -30,27 +32,25 @@ const c = document.querySelector("canvas").getContext("2d");
 const paint = (a) => { c.fillStyle = a; c.fillRect(0, 0, 402, 471); };
 paint("#333");
 const H = document.documentElement, meta = () => document.querySelector("meta[name=theme-color]");
-const edge = (k) => { for (const e of ["top", "bottom"]) { const d = document.createElement("div"); d.className = "edge"; d.style[e] = 0; d.style.backgroundColor = k; if (q.get("bare")) d.style.webkitMask = "none"; document.body.append(d); } };
+// A strip at either edge, over everything, that cannot be seen: one pair for each tone, and only one of them there at a time.
+const TONE = { night: "#050507", one: "#ff8000", two: "#0040ff" }, strips = {};
+const strip = (k, colour) => { strips[k] = ["top", "bottom"].map((e) => { const d = document.createElement("div"); d.className = "edge" + (what.includes("hit") ? "" : " through") + (what.includes("faint") ? " faint" : ""); d.style[e] = 0; d.style.backgroundColor = colour; document.body.append(d); return d; }); };
+const only = (k) => { for (const [n, l] of Object.entries(strips)) for (const d of l) d.style.display = n === k ? "" : "none"; };
 const DO = {
-  none: () => {},
-  theme: () => meta().setAttribute("content", "#c00000"),
-  themenew: () => { meta().remove(); const m = document.createElement("meta"); m.name = "theme-color"; m.content = "#c00000"; document.head.append(m); },
-  html: () => (H.style.background = "#0040ff"),
-  body: () => (document.body.style.background = "#a000c0"),
-  stage: () => ($("stage").style.background = "#00a000"),
-  stageslow: () => { $("stage").className = "slow"; $("stage").offsetWidth; $("stage").style.background = "#00a000"; },
-  edge: () => edge("#ff8000"),
-  clear: () => ($("stage").style.background = "transparent"),
-  day: () => { H.style.background = "#eceae5"; $("stage").style.background = "#f6f5f2"; meta().setAttribute("content", "#eceae5"); paint("#ddd"); },
-  dayclear: () => { H.style.background = "#eceae5"; $("stage").style.background = "transparent"; meta().setAttribute("content", "#eceae5"); paint("#ddd"); },
-  daybody: () => { H.style.background = "#eceae5"; document.body.style.background = "#eceae5"; $("stage").style.background = "#f6f5f2"; meta().setAttribute("content", "#eceae5"); paint("#ddd"); },
+  swap: (k) => only(k), swaphit: (k) => only(k), swapfaint: (k) => only(k),
+  one: (k) => { for (const d of strips.night) d.style.backgroundColor = TONE[k]; },
+  fresh: (k) => { for (const l of Object.values(strips)) for (const d of l) d.remove(); strip(k, TONE[k]); },
+  back: (k) => only(k === "two" ? "night" : k),
+  day: (k) => { only(k === "two" ? "night" : k); const d = k === "one"; H.style.background = d ? "#eceae5" : "#050507"; $("stage").style.background = d ? "#f6f5f2" : "#050507"; paint(d ? "#ddd" : "#333"); },
 };
+if (what === "day") TONE.one = "#eceae5";
+if (DO[what]) { strip("night", TONE.night); if (what !== "one" && what !== "fresh") { strip("one", TONE.one); strip("two", TONE.two); } only("night"); }
 const at = q.get("from") === "start" ? 0 : 3000;
 let state = at ? "before" : "from the start";
 const say = () => ($("say").textContent = `${what}: ${state}, ${Math.round(performance.now() / 1000)} s, scrolled ${Math.round(scrollY)}`);
-const go = () => { DO[what](); };
-if (!at) go(); else setTimeout(() => { go(); state = "changed"; say(); }, at);
-setTimeout(() => { scrollBy(0, 300); state += " + scrolled"; say(); }, 9000);
+const go = (k) => { DO[what]?.(k); };
+setTimeout(() => { go("one"); state = "changed once"; say(); }, 3000);
+setTimeout(() => { go("two"); scrollBy(0, 300); state = "changed twice"; say(); }, 9000);
 setInterval(say, 500); say();
 fetch("/log", { method: "POST", body: JSON.stringify({ tag: "tint", k: what, v: state, ms: Math.round(performance.now()) }) }).catch(() => {});
 </script>

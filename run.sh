@@ -32,7 +32,7 @@ look() {  # look <name in the list> <tag> <short|long>
     # What the strips behind the browser's own bars are coloured by (a small page built like ours; the first one is only to wake the machine up, and waited for).
     T=http://localhost:3100/tint.html
     go "$T?what=none"; for i in $(seq 1 30); do grep -q '"tint"' out/log.txt 2>/dev/null && break; sleep 5; done; sleep 20; shot tip
-    for w in none theme themenew html body stage stageslow edge clear day dayclear daybody "html&from=start" "stage&from=start" "theme&from=start" "day&from=start" "edge&bare=1"; do
+    for w in none swap swaphit swapfaint one fresh back day; do
       n=$(echo "$w" | tr -c "a-z0-9\n" "-"); go "$T?what=$w"; sleep 7; shot "$n-a"; sleep 5; shot "$n-b"
     done
     within 60 xcrun simctl shutdown "$U"; return
