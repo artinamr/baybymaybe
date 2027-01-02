@@ -2,6 +2,26 @@
 
 Read this first. It is written so that somebody (or a new session) who has seen nothing can carry on.
 
+## 14:45 (2 January): THE PAGE LOADS WITHOUT A STANDSTILL, A SLIP IN THE THANK-YOU, ROOM FOR THE SITE
+
+- **The page (story/film fec9968, pushed):** the sound system is woken 0.35 s after the silent sound says that it can play
+  (`store.ts` `openAudio`): 160 ms of standstill became 15 to 60. What the page must know of the card's colours it now has
+  fetched beside itself (`picture.ts` `unsure`, `decode.ts` `Intake.take`): 139 ms gone. Worst standstill behind the start
+  screen 186 -> 65 ms; phone Lighthouse 75 -> 80 to 84. Tests after it: film-player 96 PASS (its `quiet` check measured the
+  lean as light and failed by chance: it measures points now), film-faults 94 PASS and `away` alone PASS (it fails while
+  this machine is busy with something else: run the browser checks ALONE), Firefox 4 PASS (run it on 3150 with `h264`; look4
+  on 3156 has no plain video, so codec=hevc can't play in Firefox there), film-sound 21 PASS, units 73 PASS.
+- **The thank-you (131.6 s):** while "Thanks, Sam." was written the tops of the next line's letters showed already: the cut
+  between the two lines lay inside them (`newline.py` say-review `lines=(1.26, 0.786)`, was 0.66). All other bubbles' cuts
+  measured against their prints: right. 7906 to 7947 set aside and ordered as **B27 = run 53228954637** (3 jobs).
+- **Room for the site:** E09's 31 pieces weigh more than E08's (the storm, the dark scenes): all versions together about
+  830 MB, with the plain video, stills and the site about **975 MB**. So `release.py fetch` now leaves out the version missed
+  least (`SPARE`: h264 in 1080, then hevc-1440, then av1-720) as soon as site and film come over 980 MB, with a warning, instead of
+  failing the site's deploy. Tried (`release-try.py C:/Nerodyn/story-film/player/p3/site/story`): all well. release.py copied to wt/enc.
+  If it weighs over 950 when packed: nothing to do any more, only say so in docs/STORY.md.
+- Cleared: what in final/old has its new picture at home, checks/* (but the two folders of old films), farm/G2, K2, v5.
+- Looked at and good: 1794-1877, 7884-7905, the reply 108.8-110.2, the evening's reply 153.2-155.2, the booking sheet 120.8-122.2.
+
 ## What this is
 The page `/story/` ("The quiet leak") of the site gets a new film: every picture path-traced in Blender's Cycles, drawn once beforehand, played back by the reader's scroll, with live light and small reactions to the pointer on top. It replaces the older live 3D version. Only the story mode; the home page's files are never touched.
 
