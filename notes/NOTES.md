@@ -585,3 +585,20 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
   If it weighs over 950 when packed: nothing to do any more, only say so in docs/STORY.md.
 - Cleared: what in final/old has its new picture at home, checks/* (but the two folders of old films), farm/G2, K2, v5.
 - Looked at and good: 1794-1877, 7884-7905, the reply 108.8-110.2, the evening's reply 153.2-155.2, the booking sheet 120.8-122.2.
+
+15:10 (2 January): EVERY STOP LOOKED AT IN FULL SIZE; TWO MOVED; NO DUST HANGS BEFORE THE LENS
+- All stops that are home were judged at 1600 to 2880 points (25 of 35). Still to be judged when home: 1117, 1307, 1518, 2844, 3252,
+  6030, 6217, 6955, 8087, 8490.
+- **The stop at the wheel is now 74.15 s (P 14.03, picture 4449; was 73.5, P 13.9):** both hands on the wheel, the arms wide; before, one hand
+  hung in the air between two grips. Its card goes at 14.12 (the wall clock comes into that corner after that). Lamp's map drawn
+  (`surfaces/rests/04449.g.jxl`; 04410 is gone). `film/rests.txt`, `nightrests.txt`, `first.txt`, `stills.txt` go with it.
+- **The stop from above is now P 17.237 (picture 5590, 93.167 s; was 5580):** there every name on the rising line stands whole; at 5580
+  the next tile was caught half out of the floor. By day there is no lamp: no map.
+- Cells 49 and 61 (packed already) lack only these two stills: `last.sh missing` lists them, the packing makes only the stills.
+- **Dust at a stop (`tools/spots.py <picture>`):** what the stamps shake loose stays in the film; of the ONE picture a stop stands on it
+  is taken out with pixels of the pictures beside it (film/data/spots/<picture>.npz; develop.read16 puts them in, so the packing
+  machines do it too: they take farm/film's HEAD). Done: 3375 (44 grains), 3060. **When B26 is home: `python tools/spots.py 2844
+  least=1.5` and `3252 least=1.5`**, commit, before their cells (32, 36) are packed.
+  The lamp's maps of those four have no dust either (`try=press.dust:0`).
+- film-units against look4 now says FAIL for one still (the moved stop): right, until the last film is put together.
+- After the last change of a card the watching copy's times have to be taken again (`watch/words.mjs`, `times.mjs`): "you main" changed.
