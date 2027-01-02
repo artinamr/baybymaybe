@@ -7,6 +7,8 @@ node server.mjs site 3100 out/log.txt > out/server.txt 2>&1 &
 sleep 2; curl -sI http://localhost:3100/story/ | head -1
 sw_vers | tr '\n' ' '; xcodebuild -version | head -1; safaridriver --version; sysctl -n hw.ncpu hw.memsize | tr '\n' ' '; echo
 B=http://localhost:3100/story/
+# (The machines with macOS 27 wake their iPhone up very slowly, and now and then its service falls over: more patience there.)
+SLOW=1; sw_vers -productVersion | grep -q '^27' && SLOW=3
 G="at=2.0&grids=2.0,7.0,11.1,16.4,17.2,19.6,27.2&freeze=1&hud=0"
 # (Where the film comes to rest: does the sharp still come over it? It must not be frozen for that.)
 R="at=1.44&grids=1.44,5.98,7.489,13.9,18.45,20.269,22.821,26.68"
@@ -25,8 +27,9 @@ mac() {
 look() {  # look <name in the list> <tag> <short|long>
   U=$(grep -E "$1 \(" out/devices.txt | tail -1 | grep -oE "[0-9A-F]{8}-[0-9A-F-]{27}"); [ -z "$U" ] && { say "no $1"; return; }
   say "== $1 $U"; within 60 xcrun simctl boot "$U"; within 420 xcrun simctl bootstatus "$U" -b > out/boot-$2.txt 2>&1; say "booted: $?"; sleep 15
-  shot() { within 40 xcrun simctl io "$U" screenshot --type=jpeg "out/$1.jpg" > /dev/null 2>&1 || say "no picture $1"; }
-  go() { within 60 xcrun simctl openurl "$U" "$1" || say "not opened $1"; }
+  up() { say "up again"; within 120 xcrun simctl shutdown "$U" > /dev/null 2>&1; within 120 xcrun simctl boot "$U"; within 420 xcrun simctl bootstatus "$U" -b > out/boot-again.txt 2>&1; sleep 15; }
+  shot() { for k in 1 2; do within $((40 * SLOW)) xcrun simctl io "$U" screenshot --type=jpeg "out/$1.jpg" > /dev/null 2>&1 && return; sleep 4; done; say "no picture $1"; }
+  go() { within $((60 * SLOW)) xcrun simctl openurl "$U" "$1" && return; up; within $((60 * SLOW)) xcrun simctl openurl "$U" "$1" || say "not opened $1"; }
   away() { within 40 xcrun simctl launch "$U" com.apple.Preferences > /dev/null; say "gone"; sleep "$1"; within 40 xcrun simctl launch "$U" com.apple.mobilesafari > /dev/null; say "back"; }
   if [ "$3" = tint ]; then
     # What the strips behind the browser's own bars are coloured by (a small page built like ours; the first one is only to wake the machine up, and waited for).
@@ -38,7 +41,7 @@ look() {  # look <name in the list> <tag> <short|long>
     within 60 xcrun simctl shutdown "$U"; return
   fi
   # (The first page is only to wake the machine up, and waited for.)
-  ready() { for i in $(seq 1 "${2:-36}"); do grep -q "\"tag\":\"$1\",\"k\":\"ready\"" out/log.txt 2>/dev/null && return; sleep 2; done; say "$1 was never ready"; }
+  ready() { for i in $(seq 1 $((${2:-36} * SLOW))); do grep -q "\"tag\":\"$1\",\"k\":\"ready\"" out/log.txt 2>/dev/null && return; sleep 2; done; say "$1 was never ready"; }
   if [ "$3" = places ]; then
     go "$B?tag=$2-door"; ready $2-door 90; sleep 20; shot $2-door
     for p in 2.0 7.0 16.4 18.45 22.5 27.2 29.6; do go "$B?at=$p&tag=$2-$p"; ready $2-$p; sleep 8; shot "$2-${p/./_}"; done
