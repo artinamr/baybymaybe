@@ -449,7 +449,7 @@ const all = (rows, m) => {
 {
   // Held down: the first repeat after half a second, then thirty a second. It goes on from rest to rest, at the film's own ceiling.
   const rows = [];
-  for (const [k, from, way] of [["ArrowDown", 2.06, 1], ["ArrowUp", 9.2, -1], ["PageDown", 17.21, 1]]) {
+  for (const [k, from, way] of [["ArrowDown", 2.06, 1], ["ArrowUp", 9.2, -1], ["PageDown", 17.237, 1]]) {
     const c = start({ P: from });
     const key0 = key(k);
     let next = time.now + 500, still = 0, most = 0, was = c.Ps, left = 0;
