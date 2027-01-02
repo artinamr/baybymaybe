@@ -145,6 +145,14 @@ export class Clock {
     private alone = true
   ) {}
 
+  /** What the reader has made of it so far; taken over by the clock of a film that had to be made anew (run.ts, `fail`). */
+  get mood() {
+    return { used: this.used, halted: this.halted, paused: this.paused };
+  }
+  take(mood: Clock["mood"]) {
+    Object.assign(this, mood);
+  }
+
   /** The film it is to run. */
   show(reel: Reel) {
     this.reel = reel;

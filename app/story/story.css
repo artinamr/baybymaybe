@@ -289,6 +289,8 @@ html[data-st-last]:not([data-st-light], [data-st-paper]) :is(.st-brand, .st-bar-
   transform: translateY(-16px);
   transition: transform 600ms cubic-bezier(0.5, 0, 0.8, 0.4) 350ms;
 }
+/* (The page's own state, too: an address that names one of its words opens there from the first picture on, lost.ts.) */
+html[data-st="read"] .st-door,
 .st-door[data-phase="read"] {
   display: none;
 }
@@ -393,7 +395,8 @@ html[data-st-last]:not([data-st-light], [data-st-paper]) :is(.st-brand, .st-bar-
   color: var(--st-dim);
   max-width: 40ch;
 }
-/* (Brought there when the film has broken off; it is nothing one could press.) */
+/* (Brought there when the film has broken off, or from the words back to the start; it is nothing one could press.) */
+.st-door-t:focus,
 .st-door-sorry:focus {
   outline: none;
 }
@@ -550,7 +553,8 @@ html[data-st="nofilm"] .st-sound {
 
 /* The picture runs up under the bar and the count: a little of the room's own tone behind them.
    (--st-wide, 1 to 0: how much of it lies across the whole width. In the last shot the evening's
-   sky stands up there, and a shade on it looks like dirt: then only the name keeps its corner.) */
+   sky stands up there, and a shade on it looks like dirt: then only the name keeps its corner. An
+   older browser doesn't know the rule that makes it a number, and takes the 1 that stands beside it.) */
 @property --st-wide {
   syntax: "<number>";
   inherits: false;
@@ -574,21 +578,21 @@ html[data-st="nofilm"] .st-sound {
 .st-veil::before {
   background:
     radial-gradient(
-      calc(300px + 120px * var(--st-wide)) calc(110px + 60px * var(--st-wide)) at 0 0,
+      calc(300px + 120px * var(--st-wide, 1)) calc(110px + 60px * var(--st-wide, 1)) at 0 0,
       rgb(var(--st-night) / 0.64) 0%,
       rgb(var(--st-night) / 0.48) 58%,
       transparent 100%
     ),
     radial-gradient(
       420px 220px at 100% 0,
-      rgb(var(--st-night) / calc(0.42 * var(--st-wide))) 0%,
-      rgb(var(--st-night) / calc(0.24 * var(--st-wide))) 52%,
+      rgb(var(--st-night) / calc(0.42 * var(--st-wide, 1))) 0%,
+      rgb(var(--st-night) / calc(0.24 * var(--st-wide, 1))) 52%,
       transparent 100%
     ),
     linear-gradient(
       to bottom,
-      rgb(var(--st-night) / calc(0.46 * var(--st-wide))) 0%,
-      rgb(var(--st-night) / calc(0.22 * var(--st-wide))) 30%,
+      rgb(var(--st-night) / calc(0.46 * var(--st-wide, 1))) 0%,
+      rgb(var(--st-night) / calc(0.22 * var(--st-wide, 1))) 30%,
       transparent 50%
     );
   transition:

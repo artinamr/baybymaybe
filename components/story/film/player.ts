@@ -156,6 +156,10 @@ const BESIDE = 7;
 const SILENT = 5;
 const PATIENCE = 20;
 const HOPE = 8;
+/** How long a browser may think about what it can play (milliseconds). */
+const SAYS = 4000;
+/** It can play the film as a plain video at best. (What lost.ts says of it to the styles, `data-st-tape`.) */
+const COVERS = typeof VideoDecoder === "undefined";
 /** The plain video is farther than that from where the film is (seconds): the small pictures stand in for it, until it is all but there. */
 const STRAY = 0.5;
 const BACK = 0.12;
@@ -389,18 +393,22 @@ export class Player {
   private async choose(): Promise<Choice[]> {
     const { doc } = this.reel;
     if (typeof VideoDecoder === "undefined" || typeof EncodedVideoChunk === "undefined") return [];
+    // (A browser that doesn't say is taken for one that can't: nobody waits at the start screen for an answer.)
+    const said = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error("no answer")), SAYS))]);
     const ask = async (stream: Stream): Promise<Choice | null> => {
       const [codedWidth, codedHeight] = stream.coded;
       try {
-        if (!(await VideoDecoder.isConfigSupported({ codec: stream.codec, codedWidth, codedHeight })).supported) return null;
+        if (!(await said(VideoDecoder.isConfigSupported({ codec: stream.codec, codedWidth, codedHeight }))).supported) return null;
       } catch {
         return null;
       }
       try {
-        const i = await navigator.mediaCapabilities.decodingInfo({
-          type: "file",
-          video: { contentType: `video/mp4; codecs="${stream.codec}"`, width: codedWidth, height: codedHeight, bitrate: Math.round(this.pull(stream) * 8), framerate: doc.fps },
-        });
+        const i = await said(
+          navigator.mediaCapabilities.decodingInfo({
+            type: "file",
+            video: { contentType: `video/mp4; codecs="${stream.codec}"`, width: codedWidth, height: codedHeight, bitrate: Math.round(this.pull(stream) * 8), framerate: doc.fps },
+          })
+        );
         return { stream, hard: i.supported && i.powerEfficient, rank: rank(stream, doc) };
       } catch {
         /* it can be played: that is all we know */
@@ -673,7 +681,7 @@ export class Player {
       if (this.mode === "film") this.prepare();
       else this.trust(dt);
     } catch (e) {
-      this.fall(e as Error);
+      this.refused(e as Error);
     }
   }
 
@@ -895,8 +903,9 @@ export class Player {
     l.fy = reel.focusY(t);
     this.stands(t);
     l.tall = this.tall;
-    // (Not the hall behind the door: the still that stands in for it knows only the one way. The way in goes over to it.)
-    l.even = reel.before ? smooth(range(t, -reel.before, 0)) : 1;
+    // (Not the hall behind the door: the still that stands in for it knows only the one way. The way in goes over to it.
+    // Where the film can only be a plain video, that still covers the window from the start, and so does this.)
+    l.even = reel.before && !COVERS ? smooth(range(t, -reel.before, 0)) : 1;
     const rest = !moving && Math.abs(pull) < 0.0015;
     this.sharpen(n, l, x, rest);
     this.reach(n, l, t, moving);
@@ -1285,8 +1294,15 @@ export class Player {
     this.tape?.close();
     const tape = (this.tape = new Tape(doc, this.line, bare ? this.stage : null, (e) => this.fall(e)));
     film.progress = Math.max(film.progress, 0.3);
-    if (bare) this.canvas.style.display = "none";
-    else if (this.pic && !this.tapes.length) this.tapes = [this.pic.room(...doc.tape.size), this.pic.room(...doc.tape.size)];
+    if (bare) {
+      this.canvas.style.display = "none";
+      // (It covers the window, and so does the still behind the door from here on: story.css. Nothing squeezes it, and it says itself when it waits.)
+      document.documentElement.setAttribute("data-st-tape", "");
+      this.stage.style.transform = "";
+      this.tall = 1;
+      this.lack = 0;
+      this.waits = false;
+    } else if (this.pic && !this.tapes.length) this.tapes = [this.pic.room(...doc.tape.size), this.pic.room(...doc.tape.size)];
     void tape.ready().then(() => {
       if (this.closed || this.ready) return;
       this.ready = true;
@@ -1308,6 +1324,10 @@ export class Player {
     if (this.mode === "bare") return;
     this.down = true;
     this.without = 0;
+    this.drop(true);
+  };
+  /** All that lies on the card. (`lost`: the card is gone already.) */
+  private drop(lost: boolean) {
     this.door?.close();
     this.door = null;
     this.stills?.close();
@@ -1318,13 +1338,21 @@ export class Player {
     this.proj?.close();
     this.proj = null;
     this.posters?.close();
-    this.pic?.close(true);
+    this.pic?.close(lost);
     this.pic = null;
     this.tapes = [];
     this.looks = [];
     this.kind = "none";
     this.was = 0;
-  };
+  }
+  /** A card that took the canvas and then won't have what is to be drawn on it (a driver can be like that): the plain video needs neither. */
+  private refused(e: Error) {
+    if (this.closed) return;
+    if (this.mode === "bare" || !this.pic || unseen()) return this.fall(e);
+    console.warn("This card won't draw the film: a plain video instead.", e);
+    this.drop(false);
+    this.openTape(true);
+  }
   /** It isn't given back, and somebody has been waiting for so long (seconds): the plain video, without a card. */
   private bereft(dt: number) {
     this.without += dt;
@@ -1354,7 +1382,7 @@ export class Player {
           this.proj.onFail = () => this.broken();
         }
       })
-      .catch((e) => this.fall(e));
+      .catch((e) => this.refused(e));
   };
 
   /**

@@ -203,7 +203,8 @@ export function StoryFilm() {
   // (The player says so itself when nothing in this browser can play the film.)
   const [failed, setFailed] = useState(false);
   const plays = !failed;
-  const phase: Phase = plays ? state : "nofilm";
+  // (Somebody who reads meanwhile goes on reading: nothing about their page changes.)
+  const phase: Phase = plays || state === "read" ? state : "nofilm";
   const [playing, setPlaying] = useState(false);
   const [sound, setOn] = useState(false);
   const loadRef = useRef<HTMLSpanElement>(null);
@@ -212,6 +213,8 @@ export function StoryFilm() {
   const heardRef = useRef(false);
   /** Where the page is to stand once the film has stepped aside; and what was read when it broke off, and how far down the window that stood. */
   const toRef = useRef<HTMLElement | null>(null);
+  /** From the words back to the start screen: that is where the focus goes as well. */
+  const backRef = useRef(false);
   const hereRef = useRef<[Element, number] | null>(null);
 
   // The page's state, for its CSS: the door holds the scroll; nofilm shows the words.
@@ -231,6 +234,10 @@ export function StoryFilm() {
       toRef.current.scrollIntoView();
       toRef.current.focus({ preventScroll: true });
       toRef.current = null;
+    }
+    if (phase === "door" && backRef.current) {
+      backRef.current = false;
+      document.getElementById("st-title")?.focus({ preventScroll: true });
     }
     return phase === "film" ? events.on("in", () => close(false)) : undefined;
   }, [phase]);
@@ -253,6 +260,7 @@ export function StoryFilm() {
         // (Whoever is past the film already, at the form perhaps, stays there: not every browser sees to that.)
         const at = [...document.querySelectorAll(PAGE)].find((e) => e.getBoundingClientRect().bottom > 0);
         hereRef.current = at ? [at, at.getBoundingClientRect().top] : null;
+        awake(false);
         setFailed(true);
       }),
       events.on("playing", (v) => setPlaying(!!v)),
@@ -265,17 +273,25 @@ export function StoryFilm() {
     if (q.get("at") !== null) begin(false);
 
     // The browser has been told to leave the scroll alone, so it doesn't know the way back from where a link on the page has led.
+    // (The entry such a link makes has nothing on it. What the framework keeps on the page's own is carried over to it: for one
+    // that has something on it, but not that, it loads the whole page anew on the way back.)
     const stop = new AbortController();
     const on = { signal: stop.signal };
+    let kept: object | null = null;
     document.addEventListener("click", (e) => {
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (e.target instanceof Element && e.target.closest("a[href^='#']")) history.replaceState({ ...history.state, st: window.scrollY }, "");
+      if (!(e.target instanceof Element && e.target.closest("a[href^='#']"))) return;
+      kept = (history.state as object | null) ?? kept;
+      history.replaceState({ ...kept, st: window.scrollY, of: root.dataset.st }, "");
     }, on);
     window.addEventListener("popstate", (e) => {
       if (/door|wait/.test(root.dataset.st ?? "") || root.hasAttribute("data-st-in")) return;
-      const y = (e.state as { st?: number } | null)?.st;
-      if (y !== undefined) window.scrollTo(0, y);
-      else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      const was = e.state as { st?: number; of?: string } | null;
+      // (A place on the film's long page means nothing on the written one: then that from its top. Nor the other way round: the film stays where it is.)
+      if (was?.st !== undefined) {
+        if (was.of === root.dataset.st) window.scrollTo(0, was.st);
+        else if (root.dataset.st !== "film") window.scrollTo(0, 0);
+      } else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     }, on);
     return () => {
       stop.abort();
@@ -346,9 +362,12 @@ export function StoryFilm() {
 
   const again = () => {
     if (phase === "read") {
+      // (It didn't come while they read: another try, from the very beginning.)
+      if (!plays) return location.assign(location.pathname);
       // Back to the door, at the top: the film was never started.
       window.scrollTo(0, 0);
       film.reading = false;
+      backRef.current = true;
       setPhase("door");
       return;
     }
@@ -368,6 +387,8 @@ export function StoryFilm() {
     toRef.current = to;
     cmd.pause();
     setSound(false);
+    // (Asked for in the click on Start, perhaps before there was a film to give it back.)
+    awake(false);
     film.started = false;
     film.reading = true;
     events.emit("reading");
@@ -390,7 +411,7 @@ export function StoryFilm() {
         </div>
         <div className="st-door-in">
           <p className="st-door-k">{DOOR.kicker}</p>
-          <h1 id="st-title" className="st-door-t">
+          <h1 id="st-title" className="st-door-t" tabIndex={-1}>
             {DOOR.title}
           </h1>
           <p className="st-door-l">{DOOR.line}</p>
@@ -483,7 +504,7 @@ export function StoryFilm() {
           <p className="st-end-b">{ENDING.body}</p>
           <div className="st-end-ctas">
             <Pill href="#contact">{ENDING.cta}</Pill>
-            {plays ? (
+            {phase !== "nofilm" ? (
               <button type="button" className="text-link st-again" onClick={again}>
                 {phase === "read" ? ENDING.watch : ENDING.again} <span aria-hidden>{phase === "read" ? "↑" : "↺"}</span>
               </button>

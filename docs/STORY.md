@@ -516,13 +516,17 @@ Rules it keeps:
   dies, or never answers, is started again, then the next kind is tried; a card
   that is reset gets everything anew, and if it isn't given back within five
   seconds the plain video takes its place. Without WebCodecs the plain video goes
-  through the same shader; without WebGL it is shown as it is; without any of them
+  through the same shader (so it does in a browser that hasn't said after four seconds
+  what it can play); without WebGL, or on a card that refuses the shaders, it is shown
+  as it is; without any of them
   the page says so and carries on in words, at any moment of the film, and
-  brings that to where the reader is. The plain video is asked for as long as it takes:
+  brings that to where the reader is. (Whoever has chosen to read goes on reading: nothing
+  on their page changes when the film fails behind them, and "Watch the film" loads the page
+  anew, for another try.) The plain video is asked for as long as it takes:
   past the end of what is there the small pictures carry the film on, and only when the
   piece that is wanted has been missing for twenty seconds, without a byte, is it given
   up. So long the start screen, too, asks for the film's description, unless the answer is
-  that there is none. (`film-faults.mjs`.)
+  that there is none. (`film-faults.mjs`; `card`, `reader`.)
 - **A line that goes away doesn't hold the film.** All but standing for want of pictures
   for two and a half seconds, it goes on over the small ones (they came at the start) at
   six tenths of its pace, and says "Waiting for your connection"; the real ones take over
@@ -535,8 +539,8 @@ Rules it keeps:
   then the page is loaded anew, as soon as a request gets through (`lost.ts`; it lies in the
   page itself, for it has to work when nothing else does). And where something broke for good
   (a decoder, the card), the film doesn't make do with less: all of it is made anew, once,
-  and goes on where it was (`run.ts` `fail`). Only what fails before the reader's eyes may
-  end in the page's apology. (`film-faults.mjs behind`, `pocket`, `silent`, `gap`, `broke`.)
+  and goes on where it was, or stands there if the reader had paused it (`run.ts` `fail`). Only what fails before the reader's eyes may
+  end in the page's apology. (`film-faults.mjs behind`, `pocket`, `silent`, `gap`, `broke`, `paused`.)
 - **On a phone.** With the sound on, the page says that it is meant to be heard
   (`store.ts` `audible`): or an iPhone whose ring switch is off plays none of it, and the
   button says it is on. Sound off, or the page left, it takes that back. While the film goes
@@ -653,9 +657,13 @@ keys that have brought the film to its end, the bar stays. (`story.mjs` 4, 5.)
 
 **An address may name a place**: the form, the words, one chapter of them or a
 source (`/story/#contact`, `#transcript`, `#st-chapter-inbox`). Then the page opens
-as one that is read, there, before its first picture (`lost.ts`, its first lines);
-Start still plays the film. A link within the page remembers where it was pressed,
-and the browser's Back goes there again (`StoryFilm.tsx` `aside`).
+as one that is read, there, before its first picture and before any script has come
+(`lost.ts`, its first lines; `story.css`); Start still plays the film. A link within the
+page remembers where it was pressed, and the browser's Back goes there again
+(`StoryFilm.tsx`). What Next keeps on the page's own entry of the history has to be
+carried over to the one such a link makes: it loads the whole page anew on the way back
+to one that has a state without it. From the words back to the start screen the focus
+goes to its title, and the next Tab to Start. (`film-faults.mjs links`, `reader`.)
 
 **In a low window** (a phone held sideways, a laptop's half) the words have the left
 half down to the foot and the bar the right half: neither lies on the other, down to

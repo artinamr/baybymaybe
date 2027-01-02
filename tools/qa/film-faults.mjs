@@ -17,12 +17,18 @@
 //   gap      put away in the middle of the film while a piece of it is missing, and the line with it
 //   broke    all of it breaks while nobody sees the page: it is made anew once somebody does, and goes on where it was; what
 //            breaks before the reader's eyes is said
+//   paused   the same where the reader had paused it, by day: it stands there still, and never goes on by itself
 //   read     "Rather read it?" pressed before the film's script is there: the page scrolls, and the film can still be had
 //   end      sent to the end from far away, and back up from there: no picture from where the reader was
 //   back     off to another page in the middle of the film, and back with the browser's own button: the card is given up
 //            meanwhile, and the film is there again as it was (serve with --keep, or the browser keeps no page)
+//   links    the way back from where the links on the page have led: the page is never loaded anew for it
+//   reader   somebody who reads: a place in the address, before any script has run; a film that fails behind them; the way back
+//            to the start by the keys; a screen that may go dark again
+//   card     a card that refuses the shaders; a browser that never says what it can play; one without a decoder, whose start
+//            screen and film are of one size
 // PASS or FAIL for each; exits 1 on a FAIL. env: STORY=<folder> (without a browser: the modules of another state of the project)
-const [, , base, want = "chunk,door,words,takes,away,phone,behind,pocket,silent,gap,broke,read,end,back"] = process.argv;
+const [, , base, want = "chunk,door,words,takes,away,phone,behind,pocket,silent,gap,broke,paused,read,end,back,links,reader,card"] = process.argv;
 let fails = 0;
 const ok = (c, m) => {
   if (!c) fails++;
@@ -889,6 +895,35 @@ async function inChrome() {
       clean(film.errs);
     },
 
+    async paused() {
+      const { front, pages } = await several(1);
+      const [p] = pages;
+      await p.page.bringToFront();
+      await p.page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await ready(p.page);
+      await silently(p.page);
+      await sleep(900);
+      await p.page.evaluate(() => window.__story.jump(18.62));
+      await sleep(900);
+      // (It is on its way to the next place to stand; Play, and Pause in the middle of it.)
+      await p.page.click(".st-play");
+      await sleep(500);
+      if ((await state(p.page)).playing) await p.page.click(".st-play");
+      await sleep(900);
+      const was = await state(p.page);
+      await front.bringToFront();
+      await sleep(500);
+      await p.page.evaluate(() => window.__story.player.fall(new Error("broken on purpose")));
+      await sleep(1500);
+      await p.page.bringToFront();
+      const back = await p.page.waitForFunction(() => { const s = window.__story?.state(); return s && s.kind === "film" && !s.fading && Math.abs(s.shown - s.wanted) < 1 && s.Ps > 1; }, { timeout: 30000, polling: 40 }).then(() => true, () => false);
+      await sleep(9000);
+      const is = await state(p.page);
+      const hint = await p.page.evaluate(() => document.documentElement.hasAttribute("data-st-hint"));
+      ok(back && !was.playing && !is.playing && Math.abs(is.Ps - was.Ps) < 0.004 && !hint, `paused by day at ${was.Ps.toFixed(3)}, broken while nobody saw it, and made anew: nine seconds later it stands at ${is.Ps.toFixed(3)}${is.playing ? ", AND PLAYS" : ""}${hint ? ", AND SAYS HOW TO MOVE IT" : ""}`);
+      clean(p.errs);
+    },
+
     async read() {
       const url = await script();
       const { page, errs, st } = await visit();
@@ -951,6 +986,205 @@ async function inChrome() {
       const on = await state(page);
       ok(on.Ps > s.Ps + 0.5 && Math.abs(on.shown - on.wanted) < 1, `...and it scrolls on (${on.Ps.toFixed(2)}, ${on.kind})`);
       clean(errs);
+    },
+
+    async links() {
+      const { page, errs, st } = await visit();
+      const y = () => page.evaluate(() => Math.round(scrollY));
+      const back = async () => {
+        await page.evaluate(() => history.back());
+        await sleep(1200);
+      };
+      await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await ready(page);
+      await page.click(".st-door-read");
+      await sleep(600);
+      await page.evaluate(() => (window.__mine = 1));
+      const from = [await y()];
+      // (Three in a row: the first is pressed on the page's own entry, the others on those that such links have made.)
+      for (const to of ["#st-chapter-website", "#st-source-1", "#contact"]) {
+        await page.evaluate((to) => document.querySelector(`a[href="${to}"]`).click(), to);
+        await sleep(700);
+        await page.evaluate(() => scrollBy(0, 90));
+        await sleep(200);
+        from.push(await y());
+      }
+      const found = [];
+      for (let i = 2; i >= 0; i--) {
+        await back();
+        found.push([await page.evaluate(() => window.__mine === 1), (await y()) - from[i]]);
+      }
+      ok(found.every(([same, off]) => same && Math.abs(off) <= 2), `three links in a row, and back from each: ${found.map(([same, off]) => (same ? `${off} points off` : "THE PAGE WAS LOADED ANEW")).join(", ")} (${await st()})`);
+
+      // From the film's end to the form; there the page is loaded anew, and is one that is read: a good deal shorter.
+      await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+      await ready(page);
+      await silently(page);
+      await sleep(900);
+      await page.evaluate(() => window.__story.jump(29.6));
+      await page.waitForFunction(() => window.__story?.state().Ps > 29.5, { timeout: 30000, polling: 100 });
+      await sleep(900);
+      await page.evaluate(() => scrollBy(0, 200));
+      await sleep(500);
+      await page.evaluate(() => document.querySelector('.st-end a[href="#contact"]').click());
+      await sleep(900);
+      const at = await y();
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await sleep(1500);
+      const reads = await st();
+      await back();
+      const [top, tall] = await page.evaluate(() => [Math.round(scrollY), document.documentElement.scrollHeight]);
+      ok(reads === "read" && top === 0, `from the film's end (${at} points down) to the form, loaded anew there (${reads}), and back: at the top of what is read (${top} of ${tall})`);
+      clean(errs);
+    },
+
+    async reader() {
+      // A slow phone: the page is there, its scripts aren't yet.
+      {
+        const { page, errs, st } = await visit();
+        let late = true;
+        await instead(page, async (r) => {
+          while (late && r.resourceType() === "script") await sleep(50);
+          return false;
+        });
+        void page.goto(`${base}/story/#contact`).catch(() => {});
+        await page.waitForSelector("#contact", { timeout: 20000 });
+        await sleep(1500);
+        const look = () =>
+          page.evaluate(() => {
+            const on = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
+            const mid = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+            return { door: on(document.querySelector(".st-door")), form: !!mid?.closest("#contact, .site-foot"), top: Math.round(document.getElementById("contact").getBoundingClientRect().top) };
+          });
+        const a = await look();
+        late = false;
+        await sleep(4000);
+        const b = await look();
+        ok(!a.door && a.form, `an address with a place, before any script has run: ${a.door ? "THE START SCREEN" : "the form"} (${a.top} points from the top)`);
+        ok(!b.door && b.form && (await st()) === "read", `...and after: ${b.door ? "THE START SCREEN" : "the form"} (${b.top} points from the top, ${await st()})`);
+        clean(errs);
+      }
+      // The film fails behind somebody who reads. Nothing they see changes; and they may ask for it again.
+      {
+        const { page, errs, st } = await visit();
+        let gone = true;
+        await instead(page, (r) => (gone && /\/story\/(film\.json|film\/)/.test(r.url()) ? r.abort("internetdisconnected").then(() => true) : false));
+        await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+        await page.waitForSelector(".st-door-read");
+        await sleep(600);
+        await page.click(".st-door-read");
+        await sleep(400);
+        // (As a browser does that doesn't hold on to what one looks at: Safari.)
+        await page.addStyleTag({ content: "*{overflow-anchor:none!important}" });
+        await page.evaluate(() => document.getElementById("contact").scrollIntoView());
+        await sleep(400);
+        const look = () => page.evaluate(() => Math.round(document.getElementById("contact").getBoundingClientRect().top));
+        const was = await look();
+        const read = await st();
+        const from = Date.now();
+        // (Given up after some 20 seconds; a good deal sooner if the line says no at once.)
+        await page.evaluate(() => (window.__mine = 1));
+        const failed = await page.waitForFunction(() => !document.querySelector(".st-film"), { timeout: 60000, polling: 200 }).then(() => true, () => false);
+        await sleep(600);
+        ok(failed && read === "read" && (await st()) === "read" && (await look()) === was, `the film is given up ${failed ? `after ${((Date.now() - from) / 1000).toFixed(0)} s` : "NEVER"} behind somebody who reads: the page is the same (${await st()}), and the form ${(await look()) - was} points from where it stood`);
+        gone = false;
+        await page.evaluate(() => document.querySelector(".st-again").click());
+        await page.waitForFunction(() => !window.__mine, { timeout: 15000, polling: 100 }).catch(() => {});
+        await ready(page);
+        ok((await state(page).catch(() => null)) && (await st()) === "door", `...and "Watch the film" has another try at it (${await st()})`);
+        clean(errs);
+
+        // By the keys: from the words to the start screen, and on to its first button.
+        await page.click(".st-door-read");
+        await sleep(500);
+        await page.focus(".st-again");
+        await page.keyboard.press("Enter");
+        await sleep(500);
+        const on = await page.evaluate(() => document.activeElement?.id);
+        await page.keyboard.press("Tab");
+        const next = await page.evaluate(() => document.activeElement?.className ?? "");
+        ok(on === "st-title" && /st-btn-pri/.test(next), `back to the start by the keys: the focus is on its title (${on || "nothing"}), and next on "Start" (${next || "nothing"})`);
+      }
+      // Start, before the film is there; then they would rather read: the screen may go dark again.
+      {
+        const url = await script();
+        const { page, errs } = await visit();
+        await page.evaluateOnNewDocument(() => {
+          window.__light = { asked: 0, back: 0 };
+          const request = async () => (window.__light.asked++, { addEventListener() {}, release: async () => void window.__light.back++ });
+          Object.defineProperty(navigator, "wakeLock", { value: { request } });
+        });
+        let hold = true;
+        await instead(page, async (r) => {
+          while (hold && r.url() === url) await sleep(50);
+          return false;
+        });
+        await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+        await page.waitForSelector(".st-door-read");
+        await sleep(1000);
+        await silently(page);
+        await sleep(400);
+        const asked = await page.evaluate(() => window.__light.asked);
+        await page.click(".st-door-read");
+        await sleep(400);
+        hold = false;
+        await sleep(3000);
+        const { back, asked: all } = await page.evaluate(() => window.__light);
+        ok(asked === 1 && all === 1 && back === 1, `"Start" before the film is there, then "Rather read it?": the screen's light is asked for (${all}) and given back (${back})`);
+        clean(errs);
+      }
+    },
+
+    async card() {
+      // A driver that takes the canvas and refuses what is to be drawn on it.
+      {
+        const { page, errs, st } = await visit();
+        await page.evaluateOnNewDocument(() => {
+          const P = WebGL2RenderingContext.prototype;
+          const was = P.getProgramParameter;
+          P.getProgramParameter = function (p, x) {
+            return x === this.LINK_STATUS ? false : was.call(this, p, x);
+          };
+        });
+        await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+        await plays({ page, errs, st }, "a card that refuses the shaders", Date.now());
+        const mode = await page.evaluate(() => window.__story?.player.mode);
+        ok(mode === "bare", `...as a plain video, without the card (${mode})`);
+      }
+      // A browser that never says what it can play.
+      {
+        const { page, errs, st } = await visit();
+        await page.evaluateOnNewDocument(() => (VideoDecoder.isConfigSupported = () => new Promise(() => {})));
+        await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+        await plays({ page, errs, st }, "a browser that never says what it can play", Date.now());
+      }
+      // One size, from the still behind the door to the film, whatever plays it. (A window wider than the picture.)
+      for (const [name, take] of [["the film", 0], ["the plain video, in a browser without a decoder", 1], ["the plain video, in one without a card", 2]]) {
+        const { page, errs } = await visit();
+        await page.setViewport({ width: 1900, height: 800 });
+        await page.evaluateOnNewDocument((take) => {
+          if (take === 1) delete window.VideoDecoder;
+          if (take === 2) {
+            const was = HTMLCanvasElement.prototype.getContext;
+            HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
+              return kind === "webgl2" ? null : was.call(this, kind, ...a);
+            };
+          }
+        }, take);
+        await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
+        await ready(page);
+        await sleep(900);
+        const s = await page.evaluate(() => {
+          // How much of the picture's width the window shows: of the still; of what plays.
+          const img = document.querySelector(".st-still img").getBoundingClientRect();
+          const p = window.__story.player;
+          const v = document.querySelector(".st-film video")?.getBoundingClientRect();
+          const width = p.mode === "bare" ? Math.max(v.width, (v.height * 16) / 9) : innerWidth / (2 * p.pic.view.hx);
+          return { mode: p.mode, still: Math.round(img.width), plays: Math.round(width) };
+        });
+        ok(Math.abs(s.still - s.plays) < 0.016 * s.still, `one size from the start screen on, ${name}: the still is ${s.still} points wide, what plays ${s.plays} (${s.mode})`);
+        clean(errs);
+      }
     },
 
     async end() {

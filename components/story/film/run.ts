@@ -31,6 +31,8 @@ const HINT = 0.9;
 const FRESH = 5;
 /** Which of the times the page was put away has been forgiven a failure already. */
 let forgiven = 0;
+/** What the reader had made of the film that broke then: paused it, perhaps. */
+let mood: Clock["mood"] | null = null;
 /**
  * The page has been on the screen once. A browser that hasn't used the card since it was opened takes half a second to
  * wake it, and whatever it was about to show meanwhile comes after that: so the page is seen first. (A browser that
@@ -103,6 +105,7 @@ export function run(stage: HTMLElement, anew: () => void): (again?: boolean) => 
     if (putAway() !== forgiven && (unseen() || fresh < FRESH)) {
       forgiven = putAway();
       broken = true;
+      mood = film.started ? clock.mood : null;
       const last = film.started ? player?.copy() : null;
       void seenFor(0, stop.signal).then(() => {
         if (stop.signal.aborted) return;
@@ -203,8 +206,11 @@ export function run(stage: HTMLElement, anew: () => void): (again?: boolean) => 
     way = before && !film.reduced && AT === null && from === null ? -before : null;
     // (All that is asked of the page before anything is changed on it: it is laid out once in this click, not three times.)
     clock.start(stage, way !== null);
-    if (from !== null) clock.jump(from);
-    else if (AT !== null) requestAnimationFrame(() => clock.jump(Number(AT) || 0));
+    if (from !== null) {
+      clock.jump(from);
+      if (mood) clock.take(mood);
+      mood = null;
+    } else if (AT !== null) requestAnimationFrame(() => clock.jump(Number(AT) || 0));
     else {
       if (window.scrollY) window.scrollTo(0, 0);
       // It moves off by itself, to its first composed frame.
