@@ -44,6 +44,11 @@ look() {  # look <name in the list> <tag> <short|long>
     for p in 2.0 7.0 16.4 18.45 22.5 27.2 29.6; do go "$B?at=$p&tag=$2-$p"; ready $2-$p; sleep 8; shot "$2-${p/./_}"; done
     within 60 xcrun simctl shutdown "$U"; return
   fi
+  if [ "$3" = titles ]; then
+    go "$B?tag=$2-door"; ready $2-door 90; sleep 3
+    for p in 2.0 2.43 4.36 18.45 25.5; do go "$B?at=$p&tag=$2-$p"; ready $2-$p; sleep 7; shot "$2-${p/./_}"; done
+    within 60 xcrun simctl shutdown "$U"; return
+  fi
   if [ "$3" = rests ]; then
     go "$B?tag=$2-warm"; ready $2-warm 90; sleep 5
     go "$B?$G&tag=$2"; ready $2; sleep 70; go "$B?$R&tag=$2-rests"; ready $2-rests; sleep 80; shot $2-rests
@@ -93,6 +98,14 @@ diag() {  # what of the page is not painted, and why: one picture of the screen 
 }
 [ "$1" = mac ] && mac
 [ "$1" = diag ] && diag
+if [ "$1" = titles ]; then
+  # Do the titles over the film break where they should, in one iPhone system after another?
+  within 120 xcrun simctl list devices available > out/all.txt; grep -E "^-- iOS" out/all.txt | tr '\n' ' '; echo
+  for v in 18.5 26.0 26.1; do
+    awk -v v="iOS $v" '/^--/ { on = index($0, v) > 0 } on' out/all.txt > out/devices.txt
+    P=$(grep -oE "iPhone 1[5-9]( Pro)?" out/devices.txt | sort -V | uniq | tail -1); look "$P" "i${v/./}" titles
+  done
+fi
 case "$1" in places|rests|turn|go|away|tint|ipad)
   within 120 xcrun simctl list devices available > out/devices.txt; grep -E "^-- iOS" out/devices.txt | tr '\n' ' '; grep -cE "iPhone|iPad" out/devices.txt
   # (IOS=18: an older one.)

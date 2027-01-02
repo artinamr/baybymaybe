@@ -10,15 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # (xcode-27: macOS 27, Safari 27, iOS 27; macos-26: iOS 26; macos-15 has the older iPhones, iOS 18.)
-          - { os: xcode-27, what: mac }
-          - { os: xcode-27, what: places }
-          - { os: xcode-27, what: turn }
-          - { os: xcode-27, what: go }
-          - { os: xcode-27, what: away }
-          - { os: xcode-27, what: ipad }
-          - { os: macos-15, what: places, ios: "18" }
-          - { os: macos-15, what: go, ios: "18" }
+          # (The whole round: xcode-27 has macOS 27, Safari 27, iOS 27; macos-26 iOS 26; macos-15 iOS 18.5 to 26.2.)
+          - { os: macos-15, what: titles, zip: site18.zip }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -26,10 +19,11 @@ jobs:
       - name: The page and the preview film
         env:
           GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ matrix.zip || 'site.zip' }}
         run: |
           [ "${{ matrix.what }}" = tint ] && exit 0      # (that one has a small page of its own)
-          gh release download story-test --repo "$GITHUB_REPOSITORY" --pattern site.zip
-          mkdir site && unzip -q site.zip -d site && rm site.zip && du -sm site
+          gh release download story-test --repo "$GITHUB_REPOSITORY" --pattern "$ZIP"
+          mkdir site && unzip -q "$ZIP" -d site && rm "$ZIP" && du -sm site
       - name: Look
         env:
           IOS: ${{ matrix.ios }}
