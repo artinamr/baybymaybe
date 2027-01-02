@@ -87,7 +87,7 @@ const all = (rows, m) => {
     for (const late of [false, true])
       for (const glides of [false, true]) {
         const c = start({ P });
-        if (glides) c.goto(P > 20 ? FILM_LEN : 13.9);
+        if (glides) c.goto(P > 20 ? FILM_LEN : 14.03);
         run(c, 0.2);
         key("Tab");
         const focus = () => send("focusin", {}, window, thing(".st-end"));

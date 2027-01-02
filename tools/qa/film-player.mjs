@@ -1018,7 +1018,7 @@ const run = {
       };
     });
     const say = (v) => `${v[0].toFixed(1)} in the mean, a square ${v[1].toFixed(0)}, a point ${v[2].toFixed(0)}`;
-    for (const P of [4.36, 8.48, 13.9, 17.98, 26.68]) {
+    for (const P of [4.36, 8.48, 14.03, 17.98, 26.68]) {
       await page.evaluate((P) => {
         document.dispatchEvent(new PointerEvent("pointerleave")); // (the hand leaves the window)
         window.__only();

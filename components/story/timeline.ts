@@ -83,7 +83,7 @@ export const CARDS: Card[] = [
   { id: "followup", part: "main", in: 10.73, out: 11.79, ground: 0.31 },
   { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.48 },
   // (The clock on the wall comes down through this corner between the two.)
-  { id: "you", part: "main", in: 13.6, out: 14.08, ground: 0.46 },
+  { id: "you", part: "main", in: 13.6, out: 14.12, ground: 0.46 },
   { id: "you", part: "beat", in: 14.52, out: 14.97, ground: 0.46 },
   // (While the hands come off the wheel, close by; and gone before something bright goes by behind it.)
   { id: "turn", part: "main", in: 15.29, out: 15.59 },
@@ -136,7 +136,8 @@ const STOPS: [number, number][] = [
   [5.34, 3.4], [5.98, 2.4], [6.94, 2.6], [7.49, 3.4],
   [8.48, 3.2], [9.2, 2.2], [9.84, 2.4], [10.25, 3.0],
   [11.6, 3.8], [12.62, 3.8],
-  [13.9, 4.6], [14.88, 3.2],
+  // (Both hands on the wheel, the arms wide.)
+  [14.03, 4.6], [14.88, 3.2],
   // (The open hands; then the whole hall standing still, just before the tiles begin to tremble.)
   [15.38, 4.0], [16.05, 2.2], [17.21, 2.6], [17.98, 4.0],
   [18.45, 4.8], [19.01, 1.8],
