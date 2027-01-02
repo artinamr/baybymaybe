@@ -32,7 +32,7 @@ CARDS = [
     ("admin", "main", 45.0, 48.0, "You type the same details three times.", "Once in the spreadsheet."),
     ("admin", "main", 49.4, 51.55, "Again in the quote.", ""),
     ("admin", "main", 52.9, 54.6, "Again in the invoice.", ""),
-    ("admin", "beat", 55.0, 57.7, "The deck is built, and Sam has paid.", ""),
+    ("admin", "beat", 55.0, 56.9, "The deck is built, and Sam has paid.", ""),
     ("followup", "main", 58.6, 63.4, "Then nobody gets in touch again.", "No thank-you. No review request. No reminder when the deck needs oiling."),
     ("followup", "beat", 65.6, 68.2, "A year on, Sam needs you and can’t remember your name.", ""),
     ("you", "main", 72.0, 74.55, "And you turn the wheel by hand.", "Every enquiry, quote and invoice needs you at the desk, after hours."),
