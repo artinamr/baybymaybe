@@ -20,6 +20,8 @@ mac() {
   within 20 open -a Safari "$B?$G&hand=1&tag=safari-hand"; sleep 60; within 20 screencapture -x -t jpg out/screen-hand.jpg
   within 20 open -a Safari "$B?$R&tag=safari-rests"; sleep 75; within 20 screencapture -x -t jpg out/screen-rests.jpg
   within 20 open -a Safari "$B?go=1&tag=safari-go"; sleep 20; within 20 screencapture -x -t jpg out/screen-go.jpg; sleep 20
+  within 20 osascript -e 'tell application "Safari" to tell window 1 to make new tab with properties {URL:"http://localhost:3100/story/?tag=safari-behind"}'; say "a tab behind: $?"; sleep 50
+  within 20 osascript -e 'tell application "Safari" to tell window 1 to set current tab to last tab'; say "and seen: $?"; sleep 20
   within 20 osascript -e 'quit app "Safari"'
 }
 look() {  # look <name in the list> <tag> <short|long>
@@ -35,6 +37,28 @@ look() {  # look <name in the list> <tag> <short|long>
     for w in none swap swaphit swapfaint one fresh back day; do
       n=$(echo "$w" | tr -c "a-z0-9\n" "-"); go "$T?what=$w"; sleep 7; shot "$n-a"; sleep 5; shot "$n-b"
     done
+    within 60 xcrun simctl shutdown "$U"; return
+  fi
+  # (The first page is only to wake the machine up, and waited for.)
+  ready() { for i in $(seq 1 "${2:-36}"); do grep -q "\"tag\":\"$1\",\"k\":\"ready\"" out/log.txt 2>/dev/null && return; sleep 2; done; say "$1 was never ready"; }
+  if [ "$3" = places ]; then
+    go "$B?tag=$2-door"; ready $2-door 90; sleep 20; shot $2-door
+    for p in 2.0 7.0 16.4 18.45 22.5 27.2 29.6; do go "$B?at=$p&tag=$2-$p"; ready $2-$p; sleep 8; shot "$2-${p/./_}"; done
+    within 60 xcrun simctl shutdown "$U"; return
+  fi
+  if [ "$3" = rests ]; then
+    go "$B?tag=$2-warm"; ready $2-warm 90; sleep 5
+    go "$B?$G&tag=$2"; ready $2; sleep 70; go "$B?$R&tag=$2-rests"; ready $2-rests; sleep 80; shot $2-rests
+    within 60 xcrun simctl shutdown "$U"; return
+  fi
+  if [ "$3" = turn ]; then
+    # Out of the night into the day by itself: do the browser's own bars go with it? And into the evening. Then the plain video, for browsers that can do no better.
+    go "$B?tag=$2-warm"; ready $2-warm 90; sleep 5
+    for w in 16.5 27.0; do
+      go "$B?at=$w&play=1&tag=$2-turn$w"; for i in $(seq 1 40); do grep -q "\"tag\":\"$2-turn$w\",\"k\":\"played\"" out/log.txt && break; sleep 1; done
+      for n in 01 02 03 04 05 06 07 08 09 10; do shot "$2-turn${w/./_}-$n"; sleep 1; done
+    done
+    for w in 7.0 18.45; do go "$B?at=$w&codec=tape&play=1&tag=$2-tape$w"; ready $2-tape$w; sleep 22; shot "$2-tape${w/./_}"; done
     within 60 xcrun simctl shutdown "$U"; return
   fi
   if [ "$3" = go ]; then
@@ -70,10 +94,10 @@ diag() {  # what of the page is not painted, and why: one picture of the screen 
 }
 [ "$1" = mac ] && mac
 [ "$1" = diag ] && diag
-if [ "$1" = phone ] || [ "$1" = away ] || [ "$1" = go ] || [ "$1" = tint ]; then
+case "$1" in places|rests|turn|go|away|tint|ipad)
   within 120 xcrun simctl list devices available > out/devices.txt; grep -cE "iPhone|iPad" out/devices.txt
   P=$(grep -oE "iPhone 1[5-9]( Pro)?" out/devices.txt | sort -V | uniq | tail -1); say "newest: $P"
-  [ "$1" != phone ] && look "$P" iphone "$1" || { look "$P" iphone long; look "iPad [^(]*" ipad short; }
-fi
+  [ "$1" = ipad ] && look "iPad [^(]*" ipad short || look "$P" iphone "$1" ;;
+esac
 grep -c . out/log.txt; ls out
 exit 0

@@ -10,15 +10,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # (2 January: with the trial film, for what is new: how the page learns the browser's colours without holding still. The last round has all four.)
-          - { os: macos-26, what: tint }
-          # (The last round, with the whole film, has all four.)
-          # - { os: macos-26, what: mac }
-          # - { os: macos-26-intel, what: phone }
-          # - { os: macos-26-intel, what: go }
-          # - { os: macos-26-intel, what: away }
+          - { os: macos-26, what: mac }
+          - { os: macos-26, what: places }
+          - { os: macos-26, what: turn }
+          - { os: macos-26, what: rests }
+          - { os: macos-26, what: go }
+          - { os: macos-26, what: away }
+          - { os: macos-26, what: ipad }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - name: The page and the preview film

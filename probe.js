@@ -82,6 +82,7 @@
       if (q.get("hand")) { dispatchEvent(new PointerEvent("pointermove", { clientX: innerWidth * 0.4, clientY: innerHeight * 0.55, pointerType: "mouse", bubbles: true })); await nap(2500); }
       await send("GRID", { P: +P, there: Math.round(there), calm, ...brief(), grid: grid() });
     }
+    if (q.get("play")) { await settle(8000); document.querySelector(".st-play")?.click(); await nap(200); await send("played", brief()); }
     if (q.get("go")) {
       await nap(1500); send("door", brief());
       const b = [...document.querySelectorAll(".st-door .st-btn")]; send("buttons", b.map((x) => x.textContent.trim()));
