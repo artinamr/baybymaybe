@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#050507">
+<title>bars</title>
+<style>
+/* Built like the story page: a dark ground, one fixed layer over the whole window with the picture in its upper two thirds, a fixed bar, a long way to scroll. */
+html { background: #050507 }
+body { margin: 0; color: #fff; font: 600 19px/1.4 -apple-system, sans-serif }
+#stage { position: fixed; inset: 0; z-index: 1; background: #050507 }
+#stage.slow { transition: background-color 900ms ease }
+#film { position: absolute; inset: 0 0 34% }
+canvas { width: 100%; height: 100%; display: block }
+#bar { position: fixed; top: 0; left: 0; right: 0; height: 68px; z-index: 60; padding: 20px }
+#say { position: fixed; z-index: 70; left: 20px; right: 20px; top: 300px; padding: 12px; background: #fff; color: #000 }
+#track { position: relative; height: 9000px }
+.edge { position: fixed; left: 0; width: 100%; height: 12px; z-index: 50; -webkit-mask: linear-gradient(transparent, transparent) }
+</style>
+</head>
+<body>
+<div id="stage"><div id="film"><canvas width="402" height="471"></canvas></div></div>
+<div id="bar">Nerodyn</div>
+<div id="say"></div>
+<div id="track"></div>
+<script>
+const q = new URLSearchParams(location.search), what = q.get("what") || "none", $ = (id) => document.getElementById(id);
+const c = document.querySelector("canvas").getContext("2d");
+const paint = (a) => { c.fillStyle = a; c.fillRect(0, 0, 402, 471); };
+paint("#333");
+const H = document.documentElement, meta = () => document.querySelector("meta[name=theme-color]");
+const edge = (k) => { for (const e of ["top", "bottom"]) { const d = document.createElement("div"); d.className = "edge"; d.style[e] = 0; d.style.backgroundColor = k; if (q.get("bare")) d.style.webkitMask = "none"; document.body.append(d); } };
+const DO = {
+  none: () => {},
+  theme: () => meta().setAttribute("content", "#c00000"),
+  themenew: () => { meta().remove(); const m = document.createElement("meta"); m.name = "theme-color"; m.content = "#c00000"; document.head.append(m); },
+  html: () => (H.style.background = "#0040ff"),
+  body: () => (document.body.style.background = "#a000c0"),
+  stage: () => ($("stage").style.background = "#00a000"),
+  stageslow: () => { $("stage").className = "slow"; $("stage").offsetWidth; $("stage").style.background = "#00a000"; },
+  edge: () => edge("#ff8000"),
+  clear: () => ($("stage").style.background = "transparent"),
+  day: () => { H.style.background = "#eceae5"; $("stage").style.background = "#f6f5f2"; meta().setAttribute("content", "#eceae5"); paint("#ddd"); },
+  dayclear: () => { H.style.background = "#eceae5"; $("stage").style.background = "transparent"; meta().setAttribute("content", "#eceae5"); paint("#ddd"); },
+  daybody: () => { H.style.background = "#eceae5"; document.body.style.background = "#eceae5"; $("stage").style.background = "#f6f5f2"; meta().setAttribute("content", "#eceae5"); paint("#ddd"); },
+};
+const at = q.get("from") === "start" ? 0 : 3000;
+let state = at ? "before" : "from the start";
+const say = () => ($("say").textContent = `${what}: ${state}, ${Math.round(performance.now() / 1000)} s, scrolled ${Math.round(scrollY)}`);
+const go = () => { DO[what](); };
+if (!at) go(); else setTimeout(() => { go(); state = "changed"; say(); }, at);
+setTimeout(() => { scrollBy(0, 300); state += " + scrolled"; say(); }, 9000);
+setInterval(say, 500); say();
+fetch("/log", { method: "POST", body: JSON.stringify({ tag: "tint", k: what, v: state, ms: Math.round(performance.now()) }) }).catch(() => {});
+</script>
+</body>
+</html>

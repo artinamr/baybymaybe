@@ -26,6 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          [ "${{ matrix.what }}" = tint ] && exit 0      # (that one has a small page of its own)
           gh release download story-test --repo "$GITHUB_REPOSITORY" --pattern site.zip
           mkdir site && unzip -q site.zip -d site && rm site.zip && du -sm site
       - name: Look

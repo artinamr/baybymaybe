@@ -1,7 +1,8 @@
 # Nothing here may wait for ever: `within <seconds> <command>`.
 within() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 say() { echo "[$(date +%T)] $*"; }
-mkdir -p out
+mkdir -p out site
+cp tint.html site/ 2>/dev/null
 node server.mjs site 3100 out/log.txt > out/server.txt 2>&1 &
 sleep 2; curl -sI http://localhost:3100/story/ | head -1
 sw_vers | tr '\n' ' '; xcodebuild -version | head -1; safaridriver --version; sysctl -n hw.ncpu hw.memsize | tr '\n' ' '; echo
@@ -28,9 +29,12 @@ look() {  # look <name in the list> <tag> <short|long>
   go() { within 60 xcrun simctl openurl "$U" "$1" || say "not opened $1"; }
   away() { within 40 xcrun simctl launch "$U" com.apple.Preferences > /dev/null; say "gone"; sleep "$1"; within 40 xcrun simctl launch "$U" com.apple.mobilesafari > /dev/null; say "back"; }
   if [ "$3" = tint ]; then
-    # What the strips behind the browser's own bars are coloured by (the first page is only to wake the machine up).
-    go "$B?tag=$2-wake"; sleep 40; go "$B?at=7.0&tint=1&tag=$2-tint"; sleep 10
-    for i in $(seq 10 50); do shot "$2-t$i"; sleep 2; done
+    # What the strips behind the browser's own bars are coloured by (a small page built like ours; the first one is only to wake the machine up, and waited for).
+    T=http://localhost:3100/tint.html
+    go "$T?what=none"; for i in $(seq 1 30); do grep -q '"tint"' out/log.txt 2>/dev/null && break; sleep 5; done; sleep 20; shot tip
+    for w in none theme themenew html body stage stageslow edge clear day dayclear daybody "html&from=start" "stage&from=start" "theme&from=start" "day&from=start" "edge&bare=1"; do
+      n=$(echo "$w" | tr -c "a-z0-9\n" "-"); go "$T?what=$w"; sleep 7; shot "$n-a"; sleep 5; shot "$n-b"
+    done
     within 60 xcrun simctl shutdown "$U"; return
   fi
   if [ "$3" = go ]; then
