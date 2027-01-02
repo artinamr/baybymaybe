@@ -1613,7 +1613,7 @@ class NewLine:
         m = self.lit(name)
         x, _, z = m.xyz(m.coord())
         A = self.say2_area
-        rev = _words(m, x, z, "say-review", A, m.value("review", -9), m.value("review_out"), lines=(1.26, 0.66))
+        rev = _words(m, x, z, "say-review", A, m.value("review", -9), m.value("review_out"), lines=(1.26, 0.786))
         yr = _words(m, x, z, "say-year", A, m.value("year", -9), m.value("year_out"), lines=(1.26, 0.86, 0.45))
         ink = m.big(rev, yr)
         cz = m.value("cz", 6.02)
