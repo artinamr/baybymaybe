@@ -90,7 +90,8 @@ export const CHAPTERS: StoryChapter[] = [
     name: "One business",
     title: "Every tile is a job someone wants done.",
     line: "They come in on the left. Watch where they fall off.",
-    beat: "This one is Sam’s. A new deck, 20 square metres.",
+    // (The gap that never breaks keeps the number with what it counts.)
+    beat: "This one is Sam’s. A new deck, 20\u00a0square metres.",
     scene:
       "A vast dark hall with one long iron production line under warm lamps. Ivory tiles ride along it, each printed with a first name and a job: a deck, a fence, a gate. Thousands of tiles that fell off before lie in drifts around it. On the back wall, small plates turn over to spell “The quiet leak”. The camera comes down to one tile with an amber edge: Sam, new deck, 20 square metres.",
     machine: "old",

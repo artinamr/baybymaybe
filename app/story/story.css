@@ -763,6 +763,22 @@ html[data-st-light] .st-ground::after {
     transform: none;
   }
 }
+/* Safari before 26 breaks a line of such boxes in the wrong places when it is asked to balance it ("Every / tile / is a job
+   someone wants / done."). There the words are text like any other, and a title rises as one. (Seen on iOS 18.) */
+@supports (font: -apple-system-body) and (not (text-wrap: pretty)) {
+  .st-card .w,
+  .st-card .w > span {
+    display: inline;
+    padding: 0;
+    margin: 0;
+  }
+  .st-t:has(.st-s) {
+    text-wrap: wrap;
+  }
+  .st-card:is([data-on], [data-out]) .st-t {
+    animation: st-up 1000ms var(--ease-expo) 90ms both;
+  }
+}
 /* The one cited fact takes the line's place when its picture arrives: same spot, so nothing else moves. */
 .st-card-b {
   display: grid;
@@ -2142,6 +2158,11 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   .st-card:is([data-on], [data-out]) .w > span,
   .st-card:is([data-on], [data-out]) .st-l {
     animation: st-fade 500ms ease both;
+  }
+  @supports (font: -apple-system-body) and (not (text-wrap: pretty)) {
+    .st-card:is([data-on], [data-out]) .st-t {
+      animation: st-fade 500ms ease both;
+    }
   }
   .st-wave,
   html[data-st-hint] .st-hint i::after {

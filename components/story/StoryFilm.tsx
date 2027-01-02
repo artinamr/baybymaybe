@@ -69,9 +69,29 @@ function Halves({ text }: { text: string }) {
   );
 }
 
-/** The line under a title: a row of it ends where a sentence does, if there is any room for that (`.st-s`). */
+const sentences = (text: string) => text.split(". ").map((s, i, a) => (i < a.length - 1 ? `${s}.` : s));
+
+/** A title. A row of it ends where a sentence does, if there is any room for that (`.st-s`). */
+function Title({ text }: { text: string }) {
+  const all = sentences(text);
+  if (all.length < 2) return <Words text={text} />;
+  return (
+    <>
+      {all.map((s, i) => (
+        <Fragment key={i}>
+          <span className="st-s">
+            <Words text={s} base={all.slice(0, i).reduce((n, t) => n + t.split(" ").length, 0)} />
+          </span>
+          {i < all.length - 1 ? " " : null}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/** The line under a title, the same way. */
 function Sentences({ text }: { text: string }) {
-  const all = text.split(". ").map((s, i, a) => (i < a.length - 1 ? `${s}.` : s));
+  const all = sentences(text);
   return (
     <>
       {all.map((s, i) => (
@@ -92,7 +112,7 @@ function Card({ c, part, at }: { c: StoryChapter; part: CardAt["part"]; at?: Car
     return (
       <div className="st-card st-card-beat" data-card={key} data-ch={c.id} data-at={at}>
         <p className="st-t">
-          {c.id === "turn" ? <Halves text={title} /> : <Words text={title} />}
+          {c.id === "turn" ? <Halves text={title} /> : <Title text={title} />}
         </p>
       </div>
     );
@@ -101,7 +121,7 @@ function Card({ c, part, at }: { c: StoryChapter; part: CardAt["part"]; at?: Car
     <div className="st-card" data-card={key} data-ch={c.id} data-at={at}>
       <div className="st-card-a">
         <p className="st-t">
-          <Words text={title} />
+          <Title text={title} />
         </p>
       </div>
       {line ? (
