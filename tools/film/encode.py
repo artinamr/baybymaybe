@@ -1086,7 +1086,7 @@ class Job:
         # Whole groups of every stream.
         self.base = math.lcm(a.gop_h264, a.gop_hevc, a.gop_av1)
         self.lead = self.way = 0
-        self.sides, self.made, self.crf = [], {}, {}
+        self.sides, self.made, self.crf, self.stood = [], {}, {}, []
         folder = Path(named[0][0])
         base = folder if self.live or folder.is_dir() else folder.with_suffix("")
         self.work = Path(a.work) if a.work else base.parent / (base.name + ".encoded")
@@ -1289,7 +1289,15 @@ class Job:
         if not all(c.has(x, self.how(x)) for x in (*names, "small", "far")):
             return False
         here = self.dev and leg.pic and leg.pic.there(a, n) and (not leg.mov or all(leg.mov.files[a : a + n]))
-        return not here or c.fits(self.what(leg, a, n))
+        return not here or c.fits(self.what(leg, a, n)) and not self.owed(leg, a, n)
+
+    def owed(self, leg, a, n):
+        """The sharp stills this cell is to bring and hasn't (a stop may be moved after it was packed): {which of its pictures: milliseconds}."""
+        if not leg.pic or leg.pic.size[0] < 1.2 * W:
+            return {}
+        i0, c = leg.at + a, self.cell(leg.at + a)
+        own = lambda ms: c.has(f"rest-{ms}", self.how("rest")) and c.has(f"rest-{ms}-own", self.how("own"))
+        return {self.lead + k - i0: ms for _, _, k, ms in self.stands() if i0 <= self.lead + k < i0 + n and not own(ms)}
 
     def deal(self, names=()):
         """For every cell what it is made of: its plates, if it is finished (here or elsewhere), or the filler. [(leg, first, how many)]"""
@@ -1483,7 +1491,7 @@ class Job:
         todo = [x for x in names if not c.has(x, self.how(x))]
         # Some of them are wanted by themselves, too: the small ones for the sheets, the stills, and those beside the film's joins.
         small = [] if c.has("small", self.how("small")) else [i for i in range(n) if (i0 + i) % self.step == 0]
-        still = {self.lead + k - i0: ms for _, _, k, ms in self.stands() if i0 <= self.lead + k < i0 + n and not (c.has(f"rest-{ms}", self.how("rest")) and c.has(f"rest-{ms}-own", self.how("own")))} if leg.pic.size[0] >= 1.2 * W else {}
+        still = self.owed(leg, a, n)
         see = [i for i in range(n) if i0 + i in self.seams() and not c.has(f"see-{i0 + i}", "1")]
         alone, kept = {*small, *still, *see}, {}
 
@@ -2183,12 +2191,14 @@ class Job:
 
     def stands(self):
         """Where the film comes to rest: [(screens of scroll, seconds, its picture, milliseconds)]."""
-        road = Road(self.map(quiet=True))
-        out = []
+        if self.stood:
+            return self.stood
+        road, out = Road(self.map(quiet=True)), []
         for P in timeline()[0]:
             t = min(self.seconds - 1 / self.fps, road.at(P))
             k = min(self.n - 1, round(t * self.fps))
             out.append((P, t, k, round(k / self.fps * 1000)))
+        self.stood = out
         return out
 
     def rests(self, show=True):
