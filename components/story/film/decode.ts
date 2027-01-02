@@ -19,14 +19,29 @@ export class Intake {
     // Decoded by the processor its planes lie in memory, of eight bits or of ten: they go to the card as they are. What the card has decoded it takes over by itself.
     const bytes = frame.format === "I420" ? 1 : (frame.format as string | null) === "I420P10" ? 2 : 0;
     if (!bytes) {
-      let how: "in" | "no" = "in";
+      const go = () => {
+        let how: "in" | "no" = "in";
+        try {
+          this.pic.frame(slot, frame, film);
+        } catch {
+          how = "no";
+        }
+        frame.close();
+        done(how);
+      };
+      let wait: Promise<void> | null = null;
       try {
-        this.pic.frame(slot, frame, film);
+        wait = this.pic.unsure(frame, film);
       } catch {
-        how = "no";
+        /* then the next line says that it won't */
       }
-      frame.close();
-      return done(how);
+      if (!wait) return go();
+      void wait.then(() => {
+        if (!this.closed) return go();
+        frame.close();
+        done("lost");
+      });
+      return;
     }
     const size = frame.allocationSize();
     const seen = frame.visibleRect;

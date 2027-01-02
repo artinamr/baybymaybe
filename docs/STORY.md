@@ -474,7 +474,8 @@ Rules it keeps:
   thread by "Scroll" runs down it five times. A label comes up only for a pointer
   that rests on something (`dom.ts` `RESTS_ON`): whoever carries the light about
   meets none. Held to numbers by `film-player.mjs quiet`: by itself the page changes
-  no square of the picture by more than 10 of 255; the lamp in the hand, by night, the one
+  no square of the picture by more than 10 of 255, and where the film stands it leans
+  by less than 4 points, in some five seconds; the lamp in the hand, by night, changes the one
   it lights most by 40 to 60; by day and at 3:12 am there is none.
 - **It is only as sharp as the machine can draw in time**: timed once behind
   the door, and afterwards it only ever gives way downward: first the true
@@ -491,9 +492,11 @@ Rules it keeps:
   the rest are drawn once behind the start screen, too faint to be seen: as
   soon as the film can be started, and the lamp hangs still until it is done
   (`run.ts` `rehearse`; `data-st-warm` in `story.css`). Whatever is new over
-  the film belongs in that rehearsal. Meanwhile nothing may be read back
-  from the card: the page would wait until all it has in hand is done (half a
-  second; `picture.ts` `learn`).
+  the film belongs in that rehearsal. Meanwhile nothing may be read straight
+  from the card: the page would stand until all it has in hand is done (half a
+  second on a phone). What the page must know of the first pictures (what the browser does to
+  their colours) it has fetched beside it, and they wait the moment until it has come
+  (`picture.ts` `unsure`).
 - **Only what is needed is fetched**: round the playhead first, then 45
   seconds of film ahead. Not everyone stays to the end.
 - **Whatever goes wrong, the film goes on, or the page does without it.** A file

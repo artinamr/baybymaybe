@@ -1028,16 +1028,27 @@ const run = {
       await sleep(2400);
       await page.evaluate(() => { window.__shot("film"); window.__only("dust"); });
       await sleep(1200);
-      await page.evaluate(() => { window.__shot("dust"); window.__only("dust", "lamp", "give"); });
+      await page.evaluate(() => { window.__shot("dust"); window.__only("dust", "lamp"); });
       await sleep(2400);
-      await page.evaluate(() => window.__shot("page"));
+      // (That it leans by itself is a movement, not a light: it is measured in points, of the nearest thing there is.)
+      const lean = await page.evaluate(async () => {
+        window.__shot("page");
+        const { reel, player } = window.__story;
+        window.__only("dust", "lamp", "give");
+        let most = 0;
+        for (const t0 = performance.now(); performance.now() - t0 < 2400; await window.__raf()) {
+          const [x, y] = window.__story.state().lean;
+          most = Math.max(most, Math.hypot(x, y) * reel.give(player.t) * 0.0055 * innerWidth); // (picture.ts QUIET.give)
+        }
+        return most;
+      });
       await page.mouse.move(1000, 300);
       await page.mouse.move(1036, 292, { steps: 4 });
       await sleep(2400);
       const [mote, by, hand, lamp] = await page.evaluate(() => { window.__shot("hand"); return [window.__apart("film", "dust")[2], window.__apart("film", "page"), window.__apart("film", "hand"), window.__story.state().lamp?.truth ?? 0]; });
       // (By night the light in the reader's hand is their own part in the film: to be felt at once, and without glare. By day there is none: only the room gives a little under the hand.)
       const night = lamp > 0.5;
-      ok(by[1] < 10 && mote < 34 && (night ? hand[1] > 30 && hand[1] < 62 : hand[1] < 24), `P ${P}: what the page adds by itself: ${say(by)} (of 255; the brightest mote ${mote.toFixed(0)}); with a hand on it${night ? " and its light" : ""}: ${say(hand)}`);
+      ok(by[1] < 10 && mote < 34 && lean < 4 && (night ? hand[1] > 30 && hand[1] < 62 : hand[1] < 24), `P ${P}: what the page adds by itself: ${say(by)} (of 255; the brightest mote ${mote.toFixed(0)}), and it leans by ${lean.toFixed(1)} px at most; with a hand on it${night ? " and its light" : ""}: ${say(hand)}`);
     }
     ok(!errs.length, `no errors${errs.length ? ": " + errs[0] : ""}`);
     await browser.close();

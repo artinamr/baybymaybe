@@ -90,6 +90,8 @@ type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>
 type Making = { key: string; p: WebGLProgram; vs: WebGLShader; fs: WebGLShader };
 /** What the browser has done to a kind of pictures on their way here, as far as is known, and how many of them have come. */
 type Way = { lost: number | null; spread: ReturnType<typeof spread>; seen: number };
+/** Some of a picture's pixels: where from, how many across and down. */
+type Patch = [number, number, number, number];
 
 /**
  * WHAT THE PAGE ADDS TO THE FILM stays under what is noticed at first sight: nothing it lays over the picture asks to be
@@ -678,20 +680,86 @@ export class Picture {
     const key = `${film.codec} ${film.coded} ${format}`;
     const way = this.ways.get(key) ?? { lost: null, spread: null, seen: 0 };
     this.ways.set(key, way);
-    const { depth: d, size } = film;
-    if (d && (way.lost === null || !way.spread) && !(way.seen & (way.seen - 1)) && way.seen < 2048) {
-      const [w, h] = [d.w * 4, d.rows - 16];
-      const strip = this.peek(0, d.y + 8, w, h);
-      way.lost ??= taken(strip);
-      if (way.lost !== null) this.lost = way.lost;
-      // (Nothing there that goes by itself: the picture has colours too.)
-      const [W, H] = [size[0] >> 1, 64];
-      way.spread ??= spread(strip, w, h) ?? spread(this.peek(size[0] >> 2, ((size[1] - H) >> 2) * 2, W, H), W, H);
+    if (film.depth && (way.lost === null || !way.spread) && !(way.seen & (way.seen - 1)) && way.seen < 2048) {
+      const [a, b] = this.telling(film);
+      const strip = this.peek(...a);
+      this.told(way, strip, a, () => this.peek(...b), b);
     }
     way.seen++;
     return way;
   }
+  /** Where a picture tells: most of its strip; and some rows in its middle (nothing in the strip that goes by itself: the picture has colours too). */
+  private telling({ depth: d, size }: Layout): [Patch, Patch] {
+    return [
+      [0, d!.y + 8, d!.w * 4, d!.rows - 16],
+      [size[0] >> 2, ((size[1] - 64) >> 2) * 2, size[0] >> 1, 64],
+    ];
+  }
+  private told(way: Way, strip: Uint8Array, a: Patch, picture: () => Uint8Array, b: Patch) {
+    way.lost ??= taken(strip);
+    if (way.lost !== null) this.lost = way.lost;
+    way.spread ??= spread(strip, a[2], a[3]) ?? spread(picture(), b[2], b[3]);
+  }
   private ways = new Map<string, Way>();
+
+  /**
+   * The very first picture of a kind is asked without holding anybody up: the card puts its pixels where they can be fetched
+   * once it gets to it (behind the start screen it is busiest: a tenth of a second here, half a one on a phone). Until then
+   * that picture, and those after it, wait for the answer (decode.ts `Intake`), and the page goes on. (None: it is known.)
+   */
+  unsure(from: VideoFrame, film: Layout): Promise<void> | null {
+    const key = `${film.codec} ${film.coded} ${from.format}`;
+    if (this.gone || !film.depth || this.ways.has(key)) return null;
+    const asked = this.asking.get(key);
+    if (asked) return asked;
+    const gl = this.gl;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.src);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, from as unknown as TexImageSource);
+    const [a, b] = this.telling(film);
+    const [n, m] = [a, b].map(([, , w, h]) => w * h * 4);
+    const buf = gl.createBuffer();
+    const f = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.src, 0);
+    const can = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, n + m, gl.STREAM_READ);
+    if (can) {
+      gl.readPixels(...a, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.readPixels(...b, gl.RGBA, gl.UNSIGNED_BYTE, n);
+    }
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(f);
+    const sync = can ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
+    gl.flush();
+    const till = performance.now() + 1500;
+    const answer = new Promise<void>((done) => {
+      const look = () => {
+        const is = sync && !this.gone ? gl.clientWaitSync(sync, 0, 0) : gl.WAIT_FAILED;
+        if (is === gl.TIMEOUT_EXPIRED && performance.now() < till) return void setTimeout(look, 5);
+        this.asking.delete(key);
+        // (If it has failed, or never answers, `learn` asks in the old way, with the next picture.)
+        if (!this.gone && (is === gl.CONDITION_SATISFIED || is === gl.ALREADY_SIGNALED)) {
+          const all = new Uint8Array(n + m);
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf);
+          gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, all);
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+          const way: Way = { lost: null, spread: null, seen: 1 };
+          this.told(way, all.subarray(0, n), a, () => all.subarray(n), b);
+          this.ways.set(key, way);
+        }
+        gl.deleteSync(sync);
+        gl.deleteBuffer(buf);
+        done();
+      };
+      setTimeout(look, 5);
+    });
+    this.asking.set(key, answer);
+    return answer;
+  }
+  private asking = new Map<string, Promise<void>>();
   /** (Where one doesn't tell, it is as the last one was.) */
   private lost = 0;
   /** Some of the pixels of what came last. */

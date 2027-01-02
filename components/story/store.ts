@@ -138,6 +138,8 @@ export async function openAudio(): Promise<void> {
       setTimeout(done, 900);
       hush.load();
     });
+    // (It says so a little before the way is open; whoever asks then waits with the whole page, a tenth of a second.)
+    await new Promise((on) => setTimeout(on, 350));
   } catch {
     /* then the context opens it itself */
   }
