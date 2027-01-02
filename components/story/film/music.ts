@@ -352,10 +352,10 @@ add(line("piano", S.handsOff + 0.02, 1, "E5", 0.5, { on: "far", much: 7 }));
 
 /* ---- the new line: what happens in the picture, in the harmony of the moment ------------------------------------------------ */
 /** On each of these notes a touch of china that rings with it, higher up: so it is heard, whatever the line is just playing. */
-const ringing = (notes: Note[]) =>
-  notes.flatMap((n) => {
-    const [clip, rate] = china(n.n! + (n.n! < 80 ? 24 : 12));
-    return [n, thing(clip, n.t, 0.42 * n.v, { rate, pan: -0.2, much: n.much })];
+const ringing = (notes: Note[], over?: string) =>
+  notes.flatMap((n, i) => {
+    const [clip, rate] = china(over ? number(over.split(" ")[i]) : n.n! + (n.n! < 80 ? 24 : 12));
+    return [n, thing(clip, n.t, 0.42 * n.v, { rate, pan: n.pan ?? -0.2, much: n.much })];
   });
 /** A message: Sam's, or one of theirs, asks; ours answers. */
 const asks = (t: number, v: number) => add(ringing(line("chime", t, 0.13, "D5 F#5", v, { hold: 0.55, out: 0.4, much: 7 })));
@@ -376,7 +376,8 @@ S.nFill.forEach(fills);
 S.nStamp.forEach((t) => (tapped(t), add(thing("china3", t + 0.01, 0.2, { on: "soft", much: 6 }))));
 answers(S.nStamp[2] + 0.02, 0.3);
 asks(S.nReview, 0.32);
-"D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(line("vibes", S.nStars[i], 1, n, 0.34 + 0.02 * i, { pan: 0.2, much: 7 })));
+// (The china over them climbs as they do. Where it rang at their own pitch a long note of the strings could hide the second and the third.)
+"D5 F#5 A5 D6 F#6".split(" ").forEach((n, i) => add(ringing(line("vibes", S.nStars[i], 1, n, 0.34 + 0.02 * i, { pan: 0.2, much: 7 }), ["A6", "D7", "F#7", "A7", "D8"][i])));
 // (Through all that rings of the stars: so its first note is the stronger.)
 add(ringing(line("chime", S.nThanks, 0.13, "A5! D6", 0.4, { much: 7 })));
 
