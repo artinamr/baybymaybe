@@ -20,8 +20,6 @@ mac() {
   within 20 open -a Safari "$B?$G&hand=1&tag=safari-hand"; sleep 60; within 20 screencapture -x -t jpg out/screen-hand.jpg
   within 20 open -a Safari "$B?$R&tag=safari-rests"; sleep 75; within 20 screencapture -x -t jpg out/screen-rests.jpg
   within 20 open -a Safari "$B?go=1&tag=safari-go"; sleep 20; within 20 screencapture -x -t jpg out/screen-go.jpg; sleep 20
-  within 20 osascript -e 'tell application "Safari" to tell window 1 to make new tab with properties {URL:"http://localhost:3100/story/?tag=safari-behind"}'; say "a tab behind: $?"; sleep 50
-  within 20 osascript -e 'tell application "Safari" to tell window 1 to set current tab to last tab'; say "and seen: $?"; sleep 20
   within 20 osascript -e 'quit app "Safari"'
 }
 look() {  # look <name in the list> <tag> <short|long>
