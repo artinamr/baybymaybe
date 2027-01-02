@@ -486,6 +486,13 @@ html[data-st="read"] .st-door,
   html[data-st-tape] .st-still img {
     --w: max(101.225cqw, 179.955cqh);
   }
+  /* (And where it is shown just as it is nothing is kept to spare for the pointer.) */
+  html[data-st-tape="bare"] .st-still img {
+    --w: max(100cqw, 177.778cqh);
+    --past: calc(100cqw - var(--w));
+    left: clamp(var(--past), 50cqw - var(--w) * 0.6, 0px);
+    top: clamp(100cqh - var(--h), 50cqh - var(--h) * 0.42, 0px);
+  }
 }
 html[data-st-lit]:not([data-st="nofilm"]) .st-still {
   opacity: 0;
@@ -645,6 +652,9 @@ html[data-st="wait"] .st-veil::before {
   pointer-events: none;
   /* (A hundredth of the picture's width, which is as wide as the window, or wider.) */
   --pic: max(1vw, 1.7778vh);
+  /* (How far it goes, and how strong it is: what the card asks for, and in a low window more.) */
+  --reach: 48vw 54vh;
+  --strong: var(--shade, 0);
 }
 .st-ground::before,
 .st-ground::after {
@@ -655,10 +665,10 @@ html[data-st="wait"] .st-veil::before {
   transition: opacity 700ms ease;
 }
 .st-ground::before {
-  background: radial-gradient(48vw 54vh at 5% var(--gy, 26%), rgb(var(--st-night)) 0%, rgb(var(--st-night)) 42%, rgb(var(--st-night) / 0.97) 52%, rgb(var(--st-night) / 0.87) 60%, rgb(var(--st-night) / 0.71) 68%, rgb(var(--st-night) / 0.51) 76%, rgb(var(--st-night) / 0.3) 84%, rgb(var(--st-night) / 0.11) 92%, rgb(var(--st-night) / 0) 100%);
+  background: radial-gradient(var(--reach) at 5% var(--gy, 26%), rgb(var(--st-night)) 0%, rgb(var(--st-night)) 42%, rgb(var(--st-night) / 0.97) 52%, rgb(var(--st-night) / 0.87) 60%, rgb(var(--st-night) / 0.71) 68%, rgb(var(--st-night) / 0.51) 76%, rgb(var(--st-night) / 0.3) 84%, rgb(var(--st-night) / 0.11) 92%, rgb(var(--st-night) / 0) 100%);
 }
 .st-ground::after {
-  background: radial-gradient(48vw 54vh at 5% var(--gy, 26%), rgb(var(--st-day)) 0%, rgb(var(--st-day)) 42%, rgb(var(--st-day) / 0.97) 52%, rgb(var(--st-day) / 0.87) 60%, rgb(var(--st-day) / 0.71) 68%, rgb(var(--st-day) / 0.51) 76%, rgb(var(--st-day) / 0.3) 84%, rgb(var(--st-day) / 0.11) 92%, rgb(var(--st-day) / 0) 100%);
+  background: radial-gradient(var(--reach) at 5% var(--gy, 26%), rgb(var(--st-day)) 0%, rgb(var(--st-day)) 42%, rgb(var(--st-day) / 0.97) 52%, rgb(var(--st-day) / 0.87) 60%, rgb(var(--st-day) / 0.71) 68%, rgb(var(--st-day) / 0.51) 76%, rgb(var(--st-day) / 0.3) 84%, rgb(var(--st-day) / 0.11) 92%, rgb(var(--st-day) / 0) 100%);
 }
 /* (What the assistant can't answer stands at the lower left.) */
 .st-ground[data-at="low"] {
@@ -670,10 +680,10 @@ html[data-st="wait"] .st-veil::before {
   mask-image: linear-gradient(to top, transparent 60px, #000 112px, #000 148px, transparent 230px);
 }
 html:not([data-st-light]) .st-ground::before {
-  opacity: calc(var(--shade, 0) * var(--st-words-night));
+  opacity: calc(var(--strong) * var(--st-words-night));
 }
 html[data-st-light] .st-ground::after {
-  opacity: calc(var(--shade, 0) * var(--st-words-day));
+  opacity: calc(var(--strong) * var(--st-words-day));
 }
 /* (A card that isn't up isn't there: nothing is worked out for its words.) */
 .st-card:not([data-on], [data-out]) {
@@ -1764,6 +1774,10 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
     padding: 0;
     justify-content: center;
   }
+  /* (What is written in the picture reaches up to here.) */
+  .st-bar-title {
+    display: none;
+  }
   .st-count {
     top: 14px;
     right: calc(var(--g) + 98px);
@@ -1777,6 +1791,32 @@ html[data-st="film"]:not([data-st-paper]) .st-end:not(:focus-within) .st-end-in 
   }
   .st-door-read {
     margin-top: 14px;
+  }
+}
+/* (Words of a readable size take up more of such a small picture than its calm corner has: so they are a little
+   smaller here, begin higher up, and the ground behind them goes further down and is stronger.) */
+@media (max-height: 480px) and (min-aspect-ratio: 5/4) {
+  .st-cards {
+    --title: clamp(20px, 8.2vh, 36px);
+  }
+  .st-card {
+    top: clamp(62px, 18.5vh, 84px);
+  }
+  .st-card :is(.st-l, .st-fact) {
+    margin-top: 10px;
+  }
+  .st-card :is(.st-l, .st-fact-t) {
+    font-size: clamp(13px, 4.2vh, 17px);
+    line-height: 1.38;
+  }
+  .st-ground {
+    --reach: 54vw 84vh;
+    --gy: 32%;
+    --strong: min(var(--shade, 0) * 20, max(0.62, var(--shade, 0) * 1.7));
+  }
+  /* (By day there is less in the picture that is as dark as its words.) */
+  html[data-st-light] .st-ground {
+    --strong: min(var(--shade, 0) * 20, max(0.36, var(--shade, 0)));
   }
 }
 /* (The pictures leave their left calm, not so many pixels of it.) */

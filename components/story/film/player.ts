@@ -10,7 +10,7 @@ import { clamp01, range, smooth, spring } from "./ease";
 import { Lamps } from "./lamp";
 import { Line } from "./line";
 import { Motes } from "./motes";
-import { ONE, Picture, QUIET, blueNoise, type Look, type Slot } from "./picture";
+import { ONE, Picture, QUIET, blueNoise, windowOn, type Look, type Slot, type View } from "./picture";
 import { Posters } from "./posters";
 import type { FilmDoc, Reel, Stream } from "./reel";
 import { Stills } from "./sharp";
@@ -158,8 +158,6 @@ const PATIENCE = 20;
 const HOPE = 8;
 /** How long a browser may think about what it can play (milliseconds). */
 const SAYS = 4000;
-/** It can play the film as a plain video at best. (What lost.ts says of it to the styles, `data-st-tape`.) */
-const COVERS = typeof VideoDecoder === "undefined";
 /** The plain video is farther than that from where the film is (seconds): the small pictures stand in for it, until it is all but there. */
 const STRAY = 0.5;
 const BACK = 0.12;
@@ -747,7 +745,10 @@ export class Player {
       // (At the end the page's paper comes up behind it.)
       const seen = 1 - this.pale(n.P);
       this.stage.style.background = seen < 1 ? "var(--paper)" : "";
-      this.tape!.place(`${(reel.focusX(t) * 100).toFixed(1)}% ${(reel.focusY(t) * 100).toFixed(1)}%`, seen.toFixed(3));
+      const v = this.view();
+      // (CSS lays this part of the picture on the same part of the window.)
+      const at = (c: number, h: number) => `${(h < 0.4999 ? (100 * (c - h)) / (1 - 2 * h) : 50).toFixed(2)}%`;
+      this.tape!.place(`${at(v.cx, v.hx)} ${at(v.cy, v.hy)}`, seen.toFixed(3));
       this.at = this.tape!.shown * fps;
       this.kind = "tape";
       this.brake(dt, push && this.tape!.lag > 0.25 ? 0.7 : 0);
@@ -903,9 +904,7 @@ export class Player {
     l.fy = reel.focusY(t);
     this.stands(t);
     l.tall = this.tall;
-    // (Not the hall behind the door: the still that stands in for it knows only the one way. The way in goes over to it.
-    // Where the film can only be a plain video, that still covers the window from the start, and so does this.)
-    l.even = reel.before && !COVERS ? smooth(range(t, -reel.before, 0)) : 1;
+    l.even = this.evenly(t);
     const rest = !moving && Math.abs(pull) < 0.0015;
     this.sharpen(n, l, x, rest);
     this.reach(n, l, t, moving);
@@ -1142,16 +1141,18 @@ export class Player {
     const v = this.view();
     return this.reel.spot(this.t, v.cx + ((hand.cx / this.cw) * 2 - 1) * v.hx, v.cy + ((hand.cy / (this.ch * this.tall)) * 2 - 1) * v.hy);
   }
-  private view() {
+  private view(): View {
     if (this.pic) return this.pic.view;
-    // (The bare video: the same window, as CSS cuts it.)
-    const [W, H] = this.reel.doc.size;
-    const w = this.cw / this.ch;
-    const p = W / H;
-    const hx = 0.5 * Math.min(1, w / p);
-    const hy = 0.5 * Math.min(1, p / w);
-    const { t } = this;
-    return { cx: hx + (1 - 2 * hx) * this.reel.focusX(t), cy: hy + (1 - 2 * hy) * this.reel.focusY(t), hx, hy };
+    // (The bare video: the same window, with nothing to spare for the pointer.)
+    const { reel, t } = this;
+    const [W, H] = reel.doc.size;
+    return windowOn(this.bare, W / H, this.cw / this.ch, 1, reel.focusX(t), reel.focusY(t), this.evenly(t), 0, true);
+  }
+  private bare: View = { cx: 0.5, cy: 0.5, hx: 0.5, hy: 0.5 };
+  /** How far the window keeps to the picture's middle: not behind the door, for the still that stands in for it knows only the one way. The way in goes over to it. */
+  private evenly(t: number) {
+    const { before } = this.reel;
+    return before ? smooth(range(t, -before, 0)) : 1;
   }
 
   /* ---- when things go wrong ------------------------------------------------------------ */
@@ -1297,7 +1298,7 @@ export class Player {
     if (bare) {
       this.canvas.style.display = "none";
       // (It covers the window, and so does the still behind the door from here on: story.css. Nothing squeezes it, and it says itself when it waits.)
-      document.documentElement.setAttribute("data-st-tape", "");
+      document.documentElement.setAttribute("data-st-tape", "bare");
       this.stage.style.transform = "";
       this.tall = 1;
       this.lack = 0;

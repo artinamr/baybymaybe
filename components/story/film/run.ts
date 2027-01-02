@@ -282,7 +282,8 @@ export function run(stage: HTMLElement, anew: () => void): (again?: boolean) => 
     calm = clock.waits && now - hand.moved > 400 && P < FILM_LEN - 0.05 ? calm + dt : 0;
     epilogue(calm > 0.7);
     if (stood >= 0 && AT === null) {
-      stood = clock.used ? -1 : clock.waits ? stood + dt : 0;
+      // (Whoever is past the first composed frame has found out, whatever they move the page with: a voice, a switch.)
+      stood = clock.used || P > RESTS[1] + 0.2 ? -1 : clock.waits ? stood + dt : 0;
       root.toggleAttribute("data-st-hint", stood > HINT);
     }
     if (player.waits !== slow) root.toggleAttribute("data-st-slow", (slow = player.waits));

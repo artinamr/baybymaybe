@@ -90,7 +90,8 @@ export const CARDS: Card[] = [
   { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.12, at: "foot" },
   // (Gone before the page's own large words come up behind it.)
   { id: "new-website", part: "main", in: 18.34, out: 18.64, ground: 0.16 },
-  { id: "new-ai", part: "main", in: 19.8, out: 20.67, ground: 0.12 },
+  // (Gone as Sam picks a time: then the camera goes in, and in a tablet's window the bubble comes up behind it.)
+  { id: "new-ai", part: "main", in: 19.8, out: 20.56, ground: 0.12 },
   // (At the lower left: up there the names go by. Gone before the tray it talks about comes past.)
   { id: "new-ai", part: "beat", in: 20.93, out: 21.26, ground: 0.15, at: "low" },
   // (It goes as soon as it has been read: the booking sheet comes under its last word.)

@@ -10,12 +10,12 @@
  *
  * (And its first two lines say, before the first picture of the page, whether this browser can take the film apart: if not it
  * plays a plain video, which covers the window (story.css, `.st-still`). And whether the address names a place past the door, the
- * form or some of the words: then the page opens as one that is read, and stands there from the start.)
+ * form or some of the words: then the page opens as one that is read, and stands there from the start, its bar in ink.)
  */
 export const LOST = `(function(d,w){
 "VideoDecoder"in w||d.documentElement.setAttribute("data-st-tape","");
 var reads=/^#(contact|transcript|st-)/.test(location.hash);
-if(reads)d.documentElement.setAttribute("data-st","read");
+if(reads)["data-st","data-st-paper"].forEach(function(a){d.documentElement.setAttribute(a,"read")});
 var away=d.hidden,lost=0,still=0,quiet=0,asks=0,beat=setInterval(look,1000);
 function here(){return d.querySelector(".st-film")||!reads&&/read|nofilm/.test(d.documentElement.getAttribute("data-st"))}
 function look(){

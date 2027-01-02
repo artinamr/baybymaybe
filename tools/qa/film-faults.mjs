@@ -234,6 +234,8 @@ async function inChrome() {
   const CHROME = env.CHROME || (win ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/opt/pw-browsers/chromium");
   const GL = win ? ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] : ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // (How light the name in the bar is, 0 to 255.)
+  const INK = 'window.ink = () => { const c = getComputedStyle(document.querySelector(".st-brand")).color; return Math.round((c.startsWith("rgb") ? 1 : 255) * Math.max(...c.match(/[\\d.]+/g).slice(0, 3).map(Number))); }; 0';
   let open = null;
   const visit = async (args = GL) => {
     await open?.close();
@@ -1054,14 +1056,16 @@ async function inChrome() {
           page.evaluate(() => {
             const on = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
             const mid = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
-            return { door: on(document.querySelector(".st-door")), form: !!mid?.closest("#contact, .site-foot"), top: Math.round(document.getElementById("contact").getBoundingClientRect().top) };
+            return { door: on(document.querySelector(".st-door")), form: !!mid?.closest("#contact, .site-foot"), top: Math.round(document.getElementById("contact").getBoundingClientRect().top), ink: ink() };
           });
+        await page.evaluate(INK);
         const a = await look();
         late = false;
         await sleep(4000);
         const b = await look();
         ok(!a.door && a.form, `an address with a place, before any script has run: ${a.door ? "THE START SCREEN" : "the form"} (${a.top} points from the top)`);
         ok(!b.door && b.form && (await st()) === "read", `...and after: ${b.door ? "THE START SCREEN" : "the form"} (${b.top} points from the top, ${await st()})`);
+        ok(a.ink < 60 && b.ink < 60, `...the name in the bar in ink on its paper, before and after (${a.ink} and ${b.ink} of 255)`);
         clean(errs);
       }
       // The film fails behind somebody who reads. Nothing they see changes; and they may ask for it again.
@@ -1080,6 +1084,9 @@ async function inChrome() {
         await sleep(400);
         const look = () => page.evaluate(() => Math.round(document.getElementById("contact").getBoundingClientRect().top));
         const was = await look();
+        await page.evaluate(INK);
+        await sleep(300);
+        const wasInk = await page.evaluate(() => ink());
         const read = await st();
         const from = Date.now();
         // (Given up after some 20 seconds; a good deal sooner if the line says no at once.)
@@ -1087,6 +1094,8 @@ async function inChrome() {
         const failed = await page.waitForFunction(() => !document.querySelector(".st-film"), { timeout: 60000, polling: 200 }).then(() => true, () => false);
         await sleep(600);
         ok(failed && read === "read" && (await st()) === "read" && (await look()) === was, `the film is given up ${failed ? `after ${((Date.now() - from) / 1000).toFixed(0)} s` : "NEVER"} behind somebody who reads: the page is the same (${await st()}), and the form ${(await look()) - was} points from where it stood`);
+        const isInk = await page.evaluate(() => ink());
+        ok(wasInk < 60 && isInk < 60, `...and the name in their bar stays in ink on its paper (${wasInk} and ${isInk} of 255)`);
         gone = false;
         await page.evaluate(() => document.querySelector(".st-again").click());
         await page.waitForFunction(() => !window.__mine, { timeout: 15000, polling: 100 }).catch(() => {});
@@ -1158,7 +1167,7 @@ async function inChrome() {
         await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
         await plays({ page, errs, st }, "a browser that never says what it can play", Date.now());
       }
-      // One size, from the still behind the door to the film, whatever plays it. (A window wider than the picture.)
+      // One size and one place, from the still behind the door to the film, whatever plays it. (Windows wider than the picture, and narrower.)
       for (const [name, take] of [["the film", 0], ["the plain video, in a browser without a decoder", 1], ["the plain video, in one without a card", 2]]) {
         const { page, errs } = await visit();
         await page.setViewport({ width: 1900, height: 800 });
@@ -1173,16 +1182,32 @@ async function inChrome() {
         }, take);
         await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
         await ready(page);
-        await sleep(900);
-        const s = await page.evaluate(() => {
-          // How much of the picture's width the window shows: of the still; of what plays.
-          const img = document.querySelector(".st-still img").getBoundingClientRect();
-          const p = window.__story.player;
-          const v = document.querySelector(".st-film video")?.getBoundingClientRect();
-          const width = p.mode === "bare" ? Math.max(v.width, (v.height * 16) / 9) : innerWidth / (2 * p.pic.view.hx);
-          return { mode: p.mode, still: Math.round(img.width), plays: Math.round(width) };
-        });
-        ok(Math.abs(s.still - s.plays) < 0.016 * s.still, `one size from the start screen on, ${name}: the still is ${s.still} points wide, what plays ${s.plays} (${s.mode})`);
+        const all = [];
+        for (const [width, height] of [[1900, 800], [1440, 900], [1536, 740], [1180, 745]]) {
+          await page.setViewport({ width, height });
+          await sleep(900);
+          all.push(
+            await page.evaluate(() => {
+              // Where the picture lies in the window, and how wide it is: the still; what plays.
+              const img = document.querySelector(".st-still img").getBoundingClientRect();
+              const p = window.__story.player;
+              const el = document.querySelector(".st-film video");
+              let at;
+              if (p.mode === "bare") {
+                const v = el.getBoundingClientRect();
+                const w = Math.max(v.width, (v.height * 16) / 9);
+                const [x, y] = getComputedStyle(el).objectPosition.split(" ").map((s) => parseFloat(s) / 100);
+                at = [v.left + (v.width - w) * x, v.top + (v.height - (w * 9) / 16) * y, w];
+              } else {
+                const v = p.pic.view;
+                const w = innerWidth / (2 * v.hx);
+                at = [-(v.cx - v.hx) * w, -((v.cy - v.hy) * innerHeight) / (2 * v.hy), w];
+              }
+              return { mode: p.mode, off: Math.max(...[img.left, img.top, img.width].map((a, i) => Math.abs(a - at[i]))) };
+            })
+          );
+        }
+        ok(Math.max(...all.map((s) => s.off)) < 1, `one size and one place from the start screen on, ${name}: the still and what plays are at most ${all.map((s) => s.off.toFixed(1)).join(", ")} points apart in four windows (${all[0].mode})`);
         clean(errs);
       }
     },

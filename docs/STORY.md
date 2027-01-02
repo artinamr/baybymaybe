@@ -62,7 +62,8 @@ film opens by itself, at its own pace, as far as its first composed frame:
 the whole hall, with its title on the wall. If it has stood there for a second
 and nobody has touched anything, the word "Scroll" comes up over the bar with
 a light running down a thread under it (`.st-hint`; `run.ts`, `clock.waits`).
-The first turn of the wheel, key, touch, tick or Play takes it away for good.
+The first turn of the wheel, key, touch, tick or Play takes it away for good, and so
+does being past that first frame, whatever moved the page (a voice, a switch).
 With reduced motion the lamp hangs still, and the film begins with a straight
 cut to that same frame. (`film-player.mjs opens`.)
 
@@ -520,7 +521,9 @@ Rules it keeps:
   what it can play); without WebGL, or on a card that refuses the shaders, it is shown
   as it is; without any of them
   the page says so and carries on in words, at any moment of the film, and
-  brings that to where the reader is. (Whoever has chosen to read goes on reading: nothing
+  brings that to where the reader is. (Whatever plays it lies exactly on the still it
+  comes out of behind the start screen, in size and in place: `picture.ts` `windowOn`,
+  `story.css` `.st-still`.) (Whoever has chosen to read goes on reading: nothing
   on their page changes when the film fails behind them, and "Watch the film" loads the page
   anew, for another try.) The plain video is asked for as long as it takes:
   past the end of what is there the small pictures carry the film on, and only when the
@@ -579,6 +582,9 @@ written down in `docs/STORY-SOUND.md`; to move an event, move it in
   research finding takes the line's place, so nothing moves when it arrives. The admin's line comes a sentence at a time,
   one to each press, as its stamp comes down (`timeline.ts` `said`): between
   them the camera moves on, and no words stand while it does.
+  A title's rows end where its sentences do (`Title` in `StoryFilm.tsx`, `.st-s`), and a number stays with what it counts.
+  Safari before 26 breaks a row after nearly every word when each word is a box of its own in a balanced title: there
+  they are plain text, and the title rises as one (`story.css`, the `@supports` under `st-up`).
   On a phone held upright the picture has the
   upper two thirds and the words stand under it; it shows two fifths of the
   picture's width, and more of it, standing less tall, while there are words
@@ -590,12 +596,16 @@ written down in `docs/STORY-SOUND.md`; to move an event, move it in
   instead, one half on each side of the person who has let go, and "What it
   can't answer" at the lower left, where the names go by above. Ink where the
   picture is light, paper white where it is dark (`timeline.ts` `lightAt`).
-  Every word is checked against what is behind it: `story-words.mjs`. A
+  Every word is checked against what is behind it: `story-words.mjs`; and how
+  strong each ground has to be, in windows of every shape: `film-grounds.mjs`. A
   window near the picture's own shape loses its margin evenly on both sides,
   so that corner stays as wide as it was shot; the more is cut off, the further
   the picture goes to where what matters is seen best (`picture.ts` `frameUp`).
   In a window wider than the film the titles go by its height (`--title`,
-  `story.css`): they end where the calm corner does.
+  `story.css`): they end where the calm corner does. In a low one (a phone held
+  sideways) words of a readable size take up more of the picture than that: the
+  ground behind them goes further there and is stronger (`.st-ground` `--reach`
+  and `--strong`, "max-height: 480px").
 - **Nothing appears, vanishes or jumps in view.** `story-jolts.mjs`.
 - **The scroll drives.** Everything in the picture is a function of the
   second of film, so any moment looks the same when you come back to it.
@@ -757,6 +767,9 @@ pace, and fails if one falls short).
   window's edge and the line on the bar; a phone.
 - `node tools/qa/story-words.mjs <base>`: the contrast of every word, through
   the whole film.
+- `node tools/qa/film-grounds.mjs <base> 1536x730@1.25,1440x900,844x390@2t`: the
+  least ground each card needs in these windows (about two minutes each). After
+  new footage, or a card moved in time: the most of them goes into `timeline.ts`.
 - `node tools/qa/story-jolts.mjs <base> [from] [to]`: the page played frame by
   frame; anything that changes in one frame.
 - `node tools/qa/story-stills.mjs`, `storycard.mjs` (the share card).

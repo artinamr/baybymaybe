@@ -680,11 +680,19 @@ if (doc) {
   // (In parts of the picture's width: it stands up to 2600 px wide.)
   const worst = Math.max(
     off(all(/--w: ([\d.]+)(?:vh|cqh);/g), (100 * full * 16) / 9, 2) / 178,
-    off(all(/--w: max\(([\d.]+)cqw, [\d.]+cqh\)/g), 100 * full, 1) / 100,
-    off(all(/--w: max\([\d.]+cqw, ([\d.]+)cqh\)/g), (100 * full * 16) / 9, 1) / 178,
+    off(all(/--w: max\((1\d\d\.\d+)cqw, [\d.]+cqh\)/g), 100 * full, 1) / 100,
+    off(all(/--w: max\(1\d\d\.\d+cqw, ([\d.]+)cqh\)/g), (100 * full * 16) / 9, 1) / 178,
+    // (Where the plain video is shown just as it is, nothing is kept to spare.)
+    off(all(/--w: max\(100cqw, ([\d.]+)cqh\)/g), 1600 / 9, 1) / 178,
     off(all(/var\(--[wh]\) \* (0\.99\d+)/g), 1 - 1.05 * give, 4),
     off(all(/var\(--[wh]\) \* -(0\.00\d+)/g), 1.05 * give, 4),
   );
   ok(worst * 2600 < 0.3, `the start screen's still lies on its live picture: at most ${(worst * 2600).toFixed(2)} px apart in the largest window`);
+  // And both are held at the same place: what the camera says matters in the picture behind the door.
+  const door = doc && JSON.parse(readFileSync(doc, "utf8")).door?.focus;
+  if (door) {
+    const [x, y] = [all(/50(?:vw|cqw) - var\(--w\) \* ([\d.]+)/g), all(/50(?:vh|cqh) - var\(--h\) \* ([\d.]+)/g)];
+    ok(Math.max(off(x, door[0], 3), off(y, door[1], 3)) < 1e-6, `...and both are held at the same place (the still at ${[...new Set(x)]} across and ${[...new Set(y)]} down; the film at ${door.join(" and ")})`);
+  }
 }
 process.exit(fails ? 1 : 0);

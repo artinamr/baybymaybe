@@ -114,6 +114,41 @@ const STILL = 0.16;
 
 const PAPER = [246 / 255, 245 / 255, 242 / 255];
 
+/** This browser can play the film as a plain video at best. (What lost.ts says of it to the styles, `data-st-tape`.) */
+const COVERS = typeof VideoDecoder === "undefined";
+
+/** A part of the picture: its middle and half of what is seen of it, across and down (0..1 of the whole). */
+export type View = { cx: number; cy: number; hx: number; hy: number };
+
+/**
+ * The window onto the picture: it covers the canvas, about the focus (`fx`, `fy`), with a little to spare for the pointer
+ * (`give`). One near the picture's own shape loses little of it, and loses that evenly (`even`: 1): so the words keep the
+ * room the film was shot to leave them. The more is lost, the further it goes to where what matters is seen best; a tall
+ * one, or a very wide one, all the way. Only the start screen (`even`: 0) keeps the whole height of its picture in a window
+ * wider than it (the lamp, and the person down to the shoes): the picture stands at the right there, and its left edge,
+ * which is dark, goes over into the black the words stand on. On the way in the window closes in on it, as the film is seen.
+ * (`covers`: not where there is only a plain video. That covers the window from the start, and so does the still it comes
+ * out of; but it is held there at the same place, or the hall slides as the one goes over into the other.)
+ * `film` and `canvas` are widths over heights; `tall` is how much of its height the canvas stands on the page.
+ */
+export function windowOn(v: View, film: number, canvas: number, tall: number, fx: number, fy: number, even: number, give: number, covers: boolean): View {
+  const spare = 1 - 2.2 * give;
+  const lost = Math.min(1, film / canvas);
+  const back = covers ? 1 : Math.pow(lost, even - 1);
+  const wide = Math.min(1, canvas / tall / film) * back;
+  const high = lost * back;
+  v.hx = 0.5 * spare * wide;
+  v.hy = 0.5 * spare * high;
+  const about = (focus: number, seen: number, half: number) => {
+    const m = half + 1.05 * give;
+    const best = Math.min(1 - m, Math.max(m, focus));
+    return 0.5 + (best - 0.5) * (1 - even * (1 - Math.min(1, Math.max(0, (1 - seen - 0.06) / 0.19))));
+  };
+  v.cx = about(fx, wide, v.hx);
+  v.cy = about(fy, high, v.hy);
+  return v;
+}
+
 export class Picture {
   readonly gl: WebGL2RenderingContext;
   readonly slots: Slot[] = [];
@@ -159,7 +194,7 @@ export class Picture {
   /** The canvas, and the drawn window onto the picture (for the pointer). */
   w = 1;
   h = 1;
-  view = { cx: 0.5, cy: 0.5, hx: 0.5, hy: 0.5 };
+  view: View = { cx: 0.5, cy: 0.5, hx: 0.5, hy: 0.5 };
   /** Over how much of its width the picture comes out of the black at its left, where the window goes on past it. */
   private edge = 0;
 
@@ -955,33 +990,9 @@ export class Picture {
     this.known = true;
   }
 
-  /**
-   * The window onto the picture: it covers the canvas, about the focus, with a little to spare for the pointer. One
-   * near the picture's own shape loses little of it, and loses that evenly: so the words keep the room the film was
-   * shot to leave them. The more is lost, the further it goes to where what matters is seen best; a tall one, or a
-   * very wide one, all the way. Only the start screen keeps the whole height of its picture in a window wider than it
-   * (the lamp, and the person down to the shoes): the picture stands at the right there, and its left edge, which is
-   * dark, goes over into the black the words stand on. On the way in the window closes in on it, as the film is seen.
-   */
   private frameUp(l: Look) {
     const [W, H] = this.doc.size;
-    const window = this.w / (this.h * l.tall);
-    const film = W / H;
-    const spare = 1 - 2.2 * QUIET.give;
-    const lost = Math.min(1, film / (this.w / this.h));
-    const back = Math.pow(lost, l.even - 1);
-    const wide = Math.min(1, window / film) * back;
-    const tall = lost * back;
-    const v = this.view;
-    v.hx = 0.5 * spare * wide;
-    v.hy = 0.5 * spare * tall;
-    const about = (focus: number, seen: number, half: number) => {
-      const m = half + 1.05 * QUIET.give;
-      const best = Math.min(1 - m, Math.max(m, focus));
-      return 0.5 + (best - 0.5) * (1 - l.even * (1 - Math.min(1, Math.max(0, (1 - seen - 0.06) / 0.19))));
-    };
-    v.cx = about(l.fx, wide, v.hx);
-    v.cy = about(l.fy, tall, v.hy);
+    const v = windowOn(this.view, W / H, this.w / this.h, l.tall, l.fx, l.fy, l.even, QUIET.give, COVERS);
     this.edge = Math.min(0.16, Math.max(0, 3 * (v.hx - v.cx)));
   }
 

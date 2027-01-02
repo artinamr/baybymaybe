@@ -76,7 +76,8 @@ export class Dom {
     this.tip?.removeAttribute("data-on");
     if (anew) return;
     for (const c of this.cards) for (const a of ["data-on", "data-out", "data-fact"]) c.el.removeAttribute(a);
-    for (const a of ["light", "dusk", "last", "paper"]) document.documentElement.removeAttribute(`data-st-${a}`);
+    // (Given up behind somebody who reads: whether it is paper their bar stands on is the page's to say, and nothing of that has changed.)
+    for (const a of ["light", "dusk", "last", "paper"]) if (a !== "paper" || !film.reading) document.documentElement.removeAttribute(`data-st-${a}`);
     bars();
     for (const a of ["show", "full"]) this.count?.removeAttribute(`data-${a}`);
   }

@@ -344,7 +344,7 @@ const run = {
 
   /** After the start, with nobody at the wheel: a second time with somebody. */
   async opens() {
-    for (const who of ["nobody", "the wheel", "Play"].filter((w) => !process.env.WHO || w === process.env.WHO)) {
+    for (const who of ["nobody", "no hand", "the wheel", "Play"].filter((w) => !process.env.WHO || w === process.env.WHO)) {
       const { browser, page, errs } = await open(GL, [1440, 810, 1]);
       await page.goto(`${base}/story/`, { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => document.documentElement.hasAttribute("data-st-lit") && window.__story, { timeout: 60000, polling: 50 });
@@ -384,6 +384,13 @@ const run = {
         await sleep(4000);
         const later = await page.evaluate(() => [+getComputedStyle(document.querySelector(".st-hint")).opacity, window.__story.state().Ps]);
         ok(gone < 0.02 && later[0] < 0.02 && later[1] > to + 0.2, `one turn of the wheel and it is gone, for good (now at ${later[1].toFixed(2)})`);
+      } else if (who === "no hand") {
+        // (The page moved by something it can't see: a voice, a switch, a screen reader.)
+        const said = await until(() => +getComputedStyle(document.querySelector(".st-hint")).opacity > 0.95, 30);
+        await page.evaluate(() => window.scrollTo(0, window.__story.state().rests[2] * innerHeight));
+        await sleep(4500);
+        const [seen, Ps, to2, card] = await page.evaluate(() => [+getComputedStyle(document.querySelector(".st-hint")).opacity, window.__story.state().Ps, window.__story.state().rests[2], document.querySelector(".st-card[data-on]")?.dataset.card]);
+        ok(said && seen < 0.02 && Math.abs(Ps - to2) < 0.01 && card, `moved on without a hand, to ${Ps.toFixed(2)}: what moves it isn't said any more (${card} stands there)`);
       } else {
         await until(() => window.__story.state().Ps > 0.3);
         if (who === "Play") await page.click(".st-play");
