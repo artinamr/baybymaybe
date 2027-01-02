@@ -619,3 +619,16 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
 - **`last.sh door` has been run** (the start screen's own film, final). Trial film look5 = the 73 finished pieces + look4's for the rest:
   `<scratchpad>/lookshelf5.py`, `join5.sh` (player/look5). look3 may go, then look4.
 - Last picture expected about 3 am on 3 January (queue at 15:30: about 150 drawing jobs on 20 machines).
+
+16:20 (2 January): THE OWNER WROTE: "no rush at all. Take your time and make perfection ... when do you estimate the whole thing to be fully ready?"
+- Told: all pictures about 3 am on Sunday; Sunday morning put together and the 4K stills; Sunday afternoon tests (laptop, Mac, iPhone simulator);
+  SUNDAY EVENING (3 January) they watch it: a video on the phone and the real page on the laptop; live about 15 minutes after their yes, never before.
+  If a scene has to be drawn again: Monday, and say so. Asked to leave the laptop plugged in, lid open, tonight if they can.
+- **Apple round 9, Mac and iPhone "go": all in order.** The new way to learn the browser's colours (`unsure`) works in Safari: colours the same as in
+  round 7 to the last digit, smoother (the slowest 1% of the gaps 44 ms instead of 98). One decoder failure at the very first opening on the slow
+  machine, mended by the player itself at once; the player now keeps the reason (`why` in `__story.state()`, sent by probe.js) for the last round.
+- **Trial film look5 on 3157, page tests:** opens, door, rests, still, scroll, jumps, first, alive, holds, quiet, letgo, touch, ends, black, lean, shimmer: all PASS.
+  A visitor's first 45 seconds (`save/tools/gaps.mjs`): one frame dropped.
+- **Does the packed film breathe?** (`save/tools/pulse.py <stream> <cells>`): no: at key pictures and where one piece meets the next a point changes by about
+  1 of 255, as anywhere else, in all five versions.
+- New pictures 1034 to 1106, 1976 to 2000, 8004 to 8017 and their seams: right.
