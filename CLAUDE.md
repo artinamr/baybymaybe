@@ -468,6 +468,9 @@ home page source touched).** `docs/STORY.md` is the page as built, and why:
 - **Checks:** `film-units`, `film-player`, `film-sound`, `story`, `story-words`
   and `story-jolts` in `tools/qa` (what each does: the end of docs/STORY.md).
   Run them on a real graphics card, on a quiet machine.
+- **A still doesn't show which way a thing goes.** A loading wheel turned backwards, into its own
+  tail, through dozens of reviews of stills. Ten moments in a row, side by side, showed it at once:
+  `tools/strip.py` on `farm/film`. Look at whatever moves like that before it is drawn by the hundred.
 - {{VERDICT}}
 
 **THE STORY'S EARLIER LIVES (rounds 22 to 36: all live 3D, all gone from the
