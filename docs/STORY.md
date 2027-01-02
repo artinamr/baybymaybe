@@ -215,6 +215,15 @@ its cell again. `film.json` lists under `drafts` the seconds that are still
 the preview; when that list is gone, the film is whole. (`--minutes 30`: no
 new cell after half an hour.)
 
+**Where the film stands, a picture is looked at, not passed.** So each of the 35 stops was
+chosen at full size: both hands on the wheel, every name on the rising line whole. To move
+one: `STOPS` in `timeline.ts` (and keep it inside its card's time), the studio's lists
+(`film/rests.txt` and the three beside it), by night the lamp's four pictures for it, and its
+sharp still: its cell counts as unfinished until it has one, and `--make <cell>` with the same
+`--work` folder makes that alone. What the stamps shake loose hangs in the air while the film
+runs; of the one picture a stop stands on it is taken out, with the pixels of the pictures
+beside it (the studio's `tools/spots.py`).
+
 What goes with the film, each in a folder of its own:
 
 - `--way`: the way in, its pictures named by the milliseconds before the film
@@ -225,7 +234,7 @@ What goes with the film, each in a folder of its own:
 - `--rest`: the sharp stills, one for a rest, 2880 by 1620, named by the
   film's milliseconds (`8400.png`). `--rests` prints which are wanted.
 - `--lamp`: what the things in the picture are made of, for the rests by night
-  (`04410.g.jxl`, a sixtieth of a second to a number): four pictures of 1440 by
+  (`04449.g.jxl`, a sixtieth of a second to a number): four pictures of 1440 by
   810 one under the other, matt colour, the colour of the shine, which way a
   surface faces, how rough it is and how near. With it the lamp in the reader's
   hand lights the hall as a real one would (see the player). `--lamp-model` is
