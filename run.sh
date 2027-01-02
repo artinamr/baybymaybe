@@ -112,7 +112,13 @@ fi
 if [ "$1" = old ]; then
   # An iPhone that is years old: its system is not on the machine, but Apple has it (about seven gigabytes).
   df -h / | tail -1; mkdir -p rt; say "fetching iOS $IOS"
-  within 1500 xcodebuild -downloadPlatform iOS -exportPath "$PWD/rt" -buildVersion "$IOS" 2>&1 | tail -2 | cut -c1-200; ls -la rt | tail -2
+  # (The simulators' service takes its time to wake the first time, and nothing is fetched without it.)
+  within 180 xcrun simctl list devices > /dev/null; sudo -n within 300 xcodebuild -runFirstLaunch 2>&1 | tail -1; sleep 5
+  for i in 1 2 3 4; do
+    within 1500 xcodebuild -downloadPlatform iOS -exportPath "$PWD/rt" -buildVersion "$IOS" 2>&1 | tr '\r' '\n' | tail -2 | cut -c1-200
+    ls rt/*.dmg > /dev/null 2>&1 && break; sleep 20; within 60 xcrun simctl list runtimes > /dev/null
+  done
+  ls -la rt | tail -2; ls rt/*.dmg > /dev/null 2>&1 || { say "iOS $IOS is not to be had"; mkdir -p out; cp out/devices.txt out/log.txt 2>/dev/null; exit 0; }
   within 900 xcrun simctl runtime add "$(ls rt/*.dmg | head -1)" 2>&1 | tail -2; rm -rf rt
   for i in $(seq 1 60); do xcrun simctl list runtimes | grep "iOS $IOS" | grep -qv unavailable && break; sleep 5; done
   xcrun simctl list runtimes | grep iOS
