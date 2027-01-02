@@ -75,15 +75,16 @@ export const CARDS: Card[] = [
   // (It goes with its rest: then the pile comes in behind its last word.)
   { id: "inbox", part: "beat", in: 7.15, out: 7.54, ground: 0.46 },
   // (A beat for each press, up as its stamp comes down, and gone before the camera moves on to the next.)
-  { id: "admin", part: "main", in: 8.0, out: 8.6, ground: 0.2 },
+  { id: "admin", part: "main", in: 8.0, out: 8.6, ground: 0.34 },
   { id: "admin", part: "second", in: 8.88, out: 9.31, ground: 0.2 },
-  { id: "admin", part: "third", in: 9.58, out: 9.92, ground: 0.2 },
-  { id: "admin", part: "beat", in: 10.0, out: 10.54 },
-  { id: "followup", part: "main", in: 10.73, out: 11.79 },
+  { id: "admin", part: "third", in: 9.58, out: 9.92, ground: 0.43 },
+  // (Gone before the last press's white dial comes by behind its end.)
+  { id: "admin", part: "beat", in: 10.0, out: 10.38, ground: 0.35 },
+  { id: "followup", part: "main", in: 10.73, out: 11.79, ground: 0.31 },
   { id: "followup", part: "beat", in: 12.27, out: 12.84, ground: 0.48 },
   // (The clock on the wall comes down through this corner between the two.)
   { id: "you", part: "main", in: 13.6, out: 14.08, ground: 0.46 },
-  { id: "you", part: "beat", in: 14.52, out: 14.97, ground: 0.4 },
+  { id: "you", part: "beat", in: 14.52, out: 14.97, ground: 0.46 },
   // (While the hands come off the wheel, close by; and gone before something bright goes by behind it.)
   { id: "turn", part: "main", in: 15.29, out: 15.59 },
   { id: "turn", part: "beat", in: 17.51, out: 18.12, ground: 0.12, at: "foot" },
@@ -193,7 +194,8 @@ export function entry(id: ChapterId): number {
 
 /**
  * How much scroll there is to a second (seconds a screen), as the scroll's ceiling has it: slower for the slow page, the
- * long night, the flight, the turn.
+ * long night, the flight, the turn. (And from 10 on, where the camera leaves the last press close by: any faster, and
+ * what goes past it would flash more than three times in a second. tools/qa/film-ceiling.mjs.)
  */
 export function paceAt(P: number): number {
   return P > 5.0 && P < 5.7 ? 6.2
@@ -201,6 +203,7 @@ export function paceAt(P: number): number {
     : P > 16.36 && P < 16.94 ? 11.0
     : P > 15.0 && P < 17.4 ? 7.4
     : P > 9.0 && P < 9.6 ? 6.4
+    : P > 10.0 && P < 10.8 ? 6.0
     : P > 11.0 && P < 12.0 ? 6.4
     : P > 24.46 && P < 25.3 ? 7.0
     : P > 26.4 && P < 27.6 ? 6.6

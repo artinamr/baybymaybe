@@ -706,6 +706,11 @@ pace, and fails if one falls short).
   film's clock run through from the door to the end.
 - `node tools/qa/film-clock.mjs` (no browser): the scroll against a pretended page:
   the wheel, a finger, the keys, the window changing its size, slow machines.
+- `node tools/qa/film-ceiling.mjs <out.json>` (no browser): how fast the film can run
+  under a hand, place by place. On the workshop's branch `tools/flashpix.py` reads
+  that file and counts the flashes in the finished pictures at that speed and below
+  it. **After any change to `paceAt`, `capAt` or `SPANS`, run both**: more than three
+  in a second must never be.
 - `node tools/qa/film-faults.mjs [<base>] [part,...]`: what can go wrong: the line,
   the decoder, the graphics card, a script that doesn't come; all of that while
   nobody sees the page; off to another page and back (`back`: serve it with `--keep`).
