@@ -311,8 +311,8 @@ copied: each made one change, and the change is in the commits.
 
 - **On Apple's machines** (GitHub's free Macs; `C:/Nerodyn/story-film/safari`, branch `test/safari`, a push starts it): the iPhone in the
   simulator and Safari on the Mac unpack the sharp AVIF stills, play the HEVC and the H.264 versions, and come back after they were left.
-- Ports now: 3150 the newest build with the whole preview film (p3), 3153 look3, 3156 look4 (finished pictures in pieces).
-  `film-firefox.mjs` only against 3150, with `h264`; `film-units.mjs` against look4's film.json; `film-faults.mjs` against 3150.
+- Ports now: 3150 the newest build with the whole preview film (p3), 3157 look5 (the 73 pieces that were final on 2 January, the rest in pieces).
+  `film-firefox.mjs` only against 3150, with `h264`; `film-units.mjs` against look5's film.json; `film-faults.mjs` against 3150.
 - **A moved stop** needs: timeline.ts (also in wt/enc), `film/rests.txt` (and nightrests, first, stills) in wt/farm, by night its lamp
   surface, and its sharp still: `last.sh missing` names the piece, `last.sh make <piece>` makes only that still, at home, in ten seconds.
 - **The sound when the film plays by itself** is checked with `film-sound.mjs --how played`: what plays on while the film stands falls
