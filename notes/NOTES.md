@@ -677,3 +677,27 @@ Mended after them, each tried in stamps first:
 take the background-COLOUR of what is fixed at the window's edge, on top, when it comes to stand there. So: strips, one pair for
 each tone, masked away, shown by the page's state (wt/story app/story/story.css `.st-edge`). To be looked at in the last round.
 
+## 2 JANUARY, 18:50: THE REDRAWS ARE ORDERED; WHAT RUNS
+
+- The storm's elbow room: `film/data/jostle.npz` is its last pass (a copy: `out/jostle_final.npz`; the one before all this:
+  `final/old/jostle_before_room.npz`). Simulation 0 tiles in anything; from the camera's side 0 (tools/stormhits.py 5250 5430);
+  tile against tile 108 cuts, 38 of them deeper than 3 cm (before: 315 and 61). It changes pictures 5252 to 5426 only.
+  The last passes' words: `thin=post.002,post.003,pillow.002,pillow.003,badge,badgering,mid.leg...` (posts, gone round on either
+  side), `also=belt.001,pulley.002,pulley.003,counter.001`, `was=<the file of before>` (who overlapped then, may; nobody else).
+  **Always run with the stamp of turns.npz in the file that goes in** (round.py passes it on; an old one makes the storm fall back).
+- **B29** (run 53255491942, 93 jobs): 8076:8104 7748:7793 7562:7591 6740:6770 6800:6887 9000:9093 3708:3796 4914:5102 274:580
+  4120:4290 4548:4786. **B30** (run 53256121873, 13 jobs): 5250:5430. **v8**: their in-between moments (274:580, 3707:3797,
+  4120:4290, 4548:4786, 4913:5103, 5249:5431): `python tools/farm.py get v8`, `moveshome.py farm/v8 over`, `movescheck.py`.
+- **Still to be ordered:** 8416:8451 and 8463:8491 (when B23 has brought them home with the old button), 1574:1662 (when B28 has:
+  the slow phone without "Still loading" once its door is open; the trial is good). `again a b`, then `extra`.
+- Lamp surfaces of the stops 504, 3753, 4704 are made again (surfaces/rests).
+
+
+## 2 JANUARY, 19:10: THE LAST REDRAWS DO NOT WAIT FOR THE OLD ORDERS ANY MORE
+- 1574-1661 ("Still loading" gone), 8416-8450 and 8463-8490 (the reminder's button) are drawn by **W2** (`film/w2.txt`, 11 jobs,
+  sent like W1 with farm.py, not through rollout.py), so that nothing is left to order at the very end.
+- Their OLD versions still come home with B28 (1574-1649) and B23 (8416..., 8463...). So: first wait until these are home, THEN
+  `farm.py get W2` and `python tools/layin.py C:/Nerodyn/story-film/farm/W2` (old plates to final/old, new ones in, `look` taken away so that
+  gallery.py develops them again). 1650-1661 are at home already in the version of Friday.
+- Large-size look through the whole finished film (big4.py, 64 moments from -3.2 s to 159.6 s): nothing to mend.
+- The sound played fast, backwards, leaping and with stops at all 35 rests, with the far-off press blows: all PASS, never clips.
