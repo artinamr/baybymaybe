@@ -94,7 +94,9 @@ diag() {  # what of the page is not painted, and why: one picture of the screen 
 [ "$1" = mac ] && mac
 [ "$1" = diag ] && diag
 case "$1" in places|rests|turn|go|away|tint|ipad)
-  within 120 xcrun simctl list devices available > out/devices.txt; grep -cE "iPhone|iPad" out/devices.txt
+  within 120 xcrun simctl list devices available > out/devices.txt; grep -E "^-- iOS" out/devices.txt | tr '\n' ' '; grep -cE "iPhone|iPad" out/devices.txt
+  # (IOS=18: an older one.)
+  [ -n "$IOS" ] && { awk -v v="iOS $IOS" '/^--/ { on = index($0, v) > 0 } on' out/devices.txt > out/some.txt; mv out/some.txt out/devices.txt; }
   P=$(grep -oE "iPhone 1[5-9]( Pro)?" out/devices.txt | sort -V | uniq | tail -1); say "newest: $P"
   [ "$1" = ipad ] && look "iPad [^(]*" ipad short || look "$P" iphone "$1" ;;
 esac

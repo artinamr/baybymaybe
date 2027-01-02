@@ -10,13 +10,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-26, what: mac }
-          - { os: macos-26, what: places }
-          - { os: macos-26, what: turn }
-          - { os: macos-26, what: rests }
-          - { os: macos-26, what: go }
-          - { os: macos-26, what: away }
-          - { os: macos-26, what: ipad }
+          # (xcode-27: macOS 27, Safari 27, iOS 27; macos-26: iOS 26; macos-15 has the older iPhones, iOS 18.)
+          - { os: xcode-27, what: mac }
+          - { os: xcode-27, what: places }
+          - { os: xcode-27, what: turn }
+          - { os: xcode-27, what: go }
+          - { os: xcode-27, what: away }
+          - { os: xcode-27, what: ipad }
+          - { os: macos-15, what: places, ios: "18" }
+          - { os: macos-15, what: go, ios: "18" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -29,6 +31,8 @@ jobs:
           gh release download story-test --repo "$GITHUB_REPOSITORY" --pattern site.zip
           mkdir site && unzip -q site.zip -d site && rm site.zip && du -sm site
       - name: Look
+        env:
+          IOS: ${{ matrix.ios }}
         run: bash run.sh ${{ matrix.what }}
       - uses: actions/upload-artifact@v4
         if: always()
