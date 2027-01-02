@@ -227,7 +227,7 @@ class Phone:
 
     def pose(self, t):
         nt = self.page.node_tree.nodes
-        nt["spin"].outputs[0].default_value = -(math.floor(t * 10) / 12) * 2 * math.pi  # it steps, as they do
+        nt["spin"].outputs[0].default_value = (math.floor(t * 10) / 12) * 2 * math.pi   # it steps, as they do, and the way a clock goes (until 2 January it ran backwards)
         # (At three the first of them turns away. It gets to nine.)
         nt["sec"].outputs[0].default_value = math.floor(float(np.clip(t - COUNT + 1e-6, 0, 9)))
         nt["light"].outputs[0].default_value = 0.95

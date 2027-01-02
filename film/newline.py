@@ -1897,7 +1897,7 @@ class NewLine:
         m["thread"].set(glow=v * (1.05 - 0.40 * night), late=1.6 * late)
         pressed = math.exp(-((t - self.t_door) / 0.42) ** 2)
         there_ = 1.0 if t >= B["page"] else 0.0
-        m["page"].set(glow=g * wake * (1.38 - 1.26 * night), open=there_, spin=-(math.floor(t * 10) / 12) * 2 * math.pi)
+        m["page"].set(glow=g * wake * (1.38 - 1.26 * night), open=there_, spin=((math.floor(t * 10) - 4) / 12) * 2 * math.pi)     # (the way a clock goes; less four: at 99.2 s it stands as it did when it still ran backwards)
         m["button"].set(open=there_, blank=g * wake * 1.38, glow=v * wake * (0.90 + 0.22 * pressed - 0.70 * night), label=g * wake * (1.55 - 1.30 * night))
         m["tunnel"].set(glow=v * wake * (0.95 + 0.25 * pressed - 0.68 * night))
         m["back"].set(glow=v * wake * (0.42 + 0.20 * pressed - 0.28 * night))
