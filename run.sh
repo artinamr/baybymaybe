@@ -15,7 +15,7 @@ mac() {
   within 150 node mac.mjs > out/mac.txt 2>&1; say "driver run: $?"; tail -5 out/mac.txt
   pkill -x safaridriver
   # And without a driver: opened as a person would, with a picture of the screen
-  for c in "" "&codec=hevc" "&codec=h264-720"; do within 20 open -a Safari "$B?$G&tag=safari$c"; sleep 50; within 20 screencapture -x -t jpg "out/screen${c/&codec=/-}.jpg"; done
+  for c in "" $(node -e 'const d = JSON.parse(require("fs").readFileSync("site/story/film.json", "utf8")); console.log([...d.streams.map((s) => s.name).filter((n) => !/^av1|1440/.test(n)), ...(d.tape ? ["tape"] : [])].map((n) => "&codec=" + n).join(" "))'); do within 20 open -a Safari "$B?$G&tag=safari$c"; sleep 50; within 20 screencapture -x -t jpg "out/screen${c/&codec=/-}.jpg"; done
   within 20 open -a Safari "$B?$G&hand=1&tag=safari-hand"; sleep 60; within 20 screencapture -x -t jpg out/screen-hand.jpg
   within 20 open -a Safari "$B?$R&tag=safari-rests"; sleep 75; within 20 screencapture -x -t jpg out/screen-rests.jpg
   within 20 open -a Safari "$B?go=1&tag=safari-go"; sleep 20; within 20 screencapture -x -t jpg out/screen-go.jpg; sleep 20

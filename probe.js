@@ -67,16 +67,16 @@
       await nap(9000); send("in", brief());
       const y0 = scrollY, a = performance.now(); let last = a; const gaps = [], miss = [], green = [];
       await new Promise((done) => {
-        let n = 0;
         const step = (now) => {
           gaps.push(now - last); last = now;
           const s = S(); if (Math.abs(s.shown - s.wanted) > 1.01) miss.push(+(s.wanted - s.shown).toFixed(1));
-          if (++n % 25 === 0) { const px = window.__story.player.read(s.canvas[0] >> 2, s.canvas[1] >> 1, 40, 40); let r = 0, g = 0, bb = 0; for (let k = 0; k < px.length; k += 4) { r += px[k]; g += px[k + 1]; bb += px[k + 2]; } green.push(Math.round((g - (r + bb) / 2) / (px.length / 4))); }
           scrollTo(0, y0 + ((now - a) / 1000) * 0.45 * innerHeight);
           if (now - a < 14000) requestAnimationFrame(step); else done();
         };
         requestAnimationFrame(step);
       });
+      // (Colours are read once, when the scrolling is over: reading them back holds the whole page up, for seconds on the simulator.)
+      { const s = S(), px = window.__story.player.read(s.canvas[0] >> 2, s.canvas[1] >> 1, 40, 40); let r = 0, g = 0, bb = 0; for (let k = 0; k < px.length; k += 4) { r += px[k]; g += px[k + 1]; bb += px[k + 2]; } green.push(Math.round((g - (r + bb) / 2) / (px.length / 4))); }
       gaps.sort((x, y) => x - y); const at = (k) => +gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * k))].toFixed(1);
       send("SCROLL", { pictures: gaps.length, median: at(0.5), p95: at(0.95), p99: at(0.99), most: at(1), over50: gaps.filter((g) => g > 50).length, notThere: miss.length, worst: miss.length ? miss.reduce((m, x) => (Math.abs(x) > Math.abs(m) ? x : m), 0) : 0, green: Math.max(...green), now: brief() });
     }
