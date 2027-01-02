@@ -1426,6 +1426,7 @@ export class Player {
       out: proj?.out ?? 0,
       skipped: proj?.skipped ?? 0,
       errors: proj?.errors ?? 0,
+      why: proj?.why ?? "",
       fetched: shelf?.fetched ?? 0,
       rate: this.line.rate,
       memory: { film: shelf?.memory ?? 0, textures: pic?.memory ?? 0 },

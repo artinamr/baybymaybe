@@ -139,6 +139,8 @@ export class Projector {
   out = 0;
   skipped = 0;
   errors = 0;
+  /** (For the checks: what the last of them said.) */
+  why = "";
   /** Its pace: pictures that came straight after another, and the time they took. */
   private busy = 0;
   private quick = 0;
@@ -172,7 +174,7 @@ export class Projector {
     this.mute = 0;
     this.dec = new VideoDecoder({
       output: (f) => (epoch === this.epoch && !this.closed ? this.take(f) : f.close()),
-      error: (e) => epoch === this.epoch && !this.closed && (e.name === "QuotaExceededError" ? this.shut() : this.failed()),
+      error: (e) => epoch === this.epoch && !this.closed && (e.name === "QuotaExceededError" ? this.shut() : this.failed(e)),
     });
     this.dec.configure({ codec: this.shelf.stream.codec, codedWidth, codedHeight, optimizeForLatency: false });
   }
@@ -188,8 +190,9 @@ export class Projector {
   }
 
   /** The decoder gave up: a new one, a few times; then someone else must play the film. */
-  private failed() {
+  private failed(why: unknown) {
     this.errors++;
+    this.why = String(why);
     this.well = 0;
     this.shut();
     const pause = PAUSES[this.strikes++];
@@ -201,8 +204,8 @@ export class Projector {
     try {
       this.open();
       this.pump();
-    } catch {
-      this.failed();
+    } catch (e) {
+      this.failed(e);
     }
   }
 
@@ -278,7 +281,7 @@ export class Projector {
     // (Counted in frames: while nobody looks it isn't asked for anything.)
     const waits = !!this.dec && (this.flushing || this.inside.length + this.landing.size >= this.queue);
     this.mute = waits ? this.mute + Math.min(50, dt) : 0;
-    if (this.mute > MUTE) this.failed();
+    if (this.mute > MUTE) this.failed("not a word");
     else this.unstick();
   }
   /** What is on the screen now (it is never thrown out). */
@@ -381,8 +384,8 @@ export class Projector {
       this.purse = Math.max(0, this.purse - 1);
       try {
         dec.decode(new EncodedVideoChunk({ type: f % this.shelf.stream.gop === 0 ? "key" : "delta", timestamp: f * STEP, data }));
-      } catch {
-        this.failed();
+      } catch (e) {
+        this.failed(e);
         return;
       }
     }
