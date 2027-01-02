@@ -52,8 +52,9 @@ look() {  # look <name in the list> <tag> <short|long>
   if [ "$3" = turn ]; then
     # Out of the night into the day by itself: do the browser's own bars go with it? And into the evening. Then the plain video, for browsers that can do no better.
     go "$B?tag=$2-warm"; ready $2-warm 90; sleep 5
-    for w in 16.5 27.0; do
-      go "$B?at=$w&play=1&tag=$2-turn$w"; for i in $(seq 1 40); do grep -q "\"tag\":\"$2-turn$w\",\"k\":\"played\"" out/log.txt && break; sleep 1; done
+    for w in 16.3 27.0; do
+      # (the first picture of a page can take the simulator forty seconds: so one is taken before anything moves)
+      go "$B?at=$w&play=50000&tag=$2-turn$w"; ready $2-turn$w; sleep 6; shot "$2-turn${w/./_}-00"; for i in $(seq 1 60); do grep -q "\"tag\":\"$2-turn$w\",\"k\":\"played\"" out/log.txt && break; sleep 1; done
       for n in 01 02 03 04 05 06 07 08 09 10; do shot "$2-turn${w/./_}-$n"; sleep 1; done
     done
     for w in 7.0 18.45; do go "$B?at=$w&codec=tape&play=1&tag=$2-tape$w"; ready $2-tape$w; sleep 22; shot "$2-tape${w/./_}"; done
