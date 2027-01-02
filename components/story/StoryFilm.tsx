@@ -6,6 +6,7 @@ import { Pill } from "@/components/chrome/Pills";
 import { CHAPTERS, CONTROLS, COUNTER, DOOR, ENDING, SOURCES, type StoryChapter } from "@/content/story";
 import { CARDS, FILM_LEN, SPANS, entry, said, type Card as CardAt } from "./timeline";
 import { awake } from "./awake";
+import { bars } from "./bars";
 import { putAway, seenFor } from "./seen";
 import { askReel, cmd, early, events, film } from "./store";
 import { setSound, SoundIcon } from "./StoryBar";
@@ -306,6 +307,7 @@ export function StoryFilm() {
           else on.delete(e.target);
         }
         root.toggleAttribute("data-st-paper", on.size > 0);
+        bars();
       },
       { rootMargin: "0px 0px -92% 0px" }
     );
@@ -313,6 +315,7 @@ export function StoryFilm() {
     return () => {
       io.disconnect();
       root.removeAttribute("data-st-paper");
+      bars();
     };
   }, [phase]);
 

@@ -1,3 +1,4 @@
+import { bars } from "../bars";
 import { CHAPTERS, PARTS, type PartId } from "@/content/story";
 import { CARDS, FACT_DELAY, FILM_LEN, GROUND, SPANS, cardOn, chapterAt, lightAt } from "../timeline";
 import { film } from "../store";
@@ -76,6 +77,7 @@ export class Dom {
     if (anew) return;
     for (const c of this.cards) for (const a of ["data-on", "data-out", "data-fact"]) c.el.removeAttribute(a);
     for (const a of ["light", "dusk", "last", "paper"]) document.documentElement.removeAttribute(`data-st-${a}`);
+    bars();
     for (const a of ["show", "full"]) this.count?.removeAttribute(`data-${a}`);
   }
 
@@ -193,6 +195,8 @@ export class Dom {
     // (The last evening's dark is another than the night's: changed over in the middle of the day, unseen.)
     const dusk = P > 24;
     this.set("dusk", dusk, () => document.documentElement.toggleAttribute("data-st-dusk", dusk));
+    // (And a phone's browser paints its own bars to match.)
+    this.set("bars", `${paper}${light}${dusk}`, bars);
 
     // Hover a part: what it is in your business. Only the part you moved
     // onto, kept while you stay on it: parts the film slides under a resting
