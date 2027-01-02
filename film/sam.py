@@ -69,7 +69,7 @@ EDGE = (27.45, TM.RAMP[2])  # what it pivots on: the lip of the last plate
 
 
 def teeter(w):
-    """Standing on the lip, w seconds after TIP: position, turn."""
+    """Going over the lip, w seconds after TIP: position, turn. (Its last third of a second, and what the fall sets out from; before that: `edge`.)"""
     T = DROP - TIP
     u = np.clip(w / T, 0, 1)
     a = 0.115 * np.sin(2 * np.pi * w / 0.98) * np.exp(-(((w - 0.52) / 0.34) ** 2)) + 0.92 * u ** 5.2
@@ -78,6 +78,93 @@ def teeter(w):
     x = EDGE[0] + cx * np.cos(a) + h * np.sin(a)
     z = EDGE[1] - cx * np.sin(a) + h * np.cos(a)
     return np.array([x, Y, z]), qy(a), a
+
+
+# THE LAST PLATE. The belt has turned under, and it slides on by itself, slower and slower, and stops with its middle a hand's
+# breadth short of the lip. It leans out as it stops, hangs there, comes back and sits down: nearly saved. But its back
+# corner sits on the belt again, and that pushes it on. Now its weight is over the edge, and it goes, for good.
+BRAKE = 61.80     # its shoe is gone
+STAYS = -0.040    # its middle from the lip, where it stops
+FLAT = None       # how it stands there: as the plate lies
+LEANS = (0.28, 0.30, math.radians(6.0))           # seconds after TIP: the furthest it leans out, half as long as that takes; how far
+NUDGE, PACE = 0.46, 0.38                          # pushed from here on, at most this fast
+OVER = 0.62                                       # and it does not come back after this
+SAME = 1.20                                       # (from here it is `teeter` to the last digit)
+
+
+def _out(w):
+    """How far its middle is past the lip."""
+    last = 0.95
+    if w >= last:
+        u = min(w / (DROP - TIP), 1)
+        return -0.045 + 0.150 * (u * (2 - u))
+    k, rise = 3.0, PACE / 3.0
+    if w < NUDGE:
+        return STAYS
+    if w < NUDGE + rise:
+        return STAYS + k * (w - NUDGE) ** 2 / 2
+    c = STAYS + PACE * rise / 2
+    w2 = NUDGE + rise + (0.045 - c) / PACE
+    if w < w2:
+        return c + PACE * (w - NUDGE - rise)
+    h, u = last - w2, (w - w2) / (last - w2)
+    e, ve = _out(last), (_out(last + 2e-4) - _out(last + 1e-4)) / 1e-4
+    return 0.045 * (1 + 2 * u) * (1 - u) ** 2 + e * u * u * (3 - 2 * u) + h * (PACE * u * (1 - u) ** 2 - ve * u * u * (1 - u))
+
+
+def _goes(w):
+    """And how far it has turned over the lip, from how it stood."""
+    if w <= OVER:
+        return 0.0
+    f = lambda x: teeter(x)[2]
+    if w >= SAME:
+        return f(w) - FLAT
+    d, h = 1e-3, SAME - OVER
+    e, v, a = f(SAME) - FLAT, (f(SAME + d) - f(SAME - d)) / (2 * d) * h, (f(SAME + d) - 2 * f(SAME) + f(SAME - d)) / d ** 2 * h * h
+    u = (w - OVER) / h
+    return (10 * e - 4 * v + a / 2) * u ** 3 + (-15 * e + 7 * v - a) * u ** 4 + (6 * e - 3 * v + a / 2) * u ** 5
+
+
+def _leans(w):
+    """The one time it leans out and comes back (a plate on its edge: slow at the top), and the tap as it sits down."""
+    top, half, far = LEANS
+    v = (w - top) / half
+    if abs(v) < 1:
+        k = math.sqrt(FL.G * 0.275 / (0.0684 + 0.275 ** 2)) * half
+        return far * (math.cosh(k) - math.cosh(k * v)) / (math.cosh(k) - 1) * ss(v, -1, -0.45)
+    b = (w - top - half) / 0.10
+    return math.radians(0.55) * 4 * b * (1 - b) if 0 < b < 1 else 0.0
+
+
+def edge(t):
+    """From BRAKE to DROP: position, turn."""
+    global FLAT
+    e = FL.JOIN_B + OP.RAMP.len
+    turn = lambda q: 2 * math.atan2(float(q[0][2]), float(q[0][0]))
+    if FLAT is None:
+        FLAT = turn(FL.ride_second(e)[1])
+    w = t - TIP
+    if w >= SAME:
+        p, q, _ = teeter(w)
+        return p + np.array([0, 0, settle(t, e)]), q
+    x0 = float(FL.slot_x(BRAKE, SLOT_B))
+    v0 = (x0 - float(FL.slot_x(BRAKE - 1 / 120, SLOT_B))) * 120
+    far = e - x0 + STAYS + EDGE[0] - float(OP.RAMP.p[-1, 0])
+    T = 2 * far / v0
+    d = min(t - BRAKE, T)
+    xb = x0 + v0 * d - v0 * d * d / (2 * T)
+    if xb < e:
+        p, q = FL.ride_second(xb)
+        p, a = p[0], turn(q)
+    else:
+        c, a = _out(w) if t - BRAKE >= T else STAYS - (x0 + far - xb), FLAT
+        up = FL.ride_second(e)[0][0, 2] - (EDGE[1] - (float(OP.RAMP.p[-1, 0]) - EDGE[0]) * math.sin(a) + 0.275 * math.cos(a))
+        p = np.array([EDGE[0] + c * math.cos(a) + 0.275 * math.sin(a), Y, EDGE[1] - c * math.sin(a) + 0.275 * math.cos(a) + up * (1 - ss(w, 0.2, 0.8))])
+    # (It leans and goes over the lip.)
+    b = _leans(w) + _goes(w)
+    r = p - np.array([EDGE[0], Y, EDGE[1]])
+    p = np.array([EDGE[0] + r[0] * math.cos(b) + r[2] * math.sin(b), Y, EDGE[1] - r[0] * math.sin(b) + r[2] * math.cos(b)])
+    return p + np.array([0, 0, settle(t, min(xb, e))]), qy(a + b)
 
 
 def settle(t, xb):
@@ -157,7 +244,7 @@ def at(t):
             q = L.quat_mul(qy(0.05 * np.exp(-b * 8) * np.sin(b * 34)), FL.FLAT)
         return np.array([x, Y, z]), q
     xb = float(FL.slot_x(t, SLOT_B))
-    if t < TIP:
+    if t < BRAKE:
         if xb < FL.UP:
             # Out from under all of them, lying down; then up on its edge, and into its shoe.
             p, q = FL.out_of(xb, np.array([TM.INBOX_X, Y, _z1]), 0.0)
@@ -166,15 +253,7 @@ def at(t):
         return p[0] + np.array([0, 0, settle(t, xb)]), q[0]
     # The end of the line.
     if t < DROP:
-        w = t - TIP
-        p, q, _ = teeter(w)
-        e = float(FL.slot_x(TIP, SLOT_B))
-        p0, q0 = FL.ride_second(e)
-        v = (float(FL.slot_x(TIP, SLOT_B)) - float(FL.slot_x(TIP - 1 / 120, SLOT_B))) * 120
-        # It comes to rest there from the belt's pace, within a hand's breadth.
-        k = ss(t, TIP, TIP + 0.30)
-        slide = np.array([v * 0.10 * np.tanh(w / 0.10) * (1 - k), 0, settle(t, e)])
-        return p0[0] + (p - p0[0]) * k + slide, L.slerp(q0[0], q, k)
+        return edge(t)
     P, Q, dv, dw = fall()
     f = np.clip(slow(t) * 60, 0, len(P) - 1.001)
     i = int(f)

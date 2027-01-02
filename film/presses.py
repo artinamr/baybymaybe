@@ -1366,13 +1366,13 @@ GEARBOX = 2.5                       # the cross shaft turns this much slower tha
 # the crank has been carried over the top nothing holds the yoke back any more, and it falls by its own weight, faster
 # and faster, until the die hits the tile with all of its speed. The springs under the yoke take what is left, the crank
 # comes to rest at the bottom of its turn, which locks the die home, and stays until the shaft has caught up and lifts it.
-OVER = (0.46, 0.46, 0.46, 0.24)     # how long the crank takes over the top before the weight has it, for each blow
+OVER = (0.46, 0.46, 0.46, 0.24, 0.30)     # how long the crank takes over the top before the weight has it, for each blow (the last: BEATS)
 TIP = 0.030                         # how far down the yoke is by then
 WEIGHT = 8.6                        # how fast it falls, m/s2 (the die has to be swung round as well)
 SOFT = 0.005                        # (the iron gives, so the type is home this long after the yoke says so)
 CATCH = 0.030                       # the shaft has caught up this long after the blow
-RISE = (0.95, 1.00, 0.62, 1.05)     # and has the die up again so long after that
-EASE = ((0.05, 0.30), (0.05, 0.30), (0.05, 0.12), (0.05, 0.30))     # taking hold, and coming to rest at the top
+RISE = (0.95, 1.00, 0.62, 1.05, 0.455)    # and has the die up again so long after that
+EASE = ((0.05, 0.30), (0.05, 0.30), (0.05, 0.12), (0.05, 0.30), (0.05, 0.09))     # taking hold, and coming to rest at the top
 
 
 def yoke_z(a):
@@ -1396,6 +1396,14 @@ def _fall(smax, lean):
 
 # (blow, how many presses, clutch in, travel, which)
 STROKES = [(ts, 3 if i < 3 else 1, ts - SOFT - _fall(S_HIT if i < 3 else S_PAID, OVER[i])[1] - OVER[i], S_HIT if i < 3 else S_PAID, i) for i, ts in enumerate(STAMPS)]
+
+
+# From across the hall (and nobody's in particular under them) they work without a stop: the line runs, and every job that
+# comes under a press gets its blow, all three together, for they stand five jobs apart. (flow.second: one metre a second.)
+BEAT = TM.PITCH / 1.0
+SPELLS = [(4.0, 9.70, 4.275), (68.0, 71.60, 67.97), (75.6, 79.90, 75.67)]   # from, to (no press is seen just before or after), and one blow in it
+BEATS = [b + BEAT * n for a, e, b in SPELLS for n in range(-1, 7) if a - 0.7 < b + BEAT * n < e + 0.7]
+STROKES += [(ts, 3, ts - SOFT - _fall(S_HIT, OVER[4])[1] - OVER[4], S_HIT, 4) for ts in BEATS]
 
 
 def strokes(k):
@@ -1450,11 +1458,22 @@ _WA += 1.4 * float(TM.phase(_WT[0]))
 _W0 = -float(np.interp(46.271855075582245, _WT, _WA))         # (a spoke stands upright there; so the wheels stand as they do in all the rest of the film)
 
 
-def flywheel(t):
-    """The flywheel's turn (radians, clockwise as we see it): with the line, and at its own pace while the line stands still."""
+_ARM = math.radians(79.76)          # (how it stands then for Sam's)
+
+
+def belted(t):
+    """What the flywheel's turn would be if it hung on the line shaft alone (radians): so the cross shaft, its belt and its pulley overhead go."""
     t = np.asarray(t, float)
     after = _WA[-1] + 1.4 * (TM.phase(np.maximum(t, _WT[-1])) - TM.phase(_WT[-1]))
     return _W0 + np.where(t < _WT[0], 1.4 * TM.phase(np.minimum(t, _WT[0])), np.where(t > _WT[-1], after, np.interp(t, _WT, _WA)))
+
+
+def flywheel(t):
+    """The flywheel's turn (radians, clockwise as we see it): with the line, and at its own pace while the line stands still."""
+    for a, e, b in SPELLS:                          # (a turn for every blow, and an arm straight up as each of them leaves the top: the gears behind are changed)
+        if np.ndim(t) == 0 and a < t < e:
+            return float(_ARM + 2 * math.pi * (t - (b - SOFT - _fall(S_HIT, OVER[4])[1] - OVER[4])) / BEAT)
+    return belted(t)
 
 
 # The roller: down over the type and up again, before each blow that needs black ink.
@@ -1497,7 +1516,7 @@ def hop(t, x):
     x = np.asarray(x, float)
     dz, rock = np.zeros_like(x), np.zeros_like(x)
     g = 9.81
-    for ts, n, *_ in STROKES:
+    for ts, n, *_ in STROKES[:len(STAMPS)]:
         if not ts - 0.01 < t < ts + 0.75:
             continue
         for px in (TM.PRESS_X if n == 3 else TM.PRESS_X[2:]):
@@ -2397,7 +2416,7 @@ class Presses:
         D_, n = self._d, self.N_DUST
         P, Z = np.zeros((3 * n, 3)), np.zeros(3 * n)
         for k in range(3):
-            last = max([ts for ts, *_ in strokes(k) if ts <= t], default=None)
+            last = max([s[0] for s in strokes(k) if s[0] <= t and s[4] < len(STAMPS)], default=None)      # (from across the hall there is none to be seen)
             if last is None or t - last > 2.9:
                 continue
             i = slice(k * n, (k + 1) * n)
@@ -2422,7 +2441,7 @@ class Presses:
         t = float(t)
         self.t = t
         w = float(flywheel(t))
-        jw = w / GEARBOX
+        jw = float(belted(t)) / GEARBOX
         run = jw * PULLEY_R
         BELT().node_tree.nodes["run"].outputs[0].default_value = run % 5.6
         HANDRIM().node_tree.nodes["dark"].outputs[0].default_value = rims(t)
@@ -2532,7 +2551,7 @@ class Presses:
             out[n + "yoke / nuts"] = max(0.0, q - s)
             # From the blow until it lets go again, the type is on the glaze (the PAID block, for the last one).
             for i, (ts, *_) in enumerate(STROKES):
-                if 0 <= t - ts < 0.12 and (i < 3 or k == 2):
+                if 0 <= t - ts < (0.12 if i < 4 else 0.09) and (i != 3 or k == 2):       # (in a spell it lets go sooner)
                     z = TM.RIDE + 0.005 - PZ
                     face = at(o["paid"], (PAID_AT[0], FACE + PROUD, z + PAID_AT[1])) if i == 3 else at(o["die"], (0, FACE, z))
                     out[n + ("paid" if i == 3 else "type") + " / glaze"] = abs(face.y - (TM.LINE_Y - 0.034))

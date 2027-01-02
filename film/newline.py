@@ -69,7 +69,7 @@ B = dict(
     pick=112.2,         # Sam takes Wednesday
     night=(113.6, 117.0),
     ask=113.95,
-    asked=(114.10, 114.75),     # and on her own card, as the light goes
+    asked=(113.80, 114.60),     # on her own card first (the chime is at 113.95): only then does the bubble begin to think
     answer=114.85,
     tray=(116.08, 117.20),      # the tray comes down with it to where a hand is (and the camera with both: her card keeps its place in the picture)
     card=118.0,                 # a hand on the card: answered
@@ -1698,7 +1698,7 @@ class NewLine:
         return c if cream is None else m.mix(cream, c, (0.86, 0.80, 0.69)), r, gl
 
     def sam_mat(self):
-        """Name and job as before; the foot of the face changes, from its leading edge back."""
+        """Name and job as before; the foot of the face changes: in the phone's doorway from its leading edge back, everywhere else from the first letter to the last."""
         m = self.lit("sam")
         c, r, gl = self._face(m, m.value("cream", 0.0))
         u, v, _ = m.xyz(m.coord("UV"))
@@ -1716,8 +1716,9 @@ class NewLine:
             return m.sub(1.0, m.image(img, m.vec(u, vv, 0), data=True, ext="EXTEND"))
 
         wipe = m.value("wipe", 0.0)                 # 0 the old words, 1 the new ones
-        edge = m.sub(1.03, m.mul(wipe, 1.06))
-        new = m.step(u, edge, 0.006)
+        hand = m.value("hand", 0.0)                 # 0 the doorway it goes through changes them, 1 they are written
+        edge = m.mixf(hand, m.sub(1.03, m.mul(wipe, 1.06)), m.sub(m.mul(wipe, 1.06), 0.03))
+        new = m.mixf(hand, m.step(u, edge, 0.006), m.step(edge, u, 0.006))
         ink = m.mixf(new, strip("was"), strip("now"))
         head = m.sub(1.0, m.image(os.path.join(TEX, "sam-job.png"), m.coord("UV"), data=True, ext="EXTEND"))
         ink = m.mixf(foot, head, ink)
@@ -1856,22 +1857,23 @@ class NewLine:
         self.wake = float(L.smoothstep(k, 0.90, 0.985))
 
     def words(self, t):
-        """What Sam's tile says: the old words, the new ones, and how far they have changed."""
+        """What Sam's tile says: the old words, the new ones, how far they have changed, and whether they are written (or changed by the doorway)."""
         F = PN.FACES.index
         door = PHONE_X - 0.21
-        steps = [("sent", None), ("wed", B["pick"] + 0.15), ("accepted", B["stamp"][1] + 0.1), ("paid", B["stamp"][2] - 0.30), ("stars", B["thanks"]), ("booked", B["booked"])]
+        # ("Paid" is written as the invoice's own mark fills: not before it, and quickly, for the tile is about to leave the picture.)
+        steps = [("sent", None, 0), ("wed", B["pick"] + 0.15, 0.42), ("accepted", B["stamp"][1] + 0.1, 0.42), ("paid", B["stamp"][2] + 0.03, 0.34), ("stars", B["thanks"], 0.42), ("booked", B["booked"], 0.42)]
         was, now, w = "time", "time", 1.0
-        for key, at in steps:
+        for key, at, long in steps:
             if at is None:
                 # The doorway changes them as the tile goes through, a letter at a time.
                 x = float(sam_at(t)[0][0])
                 k = np.clip((x + TL.W / 2 - door) / TL.W, 0, 1)
             else:
-                k = float(L.smoothstep(t, at, at + 0.42))
+                k = float(L.smoothstep(t, at, at + long))
             if k > 0:
                 was, now, w = now, key, float(k)
         ticks = lambda s: 1.0 if s in ("sent", "wed", "accepted", "paid", "booked") else 0.0
-        return F(was), F(now), w, ticks(was), ticks(now)
+        return F(was), F(now), w, ticks(was), ticks(now), float(now not in ("time", "sent"))
 
     def pose(self, t, rise=None):
         """Everything, for the moment t. (`rise` overrides how far up it all is.)"""
@@ -1968,7 +1970,7 @@ class NewLine:
         a, b = B["remind"], B["booked"]
         dots = [(ss(r - 1.75 + 0.11 * i, r - 1.40 + 0.11 * i) * (1 - ss(r - 0.42 + 0.07 * i, r - 0.10 + 0.07 * i))) if t < 137.5 else 1 - ss(a - 0.26 + 0.07 * i, a + 0.04 + 0.07 * i) for i in range(3)]
         gone = wipe(y0 + 1.90)                                     # (out of the picture from 136.7 to 138.8)
-        now = dict(review=t - r, review_out=gone, year=t - a, year_out=0.0, ring=ss(a + 0.42, a + 0.66), labels=ss(a + 0.50, a + 0.74), tap=1.30 * ss(b, b + 0.36) if t >= b else -1.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
+        now = dict(review=t - r, review_out=gone, year=t - a, year_out=0.0, ring=ss(a + 0.74, a + 0.98), labels=ss(a + 0.80, a + 1.04), tap=1.30 * ss(b, b + 0.36) if t >= b else -1.0, white=g * wake * (own + (0.30 - own) * night), bright=v, rim=v * wake, edge=0.36 - 0.10 * dots[1],
                       p0=dots[0] > 0.004, p1=dots[1] > 0.004, p2=dots[2] > 0.004, l0=lv[0], l1=lv[1], l2=lv[2], r0=rv[0] * dots[0], r1=rv[1] * dots[1], r2=rv[2] * dots[2])
         x0, _, w, _ = self.say2_area
         for q in ("say2", "say2.going", "say2.coming"):
@@ -2017,7 +2019,7 @@ class NewLine:
         over = L.K("night.jobs", 0.24) * night
         m["jobs"].set(warm=ss(150.9, 154.2), night=over)        # as the great door opens; and under the answer, in the night
         a, b = B["asked"]
-        m["aroha"].set(day=1 - ss(a - 0.40, a), asked=ss(a, a + 0.35), lamp=ASKED * ss(a, b) * (1 - ss(116.9, 118.2)), wipe=ss(B["card"], B["card"] + 0.28))
+        m["aroha"].set(day=1 - ss(a - 0.34, a - 0.04), asked=ss(a, a + 0.30), lamp=ASKED * ss(a, b) * (1 - ss(116.9, 118.2)), wipe=ss(B["card"], B["card"] + 0.28))
         self.aroha.hide_render = t >= self.HERS
         self.aroha.location = AP
         self.aroha.rotation_mode = "QUATERNION"
@@ -2029,8 +2031,8 @@ class NewLine:
         self.sam.hide_render = 89 < t < 95.4            # (it is still in the wind)
         self.sam.rotation_mode = "QUATERNION"
         self.sam.rotation_quaternion = Q[0]
-        i, j, w, q0, q1 = self.words(t)
-        m["sam"].set(was=i, now=j, wipe=w, wastick=q0, nowtick=q1, cream=0.55 * (1 - ss(95.6, 98.4)), night=over)
+        i, j, w, q0, q1, hand = self.words(t)
+        m["sam"].set(was=i, now=j, wipe=w, hand=hand, wastick=q0, nowtick=q1, cream=0.55 * (1 - ss(95.6, 98.4)), night=over)
 
     def settle(self, u):
         """Up fast, a little past, and down on to its seat: something with weight."""

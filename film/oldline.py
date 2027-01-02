@@ -312,6 +312,9 @@ class OldLine:
         if len(k):
             i = self.NA + np.mod(k, self.NB)
             pos[i], rot[i] = FL.out_of(xb, *FL.lies(k))
+            for j in np.flatnonzero(k == FL.LAST_OUT):
+                P, Y_ = FL.lies(k[j : j + 1])
+                pos[i[j]], rot[i[j]] = FL.last_out(t, P, Y_)
             on[i] = 1
             idx[i], tone[i] = FL.face_second(k)
         if FL.ENDS_FROM < t:

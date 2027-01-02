@@ -3,7 +3,7 @@ Do the storm's tiles cut through each other where one would see it? Counts the
 pairs of flying tiles near the lens that really overlap (as boxes) at a number
 of moments, and how deep.
 
-    python tools/stormcuts.py [from=87.9] [to=90.4] [step=0.1] [far=9]
+    python tools/stormcuts.py [from=87.9] [to=90.4] [step=0.1] [far=9] [room=<jostle.npz>]
 
 (Needs C:/Nerodyn/story-film/out/storm_in.npz: python tools/bl.py tools/stormdump.py -- <that file>)
 """
@@ -53,6 +53,9 @@ def main():
     import timeline as TM
 
     s = ST.Storm(z["p0"], z["q0"], z["id"], z["tone"])
+    if "room" in A:                        # (the elbow room of another file than the film's own)
+        J = dict(np.load(A["room"]).items())
+        s.room = dict(ids=J["ids"], off=J["off"], t0=float(J["t0"]), fps=float(J["fps"]))
     tot = np.zeros(4)
     print("   t   near  cut  deep(>3cm)  worst cm   | nearest tile m")
     for t in np.arange(T0, T1 + 1e-6, DT):

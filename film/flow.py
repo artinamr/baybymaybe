@@ -573,6 +573,32 @@ def out_of(xb, p0, yaw0):
     return np.stack([x, y, z], 1), L.quat_mul(qz(np.atleast_1d(yaw0) * (1 - k)), qx(f - np.pi / 2))
 
 
+# The last one out when the wheel is let go: the belt has no more push for it, so what it still has to do it does by its own
+# weight. It is over on its edge and down in its shoe before the shoe comes to rest (and not left hanging over it).
+LAST_OUT = 90
+GOES, SITS = 81.90, 82.98      # from here on by itself; in its shoe
+
+
+def last_out(t, p0, yaw0):
+    """out_of for that one, by the time: pos (3), rot (4)."""
+    w = lambda x: float(slot_x(x, LAST_OUT)) - OUT
+    if t <= GOES:
+        p, q = out_of(OUT + w(t), p0, yaw0)
+        return p[0], q[0]
+    w0, h = w(GOES), SITS - GOES
+    v0 = (w(GOES + 1e-3) - w(GOES - 1e-3)) / 2e-3
+    u = min((t - GOES) / h, 1.0)
+    # (As far on in its turn as the others are, a shoe's way from standing; it goes on as fast as it went, and ever faster.)
+    on = w0 + v0 * h * u + (1.36 - w0 - v0 * h) * u ** 1.9
+    p, q = out_of(OUT + on, p0, yaw0)
+    # And over its shoe, wherever that is by now.
+    lead = lambda x: float(out_of(OUT + x, p0, yaw0)[0][0, 0]) - OUT - x
+    a = lead(w0)
+    m = (lead(w0 + 1e-3) - lead(w0 - 1e-3)) / 2e-3 * v0
+    p[0, 0] = OUT + w(t) + _hermite(u, a, 0.0, m, 0.0, h)
+    return p[0], q[0]
+
+
 def slot_x(t, k):
     return ORIGIN + float(second(t)) - PITCH * np.asarray(k, float)
 

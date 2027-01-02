@@ -653,3 +653,27 @@ A reviewer who had never seen the film looked at every finished second. Twelve f
   page). `components/story/bars.ts` sets `theme-color` by the states on <html> (night, day, evening, paper). Whether Safari 26
   listens to that at all, or to the page's ground, or to a fixed element, is what **run 53241668683** (jobs "tint") finds out.
 - The bar's small title: looked at on the page at four window sizes and eight places; readable everywhere. Settled.
+
+## 2 JANUARY, 18:30: WHAT TWO REVIEWERS SAW IN MOTION, AND WHAT WAS DONE
+
+Two fresh pairs of eyes went through the finished pictures as strips (tools/strip.py), the light half and the dark half.
+Mended after them, each tried in stamps first:
+
+- **Writing goes from the left to the right** wherever it is seen being written (newline.py `sam_mat` `hand`, `words(t)`);
+  her question at 3:12 comes when the thinking stops; "Paid" when the die has lifted; the reminder's button after its bell.
+- **The sun at six** goes out on both sides of the door's post at once (look.py `sun_at`, `sun.out` 150.78).
+- **Sam on the lip** (62 s): stops, leans out, comes back, settles, and only then goes (sam.py `edge(t)`).
+- **The three presses work in the wide shots** (4.0 to 9.7, 68.0 to 71.6, 75.6 to 79.9 s): a blow every 1.1 s, for every job
+  (presses.py `BEATS`, `SPELLS`). They are heard, far off (wt/story music.ts). joints' test: 0.43 mm at worst.
+- **The last tile out of the tray** ("Daniel", slot 90) falls into its clip by its own weight when the wheel is let go
+  (flow.py `last_out`). The storm starts from there: one of its tiles stands 7.5 cm further (tools/stormone.py wrote that down).
+- **"Still loading" is gone from the slow phone's page** once its door goes up (phone.py `OPENS` 25.9).
+- **The storm goes round what stands in its eye** (film/sims/round.py, tools/stormworks.py; checks: tools/stormhits.py from the
+  camera's side, tools/stormcuts.py tile against tile). `STORM: ... worked out for other heaps` in any log means that it has
+  fallen back on its unsimulated way: never draw like that (FILM_STRICT stops it).
+- Looked at and left: the line stands while Nina is answered; the hop of the tiles at the tray; the night's bundles.
+
+**The iPhone's own bars** (Safari 26): tried on the simulator in every way. They ignore theme-color and the page's ground; they
+take the background-COLOUR of what is fixed at the window's edge, on top, when it comes to stand there. So: strips, one pair for
+each tone, masked away, shown by the page's state (wt/story app/story/story.css `.st-edge`). To be looked at in the last round.
+

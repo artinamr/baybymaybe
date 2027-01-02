@@ -21,6 +21,7 @@ ZC = Z0 + H / 2
 GATE = (2.55, 1.42, 2.12)  # width, height, sill (z)
 TURN = Rz(-90)  # the page looks down the line at whoever is coming
 COUNT = 16.2    # its seconds start here
+OPENS = 25.9    # its door goes up: the page has loaded at last
 DOORWAY = (28.34, 29.46)        # when only its doorway is in the picture, and nobody who still waits before it
 
 
@@ -54,6 +55,11 @@ def lit_page():
     d = m.image(os.path.join(M.PRINT, "seconds.png"), m.vec(m.math("DIVIDE", m.add(dig.outputs[0], m.ramp(u, 0.01, 0.99)), 10), v, 0), data=True, interp="Cubic", ext="EXTEND")
     c = m.mix(m.mul(sp, 0.93), page, (0.02, 0.02, 0.028))
     c = m.mix(m.mul(m.mul(d, inside), 0.95), c, (0.02, 0.02, 0.028))
+    # It loads in the end: with the door going up the wheel and its words are gone (`open`, 0 or 1; nobody sees them go).
+    op = m.node("ShaderNodeValue")
+    op.name = "open"
+    op.outputs[0].default_value = 0.0
+    c = m.mix(m.mul(op.outputs[0], m.math("LESS_THAN", z, zs + 1.3)), c, (0.9047, 0.8963, 0.8714))       # (the page's own ground)
     # An old backlight: a little uneven, dimmer at the edges.
     n = m.noise(0.22, 3, 0.5)
     ex = m.ramp(m.math("ABSOLUTE", x), 1.0, 0.80, SW * 0.36, SW * 0.5)
@@ -220,9 +226,9 @@ class Phone:
     # ------------------------------------------------------------------
     def lift(self, t):
         """How far the shutter is up (m)."""
-        u = np.clip((t - 25.9) / 1.0, 0, 1)
+        u = np.clip((t - OPENS) / 1.0, 0, 1)
         up = self.gh * 1.02 * float(L.ease(u, 0, 1, 2.6))
-        jerk = 0.10 * float(np.clip((t - 25.5) / 0.12, 0, 1)) if t < 25.9 else 0.10 * (1 - float(np.clip((t - 25.9) / 0.4, 0, 1)))
+        jerk = 0.10 * float(np.clip((t - 25.5) / 0.12, 0, 1)) if t < OPENS else 0.10 * (1 - float(np.clip((t - OPENS) / 0.4, 0, 1)))
         return max(up, jerk) if t > 25.5 else 0.0
 
     def pose(self, t):
@@ -230,6 +236,7 @@ class Phone:
         nt["spin"].outputs[0].default_value = (math.floor(t * 10) / 12) * 2 * math.pi   # it steps, as they do, and the way a clock goes (until 2 January it ran backwards)
         # (At three the first of them turns away. It gets to nine.)
         nt["sec"].outputs[0].default_value = math.floor(float(np.clip(t - COUNT + 1e-6, 0, 9)))
+        nt["open"].outputs[0].default_value = 1.0 if t >= OPENS else 0.0
         nt["light"].outputs[0].default_value = 0.95
         self.glow.energy = 520.0
         door = DOORWAY[0] <= t < DOORWAY[1]
