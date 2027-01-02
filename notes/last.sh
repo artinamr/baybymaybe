@@ -5,6 +5,7 @@
 #   early           brings E08 home
 #   missing         which pieces of the 104 are still to be packed, as things stand now
 #   plan E10 <pieces> [machines]   those (0-3,10,12-23,... as `missing` prints them). E09: what was final on 2 January at 13:00; E10 and E11: the rest, as it comes home
+#   make 49,61      at home, in the join's own folder: only for a piece that lacks nothing but its sharp still (a stop was moved)
 #   send            starts it (18 free machines, about half an hour)
 #   get E10         brings them home, as often as you like
 #   tapeplan        T10: the plain video, once all pieces are home; then `send`, then `tapeget`
@@ -41,6 +42,7 @@ PY
   plan) cd $E && for f in encode.py farm.py release.py; do cmp -s $Y/tools/film/$f tools/film/$f || { echo "wt/enc has another $f than wt/story: bring it over first"; exit 1; }; done; for f in timeline.ts film/script.ts film/reel.ts; do cmp -s $Y/components/story/$f components/story/$f || { echo "another $f"; exit 1; }; done; git status --short | head; python tools/film/farm.py plan "${2:?E10}" --cells "${3:?which pieces: see missing}" --per 2 --machines ${4:-18} ;;
   early) cd $E && python tools/film/farm.py get E08 ;;
   missing) cd $E && python -B tools/film/encode.py --join $SHELVES --frames plates:$S/final/plates $ALL ;;
+  make) cd $E && python -B tools/film/encode.py --make "${2:?which pieces}" --frames plates:$S/final/plates $ALL ;;
   send) cd $E && python tools/film/farm.py send ;;
   get) cd $E && python tools/film/farm.py get "${2:?E09 or E10}" ;;
   tapeplan) cd $E && python tools/film/farm.py plan T10 --tape ;;
